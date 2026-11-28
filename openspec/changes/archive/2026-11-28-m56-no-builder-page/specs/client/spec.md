@@ -20,7 +20,7 @@ The admin Requests page SHALL show everything that waits for the admin: first th
 ## MODIFIED Requirements
 
 ### Requirement: CLI-23 Builder request in the account screen
-A user with a verified phone SHALL be a builder with no request (AUTH-39): no "become a builder" button and no "waiting for approval". There SHALL be no Builder page (owner, 2026-11-28). A user who cannot build yet SHALL see the next step on My bots and on My apps: with no phone, a note that building needs a verified mobile number, with a button that opens Profile to verify it (CLI-34); refused by the admin, the refused note; not yet approved while `Identity:AutoBuilder` is off, the closed note. For a builder My bots and My apps SHALL show the bots and the apps.
+A user with a verified phone SHALL be a builder with no request (AUTH-39): no "become a builder" button and no "waiting for approval". There SHALL be no Builder page (owner, 2026-11-28). A user who cannot build yet SHALL see the next step on My bots and My apps: no phone, a note and a button to Profile (CLI-34); refused, the refused note; `Identity:AutoBuilder` off, the closed note.
 
 #### Scenario: What the account screen shows
 - **GIVEN** a user with no phone

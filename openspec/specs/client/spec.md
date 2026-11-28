@@ -333,25 +333,31 @@ The service worker SHALL show each push as a notification with its title, body a
 - **THEN** an open window goes to `/@shopbot` and gets focus, or a new one opens there
 
 ### Requirement: CLI-23 Builder request in the account screen
-A user with a verified phone SHALL be a builder with no request (AUTH-39): no "become a builder" button and no "waiting for approval". A user with no phone SHALL see, on the Builder section and on My bots, a note that building needs a verified mobile number, with a button to verify it (CLI-34). A user the admin refused SHALL see that note. For a builder the dashboard SHALL show My bots and My apps.
+A user with a verified phone SHALL be a builder with no request (AUTH-39): no "become a builder" button and no "waiting for approval". There SHALL be no Builder page (owner, 2026-11-28). A user who cannot build yet SHALL see the next step on My bots and My apps: no phone, a note and a button to Profile (CLI-34); refused, the refused note; `Identity:AutoBuilder` off, the closed note.
 
 #### Scenario: What the account screen shows
 - **GIVEN** a user with no phone
-- **WHEN** the Builder section opens
-- **THEN** it says building needs a verified mobile number and has a button to verify it, and no request button
-
-#### Scenario: A verified phone
-- **WHEN** a user with a verified phone opens the Builder section
-- **THEN** it says they can build, with a link to My bots, and no request button
+- **WHEN** the dashboard opens
+- **THEN** there is no Builder page; My bots and My apps are in the menu
 
 #### Scenario: No phone
-- **WHEN** a user with no phone and builder state `none` opens the account screen
-- **THEN** the screen shows the "verify your mobile first" note and no request button
+- **GIVEN** a user with no phone
+- **WHEN** My bots or My apps opens
+- **THEN** it says building needs a verified mobile number and has a button that opens Profile, and no request button
 
 #### Scenario: Not a builder opens My bots
 - **GIVEN** a user who logged in by email, with no phone and builder state `none`
 - **WHEN** the user opens "My bots"
-- **THEN** the address is `/bots`, the title is "My bots", and the page says to verify the mobile first, with its button
+- **THEN** the address is `/dashboard/bots`, the title is "My bots", and the page says to verify the mobile first, with its button
+
+#### Scenario: A verified phone
+- **WHEN** a user with a verified phone opens My bots
+- **THEN** it shows their bots or the empty state with "New bot", and no request button
+
+#### Scenario: Refused
+- **GIVEN** a user the admin refused
+- **WHEN** My bots opens
+- **THEN** it shows the refused note and no button
 
 ### Requirement: CLI-24 My bots
 `/bots` SHALL list the builder's bots: icon (CLI-50), name, `@username`, online or last seen, a suspended mark; a tap opens `/bots/<username>` (CLI-49). With none, the empty state of CLI-110. With bots, the title row SHALL have "New bot" and Documentation. "New bot" opens `/bots/new` (username, name, optional icon), then the new bot's page with its token shown (CLI-49). The chat list SHALL have a "Create a bot" button that opens `/bots`.
@@ -1180,7 +1186,7 @@ On public pages, no text other than code SHALL be smaller than `--text-small`: 1
 - **THEN** no font size is below `--text-small`, and `.label`, `.frame-label`, `ul.guards`, `.branch .box`, `.tag` and `.soon` use the tokens
 
 ### Requirement: CLI-77 Settings area
-The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences`, `/account/builder` (only the CLI-23 state, for every user) and `/account/keys` (only an approved builder or an admin). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
+The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences` and `/account/keys` (only an approved builder or an admin). The old `/account/builder` SHALL open My bots (CLI-23). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
 
 #### Scenario: Desktop
 - **WHEN** a user opens `/account` in a 1280px wide browser
@@ -1197,12 +1203,12 @@ The account screen SHALL be a settings area: a side menu and one section per pag
 #### Scenario: Builder group
 - **GIVEN** a user who is not an approved builder or an admin
 - **WHEN** the settings area opens
-- **THEN** the Building group has only Builder, with the request button, the waiting note or the phone note (CLI-23), and `/account/keys` opens Profile
+- **THEN** there is no Building group, `/account/keys` opens Profile and `/account/builder` opens My bots
 
 #### Scenario: Builder section
-- **GIVEN** an approved builder who is an admin
-- **WHEN** Builder opens
-- **THEN** it shows only the builder state, with no buttons to My bots, My apps or Admin (the side menu has them)
+- **GIVEN** an approved builder
+- **WHEN** the settings area opens
+- **THEN** the Building group has only Access keys
 
 #### Scenario: Login methods
 - **GIVEN** a user with a password and a phone, no email and no GitHub
@@ -1241,17 +1247,17 @@ The voice button of a bot chat (CLI-46) SHALL show Dalan's line `mic` icon (an i
 - **THEN** the voice button holds an `svg.icon` with the three `mic` paths, has no emoji text, and its `aria-label` is "Record"
 
 ### Requirement: CLI-81 One dashboard for signed-in pages
-Every signed-in page except a bot's chat SHALL be in one dashboard frame at `/dashboard/...` with a side menu in groups: Workspace (Chats; My bots and My apps for a builder or an admin), Account (the sections of CLI-77), and Admin only for an admin. The old addresses (`/account/*`, `/chats`, `/bots`, `/apps`, `/admin`) SHALL redirect to their new place. An admin page opened by a user who is not an admin SHALL show "Not found".
+Every signed-in page except a bot's chat SHALL be in one dashboard frame at `/dashboard/...` with a side menu in groups: Workspace (Chats, My bots and My apps, for every user; CLI-23 says what My bots and My apps show to a user who cannot build yet), Account (the sections of CLI-77), and Admin only for an admin. The old addresses (`/account/*`, `/chats`, `/bots`, `/apps`, `/admin`) SHALL redirect to their new place. An admin page opened by a user who is not an admin SHALL show "Not found".
 
 #### Scenario: Common user
 - **GIVEN** a user who is not a builder or an admin
 - **WHEN** the dashboard opens
-- **THEN** the menu has Workspace with Chats only, and Account; there is no Admin group
+- **THEN** the menu has Workspace with Chats, My bots and My apps, and Account; there is no Building or Admin group
 
 #### Scenario: Admin
 - **GIVEN** an admin
 - **WHEN** the dashboard opens
-- **THEN** the menu also has the Admin group with its nine items: Overview, Requests, Users, Bots, Showcase, Messages, Settings, Access log, Audit log
+- **THEN** the menu also has the Admin group with its nine items: Overview, Requests, Users, Bots, Messages, Settings, Access log, Audit log, Backup
 
 #### Scenario: Typed admin address
 - **GIVEN** a user who is not an admin
@@ -1756,6 +1762,23 @@ Under its cards, the admin Overview (CLI-82) SHALL show "Site statistics" (ADM-2
 #### Scenario: A phone
 - **WHEN** the overview is shown at 360px wide
 - **THEN** the cards are two in a row, the chart fits the width, and nothing scrolls sideways
+
+### Requirement: CLI-118 One Requests page for the admin
+The admin Requests page SHALL show everything that waits for the admin: first the showcase requests (ADM-13, CLI-29) with Approve and Refuse, or "No new showcase requests"; then, only when there is at least one, the builder requests (AUTH-19), which come only while `Identity:AutoBuilder` is off. There SHALL be no separate Showcase page in the admin menu; `/dashboard/admin/showcase` SHALL open Requests for an admin. The overview's Sites card SHALL not be a link, since sites have no admin page.
+
+#### Scenario: No builder requests
+- **GIVEN** `Identity:AutoBuilder` is on and one bot asks for the showcase
+- **WHEN** the admin opens Requests
+- **THEN** it shows that showcase request and no builder part
+
+#### Scenario: Builder requests
+- **GIVEN** `Identity:AutoBuilder` is off and a user asked to build
+- **WHEN** the admin opens Requests
+- **THEN** it shows the showcase part, then "Builder requests" with that user and Approve and Refuse
+
+#### Scenario: Old address
+- **WHEN** an admin opens `/dashboard/admin/showcase`
+- **THEN** the address becomes `/dashboard/admin/requests`
 
 ### Requirement: CLI-115 The bot's details
 A press on the bot's icon or name in the chat header SHALL open a dialog with: the bot's icon, large; its name; `@username` and its status (CLI-19) in grey; the QR code of the bot's link (REL-60) on white; the link `{site}/@username` with a Copy button; and a Share button that opens the device's share sheet with the bot's name and link, only where the device has one (Web Share). Esc, ✕ or a press outside SHALL close it, and a new screen closes it too.

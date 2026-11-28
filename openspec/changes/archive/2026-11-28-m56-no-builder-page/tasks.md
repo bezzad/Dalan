@@ -7,4 +7,4 @@ Owner asked 2026-11-28 (screenshot of the Developer page). Failing test with the
 - [x] 3. Client: remove the Builder section and its texts; My apps shows the CLI-23 step; old address opens My bots; docs/UI.md
 - [x] 4. Audit of every page: admin Requests holds the showcase review (CLI-118); Sites card not a link; unused texts removed
 - [x] 5. docs/PAGES.md page map, linked from CLAUDE.md and docs/UI.md
-- [ ] 6. CI green, final review, merge, deploy, archive
+- [x] 6. CI green, final review, merge (#156), deploy (dalan-pull.timer), archive
