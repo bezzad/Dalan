@@ -40,7 +40,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - A step that cannot be undone (new token, delete) asks first.
 
 ## Addresses
-- Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77); "My bots" and "My apps" have one link to them.
+- Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77). A page never links to another page that the side menu already has (CLI-30, CLI-77).
 - One address per screen (CLI-51): `/chats`, `/@<username>` (a chat), `/bots` (My bots), `/bots/new`, `/bots/<username>` (one bot's page), `/account` and `/account/<section>` (the settings area, CLI-77), `/admin`, `/apps`. No screen hides behind another's address; reload and Back show the same screen.
 - A bot's page shows only that bot's values; a token shows only right after create or New token.
 
