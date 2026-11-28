@@ -2476,5 +2476,19 @@
     "max": 200,
     "risky": false,
     "restart": false
+  },
+  "Identity:SignupFields": {
+    "group": "Identity",
+    "name": {
+      "fa": "فیلدهای ثبت‌نام",
+      "en": "Sign-up fields"
+    },
+    "help": {
+      "fa": "آنچه حساب تازه در اولین ورود با کد می‌دهد، با کاما جدا شده: username، password، contact. خالی یعنی فقط نام.",
+      "en": "What a new account gives at its first code login, comma separated: username, password, contact. Empty means only the name."
+    },
+    "unit": "",
+    "risky": false,
+    "restart": false
   }
 }

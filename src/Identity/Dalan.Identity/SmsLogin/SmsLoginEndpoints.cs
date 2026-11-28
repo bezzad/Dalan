@@ -144,7 +144,7 @@ internal static class SmsLoginEndpoints
         }
 
         // AUTH-49: the email of the sign-up is proven by its link.
-        if (fields.Email is { } email) await links.SendAsync(ids[0], email, http.RequestAborted);
+        if (fields.Email is { } email) await links.SendAsync(ids[0], email, http.Connection, http.RequestAborted);
 
         if ((await users.GetAccessAsync(ids[0], http.RequestAborted)).IsSuspended) return AuthJson.Suspended();
 
