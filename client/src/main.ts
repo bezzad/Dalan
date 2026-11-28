@@ -139,11 +139,14 @@ function userArea(face = false): HTMLElement {
   const current = app;
   // CLI-78: the name and the phone or email, then groups with an icon per item and a line between groups.
   const second = menuSecondLine(current.user);
-  const groups = userMenuGroups(current.user).flatMap((group, index) => [
+  const lines = userMenuGroups(current.user).map(group => group.map(entry => h("button", {
+    type: "button", class: "item", onclick: () => entry.path === null ? current.logout() : navigate(entry.path),
+  }, glyph(entry.glyph), h("span", {}, t(entry.text)))));
+  // CLI-45: the chat header has no theme button; the theme is a line of the menu, in its own group before Log out.
+  if (face) lines.splice(lines.length - 1, 0, [themeButton(theme, t, true)]);
+  const groups = lines.flatMap((group, index) => [
     ...(index > 0 ? [h("hr", {})] : []),
-    ...group.map(entry => h("button", {
-      type: "button", class: "item", onclick: () => entry.path === null ? current.logout() : navigate(entry.path),
-    }, glyph(entry.glyph), h("span", {}, t(entry.text)))),
+    ...group,
   ]);
   return h("details", { class: face ? "menu user face" : "menu user" },
     h("summary", { "aria-label": current.user.name, title: current.user.name },
@@ -192,7 +195,7 @@ function route(): void {
     // AUTH-41: the consent screen of Login with Dalan.
     : page === "authorize" ? { element: authorizeScreen(app) }
     // CLI-45: the chat page has its own header, with no site header above it.
-    : username ? chatScreen(app, username, [themeButton(theme, language.t.bind(language)), bell()!, userArea(true), homeMark(language.t("appName"), navigate)])
+    : username ? chatScreen(app, username, [bell()!, userArea(true), homeMark(language.t("appName"), navigate)])
     // CLI-81: every other signed-in page is in the dashboard.
     : dashboardScreen(app);
   // The public pages have the site header; the app screens get the same logo and name on top.

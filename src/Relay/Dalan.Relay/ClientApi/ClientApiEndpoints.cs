@@ -34,6 +34,7 @@ internal static class ClientApiEndpoints
         api.MapGet("/bots/{botId:long}/commands", GetCommandsAsync);
         api.MapPost("/bots/{botId:long}/read", ReadAsync);
         api.MapGet("/bots/{botId:long}/status", StatusAsync);
+        api.MapGet("/bots/{botId:long}/qr", BotQr.GetAsync);
         api.MapDelete("/bots/{botId:long}/chat", DeleteChatAsync);
         api.MapGet("/events", EventStream.RunAsync);
         api.MapPush();
@@ -284,6 +285,6 @@ internal static class ClientApiEndpoints
         return ApiJson.Ok(new MessagesResponse(page.Select(ChatMessageJson.Of), pinned is null ? null : ChatMessageJson.Of(pinned)));
     }
 
-    private static IResult BotNotFound() => ApiJson.Error(StatusCodes.Status404NotFound, "bot_not_found",
+    internal static IResult BotNotFound() => ApiJson.Error(StatusCodes.Status404NotFound, "bot_not_found",
         "There is no bot with this username or id. Check the link.");
 }

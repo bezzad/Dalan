@@ -98,6 +98,7 @@
   --keyboard-height: min(260px, 40dvh);
   /* CLI-86: the message box grows with its text to about six lines, like Telegram, then scrolls. A look, not a limit. */
   --compose-max-height: min(30dvh, 10.5em);
+  --compose-row: 44px;
 }
 :lang(fa) { --mono: Vazirmatn, system-ui, sans-serif; --tracking: 0; --text-label: 15px; --text-small: 14px; }
 
@@ -414,14 +415,16 @@ button.pinned[hidden] { display: none; }
 .pending .file-name { overflow-wrap: anywhere; }
 .pending .note { flex: 1; }
 /* Like Telegram: the buttons keep their size at the bottom while the box grows. */
+/* CLI-116: one line of text and every button beside it are --compose-row high, so the buttons sit in the middle of the
+   box. When the box grows the buttons stay at its bottom, like Telegram. */
 form.compose { align-items: flex-end; }
-form.compose > button { flex: none; }
+form.compose > button { flex: none; min-height: var(--compose-row); }
 form.compose > button.mic { display: inline-flex; align-items: center; justify-content: center; }
 form.compose > button.mic .icon { width: 20px; height: 20px; }
 /* CLI-86 and CLI-87: the box grows to --compose-max-height, then scrolls; the expand button sits in its corner. Its own class:
    ".box" is the landing page's diagram box (mono font, border), which must not reach the message box. */
 form.compose .compose-box { position: relative; flex: 1; min-width: 0; display: flex; }
-form.compose textarea { max-height: var(--compose-max-height); overflow-y: auto; }
+form.compose textarea { min-height: var(--compose-row); padding-block: calc((var(--compose-row) - 2px - 24px) / 2); line-height: 24px; max-height: var(--compose-max-height); overflow-y: auto; }
 form.compose .compose-box button.expand { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; min-height: 28px; width: 28px; padding: 0; border: 0; background: var(--surface); color: var(--muted); }
 form.compose .compose-box button.expand[hidden] { display: none; }
 form.compose .compose-box button.expand .icon { width: 16px; height: 16px; }
@@ -469,13 +472,15 @@ form.row > button:not(.primary) { padding: 8px 10px; }
   place-items: center;
   height: 24px;
 }
-/* CLI-45: the chat header is the bot's own: icon, name and status, then search, theme, the user menu and the Dalan mark. */
+/* CLI-45: the chat header is the bot's own: its icon and name only (like Telegram), then search, the bell, the user menu
+   and the Dalan mark. CLI-115: the icon and the name are one button that opens the bot's details. */
 header.bot { gap: var(--space-s); }
-header.bot .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
-header.bot .avatar { width: 40px; height: 40px; }
-header.bot .names { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-header.bot h1 { flex: none; font-size: 18px; line-height: 1.2; }
-header.bot .names .note { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.bot .who { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.2; }
+header.bot .who button.bot-info { max-width: 100%; min-height: 44px; padding: 0; padding-inline-end: 10px; gap: 10px; justify-content: flex-start;
+  border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 700; color: var(--text); overflow: visible; }
+header.bot .who button.bot-info:hover { background: var(--bg); }
+header.bot .who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.bot .avatar { width: 40px; height: 40px; font-size: 17px; }
 header.bot div.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 header.bot [hidden] { display: none; }
 header.bot div.search input { flex: 1; min-width: 0; }
@@ -1066,6 +1071,19 @@ html[dir="rtl"] .login .secret input { padding-inline: 44px 12px; }
 dialog.modal { width: min(560px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
 dialog.modal::backdrop { background: rgb(0 0 0 / .5); }
 dialog.modal > h2 { margin-block-end: 12px; }
+/* CLI-115: the bot's details, in the middle like a profile card: big icon, name, @username and status, QR, link. */
+dialog.modal.bot-info { width: min(360px, calc(100% - 32px)); text-align: center; }
+dialog.modal.bot-info[open] { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+dialog.modal.bot-info > button.close { align-self: flex-end; margin-block-end: -36px; }
+dialog.modal.bot-info .avatar { width: 88px; height: 88px; font-size: 36px; }
+dialog.modal.bot-info > h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+dialog.modal.bot-info > .note { margin: 0; }
+dialog.modal.bot-info img.qr { width: 200px; height: 200px; padding: 8px; border-radius: 12px; background: #fff; }
+dialog.modal.bot-info .link { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px; padding-inline-start: 12px; border: 1px solid var(--line); border-radius: 10px; text-align: start; }
+dialog.modal.bot-info .link .note { display: none; }
+dialog.modal.bot-info .link bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--mono); }
+dialog.modal.bot-info button.share { width: 100%; }
+dialog.modal.bot-info button.share .icon { width: 18px; height: 18px; }
 
 /* Settings area (CLI-77, CLI-78; docs/UI.md, part "Settings"): a side menu, one section per page, rows of "what" and "control". */
 .settings .settings-body { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-l); align-items: start; }
@@ -1131,6 +1149,9 @@ ul.sessions li button.link { align-self: flex-start; }
 .menu.user .panel hr { margin: 4px 0; border: 0; border-block-start: 1px solid var(--line); }
 .menu.user .panel .item { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; min-height: 40px; }
 .menu.user .panel .item .glyph { width: 18px; height: 18px; }
+/* CLI-45: in the chat the theme switch is a line of the user menu, not a round button. */
+.menu.user .panel button.theme.item { width: auto; height: auto; min-height: 40px; padding: 0 10px; border-radius: 10px; color: var(--text); }
+.menu.user .panel button.theme.item .icon { width: 18px; height: 18px; }
 @media (max-width: 759px) {
   .settings .settings-body { grid-template-columns: 1fr; gap: var(--space-m); }
   .settings:not(.menu-only) nav.side, .settings:not(.menu-only) > header:not(.site) > h1, .settings .crumbs { display: none; }

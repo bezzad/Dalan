@@ -6,7 +6,7 @@
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
 import { api, type Bot, type Command } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
-import { chatHeader, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
+import { botInfo, botLink, chatHeader, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
 import { Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
 import { h } from "./dom.ts";
 import { openEditor } from "./editor.ts";
@@ -19,17 +19,18 @@ import {
   longPressKept, longPressMs, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
 import { recorderType, voiceFile } from "./ogg.ts";
 import { icon } from "./public.ts";
+import { track } from "./overlays.ts";
 import { openHtml, openPicture } from "./viewer.ts";
 
 /** CLI-46: recording needs a secure page and a browser that records. */
 const canRecord = () => window.isSecureContext && "MediaRecorder" in window && !!navigator.mediaDevices?.getUserMedia;
 
-/** `tools`: the theme button, the user menu and the Dalan mark, for the end of the header (CLI-45). */
+/** `tools`: the bell, the user menu and the Dalan mark, for the end of the header (CLI-45). */
 export function chatScreen(app: App, username: string, tools: HTMLElement[]): Screen {
   const t = app.language.t.bind(app.language);
   /** CLI-45: the words of the search; empty shows every message. */
   let query = "";
-  const header = chatHeader({ username, t, tools, onSearch: words => { query = words; draw(); } });
+  const header = chatHeader({ username, t, tools, onSearch: words => { query = words; draw(); }, onInfo: showInfo });
   const read = new ReadPosition();
   const keys = new KeyboardState();
   const pinBar = h("button", { type: "button", class: "pinned", dir: "auto", hidden: true });
@@ -332,13 +333,29 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     if (id !== null) void api.read(bot!.id, id).catch(() => {});
   }
 
+  /** CLI-115: the bot's details over the chat; closed by a new screen too. */
+  function showInfo(): void {
+    if (!bot) return;
+    const dialog = botInfo({
+      t, name: bot.name, username: bot.username, iconUrl: botIconUrl(bot.id, bot.icon_version), status: header.status.textContent ?? "",
+      link: botLink(location.origin, bot.username), qrUrl: `/api/bots/${bot.id}/qr`,
+      copy: text => navigator.clipboard.writeText(text),
+      share: navigator.share ? data => navigator.share(data) : null,
+      toast,
+    });
+    const untrack = track(() => dialog.close());
+    dialog.addEventListener("close", untrack);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   /** CLI-19: "online" or "last seen ..."; CLI-91: the offline bar. A failed call leaves both as they were. */
   async function refreshStatus(): Promise<void> {
     if (!bot) return;
     try {
       const status = await api.status(bot.id);
       const seen = app.language.seen(status, new Date());
-      header.status.textContent = seen ? ` · ${seen}` : "";
+      header.status.textContent = seen;
       offline.update(status, suspended);
     } catch {
       // The next round tries again.
