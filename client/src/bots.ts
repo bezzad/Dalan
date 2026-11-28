@@ -3,6 +3,8 @@ import { api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
+import { icon } from "./public.ts";
+import { toast } from "./toast.ts";
 
 export function botsScreen(app: App): Screen {
   const t = app.language.t.bind(app.language);
@@ -43,12 +45,26 @@ export function botsScreen(app: App): Screen {
           h("span", { dir: "ltr" }, `@${bot.username}`),
           ...(bot.unread > 0
             ? [h("span", { class: "badge", title: t("unread").replace("{n}", app.language.number(bot.unread)) }, app.language.number(bot.unread))]
-            : [])))));
+            : [])),
+          // CLI-103: take the chat off the list (REL-58), after asking.
+          h("button", { type: "button", class: "round", title: t("deleteChat"), "aria-label": t("deleteChat"), onclick: () => remove(bot) },
+            icon("close")))));
     }).catch(failure => {
       error.textContent = t(errorText(failure));
     });
   }
   load();
+
+  async function remove(bot: { id: number; username: string }): Promise<void> {
+    if (!confirm(t("deleteChatConfirm").replace("{name}", `@${bot.username}`))) return;
+    try {
+      await api.deleteChat(bot.id);
+      toast(t("chatDeleted"));
+      load();
+    } catch (failure) {
+      error.textContent = t(errorText(failure));
+    }
+  }
 
   // CLI-18: a new message or a read on another device loads the list again, at most once a second.
   let timer = 0;
