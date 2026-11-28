@@ -466,10 +466,12 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("span", { class: "hub" }, icon("gate")),
           h("ul", { class: "guards ticks" }, ...product.guards.map(guard => h("li", {}, icon("check"), h("span", {}, guard))))),
         h("span", { class: "wire" }),
-        h("div", { class: "split" }, ...product.branches.map(branch => h("div", { class: "branch" },
+        // CLI-107: the fork carries the traffic from the middle out to both branches.
+        h("div", { class: "split" }, h("span", { class: "fork", "aria-hidden": "true" }, h("i"), h("i")),
+          ...product.branches.map(branch => h("div", { class: "branch" },
           h("span", { class: "wire" }),
           h("span", { class: "tag", dir: "ltr" }, branch.via),
-          h("span", { class: "wire up" }),
+          h("span", { class: "wire" }),
           h("span", { class: "box" }, icon("computer"), h("span", { dir: "ltr" }, branch.to))))),
         h("span", { class: "frame-label" }, product.frame)),
       link(product.guide, labels[lang].getStarted, "button learn"));
