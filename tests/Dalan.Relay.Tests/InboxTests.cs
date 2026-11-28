@@ -203,6 +203,8 @@ public class InboxTests(PostgresServer postgres)
         Assert.Equal(40, text.Length);
         Assert.EndsWith(" " + SiteUrl + "/x/1", text, StringComparison.Ordinal);
         Assert.StartsWith("A rather", text, StringComparison.Ordinal);
+        // The access log line is written just after the SMS is sent, so wait for it too.
+        for (var i = 0; i < 200 && !(await app.AccessLogAsync()).Contains("Phone +989121230001 127.0.0.1"); i++) await Task.Delay(50, Cancel);
         Assert.Contains("Phone +989121230001 127.0.0.1", await app.AccessLogAsync());
         await Task.Delay(300, Cancel);
         Assert.Single(app.Sms.Notices);
