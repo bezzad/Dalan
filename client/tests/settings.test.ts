@@ -129,13 +129,10 @@ test("CLI-77 theme and language are radio cards that apply at once", () => {
   assert.match(preferences, /\["fa", "فارسی"\], \["en", "English"\]/);
 });
 
-test("CLI-77 the Builder section points to My bots and My apps; Access keys keeps the keys", () => {
+test("CLI-77 the Builder section shows only the state; the side menu has My bots, My apps and Admin", () => {
   const building = source("../src/settings/building.ts");
-  assert.match(building, /open\(t\("myBots"\), "\/bots"\)/);
-  assert.match(building, /open\(t\("myApps"\), "\/apps"\)/);
+  assert.doesNotMatch(building, /"\/bots"|"\/apps"|"\/admin"/);
   assert.match(building, /agentsPart\(app\)/);
-  // "My bots" and "My apps" link to the section (m25 moved the keys into the account, CLI-30).
-  assert.match(source("../src/builder.ts"), /href: "\/account\/keys"/);
 });
 
 test("CLI-77 each section has a title and a one-line help in both languages", () => {

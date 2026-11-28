@@ -34,10 +34,10 @@ test("CLI-23 no phone: My bots and the Builder section say to verify the mobile,
   }
 });
 
-test("CLI-23 a verified phone: the Builder section says they can build, with a link to My bots", () => {
+test("CLI-23 a verified phone: the Builder section says they can build (My bots is in the side menu)", () => {
   const section = source("../src/settings/building.ts");
   assert.match(section, /view === "bots" \? h\("p", \{ class: "note" \}, t\("builderCan"\)\)/);
-  assert.match(section, /open\(t\("myBots"\), "\/bots"\)/);
+  assert.doesNotMatch(section, /"\/bots"/);
   assert.match(texts.en.builderStateHelp, /verified mobile/);
   // Identity:AutoBuilder off: a phone that is not a builder gets a note, with no button.
   assert.match(section, /view === "closed" \? h\("p", \{ class: "note" \}, t\("builderClosed"\)\)/);
