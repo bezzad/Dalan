@@ -102,6 +102,15 @@ internal sealed class BotAdmin(
             await db.Showcase.CountAsync(e => e.State == ShowcaseState.Pending, cancellationToken));
     }
 
+    public async Task<IReadOnlyDictionary<DateOnly, int>> CreatedPerDayAsync(DateTimeOffset since, string timeZone, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Bots.Where(b => b.CreatedAt >= since)
+            .GroupBy(b => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(b.CreatedAt.UtcDateTime, timeZone).Date)
+            .Select(g => new { Day = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => DateOnly.FromDateTime(g.Day), g => g.Count, cancellationToken);
+    }
+
     public void EndUserStreams(long userId) => notifier.EndStreams(userId);
 
     /// <summary>ADM-12: "users" counts every chat of the bot, whatever its state: each is a person who started it.</summary>

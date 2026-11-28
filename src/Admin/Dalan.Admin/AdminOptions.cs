@@ -26,4 +26,19 @@ public sealed class AdminOptions
 
     /// <summary>ADM-15: the address bots call.</summary>
     public string BotApiUrl { get; set; } = "";
+
+    /// <summary>ADM-23 to ADM-25: the time zone whose dates are the statistics' days (an IANA name).</summary>
+    public string StatsTimeZone { get; set; } = "";
+
+    /// <summary>ADM-25: the longest range the admin may ask for, in days.</summary>
+    public int StatsMaxDays { get; set; }
+
+    /// <summary>ADM-25: how many of the most visited pages the stats give.</summary>
+    public int StatsTopPages { get; set; }
+
+    /// <summary>ADM-23: the longest page path that is counted.</summary>
+    public int PagePathMaxLength { get; set; }
+
+    /// <summary>ADM-23: different paths kept for one day; a new path past it counts as /other.</summary>
+    public int PagePathsPerDay { get; set; }
 }

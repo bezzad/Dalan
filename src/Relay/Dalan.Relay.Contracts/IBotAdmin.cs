@@ -42,6 +42,9 @@ public interface IBotAdmin
     /// <summary>ADM-19: all bots, those online now (REL-33), and showcase entries that wait for review.</summary>
     Task<BotCounts> CountAsync(CancellationToken cancellationToken);
 
+    /// <summary>ADM-25: bots made since <paramref name="since"/> (deleted ones too), by their date in <paramref name="timeZone"/>. A day with none is left out.</summary>
+    Task<IReadOnlyDictionary<DateOnly, int>> CreatedPerDayAsync(DateTimeOffset since, string timeZone, CancellationToken cancellationToken);
+
     /// <summary>AUTH-20: closes the live streams of a suspended user.</summary>
     void EndUserStreams(long userId);
 }

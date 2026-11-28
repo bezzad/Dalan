@@ -2,6 +2,7 @@ using Dalan.Admin.AccessLog;
 using Dalan.Admin.Audit;
 using Dalan.Admin.Contact;
 using Dalan.Admin.Settings;
+using Dalan.Admin.Stats;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dalan.Admin.Data;
@@ -14,6 +15,8 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
     public DbSet<SettingRow> Settings => Set<SettingRow>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<PageView> PageViews => Set<PageView>();
+    public DbSet<SiteDay> SiteDays => Set<SiteDay>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,6 +52,18 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
             message.ToTable("contact_messages");
             // ADM-17: "how many did this address send today".
             message.HasIndex(m => new { m.Address, m.At });
+        });
+
+        // ADM-23, ADM-24: only days, paths and numbers.
+        modelBuilder.Entity<PageView>(view =>
+        {
+            view.ToTable("page_views");
+            view.HasKey(v => new { v.Day, v.Path });
+        });
+        modelBuilder.Entity<SiteDay>(day =>
+        {
+            day.ToTable("site_days");
+            day.HasKey(d => d.Day);
         });
     }
 }

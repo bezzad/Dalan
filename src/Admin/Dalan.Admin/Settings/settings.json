@@ -125,6 +125,38 @@
     "risky": false,
     "restart": false
   },
+  "Admin:PagePathMaxLength": {
+    "group": "Admin",
+    "name": {
+      "fa": "طول نشانی صفحه در آمار",
+      "en": "Page path length in stats"
+    },
+    "help": {
+      "fa": "نشانی بلندتر از این در آمار بازدید شمرده نمی‌شود.",
+      "en": "A longer page path is not counted in the visit stats."
+    },
+    "unit": "characters",
+    "min": 10,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:PagePathsPerDay": {
+    "group": "Admin",
+    "name": {
+      "fa": "صفحه‌های جدا در روز",
+      "en": "Different pages a day"
+    },
+    "help": {
+      "fa": "بیش از این تعداد صفحه‌ی جدا در یک روز، صفحه‌ی تازه با نام /other شمرده می‌شود.",
+      "en": "Past this many different pages in a day, a new page counts as /other."
+    },
+    "unit": "pages",
+    "min": 10,
+    "max": 100000,
+    "risky": false,
+    "restart": false
+  },
   "Admin:PageSize": {
     "group": "Admin",
     "name": {
@@ -153,6 +185,52 @@
     },
     "unit": "",
     "risky": true,
+    "restart": false
+  },
+  "Admin:StatsMaxDays": {
+    "group": "Admin",
+    "name": {
+      "fa": "بیشترین بازه‌ی آمار",
+      "en": "Longest stats range"
+    },
+    "help": {
+      "fa": "بیشترین تعداد روزی که آمار یک‌جا نشان می‌دهد.",
+      "en": "The most days the stats show at once."
+    },
+    "unit": "days",
+    "min": 7,
+    "max": 3650,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:StatsTimeZone": {
+    "group": "Admin",
+    "name": {
+      "fa": "منطقه‌ی زمانی آمار",
+      "en": "Stats time zone"
+    },
+    "help": {
+      "fa": "روزهای آمار با تاریخ این منطقه حساب می‌شوند؛ یک نام IANA مثل Asia/Tehran. نام ناشناخته یعنی UTC.",
+      "en": "The stats count days by the date in this zone; an IANA name like Asia/Tehran. An unknown name means UTC."
+    },
+    "unit": "",
+    "risky": false,
+    "restart": false
+  },
+  "Admin:StatsTopPages": {
+    "group": "Admin",
+    "name": {
+      "fa": "صفحه‌های پربازدید",
+      "en": "Top pages shown"
+    },
+    "help": {
+      "fa": "تعداد صفحه‌های پربازدیدی که در آمار نشان داده می‌شود.",
+      "en": "How many of the most visited pages the stats show."
+    },
+    "unit": "pages",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
     "restart": false
   },
   "Dalan:IpLimitWindowSeconds": {
