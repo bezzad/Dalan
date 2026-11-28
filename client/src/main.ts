@@ -63,7 +63,7 @@ function showLogin(error: TextKey | null = null): void {
   live?.stop();
   app = live = screen = null;
   connection.reset();
-  authSettings().then(settings => show(loginScreen(language, settings, user => {
+  authSettings().then(settings => show(loginScreen(language, theme, settings, user => {
     // CLI-63: after login, the address the person came from; from the landing page, "My bots".
     history.replaceState(null, "", loginTarget(location.pathname, location.search, takeNext()));
     void enter(user).catch(fail);

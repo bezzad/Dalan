@@ -237,7 +237,6 @@ button.link { min-height: 0; padding: 4px 6px; border: 0; background: none; colo
 .row > button { flex: none; }
 
 /* Login */
-.login { justify-content: center; align-items: center; }
 .card {
   display: flex;
   flex-direction: column;
@@ -254,18 +253,6 @@ button.link { min-height: 0; padding: 4px 6px; border: 0; background: none; colo
 /* docs/UI.md: buttons in one row line up. A link button in a row (Back beside Next) has the same box as the others. */
 .card .row > button.link { align-self: center; min-height: 40px; padding-inline: 12px; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
-/* CLI-36: one card like ngrok: the name above, GitHub, "or", the form, the other ways at the bottom. */
-.login .brand { flex: none; font-size: 32px; font-weight: 800; text-align: center; }
-.login .card { gap: 12px; padding: 24px; }
-.login .card-body { display: flex; flex-direction: column; gap: 12px; }
-.login .card form { display: flex; flex-direction: column; gap: 8px; }
-.login .card > .links { justify-content: center; margin-inline: -24px; padding: 12px 24px 0; border-top: 1px solid var(--line); }
-.login .card > .links button.link { align-self: center; }
-/* CLI-36: one equal button per way to log in. */
-.login .ways { display: flex; flex-direction: column; gap: 10px; }
-.login .ways .error:empty { display: none; }
-.login .button.way { gap: 10px; min-height: 44px; border-radius: 10px; background: var(--surface); font-weight: 600; }
-.login .button.way svg { width: 20px; height: 20px; flex: none; }
 .scroller > .card { max-width: none; flex: none; }
 
 /* Bot list */
@@ -972,10 +959,72 @@ section.guide .code pre { max-height: none; }
 /* CLI-69: a field of 16px or more is never zoomed on focus; pinch and double tap zoom stay for people who need them. */
 input, textarea, select { font-size: 16px; }
 
-/* CLI-62: the gate above the login card, and the line between the password form and the other ways. */
-.login-logo { flex: none; display: flex; justify-content: center; }
-.login-logo .gate { width: 64px; height: 64px; }
-.login .or { text-align: center; color: var(--muted); font-size: 14px; }
+/* CLI-112: the login screen, after ngrok's login card (its principles only): the gate and the name above one bordered
+   card; full-width outline buttons for the other ways; "or" on a line; a label over each box, always 6px between them
+   and 16px between fields; one solid primary button; a footer row to sign up; language and theme in the top corner. */
+main.login {
+  position: relative;
+  /* safe: a card taller than the screen starts at the top and scrolls, never cut off above. */
+  justify-content: safe center;
+  align-items: center;
+  gap: 24px;
+  height: auto;
+  min-height: 100dvh;
+  padding-block: 72px 32px;
+  letter-spacing: -.006em;
+}
+:lang(fa) main.login { letter-spacing: 0; }
+.login-corner { position: absolute; inset-block-start: 16px; inset-inline-end: 16px; display: flex; gap: var(--space-s); }
+.login-head { flex: none; margin: 0; font-size: inherit; overflow: visible; white-space: normal; }
+.login-head a { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
+.login-logo { display: flex; }
+.login-logo .gate { width: 56px; height: 56px; }
+.login-head .brand { font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+:lang(fa) .login-head .brand { letter-spacing: 0; }
+.login .card { flex: none; gap: 0; max-width: 400px; padding: 0; border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.login .card-body { display: flex; flex-direction: column; gap: 16px; padding: 28px 28px 24px; }
+.login .card form { display: flex; flex-direction: column; gap: 16px; }
+.login .card form h2 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.login .card form h2 + .note { margin-block-start: -8px; }
+.login .field { display: flex; flex-direction: column; gap: 6px; }
+.login .field label { font-size: 14px; font-weight: 500; line-height: 1.4; }
+.login .field-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); }
+.login .field-head button.link.forgot { padding: 0; line-height: 1.4; color: var(--muted); font-size: 13px; }
+.login .field-head button.link.forgot:hover { color: var(--text); }
+.login input:not([type="checkbox"]) { height: 44px; padding-inline: 12px; border-color: var(--control-line); border-radius: 8px; }
+.login input:not([type="checkbox"]):focus { border-color: var(--brand); outline: 2px solid var(--brand-soft); outline-offset: 0; }
+.login .secret { position: relative; display: flex; }
+.login .secret input { padding-inline-end: 44px; }
+/* The password box is left to right in Persian too; the eye sits at the page's end side (left), so its room is there. */
+html[dir="rtl"] .login .secret input { padding-inline: 44px 12px; }
+.login button.eye {
+  position: absolute; inset-block: 0; inset-inline-end: 0;
+  width: 44px; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted);
+}
+.login button.eye:hover { color: var(--text); }
+.login button.eye .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.login .card form > button.primary { min-height: 44px; margin-block-start: 4px; border-radius: 8px; }
+/* Back, Send again and Change number come after the primary button, in the middle, like the footer links. */
+.login .card form > button.link { order: 1; align-self: center; margin-block-start: -4px; font-size: 15px; }
+.login .ways { display: flex; flex-direction: column; gap: 12px; }
+.login .or { display: flex; align-items: center; gap: 12px; margin-block: 4px; color: var(--muted); font-size: 14px; }
+.login .or::before, .login .or::after { content: ""; flex: 1; border-block-start: 1px solid var(--line); }
+.login .button.way {
+  gap: 10px; min-height: 44px; border-color: var(--control-line); border-radius: 8px;
+  background: transparent; color: var(--text); font-weight: 500; text-decoration: none;
+}
+.login .button.way:hover { background: var(--bg); border-color: var(--text); }
+.login .button.way svg { width: 18px; height: 18px; flex: none; }
+.login .card > .links:not(:empty) { padding: 0 28px 20px; margin-block-start: -8px; }
+.login .card > .links:empty { display: none; }
+.login .card-foot { padding: 18px 28px; border-block-start: 1px solid var(--line); background: var(--bg); font-size: 14px; text-align: center; }
+.login .card-foot button.link { display: inline; padding: 0; font-weight: 500; }
+.login .links.after button.link { color: var(--muted); font-size: 14px; }
+@media (max-width: 440px) {
+  .login .card-body { padding: 24px 20px 20px; }
+  .login .card > .links:not(:empty) { padding-inline: 20px; }
+  .login .card-foot { padding-inline: 20px; }
+}
 
 /* CLI-64: the guide as a stepper; a done step is green and closed. CLI-65: the key modal. */
 .stepper { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

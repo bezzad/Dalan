@@ -1,14 +1,16 @@
 // The login screen: the Dalan gate, then one card: the password form first (CLI-62), under it one button per other way
 // (CLI-36). GitHub (AUTH-27), email code (AUTH-24, AUTH-25), SMS code (AUTH-11, AUTH-12), password (AUTH-14) and the
-// development login (AUTH-06). Send again with a countdown (CLI-61).
+// development login (AUTH-06). Send again with a countdown (CLI-61). The look (CLI-112): ngrok's login card, its principles only.
 import { ApiError, api, type AuthSettings, type LoginAnswer, type User } from "./api.ts";
 import { errorText } from "./app.ts";
 import { latinDigits, phoneNumber } from "./digits.ts";
 import { h } from "./dom.ts";
 import type { Language, LangStorage, TextKey } from "./i18n.ts";
+import { glyph } from "./icon.ts";
 import { gate } from "./logo.ts";
 import { rememberNext } from "./next.ts";
 import { solve } from "./pow.ts";
+import { type Theme, themeButton } from "./theme.ts";
 import { isTotpStep, totpTicketIn } from "./totp.ts";
 import { readSmsCode } from "./webOtp.ts";
 
@@ -82,10 +84,12 @@ const smsMark = () => mark("M2.5 2.5h11v8h-7l-3 3v-3h-1z");
 const emailMark = () => mark("M1.5 3.5h13v9h-13zM1.5 3.5 8 9l6.5-5.5");
 
 export function loginScreen(
-  language: Language, settings: AuthSettings, onLogin: (user: User) => void, onLanguage: () => void, onBack: () => void,
-  firstError: TextKey | null = null): HTMLElement {
+  language: Language, theme: Theme, settings: AuthSettings, onLogin: (user: User) => void, onLanguage: () => void,
+  onBack: () => void, firstError: TextKey | null = null): HTMLElement {
   const t = language.t.bind(language);
   const body = h("div", { class: "card-body" });
+  // CLI-112: the card's footer row: "No account yet? Sign up with your mobile number", on the first card only.
+  const foot = h("p", { class: "card-foot" });
   const links = h("p", { class: "links" });
 
   /** CLI-61: a 429 with Retry-After says how long to wait; never "tomorrow". */
@@ -117,6 +121,12 @@ export function loginScreen(
     ...fields, error, submit);
   }
 
+  /** CLI-112: a label above its box, always the same space between them; `extra` sits at the label's end. */
+  function field(id: string, label: TextKey, input: Node, extra: Node | null = null): HTMLElement {
+    const name = h("label", { for: id }, t(label));
+    return h("div", { class: "field" }, extra ? h("div", { class: "field-head" }, name, extra) : name, input);
+  }
+
   const backButton = () => h("button", { type: "button", class: "link", onclick: () => choices() }, t("back"));
 
   /** CLI-92: a login that needs the second factor asks for the code here; any other answer is the user. */
@@ -132,7 +142,7 @@ export function loginScreen(
       maxlength: "32", required: true });
     const trust = h("input", { id: "totp-trust", type: "checkbox" });
     return form("totpTitle", "totpNote", "login", [
-      h("label", { for: "totp" }, t("totpCode")), code,
+      field("totp", "totpCode", code),
       h("label", { class: "check", for: "totp-trust" }, trust, h("span", {}, t("totpTrust"))),
       backButton(),
     ], async () => onLogin(await api.totpLogin(ticket, latinDigits(code.value.trim()), trust.checked)));
@@ -180,9 +190,10 @@ export function loginScreen(
     const view = h("div", { class: "ways" },
       h("p", { class: "error", role: "alert" }, error ? t(error) : ""),
       password(),
-      ...(buttons.length > 0 ? [h("p", { class: "or" }, t("or")), ...buttons] : []));
+      ...(buttons.length > 0 ? [h("p", { class: "or" }, h("span", {}, t("or"))), ...buttons] : []));
     show(view);
     bottomLinks(null);
+    foot.hidden = false;
   }
 
   /** Step 1: the phone or email. The browser does the proof of work (CLI-10), then the server sends the code. */
@@ -190,7 +201,7 @@ export function loginScreen(
     const way = channels[channel];
     const target = way.input();
     const working = h("p", { class: "note", role: "status" });
-    return form(way.title, way.note, "sendCode", [h("label", { for: target.id }, t(way.label)), target, working, backButton()], async () => {
+    return form(way.title, way.note, "sendCode", [field(target.id, way.label, target), working, backButton()], async () => {
       const to = way.clean(target.value);
       working.textContent = t("preparing");
       try {
@@ -208,8 +219,8 @@ export function loginScreen(
     const code = h("input", {
       id: "code", type: "text", inputmode: "numeric", dir: "ltr", autocomplete: "one-time-code", maxlength: String(sent.code_digits), required: true });
     const name = nameInput();
-    const nameLabel = h("label", { for: "name", hidden: true }, t(way.newName));
-    name.hidden = name.disabled = true;
+    const nameField = field("name", way.newName, name);
+    nameField.hidden = name.disabled = true;
     // CLI-95: a new email makes a new account; the person may have one already, by mobile number.
     const newAccount = h("p", { class: "note", hidden: true }, t("newAccountNote"));
 
@@ -244,8 +255,8 @@ export function loginScreen(
     const reading = new AbortController();
     const view = form(way.title, way.sent, "login", [
       h("p", { dir: "ltr" }, to),
-      h("label", { for: "code" }, t("code")), code,
-      newAccount, nameLabel, name,
+      field("code", "code", code),
+      newAccount, nameField,
       again,
       h("button", { type: "button", class: "link", onclick: () => open(channel) }, t(way.change)),
     ], async () => {
@@ -254,7 +265,7 @@ export function loginScreen(
         loggedIn(await way.verify(to, latinDigits(code.value), name.disabled ? undefined : name.value));
       } catch (failure) {
         if (!(failure instanceof ApiError && failure.code === "name_required")) throw failure;
-        nameLabel.hidden = name.hidden = name.disabled = false;
+        nameField.hidden = name.disabled = false;
         newAccount.hidden = channel !== "email";
         name.focus();
       }
@@ -277,9 +288,25 @@ export function loginScreen(
   function password(): HTMLElement {
     const login = h("input", { id: "login", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "username", required: true });
     const secret = h("input", { id: "password", type: "password", dir: "ltr", autocomplete: "current-password", required: true });
+    // CLI-112: the eye shows or hides the password; the focus stays where it was.
+    const eye = h("button", { type: "button", class: "eye", "aria-controls": "password" });
+    const drawEye = () => {
+      const shown = secret.type === "text";
+      eye.replaceChildren(glyph(shown ? "eyeOff" : "eye"));
+      eye.title = t(shown ? "hidePassword" : "showPassword");
+      eye.setAttribute("aria-label", eye.title);
+      eye.setAttribute("aria-pressed", String(shown));
+    };
+    eye.addEventListener("click", () => {
+      secret.type = secret.type === "password" ? "text" : "password";
+      drawEye();
+    });
+    drawEye();
+    // CLI-112: there is no reset by email; a code by SMS logs in, and the password is set again in Login and security.
+    const forgot = h("button", { type: "button", class: "link forgot", onclick: () => open("sms") }, t("forgotPassword"));
     return form(null, null, "login", [
-      h("label", { for: "login" }, t("loginName")), login,
-      h("label", { for: "password" }, t("password")), secret,
+      field("login", "loginName", login),
+      field("password", "password", h("div", { class: "secret" }, secret, eye), forgot),
     ], async () => loggedIn(await api.passwordLogin(phoneNumber(login.value), secret.value)));
   }
 
@@ -287,8 +314,8 @@ export function loginScreen(
     const phone = phoneInput();
     const name = nameInput();
     return form("devLoginTitle", "devLoginNote", "login", [
-      h("label", { for: "phone" }, t("phone")), phone,
-      h("label", { for: "name" }, t("name")), name,
+      field("phone", "phone", phone),
+      field("name", "name", name),
       backButton(),
     ], async () => loggedIn(await api.devLogin(phoneNumber(phone.value), name.value)));
   }
@@ -313,20 +340,33 @@ export function loginScreen(
   function open(mode: Mode): void {
     show(mode === "dev" ? dev() : askCode(mode));
     bottomLinks(mode);
+    foot.hidden = true;
   }
+
+  foot.append(t("noAccount"), " ", h("button", { type: "button", class: "link", onclick: () => open("sms") }, t("signUp")));
 
   // CLI-92: back from a GitHub login that needs the code (`/?totp=<ticket>`).
   const ticket = totpTicketIn(location.search);
   if (ticket) {
     history.replaceState(null, "", location.pathname);
     show(totpStep(ticket));
+    foot.hidden = true;
   } else choices(firstError);
   return h("main", { class: "login" },
-    // CLI-62: the Dalan gate above the card.
-    h("div", { class: "login-logo" }, gate()),
-    h("h1", { class: "brand" }, t("appName")),
-    h("section", { class: "card" }, body, links),
-    h("p", { class: "links" },
-      h("button", { type: "button", class: "link", onclick: onLanguage }, t("language")),
-      h("button", { type: "button", class: "link", onclick: onBack }, t("back"))));
+    // CLI-112: language and theme in the top corner at the end side, so a visitor picks them before the login.
+    h("div", { class: "login-corner" },
+      h("button", { type: "button", class: "round lang", title: t("language"), "aria-label": t("language"), onclick: onLanguage },
+        glyph("globe")),
+      themeButton(theme, t)),
+    // CLI-62: the Dalan gate above the card; with the name it is a link home.
+    h("h1", { class: "login-head" }, h("a", {
+      href: "/",
+      onclick: (event: Event) => {
+        event.preventDefault();
+        onBack();
+      },
+    }, h("span", { class: "login-logo" }, gate()), h("span", { class: "brand" }, t("appName")))),
+    h("section", { class: "card" }, body, links, foot),
+    h("p", { class: "links after" },
+      h("button", { type: "button", class: "link", onclick: onBack }, t("home"))));
 }

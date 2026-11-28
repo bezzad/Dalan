@@ -109,7 +109,7 @@ test("CLI-95 a new email address shows, above the name box, that this makes a ne
   // The note is hidden until the server asks for a name, and only on the email way.
   assert.match(login, /const newAccount = h\("p", \{ class: "note", hidden: true \}, t\("newAccountNote"\)\);/);
   assert.match(login, /newAccount\.hidden = channel !== "email";/);
-  assert.match(login, /newAccount, nameLabel, name,/);
+  assert.match(login, /newAccount, nameField,/);
   assert.match(texts.en.newAccountNote, /new account/);
   assert.match(texts.en.newAccountNote, /mobile number/);
   assert.match(texts.en.newAccountNote, new RegExp(texts.en.sectionProfile));
