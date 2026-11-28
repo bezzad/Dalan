@@ -5,4 +5,4 @@ Owner asked 2026-11-28 (screenshot). Failing test with the rule ID first; CI on 
 - [x] 1. Browser tests in both languages, on a computer and an iPhone: card, fields, eye, Forgot password, Sign up, corner tools, two-step code (CLI-112)
 - [x] 2. Client: `login.ts` (fields, eye, footer, corner tools), CSS, texts, glyphs
 - [x] 3. docs/UI.md "Login screen"
-- [ ] 4. CI green, final review, merge, deploy, archive
+- [x] 4. CI green, final review, merge, deploy, archive
