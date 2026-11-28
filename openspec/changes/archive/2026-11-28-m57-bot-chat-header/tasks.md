@@ -6,4 +6,4 @@ Owner asked 2026-11-28 (phone screenshot of a bot chat). Failing test with the r
 - [x] 2. Server: the QR endpoint (QRCoder, as for AUTH-37)
 - [x] 3. Client: the header, the details dialog, the theme line in the user menu, the message bar heights, texts in both languages
 - [x] 4. docs/UI.md
-- [ ] 5. CI green, final review, merge, deploy, archive
+- [x] 5. CI green, final review, merge, deploy, archive (archived in the same PR, #157)
