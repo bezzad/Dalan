@@ -61,6 +61,7 @@ internal static class TunnelEndpoints
             var (error, name, claimed) = await book.ClaimAsync(userId, names, http.RequestAborted);
             if (error != ClaimError.None) return ClaimFailed(error, name, settings);
             clean = claimed;
+            await book.MarkConnectedAsync(userId, clean, http.RequestAborted);
         }
 
         // SITE-26: "dalan http --login".

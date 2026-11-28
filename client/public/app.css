@@ -1176,6 +1176,17 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 .top-pages .share { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--brand-soft); z-index: 0; }
 .top-pages code, .top-pages .count { position: relative; z-index: 1; overflow-wrap: anywhere; }
 .top-pages .count { font-variant-numeric: tabular-nums; }
+/* CLI-115: the start funnel: a row per step over a bar of its share of the joined users; a click lists who stopped there. */
+.funnel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.funnel .row-line { position: relative; display: grid; grid-template-columns: 1fr auto 4.5em; align-items: center; gap: 12px; inline-size: 100%;
+  min-height: 40px; height: auto; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text);
+  font: inherit; text-align: start; overflow: hidden; }
+.funnel button.row-line { cursor: pointer; }
+.funnel button.row-line:hover { border-color: var(--brand); }
+.funnel .share { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--brand-soft); }
+.funnel .name, .funnel .count, .funnel .drop { position: relative; }
+.funnel .count { font-weight: 600; font-variant-numeric: tabular-nums; }
+.funnel .drop { text-align: end; font-variant-numeric: tabular-nums; }
 /* CLI-83: a setting row shows its key small and grey under its name. */
 .admin-setting .key { font-size: var(--text-small); color: var(--muted); overflow-wrap: anywhere; }
 .admin-setting .badges:empty { display: none; }

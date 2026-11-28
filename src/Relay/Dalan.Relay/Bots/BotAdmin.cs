@@ -111,6 +111,17 @@ internal sealed class BotAdmin(
             .ToDictionaryAsync(g => DateOnly.FromDateTime(g.Day), g => g.Count, cancellationToken);
     }
 
+    public async Task<BotProgress> ProgressAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var owned = db.Bots.AsNoTracking().Where(b => userIds.Contains(b.OwnerUserId));
+        var made = await owned.Select(b => b.OwnerUserId).Distinct().ToListAsync(cancellationToken);
+        var connected = await owned.Where(b => b.LastSeenAt != null).Select(b => b.OwnerUserId).Distinct().ToListAsync(cancellationToken);
+        var used = await owned.Where(b => db.Memberships.Any(m => m.BotId == b.Id && m.UserId != b.OwnerUserId))
+            .Select(b => b.OwnerUserId).Distinct().ToListAsync(cancellationToken);
+        return new BotProgress(made.ToHashSet(), connected.ToHashSet(), used.ToHashSet());
+    }
+
     public void EndUserStreams(long userId) => notifier.EndStreams(userId);
 
     /// <summary>ADM-12: "users" counts every chat of the bot, whatever its state: each is a person who started it.</summary>

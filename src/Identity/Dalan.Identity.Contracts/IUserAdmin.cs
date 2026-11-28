@@ -37,6 +37,9 @@ public sealed record AdminUser(
     bool Suspended,
     DateTimeOffset? LastActiveAt);
 
+/// <summary>ADM-26: a user of the start funnel: who and how far as a builder.</summary>
+public sealed record NewUser(long Id, BuilderState Builder, DateTimeOffset CreatedAt);
+
 /// <summary>ADM-19: counts for the admin overview.</summary>
 public sealed record UserCounts(int Users, int NewUsers, int BuilderRequests);
 
@@ -69,6 +72,12 @@ public interface IUserAdmin
 
     /// <summary>ADM-25: users made since <paramref name="since"/>, by their date in <paramref name="timeZone"/> (an IANA name). A day with none is left out.</summary>
     Task<IReadOnlyDictionary<DateOnly, int>> CreatedPerDayAsync(DateTimeOffset since, string timeZone, CancellationToken cancellationToken);
+
+    /// <summary>ADM-26: every user made since <paramref name="since"/>.</summary>
+    Task<IReadOnlyList<NewUser>> JoinedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>ADM-27: these users, newest first; ids that do not exist are left out.</summary>
+    Task<IReadOnlyList<AdminUser>> FindAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken);
 
     /// <summary>An Iranian mobile number in any form as +989121234567, or null.</summary>
     string? NormalizePhone(string? input);

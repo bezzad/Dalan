@@ -220,7 +220,7 @@ internal static class AdminEndpoints
     }
 
     /// <summary>ADM-11: Identity knows the users, Relay counts their bots; they meet here.</summary>
-    private static async Task<IEnumerable<UserJson>> WithBotsAsync(
+    internal static async Task<IEnumerable<UserJson>> WithBotsAsync(
         IReadOnlyList<AdminUser> users, IBotAdmin bots, CancellationToken cancellationToken)
     {
         var counts = await bots.CountByOwnerAsync([.. users.Select(u => u.Id)], cancellationToken);

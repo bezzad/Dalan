@@ -10,6 +10,11 @@ public sealed record ShowcaseRequest(
     long BotId, string Username, string Name, long OwnerUserId, bool Suspended, string Description, string Category, bool Icon,
     DateTimeOffset UpdatedAt);
 
+/// <summary>
+/// ADM-26: of the users asked about, who owns a bot (deleted ones too), whose bot ever polled, and whose bot another person chatted with.
+/// </summary>
+public sealed record BotProgress(IReadOnlySet<long> Made, IReadOnlySet<long> Connected, IReadOnlySet<long> Used);
+
 /// <summary>ADM-19: counts for the admin overview.</summary>
 public sealed record BotCounts(int Bots, int Online, int ShowcaseRequests);
 
@@ -44,6 +49,9 @@ public interface IBotAdmin
 
     /// <summary>ADM-25: bots made since <paramref name="since"/> (deleted ones too), by their date in <paramref name="timeZone"/>. A day with none is left out.</summary>
     Task<IReadOnlyDictionary<DateOnly, int>> CreatedPerDayAsync(DateTimeOffset since, string timeZone, CancellationToken cancellationToken);
+
+    /// <summary>ADM-26: how far these users got with bots.</summary>
+    Task<BotProgress> ProgressAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken);
 
     /// <summary>AUTH-20: closes the live streams of a suspended user.</summary>
     void EndUserStreams(long userId);

@@ -117,6 +117,14 @@ export interface SiteStats {
   top_pages: { path: string; views: number }[];
 }
 
+/** ADM-26, ADM-27: the steps in order; `stuck` only when a step was asked for. */
+export interface Funnel {
+  steps: { step: FunnelStep; users: number }[];
+  stuck: AdminUser[] | null;
+}
+
+export type FunnelStep = "joined" | "asked" | "builder" | "made" | "connected" | "used";
+
 export interface AdminOverview {
   users: number;
   users_new_7d: number;
@@ -461,6 +469,9 @@ export const api = {
   adminOverview: () => call<AdminOverview>("GET", "/api/admin/overview"),
   /** ADM-25: the last `days` days, today last. */
   adminStats: (days: number) => call<SiteStats>("GET", `/api/admin/stats?days=${days}`),
+  /** ADM-26, ADM-27: with a step, also the users stuck there. */
+  adminFunnel: (days: number, step?: FunnelStep) =>
+    call<Funnel>("GET", `/api/admin/funnel?days=${days}${step ? `&step=${step}` : ""}`),
   adminSettings: async () => (await call<{ settings: Setting[] }>("GET", "/api/admin/settings")).settings,
   setSetting: (key: string, value: string) => call<Setting>("PUT", `/api/admin/settings/${encodeURIComponent(key)}`, { value }),
   resetSetting: (key: string) => call<Setting>("DELETE", `/api/admin/settings/${encodeURIComponent(key)}`),

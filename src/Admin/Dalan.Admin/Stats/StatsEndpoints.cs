@@ -19,6 +19,11 @@ internal sealed record StatsDayJson(string? Day, int Views, int Visitors, int Us
 
 internal sealed record TopPageJson(string Path, int Views);
 
+internal sealed record FunnelStepJson(string Step, int Users);
+
+/// <summary>ADM-26, ADM-27. <c>Stuck</c> is null unless a step was asked for.</summary>
+internal sealed record FunnelJson(IEnumerable<FunnelStepJson> Steps, IEnumerable<UserJson>? Stuck);
+
 internal sealed record StatsJson(string TimeZone, string Today, IEnumerable<StatsDayJson> Days, StatsDayJson Totals, IEnumerable<TopPageJson> TopPages);
 
 /// <summary>ADM-23 to ADM-25: the client counts its pages; the admin reads the numbers.</summary>
@@ -29,7 +34,9 @@ internal static class StatsEndpoints
     public static void MapStats(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/views", ViewAsync);
-        endpoints.MapGroup("/api/admin").RequireAuthorization().AddEndpointFilter<AdminFilter>().MapGet("/stats", StatsAsync);
+        var admin = endpoints.MapGroup("/api/admin").RequireAuthorization().AddEndpointFilter<AdminFilter>();
+        admin.MapGet("/stats", StatsAsync);
+        admin.MapGet("/funnel", FunnelAsync);
     }
 
     /// <summary>ADM-23, ADM-24: no session is read and nothing about the caller is kept, so there is no access log row.</summary>
@@ -43,21 +50,74 @@ internal static class StatsEndpoints
         return Results.NoContent();
     }
 
+    /// <summary>The "days" of the query (ADM-25), or null when it is not a whole number in range.</summary>
+    private static int? Days(HttpContext http, AdminOptions settings)
+    {
+        var text = http.Request.Query["days"].ToString();
+        if (text.Length == 0) return DefaultDays;
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count >= 1 && count <= settings.StatsMaxDays
+            ? count : null;
+    }
+
+    private static IResult BadDays(AdminOptions settings) =>
+        AdminJson.Error(StatusCodes.Status400BadRequest, "bad_days", $"\"days\" must be a whole number from 1 to {settings.StatsMaxDays}.");
+
+    /// <summary>The first day of a range of <paramref name="count"/> days that ends today, and its start as a time.</summary>
+    private static (DateOnly First, DateTimeOffset Since) Range(ViewCounter counter, int count)
+    {
+        var zone = counter.Zone();
+        var first = counter.Today().AddDays(1 - count);
+        return (first, new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(first.ToDateTime(TimeOnly.MinValue), zone)));
+    }
+
+    /// <summary>ADM-26: the steps in order; a user is counted in each step they reached.</summary>
+    internal static readonly string[] Steps = ["joined", "asked", "builder", "made", "connected", "used"];
+
+    private static async Task<IResult> FunnelAsync(
+        HttpContext http, ViewCounter counter, IUserAdmin users, IBotAdmin bots, ISiteAdmin sites, IOptionsMonitor<AdminOptions> options)
+    {
+        var settings = options.CurrentValue;
+        if (Days(http, settings) is not { } count) return BadDays(settings);
+        var asked = http.Request.Query["step"].ToString();
+        var stuckAt = asked.Length == 0 ? -1 : Array.IndexOf(Steps, asked);
+        if (asked.Length > 0 && (stuckAt < 0 || stuckAt == Steps.Length - 1))
+            return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_step",
+                $"\"step\" must be one of {string.Join(", ", Steps[..^1])}: the users who reached it but not the next.");
+
+        var cancel = http.RequestAborted;
+        var joined = await users.JoinedSinceAsync(Range(counter, count).Since, cancel);
+        var ids = joined.Select(u => u.Id).ToList();
+        var botProgress = await bots.ProgressAsync(ids, cancel);
+        var siteProgress = await sites.ProgressAsync(ids, cancel);
+        Func<NewUser, bool>[] reached =
+        [
+            _ => true,
+            u => u.Builder != BuilderState.None,
+            u => u.Builder == BuilderState.Approved,
+            u => botProgress.Made.Contains(u.Id) || siteProgress.Made.Contains(u.Id),
+            u => botProgress.Connected.Contains(u.Id) || siteProgress.Connected.Contains(u.Id),
+            u => botProgress.Used.Contains(u.Id),
+        ];
+        var steps = Steps.Select((step, index) => new FunnelStepJson(step, joined.Count(reached[index]))).ToList();
+        if (stuckAt < 0) return AdminJson.Ok(new FunnelJson(steps, null));
+
+        var stuckIds = joined.Where(u => reached[stuckAt](u) && !reached[stuckAt + 1](u))
+            .OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id).Take(settings.PageSize).Select(u => u.Id).ToList();
+        var stuck = await users.FindAsync(stuckIds, cancel);
+        return AdminJson.Ok(new FunnelJson(steps, await AdminEndpoints.WithBotsAsync(stuck, bots, cancel)));
+    }
+
     private static async Task<IResult> StatsAsync(
         HttpContext http, ViewCounter counter, IUserAdmin users, IBotAdmin bots, ISiteAdmin sites,
         IDbContextFactory<AdminDb> dbFactory, IOptionsMonitor<AdminOptions> options)
     {
         var settings = options.CurrentValue;
-        var text = http.Request.Query["days"].ToString();
-        var count = DefaultDays;
-        if (text.Length > 0 && (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out count) || count < 1 || count > settings.StatsMaxDays))
-            return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_days", $"\"days\" must be a whole number from 1 to {settings.StatsMaxDays}.");
+        if (Days(http, settings) is not { } count) return BadDays(settings);
 
         var cancel = http.RequestAborted;
         var zone = counter.Zone();
         var today = counter.Today();
-        var first = today.AddDays(1 - count);
-        var since = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(first.ToDateTime(TimeOnly.MinValue), zone));
+        var (first, since) = Range(counter, count);
 
         var newUsers = await users.CreatedPerDayAsync(since, zone.Id, cancel);
         var newBots = await bots.CreatedPerDayAsync(since, zone.Id, cancel);

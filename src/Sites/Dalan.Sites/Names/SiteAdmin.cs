@@ -29,4 +29,15 @@ internal sealed class SiteAdmin(TunnelHub hub, IDbContextFactory<SitesDb> dbFact
             .ToDictionaryAsync(g => DateOnly.FromDateTime(g.Day), g => g.Count, cancellationToken);
         return new SitesPerDay(sites, demos);
     }
+
+    public async Task<SiteProgress> ProgressAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var sites = db.Sites.AsNoTracking().Where(s => userIds.Contains(s.OwnerUserId));
+        var siteOwners = await sites.Select(s => s.OwnerUserId).Distinct().ToListAsync(cancellationToken);
+        var connected = await sites.Where(s => s.ConnectedAt != null).Select(s => s.OwnerUserId).Distinct().ToListAsync(cancellationToken);
+        var demoOwners = await db.Demos.AsNoTracking().Where(d => userIds.Contains(d.OwnerUserId))
+            .Select(d => d.OwnerUserId).Distinct().ToListAsync(cancellationToken);
+        return new SiteProgress(siteOwners.Concat(demoOwners).ToHashSet(), connected.Concat(demoOwners).ToHashSet());
+    }
 }

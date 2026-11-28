@@ -148,6 +148,19 @@ internal sealed class UserAdmin(
             .ToDictionaryAsync(g => DateOnly.FromDateTime(g.Day), g => g.Count, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<NewUser>> JoinedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Users.AsNoTracking().Where(u => u.CreatedAt >= since)
+            .Select(u => new NewUser(u.Id, u.Builder, u.CreatedAt)).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AdminUser>> FindAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await Shape(db, db.Users.Where(u => userIds.Contains(u.Id)).OrderByDescending(u => u.Id)).ToListAsync(cancellationToken);
+    }
+
     public string? NormalizePhone(string? input) => PhoneNumber.Normalize(input?.Replace(" ", "", StringComparison.Ordinal));
 
     public string? NormalizeEmail(string? input) => EmailAddress.Normalize(input);
