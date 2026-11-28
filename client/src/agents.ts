@@ -1,7 +1,9 @@
 // CLI-30: the "Access keys" section of the settings area (CLI-77): access keys (AUTH-21), their addresses (AUTH-38) and the ready prompt.
+// CLI-110: "New key" and Documentation over the list; with no key, the empty state with both.
 import { ApiError, api, type AccessKey } from "./api.ts";
 import { errorText, type App } from "./app.ts";
 import { h } from "./dom.ts";
+import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { toast } from "./toast.ts";
 import { readyPrompt } from "./pages.ts";
 import { parseAddresses } from "./settings/account.ts";
@@ -28,9 +30,25 @@ export function agentsPart(app: App): HTMLElement {
       }, t("copy")));
   };
 
+  let formOpen = false;
+  const actions = h("div", { class: "row wrap list-actions" });
+  const empty = h("div", {});
+  const openForm = () => {
+    formOpen = true;
+    draw();
+    name.focus();
+  };
+  const newKey = () => newButton(t("newKey"), openForm);
+  const docs = () => docsMenu("keys", t, path => app.go(path));
+
   function draw(): void {
-    list.replaceChildren(...(keys.length === 0 ? [h("li", { class: "note" }, t("noKeys"))] : []),
-      ...keys.map(key => h("li", {},
+    const none = keys.length === 0 && !formOpen;
+    actions.replaceChildren(...(none ? [] : [newKey(), docs()]));
+    actions.hidden = none;
+    empty.replaceChildren(...(none ? [emptyState("key", t("sectionKeys"), t("keysEmptyText"), newKey(), docs())] : []));
+    form.hidden = !formOpen;
+    list.hidden = keys.length === 0;
+    list.replaceChildren(...keys.map(key => h("li", {},
         h("div", { class: "line" },
           h("strong", { dir: "auto" }, key.name),
           h("span", { class: "note" }, t("keyExpires").replace("{n}", app.language.day(key.expires_at))),
@@ -99,6 +117,7 @@ export function agentsPart(app: App): HTMLElement {
         const made = await api.makeKey(name.value.trim());
         keys = [...keys, { id: made.id, name: made.name, created_at: made.created_at, expires_at: made.expires_at, addresses: [] }];
         name.value = "";
+        formOpen = false;
         draw();
         show(made.key);
       } catch (failure) {
@@ -107,7 +126,9 @@ export function agentsPart(app: App): HTMLElement {
     },
   },
   h("label", { for: "new-key-name" }, t("keyName")), name,
-  h("button", { type: "submit", class: "primary" }, t("makeKey")));
+  h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, t("makeKey")),
+    h("button", { type: "button", onclick: () => { formOpen = false; name.value = ""; draw(); } }, t("cancel"))));
+  form.hidden = true;
 
   Promise.all([api.accessKeys(), api.publicSettings()]).then(([found, settings]) => {
     keys = found;
@@ -116,7 +137,7 @@ export function agentsPart(app: App): HTMLElement {
   }).catch(failed);
 
   // The section head of the settings page (Access keys) already has the title and the note.
-  return h("section", { class: "card" },
-    error, shown, list, form,
-    h("label", {}, t("readyPrompt")), prompt, copyButton(() => prompt.value));
+  return h("div", { class: "column" },
+    h("section", { class: "card column" }, actions, error, empty, shown, form, list),
+    h("section", { class: "card column" }, h("label", {}, t("readyPrompt")), prompt, copyButton(() => prompt.value)));
 }

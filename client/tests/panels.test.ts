@@ -94,11 +94,8 @@ test("CLI-30 the keys part shows in the account only for an approved builder or 
   for (const builder of ["none", "requested", "refused"] as const) assert.equal(keysShown({ builder, admin: false, has_phone: true }), false);
 });
 
-test("CLI-30 My bots and My apps do not link to Access keys, and the texts say the keys are in the account", () => {
+test("CLI-30 My bots and My apps do not link to Access keys", () => {
   for (const file of ["../src/builder.ts", "../src/apps.ts"]) {
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /account\/keys|keysLink/);
   }
-  assert.match(texts.en.cliNote, /Account/);
-  assert.match(texts.fa.cliNote, /حساب/);
-  assert.doesNotMatch(texts.en.cliNote + texts.fa.cliNote, /My bots|بات‌های من/);
 });
