@@ -1100,6 +1100,33 @@ ul.sessions li button.link { align-self: flex-start; }
 .card.stat { gap: 2px; color: var(--text); text-decoration: none; }
 .card.stat:hover { border-color: var(--brand); }
 .card.stat .number { font-size: var(--text-title); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* CLI-114: site statistics under the overview cards: a range, cards that pick the charted number, a bar chart, top pages. */
+.site-stats { margin-block-start: 24px; gap: 12px; }
+.site-stats > .line { justify-content: space-between; flex-wrap: wrap; }
+.site-stats h2 { margin: 0; font-size: 18px; }
+.site-stats h3 { margin: 0; font-size: 15px; }
+.segments { display: inline-flex; gap: 4px; }
+.segments button[aria-pressed="true"], button.card.stat[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.site-stats .stats { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+button.card.stat { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; height: auto; min-height: 0; padding: 16px; font: inherit; text-align: start; cursor: pointer; }
+.chart { position: relative; margin: 0; padding-block-start: 20px; }
+.chart svg { display: block; inline-size: 100%; block-size: 160px; overflow: visible; }
+/* Time runs from the right in Persian. */
+[dir="rtl"] .chart svg { transform: scaleX(-1); }
+.chart .top { position: absolute; inset-block-start: 0; inset-inline-start: 0; font-variant-numeric: tabular-nums; }
+.chart .bar { fill: var(--brand); }
+.chart .bar.zero { fill: var(--line); }
+.chart .hit { fill: transparent; }
+.chart g.on .bar { fill: var(--text); }
+.chart .base { stroke: var(--control-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-tip { position: absolute; inset-block-start: 0; inline-size: max-content; padding: 2px 8px; border-radius: 6px;
+  background: var(--text); color: var(--bg); font-size: var(--text-small); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+.top-pages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.top-pages code { background: none; padding: 0; }
+.top-pages li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px; border-radius: 6px; overflow: hidden; }
+.top-pages .share { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--brand-soft); z-index: 0; }
+.top-pages code, .top-pages .count { position: relative; z-index: 1; overflow-wrap: anywhere; }
+.top-pages .count { font-variant-numeric: tabular-nums; }
 /* CLI-83: a setting row shows its key small and grey under its name. */
 .admin-setting .key { font-size: var(--text-small); color: var(--muted); overflow-wrap: anywhere; }
 .admin-setting .badges:empty { display: none; }

@@ -6,6 +6,7 @@ using Dalan.Admin.Settings;
 using Dalan.Admin.Contracts;
 using Dalan.Admin.Data;
 using Dalan.Admin.PublicPages;
+using Dalan.Admin.Stats;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ public static class AdminService
         services.AddSingleton<IAuditLog, AuditLogService>();
         services.AddSingleton<SettingsCatalog>();
         services.AddSingleton<SettingsService>();
+        services.AddSingleton<ViewCounter>();
         return services;
     }
 
@@ -42,6 +44,7 @@ public static class AdminService
         endpoints.MapPublicSettings();
         endpoints.MapLlmsTxt();
         endpoints.MapContact();
+        endpoints.MapStats();
         return endpoints;
     }
 

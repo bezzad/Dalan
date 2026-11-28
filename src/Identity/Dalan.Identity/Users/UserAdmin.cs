@@ -139,6 +139,15 @@ internal sealed class UserAdmin(
             await db.Users.CountAsync(u => u.Builder == BuilderState.Requested, cancellationToken));
     }
 
+    public async Task<IReadOnlyDictionary<DateOnly, int>> CreatedPerDayAsync(DateTimeOffset since, string timeZone, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Users.Where(u => u.CreatedAt >= since)
+            .GroupBy(u => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(u.CreatedAt.UtcDateTime, timeZone).Date)
+            .Select(g => new { Day = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => DateOnly.FromDateTime(g.Day), g => g.Count, cancellationToken);
+    }
+
     public string? NormalizePhone(string? input) => PhoneNumber.Normalize(input?.Replace(" ", "", StringComparison.Ordinal));
 
     public string? NormalizeEmail(string? input) => EmailAddress.Normalize(input);

@@ -9,7 +9,7 @@ namespace Dalan.Sites.Tunnel;
 /// In memory: the session of each site name, and the requests that wait for an answer.
 /// With more than one server this becomes shared, like the bot queue.
 /// </summary>
-public sealed class TunnelHub(TimeProvider time, IOptionsMonitor<SitesOptions> options) : ISiteAdmin
+public sealed class TunnelHub(TimeProvider time, IOptionsMonitor<SitesOptions> options)
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TunnelSession> _bySite = [];

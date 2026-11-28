@@ -4,6 +4,7 @@ import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOv
 import { errorText, type App } from "./app.ts";
 import { h } from "./dom.ts";
 import { toast } from "./toast.ts";
+import { siteStatsSection } from "./siteStats.ts";
 import type { TextKey } from "./i18n.ts";
 import { categoryName, initial } from "./pages.ts";
 import { cleanValue, settingGroups, settingMatches, settingName, utc, type Setting } from "./panels.ts";
@@ -56,7 +57,9 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       card(counts.builder_requests + counts.showcase_requests, "statRequests",
         `${t("tabRequests")} ${counts.builder_requests} · ${t("showcase")} ${counts.showcase_requests}`, "requests"),
       card(counts.unread_messages, "statMessages", "", "messages"),
-      card(counts.sites_online, "statSites", "", "overview")));
+      card(counts.sites_online, "statSites", "", "overview")),
+      // CLI-114: the site's numbers by day, under the cards (owner, 2026-11-28).
+      siteStatsSection(app.language, failed));
   }
 
   // ---- settings (CLI-83, ADM-19) ----

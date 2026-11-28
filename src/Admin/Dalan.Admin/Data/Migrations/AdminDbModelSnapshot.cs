@@ -196,6 +196,42 @@ namespace Dalan.Admin.Data.Migrations
 
                     b.ToTable("settings", "admin");
                 });
+
+            modelBuilder.Entity("Dalan.Admin.Stats.PageView", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Path")
+                        .HasColumnType("text")
+                        .HasColumnName("path");
+
+                    b.Property<int>("Views")
+                        .HasColumnType("integer")
+                        .HasColumnName("views");
+
+                    b.HasKey("Day", "Path")
+                        .HasName("pk_page_views");
+
+                    b.ToTable("page_views", "admin");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Stats.SiteDay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("integer")
+                        .HasColumnName("visitors");
+
+                    b.HasKey("Day")
+                        .HasName("pk_site_days");
+
+                    b.ToTable("site_days", "admin");
+                });
 #pragma warning restore 612, 618
         }
     }

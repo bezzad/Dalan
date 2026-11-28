@@ -97,6 +97,26 @@ export interface AdminBot {
 
 /** ADM-13: an entry that waits for review. */
 /** CLI-82: the counts of the admin overview (ADM-19). */
+/** ADM-25: the numbers of one day, or of all time (`day` is null). */
+export interface StatsDay {
+  day: string | null;
+  views: number;
+  visitors: number;
+  users: number;
+  bots: number;
+  sites: number;
+  demos: number;
+}
+
+/** ADM-25 */
+export interface SiteStats {
+  time_zone: string;
+  today: string;
+  days: StatsDay[];
+  totals: StatsDay;
+  top_pages: { path: string; views: number }[];
+}
+
 export interface AdminOverview {
   users: number;
   users_new_7d: number;
@@ -433,6 +453,8 @@ export const api = {
   deleteBot: (botId: number) => call<{ id: number; deleted: boolean }>("DELETE", `/api/builder/bots/${botId}`),
   /** CLI-82 */
   adminOverview: () => call<AdminOverview>("GET", "/api/admin/overview"),
+  /** ADM-25: the last `days` days, today last. */
+  adminStats: (days: number) => call<SiteStats>("GET", `/api/admin/stats?days=${days}`),
   adminSettings: async () => (await call<{ settings: Setting[] }>("GET", "/api/admin/settings")).settings,
   setSetting: (key: string, value: string) => call<Setting>("PUT", `/api/admin/settings/${encodeURIComponent(key)}`, { value }),
   resetSetting: (key: string) => call<Setting>("DELETE", `/api/admin/settings/${encodeURIComponent(key)}`),
