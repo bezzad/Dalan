@@ -13,7 +13,7 @@ public class FunnelTests(PostgresServer postgres)
 
     /// <summary>
     /// ADM-26's scenario. The admin joined long ago, so only these three are in the range:
-    /// Sara never asked; Reza is a builder whose bot never polled; Mina's bot polled and Ali chatted with it.
+    /// Sara has only an email; Reza has a phone and a bot that never polled; Mina's bot polled and Ali chatted with it.
     /// </summary>
     private static async Task<(HttpClient Admin, long Reza)> ThreeUsersAsync(DalanApp app)
     {
@@ -23,11 +23,11 @@ public class FunnelTests(PostgresServer postgres)
             await PostgresServer.ExecuteAsync(app.ConnectionString,
                 $"UPDATE identity.users SET created_at = '{app.Time.GetUtcNow().AddDays(-40):O}' WHERE id = {id}");
 
-        await app.LoginAsync("Sara");
+        var (_, sara) = await app.LoginAsync("Sara");
+        await PostgresServer.ExecuteAsync(app.ConnectionString,
+            $"UPDATE identity.users SET phone = NULL, email = 'sara@example.com' WHERE id = {sara}");
         var (_, reza) = await app.LoginAsync("Reza");
         var (_, mina) = await app.LoginAsync("Mina");
-        foreach (var id in new[] { reza, mina })
-            (await admin.PostAsync($"/api/admin/users/{id}/builder", JsonContent(new { approve = true }), Cancel)).EnsureSuccessStatusCode();
         await app.AddBotAsync("reza_bot", reza);
         var (minaBot, _) = await app.AddBotAsync("mina_bot", mina);
         await PostgresServer.ExecuteAsync(app.ConnectionString,
@@ -35,8 +35,6 @@ public class FunnelTests(PostgresServer postgres)
         await ali.SayAsync(minaBot, "hello");
         return (admin, reza);
     }
-
-    private static StringContent JsonContent(object body) => new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
 
     [Fact]
     [Trait("Rule", "ADM-26")]
@@ -47,8 +45,8 @@ public class FunnelTests(PostgresServer postgres)
 
         var funnel = await admin.JsonAsync("/api/admin/funnel?days=7");
 
-        Assert.Equal(["joined", "asked", "builder", "made", "connected", "used"], Steps(funnel).Keys);
-        Assert.Equal([3, 2, 2, 2, 1, 1], Steps(funnel).Values);
+        Assert.Equal(["joined", "phone", "made", "connected", "used"], Steps(funnel).Keys);
+        Assert.Equal([3, 2, 2, 1, 1], Steps(funnel).Values);
         Assert.Equal(JsonValueKind.Null, funnel.GetProperty("stuck").ValueKind);
     }
 

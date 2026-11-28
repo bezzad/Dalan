@@ -37,8 +37,8 @@ public sealed record AdminUser(
     bool Suspended,
     DateTimeOffset? LastActiveAt);
 
-/// <summary>ADM-26: a user of the start funnel: who and how far as a builder.</summary>
-public sealed record NewUser(long Id, BuilderState Builder, DateTimeOffset CreatedAt);
+/// <summary>ADM-26: a user of the start funnel; a verified phone is what building needs (AUTH-39).</summary>
+public sealed record NewUser(long Id, bool HasPhone, DateTimeOffset CreatedAt);
 
 /// <summary>ADM-19: counts for the admin overview.</summary>
 public sealed record UserCounts(int Users, int NewUsers, int BuilderRequests);

@@ -152,7 +152,7 @@ internal sealed class UserAdmin(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Users.AsNoTracking().Where(u => u.CreatedAt >= since)
-            .Select(u => new NewUser(u.Id, u.Builder, u.CreatedAt)).ToListAsync(cancellationToken);
+            .Select(u => new NewUser(u.Id, u.Phone != null, u.CreatedAt)).ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<AdminUser>> FindAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken)

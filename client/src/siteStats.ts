@@ -35,7 +35,7 @@ export function pageShares(pages: SiteStats["top_pages"]): number[] {
 }
 
 const stepTitles: Record<FunnelStep, TextKey> = {
-  joined: "stepJoined", asked: "stepAsked", builder: "stepBuilder", made: "stepMade", connected: "stepConnected", used: "stepUsed",
+  joined: "stepJoined", phone: "stepPhone", made: "stepMade", connected: "stepConnected", used: "stepUsed",
 };
 
 /** CLI-115: a funnel row: its share of the joined users and the drop from the step before (null for the first), both in whole percent. */

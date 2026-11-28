@@ -123,7 +123,7 @@ export interface Funnel {
   stuck: AdminUser[] | null;
 }
 
-export type FunnelStep = "joined" | "asked" | "builder" | "made" | "connected" | "used";
+export type FunnelStep = "joined" | "phone" | "made" | "connected" | "used";
 
 export interface AdminOverview {
   users: number;

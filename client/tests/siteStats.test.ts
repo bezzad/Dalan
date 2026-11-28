@@ -90,13 +90,13 @@ test("CLI-114 the overview shows the statistics, drawn with no library, in both 
 
 test("CLI-115 funnel rows: the share of the joined users and the drop from the step before", () => {
   const rows = funnelRows([
-    { step: "joined", users: 10 }, { step: "asked", users: 6 }, { step: "builder", users: 5 },
+    { step: "joined", users: 10 }, { step: "phone", users: 5 },
     { step: "made", users: 4 }, { step: "connected", users: 2 }, { step: "used", users: 1 },
   ]);
-  assert.deepEqual(rows.map(row => row.share), [100, 60, 50, 40, 20, 10]);
-  assert.deepEqual(rows.map(row => row.drop), [null, 40, 17, 20, 50, 50]);
+  assert.deepEqual(rows.map(row => row.share), [100, 50, 40, 20, 10]);
+  assert.deepEqual(rows.map(row => row.drop), [null, 50, 20, 50, 50]);
   // No one joined: no division by zero.
-  assert.deepEqual(funnelRows([{ step: "joined", users: 0 }, { step: "asked", users: 0 }]).map(row => [row.share, row.drop]), [[0, null], [0, 0]]);
+  assert.deepEqual(funnelRows([{ step: "joined", users: 0 }, { step: "phone", users: 0 }]).map(row => [row.share, row.drop]), [[0, null], [0, 0]]);
 });
 
 test("CLI-115 a step (but the last) lists the users stuck there, each a link to their page", () => {
@@ -105,7 +105,7 @@ test("CLI-115 a step (but the last) lists the users stuck there, each a link to 
   assert.match(stats, /index === rows\.length - 1 \? h\("div"/);
   assert.match(stats, /onclick: \(\) => showStuck\(row\.step\)/);
   assert.match(stats, /adminDetailPath\("users", user\.id\)/);
-  for (const key of ["funnelTitle", "funnelHelp", "funnelStuck", "stepJoined", "stepAsked", "stepBuilder", "stepMade", "stepConnected", "stepUsed"] as const) {
+  for (const key of ["funnelTitle", "funnelHelp", "funnelStuck", "stepJoined", "stepPhone", "stepMade", "stepConnected", "stepUsed"] as const) {
     assert.ok(texts.fa[key] && texts.en[key], key);
   }
 });

@@ -71,7 +71,7 @@ internal static class StatsEndpoints
     }
 
     /// <summary>ADM-26: the steps in order; a user is counted in each step they reached.</summary>
-    internal static readonly string[] Steps = ["joined", "asked", "builder", "made", "connected", "used"];
+    internal static readonly string[] Steps = ["joined", "phone", "made", "connected", "used"];
 
     private static async Task<IResult> FunnelAsync(
         HttpContext http, ViewCounter counter, IUserAdmin users, IBotAdmin bots, ISiteAdmin sites, IOptionsMonitor<AdminOptions> options)
@@ -92,8 +92,7 @@ internal static class StatsEndpoints
         Func<NewUser, bool>[] reached =
         [
             _ => true,
-            u => u.Builder != BuilderState.None,
-            u => u.Builder == BuilderState.Approved,
+            u => u.HasPhone,
             u => botProgress.Made.Contains(u.Id) || siteProgress.Made.Contains(u.Id),
             u => botProgress.Connected.Contains(u.Id) || siteProgress.Connected.Contains(u.Id),
             u => botProgress.Used.Contains(u.Id),
