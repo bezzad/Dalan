@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107
+// Rules: CLI-26, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
 // In a real browser: the home page in the look of ngrok's (owner, 2026-11-28): one call in the hero, the display font
 // served by Dalan, a colour per card, "Try it now" with its install line, the strip, and no sideways scroll on a phone.
 import { expect, test, type Page } from "@playwright/test";
@@ -104,4 +104,16 @@ test("CLI-107 with reduced motion the lines stand still", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "en");
   expect(new Set(await page.locator("#plans .wire, #plans .fork i").evaluateAll(items => items.map(item => getComputedStyle(item).animationName)))).toEqual(new Set(["none"]));
+});
+
+test("CLI-109 a click anywhere on a plan card opens its guide, with a hand cursor", async ({ page }) => {
+  await open(page, "en");
+  const card = page.locator("#plans .product").nth(1);
+  expect(await card.evaluate(element => getComputedStyle(element).cursor)).toBe("pointer");
+  // The picture in the middle of the card, not the button.
+  // The link covers the picture, so the click goes to a point, not to the picture's element.
+  await card.locator(".hub").scrollIntoViewIfNeeded();
+  const hub = (await card.locator(".hub").boundingBox())!;
+  await page.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
+  await expect(page).toHaveURL(/\/guide\/site$/);
 });
