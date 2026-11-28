@@ -8,6 +8,7 @@ Read first:
 - `docs/TESTING.md`: rule IDs, test-first workflow, test kinds.
 - `docs/SERVER.md`: Iran server setup, deploy, backup, shutdown drill.
 - `docs/UI.md`: the UI design system (page frame, cards, buttons, toasts). Every screen follows it.
+- `docs/PAGES.md`: every page of the web app, its address, its file and who sees it. Read it before touching a screen.
 - `openspec/specs/`: current rules. `openspec/changes/`: work in progress, one change per milestone.
 
 ## Commands

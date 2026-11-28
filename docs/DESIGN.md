@@ -41,7 +41,7 @@ Identity is likely the easiest pillar to sell. SMS OTP login is a real pain for 
 | Role | Who | Can do |
 | --- | --- | --- |
 | User | Anyone with a verified Iranian mobile number | Start bots, press buttons, send messages and files, get notifications |
-| Builder | A user with a verified email and admin approval | Create bots, get tokens, set limits inside what the admin allows, list a bot in the showcase |
+| Builder | A user with a verified phone (automatic, AUTH-39; admin approval only while `Identity:AutoBuilder` is off) | Create bots, get tokens, set limits inside what the admin allows, list a bot in the showcase |
 | Bot | A program on the builder's machine, known by its token | Read updates, send and edit messages |
 | Admin | The platform owner | Approve builders, set every limit, suspend users and bots, review showcase entries |
 

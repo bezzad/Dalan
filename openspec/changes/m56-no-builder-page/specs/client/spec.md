@@ -1,12 +1,41 @@
+## ADDED Requirements
+
+### Requirement: CLI-118 One Requests page for the admin
+The admin Requests page SHALL show everything that waits for the admin: first the showcase requests (ADM-13, CLI-29) with Approve and Refuse, or "No new showcase requests"; then, only when there is at least one, the builder requests (AUTH-19), which come only while `Identity:AutoBuilder` is off. There SHALL be no separate Showcase page in the admin menu; `/dashboard/admin/showcase` SHALL open Requests for an admin. The overview's Sites card SHALL not be a link, since sites have no admin page.
+
+#### Scenario: No builder requests
+- **GIVEN** `Identity:AutoBuilder` is on and one bot asks for the showcase
+- **WHEN** the admin opens Requests
+- **THEN** it shows that showcase request and no builder part
+
+#### Scenario: Builder requests
+- **GIVEN** `Identity:AutoBuilder` is off and a user asked to build
+- **WHEN** the admin opens Requests
+- **THEN** it shows the showcase part, then "Builder requests" with that user and Approve and Refuse
+
+#### Scenario: Old address
+- **WHEN** an admin opens `/dashboard/admin/showcase`
+- **THEN** the address becomes `/dashboard/admin/requests`
+
 ## MODIFIED Requirements
 
 ### Requirement: CLI-23 Builder request in the account screen
 A user with a verified phone SHALL be a builder with no request (AUTH-39): no "become a builder" button and no "waiting for approval". There SHALL be no Builder page (owner, 2026-11-28). A user who cannot build yet SHALL see the next step on My bots and on My apps: with no phone, a note that building needs a verified mobile number, with a button that opens Profile to verify it (CLI-34); refused by the admin, the refused note; not yet approved while `Identity:AutoBuilder` is off, the closed note. For a builder My bots and My apps SHALL show the bots and the apps.
 
+#### Scenario: What the account screen shows
+- **GIVEN** a user with no phone
+- **WHEN** the dashboard opens
+- **THEN** there is no Builder page; My bots and My apps are in the menu
+
 #### Scenario: No phone
 - **GIVEN** a user with no phone
 - **WHEN** My bots or My apps opens
 - **THEN** it says building needs a verified mobile number and has a button that opens Profile, and no request button
+
+#### Scenario: Not a builder opens My bots
+- **GIVEN** a user who logged in by email, with no phone and builder state `none`
+- **WHEN** the user opens "My bots"
+- **THEN** the address is `/dashboard/bots`, the title is "My bots", and the page says to verify the mobile first, with its button
 
 #### Scenario: A verified phone
 - **WHEN** a user with a verified phone opens My bots
@@ -37,7 +66,7 @@ The account screen SHALL be a settings area: a side menu and one section per pag
 - **WHEN** the settings area opens
 - **THEN** there is no Building group, `/account/keys` opens Profile and `/account/builder` opens My bots
 
-#### Scenario: No Builder page
+#### Scenario: Builder section
 - **GIVEN** an approved builder
 - **WHEN** the settings area opens
 - **THEN** the Building group has only Access keys
@@ -70,7 +99,7 @@ Every signed-in page except a bot's chat SHALL be in one dashboard frame at `/da
 #### Scenario: Admin
 - **GIVEN** an admin
 - **WHEN** the dashboard opens
-- **THEN** the menu also has the Admin group with its nine items: Overview, Requests, Users, Bots, Showcase, Messages, Settings, Access log, Audit log
+- **THEN** the menu also has the Admin group with its nine items: Overview, Requests, Users, Bots, Messages, Settings, Access log, Audit log, Backup
 
 #### Scenario: Typed admin address
 - **GIVEN** a user who is not an admin

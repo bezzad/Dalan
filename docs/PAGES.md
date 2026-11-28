@@ -1,0 +1,53 @@
+# Pages
+
+Every page of the web app, where its code is, and who sees it. Keep this list current when a page is added or removed.
+Addresses come from `client/src/pages.ts` (`pageFor`) and `client/src/settings/model.ts` (`sections`, `dashboardTarget`).
+The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientPage`).
+
+## Public (`client/src/public.ts`, texts in `pages.ts`)
+
+| Address | Page | Notes |
+|---|---|---|
+| `/` | Landing | what Dalan does, plans, "Try it" (CLI-26) |
+| `/showcase` | Showcase | listed bots (admin approved) |
+| `/guide` | Guide | pick a plan: bot or site; link to Login with Dalan |
+| `/guide/bot` | Bot setup flow | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
+| `/guide/site` | Site setup flow | needs login and a builder (CLI-66) |
+| `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
+| `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
+| `/oauth/authorize` | Login with Dalan consent | `authorize.ts` (AUTH-41) |
+| `/@<bot>` | Chat with a bot | `chat.ts`, full screen, outside the dashboard |
+| any other | Not found | |
+
+## Dashboard (`client/src/settings/index.ts`), signed in
+
+| Group | Address | Page | Who |
+|---|---|---|---|
+| Workspace | `/dashboard/chats` | Chats (`bots.ts`) | everyone |
+| Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`) | everyone; a non-builder sees the next step (CLI-23) |
+| Workspace | `/dashboard/apps` | My apps (`apps.ts`) | everyone; same next step |
+| Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
+| Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
+| Account | `/dashboard/notifications` | Web Push on this device | everyone |
+| Account | `/dashboard/preferences` | theme, language, calendar | everyone |
+| Building | `/dashboard/keys` | Access keys and the AI prompt (`agents.ts`) | builder or admin |
+| Admin | `/dashboard/admin` | Overview: counts, site statistics | admin |
+| Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
+| Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
+| Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
+| Admin | `/dashboard/admin/messages` | contact messages | admin |
+| Admin | `/dashboard/admin/settings` | every setting (CLI-83) | admin |
+| Admin | `/dashboard/admin/access`, `/audit`, `/backup` | access log, audit log, backups | admin |
+
+An admin without 2FA sees only its set-up on admin pages (SEC-15). An admin address for anyone else is "Not found".
+
+## Old addresses (kept only as redirects, for bookmarks and old links)
+
+`/chats`, `/bots...`, `/apps`, `/account`, `/account/<section>`, `/admin` move into `/dashboard/...` (CLI-81).
+`/account/builder` and `/dashboard/builder` open My bots; `/dashboard/admin/showcase` opens Requests (m56).
+
+## Removed (do not bring back)
+
+- Builder ("Developer") page, 2026-11-28 (m56): it only said "your phone is verified". A verified phone is enough to
+  build (AUTH-39), so My bots and My apps say what is missing.
+- Admin Showcase page, 2026-11-28 (m56): merged into Requests, which was always empty while auto builder is on.

@@ -66,6 +66,6 @@ test("CLI-70 the texts exist in Persian and in English", () => {
     assert.notEqual(key, "failed", code);
     assert.notEqual(texts.fa[key], texts.en[key], code);
   }
-  for (const key of ["mergeTitle", "mergeNote", "merge", "addEmail", "linkGithub"] as const)
+  for (const key of ["mergeTitle", "mergeNote", "merge", "addEmail"] as const)
     assert.notEqual(texts.fa[key], texts.en[key], key);
 });
