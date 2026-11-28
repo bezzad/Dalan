@@ -435,22 +435,21 @@ public class SecondFactorTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "AUTH-32")]
-    public async Task AUTH32_an_admin_is_not_kept_over_the_other_accounts_products()
+    [Trait("Rule", "AUTH-46")]
+    public async Task AUTH46_the_admin_is_kept_and_the_other_accounts_bot_moves_to_it()
     {
         await using var app = await StartAsync();
-        var (other, _, otherId, secret, _) = await AdminMergeAsync(app);
+        var (other, adminId, otherId, secret, _) = await AdminMergeAsync(app);
         await app.Services.GetRequiredService<BotRegistry>().CreateAsync(otherId, "email_bot", "Bot", Cancel);
 
         var plan = await other.GetFromJsonAsync<JsonElement>("/api/account/merge", Cancel);
         var response = await MergeAsync(other, app.TotpCode(secret));
 
-        // The admin's account would be kept and the other deleted with its bot: a merge never deletes a product.
-        Assert.Equal("other_has_products", plan.GetProperty("refusal").GetString());
-        Assert.Equal((HttpStatusCode.Conflict, "other_has_products"), (response.StatusCode, await ErrorCodeAsync(response)));
-        Assert.Equal(2, await UsersAsync(app));
+        Assert.Equal(JsonValueKind.Null, plan.GetProperty("refusal").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await UsersAsync(app));
         Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
-            $"SELECT count(*) FROM relay.bots WHERE owner_user_id = {otherId} AND deleted_at IS NULL"));
+            $"SELECT count(*) FROM relay.bots WHERE owner_user_id = {adminId} AND deleted_at IS NULL"));
     }
 
     [Fact]

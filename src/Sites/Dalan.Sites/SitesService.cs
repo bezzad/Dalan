@@ -37,7 +37,9 @@ public static class SitesService
             .UseSnakeCaseNamingConvention());
         services.AddSingleton<NewSiteNotice>();
         services.AddSingleton<SiteBook>();
-        services.AddSingleton<IUserHoldings, SiteHoldings>();
+        services.AddSingleton<SiteHoldings>();
+        services.AddSingleton<IUserHoldings>(provider => provider.GetRequiredService<SiteHoldings>());
+        services.AddSingleton<IUserMergeListener>(provider => provider.GetRequiredService<SiteHoldings>());
         services.AddSingleton<DemoBook>();
         services.AddSingleton<TunnelHub>();
         services.AddSingleton<ISiteAdmin, SiteAdmin>();
