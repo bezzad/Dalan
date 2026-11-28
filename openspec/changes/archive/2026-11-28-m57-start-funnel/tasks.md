@@ -6,4 +6,4 @@ Owner chose the start funnel on 2026-11-28. Failing test with the rule ID first;
 - [x] 2. Server: contracts (Identity joined users, Relay and Sites progress), `connected_at`, the funnel endpoint
 - [x] 3. Client: the funnel rows and the stuck list, CSS, texts in both languages
 - [x] 4. docs/UI.md
-- [ ] 5. CI green, final review, merge, deploy, archive
+- [x] 5. CI green, final review, merge, deploy, archive
