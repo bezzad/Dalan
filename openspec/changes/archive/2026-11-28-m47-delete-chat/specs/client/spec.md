@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CLI-103 Delete a chat from the list
+### Requirement: CLI-108 Delete a chat from the list
 Each row of the Chats list SHALL have a small "Delete chat" button at its end. It SHALL ask first, then call REL-58, take the row off the list and show a toast.
 
 #### Scenario: Delete a chat
