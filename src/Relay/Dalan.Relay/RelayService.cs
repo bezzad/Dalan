@@ -43,6 +43,7 @@ public static class RelayService
         services.AddSingleton<BotRegistry>();
         services.AddSingleton<BotIcons>();
         services.AddSingleton<BuilderBots>();
+        services.AddSingleton<NewBotNotice>();
         services.AddMcpDoor();
         services.AddSingleton<SuspendedBots>();
         services.AddSingleton<IBotAdmin, BotAdmin>();
