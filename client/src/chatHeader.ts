@@ -1,5 +1,5 @@
-// CLI-45: the chat page is the bot's own page. One header: the bot's icon, name and status, then search,
-// theme, the user menu and the Dalan mark. No Back button: the browser and the Dalan mark go back.
+// CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the bell, the user menu
+// and the Dalan mark. No Back button: the browser and the Dalan mark go back. CLI-115: the rest is in the bot's details.
 import { h } from "./dom.ts";
 import type { Message } from "./messages.ts";
 import { initial } from "./pages.ts";
@@ -31,7 +31,7 @@ export function offlineBar(username: string, text: string): {
 
 export interface ChatHeader {
   element: HTMLElement;
-  /** The line after "@username": "online" or "last seen ..." (CLI-19). */
+  /** "online" or "last seen ..." (CLI-19); shown in the bot's details (CLI-115), not in the header. */
   status: HTMLElement;
   /** The bot's name, and its showcase icon; with no icon (or a failed one) its first letter. */
   showBot(name: string, iconUrl: string | null): void;
@@ -39,19 +39,24 @@ export interface ChatHeader {
   clearSearch(): void;
 }
 
+/**
+ * CLI-45: the bot's icon and name, and nothing more, then search and `tools`. A press on the icon or the name calls
+ * `onInfo`, which opens the bot's details (CLI-115).
+ */
 export function chatHeader(options: {
   username: string;
-  t: (key: "search" | "close") => string;
+  t: (key: "search" | "close" | "botInfo") => string;
   onSearch: (query: string) => void;
-  /** The theme button, the user menu and the Dalan mark, in this order. */
+  onInfo: () => void;
+  /** The bell, the user menu and the Dalan mark, in this order. */
   tools: HTMLElement[];
 }): ChatHeader {
   const { username, t, onSearch } = options;
   const face = h("span", { class: "face" }, h("span", { class: "avatar", "aria-hidden": "true" }, initial(username)));
-  const title = h("h1", { dir: "auto" }, `@${username}`);
+  const name = h("span", { class: "name", dir: "auto" }, `@${username}`);
   const status = h("span", { role: "status" });
-  const who = h("div", { class: "who" }, face,
-    h("div", { class: "names" }, title, h("p", { class: "note" }, h("bdi", { dir: "ltr" }, `@${username}`), status)));
+  const who = h("h1", { class: "who" },
+    h("button", { type: "button", class: "bot-info", title: t("botInfo"), onclick: options.onInfo }, face, name));
 
   const input = h("input", { type: "search", dir: "auto", placeholder: t("search"), "aria-label": t("search") });
   const close = h("button", { type: "button", class: "round close", "aria-label": t("close"), title: t("close") }, icon("close"));
@@ -77,10 +82,60 @@ export function chatHeader(options: {
     element: h("header", { class: "bot" }, who, box, open, ...options.tools),
     status,
     clearSearch: () => { if (!box.hidden) closeSearch(); },
-    showBot(name, iconUrl) {
-      title.textContent = name;
-      const letter = () => h("span", { class: "avatar", "aria-hidden": "true" }, initial(name));
+    showBot(botName, iconUrl) {
+      name.textContent = botName;
+      const letter = () => h("span", { class: "avatar", "aria-hidden": "true" }, initial(botName));
       face.replaceChildren(iconUrl ? h("img", { class: "avatar", src: iconUrl, alt: "", onerror: () => face.replaceChildren(letter()) }) : letter());
     },
   };
+}
+
+/** The bot's address that people share: `/@username` on this site. */
+export function botLink(origin: string, username: string): string {
+  return `${origin}/@${username}`;
+}
+
+export type BotInfoKey = "botInfo" | "close" | "copy" | "copied" | "share" | "botLink" | "botQr";
+
+/**
+ * CLI-115: the bot's details over the chat, like Telegram's profile: the big icon, the name, `@username` and the status,
+ * the QR code of the bot's link (REL-60), the link with Copy, and Share where the device can share. Esc, ✕ or a press
+ * outside closes it.
+ */
+export function botInfo(options: {
+  t: (key: BotInfoKey) => string;
+  name: string;
+  username: string;
+  iconUrl: string | null;
+  status: string;
+  link: string;
+  qrUrl: string;
+  copy: (text: string) => Promise<void>;
+  /** The device's share sheet (Web Share), or null where there is none. */
+  share: ((data: { title: string; url: string }) => Promise<void>) | null;
+  toast: (text: string) => void;
+}): HTMLDialogElement {
+  const { t, name, username, link } = options;
+  const letter = () => h("span", { class: "avatar", "aria-hidden": "true" }, initial(name));
+  const face = h("span", { class: "face" });
+  face.replaceChildren(options.iconUrl ? h("img", { class: "avatar", src: options.iconUrl, alt: "", onerror: () => face.replaceChildren(letter()) }) : letter());
+  const close = h("button", { type: "button", class: "round close", "aria-label": t("close"), title: t("close") }, icon("close"));
+  const copy = h("button", { type: "button", class: "small" }, t("copy"));
+  copy.addEventListener("click", () => void options.copy(link).then(() => options.toast(t("copied")), () => {}));
+  const share = options.share;
+  const shareButton = share ? [h("button", { type: "button", class: "primary share" }, icon("share"), t("share"))] : [];
+  shareButton[0]?.addEventListener("click", () => void share!({ title: name, url: link }).catch(() => {}));
+  const dialog = h("dialog", { class: "modal bot-info", "aria-label": t("botInfo") },
+    close,
+    face,
+    h("h2", { dir: "auto" }, name),
+    h("p", { class: "note" }, h("bdi", { dir: "ltr" }, `@${username}`), options.status ? ` · ${options.status}` : ""),
+    h("img", { class: "qr", src: options.qrUrl, alt: t("botQr"), width: "200", height: "200" }),
+    h("div", { class: "link" }, h("span", { class: "note" }, t("botLink")), h("bdi", { dir: "ltr" }, link), copy),
+    ...shareButton) as HTMLDialogElement;
+  close.addEventListener("click", () => dialog.close());
+  // A press on the backdrop is a press on the dialog itself.
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener("close", () => dialog.remove());
+  return dialog;
 }

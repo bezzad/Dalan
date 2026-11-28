@@ -1,5 +1,6 @@
-// Rules: CLI-45, CLI-80, CLI-91
-// The chat page is the bot's own page: its icon, name and status, then search, theme, the user menu and the Dalan mark.
+// Rules: CLI-45, CLI-80, CLI-91, CLI-115
+// The chat page is the bot's own page: its icon and name, then search, the bell, the user menu and the Dalan mark.
+// A press on the icon or the name opens the bot's details.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Message } from "../src/messages.ts";
@@ -33,27 +34,78 @@ Object.assign(globalThis, {
   },
 });
 
-const { chatHeader, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
+const { botInfo, botLink, chatHeader, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
 
-const t = (key: "search" | "close") => ({ search: "Search", close: "Close" })[key];
+const t = (key: "search" | "close" | "botInfo") => ({ search: "Search", close: "Close", botInfo: "Bot details" })[key];
 const tool = (name: string) => { const element = new FakeElement("button"); element.setAttribute("class", name); return element as unknown as HTMLElement; };
 
-test("CLI-45 the chat header shows the bot, then search, theme, the user menu and the Dalan mark", () => {
-  const header = chatHeader({ username: "mofid", t, onSearch: () => {}, tools: [tool("theme"), tool("menu user"), tool("home")] });
+test("CLI-45 the chat header shows only the bot's icon and name, then search, the bell, the user menu and the Dalan mark", () => {
+  const header = chatHeader({ username: "mofid", t, onSearch: () => {}, onInfo: () => {}, tools: [tool("menu bell"), tool("menu user"), tool("home")] });
   header.showBot("Arcane", null);
+  header.status.textContent = "online";
   const element = header.element as unknown as FakeElement;
   const text = element.textContent;
 
-  assert.ok(text.includes("A") && text.includes("Arcane") && text.includes("@mofid"), text);
+  assert.equal(text, "AArcane");
+  assert.doesNotMatch(text, /@mofid|online/);
   const buttons = all(element).filter(child => child.tag === "button").map(child => child.className);
-  assert.deepEqual(buttons.filter(name => name !== "round close"), ["round search", "theme", "menu user", "home"]);
+  assert.deepEqual(buttons.filter(name => name !== "round close"), ["bot-info", "round search", "menu bell", "menu user", "home"]);
+  assert.ok(!all(element).some(child => child.className.includes("theme")), "no theme button");
   assert.doesNotMatch(text, /Back|بازگشت/);
   assert.ok(!all(element).some(child => child.className.includes("lang")), "no language button");
 });
 
+test("CLI-115 a press on the bot's icon or name opens its details", () => {
+  let opened = 0;
+  const header = chatHeader({ username: "mofid", t, onSearch: () => {}, onInfo: () => { opened++; }, tools: [] });
+  const who = all(header.element as unknown as FakeElement).find(child => child.className === "bot-info")!;
+  assert.ok(all(who).some(child => child.className === "face"), "the icon is in the button");
+  assert.equal(who.getAttribute("title"), "Bot details");
+
+  who.listeners.get("click")!();
+
+  assert.equal(opened, 1);
+});
+
+const infoText = (key: string) => ({ botInfo: "Bot details", close: "Close", copy: "Copy", copied: "Copied.", share: "Share", botLink: "Bot link", botQr: "QR code" })[key]!;
+
+test("CLI-115 the details show the icon, name, @username, status, the QR and the link with Copy and Share", async () => {
+  const copied: string[] = [];
+  const shared: { title: string; url: string }[] = [];
+  const toasts: string[] = [];
+  const dialog = botInfo({
+    t: infoText, name: "Mofid", username: "mofidbot", iconUrl: null, status: "online",
+    link: botLink("https://dalanet.ir", "mofidbot"), qrUrl: "/api/bots/4/qr",
+    copy: async text => { copied.push(text); }, share: async data => { shared.push(data); }, toast: text => toasts.push(text),
+  }) as unknown as FakeElement;
+  const text = dialog.textContent;
+
+  assert.equal(dialog.tag, "dialog");
+  assert.ok(["M", "Mofid", "@mofidbot", "online", "https://dalanet.ir/@mofidbot"].every(part => text.includes(part)), text);
+  assert.equal(all(dialog).find(child => child.className === "qr")!.getAttribute("src"), "/api/bots/4/qr");
+  const button = (words: string) => all(dialog).find(child => child.tag === "button" && child.textContent.includes(words))!;
+  button("Copy").listeners.get("click")!();
+  button("Share").listeners.get("click")!();
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  assert.deepEqual(copied, ["https://dalanet.ir/@mofidbot"]);
+  assert.deepEqual(toasts, ["Copied."]);
+  assert.deepEqual(shared, [{ title: "Mofid", url: "https://dalanet.ir/@mofidbot" }]);
+});
+
+test("CLI-115 with no share sheet on the device there is no Share button", () => {
+  const dialog = botInfo({
+    t: infoText, name: "Mofid", username: "mofidbot", iconUrl: null, status: "", link: "https://dalanet.ir/@mofidbot",
+    qrUrl: "/api/bots/4/qr", copy: async () => {}, share: null, toast: () => {},
+  }) as unknown as FakeElement;
+
+  assert.ok(!dialog.textContent.includes("Share"));
+  assert.ok(!dialog.textContent.includes(" · "), "no dot without a status");
+});
+
 test("CLI-45 search opens a box, sends the words, and Escape closes it with an empty search", () => {
   const words: string[] = [];
-  const header = chatHeader({ username: "mofid", t, onSearch: query => words.push(query), tools: [] });
+  const header = chatHeader({ username: "mofid", t, onSearch: query => words.push(query), onInfo: () => {}, tools: [] });
   const element = header.element as unknown as FakeElement;
   const box = all(element).find(child => child.className === "search")!;
   const input = all(box).find(child => child.tag === "input")!;

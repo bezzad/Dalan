@@ -28,6 +28,15 @@ const answers = {
   "/api/settings": {},
   "/api/auth/settings": {},
   "/api/inbox": { notices: [], unread: 0 },
+  // CLI-115, CLI-116: the chat of @mofidbot, with a reply keyboard, so the header, the box and its buttons are drawn.
+  "/api/bots/by-username/mofidbot": { id: 4, username: "mofidbot", name: "Mofid", icon_version: 0, started: true, suspended: false },
+  "/api/bots/4/messages": { pinned: null, messages: [
+    { id: 1, version: 1, from: "user", text: "/start", date: "2026-11-28T20:00:00Z" },
+    { id: 2, version: 2, from: "bot", text: "Tehran · 7°C, Mostly clear\nTomorrow 5° / 17°", date: "2026-11-28T20:00:01Z",
+      reply_keyboard: [["🦊", "🔷", "♻️", "✉️"], ["⚙️", "💻"]] },
+  ] },
+  "/api/bots/4/status": { online: true, last_seen: null },
+  "/api/bots/4/commands": { commands: [{ command: "start", description: "Start" }] },
 };
 
 // CLI-110: with the cookie `full=1` the builder has one bot, one site and one key, so the lists are not empty.
@@ -60,6 +69,11 @@ createServer((request, response) => {
     response.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ id: 2, name: "agent", key: "dalan_testkey123", created_at: "2026-11-28T00:00:00Z", expires_at: "2027-11-28T00:00:00Z", addresses: [] }));
     return;
   }
+  // REL-60: a QR-like picture for the bot's details.
+  if (path === "/api/bots/4/qr") {
+    response.writeHead(200, { "Content-Type": "image/svg+xml" }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#fff"/><rect width="2" height="2" fill="#000"/><rect x="2" y="2" width="2" height="2" fill="#000"/></svg>');
+    return;
+  }
   if (path.startsWith("/api/")) {
     const body = (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
     response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? {}));
@@ -67,7 +81,7 @@ createServer((request, response) => {
   }
   const harness = ["/harness.html", "/dashboard.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
-  const app = ["/", "/guide/site", "/guide/bot", "/guide/login", "/faq"].includes(path) || path.startsWith("/dashboard/");
+  const app = ["/", "/guide/site", "/guide/bot", "/guide/login", "/faq", "/@mofidbot"].includes(path) || path.startsWith("/dashboard/");
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
   if (!file.startsWith(dist) && !harness || !existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();
