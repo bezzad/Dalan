@@ -440,7 +440,7 @@ In "My bots" each bot SHALL have a showcase part: its state (not listed, waiting
 - **THEN** they say "not listed", "waiting for review", "listed" and "refused"
 
 ### Requirement: CLI-30 Access keys and ready prompt
-For an approved builder or an admin, the account SHALL have a part for AI assistants (`#keys`): the keys (name, made, expires) with delete, a form that makes a key and shows it once with Copy, and a ready prompt to copy. "My bots" and "My apps" SHALL only link to it ("Access keys for AI assistants"). The prompt SHALL name the site and Bot API addresses from the public settings (ADM-15), `/llms.txt`, the MCP door and the CLI, and SHALL never hold a key.
+For an approved builder or an admin, the account SHALL have a part for AI assistants (`#keys`): the keys (name, made, expires) with delete, a form that makes a key and shows it once with Copy, and a ready prompt to copy. "My bots" and "My apps" SHALL NOT show it or link to it: Access keys is in the dashboard side menu (owner, 2026-11-28). The prompt SHALL name the site and Bot API addresses from the public settings (ADM-15), `/llms.txt`, the MCP door and the CLI, and SHALL never hold a key.
 
 #### Scenario: Ready prompt
 - **GIVEN** the public settings say site `https://dalanet.ir` and Bot API `https://api.dalanet.ir`
@@ -459,7 +459,7 @@ For an approved builder or an admin, the account SHALL have a part for AI assist
 
 #### Scenario: My bots
 - **WHEN** an approved builder opens "My bots"
-- **THEN** it shows the bots and one link "Access keys for AI assistants" to `/account#keys`, and no keys, form or prompt
+- **THEN** it shows only the bots: no keys, form, prompt or link to Access keys
 
 ### Requirement: CLI-31 Command line tool
 `node dalan.mjs <command>` SHALL read `DALAN_URL` and `DALAN_KEY` and call the builder REST calls with the key: `bots`, `create <username> <name>`, `token <bot id>`, `status <bot id>`. Success: the JSON answer on stdout, exit 0. An error answer: `{"error", "message"}` on stderr, exit 1. No or a wrong command, or a missing variable: the usage, exit 2.
@@ -1183,7 +1183,7 @@ On public pages, no text other than code SHALL be smaller than `--text-small`: 1
 - **THEN** no font size is below `--text-small`, and `.label`, `.frame-label`, `ul.guards`, `.branch .box`, `.tag` and `.soon` use the tokens
 
 ### Requirement: CLI-77 Settings area
-The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences`, `/account/builder` (the CLI-23 state, for every user) and `/account/keys` (only an approved builder or an admin). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
+The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences`, `/account/builder` (only the CLI-23 state, for every user) and `/account/keys` (only an approved builder or an admin). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
 
 #### Scenario: Desktop
 - **WHEN** a user opens `/account` in a 1280px wide browser
@@ -1201,6 +1201,11 @@ The account screen SHALL be a settings area: a side menu and one section per pag
 - **GIVEN** a user who is not an approved builder or an admin
 - **WHEN** the settings area opens
 - **THEN** the Building group has only Builder, with the request button, the waiting note or the phone note (CLI-23), and `/account/keys` opens Profile
+
+#### Scenario: Builder section
+- **GIVEN** an approved builder who is an admin
+- **WHEN** Builder opens
+- **THEN** it shows only the builder state, with no buttons to My bots, My apps or Admin (the side menu has them)
 
 #### Scenario: Login methods
 - **GIVEN** a user with a password and a phone, no email and no GitHub

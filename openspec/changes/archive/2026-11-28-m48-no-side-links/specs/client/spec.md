@@ -23,7 +23,7 @@ For an approved builder or an admin, the account SHALL have a part for AI assist
 - **THEN** it shows only the bots: no keys, form, prompt or link to Access keys
 
 ### Requirement: CLI-77 Settings area
-The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences`, `/account/builder` (only the CLI-23 state, for every user; no ways to pages that the side menu has) and `/account/keys` (only an approved builder or an admin). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
+The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences`, `/account/builder` (only the CLI-23 state, for every user) and `/account/keys` (only an approved builder or an admin). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
 
 #### Scenario: Desktop
 - **WHEN** a user opens `/account` in a 1280px wide browser
