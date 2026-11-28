@@ -1,4 +1,4 @@
-// The admin pages of the dashboard (CLI-81): overview (CLI-82), builder requests, users, bots, showcase review, contact
+// The admin pages of the dashboard (CLI-81): overview (CLI-82), requests (showcase and builder, CLI-118), users, bots, contact
 // messages (ADM-18), settings (CLI-83), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
 import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ContactMessage, type ShowcaseRequest } from "./api.ts";
 import { errorText, type App } from "./app.ts";
@@ -12,7 +12,7 @@ import { adminDetailPath, sectionPath, type SectionId } from "./settings/model.t
 import { backupDetail, backupStatus, botCells, restoreAllowed, restoreWord, userCells } from "./adminTables.ts";
 
 /** The admin sections of the dashboard (settings/model.ts). */
-export type AdminSection = Extract<SectionId, "overview" | "requests" | "users" | "adminBots" | "showcase" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
+export type AdminSection = Extract<SectionId, "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
 
 /** `sub` is the id of one user or bot (CLI-93). */
 export function adminPage(app: App, section: AdminSection, sub?: string): HTMLElement {
@@ -47,17 +47,21 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   // ---- overview (CLI-82) ----
   async function showOverview(): Promise<void> {
     const counts: AdminOverview = await api.adminOverview();
-    const card = (value: number, label: TextKey, note: string, section: SectionId) => h("a", {
-      class: "card stat", href: sectionPath(section),
-      onclick: (event: Event) => { event.preventDefault(); app.go(sectionPath(section)); },
-    }, h("strong", { class: "number" }, String(value)), h("span", {}, t(label)), ...(note ? [h("span", { class: "note" }, note)] : []));
+    // A card with a page opens it; sites have no admin page, so their card is not a link.
+    const card = (value: number, label: TextKey, note: string, section: SectionId | null) => {
+      const parts = [h("strong", { class: "number" }, String(value)), h("span", {}, t(label)), ...(note ? [h("span", { class: "note" }, note)] : [])];
+      return section ? h("a", {
+        class: "card stat", href: sectionPath(section),
+        onclick: (event: Event) => { event.preventDefault(); app.go(sectionPath(section)); },
+      }, ...parts) : h("div", { class: "card stat" }, ...parts);
+    };
     body.replaceChildren(h("div", { class: "stats" },
       card(counts.users, "statUsers", t("statNewWeek").replace("{n}", String(counts.users_new_7d)), "users"),
       card(counts.bots, "statBots", t("statOnline").replace("{n}", String(counts.bots_online)), "adminBots"),
       card(counts.builder_requests + counts.showcase_requests, "statRequests",
         `${t("tabRequests")} ${counts.builder_requests} · ${t("showcase")} ${counts.showcase_requests}`, "requests"),
       card(counts.unread_messages, "statMessages", "", "messages"),
-      card(counts.sites_online, "statSites", "", "overview")),
+      card(counts.sites_online, "statSites", "", null)),
       // CLI-114: the site's numbers by day, under the cards (owner, 2026-11-28).
       siteStatsSection(app.language, failed));
   }
@@ -217,9 +221,16 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     draw(user);
   }
 
+  /**
+   * CLI-118: one page for everything that waits for the admin: the showcase requests (ADM-13, CLI-29), then the builder
+   * requests (AUTH-19), which come only while Identity:AutoBuilder is off, so their part shows only when there is one.
+   */
   async function showRequests(): Promise<void> {
-    const users = await api.builderRequests();
-    body.replaceChildren(...(users.length === 0 ? [h("p", { class: "note" }, t("noRequests"))] : users.map(userCard)));
+    const [entries, users] = await Promise.all([api.showcaseRequests(), api.builderRequests()]);
+    body.replaceChildren(
+      h("h2", {}, t("showcase")),
+      ...(entries.length === 0 ? [h("p", { class: "note" }, t("noShowcaseRequests"))] : entries.map(showcaseCard)),
+      ...(users.length === 0 ? [] : [h("h2", {}, t("builderRequests")), ...users.map(userCard)]));
   }
 
   function showBots(): void {
@@ -262,11 +273,6 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       h("p", { dir: "auto" }, entry.description),
       h("div", { class: "row wrap" }, review(true), review(false)));
     return card;
-  }
-
-  async function showShowcase(): Promise<void> {
-    const entries = await api.showcaseRequests();
-    body.replaceChildren(...(entries.length === 0 ? [h("p", { class: "note" }, t("noShowcaseRequests"))] : entries.map(showcaseCard)));
   }
 
   // ---- contact messages (ADM-18) ----
@@ -418,7 +424,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   }
 
   const shows: Record<AdminSection, () => void | Promise<void>> = {
-    overview: showOverview, requests: showRequests, users: showUsers, adminBots: showBots, showcase: showShowcase,
+    overview: showOverview, requests: showRequests, users: showUsers, adminBots: showBots,
     messages: showMessages, adminSettings: showSettings, access: () => showAccess(), audit: showAudit, backup: showBackup,
   };
   const id = sub ? Number(sub) : null;

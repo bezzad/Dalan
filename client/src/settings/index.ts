@@ -1,5 +1,5 @@
 // CLI-81: the dashboard: every signed-in page but a bot's chat, in one frame with a side menu in groups (CLI-77's frame).
-// Workspace: Chats, My bots, My apps. Account and Building: the settings sections. Admin: only for an admin, and only once the
+// Workspace: Chats, My bots, My apps. Account and Building (the access keys): the settings sections. Admin: only for an admin, and only once the
 // admin has the second factor (SEC-15). Each page is at its own address under /dashboard (CLI-51). Below 760px there is no
 // side menu: "/dashboard" is the menu as a list and a page starts with "‹ Dashboard". docs/UI.md, part "Dashboard".
 import { adminPage, type AdminSection } from "../admin.ts";
@@ -9,7 +9,7 @@ import { botsScreen } from "../bots.ts";
 import { botPageScreen, myBotsScreen, newBotScreen } from "../builder.ts";
 import { h } from "../dom.ts";
 import { glyph } from "../icon.ts";
-import { builderSection, keysSection } from "./building.ts";
+import { keysSection } from "./building.ts";
 import { dashboardMenu, dashboardPath, dashboardTarget, sectionPath, sections, type SectionId } from "./model.ts";
 import { notificationsSection } from "./notifications.ts";
 import { preferencesSection } from "./preferences.ts";
@@ -17,7 +17,7 @@ import { profileSection } from "./profile.ts";
 import { securitySection } from "./security.ts";
 import { totpCard } from "./totpCard.ts";
 
-type AccountSection = Extract<SectionId, "profile" | "security" | "notifications" | "preferences" | "builder" | "keys">;
+type AccountSection = Extract<SectionId, "profile" | "security" | "notifications" | "preferences" | "keys">;
 
 /** The rows of each settings section. Adding one is an entry here and one in `sections` (model.ts). */
 const content: Record<AccountSection, (app: App) => HTMLElement> = {
@@ -25,12 +25,11 @@ const content: Record<AccountSection, (app: App) => HTMLElement> = {
   security: securitySection,
   notifications: notificationsSection,
   preferences: preferencesSection,
-  builder: builderSection,
   keys: keysSection,
 };
 
 const workspace = new Set<SectionId>(["chats", "bots", "apps"]);
-const admin = new Set<SectionId>(["overview", "requests", "users", "adminBots", "showcase", "messages", "adminSettings", "access", "audit", "backup"]);
+const admin = new Set<SectionId>(["overview", "requests", "users", "adminBots", "messages", "adminSettings", "access", "audit", "backup"]);
 
 /** A workspace page is the screen it always was (its own title row, its live updates), now inside the frame. */
 function workspaceScreen(app: App, section: SectionId, sub: string | undefined): Screen {

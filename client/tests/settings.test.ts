@@ -19,7 +19,7 @@ const admin: SettingsUser = { ...user, admin: true };
 
 test("CLI-77 desktop: the side menu has the Account group, the current item is Profile", () => {
   const menu = settingsMenu(user);
-  assert.deepEqual(menu.map(entry => entry.group), ["workspace", "account", "building"]);
+  assert.deepEqual(menu.map(entry => entry.group), ["workspace", "account"]);
   assert.deepEqual(menu[1]!.sections.map(section => section.id), ["profile", "security", "notifications", "preferences"]);
   assert.deepEqual(settingsTarget("/dashboard/profile", "", user, true), { section: "profile", path: "/dashboard/profile" });
 });
@@ -27,7 +27,7 @@ test("CLI-77 desktop: the side menu has the Account group, the current item is P
 test("CLI-77 one address per section", () => {
   const settings = sections.filter(section => section.group === "account" || section.group === "building");
   assert.deepEqual(settings.map(section => sectionPath(section.id)),
-    ["/dashboard/profile", "/dashboard/security", "/dashboard/notifications", "/dashboard/preferences", "/dashboard/builder", "/dashboard/keys"]);
+    ["/dashboard/profile", "/dashboard/security", "/dashboard/notifications", "/dashboard/preferences", "/dashboard/keys"]);
   assert.deepEqual(settingsTarget("/dashboard/security", "", user, true), { section: "security", path: "/dashboard/security" });
   assert.deepEqual(settingsTarget("/dashboard/security", "", user, false), { section: "security", path: "/dashboard/security" });
   // Every address is a screen of a logged-in user, and the host serves it (CLI-01).
@@ -36,24 +36,22 @@ test("CLI-77 one address per section", () => {
   assert.match(source("../../src/Dalan.Host/ClientApp.cs"), /"\/dashboard\/\{\*\*rest\}"/);
 });
 
-test("CLI-77 the Builder section is for every user (CLI-23); the access keys only for an approved builder or an admin", () => {
+test("CLI-77 no Builder page (CLI-23); the access keys only for an approved builder or an admin", () => {
+  assert.ok(!sections.some(section => (section.id as string) === "builder"));
   for (const who of [builder, admin]) {
-    assert.deepEqual(settingsMenu(who).find(entry => entry.group === "building")!.sections.map(section => section.id), ["builder", "keys"]);
+    assert.deepEqual(settingsMenu(who).find(entry => entry.group === "building")!.sections.map(section => section.id), ["keys"]);
     assert.deepEqual(settingsTarget("/dashboard/keys", "", who, true), { section: "keys", path: "/dashboard/keys" });
   }
-  for (const waiting of ["none", "requested", "refused"] as const) {
-    const who = { ...user, builder: waiting };
-    assert.deepEqual(settingsMenu(who).find(entry => entry.group === "building")!.sections.map(section => section.id), ["builder"], waiting);
+  for (const who of [{ ...user, builder: "none" as const }, { ...user, builder: "requested" as const }, { ...user, builder: "refused" as const }, { ...user, has_phone: false }]) {
+    assert.equal(settingsMenu(who).find(entry => entry.group === "building"), undefined, who.builder);
     assert.deepEqual(settingsTarget("/dashboard/keys", "", who, true), { section: "profile", path: "/dashboard/profile" });
-    assert.deepEqual(settingsTarget("/dashboard/builder", "", who, true), { section: "builder", path: "/dashboard/builder" });
   }
-  // Waiting for the phone: the Builder section says a phone is needed (CLI-34); no keys.
-  assert.deepEqual(settingsMenu({ ...user, has_phone: false }).find(entry => entry.group === "building")!.sections.map(section => section.id), ["builder"]);
-  // CLI-23: the section says a phone is needed, refused, or opens My bots; My apps sends a non-builder there.
-  const section = source("../src/settings/building.ts");
-  for (const key of ["builderCan", "phoneRequired", "builderRefused"]) assert.match(section, new RegExp(`t\\("${key}"\\)`), key);
-  assert.match(source("../src/apps.ts"), /app\.go\("\/account\/builder"\)/);
-  // CLI-81: that old address moves into the dashboard.
+  // CLI-81: the old Builder address (and /account/builder, which moves to it) opens My bots.
+  for (const who of [user, builder]) assert.deepEqual(settingsTarget("/dashboard/builder", "", who, true), { section: "bots", path: "/dashboard/bots" });
+  // CLI-23: My apps shows the same next step as My bots, and no link goes to the old page.
+  assert.match(source("../src/apps.ts"), /body\.append\(builderStep\(app\)\)/);
+  for (const file of ["apps", "public", "setupGuides", "builder"]) assert.doesNotMatch(source(`../src/${file}.ts`), /\/account\/builder/, file);
+  for (const key of ["sectionBuilder", "sectionBuilderHelp", "builderCan", "builderStateHelp", "appsNeedBuilder"]) assert.ok(!(key in texts.en), key);
 });
 
 test("CLI-77 /dashboard on a phone is the menu, with the section's own address for each item", () => {
@@ -129,7 +127,7 @@ test("CLI-77 theme and language are radio cards that apply at once", () => {
   assert.match(preferences, /\["fa", "فارسی"\], \["en", "English"\]/);
 });
 
-test("CLI-77 the Builder section shows only the state; the side menu has My bots, My apps and Admin", () => {
+test("CLI-77 the Building group is only the access keys; the side menu has My bots, My apps and Admin", () => {
   const building = source("../src/settings/building.ts");
   assert.doesNotMatch(building, /"\/bots"|"\/apps"|"\/admin"/);
   assert.match(building, /agentsPart\(app\)/);

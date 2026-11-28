@@ -261,7 +261,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       // CLI-111: a user who is not a builder yet sees the way to become one first.
       if (context.user.builder !== "approved" && !context.user.admin) {
         body.append(h("section", { class: "card" }, h("p", {}, t("phoneRequired")),
-          h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.go("/account/builder") }, t("verifyPhone")))));
+          h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.go("/account/profile") }, t("verifyPhone")))));
         break;
       }
       withNumbers(values => body.append(siteFlow(flowContext(values))));

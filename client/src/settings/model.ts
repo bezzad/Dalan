@@ -6,8 +6,8 @@ import { builderView, keysShown, type BuilderState } from "../panels.ts";
 
 export type SectionId =
   | "chats" | "bots" | "apps"
-  | "profile" | "security" | "notifications" | "preferences" | "builder" | "keys"
-  | "overview" | "requests" | "users" | "adminBots" | "showcase" | "messages" | "adminSettings" | "access" | "audit" | "backup";
+  | "profile" | "security" | "notifications" | "preferences" | "keys"
+  | "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup";
 export type GroupId = "workspace" | "account" | "building" | "admin";
 
 export interface Section {
@@ -37,13 +37,11 @@ export const sections: readonly Section[] = [
   { id: "security", group: "account", glyph: "shield", title: "sectionSecurity", help: "sectionSecurityHelp" },
   { id: "notifications", group: "account", glyph: "bell", title: "notifications", help: "sectionNotificationsHelp" },
   { id: "preferences", group: "account", glyph: "sliders", title: "sectionPreferences", help: "sectionPreferencesHelp" },
-  { id: "builder", group: "building", glyph: "wrench", title: "sectionBuilder", help: "sectionBuilderHelp" },
   { id: "keys", group: "building", glyph: "key", title: "sectionKeys", help: "aiAgentsNote" },
   { id: "overview", group: "admin", glyph: "grid", title: "adminOverview", help: "adminOverviewHelp" },
   { id: "requests", group: "admin", glyph: "inbox", title: "tabRequests", help: "adminRequestsHelp" },
   { id: "users", group: "admin", glyph: "users", title: "tabUsers", help: "adminUsersHelp" },
   { id: "adminBots", group: "admin", glyph: "bots", title: "tabBots", help: "adminBotsHelp" },
-  { id: "showcase", group: "admin", glyph: "star", title: "showcase", help: "adminShowcaseHelp" },
   { id: "messages", group: "admin", glyph: "mail", title: "tabMessages", help: "adminMessagesHelp" },
   { id: "adminSettings", group: "admin", glyph: "settings", title: "tabSettings", help: "adminSettingsHelp" },
   { id: "access", group: "admin", glyph: "list", title: "tabAccess", help: "adminAccessHelp" },
@@ -57,7 +55,7 @@ export const dashboardPath = "/dashboard";
 
 /** The last part of each admin address; the overview is `/dashboard/admin` itself. */
 const adminSlugs: Partial<Record<SectionId, string>> = {
-  requests: "requests", users: "users", adminBots: "bots", showcase: "showcase", messages: "messages", adminSettings: "settings", access: "access", audit: "audit", backup: "backup",
+  requests: "requests", users: "users", adminBots: "bots", messages: "messages", adminSettings: "settings", access: "access", audit: "audit", backup: "backup",
 };
 
 /** The address of a section: `/dashboard/profile`, `/dashboard/chats`, `/dashboard/admin/settings`. */
@@ -77,8 +75,7 @@ export function adminDetailPath(section: "users" | "adminBots", id: number): str
 /** CLI-81: what a user may see. The menu only hides; the server still refuses (SEC-14). */
 function visible(section: Section, user: SettingsUser): boolean {
   if (isAdminSection(section)) return user.admin;
-  // CLI-81: My bots and My apps for a builder or an admin. CLI-23: every user sees the Builder section; the keys only a builder (CLI-30).
-  if (section.id === "bots" || section.id === "apps") return builderView(user) === "bots";
+  // CLI-81: My bots and My apps for every user; for one who cannot build yet they say why, right there (CLI-23). The keys only a builder (CLI-30).
   return section.id !== "keys" || keysShown(user);
 }
 
@@ -101,24 +98,27 @@ export interface Target {
 }
 
 /**
- * CLI-81: what an address opens. `/dashboard` is Chats on a wide screen and the menu on a phone. My bots or My apps for
- * someone who is not a builder opens Builder (CLI-23); the keys open Profile; an admin section is "Not found". `?merge` and `?link_error` (the way back from GitHub)
- * open Login and security.
+ * CLI-81: what an address opens. `/dashboard` is Chats on a wide screen and the menu on a phone. A bot's page for
+ * someone who is not a builder opens My bots, which says why (CLI-23); so does the old Builder address; the keys open Profile;
+ * an admin section is "Not found". `?merge` and `?link_error` (the way back from GitHub) open Login and security.
  */
 export function dashboardTarget(path: string, search: string, user: SettingsUser, wide: boolean): Target {
-  // CLI-23: someone who is not a builder yet is sent where they can ask to become one.
-  const toBuilder: Target = { section: "builder", path: sectionPath("builder") };
+  // CLI-23: someone who is not a builder yet sees the next step on My bots.
+  const toBots: Target = { section: "bots", path: sectionPath("bots") };
+  if (path === `${dashboardPath}/builder`) return toBots;
+  // CLI-118: the showcase review is part of Requests now.
+  if (path === `${dashboardPath}/admin/showcase` && user.admin) return { section: "requests", path: sectionPath("requests") };
   const found = sections.find(section => sectionPath(section.id) === path);
   if (found) {
     if (visible(found, user)) return { section: found.id, path };
     if (isAdminSection(found)) return { section: null, path, notFound: true };
-    return found.group === "workspace" ? toBuilder : { section: "profile", path: sectionPath("profile") };
+    return { section: "profile", path: sectionPath("profile") };
   }
   // CLI-93: a user's or a bot's page in the admin dashboard; the same "Not found" as every admin address for anyone else.
   const detail = /^\/dashboard\/admin\/(users|bots)\/([1-9][0-9]*)$/.exec(path);
   if (detail) return user.admin ? { section: detail[1] === "users" ? "users" : "adminBots", path, sub: detail[2]! } : { section: null, path, notFound: true };
   const bot = /^\/dashboard\/bots\/(new|[A-Za-z][A-Za-z0-9_]*)$/.exec(path)?.[1];
-  if (bot) return builderView(user) === "bots" ? { section: "bots", path, sub: bot } : toBuilder;
+  if (bot) return builderView(user) === "bots" ? { section: "bots", path, sub: bot } : toBots;
   const query = new URLSearchParams(search);
   if (query.has("merge") || query.has("link_error")) return { section: "security", path: sectionPath("security") };
   if (path === dashboardPath) return wide ? { section: "chats", path: sectionPath("chats") } : { section: null, path };
