@@ -40,6 +40,9 @@ test("CLI-23 no Builder page: Identity:AutoBuilder off gives the closed note on 
   assert.match(source("../src/builder.ts"), /view === "closed" \? t\("builderClosed"\)/);
   assert.match(source("../src/settings/building.ts"), /agentsPart\(app\)/);
   assert.doesNotMatch(source("../src/settings/building.ts"), /builderView/);
-  for (const key of ["builderClosed", "phoneRequired", "verifyPhone"] as const)
+  // The note on the card says what building needs now (AUTH-39), not an admin approval.
+  assert.match(texts.en.buildingNote, /verified mobile/);
+  assert.doesNotMatch(texts.en.buildingNote, /approve/);
+  for (const key of ["builderClosed", "phoneRequired", "verifyPhone", "buildingNote"] as const)
     assert.notEqual(texts.fa[key], texts.en[key], key);
 });

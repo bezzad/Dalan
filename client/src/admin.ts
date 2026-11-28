@@ -275,7 +275,6 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     return card;
   }
 
-
   // ---- contact messages (ADM-18) ----
   function messageCard(message: ContactMessage): HTMLElement {
     const card = h("div", { class: message.read ? "card" : "card unread" });
