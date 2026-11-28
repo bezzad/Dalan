@@ -71,6 +71,7 @@ public sealed class DalanApp(
         var user = new User
         {
             Phone = phone ?? $"+98912000{Interlocked.Increment(ref _users):D4}",
+            PhoneVerifiedAt = Time.GetUtcNow(),
             DisplayName = displayName,
             Username = username,
             CreatedAt = Time.GetUtcNow(),

@@ -11,20 +11,31 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
 {
     public bool IsOn => true;
 
-    public async Task<bool> SendLoginCodeAsync(string email, string code, CancellationToken cancellationToken)
+    public Task<bool> SendLoginCodeAsync(string email, string code, CancellationToken cancellationToken) =>
+        SendAsync(email, $"Dalan code {code} | کد دالان", $"""
+            کد ورود شما به دالان: {code}
+            این کد را به هیچ‌کس ندهید.
+
+            Your Dalan login code: {code}
+            Do not give this code to anyone.
+            """, cancellationToken);
+
+    /// <summary>AUTH-49.</summary>
+    public Task<bool> SendVerifyLinkAsync(string email, string link, CancellationToken cancellationToken) =>
+        SendAsync(email, "Verify your email | تأیید ایمیل در دالان", $"""
+            برای تأیید این ایمیل در حساب دالان، این لینک را باز کنید:
+            {link}
+            اگر شما این را نخواستید، این ایمیل را نادیده بگیرید.
+
+            To verify this email for your Dalan account, open this link:
+            {link}
+            If you did not ask for this, ignore this email.
+            """, cancellationToken);
+
+    private async Task<bool> SendAsync(string email, string subject, string body, CancellationToken cancellationToken)
     {
         var smtp = options.CurrentValue.Smtp;
-        using var message = new MailMessage(smtp.From, email)
-        {
-            Subject = $"Dalan code {code} | کد دالان",
-            Body = $"""
-                کد ورود شما به دالان: {code}
-                این کد را به هیچ‌کس ندهید.
-
-                Your Dalan login code: {code}
-                Do not give this code to anyone.
-                """,
-        };
+        using var message = new MailMessage(smtp.From, email) { Subject = subject, Body = body };
         using var client = new SmtpClient(smtp.Host, smtp.Port)
         {
             EnableSsl = smtp.StartTls,
@@ -47,6 +58,6 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "The SMTP server did not take the login email ({Reason}, status {Status}). Check Notification:Smtp.")]
+    [LoggerMessage(LogLevel.Error, "The SMTP server did not take the email ({Reason}, status {Status}). Check Notification:Smtp.")]
     private static partial void LogFailed(ILogger logger, string reason, string status);
 }

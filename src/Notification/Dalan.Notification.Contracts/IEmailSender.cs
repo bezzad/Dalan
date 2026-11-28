@@ -8,4 +8,7 @@ public interface IEmailSender
 
     /// <summary>Sends a login code to an address in lower case. False when the email could not be sent.</summary>
     Task<bool> SendLoginCodeAsync(string email, string code, CancellationToken cancellationToken);
+
+    /// <summary>AUTH-49: the link that proves an address. The only email an unproven address ever gets.</summary>
+    Task<bool> SendVerifyLinkAsync(string email, string link, CancellationToken cancellationToken);
 }

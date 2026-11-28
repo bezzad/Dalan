@@ -58,6 +58,18 @@ public sealed class FakeEmailSender : IEmailSender
         _sent.Enqueue((email, code));
         return Task.FromResult(true);
     }
+
+    private readonly ConcurrentQueue<(string Email, string Link)> _links = new();
+
+    /// <summary>AUTH-49: the proof links sent, oldest first.</summary>
+    public IReadOnlyList<(string Email, string Link)> Links => [.. _links];
+
+    public Task<bool> SendVerifyLinkAsync(string email, string link, CancellationToken cancellationToken)
+    {
+        if (Fails) return Task.FromResult(false);
+        _links.Enqueue((email, link));
+        return Task.FromResult(true);
+    }
 }
 
 /// <summary>Keeps every log line of the server, so a test can read them.</summary>

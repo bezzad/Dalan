@@ -11,6 +11,7 @@ namespace Dalan.Identity.Users;
 internal sealed class UserAdmin(
     IDbContextFactory<IdentityDb> dbFactory,
     SuspendedUsers suspendedUsers,
+    IIdentityCheck identityCheck,
     IOptionsMonitor<IdentityOptions> options,
     TimeProvider time) : IUserAdmin
 {
@@ -28,7 +29,7 @@ internal sealed class UserAdmin(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var user = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.Phone, u.Builder, u.SuspendedAt })
+            .Select(u => new { u.Phone, u.Builder, u.SuspendedAt, u.NationalId, u.NationalIdCheck })
             .FirstOrDefaultAsync(cancellationToken);
         if (user is null || user.SuspendedAt is not null) return new UserAccess(false, false, user is not null);
 
@@ -37,7 +38,33 @@ internal sealed class UserAdmin(
         {
             // SEC-15: the admin door asks it on every call.
             HasSecondFactor = isAdmin && await SecondFactors.IsOnAsync(db, userId, cancellationToken),
+            SiteRefusal = isAdmin ? null
+                : user.Phone is null ? "phone_required"
+                : !options.CurrentValue.NationalIdCheck ? null
+                : user.NationalId is null ? "national_id_required"
+                : await NationalIdCheckAsync(db, userId, user.NationalId, user.Phone, user.NationalIdCheck, cancellationToken),
         };
+    }
+
+    /// <summary>
+    /// AUTH-50: the kept answer for this phone and id, or a new one. A match or no match is kept (a change of the phone
+    /// or the id clears it); "unknown" is not, so the next call asks again.
+    /// </summary>
+    private async Task<string?> NationalIdCheckAsync(
+        IdentityDb db, long userId, string nationalId, string phone, string? kept, CancellationToken cancellationToken)
+    {
+        if (kept is null)
+        {
+            var answer = await identityCheck.CheckAsync(nationalId, phone, cancellationToken);
+            if (answer == IdentityMatch.Unknown) return "national_id_unknown";
+            kept = answer == IdentityMatch.Match ? "match" : "no_match";
+            var now = time.GetUtcNow();
+            await db.Users.Where(u => u.Id == userId && u.NationalId == nationalId && u.Phone == phone)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.NationalIdCheck, kept).SetProperty(u => u.NationalIdCheckedAt, now),
+                    cancellationToken);
+        }
+
+        return kept == "match" ? null : "national_id_mismatch";
     }
 
     public async Task<IReadOnlyList<AdminUser>> SearchAsync(
@@ -106,18 +133,25 @@ internal sealed class UserAdmin(
         return user is null ? null : new ProfileJson(
             user.Id, user.DisplayName, user.Username, user.Email, user.PasswordHash != null, user.Phone != null,
             IsAdminPhone(user.Phone), BuilderName(user.Builder), user.GithubId != null,
-            await SecondFactors.IsOnAsync(db, userId, cancellationToken));
+            await SecondFactors.IsOnAsync(db, userId, cancellationToken))
+        {
+            UnverifiedPhone = user.UnverifiedPhone,
+            UnverifiedEmail = user.UnverifiedEmail,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            NationalId = user.NationalId,
+        };
     }
 
     /// <summary>
-    /// AUTH-39: with Identity:AutoBuilder on, a user with a verified phone becomes a builder with no request.
+    /// AUTH-39: with Identity:AutoBuilder on, every user becomes a builder with no request: bots need no phone.
     /// Only "refused" (by an admin) stays.
     /// </summary>
-    public async Task ApproveByPhoneAsync(long userId, CancellationToken cancellationToken)
+    public async Task AutoApproveAsync(long userId, CancellationToken cancellationToken)
     {
         if (!options.CurrentValue.AutoBuilder) return;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await db.Users.Where(u => u.Id == userId && u.Phone != null
+        await db.Users.Where(u => u.Id == userId
                 && (u.Builder == BuilderState.None || u.Builder == BuilderState.Requested))
             .ExecuteUpdateAsync(set => set.SetProperty(u => u.Builder, BuilderState.Approved), cancellationToken);
     }

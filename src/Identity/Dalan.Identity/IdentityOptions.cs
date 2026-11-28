@@ -94,8 +94,17 @@ public sealed class IdentityOptions
     public int MaxAccessKeys { get; set; }
 
     /// <summary>AUTH-27 to AUTH-29.</summary>
-    /// <summary>AUTH-39: a verified phone makes a builder without the admin.</summary>
+    /// <summary>AUTH-39: every user is a builder (bots) without the admin; sites still need a proven phone (SITE-28).</summary>
     public bool AutoBuilder { get; set; }
+
+    /// <summary>AUTH-49: hours an email proof link works.</summary>
+    public int EmailLinkHours { get; set; }
+
+    /// <summary>AUTH-50: a site needs a national id that the check (IIdentityCheck) matches with the phone.</summary>
+    public bool NationalIdCheck { get; set; }
+
+    /// <summary>AUTH-47: the longest first or last name.</summary>
+    public int MaxPersonNameLength { get; set; }
 
     /// <summary>AUTH-31: seconds a pending merge waits for "Merge" after the proof.</summary>
     public int MergeSeconds { get; set; }

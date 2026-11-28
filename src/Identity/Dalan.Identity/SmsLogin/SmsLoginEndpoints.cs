@@ -111,15 +111,15 @@ internal static class SmsLoginEndpoints
         // A known user keeps the name: the insert changes nothing when the number exists.
         var now = time.GetUtcNow();
         var ids = await db.Database.SqlQuery<long>($"""
-            INSERT INTO identity.users (phone, display_name, created_at)
-            VALUES ({phone}, {name}, {now})
+            INSERT INTO identity.users (phone, phone_verified_at, display_name, created_at)
+            VALUES ({phone}, {now}, {name}, {now})
             ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
             RETURNING id AS "Value"
             """).ToListAsync(http.RequestAborted);
 
         if ((await users.GetAccessAsync(ids[0], http.RequestAborted)).IsSuspended) return AuthJson.Suspended();
 
-        await users.ApproveByPhoneAsync(ids[0], http.RequestAborted);
+        await users.AutoApproveAsync(ids[0], http.RequestAborted);
         // SEC-15: an admin with the second factor on also gives its code.
         if (await factors.TicketIfNeededAsync(http, ids[0], SessionTokens.BySms) is { } ticket)
             return SecondFactorEndpoints.Ask(ticket);

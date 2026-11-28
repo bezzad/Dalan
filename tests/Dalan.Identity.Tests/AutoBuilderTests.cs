@@ -9,7 +9,7 @@ using static Dalan.Identity.Tests.Http;
 
 namespace Dalan.Identity.Tests;
 
-/// <summary>AUTH-39: a verified phone makes a builder without the admin.</summary>
+/// <summary>AUTH-39: every user is a builder without the admin; bots need no phone.</summary>
 public class AutoBuilderTests(PostgresServer postgres)
 {
     private const string Phone = "09121234567";
@@ -100,7 +100,8 @@ public class AutoBuilderTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-39")]
-    public async Task AUTH39_install_approves_every_phone_user_but_the_refused()
+    [Trait("Rule", "AUTH-48")]
+    public async Task AUTH39_install_approves_every_user_but_the_refused_and_old_ways_are_proven()
     {
         var database = await postgres.NewDatabaseAsync();
         var options = new DbContextOptionsBuilder<IdentityDb>()
@@ -123,6 +124,10 @@ public class AutoBuilderTests(PostgresServer postgres)
 
         await using var after = new IdentityDb(options);
         var states = await after.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => (int)u.Builder).ToListAsync(Cancel);
-        Assert.Equal([2, 2, 2, 3, 0], states);
+        // AUTH-39 (m59): bots need no phone, so the user with no phone is a builder too.
+        Assert.Equal([2, 2, 2, 3, 2], states);
+        var proven = await after.Users.AsNoTracking().OrderBy(u => u.Id)
+            .Select(u => (u.Phone == null) == (u.PhoneVerifiedAt == null) && (u.Email == null) == (u.EmailVerifiedAt == null)).ToListAsync(Cancel);
+        Assert.All(proven, Assert.True);
     }
 }

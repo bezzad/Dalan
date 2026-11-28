@@ -27,6 +27,31 @@ public sealed class User
 
     public DateTimeOffset? BuilderRequestedAt { get; set; }
 
+    /// <summary>AUTH-48: when <see cref="Phone"/> was proven (an SMS code). Set whenever Phone is.</summary>
+    public DateTimeOffset? PhoneVerifiedAt { get; set; }
+
+    /// <summary>AUTH-48: when <see cref="Email"/> was proven (an email code, a link or GitHub). Set whenever Email is.</summary>
+    public DateTimeOffset? EmailVerifiedAt { get; set; }
+
+    /// <summary>AUTH-48: a number written but not proven yet. Not unique, never a way to log in, never sent to.</summary>
+    public string? UnverifiedPhone { get; set; }
+
+    /// <summary>AUTH-48, AUTH-49: an address written but not proven yet; only the proof link goes to it.</summary>
+    public string? UnverifiedEmail { get; set; }
+
+    /// <summary>AUTH-47.</summary>
+    public string? FirstName { get; set; }
+
+    public string? LastName { get; set; }
+
+    /// <summary>AUTH-47: ten ASCII digits with a right check digit.</summary>
+    public string? NationalId { get; set; }
+
+    /// <summary>AUTH-50: the last answer of the national id check ("match", "no_match", "unknown") for this phone and id.</summary>
+    public string? NationalIdCheck { get; set; }
+
+    public DateTimeOffset? NationalIdCheckedAt { get; set; }
+
     /// <summary>AUTH-20: set while an admin has suspended the user.</summary>
     public DateTimeOffset? SuspendedAt { get; set; }
 }

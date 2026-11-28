@@ -102,7 +102,7 @@ internal static partial class AccountEndpoints
     }
 
     /// <summary>
-    /// AUTH-19: asks for the right to create bots. Needs a phone (level 2). With Identity:AutoBuilder on (AUTH-39) "none" and
+    /// AUTH-19: asks for the right to create bots. With it off, it needs a proven phone. With Identity:AutoBuilder on (AUTH-39) "none" and
     /// "requested" are approved at once and "refused" stays; with it off, "none" and "refused" wait for the admin.
     /// </summary>
     private static async Task<IResult> AskBuilderAsync(
@@ -112,7 +112,7 @@ internal static partial class AccountEndpoints
         var userId = SessionTokens.UserId(http.User);
         await using (var db = await dbFactory.CreateDbContextAsync(http.RequestAborted))
         {
-            if (await db.Users.AnyAsync(u => u.Id == userId && u.Phone == null, http.RequestAborted))
+            if (!options.CurrentValue.AutoBuilder && await db.Users.AnyAsync(u => u.Id == userId && u.Phone == null, http.RequestAborted))
             {
                 return AuthJson.Error(StatusCodes.Status403Forbidden, "phone_required",
                     "To build bots, first verify your mobile number in the account screen.");
@@ -137,7 +137,7 @@ internal static partial class AccountEndpoints
     /// </summary>
     private static async Task<IResult> AddPhoneAsync(
         HttpContext http, IDbContextFactory<IdentityDb> dbFactory, SmsCodes codes, UserAdmin users, SecurityLog log,
-        SessionTokens sessions, AccountMerger merger, IAccessLog accessLog)
+        SessionTokens sessions, AccountMerger merger, IAccessLog accessLog, TimeProvider time)
     {
         var request = await AuthJson.ReadAsync<PhoneRequest>(http);
         if (PhoneNumber.Normalize(request?.Phone) is not { } phone) return SmsLoginEndpoints.BadPhone();
@@ -157,7 +157,9 @@ internal static partial class AccountEndpoints
         try
         {
             await db.Users.Where(u => u.Id == userId && u.Phone == null)
-                .ExecuteUpdateAsync(set => set.SetProperty(u => u.Phone, phone), http.RequestAborted);
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.Phone, phone).SetProperty(u => u.PhoneVerifiedAt, time.GetUtcNow())
+                    .SetProperty(u => u.UnverifiedPhone, (string?)null).SetProperty(u => u.NationalIdCheck, (string?)null),
+                    http.RequestAborted);
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -168,7 +170,7 @@ internal static partial class AccountEndpoints
         }
 
         log.PhoneAdded(userId);
-        await users.ApproveByPhoneAsync(userId, http.RequestAborted);
+        await users.AutoApproveAsync(userId, http.RequestAborted);
         var profile = await users.ProfileAsync(userId, http.RequestAborted);
         return profile is null ? AuthJson.Unauthorized() : AuthJson.Ok(profile);
     }

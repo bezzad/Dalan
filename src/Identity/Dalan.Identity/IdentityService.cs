@@ -9,6 +9,7 @@ using Dalan.Identity.Codes;
 using Dalan.Identity.EmailLogin;
 using Dalan.Identity.GitHubLogin;
 using Dalan.Identity.Merge;
+using Dalan.Identity.Profile;
 using Dalan.Identity.OAuth;
 using Dalan.Identity.SecondFactor;
 using Dalan.Identity.SmsLogin;
@@ -54,6 +55,9 @@ public static class IdentityService
         services.AddSingleton<SecondFactors>();
         services.AddSingleton<TrustedDevices>();
         services.AddSingleton<AccountMerger>();
+        services.AddSingleton<EmailLogin.EmailLinks>();
+        // AUTH-50: a provider plugin registers its own check before this one.
+        services.TryAddSingleton<IIdentityCheck, Profile.NoIdentityCheck>();
         services.AddSingleton<MergeFollowUp>();
         services.AddSingleton<OAuthKey>();
         services.AddSingleton<OAuthStore>();
@@ -93,6 +97,7 @@ public static class IdentityService
         endpoints.MapSecondFactor();
         endpoints.MapTrustedDevices();
         endpoints.MapMerge();
+        endpoints.MapProfile();
         endpoints.MapAccessKeys();
         endpoints.MapAuthorize();
         endpoints.MapTokens();

@@ -172,8 +172,24 @@ internal sealed class AccountMerger(
     /// <summary>AUTH-33: the kept account takes a field only where its own is empty, and the higher builder state.</summary>
     internal static void TakeEmptyFields(User kept, User gone)
     {
-        kept.Phone ??= gone.Phone;
-        kept.Email ??= gone.Email;
+        if (kept.Phone is null && gone.Phone is not null)
+        {
+            (kept.Phone, kept.PhoneVerifiedAt, kept.NationalIdCheck) = (gone.Phone, gone.PhoneVerifiedAt, null);
+            if (kept.UnverifiedPhone == gone.Phone) kept.UnverifiedPhone = null;
+        }
+
+        if (kept.Email is null && gone.Email is not null)
+        {
+            (kept.Email, kept.EmailVerifiedAt) = (gone.Email, gone.EmailVerifiedAt);
+            if (kept.UnverifiedEmail == gone.Email) kept.UnverifiedEmail = null;
+        }
+
+        // AUTH-47: names and national id fill empty fields too; a national id clears the kept check answer.
+        kept.FirstName ??= gone.FirstName;
+        kept.LastName ??= gone.LastName;
+        if (kept.NationalId is null && gone.NationalId is not null) (kept.NationalId, kept.NationalIdCheck) = (gone.NationalId, null);
+        kept.UnverifiedPhone ??= kept.Phone is null ? gone.UnverifiedPhone : null;
+        kept.UnverifiedEmail ??= kept.Email is null ? gone.UnverifiedEmail : null;
         kept.GithubId ??= gone.GithubId;
         kept.PasswordHash ??= gone.PasswordHash;
         kept.Username ??= gone.Username;
