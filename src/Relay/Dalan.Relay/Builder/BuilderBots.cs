@@ -43,6 +43,7 @@ internal sealed partial class BuilderBots(
     IAuditLog audit,
     IUserDirectory users,
     SuspendedBots suspendedBots,
+    NewBotNotice notice,
     TimeProvider time,
     IOptionsMonitor<RelayOptions> options)
 {
@@ -88,6 +89,7 @@ internal sealed partial class BuilderBots(
         {
             var (bot, token) = await bots.CreateAsync(userId, username, name, cancellationToken);
             await audit.RecordAsync(userId, "bot.create", BuilderEndpoints.BotTarget(bot.Id), bot.Username, cancellationToken);
+            await notice.TellAdminsAsync(userId, bot.Id, bot.Username, bot.Name, cancellationToken);
             return new BuilderAnswer(StatusCodes.Status201Created, new NewTokenJson(bot.Id, bot.Username, bot.Name, token));
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
