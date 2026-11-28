@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-26 Landing page
-A visitor and a logged-in user SHALL see at `/` a landing page in the current theme (CLI-35) that says only what Dalan does, its features and its plans, in this order: a hero with one call, "Try it (free)"; a strip of what Dalan works with (languages and frameworks, as words); the plans (`#plans`), product cards with a traffic picture, each with "Get started" to its guide (CLI-38); "Try it now" (`#try`): the one install line of the site agent for Linux and macOS or Windows, with Copy, and links to both guides; what you get (CLI-37); the three messages of DESIGN section 13; a security list; a closing call; a footer. It SHALL NOT show other install steps or code, or say "tunnel".
+A visitor and a logged-in user SHALL see at `/` a landing page in the current theme (CLI-35) that says only what Dalan does, its features and its plans, in this order: a hero with one call; a strip of names; the plans (`#plans`), each with "Get started" to its guide (CLI-38); "Try it now" (`#try`); what you get (CLI-37); the three messages of DESIGN section 13; a security list; a closing call; a footer. It SHALL NOT show install steps other than the one line of "Try it now", or say "tunnel".
 
 #### Scenario: Three messages in order
 - **WHEN** the landing texts are read in Persian or English
