@@ -18,10 +18,10 @@ internal sealed record LoginRequest(bool? On);
 /// <summary>SITE-16; <see cref="Login"/>: SITE-26, the proxy asks for Dalan's login.</summary>
 internal sealed record SiteJson(long Id, string Name, string Url, bool Online, DateTimeOffset CreatedAt, bool Login);
 
-/// <summary>The sites, and what the guide in "My apps" needs: the sites domain (empty: sites are off) and the agent's server.</summary>
 /// <summary>SITE-27: the last requests of one site, oldest first.</summary>
 internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests);
 
+/// <summary>The sites, and what the guide in "My apps" needs: the sites domain (empty: sites are off) and the agent's server.</summary>
 internal sealed record MySitesJson(string Domain, string Scheme, string TunnelUrl, IEnumerable<SiteJson> Sites);
 
 /// <summary>SITE-16: a builder's own sites, for "My apps".</summary>

@@ -6,7 +6,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>SITE-27: the owner sees the last requests of each of their sites ("Inspect traffic" in the site guide, CLI-110).</summary>
+/// <summary>SITE-27: the owner sees the last requests of each of their sites ("Inspect traffic" in the site guide, CLI-111).</summary>
 public class TrafficTests(PostgresServer postgres)
 {
     private static async Task<JsonElement[]> RequestsAsync(HttpClient browser, long siteId, long after = 0)

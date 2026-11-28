@@ -7,7 +7,7 @@ namespace Dalan.Sites.Traffic;
 internal sealed record TrafficEntry(long Id, DateTimeOffset At, string Address, string Method, string Path, int Status, int Ms);
 
 /// <summary>
-/// SITE-27: the last requests of each site, in memory only, for "Inspect traffic" in the site guide (CLI-110). At most
+/// SITE-27: the last requests of each site, in memory only, for "Inspect traffic" in the site guide (CLI-111). At most
 /// <see cref="SitesOptions.TrafficRequests"/> per site; a restart or a deleted site forgets them. The legal record is
 /// admin.access_log, not this.
 /// </summary>
