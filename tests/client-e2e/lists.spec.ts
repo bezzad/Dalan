@@ -1,4 +1,4 @@
-// Rules: CLI-109
+// Rules: CLI-110
 // In a real browser, in both languages: the dashboard's list pages show the empty state (icon, title, text, "New …" and
 // Documentation) with nothing in them, the two actions over the list with items, and a bot's page has no run guide.
 import { expect, test, type Page } from "@playwright/test";
@@ -17,7 +17,7 @@ const words = {
 for (const lang of ["en", "fa"] as const) {
   const w = words[lang];
 
-  test(`CLI-109 an empty list is one empty state with New and Documentation (${lang})`, async ({ page }) => {
+  test(`CLI-110 an empty list is one empty state with New and Documentation (${lang})`, async ({ page }) => {
     for (const [path, action] of [["/dashboard/bots", w.newBot], ["/dashboard/apps", w.newApp], ["/dashboard/keys", w.newKey]] as const) {
       await open(page, path, lang, false);
       const empty = page.locator(".empty-state");
@@ -39,7 +39,7 @@ for (const lang of ["en", "fa"] as const) {
     }
   });
 
-  test(`CLI-109 Documentation opens a menu of the public guides, and New bot opens the create form (${lang})`, async ({ page }) => {
+  test(`CLI-110 Documentation opens a menu of the public guides, and New bot opens the create form (${lang})`, async ({ page }) => {
     await open(page, "/dashboard/bots", lang, false);
     const menu = page.locator(".empty-state .menu.docs");
     await menu.locator("summary").click();
@@ -51,7 +51,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page).toHaveURL(/\/bots\/new$/);
   });
 
-  test(`CLI-109 a list with items has New and Documentation in its title row, and New app opens the form (${lang})`, async ({ page }) => {
+  test(`CLI-110 a list with items has New and Documentation in its title row, and New app opens the form (${lang})`, async ({ page }) => {
     await open(page, "/dashboard/bots", lang, true);
     await expect(page.locator(".bot-list li")).toHaveCount(1);
     await expect(page.locator("main.wide header button.primary.new")).toHaveText(w.newBot);
@@ -72,7 +72,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#new-key-name")).toBeVisible();
   });
 
-  test(`CLI-109 a bot's page has no run guide, only Documentation (${lang})`, async ({ page }) => {
+  test(`CLI-110 a bot's page has no run guide, only Documentation (${lang})`, async ({ page }) => {
     await open(page, "/dashboard/bots/mofidbot", lang, true);
     await expect(page.locator(".bot-head")).toBeVisible();
     await expect(page.locator("main.wide header .menu.docs")).toBeVisible();

@@ -5,7 +5,7 @@ export const texts = {
     makeLoginKey: "ساخت کلید و دستور ورود",
     loginKeyMade: "کلید ساخته شد. دستور ورود را کپی کنید.",
     serviceWindowsNote: "در ویندوز، سایت پس از ورود شما به ویندوز اجرا می‌شود (نه هنگام روشن شدن کامپیوتر) و اگر از کار بیفتد، خودکار دوباره اجرا نمی‌شود. فایل گزارش: %APPDATA%\\dalan\\dalan.log. برای حذف سرویس: dalan service uninstall",
-    // CLI-109: the dashboard's list pages: "New …", Documentation and the empty states.
+    // CLI-110: the dashboard's list pages: "New …", Documentation and the empty states.
     newBot: "بات جدید",
     newApp: "برنامه‌ی جدید",
     newKey: "کلید جدید",
@@ -497,7 +497,7 @@ export const texts = {
     makeLoginKey: "Make a key and login command",
     loginKeyMade: "Key made. Copy the login command.",
     serviceWindowsNote: "On Windows the site starts when you log on (not when the computer starts) and is not started again after a crash. Log file: %APPDATA%\\dalan\\dalan.log. To remove the service: dalan service uninstall",
-    // CLI-109: the dashboard's list pages: "New …", Documentation and the empty states.
+    // CLI-110: the dashboard's list pages: "New …", Documentation and the empty states.
     newBot: "New bot",
     newApp: "New app",
     newKey: "New key",

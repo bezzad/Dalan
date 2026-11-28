@@ -35,7 +35,7 @@ function builderStep(app: App): HTMLElement {
   return h("section", { class: "card" }, h("h2", {}, t("building")), h("p", { class: "note" }, t("buildingNote")), ...body);
 }
 
-/** CLI-24, CLI-109: the list of my bots with "New bot" and Documentation, the empty state, or the next step for a user who cannot build yet. */
+/** CLI-24, CLI-110: the list of my bots with "New bot" and Documentation, the empty state, or the next step for a user who cannot build yet. */
 export function myBotsScreen(app: App): Screen {
   const t = app.language.t.bind(app.language);
   const failed = failedWith(app);
@@ -143,7 +143,7 @@ export function botPageScreen(app: App, username: string): Screen {
   const failed = failedWith(app);
   const body = h("div", { class: "scroller" });
   const title = h("h1", { dir: "auto" }, `@${username}`);
-  // CLI-109: no run guide on the page; Documentation points to the public one.
+  // CLI-110: no run guide on the page; Documentation points to the public one.
   const element = h("main", { class: "wide" },
     h("header", {}, h("button", { type: "button", class: "link", onclick: () => app.go("/bots") }, t("back")), title,
       docsMenu("bots", t, path => app.go(path))), body);

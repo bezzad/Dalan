@@ -1,4 +1,4 @@
-// Rules: CLI-109, CLI-24, CLI-39, CLI-49
+// Rules: CLI-110, CLI-24, CLI-39, CLI-49
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import { docLinks } from "../src/listPage.ts";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
-test("CLI-109 the Documentation menu points only to this site's public guides and llms.txt", () => {
+test("CLI-110 the Documentation menu points only to this site's public guides and llms.txt", () => {
   assert.deepEqual(docLinks("bots").map(link => link.href), ["/guide/bot", "/llms.txt"]);
   assert.deepEqual(docLinks("apps").map(link => link.href), ["/guide/site", "/guide/login", "/llms.txt"]);
   assert.deepEqual(docLinks("keys").map(link => link.href), ["/llms.txt", "/guide/bot", "/guide/site"]);
@@ -19,7 +19,7 @@ test("CLI-109 the Documentation menu points only to this site's public guides an
   }
 });
 
-test("CLI-109 no dashboard list or bot page shows setup steps, commands of a guide or code samples", () => {
+test("CLI-110 no dashboard list or bot page shows setup steps, commands of a guide or code samples", () => {
   for (const file of ["../src/builder.ts", "../src/apps.ts", "../src/agents.ts"]) {
     const code = source(file);
     for (const banned of ["stepCards", "tabbed", "botRunSteps", "botCliCode", "botMcpSamples", "installCommands", "serviceCommands",
@@ -31,7 +31,7 @@ test("CLI-109 no dashboard list or bot page shows setup steps, commands of a gui
   }
 });
 
-test("CLI-109 the new words exist in both languages; titles and buttons end with no full stop (CLI-44)", () => {
+test("CLI-110 the new words exist in both languages; titles and buttons end with no full stop (CLI-44)", () => {
   for (const lang of ["fa", "en"] as const) {
     const words = texts[lang];
     for (const key of ["newBot", "newApp", "newKey", "createApp", "documentation", "botsEmptyTitle", "appsEmptyTitle", "docsLlms"] as const) {

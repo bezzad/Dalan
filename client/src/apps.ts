@@ -1,5 +1,5 @@
 // CLI-39: "My apps": the builder's sites (SITE-16), kept fresh while the screen is open, "New app" and Documentation
-// (CLI-109). The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
+// (CLI-110). The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
 import { api, type LoginClient, type MySites, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { defaultSiteName, httpCommand } from "./appGuide.ts";
@@ -34,7 +34,7 @@ export function appsScreen(app: App): Screen {
     .catch(failed);
   return { element };
 
-  /** CLI-109: the sites with "New app" and Documentation, or the empty state. No setup steps: /guide/site has them. */
+  /** CLI-110: the sites with "New app" and Documentation, or the empty state. No setup steps: /guide/site has them. */
   function draw(mine: MySites, siteUrl: string, clients: LoginClient[]): void {
     const logins = loginCard(mine, siteUrl, clients);
     const list = h("ul", { class: "rows" });
@@ -108,7 +108,7 @@ export function appsScreen(app: App): Screen {
   }
 
   /**
-   * CLI-39, CLI-109: "New app" opens this form: the port and a name; Create reserves the name (SITE-24). Then the one
+   * CLI-39, CLI-110: "New app" opens this form: the port and a name; Create reserves the name (SITE-24). Then the one
    * command that puts this app online, with Copy, like a new bot's token; Close ends it.
    */
   function newAppForm(mine: MySites, reserved: (site: Site) => void, closed: () => void) {

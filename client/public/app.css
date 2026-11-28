@@ -280,7 +280,7 @@ button.link { min-height: 0; padding: 4px 6px; border: 0; background: none; colo
   text-decoration: none;
 }
 .bots span { color: var(--muted); }
-/* CLI-103: the row is the link and, at its end, Delete chat. */
+/* CLI-108: the row is the link and, at its end, Delete chat. */
 .bots li:has(> button) { display: flex; align-items: center; gap: 4px; border-block-end: 1px solid var(--line); }
 .bots li > a { flex: 1; min-width: 0; }
 .bots li:has(> button) > a { border-block-end: 0; }
@@ -730,7 +730,7 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 .products { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); }
 .products .cards { display: grid; gap: var(--space-m); width: 100%; }
 @media (min-width: 880px) { .products .cards { grid-template-columns: 1fr 1fr; } }
-.product { display: flex; flex-direction: column; align-items: center; gap: var(--space-s); padding: var(--space-l) var(--space-m); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); text-align: center; transition: border-color .3s, background-image .3s; }
+.product { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: var(--space-s); padding: var(--space-l) var(--space-m); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); text-align: center; transition: border-color .3s, background-image .3s; }
 .product h3 { font-size: 24px; }
 /* CLI-104: each card has its own colour (--tone): its badge, its label and its picture. */
 .tone-green { --tone: var(--green); }
@@ -747,6 +747,8 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 .product a.button.learn { margin-block-start: var(--space-m); min-height: 44px; padding-inline: 22px; border-color: var(--line); background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); font-weight: 600; }
 :lang(en) .product a.button.learn { font: 600 14px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .product:hover a.button { background: var(--text); border-color: var(--text); color: var(--bg); }
+/* CLI-109: the whole card is its "Get started" link: a click anywhere on it opens the plan's guide. */
+.product a.button.learn::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; }
 .traffic { display: flex; flex-direction: column; align-items: center; margin: var(--space-m) 0 0; width: 100%; }
 .tag { padding: 2px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: var(--text-small)/1.7 var(--mono); color: var(--text); }
 /* CLI-107: the traffic runs along the lines like ngrok's pictures: the dashes march from the visitors through Dalan
@@ -1200,7 +1202,7 @@ label.check input { flex: none; width: 18px; height: 18px; margin: 0; margin-blo
   }
 }
 
-/* CLI-109: the dashboard's list pages (docs/UI.md "List pages"). "New …" is the one primary button; Documentation is a
+/* CLI-110: the dashboard's list pages (docs/UI.md "List pages"). "New …" is the one primary button; Documentation is a
    plain button that opens a small menu of public guides. An empty list is one empty state: an icon on a soft square,
    a big title, one paragraph, then both buttons. Start-aligned in both languages, in the middle of the page. */
 button.new .glyph { width: 18px; height: 18px; }
@@ -1229,7 +1231,7 @@ button.new .glyph { width: 18px; height: 18px; }
 .card .empty-state { margin-block: var(--space-l) 160px; }
 .list-actions { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .menu.docs summary .glyph:last-child { transition: none; } }
-/* CLI-109: on a phone the title keeps its line; New and Documentation go to the next line when they do not fit. */
+/* CLI-110: on a phone the title keeps its line; New and Documentation go to the next line when they do not fit. */
 button.new { white-space: nowrap; }
 main.wide > header:has(> .new), main.wide > header:has(> .menu.docs) { flex-wrap: wrap; }
 @media (max-width: 759px) {

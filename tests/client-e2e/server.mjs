@@ -30,7 +30,7 @@ const answers = {
   "/api/inbox": { notices: [], unread: 0 },
 };
 
-// CLI-109: with the cookie `full=1` the builder has one bot, one site and one key, so the lists are not empty.
+// CLI-110: with the cookie `full=1` the builder has one bot, one site and one key, so the lists are not empty.
 const full = {
   "/api/builder/bots": { bots: [{ id: 4, username: "mofidbot", name: "Mofid", created_at: "2026-11-01T00:00:00Z", online: true, last_seen: null, suspended: false, icon_version: 0, showcase: null }] },
   "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 1, name: "mysite", url: "http://mysite.localhost", online: false }] },

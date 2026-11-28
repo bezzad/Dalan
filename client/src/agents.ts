@@ -1,5 +1,5 @@
 // CLI-30: the "Access keys" section of the settings area (CLI-77): access keys (AUTH-21), their addresses (AUTH-38) and the ready prompt.
-// CLI-109: "New key" and Documentation over the list; with no key, the empty state with both.
+// CLI-110: "New key" and Documentation over the list; with no key, the empty state with both.
 import { ApiError, api, type AccessKey } from "./api.ts";
 import { errorText, type App } from "./app.ts";
 import { h } from "./dom.ts";

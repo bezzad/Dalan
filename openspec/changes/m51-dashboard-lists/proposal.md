@@ -1,4 +1,4 @@
-# m50: the dashboard lists things; the guides stay public
+# m51: the dashboard lists things; the guides stay public
 
 ## Why
 The owner (2026-11-28, screenshots of a bot's page and of ngrok's dashboard): a bot's page shows "Run your bot" with
@@ -7,7 +7,7 @@ set up. ngrok shows an empty list as one block (icon, title, a short paragraph, 
 full list with the same two actions, never the steps themselves.
 
 ## What changes
-- CLI-109 (new): My bots, My apps and Access keys: "New …" (primary, with a plus) and "Documentation" (a menu of the
+- CLI-110 (new): My bots, My apps and Access keys: "New …" (primary, with a plus) and "Documentation" (a menu of the
   public guides and `/llms.txt`); with nothing in the list, one empty state with both. No guide, commands or code
   samples on a dashboard page.
 - CLI-49: a bot's page loses its run guide (Telegram bot, CLI, MCP tabs); the title row has Documentation; the token

@@ -1,4 +1,4 @@
-// CLI-109: the dashboard's list pages (My bots, My apps, Access keys), like ngrok's: a "New …" button and a Documentation
+// CLI-110: the dashboard's list pages (My bots, My apps, Access keys), like ngrok's: a "New …" button and a Documentation
 // menu, and with nothing in the list one empty state with both. No install or run steps here: they live in the public guides.
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
@@ -9,7 +9,7 @@ export type DocsKind = "bots" | "apps" | "keys";
 /** A link of the Documentation menu: a public guide page of this app, or a plain file such as /llms.txt. */
 export interface DocLink { text: TextKey; href: string }
 
-/** CLI-109: the public pages each list page points to. Pure, so tests run without a browser. */
+/** CLI-110: the public pages each list page points to. Pure, so tests run without a browser. */
 export function docLinks(kind: DocsKind): DocLink[] {
   const llms: DocLink = { text: "docsLlms", href: "/llms.txt" };
   switch (kind) {
@@ -57,7 +57,7 @@ export function docsMenu(kind: DocsKind, t: (key: TextKey) => string, go: (path:
   return menu;
 }
 
-/** CLI-109: an empty list: an icon on a soft square, a title, one short paragraph, then "New …" and Documentation. */
+/** CLI-110: an empty list: an icon on a soft square, a title, one short paragraph, then "New …" and Documentation. */
 export function emptyState(icon: GlyphName, title: string, text: string, ...actions: HTMLElement[]): HTMLElement {
   return h("div", { class: "empty-state" },
     h("span", { class: "empty-icon" }, glyph(icon)),
