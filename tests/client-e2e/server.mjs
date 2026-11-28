@@ -33,16 +33,23 @@ const answers = {
 // CLI-110: with the cookie `full=1` the builder has one bot, one site and one key, so the lists are not empty.
 const full = {
   "/api/builder/bots": { bots: [{ id: 4, username: "mofidbot", name: "Mofid", created_at: "2026-11-01T00:00:00Z", online: true, last_seen: null, suspended: false, icon_version: 0, showcase: null }] },
-  "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 1, name: "mysite", url: "http://mysite.localhost", online: false }] },
+  "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 1, name: "mysite", url: "http://mysite.localhost", online: true }] },
   "/api/account/keys": { keys: [{ id: 1, name: "laptop", created_at: "2026-11-01T00:00:00Z", expires_at: "2027-11-01T00:00:00Z", addresses: [] }] },
   "/api/showcase": { categories: ["tools"], bots: [] },
   "/api/oauth/clients": { clients: [] },
+  // SITE-27: one request, so the traffic table has a row.
+  "/api/sites/1/requests": { requests: [{ id: 1, at: "2026-11-28T16:00:00Z", address: "5.6.7.8", method: "GET", path: "/hello", status: 200, ms: 12 }] },
 };
 answers["/api/showcase"] = full["/api/showcase"];
 answers["/api/oauth/clients"] = full["/api/oauth/clients"];
 
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
+  // CLI-111: a key made in the site flow.
+  if (request.method === "POST" && path === "/api/account/keys") {
+    response.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ id: 2, name: "agent", key: "dalan_testkey123", created_at: "2026-11-28T00:00:00Z", expires_at: "2027-11-28T00:00:00Z", addresses: [] }));
+    return;
+  }
   if (path.startsWith("/api/")) {
     const body = (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
     response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? {}));
@@ -50,7 +57,7 @@ createServer((request, response) => {
   }
   const harness = ["/harness.html", "/dashboard.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
-  const app = ["/", "/guide/site", "/guide/bot", "/faq"].includes(path) || path.startsWith("/dashboard/");
+  const app = ["/", "/guide/site", "/guide/bot", "/guide/login", "/faq"].includes(path) || path.startsWith("/dashboard/");
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
   if (!file.startsWith(dist) && !harness || !existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();

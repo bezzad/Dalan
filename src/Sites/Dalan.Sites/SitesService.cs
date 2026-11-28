@@ -42,6 +42,7 @@ public static class SitesService
         services.AddSingleton<TunnelHub>();
         services.AddSingleton<ISiteAdmin>(provider => provider.GetRequiredService<TunnelHub>());
         services.AddSingleton<SiteProxy>();
+        services.AddSingleton<Traffic.SiteTraffic>();
         // SITE-26: the proxy login; AUTH-40: what Identity asks of a site.
         services.AddDataProtection();
         services.AddSingleton<SiteLogins>();

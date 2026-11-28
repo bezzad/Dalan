@@ -12,16 +12,25 @@ namespace Dalan.Sites.Downloads;
 /// </summary>
 internal static class AgentDownloads
 {
-    /// <summary>The only files served. Each build makes the Linux one; a CI run by hand makes the Windows and macOS ones (DEL-08).</summary>
-    internal static readonly string[] Files = ["dalan-linux-x64", "dalan-macos-arm64", "dalan-macos-x64", "dalan-windows-x64.exe"];
+    /// <summary>
+    /// The only files served. Each build makes the Linux x64 one; a CI run by hand makes the others (DEL-08), ARM64 Linux
+    /// (Raspberry Pi, AGT-18) too.
+    /// </summary>
+    internal static readonly string[] Files = ["dalan-linux-x64", "dalan-linux-arm64", "dalan-macos-arm64", "dalan-macos-x64", "dalan-windows-x64.exe"];
+
+    /// <summary>AGT-18: Docker names the CPU "amd64"; the agent in a container takes the same file.</summary>
+    private static readonly Dictionary<string, string> Aliases = new(StringComparer.Ordinal) { ["dalan-linux-amd64"] = "dalan-linux-x64" };
 
     public static void MapAgentDownloads(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/install.sh", (IConfiguration configuration) => Script("install.sh", configuration, "text/x-shellscript"));
         endpoints.MapGet("/install.ps1", (IConfiguration configuration) => Script("install.ps1", configuration, "text/plain"));
+        // AGT-18: the agent in a container: docker build -t dalan <site>/agent.Dockerfile
+        endpoints.MapGet("/agent.Dockerfile", (IConfiguration configuration) => Script("agent.Dockerfile", configuration, "text/plain"));
 
         endpoints.MapGet("/downloads/{file}", (string file, IOptionsMonitor<SitesOptions> options) =>
         {
+            file = Aliases.GetValueOrDefault(file, file);
             var path = Path.Combine(AppContext.BaseDirectory, options.CurrentValue.AgentFolder, file);
             return Files.Contains(file) && File.Exists(path)
                 ? Results.File(path, "application/octet-stream", file)

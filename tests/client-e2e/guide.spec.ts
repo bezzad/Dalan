@@ -1,4 +1,4 @@
-// Rules: CLI-101, CLI-102
+// Rules: CLI-101, CLI-102, CLI-111
 // In a real browser: Persian is the mirror of English (the column sits at the right edge, never in the middle), and on
 // a computer the guide uses the page width: the step names at the start side, the open step beside them.
 import { expect, test, type Page } from "@playwright/test";
@@ -19,7 +19,7 @@ for (const lang of ["en", "fa"] as const) {
   test(`CLI-101 the column starts at the ${lang === "fa" ? "right" : "left"} edge (${lang})`, async ({ page }) => {
     for (const path of ["/faq", "/guide/site"]) {
       await open(page, path, lang);
-      await expect(page.locator(path === "/faq" ? ".content > .card" : "ol.stepper").first()).toBeVisible();
+      await expect(page.locator(path === "/faq" ? ".content > .card" : "ol.flow").first()).toBeVisible();
       const column = await box(page, "header.site");
       const title = await box(page, ".content > h2.title");
       if (lang === "fa") expect(Math.abs(title.right - column.right), path).toBeLessThanOrEqual(2);
@@ -32,7 +32,8 @@ test("CLI-102 on a computer the step names are at the start side and the open st
   test.skip(isMobile, "a phone keeps the cards one under another");
   for (const lang of ["en", "fa"] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, "/guide/site", lang);
+    // The login guide is the stepper; the bot and site guides are setup flows (CLI-111).
+    await open(page, "/guide/login", lang);
     await expect(page.locator(".step-body")).toBeVisible();
     const column = await box(page, "header.site");
     const name = await box(page, ".step.open .step-head");
@@ -55,7 +56,7 @@ test("CLI-102 on a computer the step names are at the start side and the open st
 
 test("CLI-102 on a phone the steps are cards one under another, as wide as the page", async ({ page, isMobile }) => {
   test.skip(!isMobile, "only on a phone");
-  await open(page, "/guide/site", "fa");
+  await open(page, "/guide/login", "fa");
   await expect(page.locator(".step-body")).toBeVisible();
   const card = await box(page, ".step.open");
   const next = await box(page, ".step.open + .step");

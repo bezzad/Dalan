@@ -1238,3 +1238,61 @@ main.wide > header:has(> .new), main.wide > header:has(> .menu.docs) { flex-wrap
   main.wide > header:has(> .new) > h1, main.wide > header:has(> .menu.docs) > h1 { flex: 1 1 auto; min-width: 55%; }
   main.wide > header .menu.docs .panel { inset-inline: 0 auto; }
 }
+
+/* CLI-111: the setup flow of the bot and site guides (docs/UI.md "Setup flow"). Every step is on the page; a number in a
+   circle at the start side, joined to the next by one line. */
+.page .intro { margin-block: -8px 8px; font-size: 16px; line-height: 1.7; }
+ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.flow-step { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-m); padding-block-end: 40px; }
+.flow-step:last-child { padding-block-end: 0; }
+.flow-step::before { content: ""; position: absolute; inset-block: 40px 0; inset-inline-start: 19px; width: 2px; background: var(--line); }
+.flow-step:last-child::before { display: none; }
+.flow-num { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font-weight: 600; font-size: 16px; }
+.flow-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-block-start: 6px; }
+.flow-body > h3 { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.4; }
+.flow-body > p { line-height: 1.7; }
+/* A picker beside its pane on a computer; one under the other on a phone. */
+.flow-pick { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: var(--space-m); align-items: start; }
+@media (max-width: 759px) { .flow-pick { grid-template-columns: minmax(0, 1fr); } }
+.pick-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.picker { display: flex; flex-direction: column; gap: 12px; }
+.picker-group { display: flex; flex-direction: column; gap: 2px; }
+.picker-title { padding: 0 10px 4px; color: var(--muted); font-size: var(--text-small); font-weight: 600; }
+.picker .pick { justify-content: flex-start; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-s); background: none; color: var(--text); text-align: start; }
+.picker .pick:hover { background: var(--line); }
+.picker .pick[aria-checked="true"] { background: var(--brand-soft); font-weight: 600; }
+.picker .pick .glyph { width: 18px; height: 18px; flex: none; }
+.picker .pick .glyph:last-child:not(:first-child) { margin-inline-start: auto; color: var(--brand); }
+@media (max-width: 759px) {
+  .picker-group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .picker-title { width: 100%; }
+  .picker .pick { border: 1px solid var(--control-line); }
+}
+/* One command on a line: the dark box (an eye at its end for a secret) and Copy outside it. */
+.command-line { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.command-line .line { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--code-bg); }
+.command-line pre { flex: 1; min-width: 0; margin: 0; padding: 12px 0; overflow-x: auto; color: var(--code-text); font: 13px/1.6 var(--code); white-space: pre; text-align: left; }
+.command-line .eye { flex: none; min-height: 32px; width: 32px; padding: 0; border: 0; background: none; color: var(--code-text); }
+.command-line .eye .glyph, .command-line .copy-out .glyph { width: 18px; height: 18px; }
+.command-line .copy-out { flex: none; min-height: 46px; }
+@media (max-width: 420px) { .command-line .copy-out span { display: none; } .command-line .copy-out { padding: 0 12px; } }
+/* "Waiting for … to come online" with a turning ring; when it is online, a green tick and the address. */
+.waiting { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); color: var(--muted); }
+.waiting .spinner { flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-block-start-color: var(--brand); border-radius: 50%; animation: spin 1s linear infinite; }
+.waiting.ready { border-color: var(--brand); background: var(--brand-soft); color: var(--text); }
+.waiting .ready-mark { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: var(--on-brand); }
+.waiting .ready-mark .glyph { width: 16px; height: 16px; }
+.waiting .ready-text { overflow-wrap: anywhere; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .waiting .spinner { animation: none; border-style: dashed; } }
+/* The live traffic table (SITE-27). */
+.traffic table { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
+.traffic th { padding: 10px 12px; border-block-end: 1px solid var(--line); color: var(--muted); font-weight: 600; text-align: start; white-space: nowrap; }
+.traffic td { padding: 8px 12px; border-block-end: 1px solid var(--line); white-space: nowrap; }
+.traffic td.path { max-width: 280px; overflow: hidden; text-overflow: ellipsis; font-family: var(--code); }
+.traffic tbody tr:last-child td { border-block-end: 0; }
+.traffic tr.warn td:nth-child(5) { color: var(--amber); }
+.traffic tr.bad td:nth-child(5) { color: var(--danger); }
+.traffic .empty-row td { padding: 40px 12px; color: var(--muted); text-align: center; white-space: normal; }
+/* A sample program keeps its lines; a long line scrolls sideways inside its box. */
+.flow .code pre { white-space: pre; overflow-wrap: normal; }

@@ -7,7 +7,7 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Downloads/install.sh;Downloads/install.ps1" />
+    <EmbeddedResource Include="Downloads/install.sh;Downloads/install.ps1;Downloads/agent.Dockerfile" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Admin/Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />

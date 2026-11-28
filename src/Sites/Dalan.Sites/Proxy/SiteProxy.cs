@@ -2,6 +2,7 @@ using System.Net;
 using Dalan.Sites.Demos;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
+using Dalan.Sites.Traffic;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -13,7 +14,7 @@ namespace Dalan.Sites.Proxy;
 /// <summary>SITE-08 to SITE-12: a visitor request to "name.(sites domain)" goes through the site's session and back.</summary>
 internal sealed class SiteProxy(
     TunnelHub hub, SiteBook book, DemoBook demos, IOptionsMonitor<SitesOptions> options, TimeProvider time, IConfiguration configuration,
-    SiteLogins logins, LoginGate gate)
+    SiteLogins logins, LoginGate gate, SiteTraffic traffic)
 {
     /// <summary>SITE-26: who the visitor is, for the site. Only the proxy sets them; a visitor's own are always dropped.</summary>
     public const string UserHeader = "X-Dalan-User";
@@ -191,6 +192,7 @@ internal sealed class SiteProxy(
             return; // The visitor left while waiting.
         }
 
+        var started = time.GetTimestamp();
         try
         {
             var body = await ReadBodyAsync(http, settings.MaxBodyBytes);
@@ -205,6 +207,10 @@ internal sealed class SiteProxy(
         finally
         {
             hub.Leave(address);
+            // SITE-27: the owner's "Inspect traffic"; a demo has no owner page.
+            if (!site.StartsWith("demo:", StringComparison.Ordinal))
+                traffic.Add(site, time.GetUtcNow(), address is null ? "" : Text(address), http.Request.Method, path.Value ?? "/",
+                    http.Response.StatusCode, (int)time.GetElapsedTime(started).TotalMilliseconds);
         }
     }
 
