@@ -185,6 +185,7 @@ public class GitHubLoginTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-28")]
+    [Trait("Rule", "AUTH-53")]
     public async Task AUTH28_new_user_is_made_and_logged_in()
     {
         var (app, github) = await StartAsync();
@@ -194,7 +195,8 @@ public class GitHubLoginTests(PostgresServer postgres)
         var response = await LoginAsync(browser);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/", Location(response));
+        // AUTH-53: a new account goes on to complete its sign-up.
+        Assert.Equal("/dashboard/profile?signup=1", Location(response));
         Assert.NotNull(SetCookie(response, SessionCookie));
         Assert.NotNull(SetCookie(response, RefreshCookie));
         Assert.Contains("code=abc", github.TokenRequest, StringComparison.Ordinal);
@@ -319,7 +321,7 @@ public class GitHubLoginTests(PostgresServer postgres)
         var first = await ComeBackAsync(browser, state);
         var again = await ComeBackAsync(browser, state);
 
-        Assert.Equal("/", Location(first));
+        Assert.Equal("/dashboard/profile?signup=1", Location(first));
         Assert.Equal("/?login_error=github_state", Location(again));
     }
 
@@ -384,7 +386,7 @@ public class GitHubLoginTests(PostgresServer postgres)
 
         var response = await LoginAsync(Browser(app));
 
-        Assert.Equal("/", Location(response));
+        Assert.Equal("/dashboard/profile?signup=1", Location(response));
         Assert.NotNull(SetCookie(response, SessionCookie));
         Assert.Equal(3, github.Calls.Count(c => c.EndsWith("/login/oauth/access_token", StringComparison.Ordinal)));
     }

@@ -96,6 +96,8 @@ internal static class GitHubLoginEndpoints
         if (account.Email is not { } email) return Fail(log, "github_no_email");
 
         var userId = await db.Users.Where(u => u.GithubId == account.Id).Select(u => (long?)u.Id).FirstOrDefaultAsync(http.RequestAborted);
+        // AUTH-53: a new account goes on to complete its sign-up.
+        var isNew = userId is null && !await db.Users.AnyAsync(u => u.Email == email, http.RequestAborted);
         if (userId is null)
         {
             // The same verified email is the same person: a known user gets the GitHub id and keeps the name.
@@ -122,7 +124,7 @@ internal static class GitHubLoginEndpoints
             return Results.Redirect($"/?totp={Uri.EscapeDataString(ticket)}");
 
         await sessions.SignInAsync(http, userId.Value, SessionTokens.ByGitHub);
-        return Results.Redirect("/");
+        return Results.Redirect(isNew ? "/dashboard/profile?signup=1" : "/");
     }
 
     /// <summary>The link of this state, used once; null when there is none or it ended.</summary>

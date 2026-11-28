@@ -18,7 +18,7 @@ internal static class SmsLoginEndpoints
 {
     private sealed record SmsRequest(string? Phone, string? Challenge, string? Nonce);
 
-    private sealed record VerifyRequest(string? Phone, string? Code, string? Name);
+    private sealed record VerifyRequest(string? Phone, string? Code, string? Name, string? Username, string? Password, string? Email);
 
     public static void MapSmsLogin(this IEndpointRouteBuilder endpoints)
     {
@@ -84,7 +84,9 @@ internal static class SmsLoginEndpoints
         IOptionsMonitor<IdentityOptions> options,
         UserAdmin users,
         TimeProvider time,
-        SecondFactors factors)
+        SecondFactors factors,
+        Signup.SignupFields signup,
+        EmailLogin.EmailLinks links)
     {
         var request = await AuthJson.ReadAsync<VerifyRequest>(http);
         if (PhoneNumber.Normalize(request?.Phone) is not { } phone) return BadPhone();
@@ -106,16 +108,43 @@ internal static class SmsLoginEndpoints
                 $"""This number is new. Send the same call again with "name": 1 to {options.CurrentValue.MaxNameLength} characters.""");
         }
 
+        // AUTH-51: a new account signs up here; the code try comes back on a missing or bad field.
+        var fields = new Signup.SignupValues(null, null, null, null);
+        if (isNew)
+        {
+            var (error, values) = await signup.CheckAsync(
+                new Signup.SignupRequest(request.Username, request.Password, request.Email, null), byPhone: true, http.RequestAborted);
+            if (error is not null)
+            {
+                await codes.GiveBackTryAsync(codeId, http.RequestAborted);
+                return error;
+            }
+
+            fields = values;
+        }
+
         if (!await codes.UseAsync(codeId, http.RequestAborted)) return WrongCode();
 
         // A known user keeps the name: the insert changes nothing when the number exists.
         var now = time.GetUtcNow();
-        var ids = await db.Database.SqlQuery<long>($"""
-            INSERT INTO identity.users (phone, phone_verified_at, display_name, created_at)
-            VALUES ({phone}, {now}, {name}, {now})
-            ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
-            RETURNING id AS "Value"
-            """).ToListAsync(http.RequestAborted);
+        List<long> ids;
+        try
+        {
+            ids = await db.Database.SqlQuery<long>($"""
+                INSERT INTO identity.users (phone, phone_verified_at, display_name, created_at, username, password_hash, unverified_email)
+                VALUES ({phone}, {now}, {name}, {now}, {fields.Username}, {fields.PasswordHash}, {fields.Email})
+                ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
+                RETURNING id AS "Value"
+                """).ToListAsync(http.RequestAborted);
+        }
+        catch (Npgsql.PostgresException exception) when (exception.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+        {
+            // Another account took the username in the same moment.
+            return Signup.SignupFields.UsernameTaken();
+        }
+
+        // AUTH-49: the email of the sign-up is proven by its link.
+        if (fields.Email is { } email) await links.SendAsync(ids[0], email, http.RequestAborted);
 
         if ((await users.GetAccessAsync(ids[0], http.RequestAborted)).IsSuspended) return AuthJson.Suspended();
 
