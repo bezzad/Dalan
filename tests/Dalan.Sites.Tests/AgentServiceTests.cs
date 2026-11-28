@@ -300,6 +300,63 @@ public class AgentServiceTests(PostgresServer postgres)
         await run;
     }
 
+    [Fact]
+    [Trait("Rule", "AGT-17")]
+    public void AGT17_the_line_has_the_time_method_path_without_query_and_status()
+    {
+        var time = new DateTime(2026, 11, 28, 18, 39, 43, DateTimeKind.Local);
+
+        Assert.Equal("[18:39:43] GET /projects 200", TunnelClient.RequestLine(time, "GET", "/projects?token=abc", 200));
+        Assert.Equal("[18:39:43] POST / 502", TunnelClient.RequestLine(time, "POST", "/", 502));
+    }
+
+    [Theory]
+    [Trait("Rule", "AGT-17")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AGT17_each_visit_prints_its_line(bool webSocket)
+    {
+        await using var app = await StartAsync(postgres);
+        var (browser, _, key) = await app.BuilderAsync();
+        using var printed = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        // The agent answers requests side by side; the synchronized writer keeps the test's writer whole.
+        using var output = TextWriter.Synchronized(printed);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var run = app.RealAgent(key, FakeLocalApp.Text("hello"), output, webSocket: webSocket).RunAsync([new("mysite", 3000)], stop.Token);
+        await browser.WaitOnlineAsync("mysite");
+
+        Assert.Equal("hello", await app.Visitor("mysite").GetStringAsync("/projects?token=abc", Cancel));
+
+        var lines = printed.ToString().Split('\n', StringSplitOptions.TrimEntries);
+        Assert.Contains(lines, line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^\[\d\d:\d\d:\d\d\] GET /projects 200$"));
+        Assert.DoesNotContain("token=abc", printed.ToString(), StringComparison.Ordinal);
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-17")]
+    public async Task AGT17_a_local_app_that_does_not_answer_prints_502()
+    {
+        await using var app = await StartAsync(postgres);
+        var (browser, _, key) = await app.BuilderAsync();
+        using var printed = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        // The agent answers requests side by side; the synchronized writer keeps the test's writer whole.
+        using var output = TextWriter.Synchronized(printed);
+        var down = new FakeLocalApp(_ => throw new HttpRequestException("refused"));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var run = app.RealAgent(key, down, output).RunAsync([new("mysite", 3000)], stop.Token);
+        await browser.WaitOnlineAsync("mysite");
+
+        var answer = await app.Visitor("mysite").GetAsync("/", Cancel);
+
+        Assert.Equal(HttpStatusCode.BadGateway, answer.StatusCode);
+        Assert.Contains(printed.ToString().Split('\n', StringSplitOptions.TrimEntries),
+            line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^\[\d\d:\d\d:\d\d\] GET / 502$"));
+        await stop.CancelAsync();
+        await run;
+    }
+
     private static readonly AgentConfig Saved = new("https://tunnel.test", "dalan_key", [new SiteEntry("mysite", 3000)]);
 
     /// <summary>A home folder of its own and a recorded system: no real systemctl, launchctl, reg or process runs.</summary>
