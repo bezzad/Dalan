@@ -24,7 +24,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - **Traffic pictures** (CLI-107): dashed lines in the card's colour whose dashes march the way a request goes (down into Dalan, out from the middle of the fork, down to the computer), each with a small arrow at its end. Still with reduced motion.
 - **Header links** in English are small monospace capitals (CLI-103).
 - **Width**: public pages up to `--page-width`. Inner pages (`main.wide`) up to 960px; a simple list or chat may stay narrow. Below that, a 16px side gutter. No sideways scroll on a phone.
-- **Page title row**: Back, the title, then the main action of the page as one primary button at the end (for example "Create bot").
+- **Page title row**: Back, the title, then the main action of the page as one primary button at the end (for example "New bot"), and Documentation after it on a list page (CLI-109).
 
 ## Cards, forms and lists
 - A section is a `card`: 1px line, round corners, `--surface`. One topic per card. On a desktop, settings cards may sit in two columns (`main.cols`).
@@ -39,6 +39,15 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - One primary (green) button per card or row: the main action. Others are plain. A link button for Back and small inline actions.
 - Plain buttons have the `--control-line` border (3:1 against the page, WCAG 1.4.11); cards, rows and dividers keep the soft `--line` (CLI-71).
 - A step that cannot be undone (new token, delete) asks first.
+
+## List pages (CLI-109)
+The dashboard lists things; it never teaches setup. A bot or app in a list is already made, so its page shows only its own values. Setup steps, install lines and code samples live only on the public guides (`/guide/bot`, `/guide/site`, `/guide/login`) and `/llms.txt`. Reference: ngrok's dashboard, its principles only (owner, 2026-11-28).
+- **Actions**: a list page (My bots, My apps, Access keys) has two actions: "New …" (`newButton`: the one primary button, a `plus` glyph and the noun: "New bot", "New app", "New key") and "Documentation" (`docsMenu`: a plain button with `book` and `down` glyphs that opens a small menu of the public guides; a link, a click outside or Escape closes it). A workspace page puts them at the end of its title row; a settings section puts them on top of its card (`.list-actions`). A one-item page (a bot's page) has Documentation only.
+- **Empty state** (`.empty-state`, `emptyState()`): in place of an empty list, one block in the middle of the page, its content at the start side: a 64px `--brand-soft` square with the page's 32px glyph in `--brand`, the noun as a big title (28px), one paragraph (16px, `--muted`) that says what the thing is and why it helps, then "New …" and Documentation in a row. No other card, list or hint on the page. Room under it for the open menu.
+- **New** opens the create form (its own page, or a card on top of the list); after it, the item's own value is shown once (a token, a key, the one command of a new app) with Copy and Close.
+- **Words**: titles and buttons have no full stop; the paragraph is one or two plain sentences, never steps.
+- **Phone**: the title keeps its line; New and Documentation go under it, and the menu opens at the start side.
+- The small `.empty` (bell, admin tables) stays for small panels: a centred grey icon and one line.
 
 ## Addresses
 - Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77). A page never links to another page that the side menu already has (CLI-30, CLI-77).
@@ -131,7 +140,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - **Sessions list** (`ul.sessions`, AUTH-35): in Login and security; a row per session: browser · system, "This device" badge, the address and last use, End; "Log out other devices" in the card's row.
 - **Admin table** (`table.admin-table` in `.table-wrap`, CLI-93): Users and Bots are tables of everyone, newest first, with the search above and More below. Grey header row, a 1px `--line` between rows, the row lights up on hover and opens its page (`/dashboard/admin/users/{id}`, `/dashboard/admin/bots/{id}`). A suspended row is grey with a badge.
 - **Detail page**: "‹ Users" back link, a card with the name, the facts (`dl.facts`: grey names, values) and the actions; under it the related rows (a user's bots, a bot's owner as a link).
-- **Empty state** (`.empty`): centred 32px grey icon, a short bold line, one grey line that says how it fills.
+- **Empty state** (`.empty`, small panels and tables): centred 32px grey icon, a short bold line, one grey line that says how it fills. A list page uses the big `.empty-state` (see "List pages").
 - **Grouped menu** (the user menu, and later menus): a head with the name and, in grey, the phone or email; items are 40px rows with an 18px icon; a 1px `--line` between groups; Log out last, alone. Groups: (My bots, Chats, My apps), (Dashboard), (Log out). Dashboard opens `/dashboard` for everyone (CLI-78).
 - Icons are `glyph(name)` in `client/src/icon.ts`, inline SVG, 24 by 24 grid.
 - **Colored titles** (CLI-94): the accent line of a big public title is `--rainbow` (five colours, its own set in the dark theme) as text, moving slowly (8 s loop); still with reduced motion; from the right in Persian.

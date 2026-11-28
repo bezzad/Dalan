@@ -1,6 +1,6 @@
-// Code blocks, code tabs and guide steps, shared by the public pages and "My bots" (CLI-26, CLI-38).
+// Code blocks and code tabs, shared by the public pages and the dashboard (CLI-26, CLI-38).
 import { h } from "./dom.ts";
-import type { GuideStep, Sample } from "./guide.ts";
+import type { Sample } from "./guide.ts";
 
 type T = (key: "copy" | "copied") => string;
 
@@ -28,13 +28,4 @@ export function tabbed(samples: Sample[], t: T): HTMLElement[] {
   tabs.append(...samples.map((sample, i) => h("button", { type: "button", role: "tab", onclick: () => pick(i) }, sample.name)));
   pick(0);
   return [tabs, command];
-}
-
-/** CLI-38: one card per guide step, numbered from `first`. */
-export function stepCards(steps: GuideStep[], first: number, t: T, n: (value: number) => string): HTMLElement[] {
-  return steps.map((step, i) => h("section", { class: "card" },
-    h("h3", {}, `${n(first + i)}. ${step.title}`),
-    h("p", {}, step.text),
-    ...(step.code ? [codeBlock(step.code, t)] : []),
-    ...(step.samples ? tabbed(step.samples, t) : [])));
 }

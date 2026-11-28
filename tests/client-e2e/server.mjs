@@ -30,16 +30,27 @@ const answers = {
   "/api/inbox": { notices: [], unread: 0 },
 };
 
+// CLI-109: with the cookie `full=1` the builder has one bot, one site and one key, so the lists are not empty.
+const full = {
+  "/api/builder/bots": { bots: [{ id: 4, username: "mofidbot", name: "Mofid", created_at: "2026-11-01T00:00:00Z", online: true, last_seen: null, suspended: false, icon_version: 0, showcase: null }] },
+  "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 1, name: "mysite", url: "http://mysite.localhost", online: false }] },
+  "/api/account/keys": { keys: [{ id: 1, name: "laptop", created_at: "2026-11-01T00:00:00Z", expires_at: "2027-11-01T00:00:00Z", addresses: [] }] },
+  "/api/showcase": { categories: ["tools"], bots: [] },
+  "/api/oauth/clients": { clients: [] },
+};
+answers["/api/showcase"] = full["/api/showcase"];
+answers["/api/oauth/clients"] = full["/api/oauth/clients"];
+
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
   if (path.startsWith("/api/")) {
-    const body = answers[path];
+    const body = (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
     response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? {}));
     return;
   }
   const harness = ["/harness.html", "/dashboard.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
-  const app = ["/", "/guide/site", "/guide/bot", "/faq"].includes(path);
+  const app = ["/", "/guide/site", "/guide/bot", "/faq"].includes(path) || path.startsWith("/dashboard/");
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
   if (!file.startsWith(dist) && !harness || !existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();

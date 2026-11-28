@@ -1,9 +1,10 @@
-// CLI-39: "My apps": the builder's sites (SITE-16), kept fresh while the screen is open, and the step-by-step guide:
-// install, log in, reserve a name (SITE-24), try it, keep it online as a service (AGT-14).
+// CLI-39: "My apps": the builder's sites (SITE-16), kept fresh while the screen is open, "New app" and Documentation
+// (CLI-109). The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
 import { api, type LoginClient, type MySites, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
-import { defaultSiteName, httpCommand, installCommands, loginCommand, serviceCommands } from "./appGuide.ts";
+import { defaultSiteName, httpCommand } from "./appGuide.ts";
 import { h } from "./dom.ts";
+import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { discoveryUrl } from "./loginGuide.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
@@ -15,12 +16,11 @@ export function appsScreen(app: App): Screen {
   const t = app.language.t.bind(app.language);
   const failed = (failure: unknown) => toast(t(errorText(failure)), "error");
   const body = h("div", { class: "scroller" });
-
-  const element = h("main", { class: "wide" },
-    h("header", {},
-      h("button", { type: "button", class: "link", onclick: () => app.go("/") }, t("back")),
-      h("h1", {}, t("myApps"))),
-    body);
+  const element = h("main", { class: "wide" });
+  const title = (...actions: HTMLElement[]) => h("header", {},
+    h("button", { type: "button", class: "link", onclick: () => app.go("/") }, t("back")),
+    h("h1", {}, t("myApps")), ...actions);
+  element.replaceChildren(title(), body);
 
   if (builderView(app.user) !== "bots") {
     body.append(h("section", { class: "card" },
@@ -30,41 +30,73 @@ export function appsScreen(app: App): Screen {
   }
 
   Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => [] as LoginClient[])])
-    .then(([mine, settings, clients]) => body.replaceChildren(...draw(mine, settings.site_url, clients)))
+    .then(([mine, settings, clients]) => draw(mine, settings.site_url, clients))
     .catch(failed);
   return { element };
 
-  function draw(mine: MySites, siteUrl: string, clients: LoginClient[]): HTMLElement[] {
+  /** CLI-109: the sites with "New app" and Documentation, or the empty state. No setup steps: /guide/site has them. */
+  function draw(mine: MySites, siteUrl: string, clients: LoginClient[]): void {
     const logins = loginCard(mine, siteUrl, clients);
     const list = h("ul", { class: "rows" });
+    let open = false;
+    const creating = newAppForm(mine, site => {
+      const wasEmpty = mine.sites.length === 0;
+      mine.sites = [...mine.sites.filter(other => other.id !== site.id), site].sort((a, b) => a.name.localeCompare(b.name));
+      logins.draw();
+      if (wasEmpty) render();
+      else drawList();
+    }, () => {
+      open = false;
+      render();
+    });
+    const create = () => newButton(t("newApp"), () => {
+      open = true;
+      render();
+      creating.focus();
+    });
+    const docs = () => docsMenu("apps", t, path => app.go(path));
+
+    function render(): void {
+      const off = mine.domain === "" ? [h("p", { class: "note", role: "status" }, t("sitesOff"))] : [];
+      if (!open) creating.reset();
+      if (mine.sites.length === 0 && !open) {
+        element.replaceChildren(title(), body);
+        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), docs()));
+        return;
+      }
+      element.replaceChildren(title(create(), docs()), body);
+      body.replaceChildren(...off, ...(open ? [creating.element] : []),
+        ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list), logins.element] : []));
+    }
     // The list follows the agent while this screen is open; it stops when the screen is gone.
     const timer = setInterval(() => {
-      if (!list.isConnected) {
+      if (!element.isConnected) {
         clearInterval(timer);
         return;
       }
       api.mySites().then(fresh => {
+        const emptied = (mine.sites.length === 0) !== (fresh.sites.length === 0);
         mine.sites = fresh.sites;
-        drawList();
+        if (emptied) render();
+        else drawList();
       }).catch(() => { /* the next round tries again */ });
     }, refreshMs);
-    const drawList = () => list.replaceChildren(
-      ...(mine.sites.length === 0 ? [h("li", { class: "note" }, t("noSites"))] : []),
-      ...mine.sites.map(site => h("li", {},
-        h("div", { class: "line" },
-          h("div", { class: "who" },
-            h("strong", { dir: "ltr" }, site.name),
-            h("a", { class: "note", dir: "ltr", href: site.url, target: "_blank", rel: "noopener" }, site.url)),
-          h("span", { class: site.online ? "site-state on" : "site-state note" }, t(site.online ? "siteOnline" : "siteOffline")),
-          h("button", { type: "button", class: "small danger", onclick: () => void remove(site) }, t("delete"))))));
+    const drawList = () => list.replaceChildren(...mine.sites.map(site => h("li", {},
+      h("div", { class: "line" },
+        h("div", { class: "who" },
+          h("strong", { dir: "ltr" }, site.name),
+          h("a", { class: "note", dir: "ltr", href: site.url, target: "_blank", rel: "noopener" }, site.url)),
+        h("span", { class: site.online ? "site-state on" : "site-state note" }, t(site.online ? "siteOnline" : "siteOffline")),
+        h("button", { type: "button", class: "small danger", onclick: () => void remove(site) }, t("delete"))))));
 
     async function remove(site: Site): Promise<void> {
       if (!confirm(t("deleteSiteConfirm").replace("{name}", site.name))) return;
       try {
         await api.deleteSite(site.id);
         mine.sites = mine.sites.filter(other => other.id !== site.id);
-        drawList();
         logins.draw();
+        if (mine.sites.length === 0) render();
+        else drawList();
         toast(t("siteDeleted"));
       } catch (failure) {
         failed(failure);
@@ -72,89 +104,59 @@ export function appsScreen(app: App): Screen {
     }
 
     drawList();
-    return [
-      h("p", { class: "note" }, t("appsNote")),
-      ...(mine.domain === "" ? [h("p", { class: "note", role: "status" }, t("sitesOff"))] : []),
-      h("section", { class: "card" }, list),
-      logins.element,
-      guide(mine, siteUrl, site => {
-        mine.sites = [...mine.sites.filter(other => other.id !== site.id), site].sort((a, b) => a.name.localeCompare(b.name));
-        drawList();
-        logins.draw();
-      }),
-    ];
+    render();
   }
 
-  function guide(mine: MySites, siteUrl: string, reserved: (site: Site) => void): HTMLElement {
-    const install = installCommands(siteUrl);
-
-    // Step 2: the key is made here and shown once, inside the command.
-    const login = h("div", { class: "column" });
-    const makeKey = h("button", {
-      type: "button", class: "primary", onclick: async () => {
-        try {
-          const made = await api.makeKey(`agent ${new Date().toISOString().slice(0, 10)}`);
-          login.replaceChildren(codeBlock(loginCommand(made.key, mine.tunnel_url)));
-          toast(t("loginKeyMade"));
-        } catch (failure) {
-          failed(failure);
-        }
-      },
-    }, t("makeLoginKey"));
-    login.append(h("div", { class: "row" }, makeKey));
-
-    // Step 3: the port and the name; the name can be kept now (SITE-24). Step 4 follows what the user types.
+  /**
+   * CLI-39, CLI-109: "New app" opens this form: the port and a name; Create reserves the name (SITE-24). Then the one
+   * command that puts this app online, with Copy, like a new bot's token; Close ends it.
+   */
+  function newAppForm(mine: MySites, reserved: (site: Site) => void, closed: () => void) {
     const port = h("input", { id: "app-port", type: "number", min: "1", max: "65535", value: "3000", dir: "ltr" });
-    const name = h("input", { id: "site-name", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", value: defaultSiteName(app.user) });
+    const name = h("input", { id: "site-name", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", required: true });
     const nameNote = h("p", { class: "note" });
-    const run = h("div", {});
     const update = () => {
-      const site = { port: Number(port.value) || 3000, name: name.value.trim().toLowerCase() || "mysite" };
-      nameNote.textContent = t("siteNameNote").replace("{url}", `${mine.scheme}://${site.name}.${mine.domain || "…"}`);
-      run.replaceChildren(codeBlock(httpCommand([site])));
+      nameNote.textContent = t("siteNameNote").replace("{url}", `${mine.scheme}://${name.value.trim().toLowerCase() || "mysite"}.${mine.domain || "…"}`);
     };
-    port.addEventListener("input", update);
     name.addEventListener("input", update);
-    update();
-    const reserve = h("button", {
-      type: "button", onclick: async () => {
-        const wanted = name.value.trim().toLowerCase();
+    const submit = h("button", { type: "submit", class: "primary" }, t("createApp"));
+    const cancel = h("button", { type: "button", onclick: closed }, t("cancel"));
+    const fields = h("div", { class: "column" },
+      h("div", { class: "fields" },
+        h("div", { class: "field" }, h("label", { for: "site-name" }, t("siteName")), name, nameNote),
+        h("div", { class: "field" }, h("label", { for: "app-port" }, t("appPort")), port)),
+      h("div", { class: "row" }, submit, cancel));
+    const element = h("form", {
+      class: "card create",
+      onsubmit: async event => {
+        event.preventDefault();
+        submit.disabled = true;
         try {
-          const site = await api.reserveSite(wanted);
+          const site = await api.reserveSite(name.value.trim().toLowerCase());
           reserved(site);
           toast(t("nameReserved").replace("{name}", site.name));
+          element.replaceChildren(h("h2", {}, site.name), h("p", {}, t("appMadeNote")),
+            codeBlock(httpCommand([{ port: Number(port.value) || 3000, name: site.name }])),
+            h("div", { class: "row" }, h("button", { type: "button", onclick: closed }, t("close"))));
         } catch (failure) {
           failed(failure);
+        } finally {
+          submit.disabled = false;
         }
       },
-    }, t("reserveName"));
-
-    return h("section", { class: "card app-guide" },
-      h("h2", {}, t("appsGuideTitle")),
-      h("h3", {}, t("step1Title")),
-      h("p", { class: "note" }, t("step1Note")),
-      h("label", {}, t("unixLabel")), codeBlock(install.unix),
-      h("label", {}, t("windowsLabel")), codeBlock(install.windows),
-      h("h3", {}, t("step2Title")),
-      h("p", { class: "note" }, t("step2Note")),
-      login,
-      h("h3", {}, t("step3Title")),
-      h("p", { class: "note" }, t("step3Note")),
-      h("div", { class: "fields" },
-        h("div", { class: "field" }, h("label", { for: "app-port" }, t("appPort")), port),
-        h("div", { class: "field" }, h("label", { for: "site-name" }, t("siteName")), name, nameNote)),
-      h("div", { class: "row" }, reserve),
-      h("h3", {}, t("step4Title")),
-      h("p", { class: "note" }, t("step4Note")),
-      run,
-      h("p", { class: "note" }, t("manySites")),
-      codeBlock(httpCommand([{ port: 3000, name: "mysite" }, { port: 8080, name: "shop" }])),
-      h("h3", {}, t("step5Title")),
-      h("p", { class: "note" }, t("step5Note")),
-      codeBlock(serviceCommands.install),
-      h("p", { class: "note" }, t("serviceWindowsNote")),
-      h("p", { class: "note" }, t("statusNote")),
-      codeBlock(serviceCommands.status));
+    });
+    const form = {
+      element,
+      reset(): void {
+        name.value = mine.sites.length === 0 ? defaultSiteName(app.user) : "";
+        port.value = "3000";
+        update();
+        element.replaceChildren(fields);
+      },
+      focus(): void { queueMicrotask(() => name.focus()); },
+    };
+    form.reset();
+    return form;
   }
 
   /**
@@ -169,10 +171,7 @@ export function appsScreen(app: App): Screen {
     const list = h("div", {});
     const element = h("section", { class: "card column" },
       h("h2", {}, t("loginWithDalan")),
-      h("p", { class: "note" }, t("loginWithDalanNote"), " ", h("a", { href: "/guide/login", onclick: (event: Event) => {
-        event.preventDefault();
-        app.go("/guide/login");
-      } }, t("guideLoginLink"))),
+      h("p", { class: "note" }, t("loginWithDalanNote")),
       list);
 
     function switchRow(id: string, label: string, checked: boolean, change: (value: boolean) => Promise<void>): HTMLElement {
@@ -233,7 +232,7 @@ export function appsScreen(app: App): Screen {
     }
 
     function draw(): void {
-      list.replaceChildren(...(mine.sites.length === 0 ? [h("p", { class: "note" }, t("noSites"))] : mine.sites.map(site)));
+      list.replaceChildren(...mine.sites.map(site));
     }
 
     draw();

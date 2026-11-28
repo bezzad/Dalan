@@ -618,7 +618,6 @@ button.danger { color: var(--danger); }
 /* CLI-24 and CLI-49: My bots rows open the bot's page; the page head; the icon picker. */
 .bot-list a.line { color: inherit; text-decoration: none; flex-wrap: nowrap; }
 .bot-list a.line:hover strong { color: var(--brand); }
-.bot-list .empty { align-items: flex-start; gap: 12px; }
 .card.create .field.icon { grid-column: 1 / -1; }
 .icon-row { align-items: center; }
 .icon-preview:empty { display: none; }
@@ -945,9 +944,7 @@ button.theme .icon, button.round .icon { width: 18px; height: 18px; }
 /* The theme wave (theme.ts): no cross-fade, the new page is uncovered by a growing circle. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
-/* My apps (CLI-39): the guide's steps are smaller than the card title; an online site is green. */
-.app-guide { display: flex; flex-direction: column; gap: var(--space-s); }
-.app-guide h3 { margin: var(--space-m) 0 0; font-size: 15px; }
+/* My apps (CLI-39): an online site is green. */
 .site-state.on { color: var(--brand); font-weight: 600; }
 
 /* CLI-38: the guide. Tabs and code sit at the start of a card, at full width. */
@@ -1201,4 +1198,41 @@ label.check input { flex: none; width: 18px; height: 18px; margin: 0; margin-blo
   @supports not selector(::-webkit-scrollbar) {
     * { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
   }
+}
+
+/* CLI-109: the dashboard's list pages (docs/UI.md "List pages"). "New …" is the one primary button; Documentation is a
+   plain button that opens a small menu of public guides. An empty list is one empty state: an icon on a soft square,
+   a big title, one paragraph, then both buttons. Start-aligned in both languages, in the middle of the page. */
+button.new .glyph { width: 18px; height: 18px; }
+.menu.docs { position: relative; }
+.menu.docs summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 16px;
+  border: 1px solid var(--control-line); border-radius: 10px; background: var(--surface); color: var(--text); white-space: nowrap;
+}
+.menu.docs summary:hover, .menu.docs[open] summary { border-color: var(--brand); }
+.menu.docs summary .glyph { width: 18px; height: 18px; }
+.menu.docs summary .glyph:last-child { width: 16px; height: 16px; color: var(--muted); transition: transform .15s; }
+.menu.docs[open] summary .glyph:last-child { transform: rotate(180deg); }
+.menu.docs .panel { inset-inline: auto 0; width: max-content; min-width: 240px; max-width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 2px; padding: 6px; z-index: 3; }
+.menu.docs .item { flex-direction: row; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; }
+.menu.docs .item:hover { background: var(--bg); }
+.menu.docs .item .glyph { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-m); max-width: 560px; margin: clamp(24px, 10vh, 120px) auto; padding-inline: 4px; }
+/* Room under it for the Documentation menu: the page's scroller would cut it. */
+.empty-state { margin-block-end: 180px; }
+.empty-state .empty-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-m); background: var(--brand-soft); color: var(--brand); }
+.empty-state .empty-icon .glyph { width: 32px; height: 32px; }
+.empty-state h2 { font-size: 28px; line-height: 1.2; }
+.empty-state p { color: var(--muted); font-size: 16px; line-height: 1.7; }
+.empty-state .row { margin-block-start: 4px; }
+.empty-state .menu.docs .panel { inset-inline: 0 auto; }
+.card .empty-state { margin-block: var(--space-l) 160px; }
+.list-actions { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .menu.docs summary .glyph:last-child { transition: none; } }
+/* CLI-109: on a phone the title keeps its line; New and Documentation go to the next line when they do not fit. */
+button.new { white-space: nowrap; }
+main.wide > header:has(> .new), main.wide > header:has(> .menu.docs) { flex-wrap: wrap; }
+@media (max-width: 759px) {
+  main.wide > header:has(> .new) > h1, main.wide > header:has(> .menu.docs) > h1 { flex: 1 1 auto; min-width: 55%; }
+  main.wide > header .menu.docs .panel { inset-inline: 0 auto; }
 }

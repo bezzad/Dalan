@@ -182,7 +182,7 @@ test("CLI-92 the new refusals have their own words: admin merge, admin without t
     ["totp_not_allowed", "totpNotAllowed"], ["out_of_range", "outOfRange"], ["wrong_code", "wrongCode"]];
   for (const [code, key] of codes) {
     assert.equal(errorText(new ApiError(403, code)), key, code);
-    assert.ok(texts.fa[key] && texts.en[key] && texts.fa[key] !== texts.en[key], key);
+    assert.ok(texts.fa[key] && texts.en[key] && (texts.fa[key] as string) !== texts.en[key], key);
   }
   // SEC-15: a merge refused because both sides are admins says so, not "suspended".
   const t = (key: TextKey) => texts.en[key];

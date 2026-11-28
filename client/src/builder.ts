@@ -1,10 +1,10 @@
 // "My bots" (CLI-24, CLI-49): /bots is the list, /bots/new the create form, /bots/<username> one bot's own page.
 import { ApiError, api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
-import { codeBlock, stepCards, tabbed } from "./codeView.ts";
+import { codeBlock } from "./codeView.ts";
 import { h } from "./dom.ts";
-import { botCliCode, botMcpSamples, botRunSteps } from "./guide.ts";
 import { botFace, squareIcon } from "./icon.ts";
+import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
 import { botByUsername, builderView, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
 import { toast } from "./toast.ts";
@@ -35,42 +35,41 @@ function builderStep(app: App): HTMLElement {
   return h("section", { class: "card" }, h("h2", {}, t("building")), h("p", { class: "note" }, t("buildingNote")), ...body);
 }
 
-/** CLI-24: the list of my bots, or the next step for a user who cannot build yet. */
+/** CLI-24, CLI-109: the list of my bots with "New bot" and Documentation, the empty state, or the next step for a user who cannot build yet. */
 export function myBotsScreen(app: App): Screen {
   const t = app.language.t.bind(app.language);
   const failed = failedWith(app);
   const body = h("div", { class: "scroller" });
   const element = h("main", { class: "wide" });
+  const back = () => app.go("/chats");
+  const create = () => newButton(t("newBot"), () => app.go("/bots/new"));
+  const docs = () => docsMenu("bots", t, path => app.go(path));
 
-  function draw(): void {
-    const builder = builderView(app.user) === "bots";
-    const create = h("button", { type: "button", class: "primary", onclick: () => app.go("/bots/new") }, t("createBot"));
-    element.replaceChildren(titleRow(() => app.go("/chats"), t("back"), t("myBots"), ...(builder ? [create] : [])), body);
-    if (!builder) {
-      body.replaceChildren(builderStep(app));
+  if (builderView(app.user) !== "bots") {
+    element.replaceChildren(titleRow(back, t("back"), t("myBots")), body);
+    body.replaceChildren(builderStep(app));
+    return { element };
+  }
+  element.replaceChildren(titleRow(back, t("back"), t("myBots")), body);
+  api.builderBots().then(bots => {
+    if (bots.length === 0) {
+      body.replaceChildren(emptyState("bots", t("botsEmptyTitle"), t("botsEmptyText"), create(), docs()));
       return;
     }
-    const list = h("ul", { class: "rows bot-list" });
-    body.replaceChildren(h("section", { class: "card" }, list));
-    api.builderBots().then(bots => {
-      list.replaceChildren(...(bots.length === 0
-        ? [h("li", { class: "empty" }, h("p", { class: "note" }, t("noBuilderBots")),
-          h("button", { type: "button", class: "primary", onclick: () => app.go("/bots/new") }, t("createBot")))]
-        : bots.map(bot => h("li", {}, h("a", {
-          class: "line",
-          href: `/bots/${bot.username}`,
-          onclick: event => {
-            event.preventDefault();
-            app.go(`/bots/${bot.username}`);
-          },
-        },
-        botFace(bot),
-        h("div", { class: "who" }, h("strong", { dir: "auto" }, bot.name), h("span", { class: "note", dir: "ltr" }, `@${bot.username}`)),
-        ...(bot.suspended ? [h("span", { class: "badge danger" }, t("suspended"))] : []),
-        h("span", { class: "note" }, app.language.seen(bot, new Date())))))));
-    }, failed);
-  }
-  draw();
+    element.replaceChildren(titleRow(back, t("back"), t("myBots"), create(), docs()), body);
+    body.replaceChildren(h("section", { class: "card" }, h("ul", { class: "rows bot-list" }, ...bots.map(bot => h("li", {}, h("a", {
+      class: "line",
+      href: `/bots/${bot.username}`,
+      onclick: event => {
+        event.preventDefault();
+        app.go(`/bots/${bot.username}`);
+      },
+    },
+    botFace(bot),
+    h("div", { class: "who" }, h("strong", { dir: "auto" }, bot.name), h("span", { class: "note", dir: "ltr" }, `@${bot.username}`)),
+    ...(bot.suspended ? [h("span", { class: "badge danger" }, t("suspended"))] : []),
+    h("span", { class: "note" }, app.language.seen(bot, new Date()))))))));
+  }, failed);
   return { element };
 }
 
@@ -144,8 +143,10 @@ export function botPageScreen(app: App, username: string): Screen {
   const failed = failedWith(app);
   const body = h("div", { class: "scroller" });
   const title = h("h1", { dir: "auto" }, `@${username}`);
+  // CLI-109: no run guide on the page; Documentation points to the public one.
   const element = h("main", { class: "wide" },
-    h("header", {}, h("button", { type: "button", class: "link", onclick: () => app.go("/bots") }, t("back")), title), body);
+    h("header", {}, h("button", { type: "button", class: "link", onclick: () => app.go("/bots") }, t("back")), title,
+      docsMenu("bots", t, path => app.go(path))), body);
 
   let bot: BuilderBot | null = null;
   let token: NewToken | null = null;
@@ -171,8 +172,7 @@ export function botPageScreen(app: App, username: string): Screen {
       return;
     }
     title.textContent = bot.name;
-    body.replaceChildren(headCard(bot), linkCard(bot, settings), ...(token ? [tokenCard(token)] : []),
-      showcaseCard(bot), runCard(bot, settings));
+    body.replaceChildren(headCard(bot), linkCard(bot, settings), ...(token ? [tokenCard(token)] : []), showcaseCard(bot));
   }
 
   function headCard(current: BuilderBot): HTMLElement {
@@ -222,7 +222,7 @@ export function botPageScreen(app: App, username: string): Screen {
     return h("section", { class: "card token" },
       h("p", {}, t("tokenOnce")),
       codeBlock(shown.token, t),
-      h("p", {}, t("guideNext")),
+      h("p", {}, t("tokenNext"), " ", h("a", { href: "/guide/bot", onclick: event => { event.preventDefault(); app.go("/guide/bot"); } }, t("guideTitle"))),
       h("div", { class: "row" }, h("button", { type: "button", onclick: () => { token = null; draw(); } }, t("close"))));
   }
 
@@ -259,27 +259,6 @@ export function botPageScreen(app: App, username: string): Screen {
           changed(null);
         }),
       }, t("leaveShowcase"))] : [])));
-  }
-
-  // CLI-38 and CLI-49: the guide for this bot: a Telegram library, the command line, or MCP.
-  function runCard(current: BuilderBot, numbers: PublicNumbers): HTMLElement {
-    const n = (value: number) => app.language.number(value);
-    const guideBot = { id: current.id, username: current.username };
-    const panes: [string, () => HTMLElement[]][] = [
-      [t("runTelegram"), () => stepCards(botRunSteps(app.language.current, numbers, n, guideBot, token?.token ?? null), 1, t, n)],
-      [t("runCli"), () => [h("p", {}, t("cliNote")), codeBlock(botCliCode(numbers.site_url, guideBot), t)]],
-      [t("runMcp"), () => [h("p", {}, t("mcpNote")), ...tabbed(botMcpSamples(numbers.site_url, guideBot), t)]],
-    ];
-    const tabs = h("div", { class: "os-tabs", role: "tablist" });
-    const pane = h("div", { class: "steps" });
-    const pick = (index: number) => {
-      for (const [i, tab] of [...tabs.children].entries()) tab.setAttribute("aria-selected", String(i === index));
-      pane.replaceChildren(...panes[index]![1]());
-    };
-    tabs.append(...panes.map(([label], i) => h("button", { type: "button", role: "tab", onclick: () => pick(i) }, label)));
-    pick(0);
-    return h("section", { class: "guide" }, h("h2", {}, t("guideRun")), tabs, pane,
-      h("p", {}, h("a", { href: "/guide", onclick: event => { event.preventDefault(); app.go("/guide"); } }, t("guideTitle"))));
   }
 
   // REL-48: the name becomes a small form in its card.
