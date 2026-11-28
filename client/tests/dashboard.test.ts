@@ -20,10 +20,10 @@ const builder: SettingsUser = { ...user, builder: "approved" };
 const admin: SettingsUser = { ...user, admin: true };
 const ids = (menu: ReturnType<typeof dashboardMenu>, group: string) => menu.find(entry => entry.group === group)?.sections.map(section => section.id);
 
-test("CLI-81 a common user: Workspace with Chats only, and Account; no Admin group", () => {
+test("CLI-81 a common user: Workspace with Chats, My bots and My apps, and Account; no Building or Admin group", () => {
   const menu = dashboardMenu(user);
-  assert.deepEqual(menu.map(entry => entry.group), ["workspace", "account", "building"]);
-  assert.deepEqual(ids(menu, "workspace"), ["chats"]);
+  assert.deepEqual(menu.map(entry => entry.group), ["workspace", "account"]);
+  assert.deepEqual(ids(menu, "workspace"), ["chats", "bots", "apps"]);
   assert.equal(ids(menu, "admin"), undefined);
   // A builder also has My bots and My apps, still no Admin group.
   assert.deepEqual(ids(dashboardMenu(builder), "workspace"), ["chats", "bots", "apps"]);
@@ -65,11 +65,12 @@ test("CLI-81 the old addresses move into the dashboard, with their query", () =>
   for (const path of ["/dashboard", "/dashboard/chats", "/dashboard/bots/new"]) assert.equal(pageFor(path, true), "dashboard", path);
 });
 
-test("CLI-81 My bots inside the frame, and a common user who opens it is sent to Builder (CLI-23)", () => {
+test("CLI-81 My bots inside the frame; a common user sees it with the next step (CLI-23)", () => {
   assert.deepEqual(dashboardTarget("/dashboard/bots/new", "", builder, true), { section: "bots", path: "/dashboard/bots/new", sub: "new" });
   assert.deepEqual(dashboardTarget("/dashboard/bots/mofidbot", "", builder, true), { section: "bots", path: "/dashboard/bots/mofidbot", sub: "mofidbot" });
-  assert.deepEqual(dashboardTarget("/dashboard/bots", "", user, true), { section: "builder", path: "/dashboard/builder" });
-  assert.deepEqual(dashboardTarget("/dashboard/apps", "", user, true), { section: "builder", path: "/dashboard/builder" });
+  assert.deepEqual(dashboardTarget("/dashboard/bots", "", user, true), { section: "bots", path: "/dashboard/bots" });
+  assert.deepEqual(dashboardTarget("/dashboard/apps", "", user, true), { section: "apps", path: "/dashboard/apps" });
+  assert.deepEqual(dashboardTarget("/dashboard/bots/new", "", user, true), { section: "bots", path: "/dashboard/bots" });
   // A wide screen opens Chats; a phone the menu list.
   assert.deepEqual(dashboardTarget("/dashboard", "", user, true), { section: "chats", path: "/dashboard/chats" });
   assert.deepEqual(dashboardTarget("/dashboard", "", user, false), { section: null, path: "/dashboard" });

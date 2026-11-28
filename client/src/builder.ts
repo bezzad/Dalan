@@ -24,8 +24,8 @@ function titleRow(back: () => void, backText: string, title: string, ...action: 
   return h("header", {}, h("button", { type: "button", class: "link", onclick: back }, backText), h("h1", {}, title), ...action);
 }
 
-/** CLI-23: for a user who is not a builder yet, the next step, right here. */
-function builderStep(app: App): HTMLElement {
+/** CLI-23: for a user who is not a builder yet, the next step, right here (My bots and My apps). */
+export function builderStep(app: App): HTMLElement {
   const t = app.language.t.bind(app.language);
   const view = builderView(app.user);
   const body = view === "phone"

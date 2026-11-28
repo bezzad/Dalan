@@ -6,6 +6,7 @@ import { defaultSiteName, httpCommand } from "./appGuide.ts";
 import { h } from "./dom.ts";
 import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { discoveryUrl } from "./loginGuide.ts";
+import { builderStep } from "./builder.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
 
@@ -23,9 +24,7 @@ export function appsScreen(app: App): Screen {
   element.replaceChildren(title(), body);
 
   if (builderView(app.user) !== "bots") {
-    body.append(h("section", { class: "card" },
-      h("p", {}, t("appsNeedBuilder")),
-      h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => app.go("/account/builder") }, t("account")))));
+    body.append(builderStep(app));
     return { element };
   }
 

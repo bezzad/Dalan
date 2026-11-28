@@ -147,7 +147,7 @@ The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered s
 
 ## Settings (CLI-77, CLI-78)
 - **Settings frame**: the site header on top; under it a side menu (240px, at the start side) and the section (up to 720px). Below 760px there is no side menu: `/dashboard` is the menu list, and each page starts with "‹ Dashboard".
-- **Sections**, one address each: Profile, Login and security, Notifications, Preferences (group Account); Builder and Access keys (group Building, only for an approved builder or an admin). A new section is one entry in `settings/model.ts` and one in `settings/index.ts`.
+- **Sections**, one address each: Profile, Login and security, Notifications, Preferences (group Account); Access keys (group Building, only for an approved builder or an admin). There is no Builder page: My bots and My apps show a user who cannot build yet the next step (CLI-23). A new section is one entry in `settings/model.ts` and one in `settings/index.ts`.
 - **Side menu**: group titles as `.label` (CLI-76), items as 36px rows with an 18px icon and the name; the current item has `--brand-soft` background; hover has a light `--line` background. On a phone: 48px rows with a › at the end.
 - **Breadcrumb**: small grey text, `Settings › <section>`, the first part is a link. Not shown on a phone.
 - **Section head**: the title (`--text-title`) and one grey line under it that says what the section holds.

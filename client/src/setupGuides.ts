@@ -127,7 +127,7 @@ export function botFlow(context: FlowContext): HTMLElement {
   function tokenStep(): (Node | string)[] {
     if (!user) return [h("p", {}, t("tokenLogin")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: context.enter }, t("login")))];
     if (!builder) return [h("p", {}, t("phoneRequired")), h("div", { class: "row" },
-      h("button", { type: "button", class: "primary", onclick: () => context.go("/account/builder") }, t("verifyPhone")))];
+      h("button", { type: "button", class: "primary", onclick: () => context.go("/account/profile") }, t("verifyPhone")))];
     if (!bot) return [h("p", {}, t("tokenNoBot")), h("div", { class: "row" },
       h("button", { type: "button", class: "primary", onclick: () => context.go("/bots/new") }, t("newBot")))];
     const choose = bots.length > 1
