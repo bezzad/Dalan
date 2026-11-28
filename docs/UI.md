@@ -92,9 +92,15 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - Persian is a little formal and uses the common word, never a literal translation (CLI-43). Glossary: «بات» (not «ربات»), «اتصال بات» (not «رله»), «برنامه» (not «اپ»), «برنامه‌ی رابط دالان» (not «ایجنت»), «توسعه‌دهنده» for the builder role, «مدیر» (not «ادمین»), «رمز عبور», «جدید» (not «تازه»), «طرح‌ها» (not «پلن»), «گزارش» (not «لاگ»), «پوسته» (not «تم»), «پرسش‌های متداول», «گفت‌وگو». «می‌» and «ها» always with a zero-width non-joiner.
 - English text, titles, meta and SEO never name Iran (sanctions, search engines); say "inside the country" or "when outside links are down". Persian may say ایران (CLI-41).
 
-## Login screen (CLI-62, CLI-36)
-- The Dalan gate on top (64px), the name under it, then one card.
-- The card opens with the password form. A line "or" separates it from the other ways: SMS (phone icon), email (envelope icon), GitHub (its mark), one equal button each, in the order of CLI-36. The development login is a small link under the card.
+## Login screen (CLI-62, CLI-36, CLI-112)
+After ngrok's login card, its principles only (owner, 2026-11-28).
+- **Corner**: the round language and theme buttons (36px) in the top corner at the end side, so a visitor picks them before the login.
+- **Head**: the Dalan gate (56px) and the name (26px, 700) in the middle, a link home; then one card.
+- **Card** (`.login .card`, 400px): 1px `--line`, 12px corners, `--shadow`, 28px inside (20px on a phone).
+- **Fields** (`.field`): a label (14px, 500) over its box, 6px between them, 16px between fields. Boxes are 44px, 8px corners, `--control-line` border; on focus `--brand` with a soft ring.
+- **Password**: an eye button inside the box at the end side (shows or hides it; its name says which); "Forgot password?" small and grey at the end of the label's line. There is no reset by email: it opens the SMS login, and the password is set again in Login and security.
+- **Buttons**: one solid primary (44px, full width). "or" on a thin line. The other ways (SMS with a phone, email with an envelope, GitHub with its mark, in the order of CLI-36) are equal full-width outline buttons, 44px, 12px apart, weight 500. Back, Send again and the like are links under the primary button, in the middle.
+- **Footer row** (`.card-foot`, first card only): on `--bg` under a line, "No account yet? Sign up with your mobile number" (opens the SMS login). The development login is a small link in the card; "Home" a grey link under it.
 - Every icon is drawn in the page (rule 7).
 
 ## Login with Dalan (CLI-97, AUTH-41)

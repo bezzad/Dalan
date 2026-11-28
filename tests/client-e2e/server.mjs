@@ -43,8 +43,18 @@ const full = {
 answers["/api/showcase"] = full["/api/showcase"];
 answers["/api/oauth/clients"] = full["/api/oauth/clients"];
 
+// CLI-112: with the cookie `guest=1` nobody is logged in, so an app page shows the login screen with every way on.
+const guest = {
+  "/api/auth/settings": { dev_login: true, email_login: true, github_login: true, password_min_length: 8, name_max_length: 64 },
+};
+
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
+  if (path.startsWith("/api/") && /(^|; )guest=1/.test(request.headers.cookie ?? "")) {
+    const body = guest[path] ?? (path === "/api/me" ? undefined : answers[path]);
+    response.writeHead(body ? 200 : 401, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? { error: "unauthorized" }));
+    return;
+  }
   // CLI-111: a key made in the site flow.
   if (request.method === "POST" && path === "/api/account/keys") {
     response.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ id: 2, name: "agent", key: "dalan_testkey123", created_at: "2026-11-28T00:00:00Z", expires_at: "2027-11-28T00:00:00Z", addresses: [] }));
