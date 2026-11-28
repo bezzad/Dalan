@@ -1652,3 +1652,10 @@ Each row of the Chats list SHALL have a small "Delete chat" button at its end. I
 - **GIVEN** the Chats list with a bot
 - **WHEN** the user presses "Delete chat" on its row and confirms
 - **THEN** the client calls `DELETE /api/bots/{bot id}/chat` and the bot is no longer in the list
+
+### Requirement: CLI-109 A plan card is one link
+Each plan card on the home page SHALL be one link to its guide: the cursor SHALL be a hand over all of the card, and a click anywhere on it SHALL open the guide, as "Get started" does.
+
+#### Scenario: A click on the picture
+- **WHEN** the visitor clicks the picture in the middle of the Sites card
+- **THEN** the site guide (`/guide/site`) opens
