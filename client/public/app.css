@@ -239,6 +239,10 @@ button.link { min-height: 0; padding: 4px 6px; border: 0; background: none; colo
   text-decoration: none;
 }
 .bots span { color: var(--muted); }
+/* CLI-103: the row is the link and, at its end, Delete chat. */
+.bots li:has(> button) { display: flex; align-items: center; gap: 4px; border-block-end: 1px solid var(--line); }
+.bots li > a { flex: 1; min-width: 0; }
+.bots li:has(> button) > a { border-block-end: 0; }
 
 /* Chat */
 .scroller { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }

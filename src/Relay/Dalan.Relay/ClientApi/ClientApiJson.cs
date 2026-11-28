@@ -9,6 +9,9 @@ internal sealed record BotsResponse(IEnumerable<BotJson> Bots);
 
 internal sealed record FoundBotJson(long Id, string Username, string Name, bool Started, bool Suspended, int IconVersion);
 
+/// <summary>REL-58: the answer to deleting a chat.</summary>
+internal sealed record DeletedChatJson(bool Deleted);
+
 internal sealed record UserMessageRequest(string? Text, long? ReplyTo = null);
 
 internal sealed record MessagesResponse(IEnumerable<ChatMessageJson> Messages, ChatMessageJson? Pinned);

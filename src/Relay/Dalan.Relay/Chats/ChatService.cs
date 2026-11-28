@@ -87,7 +87,10 @@ public sealed class ChatService(
                     INSERT INTO relay.memberships (bot_id, user_id, state, started_at, last_seq, last_version, last_read_seq)
                     VALUES ({botId}, {userId}, {(int)MembershipState.Active}, {now}, 1, 0, 1)
                     ON CONFLICT (bot_id, user_id) DO UPDATE
-                    SET last_seq = relay.memberships.last_seq + 1, last_read_seq = relay.memberships.last_seq + 1
+                    SET last_seq = relay.memberships.last_seq + 1, last_read_seq = relay.memberships.last_seq + 1,
+                        -- REL-58: a deleted chat starts again, at the top of the list.
+                        started_at = CASE WHEN relay.memberships.state = {(int)MembershipState.Active} THEN relay.memberships.started_at ELSE {now} END,
+                        state = {(int)MembershipState.Active}
                     RETURNING last_seq AS "Value"
                     """),
                 new Message

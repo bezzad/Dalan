@@ -396,6 +396,8 @@ export const api = {
   /** REL-32: the user read the chat up to this message. */
   read: (botId: number, messageId: number) => call<{ unread: number }>("POST", `/api/bots/${botId}/read`, { message_id: messageId }),
   status: (botId: number) => call<BotStatus>("GET", `/api/bots/${botId}/status`),
+  // REL-58: takes the chat off the user's list; the next message starts it again.
+  deleteChat: (botId: number) => call<{ deleted: boolean }>("DELETE", `/api/bots/${botId}/chat`),
   /** REL-35: the server's push key, or null when push is off. */
   pushKey: async () => (await call<{ key: string | null }>("GET", "/api/push")).key,
   subscribe: (subscription: PushSubscriptionJSON) => call<null>("POST", "/api/push/subscribe", subscription),

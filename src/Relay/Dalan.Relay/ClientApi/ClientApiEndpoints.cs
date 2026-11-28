@@ -34,6 +34,7 @@ internal static class ClientApiEndpoints
         api.MapGet("/bots/{botId:long}/commands", GetCommandsAsync);
         api.MapPost("/bots/{botId:long}/read", ReadAsync);
         api.MapGet("/bots/{botId:long}/status", StatusAsync);
+        api.MapDelete("/bots/{botId:long}/chat", DeleteChatAsync);
         api.MapGet("/events", EventStream.RunAsync);
         api.MapPush();
         api.MapBuilder();
@@ -49,13 +50,13 @@ internal static class ClientApiEndpoints
             relay.ClientPressWaitSeconds, view.Host is not null));
     }
 
-    /// <summary>REL-14: the bots this user has a chat with, newest chat first.</summary>
+    /// <summary>REL-14: the bots this user has an active chat with, newest chat first.</summary>
     private static async Task<IResult> ListBotsAsync(HttpContext http, IDbContextFactory<RelayDb> dbFactory, BotPresence presence)
     {
         var userId = ClientApiFilter.UserId(http);
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var bots = await db.Memberships
-            .Where(m => m.UserId == userId)
+            .Where(m => m.UserId == userId && m.State == MembershipState.Active)
             .OrderByDescending(m => m.StartedAt)
             // REL-49: a deleted bot leaves the user's list; its chat stays for the admin.
             .Join(db.Bots.Where(b => b.DeletedAt == null), m => m.BotId, b => b.Id, (chat, bot) => new
@@ -92,8 +93,25 @@ internal static class ClientApiEndpoints
 #pragma warning restore CA1304, CA1311, CA1862
         if (bot is null) return BotNotFound();
 
-        var started = await db.Memberships.AnyAsync(m => m.BotId == bot.Id && m.UserId == userId, http.RequestAborted);
+        var started = await db.Memberships.AnyAsync(
+            m => m.BotId == bot.Id && m.UserId == userId && m.State == MembershipState.Active, http.RequestAborted);
         return ApiJson.Ok(new FoundBotJson(bot.Id, bot.Username, bot.Name, started, bot.SuspendedAt is not null, bot.IconVersion));
+    }
+
+    /// <summary>
+    /// REL-58: the user takes a chat off the list. The chat stops (the bot can no longer write); its messages stay for
+    /// the admin until the normal expiry (REL-44). The next message of the user starts it again.
+    /// </summary>
+    private static async Task<IResult> DeleteChatAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory)
+    {
+        var userId = ClientApiFilter.UserId(http);
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        var stopped = await db.Memberships
+            .Where(m => m.BotId == botId && m.UserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(m => m.State, MembershipState.Stopped), http.RequestAborted);
+        return stopped == 0
+            ? ApiJson.Error(StatusCodes.Status404NotFound, "chat_not_found", "You have no chat with this bot.")
+            : ApiJson.Ok(new DeletedChatJson(true));
     }
 
     /// <summary>REL-15: a person writes to a bot. The first message starts the chat.</summary>
