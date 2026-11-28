@@ -25,7 +25,7 @@ With a session, `PUT /api/account/profile` with `first_name`, `last_name` and `n
 - **THEN** that login does not reach user A
 
 ### Requirement: AUTH-49 An email is proven by a link
-With a session, `POST /api/account/email` with only `email` SHALL keep it as `unverified_email` and send one email with a link to `/verify-email?token=` (256 random bits, only the hash kept, live `Identity:EmailLinkHours`, start 48),, within the email code limits. `POST /api/auth/email/link` with `token` SHALL prove it: free, it becomes the email; of another account, a pending merge in a session of this user (else 409 `log_in_to_merge`). Used or old: 400 `bad_link`.
+With a session, `POST /api/account/email` with only `email` SHALL keep it as `unverified_email` and send one email with a link to `/verify-email?token=` (256 random bits, only the hash kept, live `Identity:EmailLinkHours`, start 48), within the email code limits. `POST /api/auth/email/link` with `token` SHALL prove it: free, it becomes the email; of another account, a pending merge in a session of this user (else 409 `log_in_to_merge`). Used or old: 400 `bad_link`.
 
 #### Scenario: Prove
 - **GIVEN** the user asked for a link to `sara@example.com`
