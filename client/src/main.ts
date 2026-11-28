@@ -23,6 +23,7 @@ import { authorizeScreen } from "./authorize.ts";
 import { dashboardScreen } from "./settings/index.ts";
 import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/model.ts";
 import { Theme, themeButton } from "./theme.ts";
+import { sendView, viewCounter } from "./views.ts";
 
 const language = new Language(document.documentElement, localStorage);
 const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches);
@@ -30,6 +31,8 @@ let app: App | null = null;
 let live: Live | null = null;
 let screen: Screen | null = null;
 let auth: AuthSettings | null = null;
+// CLI-113: each page shown is counted once, with no cookie and no personal data (ADM-23).
+const countView = viewCounter(sendView);
 // CLI-75: the ring on the bot's icon in a chat, on the Dalan mark elsewhere.
 const connection = new Connection(
   () => document.querySelector<HTMLElement>("header .who .face") ?? document.querySelector<HTMLElement>("header .mark"),
@@ -52,6 +55,7 @@ function show(element: HTMLElement): void {
   if (links.iconType) icon?.setAttribute("type", links.iconType); else icon?.removeAttribute("type");
   document.querySelector("link[rel=apple-touch-icon]")?.setAttribute("href", links.appleIcon);
   document.body.replaceChildren(element, toastRegion(), connection.status);
+  countView(location.pathname);
   connection.apply();
   // An address like "/#plans": the part is drawn now, so go to it.
   if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();

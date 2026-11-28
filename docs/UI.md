@@ -139,6 +139,12 @@ The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered s
 - **Admin settings**: grouped by service; each a setting row with the name and help in the page language, the key small and grey, the control with its unit and range, "Changed" (with the start value) and Reset, "Needs restart"; a search box on top; a risky setting asks with the old and new value.
 - **Second factor** (`.card.totp`): Set up shows the QR on a white square, the key to copy and a code box; then the recovery codes once in two columns, with Copy and Download. An admin has no Turn off; until it is on, the admin pages show only this card.
 
+## Charts (CLI-114)
+- **Site statistics** sit under the Overview cards: the title and a range (`.segments`: 7, 30 or 90 days, the chosen one `aria-pressed` with the `--brand-soft` look); a card per number (`button.card.stat`: the range total big, "Today N · All time M" grey); the chosen card is the charted one; then the chart card and the top pages card; one grey line on what is kept.
+- **Bar chart** (`chart.ts`): inline SVG, no library (rule 7). One series in `--brand`, no legend (the card's title names it); a 2px gap between bars, 4px round tops, square feet on a 1px base line; a 0 day is a 1px `--line` mark. Only the top value is written, small and grey at the start; no grid. Hover lights the bar in `--text` and shows a dark tip "day: number"; the hit area is the whole column. A screen reader gets a text summary (`figcaption.sr-only`). In Persian the picture is mirrored, so time runs from the right.
+- **Top pages** (`ol.top-pages`): path in monospace and its number at the end, over a `--brand-soft` bar of its share of the most visited page. Widths are set through `element.style`, never a `style` attribute (the CSP blocks it).
+- Dates in the page's calendar (CLI-79); numbers with `language.number`.
+
 ## Settings (CLI-77, CLI-78)
 - **Settings frame**: the site header on top; under it a side menu (240px, at the start side) and the section (up to 720px). Below 760px there is no side menu: `/dashboard` is the menu list, and each page starts with "‹ Dashboard".
 - **Sections**, one address each: Profile, Login and security, Notifications, Preferences (group Account); Builder and Access keys (group Building, only for an approved builder or an admin). A new section is one entry in `settings/model.ts` and one in `settings/index.ts`.

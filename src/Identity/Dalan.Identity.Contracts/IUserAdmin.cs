@@ -67,6 +67,9 @@ public interface IUserAdmin
     /// <summary>ADM-19: all users, those made since <paramref name="newSince"/>, and open builder requests.</summary>
     Task<UserCounts> CountAsync(DateTimeOffset newSince, CancellationToken cancellationToken);
 
+    /// <summary>ADM-25: users made since <paramref name="since"/>, by their date in <paramref name="timeZone"/> (an IANA name). A day with none is left out.</summary>
+    Task<IReadOnlyDictionary<DateOnly, int>> CreatedPerDayAsync(DateTimeOffset since, string timeZone, CancellationToken cancellationToken);
+
     /// <summary>An Iranian mobile number in any form as +989121234567, or null.</summary>
     string? NormalizePhone(string? input);
 
