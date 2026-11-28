@@ -155,7 +155,7 @@ Every Client API call (paths under `/api/bots`, `/api/events` and `/api/settings
 - **THEN** the call is served as that user
 
 ### Requirement: REL-13 Find a bot by username
-`GET /api/bots/by-username/{username}` SHALL return the bot's `id`, `username`, `name` and `started` (whether this user has a chat with it). The username SHALL match without regard to letter case. An unknown username SHALL get HTTP 404 with error code `bot_not_found`.
+`GET /api/bots/by-username/{username}` SHALL return the bot's `id`, `username`, `name` and `started` (whether this user has an active chat with it; a deleted chat (REL-58) is not). The username SHALL match without regard to letter case. An unknown username SHALL get HTTP 404 with error code `bot_not_found`.
 
 #### Scenario: Known bot, not started
 - **GIVEN** a bot named `ArcaneBot` that the user never wrote to
@@ -172,7 +172,7 @@ Every Client API call (paths under `/api/bots`, `/api/events` and `/api/settings
 - **THEN** the response is 404 `bot_not_found`
 
 ### Requirement: REL-14 List my bots
-`GET /api/bots` SHALL return `{"bots":[...]}` with every bot this user has a chat with, newest chat first, and no other bot. Each bot has `id`, `username`, `name`, `unread` (REL-32), `online` and `last_seen` (REL-33).
+`GET /api/bots` SHALL return `{"bots":[...]}` with every bot this user has an active chat with, newest chat first, and no other bot; a deleted chat (REL-58) is not in it. Each bot has `id`, `username`, `name`, `unread` (REL-32), `online` and `last_seen` (REL-33).
 
 #### Scenario: Two users, two bots
 - **GIVEN** user A wrote to bot 1 and user B wrote to bot 2
@@ -928,3 +928,20 @@ A message MAY reply to a message of its chat: the user sends `reply_to` (a messa
 #### Scenario: What is HTML
 - **WHEN** a file has type `text/html`, or no clear type (`application/octet-stream`, empty) and a name ending `.html` or `.htm`
 - **THEN** it gets a view link; any other file answers 400 `not_html`
+
+### Requirement: REL-58 Delete a chat from my list
+`DELETE /api/bots/{bot id}/chat` SHALL stop this user's chat with the bot and answer `{"deleted":true}`: the bot leaves the user's list (REL-14), `started` (REL-13) is false, and the bot gets `chat_not_active` when it writes to the user. The messages SHALL stay for the admin until the normal expiry (REL-44). The next message of the user SHALL start the chat again. With no chat the answer SHALL be 404 `chat_not_found`.
+
+#### Scenario: Delete a chat
+- **GIVEN** a user who wrote to a bot
+- **WHEN** the user calls `DELETE /api/bots/{bot id}/chat`
+- **THEN** `GET /api/bots` no longer has the bot, `started` is false, and a message from the bot to the user gets 403 `chat_not_active`
+
+#### Scenario: Write again
+- **GIVEN** a deleted chat
+- **WHEN** the user sends `/start` to the bot again
+- **THEN** the bot gets the message and is in the user's list again
+
+#### Scenario: No chat
+- **WHEN** a user deletes the chat with a bot they never wrote to
+- **THEN** the response is 404 `chat_not_found`
