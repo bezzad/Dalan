@@ -5,6 +5,9 @@ set -eu
 
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64 | Linux-amd64) file=dalan-linux-x64 ;;
+  # AGT-18: Raspberry Pi with a 64-bit system (Pi 3, 4, 5, Zero 2) and other ARM64 boards.
+  Linux-aarch64 | Linux-arm64) file=dalan-linux-arm64 ;;
+  Linux-armv7l | Linux-armv6l) echo "Your system is 32-bit. Install the 64-bit Raspberry Pi OS (or another 64-bit Linux) to run the Dalan agent." >&2; exit 1 ;;
   Darwin-arm64) file=dalan-macos-arm64 ;;
   Darwin-x86_64) file=dalan-macos-x64 ;;
   *) echo "Sorry, there is no Dalan agent for $(uname -s) $(uname -m) yet." >&2; exit 1 ;;

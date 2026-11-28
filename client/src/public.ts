@@ -4,12 +4,10 @@ import { errorText } from "./app.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
 import { gate } from "./logo.ts";
-import { guideSteps, siteGuideSteps } from "./guide.ts";
 import { loginGuideSteps } from "./loginGuide.ts";
-import { openKeyModal } from "./keyModal.ts";
 import type { BuilderState } from "./panels.ts";
+import { botFlow, siteFlow } from "./setupGuides.ts";
 import { stepper } from "./stepper.ts";
-import { botDone, siteDone } from "./steps.ts";
 import type { Language } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { about, categoryName, closing, faqItems, footerLine, hero, initial, labels, landing, notOffered, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
@@ -40,20 +38,6 @@ let numbers: Promise<PublicNumbers> | null = null;
 
 /** CLI-64: what the stepper needs to know about the person. */
 export type GuideUser = { name: string; username: string | null; builder: BuilderState; admin: boolean; has_phone: boolean };
-
-/** CLI-64: the site guide's done list from the server. A call that fails counts as "not known", never as an error. */
-async function siteFacts(user: GuideUser): Promise<{ done: boolean[]; hasKey: boolean }> {
-  const [keys, mine] = await Promise.all([api.accessKeys().catch(() => []), api.mySites().catch(() => null)]);
-  const sitesOnline = mine?.sites.filter(site => site.online).length ?? 0;
-  return { done: siteDone({ user, keys: keys.length, sitesOnline }), hasKey: keys.length > 0 };
-}
-
-/** CLI-64: the bot guide's done list; a visitor has nothing done. */
-async function botFacts(user: GuideUser | null): Promise<boolean[]> {
-  if (!user) return [];
-  const bots = await api.builderBots().catch(() => []);
-  return botDone({ user, bots: bots.length });
-}
 
 // Small line icons, drawn in the page (rule 7: nothing from another host). Each is a list of SVG path data on a 24 by 24 grid.
 const icons = {
@@ -206,6 +190,11 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     });
   }
 
+  /** CLI-111: what a setup flow needs. */
+  function flowContext(values: PublicNumbers) {
+    return { lang, t, n, time: (date: string) => language.time(date), numbers: values, user: context.user, go: context.go, enter: context.enter };
+  }
+
   switch (page) {
     case "landing":
       landingPage(body);
@@ -251,10 +240,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         h("p", { class: "note" }, t("guideLoginAsk"), " ", link("/guide/login", t("guideLoginLink"))));
       break;
     case "guideBot":
-      body.append(h("h2", { class: "title" }, t("guideTitle")));
-      // CLI-64: a logged-in person sees what is already done; a visitor sees the same steps, the first one open.
-      withNumbers(values => void botFacts(context.user).then(done =>
-        body.append(stepper({ steps: guideSteps(lang, values, n), done, t, n }))));
+      // CLI-111: the setup flow; a visitor sees every step, and the token step asks them to log in.
+      body.append(h("h2", { class: "title" }, t("guideTitle")), h("p", { class: "note intro" }, t("botFlowIntro")));
+      withNumbers(values => body.append(botFlow(flowContext(values))));
       break;
     case "guideLogin":
       // CLI-97: both ways of Login with Dalan, for everyone; the server knows none of these steps, so each is done by Next.
@@ -262,7 +250,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       withNumbers(values => body.append(stepper({ steps: loginGuideSteps(lang, values), done: [], t, n })));
       break;
     case "guideSite":
-      body.append(h("h2", { class: "title" }, t("guideSiteTitle")));
+      body.append(h("h2", { class: "title" }, t("guideSiteTitle")), h("p", { class: "note intro" }, t("siteFlowIntro")));
       // CLI-66: a visitor logs in first; the steps come after the login, at this same address (CLI-63).
       if (!context.user) {
         body.append(h("section", { class: "card" },
@@ -270,11 +258,13 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.enter() }, t("login")))));
         break;
       }
-      withNumbers(values => void siteFacts(context.user!).then(facts => body.append(stepper({
-        steps: siteGuideSteps(lang, values), done: facts.done, t, n, hasKey: facts.hasKey,
-        // CLI-65: the key is made in a modal on this page; the step turns green after it.
-        makeKey: made => void openKeyModal(t, made),
-      }))));
+      // CLI-111: a user who is not a builder yet sees the way to become one first.
+      if (context.user.builder !== "approved" && !context.user.admin) {
+        body.append(h("section", { class: "card" }, h("p", {}, t("phoneRequired")),
+          h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.go("/account/builder") }, t("verifyPhone")))));
+        break;
+      }
+      withNumbers(values => body.append(siteFlow(flowContext(values))));
       break;
   }
 

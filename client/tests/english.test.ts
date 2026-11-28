@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { guideSteps, siteGuideSteps } from "../src/guide.ts";
+import { loginGuideSteps } from "../src/loginGuide.ts";
 import { texts } from "../src/i18n.ts";
 import * as pages from "../src/pages.ts";
 
@@ -28,8 +28,7 @@ test("CLI-41 no English text of the client names Iran", () => {
       value && typeof value === "object" && "en" in value ? strings((value as Record<string, unknown>)["en"], `${name}.en`) : []),
     ...strings(pages.privacyPoints("en", numbers, n), "privacyPoints"),
     ...strings(pages.faqItems("en", numbers, n), "faqItems"),
-    ...strings(guideSteps("en", numbers, n), "guideSteps"),
-    ...strings(siteGuideSteps("en", numbers), "siteGuideSteps"),
+    ...strings(loginGuideSteps("en", numbers), "loginGuideSteps"),
   ];
   assert.ok(english.length > 100, "the English texts were not found");
   const found = english.filter(([, text]) => iran.test(text)).map(([path, text]) => `${path}: ${text}`);

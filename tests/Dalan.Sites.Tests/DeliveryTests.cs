@@ -44,6 +44,26 @@ public class DeliveryTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "AGT-18")]
+    public async Task AGT18_raspberry_pi_and_docker_get_the_agent_from_this_server()
+    {
+        var folder = Directory.CreateTempSubdirectory("dalan-agent").FullName;
+        await File.WriteAllTextAsync(Path.Combine(folder, "dalan-linux-x64"), "x64 agent", Cancel);
+        await File.WriteAllTextAsync(Path.Combine(folder, "dalan-linux-arm64"), "arm64 agent", Cancel);
+        await using var app = await StartAsync(postgres, ("Sites:AgentFolder", folder), ("Admin:SiteUrl", "https://dalan.test/"));
+        var client = app.CreateClient();
+
+        var dockerfile = await client.GetStringAsync("/agent.Dockerfile", Cancel);
+
+        Assert.Equal("arm64 agent", await client.GetStringAsync("/downloads/dalan-linux-arm64", Cancel));
+        // Docker calls the x64 CPU "amd64".
+        Assert.Equal("x64 agent", await client.GetStringAsync("/downloads/dalan-linux-amd64", Cancel));
+        Assert.Contains("https://dalan.test/downloads/dalan-linux-${TARGETARCH}", dockerfile, StringComparison.Ordinal);
+        Assert.Contains("ENTRYPOINT [\"dalan\"]", dockerfile, StringComparison.Ordinal);
+        Assert.DoesNotContain("__DALAN_URL__", dockerfile, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("Rule", "SITE-17")]
     public async Task SITE17_certificate_only_for_a_claimed_site_and_only_for_the_server_itself()
     {
