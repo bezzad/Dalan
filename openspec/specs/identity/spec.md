@@ -701,7 +701,7 @@ A pending merge SHALL be made only after the proof that the person owns the othe
 - **THEN** the answer is 404 and nothing changes
 
 ### Requirement: AUTH-32 The account with products is kept
-Products SHALL be bots not deleted, sites, demos and access keys. When one account has products and the other has none, the account with products SHALL be kept; when neither has, the current session's; an admin's account (SEC-14) SHALL always be kept, and refused with 409 `other_has_products` when the other has products. When both have products: 409 `both_have_products`. A merge SHALL NOT change, move or delete any product.
+Products SHALL be bots not deleted, sites, demos and access keys. An admin's account (SEC-14) SHALL always be kept; else, when only one account has products, that account; else (products on both sides or on neither) the current session's. Products SHALL NOT stop a merge: they move to the kept account (AUTH-46).
 
 #### Scenario: The other account has bots
 - **GIVEN** Sara's phone account has no products and her email account has a bot
@@ -720,7 +720,7 @@ Products SHALL be bots not deleted, sites, demos and access keys. When one accou
 #### Scenario: Both have products
 - **GIVEN** each account has a bot
 - **WHEN** the user posts `/api/account/merge`
-- **THEN** the answer is 409 `both_have_products` and nothing changes
+- **THEN** the answer is 200, the current session's account is kept, and it owns both bots
 
 ### Requirement: AUTH-33 Only empty fields are taken
 The kept account SHALL take the phone, email, GitHub id, password and username of the other account only where its own is empty, and the higher builder state (`Approved` over `Requested` over `None`). When both accounts have a different phone, a different email or a different GitHub id, the merge SHALL be refused with 409 `merge_conflict` and the field. The display name of the kept account SHALL stay.
@@ -736,7 +736,7 @@ The kept account SHALL take the phone, email, GitHub id, password and username o
 - **THEN** the answer is 409 `merge_conflict` with field `email` and nothing changes
 
 ### Requirement: AUTH-34 After the merge
-After a merge the other account SHALL be deleted with its sessions, and the person SHALL be logged in as the kept account (a new session when the kept account is not the current one). The audit log SHALL get `user {from} merged into user {into}` with the way. Rows of the access log (ADM-01) SHALL NOT be changed. A `UserMerged` event SHALL go to the outbox for the other services (REL-55).
+After a merge the other account SHALL be deleted with its sessions, and the person SHALL be logged in as the kept account (a new session when the kept account is not the current one). The audit log SHALL get `user {from} merged into user {into}` with the way. Rows of the access log (ADM-01) SHALL NOT be changed. A `UserMerged` event SHALL go to the other services (REL-55, AUTH-46). The other account's OAuth codes and tokens SHALL end.
 
 #### Scenario: Logged in as the kept account
 - **GIVEN** the current account is merged into the phone account that has bots
@@ -935,3 +935,21 @@ A site SHALL NOT get the phone number. Its `sub` SHALL be a stable id made for t
 #### Scenario: Password or second factor changes
 - **WHEN** the user sets the password, or turns the second factor off and on again
 - **THEN** other browsers' trust is gone; after the second factor changes, this browser's too
+
+### Requirement: AUTH-46 Everything moves to the kept account
+A merge SHALL move every owned row of the other account to the kept one: bots with their tokens, sites, demos, access keys, OAuth apps and consents, chats, files and notices. Identity SHALL move its rows in the merge transaction; each other service in one transaction of its own on `UserMerged`, called again until done. No token SHALL name a user. The other account's id SHALL never be given again; `identity.merges` keeps where it went.
+
+#### Scenario: Both have products
+- **GIVEN** the current account has a bot, and the other account has a bot, a site, an access key and an OAuth app
+- **WHEN** the merge is done
+- **THEN** the current account owns both bots, the site, the key and the app, and the other bot's old token still works
+
+#### Scenario: An admin is kept
+- **GIVEN** the admin's account and another account of the same person with a bot
+- **WHEN** the merge is done with the admin's code (SEC-15)
+- **THEN** the admin's account is kept and owns the bot
+
+#### Scenario: The old id is closed
+- **GIVEN** user 9 was merged into user 4
+- **WHEN** a new account is made
+- **THEN** its id is larger than 9, and `identity.merges` has 9 into 4

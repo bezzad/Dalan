@@ -772,7 +772,7 @@ The MCP door SHALL take an access key or a session (AUTH-22), SHALL refuse a use
 - **THEN** `admin.access_log` has a row for the user with the caller's address and port
 
 ### Requirement: REL-55 Chats follow the merge
-On `UserMerged` (AUTH-34) every chat, file and push subscription of the gone user SHALL move to the kept user. A chat only the gone user has SHALL keep its message ids. Two chats with the same bot SHALL become one chat, its messages in time order with new ids after the largest old id of both, so an old id never points to another message. The kept user's clients SHALL load the chat again. No bot SHALL change owner.
+On `UserMerged` (AUTH-34) every chat, file and push subscription of the gone user SHALL move to the kept user. A chat only the gone user has SHALL keep its message ids. Two chats with the same bot SHALL become one chat, its messages in time order with new ids after the largest old id of both, so an old id never points to another message. The kept user's clients SHALL load the chat again. The gone user's bots SHALL move too (AUTH-46).
 
 #### Scenario: Only the gone user had the chat
 - **GIVEN** user 9 has a chat with bot 5 with messages 1 to 3, and user 4 has none
