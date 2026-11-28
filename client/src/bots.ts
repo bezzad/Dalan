@@ -46,7 +46,7 @@ export function botsScreen(app: App): Screen {
           ...(bot.unread > 0
             ? [h("span", { class: "badge", title: t("unread").replace("{n}", app.language.number(bot.unread)) }, app.language.number(bot.unread))]
             : [])),
-          // CLI-103: take the chat off the list (REL-58), after asking.
+          // CLI-108: take the chat off the list (REL-58), after asking.
           h("button", { type: "button", class: "round", title: t("deleteChat"), "aria-label": t("deleteChat"), onclick: () => remove(bot) },
             icon("close")))));
     }).catch(failure => {
