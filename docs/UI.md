@@ -108,12 +108,20 @@ After ngrok's login card, its principles only (owner, 2026-11-28).
 - My apps: a "Login with Dalan" card under the sites, one block per site: the OpenID Connect switch, then the client id and discovery address (`dl.facts`), the secret once in a code block with Copy, "New secret" (asks first); and the switch "Require login on the proxy" with one grey line about the headers. Turning a switch off asks first when it cannot be undone.
 - Login and security: a "Sites you allowed" card, one row per site with Remove (asks first).
 
-## Guides as steppers (CLI-64 to CLI-66)
-- A guide is a list of step cards (`ol.stepper`). The step to do now is open, with Back and Next. A step already done is green with a check and "Done", closed, and opens on a press.
+## Setup flow (CLI-111)
+The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered steps, after ngrok's "get started" (its principles only, owner 2026-11-28). The person may set it up on a board with no screen, so the page watches the device for them.
+- **Steps** (`ol.flow`, `flow()`): every step on the page at once, never folded. A 40px number circle at the start side, a 2px `--line` down to the next number, the title (20px, 600) beside the number, then the step's parts.
+- **Picker** (`.picker`, `picker()`): a list of choices at the start of the step, its pane beside it (240px : the rest); under each other on a phone, where the choices become wrapped pills. Groups have a small grey title (Python, Node.js, .NET). The chosen one has `--brand-soft` and a tick at the end. Devices: Linux, Raspberry Pi, Windows, macOS, Docker, each with a plain line glyph, never a brand's mark.
+- **Command** (`.command-line`, `command()`): one line of code in the dark box, Copy (glyph and word) outside it at the end; a long line scrolls inside the box. A key or token shows as 24 dots until the eye inside the box is pressed; Copy always copies the real one. A sample program uses the bigger `.code` block, lines kept.
+- **Waiting** (`.waiting`, `waiting()`): a box with a turning ring and "Waiting for your app (bot) to come online…", asked again every 3 seconds while on the page. Online: the box turns `--brand-soft` with a `--brand` border, a tick in a green circle, and the name with its address or "Open the chat". Still and dashed with reduced motion.
+- **Traffic** (`.traffic`, `trafficTable()`): Time, Client IP, Method, Path, Status, Duration; newest on top; 4xx status in `--amber`, 5xx in `--danger`; empty: one grey line "Requests to your app show up here, live."
+- A step that needs something first (log in, become a builder, make a bot) shows one line and one primary button for it, in its place.
+
+## Login guide as a stepper (CLI-64, CLI-66, CLI-102)
+- The login guide is a list of step cards (`ol.stepper`). The step to do now is open, with Back and Next. A step already done is green with a check and "Done", closed, and opens on a press.
 - On a computer (960px and wider) the guide uses the page width (CLI-102): the step names are a list at the start side (300px), and the open step is one big card beside it with its title on top. One step is always open there. Below 960px the cards stay one under another, as wide as the page.
-- What is done comes from the server (logged in, builder, a key, a site online, a bot made), never from a guess. A step the server cannot know is done by Next.
-- The key step has a button that opens a modal (`dialog.modal`) on the same page: it makes the key and shows the login command once, with Copy. It never leaves the page.
-- A visitor on the site guide sees only "Log in first" and a Log in button; after the login the same address shows the steps (CLI-63).
+- A step the server cannot know is done by Next.
+- A visitor on the site guide sees only "Log in first" and a Log in button; after the login the same address shows the flow (CLI-63, CLI-66).
 
 ## Navigation and phone (CLI-68, CLI-69)
 - Going to another address scrolls to the top; an address with a #part goes to that part. Back and Forward keep the browser's place.

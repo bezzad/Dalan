@@ -354,7 +354,7 @@ A user with a verified phone SHALL be a builder with no request (AUTH-39): no "b
 - **THEN** the address is `/bots`, the title is "My bots", and the page says to verify the mobile first, with its button
 
 ### Requirement: CLI-24 My bots
-`/bots` SHALL list the builder's bots: icon (CLI-50), name, `@username`, online or last seen, a suspended mark; a tap opens `/bots/<username>` (CLI-49). With none, an empty state with "Create a bot". The title row SHALL have "Create a bot", opening `/bots/new` (username, name, optional icon); after it the client SHALL open the new bot's page with its token shown (CLI-49). The chat list SHALL have a "Create a bot" button for every user that opens `/bots`.
+`/bots` SHALL list the builder's bots: icon (CLI-50), name, `@username`, online or last seen, a suspended mark; a tap opens `/bots/<username>` (CLI-49). With none, the empty state of CLI-110. With bots, the title row SHALL have "New bot" and Documentation. "New bot" opens `/bots/new` (username, name, optional icon), then the new bot's page with its token shown (CLI-49). The chat list SHALL have a "Create a bot" button that opens `/bots`.
 
 #### Scenario: List
 - **GIVEN** a builder with bots `a_bot` (online) and `b_bot` (last seen yesterday)
@@ -363,7 +363,7 @@ A user with a verified phone SHALL be a builder with no request (AUTH-39): no "b
 
 #### Scenario: Empty
 - **WHEN** a builder with no bots opens `/bots`
-- **THEN** the page shows the empty state and "Create a bot"
+- **THEN** the page shows the empty state with "New bot" and Documentation, and no list
 
 #### Scenario: Create
 - **WHEN** the builder creates `weather_bot` on `/bots/new` with an icon
@@ -440,7 +440,7 @@ In "My bots" each bot SHALL have a showcase part: its state (not listed, waiting
 - **THEN** they say "not listed", "waiting for review", "listed" and "refused"
 
 ### Requirement: CLI-30 Access keys and ready prompt
-For an approved builder or an admin, the account SHALL have a part for AI assistants (`#keys`): the keys (name, made, expires) with delete, a form that makes a key and shows it once with Copy, and a ready prompt to copy. "My bots" and "My apps" SHALL NOT show it or link to it: Access keys is in the dashboard side menu (owner, 2026-11-28). The prompt SHALL name the site and Bot API addresses from the public settings (ADM-15), `/llms.txt`, the MCP door and the CLI, and SHALL never hold a key.
+For an approved builder or an admin, the account SHALL have a part for AI assistants (`#keys`): the keys (name, made, expires) with delete, "New key" that makes a key and shows it once with Copy, Documentation (CLI-110), and a ready prompt to copy. With no key, the empty state of CLI-110. Access keys is only in the dashboard side menu (owner, 2026-11-28). The prompt SHALL name the site and Bot API addresses (ADM-15), `/llms.txt`, the MCP door and the CLI, and never hold a key.
 
 #### Scenario: Ready prompt
 - **GIVEN** the public settings say site `https://dalanet.ir` and Bot API `https://api.dalanet.ir`
@@ -450,7 +450,7 @@ For an approved builder or an admin, the account SHALL have a part for AI assist
 #### Scenario: In the account
 - **GIVEN** an approved builder
 - **WHEN** the account screen opens
-- **THEN** it shows the AI assistants part with the keys, the form and the ready prompt
+- **THEN** it shows the AI assistants part with the keys, "New key", Documentation and the ready prompt; the form opens only on "New key"
 
 #### Scenario: Not a builder
 - **GIVEN** a user who is not an approved builder or an admin
@@ -563,7 +563,7 @@ The landing page SHALL have a "What you get" section after the plans: four group
 - **THEN** it names TCP, SSH and the AI gateway, and no text of the section says "tunnel"
 
 ### Requirement: CLI-38 Guide to run a bot
-Anyone SHALL see at `/guide` a choice of plan: a bot or a site. In both languages, `/guide/bot` SHALL show nine steps to run a bot without an AI agent and `/guide/site` five steps (CLI-39), with addresses and numbers from the public settings. A bot's page (CLI-49) SHALL show steps 5 to 9 of the bot guide, numbered from 1, made for that bot. The token test SHALL show where the whole token goes; on the bot's page it SHALL hold the new token while that token is on screen, else `<bot id>:<TOKEN>`.
+Anyone SHALL see at `/guide` a choice of plan: a bot or a site. In both languages, `/guide/bot` SHALL show nine steps to run a bot without an AI agent and `/guide/site` five steps (CLI-39), with addresses and numbers from the public settings. The token test SHALL show where the whole token goes. The guides SHALL live only on these public pages; the dashboard links to them (CLI-110).
 
 #### Scenario: Steps use the real addresses
 - **GIVEN** the public settings say `bot_api_url` is `https://api.example.ir`, `site_url` is `https://example.ir` and the expiry is 60 seconds
@@ -611,15 +611,15 @@ No English text that the product shows SHALL name Iran: client texts, page title
 - **THEN** the text does not contain "Iran" in any case
 
 ### Requirement: CLI-39 My apps
-"My apps" (`/apps`) SHALL list a builder's sites (name, address link, online or offline), delete asks first, refreshed every 10 seconds, and a guide: 1) install the agent; 2) log in with a key from one button (the full `dalan login` command, once, Copy); 3) port and name: "Reserve" claims it or says it is taken; 4) `dalan http <port> --name <name>` (Ctrl+C stops it); 5) `dalan service install`, `dalan status`. Each action ends in a toast; a non-builder sees how to become one.
-
-#### Scenario: Guide commands
-- **WHEN** the guide is drawn for the name `mysite` and port `3000`
-- **THEN** it shows `dalan http 3000 --name mysite` and `dalan service install`
+"My apps" (`/apps`) SHALL list a builder's sites (name, address link, online or offline), delete asks first, refreshed every 10 seconds. With sites, the title row has "New app" and Documentation; with none, the empty state of CLI-110. "New app" opens a form (site name, port); Create reserves the name (SITE-24) or says why not, then shows `dalan http <port> --name <name>` with Copy. Setup steps SHALL be only in the public site guide (CLI-38). A non-builder sees how to become one.
 
 #### Scenario: Reserve
-- **WHEN** a builder reserves the name in the guide
-- **THEN** the name appears in the list, and a taken name shows its error
+- **WHEN** a builder presses "New app", gives the name `mysite` and port `3000`, and presses Create
+- **THEN** the name appears in the list, a toast says so, and the form shows `dalan http 3000 --name mysite`; a taken name shows its error
+
+#### Scenario: Guide commands
+- **WHEN** a builder opens "My apps"
+- **THEN** there is no install line, login command or `dalan service install` on the page
 
 #### Scenario: Not a builder
 - **WHEN** a user who is not a builder opens "My apps"
@@ -955,12 +955,12 @@ Message bubbles SHALL use the sizes of Telegram Desktop at the same window width
 - **THEN** the text is 14px, the time 12px, in both themes
 
 ### Requirement: CLI-49 A bot's own page
-`/bots/<username>` SHALL show one of the builder's bots: icon (CLI-50), name with rename, status, its link `<site_url>/@<username>` with Open and Copy, New token and Delete (both ask first), the showcase part (CLI-29), and the run guide (CLI-38) in three tabs: Telegram bot, CLI and MCP. Every value SHALL be this bot's. The token SHALL show only right after create or New token, until Close or leaving. Another username SHALL show "bot not found" with a link to `/bots`.
+`/bots/<username>` SHALL show one of the builder's bots: icon (CLI-50), name with rename, status, its link `<site_url>/@<username>` with Open and Copy, New token and Delete (both ask first), the showcase part (CLI-29), and Documentation (CLI-110). It SHALL NOT show a run guide, code samples or setup steps. The token SHALL show only right after create or New token, until Close or leaving, with a link to the bot guide. Another username SHALL show "bot not found" with a link to `/bots`.
 
 #### Scenario: Only this bot
 - **GIVEN** the builder has bots 4 `mofidbot` and 9 `other_bot`, and just made a new token for `other_bot`
 - **WHEN** the builder opens `/bots/mofidbot`
-- **THEN** every link, id and command names `mofidbot` and 4, and no token is shown
+- **THEN** every link and value names `mofidbot`, no token is shown, and there is no run guide
 
 #### Scenario: Link
 - **WHEN** the builder taps Copy at the link
@@ -1682,3 +1682,28 @@ The login screen SHALL follow ngrok's login card, its principles only (owner, 20
 #### Scenario: The second factor
 - **WHEN** a login needs the code (CLI-92)
 - **THEN** the card shows the code box under its label and "Don't ask on this device", with no footer row
+
+### Requirement: CLI-110 Dashboard lists: New, Documentation and the empty state
+My bots, My apps and Access keys SHALL have a primary "New …" button and a "Documentation" menu of this site's public guides (owner, 2026-11-28, after ngrok). An empty list SHALL be one empty state: icon, title, one paragraph, "New …" and Documentation. No dashboard page SHALL show setup steps or code samples, only the item's own values.
+
+#### Scenario: Empty lists
+- **GIVEN** a builder with no bot, no site and no key
+- **WHEN** My bots, My apps and Access keys open, in Persian and in English
+- **THEN** each shows the empty state with its icon, title, paragraph, "New …" and Documentation, and no guide
+
+#### Scenario: Lists with items
+- **GIVEN** a builder with one bot, one site and one key
+- **WHEN** the same pages open
+- **THEN** each shows its list with "New …" and Documentation, and no empty state
+
+#### Scenario: Documentation
+- **WHEN** Documentation is pressed on My bots
+- **THEN** a menu opens with `/guide/bot` and `/llms.txt`; a link, a click outside or Escape closes it
+
+#### Scenario: Both languages and a phone
+- **WHEN** an empty state is drawn in Persian and in English, on a computer and at 360px
+- **THEN** it starts at the language's side (CLI-101), the icon sits on a soft brand square, and nothing scrolls sideways
+
+#### Scenario: A bot's page
+- **WHEN** a builder opens `/bots/mofidbot`
+- **THEN** there are no tabs, steps or code samples, and the title row has Documentation

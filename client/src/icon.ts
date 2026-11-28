@@ -86,8 +86,17 @@ export const glyphs = {
   plus: ["M12 5v14", "M5 12h14"],
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
   down: ["M6 9l6 6l6-6"],
+  // CLI-111: the setup flows: Copy, a tick, and one plain picture per device (never a brand's mark).
+  copy: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
+  tick: ["M5 12l5 5l9-10"],
+  terminal: ["M3 5h18v14H3z", "M7 10l3 2l-3 2", "M12 15h5"],
+  board: ["M5 5h14v14H5z", "M9 9h6v6H9z", "M9 2v3", "M15 2v3", "M9 19v3", "M15 19v3", "M2 9h3", "M2 15h3", "M19 9h3", "M19 15h3"],
+  window: ["M3 4h18v16H3z", "M3 9h18", "M7 6.5h.01", "M10 6.5h.01"],
+  laptop: ["M5 5h14v10H5z", "M2 19h20", "M4 15l-2 4", "M20 15l2 4"],
+  box: ["M3 7l9-4l9 4v10l-9 4l-9-4z", "M3 7l9 4l9-4", "M12 11v10"],
+  code: ["M8 7l-5 5l5 5", "M16 7l5 5l-5 5", "M14 4l-4 16"],
   list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
-  // CLI-112: the login screen's password eye and its language button.
+  // CLI-112, CLI-111: the password eye (also a secret in a setup flow) and the language button.
   eye: ["M2 12s3.6-7 10-7s10 7 10 7s-3.6 7-10 7S2 12 2 12z", "M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z"],
   eyeOff: ["M3 3l18 18", "M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1", "M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6", "M9.9 9.9a3 3 0 0 0 4.2 4.2"],
   globe: ["M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M3 12h18", "M12 3c3 3 3 15 0 18", "M12 3c-3 3-3 15 0 18"],

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Dalan.Sites.Data;
+using Dalan.Sites.Names;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -8,7 +9,7 @@ namespace Dalan.Sites.Demos;
 public enum DemoError { None, Limit, NotFound, Ended }
 
 /// <summary>The stored demos (SITE-18 to SITE-20).</summary>
-public sealed class DemoBook(IDbContextFactory<SitesDb> dbFactory, IOptionsMonitor<SitesOptions> options, TimeProvider time)
+public sealed class DemoBook(IDbContextFactory<SitesDb> dbFactory, IOptionsMonitor<SitesOptions> options, TimeProvider time, NewSiteNotice notice)
 {
     private const string IdCharacters = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -36,6 +37,7 @@ public sealed class DemoBook(IDbContextFactory<SitesDb> dbFactory, IOptionsMonit
         };
         db.Demos.Add(fresh);
         await db.SaveChangesAsync(cancellationToken);
+        await notice.TellDemoAsync(userId, fresh.Id, settings, cancellationToken);
         return (DemoError.None, fresh);
     }
 

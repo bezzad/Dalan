@@ -2,7 +2,7 @@
 // Persian is a little formal and uses the common word, never a literal translation of the English term.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { guideSteps, siteGuideSteps } from "../src/guide.ts";
+import { loginGuideSteps } from "../src/loginGuide.ts";
 import { texts } from "../src/i18n.ts";
 import * as pages from "../src/pages.ts";
 
@@ -24,8 +24,7 @@ const persian: [string, string][] = [
     value && typeof value === "object" && "fa" in value ? strings((value as Record<string, unknown>)["fa"], `${name}.fa`) : []),
   ...strings(pages.privacyPoints("fa", numbers, n), "privacyPoints"),
   ...strings(pages.faqItems("fa", numbers, n), "faqItems"),
-  ...strings(guideSteps("fa", numbers, n), "guideSteps"),
-  ...strings(siteGuideSteps("fa", numbers), "siteGuideSteps"),
+  ...strings(loginGuideSteps("fa", numbers), "loginGuideSteps"),
   ["readyPrompt", pages.readyPrompt("fa", numbers.site_url, numbers.bot_api_url)],
 ];
 

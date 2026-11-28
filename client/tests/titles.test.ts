@@ -2,7 +2,7 @@
 // A title, heading, label or button text is not a sentence: it never ends with a full stop.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { guideSteps, siteGuideSteps } from "../src/guide.ts";
+import { loginGuideSteps } from "../src/loginGuide.ts";
 import { texts } from "../src/i18n.ts";
 import * as pages from "../src/pages.ts";
 
@@ -27,8 +27,7 @@ const all: [string, string][] = (["fa", "en"] as const).flatMap(lang => [
   ...titles(pages.hero[lang], `hero.${lang}`, titleKeys),
   ...titles(pages.closing[lang], `closing.${lang}`, titleKeys),
   ...Object.entries(pages.labels[lang]).map(([key, text]) => [`labels.${lang}.${key}`, text] as [string, string]),
-  ...titles(guideSteps(lang, numbers, n), `guideSteps.${lang}`, titleKeys),
-  ...titles(siteGuideSteps(lang, numbers), `siteGuideSteps.${lang}`, titleKeys),
+  ...titles(loginGuideSteps(lang, numbers), `loginGuideSteps.${lang}`, titleKeys),
   ...[...textKeys].map(key => [`texts.${lang}.${key}`, texts[lang][key as keyof typeof texts.en]] as [string, string]),
 ]);
 

@@ -2,6 +2,7 @@ using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
+using Dalan.Sites.Traffic;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -16,6 +17,9 @@ internal sealed record LoginRequest(bool? On);
 
 /// <summary>SITE-16; <see cref="Login"/>: SITE-26, the proxy asks for Dalan's login.</summary>
 internal sealed record SiteJson(long Id, string Name, string Url, bool Online, DateTimeOffset CreatedAt, bool Login);
+
+/// <summary>SITE-27: the last requests of one site, oldest first.</summary>
+internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests);
 
 /// <summary>The sites, and what the guide in "My apps" needs: the sites domain (empty: sites are off) and the agent's server.</summary>
 internal sealed record MySitesJson(string Domain, string Scheme, string TunnelUrl, IEnumerable<SiteJson> Sites);
@@ -67,7 +71,17 @@ internal static class MySitesEndpoints
             return before.Any(s => s.Id == site.Id) ? SitesJson.Ok(json) : Results.Json(json, SitesJson.Options, statusCode: StatusCodes.Status201Created);
         });
 
-        sites.MapDelete("/{siteId:long}", async (long siteId, HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IUserDirectory users) =>
+        // SITE-27: "Inspect traffic": the owner's own site only; `after` is the last id the page has.
+        sites.MapGet("/{siteId:long}/requests", async (long siteId, long? after, HttpContext http, SiteBook book, SiteTraffic traffic) =>
+        {
+            var site = (await book.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted)).FirstOrDefault(s => s.Id == siteId);
+            return site is null
+                ? SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this id.")
+                : SitesJson.Ok(new TrafficJson(traffic.After(site.Name, after ?? 0)));
+        });
+
+        sites.MapDelete("/{siteId:long}", async (long siteId, HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IUserDirectory users,
+            SiteTraffic traffic) =>
         {
             var userId = TunnelEndpoints.UserId(http);
             var access = await users.GetAccessAsync(userId, http.RequestAborted);
@@ -76,6 +90,7 @@ internal static class MySitesEndpoints
                 return SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this id.");
             hub.Drop(name);
             logins.Forget(name);
+            traffic.Forget(name);
             return Results.NoContent();
         });
     }
