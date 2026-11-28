@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: SITE-27 The owner sees the last requests of a site
-For each site the server SHALL keep, in memory only, its last `Sites:TrafficRequests` visitor requests (default 50; 0 keeps none): an id, the time, the visitor's address, the method, the path without its query, the status and the time it took in milliseconds. `GET /api/sites/{id}/requests?after=<id>` SHALL give the owner the newer ones, oldest first; another user gets 404. A deleted site's requests SHALL be forgotten. Demos are not kept. The legal record stays `admin.access_log` (ADM-01).
+For each site the server SHALL keep, in memory only, its last `Sites:TrafficRequests` visitor requests (default 50, 1 to 500): an id, the time, the visitor's address, the method, the path without its query, the status and the time it took in milliseconds. `GET /api/sites/{id}/requests?after=<id>` SHALL give the owner the newer ones, oldest first; another user gets 404. A deleted site's requests SHALL be forgotten. Demos are not kept. The legal record stays `admin.access_log` (ADM-01).
 
 #### Scenario: Requests
 - **GIVEN** a visitor from `5.6.7.8` asked `/hello?token=secret` (200) and `/missing` (404)

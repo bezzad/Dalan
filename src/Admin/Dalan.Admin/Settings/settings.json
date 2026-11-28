@@ -2094,11 +2094,11 @@
       "en": "Requests shown per site"
     },
     "help": {
-      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در بخش «دیدن ترافیک» راهنما می‌بیند. فقط در حافظه نگه داشته می‌شود؛ ۰ یعنی هیچ.",
-      "en": "How many of the last requests of each site its owner sees in the guide's \"Inspect traffic\". Kept in memory only; 0 keeps none."
+      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در بخش «دیدن ترافیک» راهنما می‌بیند. فقط در حافظه نگه داشته می‌شود.",
+      "en": "How many of the last requests of each site its owner sees in the guide's \"Inspect traffic\". Kept in memory only."
     },
     "unit": "requests",
-    "min": 0,
+    "min": 1,
     "max": 500,
     "risky": false,
     "restart": false

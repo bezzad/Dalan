@@ -12,7 +12,7 @@ Raspberry Pi, Docker, Linux boards.
   a device or library picker; one-line commands with Copy; a key or token behind dots until the eye; a live "waiting"
   box; a live traffic table for a site.
 - SITE-27 (new): the last requests of each site, in memory, for its owner (`GET /api/sites/{id}/requests`). New
-  setting `Sites:TrafficRequests` (default 50; 0 keeps none).
+  setting `Sites:TrafficRequests` (default 50, 1 to 500).
 - AGT-18 (new): the agent for ARM64 Linux (Raspberry Pi), built on GitHub's ARM machine; `install.sh` takes it;
   `/agent.Dockerfile` builds the agent image from Dalan's own files.
 - CLI-38, CLI-64, CLI-102, DEL-08 changed; CLI-65 (key modal) removed. The login guide keeps the stepper.

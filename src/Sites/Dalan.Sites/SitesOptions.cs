@@ -61,7 +61,7 @@ public sealed class SitesOptions
     /// <summary>SITE-26: time a visitor has on Dalan's login and consent screen before the proxy starts the login again.</summary>
     public int LoginStateMinutes { get; set; }
 
-    /// <summary>SITE-27: how many of the last requests of each site its owner can see in "Inspect traffic"; 0 keeps none.</summary>
+    /// <summary>SITE-27: how many of the last requests of each site its owner can see in "Inspect traffic"; 1 to 500 (0 keeps none).</summary>
     public int TrafficRequests { get; set; }
 
     public long MaxBodyBytes => MaxBodyMb * 1024L * 1024L;
