@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-103, CLI-104, CLI-105, CLI-106
+// Rules: CLI-26, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107
 // In a real browser: the home page in the look of ngrok's (owner, 2026-11-28): one call in the hero, the display font
 // served by Dalan, a colour per card, "Try it now" with its install line, the strip, and no sideways scroll on a phone.
 import { expect, test, type Page } from "@playwright/test";
@@ -82,4 +82,26 @@ test("CLI-106 with reduced motion the demo is all there at once; in Persian it i
   const terminal = await box(".demo .terminal");
   // English has the browser at the left and the terminal at the right corner; Persian the other way.
   expect(terminal.left).toBeLessThan(browser.left);
+});
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-107 the traffic marches from the visitors down to the computer, and out from the middle of the fork (${lang})`, async ({ page }) => {
+    await open(page, lang);
+    const names = (selector: string) => page.locator(selector).evaluateAll(items => items.map(item => getComputedStyle(item).animationName));
+    const wires = await names("#plans .wire");
+    expect(wires.length).toBeGreaterThan(8);
+    expect(new Set(wires)).toEqual(new Set(["march-down"]));
+    // The half of the fork on the left marches left, the half on the right marches right, in both languages.
+    for (const card of await page.locator("#plans .fork").all()) {
+      const halves = await card.locator("i").evaluateAll(items => items.map(item => ({ left: item.getBoundingClientRect().left, name: getComputedStyle(item).animationName })));
+      const [left, right] = [...halves].sort((a, b) => a.left - b.left);
+      expect([left!.name, right!.name]).toEqual(["march-left", "march-right"]);
+    }
+  });
+}
+
+test("CLI-107 with reduced motion the lines stand still", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "en");
+  expect(new Set(await page.locator("#plans .wire, #plans .fork i").evaluateAll(items => items.map(item => getComputedStyle(item).animationName)))).toEqual(new Set(["none"]));
 });
