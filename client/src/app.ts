@@ -74,6 +74,14 @@ export function errorText(error: unknown): TextKey {
     case "email_limit": return "emailLimit";
     case "email_unavailable": return "emailUnavailable";
     case "phone_required": return "phoneRequired";
+    case "national_id_required": return "nationalIdRequired";
+    case "national_id_mismatch": return "nationalIdMismatch";
+    case "national_id_unknown": return "nationalIdUnknown";
+    case "bad_national_id": return "badNationalId";
+    case "bad_person_name": return "badPersonName";
+    case "bad_link": return "badLink";
+    case "log_in_to_merge": return "logInToMerge";
+    case "email_failed": return "emailFailed";
     case "phone_taken": return "phoneTaken";
     case "has_phone": return "hasPhone";
     case "has_email": return "hasEmail";

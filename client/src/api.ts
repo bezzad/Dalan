@@ -24,6 +24,13 @@ export interface User {
   has_github: boolean;
   /** AUTH-37: the second factor (TOTP) is on. */
   totp?: boolean;
+  /** AUTH-48: a number or address written but not proven yet. The proven ones are has_phone and email. */
+  unverified_phone?: string | null;
+  unverified_email?: string | null;
+  /** AUTH-47 */
+  first_name?: string | null;
+  last_name?: string | null;
+  national_id?: string | null;
 }
 
 /** AUTH-31: one side of a merge. */
@@ -361,6 +368,12 @@ export const api = {
   addPhone: (phone: string, code: string) => call<User>("POST", "/api/account/phone", { phone, code }),
   /** AUTH-30: the code comes from sendEmailCode. */
   addEmail: (email: string, code: string) => call<User>("POST", "/api/account/email", { email, code }),
+  /** AUTH-49: keeps the address unproven and sends one link to it. */
+  sendEmailLink: (email: string) => call<User>("POST", "/api/account/email", { email }),
+  proveEmailLink: (token: string) => call<User>("POST", "/api/auth/email/link", { token }),
+  /** AUTH-47 */
+  saveProfile: (profile: { first_name: string; last_name: string; national_id: string }) =>
+    call<User>("PUT", "/api/account/profile", profile),
   /** AUTH-31 */
   mergePlan: () => call<MergePlan>("GET", "/api/account/merge"),
   /** AUTH-34: the answer is the kept account. SEC-15: `code` is the admin's TOTP or recovery code. */

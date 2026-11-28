@@ -28,7 +28,7 @@ internal static class ProfileEndpoints
         var first = Clean(request.FirstName);
         var last = Clean(request.LastName);
         if (first?.Length > max || last?.Length > max)
-            return AuthJson.BadRequest("bad_name", $"A first or last name has at most {max} characters.");
+            return AuthJson.BadRequest("bad_person_name", $"A first or last name has at most {max} characters.");
         var nationalId = string.IsNullOrWhiteSpace(request.NationalId) ? null : NationalId.Normalize(request.NationalId);
         if (nationalId is null && !string.IsNullOrWhiteSpace(request.NationalId))
             return AuthJson.BadRequest("bad_national_id", "A national id has 10 digits, and its last digit must be right.");

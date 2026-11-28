@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: AUTH-47 Name and national id
-With a session, `PUT /api/account/profile` with `first_name`, `last_name` and `national_id` SHALL save them. A name SHALL have 1 to `Identity:MaxPersonNameLength` (start 50) characters; a national id SHALL be 10 digits with a right Iranian check digit (Persian digits are read too), else 400 `bad_name` or `bad_national_id`. An empty field SHALL clear it. `GET /api/me` SHALL show them. A bot SHALL never get the national id or the last name.
+With a session, `PUT /api/account/profile` with `first_name`, `last_name` and `national_id` SHALL save them. A name SHALL have 1 to `Identity:MaxPersonNameLength` (start 50) characters; a national id SHALL be 10 digits with a right Iranian check digit (Persian digits are read too), else 400 `bad_person_name` or `bad_national_id`. An empty field SHALL clear it. `GET /api/me` SHALL show them. A bot SHALL never get the national id or the last name.
 
 #### Scenario: Save
 - **WHEN** the user sends first name `سارا`, last name `رضایی` and national id `۰۰۱۲۳۴۵۶۷۹`

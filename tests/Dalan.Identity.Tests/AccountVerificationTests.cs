@@ -101,14 +101,15 @@ public class AccountVerificationTests(PostgresServer postgres)
     public async Task AUTH49_an_old_link_is_refused()
     {
         await using var app = await StartAsync(postgres);
-        var (browser, _) = await app.LoginAsync();
+        var (browser, userId) = await app.LoginAsync();
         (await browser.PostAsJsonAsync("/api/account/email", new { email = Email }, Cancel)).EnsureSuccessStatusCode();
         app.Time.Advance(TimeSpan.FromHours(49));
 
-        var response = await browser.PostAsJsonAsync("/api/auth/email/link", new { token = Token(app.Email.Links[^1].Link) }, Cancel);
+        var response = await app.Browser().PostAsJsonAsync("/api/auth/email/link", new { token = Token(app.Email.Links[^1].Link) }, Cancel);
 
         Assert.Equal((HttpStatusCode.BadRequest, "bad_link"), (response.StatusCode, await ErrorCodeAsync(response)));
-        Assert.False((await MeAsync(browser)).GetProperty("email_verified").GetBoolean());
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            $"SELECT count(*) FROM identity.users WHERE id = {userId} AND email IS NOT NULL"));
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public class AccountVerificationTests(PostgresServer postgres)
     [Trait("Rule", "AUTH-39")]
     public async Task AUTH39_a_new_email_user_is_a_builder_with_no_phone()
     {
-        await using var app = await StartAsync(postgres);
+        await using var app = await StartAsync(postgres, ("Identity:AutoBuilder", "true"));
 
         var browser = await app.LoginByEmailAsync(Email);
 

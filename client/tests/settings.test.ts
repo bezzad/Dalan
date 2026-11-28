@@ -105,7 +105,7 @@ test("CLI-77 the profile rows: username, phone and email, with the verify flows 
   assert.match(profile, /api\.setUsername\(/);
   assert.match(profile, /const number = phoneNumber\(/);
   assert.match(profile, /api\.addPhone\(/);
-  assert.match(profile, /api\.addEmail\(/);
+  assert.match(profile, /api\.sendEmailLink\(/);
   assert.match(profile, /isMergeNeeded\(failure\)/);
   assert.match(profile, /\?merge=1/);
 });

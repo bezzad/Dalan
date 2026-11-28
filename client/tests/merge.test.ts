@@ -41,7 +41,8 @@ test("CLI-70 a refusal has its own text and the question then has no Merge butto
 
 test("CLI-70 the settings area links an email and GitHub, and asks the merge after merge_needed", () => {
   const settings = (file: string) => source(`../src/settings/${file}.ts`);
-  assert.match(settings("profile"), /api\.addEmail\(/);
+  // CLI-119: the email is proven by a link (AUTH-49), no more by a code here.
+  assert.match(settings("profile"), /api\.sendEmailLink\(/);
   assert.match(settings("security"), /href: "\/api\/account\/github"/);
   assert.match(settings("mergeCard"), /failure\.code === "merge_needed"/);
   assert.match(settings("security"), /query\.get\("merge"\) === "1"/);

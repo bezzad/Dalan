@@ -16,6 +16,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
 | `/oauth/authorize` | Login with Dalan consent | `authorize.ts` (AUTH-41) |
+| `/verify-email` | The email proof link | `public.ts`; logged in or not (CLI-119, AUTH-49) |
 | `/@<bot>` | Chat with a bot | `chat.ts`, full screen, outside the dashboard |
 | any other | Not found | |
 

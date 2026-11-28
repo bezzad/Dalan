@@ -1372,3 +1372,7 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 .traffic .empty-row td { padding: 40px 12px; color: var(--muted); text-align: center; white-space: normal; }
 /* A sample program keeps its lines; a long line scrolls sideways inside its box. */
 .flow .code pre { white-space: pre; overflow-wrap: normal; }
+
+/* CLI-119: a phone written but not verified (AUTH-48) is red until its SMS code is right. */
+input.unverified { border-color: var(--danger); color: var(--danger); }
+.badge.unverified { color: var(--danger); border-color: var(--danger); }
