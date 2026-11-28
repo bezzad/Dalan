@@ -48,11 +48,14 @@ const icons: Record<ThemeName, string[]> = {
   dark: ["M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"],
 };
 
-/** A round button that switches light and dark. It shows the current theme as an icon, and its name to screen readers. */
-export function themeButton(theme: Theme, t: (key: (typeof labels)[ThemeName]) => string): HTMLButtonElement {
+/**
+ * A round button that switches light and dark. It shows the current theme as an icon, and its name to screen readers.
+ * `item`: a line of the user menu instead (CLI-45: the chat header), with the name written after the icon.
+ */
+export function themeButton(theme: Theme, t: (key: (typeof labels)[ThemeName]) => string, item = false): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "theme";
+  button.className = item ? "theme item" : "theme";
   const draw = () => {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
@@ -64,8 +67,12 @@ export function themeButton(theme: Theme, t: (key: (typeof labels)[ThemeName]) =
       path.setAttribute("d", d);
       svg.append(path);
     }
-    button.replaceChildren(svg);
     button.title = t(labels[theme.current]);
+    if (item) {
+      const name = document.createElement("span");
+      name.textContent = button.title;
+      button.replaceChildren(svg, name);
+    } else button.replaceChildren(svg);
     button.setAttribute("aria-label", button.title);
   };
   const change = () => {
