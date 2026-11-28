@@ -29,11 +29,12 @@ test("CLI-70 the question names the way, the kept account and what each side has
   assert.equal(theirs!.counts, "2 bots, 1 sites, 0 keys, 1 chats");
   assert.equal(theirs!.fate, en("mergeKept"));
   assert.match(en("mergeNote"), /new chat id/);
+  // AUTH-46: products move with the merge, so the note no longer says they stay.
+  assert.match(en("mergeNote"), /move to the account that stays/);
   assert.equal(mergeRefusal(plan, en), null);
 });
 
 test("CLI-70 a refusal has its own text and the question then has no Merge button", () => {
-  assert.equal(mergeRefusal({ ...plan, refusal: "both_have_products" }, en), en("bothHaveProducts"));
   assert.match(mergeRefusal({ ...plan, refusal: "merge_conflict", field: "email" }, en)!, /different email address/);
   assert.match(source("../src/settings/mergeCard.ts"), /\.\.\.\(refusal \? \[\] : \[mergeButton\]\)/);
 });
@@ -61,7 +62,7 @@ test("SEC-15 a merge with an admin asks the admin's code in a code box and sends
 });
 
 test("CLI-70 the texts exist in Persian and in English", () => {
-  for (const code of ["merge_needed", "has_email", "has_github", "no_merge", "both_have_products"]) {
+  for (const code of ["merge_needed", "has_email", "has_github", "no_merge", "suspended"]) {
     const key = errorText(new ApiError(409, code));
     assert.notEqual(key, "failed", code);
     assert.notEqual(texts.fa[key], texts.en[key], code);

@@ -11,7 +11,7 @@ namespace Dalan.Relay.Merge;
 
 /// <summary>
 /// What Relay does for an account merge: counts what a user holds (AUTH-32), moves and joins the chats (REL-55),
-/// and tells each bot where its chat went (REL-56). No bot changes owner.
+/// and tells each bot where its chat went (REL-56). The gone user's bots change owner (AUTH-46).
 /// </summary>
 public sealed class AccountMerge(
     IDbContextFactory<RelayDb> dbFactory,
@@ -46,7 +46,7 @@ public sealed class AccountMerge(
 
             await db.Files.Where(f => f.UserId == fromUserId)
                 .ExecuteUpdateAsync(set => set.SetProperty(f => f.UserId, intoUserId), cancellationToken);
-            // A bot made by the gone account in the moment between the product check and the merge (AUTH-32) keeps an owner.
+            // AUTH-46: the gone user's bots, with their ids and tokens, belong to the kept user.
             await db.Bots.Where(b => b.OwnerUserId == fromUserId)
                 .ExecuteUpdateAsync(set => set.SetProperty(b => b.OwnerUserId, intoUserId), cancellationToken);
 

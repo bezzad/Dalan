@@ -241,21 +241,43 @@ public class MergeTests(PostgresServer postgres)
         Assert.Equal(1, await CountAsync(app, "SELECT count(*) FROM identity.users"));
     }
 
+    // ---- AUTH-46 ----
+
     [Fact]
+    [Trait("Rule", "AUTH-46")]
     [Trait("Rule", "AUTH-32")]
-    public async Task AUTH32_both_with_products_is_refused()
+    public async Task AUTH46_both_with_products_merge_and_everything_moves_with_the_same_tokens()
     {
         var (app, browser, me, other) = await TwoAccountsAsync();
         await using var _app = app;
-        await AddBotAsync(app, me, "my_bot");
-        await AddBotAsync(app, other, "their_bot");
+        var registry = app.Services.GetRequiredService<BotRegistry>();
+        await registry.CreateAsync(me, "my_bot", "Bot", Cancel);
+        var (_, token) = await registry.CreateAsync(other, "their_bot", "Bot", Cancel);
+        await PostgresServer.ExecuteAsync(app.ConnectionString, $"""
+            INSERT INTO sites.sites (owner_user_id, name, created_at) VALUES ({other}, 'theirsite', now());
+            INSERT INTO identity.access_keys (user_id, name, key_hash, created_at, expires_at, addresses)
+            VALUES ({other}, 'laptop', '\x01'::bytea, now(), now() + interval '1 day', ARRAY[]::text[]);
+            INSERT INTO identity.oauth_clients (client_id, owner_user_id, secret_hash, created_at)
+            VALUES ('theirsite', {other}, '\x02'::bytea, now());
+            """);
         await ProvePhoneAsync(app, browser);
 
+        var plan = await JsonAsync(await browser.GetAsync("/api/account/merge", Cancel));
         var response = await browser.PostAsync("/api/account/merge", null, Cancel);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("both_have_products", await ErrorCodeAsync(response));
-        Assert.Equal(2, await CountAsync(app, "SELECT count(*) FROM identity.users"));
+        // Products on both sides: no refusal, and the account of this session stays.
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, plan.GetProperty("refusal").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(me, (await JsonAsync(response)).GetProperty("id").GetInt64());
+        Assert.Equal(2, await CountAsync(app, $"SELECT count(*) FROM relay.bots WHERE owner_user_id = {me}"));
+        Assert.Equal(1, await CountAsync(app, $"SELECT count(*) FROM sites.sites WHERE owner_user_id = {me}"));
+        Assert.Equal(1, await CountAsync(app, $"SELECT count(*) FROM identity.access_keys WHERE user_id = {me}"));
+        Assert.Equal(1, await CountAsync(app, $"SELECT count(*) FROM identity.oauth_clients WHERE owner_user_id = {me}"));
+        Assert.Equal(0, await CountAsync(app, $"SELECT count(*) FROM identity.users WHERE id = {other}"));
+        // The bot token names the bot, not its owner, so it works as before.
+        Assert.NotNull(await registry.AuthenticateAsync(token, Cancel));
+        // The gone id is never given again: a new account gets a larger one.
+        Assert.True(await app.AddUserAsync("New", phone: "+989120000000") > Math.Max(me, other));
     }
 
     // ---- AUTH-33 ----

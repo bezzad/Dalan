@@ -11,14 +11,13 @@ namespace Dalan.Identity.Merge;
 /// <summary>One side of a merge as the person sees it (AUTH-31).</summary>
 internal sealed record MergeSideJson(long Id, string Name, int Bots, int Sites, int Keys, int Chats)
 {
-    /// <summary>AUTH-32: bots, sites (and demos) and access keys are products; chats are not.</summary>
+    /// <summary>AUTH-32: bots, sites (and demos) and access keys are products; chats are not. They all move (AUTH-46).</summary>
     public bool HasProducts => Bots + Sites + Keys > 0;
 }
 
 /// <summary>
 /// AUTH-31: the merge question. <see cref="Keep"/> is "this" or "other" (AUTH-32). <see cref="Refusal"/> is null,
-/// "both_have_products", "other_has_products" (the admin is kept, the other account has products), "merge_conflict" (with
-/// <see cref="Field"/>), "suspended", "admin" (both are admins) or
+/// "merge_conflict" (with <see cref="Field"/>), "suspended", "admin" (both are admins) or
 /// "admin_code" (SEC-15: no right code of the admin). <see cref="NeedsCode"/>: one side is an admin, so the merge needs
 /// the admin's TOTP or recovery code.
 /// </summary>
@@ -114,6 +113,15 @@ internal sealed class AccountMerger(
                 UPDATE identity.totp SET user_id = {kept.Id}
                 WHERE user_id = {gone.Id} AND NOT EXISTS (SELECT 1 FROM identity.totp WHERE user_id = {kept.Id});
                 """, cancellationToken);
+            // AUTH-46: what Identity holds of the other account moves before the account goes (its rows would go with it).
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE identity.access_keys SET user_id = {kept.Id} WHERE user_id = {gone.Id};
+                UPDATE identity.oauth_clients SET owner_user_id = {kept.Id} WHERE owner_user_id = {gone.Id};
+                UPDATE identity.oauth_consents SET owner_user_id = {kept.Id} WHERE owner_user_id = {gone.Id};
+                UPDATE identity.oauth_consents SET user_id = {kept.Id}
+                WHERE user_id = {gone.Id}
+                  AND client_id NOT IN (SELECT client_id FROM identity.oauth_consents WHERE user_id = {kept.Id});
+                """, cancellationToken);
             // The other account goes first: its phone, email, GitHub id and username are unique.
             db.Users.Remove(gone);
             await db.SaveChangesAsync(cancellationToken);
@@ -192,13 +200,11 @@ internal sealed class AccountMerger(
         var refusal = me.SuspendedAt is not null || other.SuspendedAt is not null ? "suspended"
             // SEC-15: two admin accounts are never one.
             : meAdmin && otherAdmin ? "admin"
-            : mine.HasProducts && theirs.HasProducts ? "both_have_products"
-            // AUTH-32: an admin's account is always kept, so a non-admin account with products would be deleted with them.
-            : (meAdmin && theirs.HasProducts) || (otherAdmin && mine.HasProducts) ? "other_has_products"
+            // AUTH-46: products never stop a merge; they move to the kept account.
             : field is not null ? "merge_conflict"
             : null;
-        // AUTH-32: an admin's account always stays; else the account with products; with none on either side, the account
-        // of this session.
+        // AUTH-32: an admin's account always stays; else the only account with products; with products on both sides or
+        // none, the account of this session.
         var keep = meAdmin ? "this" : otherAdmin ? "other" : mine.HasProducts || !theirs.HasProducts ? "this" : "other";
         // SEC-15: a merge must not be a way into an admin account without the second factor.
         return new MergePlanJson(way, keep, mine, theirs, refusal, refusal == "merge_conflict" ? field : null, meAdmin != otherAdmin);

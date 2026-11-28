@@ -65,7 +65,7 @@ public class MergeTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "REL-55")]
-    public async Task REL55_the_read_position_follows_the_new_ids_and_no_bot_changes_owner()
+    public async Task REL55_the_read_position_follows_the_new_ids_and_a_third_users_bot_keeps_its_owner()
     {
         await using var app = await RelayApp.StartAsync(postgres);
         var (botId, _) = await app.AddBotAsync();
