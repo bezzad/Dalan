@@ -63,7 +63,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       card(counts.unread_messages, "statMessages", "", "messages"),
       card(counts.sites_online, "statSites", "", null)),
       // CLI-114: the site's numbers by day, under the cards (owner, 2026-11-28).
-      siteStatsSection(app.language, failed));
+      siteStatsSection(app.language, failed, app.go));
   }
 
   // ---- settings (CLI-83, ADM-19) ----

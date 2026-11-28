@@ -7,4 +7,7 @@ public sealed class Site
     public long OwnerUserId { get; set; }
     public required string Name { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>SITE-28: when an agent first opened a session for it; null while the name is only reserved.</summary>
+    public DateTimeOffset? ConnectedAt { get; set; }
 }

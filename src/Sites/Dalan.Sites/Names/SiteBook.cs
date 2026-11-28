@@ -52,6 +52,16 @@ public sealed class SiteBook(
         return (ClaimError.None, null, [.. clean]);
     }
 
+    /// <summary>SITE-28: the first time an agent opens these sites of the user. A later session changes nothing.</summary>
+    public async Task MarkConnectedAsync(long userId, IReadOnlyCollection<string> names, CancellationToken cancellationToken)
+    {
+        if (names.Count == 0) return;
+        var now = time.GetUtcNow();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.Sites.Where(s => s.OwnerUserId == userId && names.Contains(s.Name) && s.ConnectedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.ConnectedAt, now), cancellationToken);
+    }
+
     public async Task<List<Site>> ListAsync(long userId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

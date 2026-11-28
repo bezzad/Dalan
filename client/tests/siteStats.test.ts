@@ -1,11 +1,11 @@
-// Rules: CLI-113, CLI-114, ADM-23, ADM-25
+// Rules: CLI-113, CLI-114, CLI-115, ADM-23, ADM-25, ADM-26, ADM-27
 // The client counts the pages it shows, with nothing personal; the admin overview shows the site's numbers by day.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { viewCounter, viewPath } from "../src/views.ts";
 import { barPath, bars } from "../src/chart.ts";
-import { pageShares, ranges, startRange, statCard, statKeys } from "../src/siteStats.ts";
+import { funnelRows, pageShares, ranges, startRange, statCard, statKeys } from "../src/siteStats.ts";
 import { texts } from "../src/i18n.ts";
 import type { SiteStats } from "../src/api.ts";
 
@@ -76,7 +76,7 @@ test("CLI-114 top pages: a bar of each page's share of the most visited", () => 
 });
 
 test("CLI-114 the overview shows the statistics, drawn with no library, in both languages", () => {
-  assert.match(source("admin.ts"), /siteStatsSection\(app\.language, failed\)/);
+  assert.match(source("admin.ts"), /siteStatsSection\(app\.language, failed, app\.go\)/);
   assert.match(source("api.ts"), /`\/api\/admin\/stats\?days=\$\{days\}`/);
   const chart = source("chart.ts");
   assert.match(chart, /createElementNS\(ns, "svg"\)/);
@@ -86,4 +86,26 @@ test("CLI-114 the overview shows the statistics, drawn with no library, in both 
   }
   // CLI-114 a phone: two cards in a row at 360px.
   assert.match(readFileSync(new URL("../public/app.css", import.meta.url), "utf8"), /\.site-stats \.stats \{ grid-template-columns: repeat\(auto-fill, minmax\(140px, 1fr\)\); \}/);
+});
+
+test("CLI-115 funnel rows: the share of the joined users and the drop from the step before", () => {
+  const rows = funnelRows([
+    { step: "joined", users: 10 }, { step: "phone", users: 5 },
+    { step: "made", users: 4 }, { step: "connected", users: 2 }, { step: "used", users: 1 },
+  ]);
+  assert.deepEqual(rows.map(row => row.share), [100, 50, 40, 20, 10]);
+  assert.deepEqual(rows.map(row => row.drop), [null, 50, 20, 50, 50]);
+  // No one joined: no division by zero.
+  assert.deepEqual(funnelRows([{ step: "joined", users: 0 }, { step: "phone", users: 0 }]).map(row => [row.share, row.drop]), [[0, null], [0, 0]]);
+});
+
+test("CLI-115 a step (but the last) lists the users stuck there, each a link to their page", () => {
+  const stats = source("siteStats.ts");
+  assert.match(source("api.ts"), /`\/api\/admin\/funnel\?days=\$\{days\}\$\{step \? `&step=\$\{step\}` : ""\}`/);
+  assert.match(stats, /index === rows\.length - 1 \? h\("div"/);
+  assert.match(stats, /onclick: \(\) => showStuck\(row\.step\)/);
+  assert.match(stats, /adminDetailPath\("users", user\.id\)/);
+  for (const key of ["funnelTitle", "funnelHelp", "funnelStuck", "stepJoined", "stepPhone", "stepMade", "stepConnected", "stepUsed"] as const) {
+    assert.ok(texts.fa[key] && texts.en[key], key);
+  }
 });

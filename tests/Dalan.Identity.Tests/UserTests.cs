@@ -70,8 +70,9 @@ public class UserTests(PostgresServer postgres)
     {
         // IUserAdmin and AdminUser carry the phone on purpose: only the Admin service uses them (ADM-11).
         // IUserPhones too: only Notification uses it, for the SMS of a notice (NTF-13).
+        // NewUser says only whether a phone is verified, never the number, and is part of IUserAdmin (ADM-26).
         var members = typeof(IUserDirectory).Assembly.GetTypes()
-            .Where(type => type != typeof(IUserAdmin) && type != typeof(AdminUser) && type != typeof(IUserPhones))
+            .Where(type => type != typeof(IUserAdmin) && type != typeof(AdminUser) && type != typeof(IUserPhones) && type != typeof(NewUser))
             .SelectMany(type => type.GetMembers());
 
         Assert.DoesNotContain(members, member => member.Name.Contains("phone", StringComparison.OrdinalIgnoreCase));
