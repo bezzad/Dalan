@@ -15,7 +15,7 @@ import { isTotpStep, totpTicketIn } from "./totp.ts";
 import { readSmsCode } from "./webOtp.ts";
 
 type Channel = "sms" | "email";
-type Way = Channel | "github";
+type Way = Channel | "github" | "google";
 type Mode = Channel | "dev";
 
 /** CLI-36: set after any login on this browser; it stays after logout. */
@@ -40,13 +40,14 @@ export function markReturning(storage?: LangStorage): void {
 
 /** CLI-36: a new person comes for SMS; a returning one is fastest with GitHub or email. Ways that are off are left out. */
 export function loginOrder(settings: AuthSettings, returning: boolean): Way[] {
-  const order: Way[] = returning ? ["github", "email", "sms"] : ["sms", "github", "email"];
-  return order.filter(way => way === "sms" || (way === "github" ? settings.github_login : settings.email_login));
+  const order: Way[] = returning ? ["google", "github", "email", "sms"] : ["sms", "google", "github", "email"];
+  const on = { sms: true, email: settings.email_login, github: settings.github_login, google: settings.google_login === true };
+  return order.filter(way => on[way]);
 }
 
 /** CLI-62: the card opens with the password form; the other ways (CLI-36) come under it, each with a logo of its own. */
-export function loginLayout(settings: AuthSettings, returning: boolean): { first: "password"; others: { way: Way; logo: "phone" | "envelope" | "github" }[] } {
-  const logos = { sms: "phone", email: "envelope", github: "github" } as const;
+export function loginLayout(settings: AuthSettings, returning: boolean): { first: "password"; others: { way: Way; logo: "phone" | "envelope" | "github" | "google" }[] } {
+  const logos = { sms: "phone", email: "envelope", github: "github", google: "google" } as const;
   return { first: "password", others: loginOrder(settings, returning).map(way => ({ way, logo: logos[way] })) };
 }
 
@@ -80,6 +81,8 @@ function mark(d: string, filled = false): SVGSVGElement {
 }
 
 const githubMark = () => mark("M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z", true);
+// CLI-123: a plain "G" drawn inline, in the text colour; nothing is loaded from Google.
+const googleMark = () => mark("M14.5 8.2c0-.5 0-.9-.1-1.3H8v2.6h3.7a3.6 3.6 0 0 1-1.5 2.2v1.8h2.4c1.3-1.3 1.9-3.1 1.9-5.3ZM8 15c2 0 3.6-.7 4.8-1.8l-2.4-1.8c-.6.4-1.4.7-2.4.7-1.9 0-3.4-1.3-4-3H1.6v1.9A7 7 0 0 0 8 15ZM4 9.1a4.2 4.2 0 0 1 0-2.7V4.5H1.6a7 7 0 0 0 0 6.4L4 9.1ZM8 3.8c1 0 2 .4 2.8 1.1l2-2A7 7 0 0 0 1.6 4.5L4 6.4c.6-1.7 2.1-2.6 4-2.6Z", true);
 const smsMark = () => mark("M2.5 2.5h11v8h-7l-3 3v-3h-1z");
 const emailMark = () => mark("M1.5 3.5h13v9h-13zM1.5 3.5 8 9l6.5-5.5");
 
@@ -185,6 +188,12 @@ export function loginScreen(
         class: "button way github", href: "/api/auth/github",
         onclick: () => rememberNext(location.pathname + location.search),
       }, githubMark(), t("byGitHub"))
+      : way === "google"
+      // CLI-123: Google sends the person back to "/" too.
+      ? h("a", {
+        class: "button way google", href: "/api/auth/google",
+        onclick: () => rememberNext(location.pathname + location.search),
+      }, googleMark(), t("byGoogle"))
       : h("button", { type: "button", class: `button way ${way}`, onclick: () => open(way) },
         way === "sms" ? smsMark() : emailMark(), t(way === "sms" ? "bySms" : "byEmail")));
     const view = h("div", { class: "ways" },

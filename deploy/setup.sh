@@ -5,7 +5,7 @@
 #
 # Usage: setup.sh <site domain> <api domain> <deploy public key file>
 # Optional settings.env next to this script (install.sh writes it): ADMIN_PHONES, SMS (log or smsir), SMSIR_KEY,
-#   ROTATE_SECRETS=1, GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET. They are written into dalan.env, each run. SMS=log sends login codes only to ADMIN_PHONES, into the log.
+#   ROTATE_SECRETS=1, GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. They are written into dalan.env, each run. SMS=log sends login codes only to ADMIN_PHONES, into the log.
 #   SITES_DOMAIN (the users' sites, for example dalancloud.ir, and the demo links on the domain itself; empty: both are off)
 #   and TUNNEL_DOMAIN (default tunnel.<site domain>)
 #   go into domains.env, each run (OPS-15).
@@ -158,6 +158,12 @@ if [ -n "${GITHUB_CLIENT_ID:-}" ] && [ -n "${GITHUB_CLIENT_SECRET:-}" ]; then
   set_env Identity__GitHub__ClientId "$GITHUB_CLIENT_ID"
   set_env Identity__GitHub__ClientSecret "$GITHUB_CLIENT_SECRET"
   set_env Identity__GitHub__CallbackUrl "https://$site/api/auth/github/callback"
+fi
+# AUTH-54: "Log in with Google". The callback address must be an authorized redirect URI of the Google OAuth client.
+if [ -n "${GOOGLE_CLIENT_ID:-}" ] && [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
+  set_env Identity__Google__ClientId "$GOOGLE_CLIENT_ID"
+  set_env Identity__Google__ClientSecret "$GOOGLE_CLIENT_SECRET"
+  set_env Identity__Google__CallbackUrl "https://$site/api/auth/google/callback"
 fi
 
 echo "Database"

@@ -42,6 +42,8 @@ internal static class SessionEndpoints
             DevLogin = options.CurrentValue.DevLogin && environment.IsDevelopment(),
             EmailLogin = email.IsOn,
             GithubLogin = options.CurrentValue.GitHub.IsOn,
+            // AUTH-54.
+            GoogleLogin = options.CurrentValue.Google.IsOn,
             options.CurrentValue.PasswordMinLength,
             NameMaxLength = options.CurrentValue.MaxNameLength,
             // AUTH-36: the client shows a word of the user's language in the delete card.

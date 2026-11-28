@@ -280,6 +280,10 @@ namespace Dalan.Identity.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("github_id");
 
+                    b.Property<string>("GoogleSub")
+                        .HasColumnType("text")
+                        .HasColumnName("google_sub");
+
                     b.Property<string>("LastName")
                         .HasColumnType("text")
                         .HasColumnName("last_name");
@@ -334,6 +338,10 @@ namespace Dalan.Identity.Data.Migrations
                     b.HasIndex("GithubId")
                         .IsUnique()
                         .HasDatabaseName("ix_users_github_id");
+
+                    b.HasIndex("GoogleSub")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_google_sub");
 
                     b.HasIndex("Phone")
                         .IsUnique()

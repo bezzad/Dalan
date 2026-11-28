@@ -158,9 +158,41 @@ public sealed class IdentityOptions
     public int OAuthTokenMinutes { get; set; }
 
     public GitHubOptions GitHub { get; set; } = new();
+
+    /// <summary>AUTH-54.</summary>
+    public GoogleOptions Google { get; set; } = new();
 }
 
 /// <summary>Section "Identity:GitHub": the GitHub OAuth app. Login with GitHub is on when the id and the secret are set.</summary>
+/// <summary>AUTH-54: the Google OAuth client. Off while ClientId or ClientSecret is empty.</summary>
+public sealed class GoogleOptions
+{
+    public string? ClientId { get; set; }
+
+    /// <summary>A secret: it lives only in the server's environment.</summary>
+    public string? ClientSecret { get; set; }
+
+    /// <summary>Must be one of the "Authorized redirect URIs" of the Google OAuth client.</summary>
+    public string? CallbackUrl { get; set; }
+
+    public string? AuthUrl { get; set; }
+
+    public string? TokenUrl { get; set; }
+
+    public string? UserInfoUrl { get; set; }
+
+    /// <summary>Time the person has at Google before the state cookie ends.</summary>
+    public int StateSeconds { get; set; }
+
+    /// <summary>Wait for each call to Google. Short: Google may be cut off from Iran.</summary>
+    public int TimeoutSeconds { get; set; }
+
+    /// <summary>Tries of each call when Google does not answer.</summary>
+    public int Tries { get; set; }
+
+    public bool IsOn => !string.IsNullOrEmpty(ClientId) && !string.IsNullOrEmpty(ClientSecret);
+}
+
 public sealed class GitHubOptions
 {
     public string? ClientId { get; set; }

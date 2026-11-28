@@ -403,14 +403,18 @@ echo "PASS OPS-18 install.sh downloads lego with its checksum and sends it only 
 
 # Rule: OPS-14 GitHub settings set the GitHub lines and keep the rest
 cp "$env_file" "$tmp/env-before"
-printf 'GITHUB_CLIENT_ID=abc\nGITHUB_CLIENT_SECRET=s3\n' > "$src/settings.env"
+printf 'GITHUB_CLIENT_ID=abc\nGITHUB_CLIENT_SECRET=s3\nGOOGLE_CLIENT_ID=g1\nGOOGLE_CLIENT_SECRET=g2\n' > "$src/settings.env"
 : > "$state/commands.log"
 bash "$src/setup.sh" dalanet.ir api.dalanet.ir "$src/deploy.pub" > "$tmp/out3" || { cat "$tmp/out3"; fail "run with GitHub failed"; }
 bash "$src/setup.sh" dalanet.ir api.dalanet.ir "$src/deploy.pub" > "$tmp/out3" || { cat "$tmp/out3"; fail "second run with GitHub failed"; }
 [ "$(grep -c '^Identity__GitHub__ClientId=abc$' "$env_file")" = 1 ] || fail "client id: $(grep GitHub "$env_file")"
 [ "$(grep -c '^Identity__GitHub__ClientSecret=s3$' "$env_file")" = 1 ] || fail "client secret"
 [ "$(grep -c '^Identity__GitHub__CallbackUrl=https://dalanet.ir/api/auth/github/callback$' "$env_file")" = 1 ] || fail "callback url"
-diff <(grep -v '^Identity__GitHub__' "$env_file") <(grep -v '^Identity__GitHub__' "$tmp/env-before") > /dev/null || fail "other lines changed"
+# AUTH-54: the Google client the same way.
+[ "$(grep -c '^Identity__Google__ClientId=g1$' "$env_file")" = 1 ] || fail "google client id"
+[ "$(grep -c '^Identity__Google__ClientSecret=g2$' "$env_file")" = 1 ] || fail "google client secret"
+[ "$(grep -c '^Identity__Google__CallbackUrl=https://dalanet.ir/api/auth/google/callback$' "$env_file")" = 1 ] || fail "google callback url"
+diff <(grep -vE '^Identity__(GitHub|Google)__' "$env_file") <(grep -vE '^Identity__(GitHub|Google)__' "$tmp/env-before") > /dev/null || fail "other lines changed"
 [ "$(stat -c %a "$env_file")" = 640 ] || fail "dalan.env mode is $(stat -c %a "$env_file")"
 grep -qF 'systemctl try-restart dalan.service' "$state/commands.log" || fail "dalan not restarted"
 echo "PASS OPS-14 GitHub settings set the GitHub lines"
@@ -472,9 +476,9 @@ echo "PASS OPS-16 install.sh sends a tool only when the server has another versi
 
 # Rule: OPS-14 install.sh sends the secret in a file, never on a command line
 rm -rf "$inst/copied" "$inst/remote.log"
-GITHUB_CLIENT_ID=abc GITHUB_CLIENT_SECRET=very-secret PATH="$inst/bin:$PATH" \
+GITHUB_CLIENT_ID=abc GITHUB_CLIENT_SECRET=very-secret GOOGLE_CLIENT_SECRET=google-secret PATH="$inst/bin:$PATH" \
   bash "$deploy/install.sh" admin@server dalanet.ir api.dalanet.ir "$src/deploy.pub" >/dev/null || fail "install.sh with GitHub failed"
-grep -q 'very-secret' "$inst/remote.log" && fail "secret on a command line"
-( . "$inst/copied/settings.env" && [ "$GITHUB_CLIENT_ID" = abc ] && [ "$GITHUB_CLIENT_SECRET" = very-secret ] ) || fail "GitHub settings not sent"
+grep -qE 'very-secret|google-secret' "$inst/remote.log" && fail "secret on a command line"
+( . "$inst/copied/settings.env" && [ "$GITHUB_CLIENT_ID" = abc ] && [ "$GITHUB_CLIENT_SECRET" = very-secret ] && [ "$GOOGLE_CLIENT_SECRET" = google-secret ] ) || fail "GitHub settings not sent"
 [ "$(stat -c %a "$inst/copied/settings.env")" = 600 ] || fail "settings.env mode is $(stat -c %a "$inst/copied/settings.env")"
 echo "PASS OPS-14 install.sh sends the GitHub secret in a file"

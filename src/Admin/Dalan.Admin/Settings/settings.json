@@ -501,6 +501,54 @@
     "risky": false,
     "restart": false
   },
+  "Identity:Google:StateSeconds": {
+    "group": "Identity",
+    "name": {
+      "fa": "زمان ورود با گوگل",
+      "en": "Google login time"
+    },
+    "help": {
+      "fa": "زمانی که فرد در گوگل برای تمام کردن ورود دارد.",
+      "en": "Time a person has at Google to finish the login."
+    },
+    "unit": "seconds",
+    "min": 60,
+    "max": 3600,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:Google:TimeoutSeconds": {
+    "group": "Identity",
+    "name": {
+      "fa": "زمان انتظار گوگل",
+      "en": "Google call timeout"
+    },
+    "help": {
+      "fa": "زمان انتظار برای هر درخواست به گوگل.",
+      "en": "Wait for each call to Google."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 120,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:Google:Tries": {
+    "group": "Identity",
+    "name": {
+      "fa": "تلاش برای گوگل",
+      "en": "Google call tries"
+    },
+    "help": {
+      "fa": "تعداد تلاش وقتی گوگل پاسخ نمی‌دهد.",
+      "en": "Tries of a call when Google does not answer."
+    },
+    "unit": "tries",
+    "min": 1,
+    "max": 10,
+    "risky": false,
+    "restart": false
+  },
   "Identity:MaxAccessKeys": {
     "group": "Identity",
     "name": {

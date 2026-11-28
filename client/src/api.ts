@@ -232,6 +232,8 @@ export interface AuthSettings {
   email_login: boolean;
   /** CLI-36 */
   github_login: boolean;
+  /** CLI-123: on when the admin set a Google client (`Identity:Google`). */
+  google_login?: boolean;
   password_min_length: number;
   name_max_length: number;
   /** AUTH-36: the words that confirm "Delete my account" (`Identity:DeleteConfirmWords`). */

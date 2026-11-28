@@ -39,6 +39,7 @@ internal sealed class SessionTokens(
     public const string BySms = "sms";
     public const string ByEmail = "email";
     public const string ByGitHub = "github";
+    public const string ByGoogle = "google";
     public const string ByPassword = "pwd";
     public const string ByDevLogin = "dev";
 
