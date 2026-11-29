@@ -13,12 +13,22 @@ internal static class BotIconEndpoints
     {
         endpoints.MapGet("/api/bots/{botId:long}/icon", GetAsync);
         endpoints.MapGet("/api/bots/{botId:long}/icon.svg", JpegAsSvgAsync);
+        endpoints.MapGet("/api/bots/{botId:long}/icon-maskable.svg", MaskableAsync);
         endpoints.MapGet("/@{username}/manifest.webmanifest", ManifestAsync);
         endpoints.MapGet("/@{username}/icon", AppIconAsync);
     }
 
     /// <summary>REL-54: the least side of an icon fit for an app; the browsers' own least for an installed app.</summary>
     private const int LeastAppIconSide = 192;
+
+    /// <summary>REL-54: the ground of an app and of a maskable icon; also the manifest's background_color.</summary>
+    private const string AppGround = "#f4f6f5";
+
+    /// <summary>
+    /// REL-54: the share of a maskable icon's side the picture takes. The safe zone of a maskable icon is a circle of 80%,
+    /// and a bot's picture is shown round everywhere (CLI-50), so its round middle lands on that circle and a mask never cuts it.
+    /// </summary>
+    private const double MaskablePicture = 0.8;
 
     private sealed record AppBot(long Id, string Username, string Name, string? IconType, int IconVersion, int? IconWidth, int? IconHeight);
 
@@ -52,7 +62,7 @@ internal static class BotIconEndpoints
 
     /// <summary>
     /// REL-54: a web app manifest for one bot, so the browser installs that bot's chat as its own app.
-    /// With an icon fit for an app the list holds only that icon: a browser picks one icon by size, and a Dalan icon beside it could win.
+    /// With an icon fit for an app the list holds only that icon (as "any" and as "maskable"): a browser picks one icon by size, and a Dalan icon beside it could win.
     /// No session and no access log row, like the icon it points to.
     /// </summary>
     private static async Task<IResult> ManifestAsync(string username, HttpContext http, IDbContextFactory<RelayDb> dbFactory)
@@ -62,17 +72,20 @@ internal static class BotIconEndpoints
         if (bot is null) return ApiJson.Error(StatusCodes.Status404NotFound, "bot_not_found", "There is no bot with this username.");
 
         var home = $"/@{bot.Username}";
-        // No "maskable": a bot's picture may reach its edges, and a mask would cut it.
+        // "any" is the picture as it is, so its transparency stays (desktop shortcuts, Ubuntu, Windows, macOS).
         // Chrome takes only PNG, SVG or WebP: a JPEG goes in an SVG that holds it.
+        // "maskable" is a separate SVG with the picture inside the safe zone on the app's ground (Android cuts it to a shape);
+        // never both purposes on one icon, since a mask would cut a picture that reaches its edges.
         var jpeg = bot.IconType == "image/jpeg";
+        var (sizes, version) = ($"{bot.IconWidth}x{bot.IconHeight}", bot.IconVersion);
         List<ManifestIcon> icons = FitForApp(bot)
-            ? [new ManifestIcon($"/api/bots/{bot.Id}/icon{(jpeg ? ".svg" : "")}?v={bot.IconVersion}", $"{bot.IconWidth}x{bot.IconHeight}",
-                jpeg ? "image/svg+xml" : bot.IconType!, "any")]
+            ? [new ManifestIcon($"/api/bots/{bot.Id}/icon{(jpeg ? ".svg" : "")}?v={version}", sizes, jpeg ? "image/svg+xml" : bot.IconType!, "any"),
+                new ManifestIcon($"/api/bots/{bot.Id}/icon-maskable.svg?v={version}", sizes, "image/svg+xml", "maskable")]
             : [new ManifestIcon("/icons/icon-192.png", "192x192", "image/png", "any"), new ManifestIcon("/icons/icon-512.png", "512x512", "image/png", "any maskable")];
 
         http.Response.Headers.CacheControl = "public, max-age=300";
         return Results.Json(
-            new BotManifest(home, bot.Name, bot.Name, "fa", "auto", home, home, "standalone", "#f4f6f5", "#0f6e5c", icons),
+            new BotManifest(home, bot.Name, bot.Name, "fa", "auto", home, home, "standalone", AppGround, "#0f6e5c", icons),
             ApiJson.Options,
             "application/manifest+json");
     }
@@ -119,7 +132,7 @@ internal static class BotIconEndpoints
 
     /// <summary>
     /// REL-54: a JPEG icon as an SVG of the same size that holds it, for Chrome's install (it takes no JPEG). The bytes are not
-    /// decoded or changed. The policy lets the SVG load only its own data, so no script runs even when opened as a page.
+    /// decoded or changed.
     /// </summary>
     private static async Task<IResult> JpegAsSvgAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory)
     {
@@ -127,13 +140,41 @@ internal static class BotIconEndpoints
         var icon = await db.Bots.AsNoTracking()
             .Where(b => b.Id == botId && b.DeletedAt == null && b.SuspendedAt == null && b.Icon != null && b.IconType == "image/jpeg"
                 && b.IconWidth > 0 && b.IconHeight > 0)
-            .Select(b => new { b.Icon, b.IconWidth, b.IconHeight })
+            .Select(b => new { b.Icon, b.IconType, b.IconWidth, b.IconHeight })
             .FirstOrDefaultAsync(http.RequestAborted);
         if (icon is null) return NotFound();
 
-        var (w, h) = (icon.IconWidth, icon.IconHeight);
-        var svg = $"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">""" +
-            $"""<image width="{w}" height="{h}" href="data:image/jpeg;base64,{Convert.ToBase64String(icon.Icon!)}"/></svg>""";
+        return Svg(http, icon.Icon!, icon.IconType!, icon.IconWidth!.Value, icon.IconHeight!.Value, maskable: false);
+    }
+
+    /// <summary>
+    /// REL-54: the maskable icon of an app: an SVG of the icon's size, the app's ground, and the picture as it is (any type,
+    /// transparency kept) at <see cref="MaskablePicture"/> of the side in the middle. Only for an icon fit for an app.
+    /// </summary>
+    private static async Task<IResult> MaskableAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        var icon = await db.Bots.AsNoTracking()
+            .Where(b => b.Id == botId && b.DeletedAt == null && b.SuspendedAt == null && b.Icon != null
+                && b.IconWidth == b.IconHeight && b.IconWidth >= LeastAppIconSide)
+            .Select(b => new { b.Icon, b.IconType, b.IconWidth, b.IconHeight })
+            .FirstOrDefaultAsync(http.RequestAborted);
+        if (icon is null) return NotFound();
+
+        return Svg(http, icon.Icon!, icon.IconType!, icon.IconWidth!.Value, icon.IconHeight!.Value, maskable: true);
+    }
+
+    /// <summary>
+    /// An SVG of w by h that holds the picture's bytes as they are. The policy lets the SVG load only its own data, so no
+    /// script runs even when opened as a page.
+    /// </summary>
+    private static IResult Svg(HttpContext http, byte[] picture, string type, int w, int h, bool maskable)
+    {
+        var data = $"data:{type};base64,{Convert.ToBase64String(picture)}";
+        var (pw, ph) = maskable ? ((int)Math.Round(w * MaskablePicture), (int)Math.Round(h * MaskablePicture)) : (w, h);
+        var ground = maskable ? $"""<rect width="{w}" height="{h}" fill="{AppGround}"/>""" : "";
+        var svg = $"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">""" + ground +
+            $"""<image x="{(w - pw) / 2}" y="{(h - ph) / 2}" width="{pw}" height="{ph}" href="{data}"/></svg>""";
         http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; img-src data:; frame-ancestors 'none'";
         return Image(http, System.Text.Encoding.UTF8.GetBytes(svg), "image/svg+xml");
     }

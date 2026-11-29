@@ -269,10 +269,48 @@ public class ReplyAndFormatTests(PostgresServer postgres)
         Assert.Equal("Test bot", manifest.GetProperty("name").GetString());
         Assert.Equal("standalone", manifest.GetProperty("display").GetString());
         var icons = manifest.GetProperty("icons");
-        Assert.Equal(1, icons.GetArrayLength());
+        Assert.Equal(2, icons.GetArrayLength());
         Assert.StartsWith($"/api/bots/{botId}/icon?v=", icons[0].GetProperty("src").GetString(), StringComparison.Ordinal);
+        Assert.Equal("image/png", icons[0].GetProperty("type").GetString());
         Assert.Equal("512x512", icons[0].GetProperty("sizes").GetString());
         Assert.Equal("any", icons[0].GetProperty("purpose").GetString());
+        Assert.StartsWith($"/api/bots/{botId}/icon-maskable.svg?v=", icons[1].GetProperty("src").GetString(), StringComparison.Ordinal);
+        Assert.Equal("512x512", icons[1].GetProperty("sizes").GetString());
+        Assert.Equal("maskable", icons[1].GetProperty("purpose").GetString());
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-54")]
+    public async Task REL54_the_maskable_icon_holds_the_picture_as_it_is_inside_the_safe_zone()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var png = PngOf(512, 512);
+        var icons = (await ManifestWithIconAsync(app, png)).GetProperty("icons");
+        var src = icons[1].GetProperty("src").GetString()!;
+        Assert.Equal("image/svg+xml", icons[1].GetProperty("type").GetString());
+
+        var response = await app.CreateClient().GetAsync(src, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/svg+xml", response.Content.Headers.ContentType?.MediaType);
+        Assert.StartsWith("default-src 'none'", response.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        var svg = await response.Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("""<rect width="512" height="512" fill="#f4f6f5"/>""", svg, StringComparison.Ordinal);
+        // The PNG's bytes as they are, so its transparency stays; 80% of the side, in the middle.
+        Assert.Contains("""<image x="51" y="51" width="410" height="410" href="data:image/png;base64,""" + Convert.ToBase64String(png) + "\"", svg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-54")]
+    public async Task REL54_no_maskable_icon_for_an_icon_not_fit_for_an_app()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var (botId, _) = await app.AddBotAsync("mofidbot");
+        Assert.Equal(BotError.None, await app.Services.GetRequiredService<IBotGateway>().SetIconAsync(botId, new MemoryStream(PngOf(100, 100)), Cancel));
+
+        var response = await app.CreateClient().GetAsync($"/api/bots/{botId}/icon-maskable.svg", Cancel);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
@@ -283,7 +321,8 @@ public class ReplyAndFormatTests(PostgresServer postgres)
         var jpeg = JpegOf(512, 512);
         var icon = (await ManifestWithIconAsync(app, jpeg)).GetProperty("icons");
 
-        Assert.Equal(1, icon.GetArrayLength());
+        Assert.Equal(2, icon.GetArrayLength());
+        Assert.Equal("maskable", icon[1].GetProperty("purpose").GetString());
         var src = icon[0].GetProperty("src").GetString()!;
         Assert.Matches(@"^/api/bots/\d+/icon\.svg\?v=\d+$", src);
         Assert.Equal("image/svg+xml", icon[0].GetProperty("type").GetString());
