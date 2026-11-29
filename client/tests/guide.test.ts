@@ -1,4 +1,4 @@
-// Rules: CLI-38, CLI-65, CLI-111
+// Rules: CLI-38, CLI-65, CLI-111, CLI-135
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pageFor } from "../src/pages.ts";
@@ -79,4 +79,11 @@ test("CLI-65 the key is made in the site flow's own step, not in a modal (CLI-11
   assert.match(flow, /api\.makeKey\(/);
   assert.match(flow, /command\(c\.login, t, key\)/);
   assert.doesNotMatch(flow, /showModal/);
+});
+
+test("CLI-135 the system of the visitor is chosen first", () => {
+  assert.equal(guessDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "windows");
+  assert.equal(guessDevice("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), "macos");
+  assert.equal(guessDevice("Mozilla/5.0 (X11; Linux x86_64)"), "linux");
+  assert.equal(guessDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), "linux");
 });

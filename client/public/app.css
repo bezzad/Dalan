@@ -864,18 +864,30 @@ ul.ticks li .soon { margin-inline-start: auto; flex: none; }
 :lang(fa) .try-now h2 em { font-style: normal; color: var(--tone); }
 .try-now > p { margin: 0; max-width: 560px; }
 .install { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); width: 100%; }
-.install .systems { display: flex; gap: 6px; }
-.install .systems button { min-height: 36px; padding: 0 14px; border-radius: 999px; border-color: transparent; background: transparent; color: var(--muted); font: var(--text-small)/1 var(--mono); }
-.install .systems button[aria-selected="true"] { background: var(--surface); border-color: var(--line); color: var(--text); }
-.install .line { display: flex; align-items: center; gap: var(--space-s); max-width: 100%; padding: 6px 6px 6px 18px; border: 1px solid var(--control-line); border-radius: 999px; background: var(--code-bg); }
-.install code { min-width: 0; overflow-x: auto; white-space: nowrap; font: 15px/1.6 var(--code); color: var(--code-text); scrollbar-width: none; }
-.install .prompt { color: var(--term-muted); }
-.install .cmd { color: var(--term-yellow); }
-.install .flag { color: var(--term-green); }
-.install .url { color: var(--term-blue); }
-.install .word { color: var(--term-violet); }
-.install button.copy-line { flex: none; width: 36px; height: 36px; min-height: 36px; border-color: transparent; background: transparent; color: var(--code-text); }
-.install button.copy-line:hover { background: rgb(255 255 255 / .1); }
+/* CLI-135: the system picker and the command pill, shared by the landing page and the guides. */
+.os-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.install .os-row { justify-content: center; }
+.os-row button.os { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 999px; border-color: transparent; background: transparent; color: var(--muted); }
+.os-row button.os:hover { background: var(--line); color: var(--text); }
+.os-row button.os[aria-checked="true"] { background: var(--surface); border-color: var(--line); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+@media (max-width: 479px) { .os-row { gap: 2px; } .os-row button.os { width: 40px; height: 40px; min-height: 40px; } }
+.os-row .os-mark { width: 20px; height: 20px; fill: currentColor; }
+.os-row button.os.named { width: auto; padding: 0 16px; font-size: var(--text-small); font-weight: 600; }
+.os-more { position: relative; }
+.os-menu { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 5; display: flex; flex-direction: column; min-width: 140px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.os-menu button { justify-content: flex-start; min-height: 36px; padding: 0 10px; border: 0; background: none; color: var(--text); }
+.os-menu button:hover, .os-menu button[aria-checked="true"] { background: var(--brand-soft); }
+.pill-line { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 6px 6px 6px 18px; border: 1px solid var(--control-line); border-radius: 999px; background: var(--code-bg); }
+.flow-body .pill-line { align-self: flex-start; }
+.pill-line code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; font: 15px/1.6 var(--code); color: var(--code-text); scrollbar-width: none; }
+.pill-line .prompt { color: var(--term-muted); }
+.pill-line .cmd { color: var(--term-yellow); }
+.pill-line .flag { color: var(--term-green); }
+.pill-line .url { color: var(--term-blue); }
+.pill-line .word { color: var(--term-violet); }
+.pill-line button.round { flex: none; width: 36px; height: 36px; min-height: 36px; padding: 0; border-color: transparent; background: transparent; color: var(--code-text); }
+.pill-line button.round:hover { background: rgb(255 255 255 / .1); }
+.pill-line button.round svg { width: 18px; height: 18px; }
 /* CLI-106: the live demo: a light browser with the site, and the terminal over its end corner (like ngrok's). */
 .demo { position: relative; width: 100%; max-width: 880px; margin: var(--space-m) 0 0; padding-block-end: 120px; text-align: start; }
 .demo .bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; }

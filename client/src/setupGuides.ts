@@ -7,7 +7,7 @@ import { h } from "./dom.ts";
 import { codeBox, command, flow, picker, trafficTable, waiting, type FlowStep } from "./flow.ts";
 import { botServiceCode } from "./guide.ts";
 import type { Lang, TextKey } from "./i18n.ts";
-import type { GlyphName } from "./icon.ts";
+import { commandPill, osPicker } from "./osPicker.ts";
 import { builderView, type BuilderBot, type BuilderState } from "./panels.ts";
 import type { PublicNumbers } from "./pages.ts";
 import { devices, guessDevice, sdks, siteCommands, tokenCommands, type Device } from "./setupFlow.ts";
@@ -26,8 +26,6 @@ export interface FlowContext {
   enter: () => void;
 }
 
-const deviceGlyph: Record<Device, GlyphName> = { linux: "terminal", pi: "board", windows: "window", macos: "laptop", docker: "box", kiri: "box" };
-const deviceName: Record<Device, TextKey> = { linux: "deviceLinux", pi: "devicePi", windows: "deviceWindows", macos: "deviceMacos", docker: "deviceDocker", kiri: "deviceKiri" };
 const deviceNote: Partial<Record<Device, TextKey>> = { pi: "piNote", windows: "windowsNote", docker: "dockerNote", kiri: "kiriNote" };
 
 const note = (text: string) => h("p", { class: "note" }, text);
@@ -63,12 +61,10 @@ export function siteFlow(context: FlowContext): HTMLElement {
   function draw(): void {
     const c = commands();
     const steps: FlowStep[] = [
-      { title: t("flowInstall"), body: [h("div", { class: "flow-pick" },
-        picker(t("pickDevice"), [{ items: devices.map(id => ({ id, name: t(deviceName[id]), glyph: deviceGlyph[id] })) }], device, picked => {
-          device = picked;
-          draw();
-        }),
-        h("div", { class: "pick-pane" }, ...(deviceNote[device] ? [note(t(deviceNote[device]!))] : []), command(c.install, t)))] },
+      { title: t("flowInstall"), body: [osPicker(t, devices, device, picked => {
+        device = picked;
+        draw();
+      }), ...(deviceNote[device] ? [note(t(deviceNote[device]!))] : []), commandPill(c.install, t, { powershell: device === "windows" })] },
       { title: t("flowKey"), body: key
         ? [command(c.login, t, key), note(t("keyOnce"))]
         : [h("p", {}, t("flowKeyText")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: makeKey }, t("makeKey")))] },
@@ -110,6 +106,9 @@ export function botFlow(context: FlowContext): HTMLElement {
   let bots: BuilderBot[] = [];
   let bot: BuilderBot | null = null;
   let token: string | null = null;
+  const shells: readonly Device[] = ["linux", "windows", "macos"];
+  const guessed = guessDevice(typeof navigator === "object" ? navigator.userAgent : "");
+  let shell: Device = shells.includes(guessed) ? guessed : "linux";
   const builder = user !== null && builderView(user) === "bots";
 
   const live = waiting(t("waitingBot"), async () => {
@@ -144,8 +143,13 @@ export function botFlow(context: FlowContext): HTMLElement {
       : [];
     if (!token) return [...choose, h("p", {}, t("tokenText")), h("div", { class: "row" },
       h("button", { type: "button", class: "primary", onclick: rotate }, t("newToken")))];
+    // CLI-135: the line that sets the token for the chosen system; Windows sets it in PowerShell.
     const lines = tokenCommands(token);
-    return [...choose, command(lines.unix, t, token), note(t("windowsNote")), command(lines.windows, t, token), note(t("tokenOnce"))];
+    const windows = shell === "windows";
+    return [...choose, osPicker(t, shells, shell, picked => {
+      shell = picked;
+      draw();
+    }), commandPill(windows ? lines.windows : lines.unix, t, { powershell: windows, secret: token }), note(t("tokenOnce"))];
   }
 
   function draw(): void {
