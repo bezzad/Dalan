@@ -1,4 +1,5 @@
-// CLI-50: bot icons. The round face (the icon, or the first letter), and the square cut done on the device before upload.
+// CLI-50: bot icons. The round face (the icon, or the first letter), and the square drawn on the device before upload.
+import { drawRect, type Crop, type Size } from "./crop.ts";
 import { h } from "./dom.ts";
 import { initial } from "./pages.ts";
 
@@ -15,12 +16,6 @@ export function botFace(bot: { id: number; name: string; icon_version?: number }
   const image: HTMLImageElement = h("img", { class: "avatar", src: url, alt: "", loading: "lazy" });
   image.addEventListener("error", () => image.replaceWith(letter()));
   return image;
-}
-
-/** The middle square of a picture. */
-export function squareCut(width: number, height: number): { x: number; y: number; size: number } {
-  const size = Math.min(width, height);
-  return { x: Math.floor((width - size) / 2), y: Math.floor((height - size) / 2), size };
 }
 
 /** JPEG qualities tried from best to worst until the picture fits. */
@@ -63,19 +58,16 @@ export async function pickIconEncoding(transparent: boolean, encode: IconEncoder
   return firstThatFits(quality => encode("image/jpeg", quality), maxBytes);
 }
 
-/** CLI-50: the middle square of the picked file, 512 by 512, of at most `maxKb`; transparent stays transparent. Null when it cannot fit or be read. */
-export async function squareIcon(file: Blob, maxKb: number): Promise<Blob | null> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    return null;
-  }
-  const cut = squareCut(bitmap.width, bitmap.height);
+/**
+ * CLI-50: the icon as the editor shows it in its frame, 512 by 512, of at most `maxKb`. What the picture does not cover is
+ * transparent, so it stays transparent (PNG or WebP). Null when it cannot fit.
+ */
+export async function croppedIcon(picture: CanvasImageSource, size: Size, crop: Crop, maxKb: number): Promise<Blob | null> {
   const canvas = h("canvas", { width: String(iconSide), height: String(iconSide) });
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.drawImage(bitmap, cut.x, cut.y, cut.size, cut.size, 0, 0, iconSide, iconSide);
-  bitmap.close();
+  const rect = drawRect(crop, size, iconSide);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(picture, rect.x, rect.y, rect.width, rect.height);
   const transparent = hasTransparency(context.getImageData(0, 0, iconSide, iconSide).data);
   // JPEG has no transparency: a white ground behind the picture, like Telegram.
   const flatten = () => {
@@ -114,6 +106,8 @@ export const glyphs = {
   archive: ["M3 4h18v4H3z", "M5 8v12h14V8", "M10 12h4"],
   // CLI-110: the "New …" button, the Documentation menu and its open mark.
   plus: ["M12 5v14", "M5 12h14"],
+  // CLI-50: the icon editor's zoom out.
+  minus: ["M5 12h14"],
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
   down: ["M6 9l6 6l6-6"],
   // CLI-111: the setup flows: Copy, a tick, and one plain picture per device (never a brand's mark).
