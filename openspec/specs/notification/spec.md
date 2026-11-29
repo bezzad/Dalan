@@ -173,7 +173,7 @@ The `smtp` sender SHALL send a plain text email (Persian and English, code in su
 - **THEN** it does not start, and the error says why
 
 ### Requirement: NTF-12 Inbox
-Every user SHALL have an inbox of notices (title, short text, an optional link on this site, time, read). Other services SHALL add one through `IInbox` (Notification.Contracts). `GET /api/inbox?before=<id>` SHALL list the user's own, newest first, `Notification:InboxPageSize` (start 30) a page, with `unread`; `POST /api/inbox/read` `{"up_to"}` SHALL mark them read. Notices older than `Notification:InboxDays` (start 90) SHALL be removed. Each call writes the access log.
+Every user SHALL have an inbox of notices (title, short text, an optional link on this site, time, read). Other services SHALL add one through `IInbox` (Notification.Contracts). `GET /api/inbox?before=<id>` SHALL list the user's own, newest first, `Notification:InboxPageSize` (start 30) a page, with `unread`; with `unread=true` it SHALL list only the unread ones. `POST /api/inbox/read` `{"up_to"}` SHALL mark them read; `{"ids", "read"}` SHALL mark those own notices read (`read` true or left out) or unread (`read` false), at most `Notification:InboxPageSize` ids. `DELETE /api/inbox/{id}` SHALL delete one own notice (404 `not_found` for any other); `DELETE /api/inbox?up_to=<id>` SHALL delete every own notice up to that id. Notices older than `Notification:InboxDays` (start 90) SHALL be removed. Each call writes the access log.
 
 #### Scenario: A notice
 - **GIVEN** a notice for Sara
@@ -183,6 +183,20 @@ Every user SHALL have an inbox of notices (title, short text, an optional link o
 #### Scenario: Only one's own
 - **WHEN** Ali lists his inbox
 - **THEN** Sara's notices are not in it
+
+#### Scenario: Only unread
+- **GIVEN** Sara has a read notice and an unread one
+- **WHEN** she lists her inbox with `unread=true`
+- **THEN** only the unread one is listed
+
+#### Scenario: Mark unread
+- **WHEN** Sara marks a read notice with `{"ids": [id], "read": false}`
+- **THEN** it is unread again and `unread` is 1
+
+#### Scenario: Delete and clear
+- **GIVEN** Sara has three notices
+- **WHEN** she deletes one, then clears up to the newest
+- **THEN** two are left after the delete and none after the clear; Ali's notices stay
 
 ### Requirement: NTF-13 A notice reaches the phone
 Each new notice SHALL be pushed to the user's devices (NTF-06) with its title and link. When the user has no push subscription, or every push of it fails, the user's phone SHALL get an SMS: the title and the link, at most `Notification:InboxSmsLength` (start 120) characters, and at most `Notification:InboxSmsPerDay` (start 5) a day. A user with no phone gets no SMS. Each SMS is recorded (ADM-04), asked by 127.0.0.1.
