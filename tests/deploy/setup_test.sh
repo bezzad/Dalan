@@ -199,6 +199,18 @@ grep -qx 'DALAN_API_DOMAIN=api.example.ir' "$root/etc/dalan/domains.env" || fail
 [ "$(sha256sum < "$env_file")" = "$before" ] || fail "dalan.env changed by a new domain"
 echo "PASS OPS-09 a new domain needs only a new run"
 
+# Rule: OPS-20 a new dalan.service restarts the server
+# m69: the backup page failed because the running server still had the old unit (it could not write requests/).
+: > "$state/commands.log"
+bash "$src/setup.sh" example.ir api.example.ir "$src/deploy.pub" > /dev/null || fail "run with the same unit failed"
+grep -qF 'try-restart' "$state/commands.log" && fail "dalan restarted with the same unit"
+echo '# a new line' >> "$src/dalan.service"
+bash "$src/setup.sh" example.ir api.example.ir "$src/deploy.pub" > /dev/null || fail "run with a new unit failed"
+grep -qx 'systemctl try-restart dalan.service' "$state/commands.log" || fail "dalan not restarted for a new dalan.service"
+cp "$deploy/dalan.service" "$src/dalan.service"
+bash "$src/setup.sh" example.ir api.example.ir "$src/deploy.pub" > /dev/null || fail "run with the old unit again failed"
+echo "PASS OPS-20 a new dalan.service restarts the server"
+
 # Rule: OPS-10 settings from install.sh
 printf 'ADMIN_PHONES=09121234567\nSMS=log\n' > "$src/settings.env"
 bash "$src/setup.sh" dalanet.ir api.dalanet.ir "$src/deploy.pub" > /dev/null || fail "run with settings failed"

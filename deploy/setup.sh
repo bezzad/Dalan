@@ -75,7 +75,8 @@ sql() { sudo -u postgres psql -Atq -c "$1"; }
 
 env_file="$root/etc/dalan/dalan.env"
 domains_file="$root/etc/dalan/domains.env"
-settings_hash() { { cat "$env_file" "$domains_file" 2>/dev/null || true; } | sha256sum; }
+# OPS-20 (m69): dalan.service too, so a new unit (a new folder it may write, a new setting) takes effect in this run.
+settings_hash() { { cat "$env_file" "$domains_file" "$root/etc/systemd/system/dalan.service" 2>/dev/null || true; } | sha256sum; }
 settings_before=$(settings_hash)
 # Replace the line "$1=..." in dalan.env (or add it); with no $2, only remove it. Keeps the file's owner and mode.
 set_env() {
@@ -279,7 +280,7 @@ systemctl enable caddy.service
 systemctl restart caddy.service
 # The first certificate now, not at the next timer run (lego does nothing when none is due).
 [ -z "${cert_now:-}" ] || systemctl start --no-block dalan-cert.service
-# A running Dalan reads new settings, domains or email lines only after a restart.
+# A running Dalan reads new settings, domains, email lines or a new dalan.service only after a restart.
 [ "$(settings_hash)" = "$settings_before" ] || systemctl try-restart dalan.service
 
 # The key file has the record in quoted pieces; DNS panels want one line.

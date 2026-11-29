@@ -270,6 +270,8 @@ Check on the server: `sudo -iu deploy git ls-remote git@github.com:bezzad/Dalan.
 
 The admin does it in the dashboard, **Admin, Backup** (`/dashboard/admin/backup`): Back up now, Download, Upload a backup, Restore. The page only writes a request file; `dalan-backup.path` and `dalan-restore.path` run the scripts as root (OPS-20). The result of each run is in `backup-status` and `restore-status` (on the page) and in `journalctl -u dalan-backup -u dalan-restore`.
 
+If a button says the server cannot write to the backup folder (`backup_not_ready`), `install.sh` has not run since the backup page came (m41): run it once more with the same settings. It makes `/var/backups/dalan/uploads` and `requests`, installs the units and the new `dalan.service`, and restarts Dalan. Check on the server: `ls -ld /var/backups/dalan/requests` (owner `dalan`) and `systemctl cat dalan | grep ReadWritePaths`; `journalctl -u dalan | grep 'backup folder'` shows the real error.
+
 An archive has every secret of the server: keep downloaded ones in a safe place, never in the repository or a chat.
 
 **Move to a new server:**
