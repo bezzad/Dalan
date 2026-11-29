@@ -18,6 +18,7 @@ public sealed class BackupTests(PostgresServer postgres) : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+        File.Delete(_folder);
     }
 
     private Task<DalanApp> StartAsync(params (string, string)[] settings) =>
@@ -90,6 +91,26 @@ public sealed class BackupTests(PostgresServer postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsync("/api/admin/backups", null, Cancel)).StatusCode);
         Assert.False(Directory.Exists(Path.Combine(_folder, "requests")));
+    }
+
+    /// <summary>m69: on the server the folder was missing (install.sh not run again), and the page could only say "check your connection".</summary>
+    [Fact]
+    [Trait("Rule", "ADM-21")]
+    public async Task ADM21_a_folder_the_server_cannot_write_says_so()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_folder)!);
+        await File.WriteAllTextAsync(_folder, "a file where the folder should be", Cancel);
+        await using var app = await StartAsync();
+        var (admin, _) = await app.AdminAsync();
+
+        var start = await admin.PostAsync("/api/admin/backups", null, Cancel);
+        var upload = await admin.PostAsync("/api/admin/backups/upload", Body(Archive), Cancel);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, start.StatusCode);
+        Assert.Equal("backup_not_ready", await start.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, upload.StatusCode);
+        Assert.Equal("backup_not_ready", await upload.ErrorCodeAsync());
+        Assert.Empty(await AuditActionsAsync(admin));
     }
 
     [Fact]

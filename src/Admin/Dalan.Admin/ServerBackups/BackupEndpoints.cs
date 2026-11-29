@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Dalan.Admin.ServerBackups;
@@ -69,11 +70,36 @@ internal static partial class BackupEndpoints
             Status(Path.Combine(folder, "backup-status")), Status(Path.Combine(folder, "restore-status"))));
     }
 
-    private static async Task<IResult> StartAsync(
-        HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit)
+    /// <summary>
+    /// ADM-21: writes a request file for root's scripts. False when the server cannot write there: setup.sh did not make the
+    /// folder, or the running dalan.service is older than the one that may write it (ProtectSystem=strict).
+    /// </summary>
+    private static async Task<bool> WriteRequestAsync(string folder, string file, string text, ILoggerFactory loggers, CancellationToken cancel)
     {
-        var requests = Directory.CreateDirectory(Path.Combine(Folder(environment, options), "requests")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(requests, "backup"), "", http.RequestAborted);
+        try
+        {
+            var requests = Directory.CreateDirectory(Path.Combine(folder, "requests")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(requests, file), text, cancel);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            NotWritable(loggers, folder, e);
+            return false;
+        }
+    }
+
+    private static void NotWritable(ILoggerFactory loggers, string folder, Exception e) =>
+        LogNotWritable(loggers.CreateLogger("Dalan.Admin.Backups"), e, folder);
+
+    [LoggerMessage(LogLevel.Error, "The server cannot write to the backup folder {Folder}. Run deploy/install.sh once more (docs/SERVER.md section 4).")]
+    private static partial void LogNotWritable(ILogger logger, Exception exception, string folder);
+
+    private static async Task<IResult> StartAsync(
+        HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit, ILoggerFactory loggers)
+    {
+        var folder = Folder(environment, options);
+        if (!await WriteRequestAsync(folder, "backup", "", loggers, http.RequestAborted)) return NotReady(folder);
         await audit.RecordAsync(AdminFilter.UserId(http), "backup.start", "backup", null, http.RequestAborted);
         return Results.StatusCode(StatusCodes.Status202Accepted);
     }
@@ -88,19 +114,32 @@ internal static partial class BackupEndpoints
 
     /// <summary>ADM-22: the raw body is the archive; it is kept only when it is gzip and not bigger than the limit.</summary>
     private static async Task<IResult> UploadAsync(
-        HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit, TimeProvider time)
+        HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit, TimeProvider time,
+        ILoggerFactory loggers)
     {
         var max = options.CurrentValue.BackupMaxUploadMb * 1024L * 1024L;
         if (http.Request.ContentLength > max) return TooLarge(options);
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = max + 1;
 
-        var uploads = Directory.CreateDirectory(Path.Combine(Folder(environment, options), "uploads")).FullName;
-        var part = Path.Combine(uploads, $".upload-{Guid.NewGuid():N}.part");
+        var folder = Folder(environment, options);
+        string uploads, part;
+        FileStream file;
+        try
+        {
+            uploads = Directory.CreateDirectory(Path.Combine(folder, "uploads")).FullName;
+            part = Path.Combine(uploads, $".upload-{Guid.NewGuid():N}.part");
+            file = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            NotWritable(loggers, folder, e);
+            return NotReady(folder);
+        }
         long size = 0;
         var gzip = false;
         try
         {
-            await using (var file = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            await using (file)
             {
                 var buffer = new byte[81920];
                 int read;
@@ -131,7 +170,8 @@ internal static partial class BackupEndpoints
     }
 
     private static async Task<IResult> RestoreAsync(
-        string name, HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit)
+        string name, HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit,
+        ILoggerFactory loggers)
     {
         var folder = Folder(environment, options);
         if (Find(folder, name) is null) return NotFound();
@@ -139,11 +179,15 @@ internal static partial class BackupEndpoints
             return AdminJson.Error(StatusCodes.Status400BadRequest, "confirm_needed",
                 $$"""A restore replaces the whole server. Send JSON like {"confirm": "{{Confirm}}"}.""");
 
-        var requests = Directory.CreateDirectory(Path.Combine(folder, "requests")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(requests, "restore"), name + "\n", http.RequestAborted);
+        if (!await WriteRequestAsync(folder, "restore", name + "\n", loggers, http.RequestAborted)) return NotReady(folder);
         await audit.RecordAsync(AdminFilter.UserId(http), "backup.restore", name, null, http.RequestAborted);
         return Results.StatusCode(StatusCodes.Status202Accepted);
     }
+
+    /// <summary>ADM-21 (m69): a clear answer instead of a 500 the page could only call "check your connection".</summary>
+    private static IResult NotReady(string folder) => AdminJson.Error(StatusCodes.Status503ServiceUnavailable, "backup_not_ready",
+        $"The server cannot write to {folder}. Run deploy/install.sh once more: it makes the backup folders and installs " +
+        "the dalan.service that may write them, then restarts the server (docs/SERVER.md section 4).");
 
     private static IResult NotFound() => AdminJson.NotFound("backup_not_found", "There is no backup with this name.");
 

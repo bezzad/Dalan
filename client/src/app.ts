@@ -126,6 +126,9 @@ export function errorText(error: unknown): TextKey {
     case "totp_on": return "totpOn";
     case "totp_not_allowed": return "totpNotAllowed";
     case "out_of_range": return "outOfRange";
-    default: return "failed";
+    // ADM-21 (m69): the backup folder or the new dalan.service is missing on the server.
+    case "backup_not_ready": return "backupNotReady";
+    // CLI-130: the server answered, so it is not the connection.
+    default: return error.status === 0 ? "failed" : "serverFailed";
   }
 }
