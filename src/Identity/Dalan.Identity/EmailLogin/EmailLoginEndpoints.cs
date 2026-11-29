@@ -107,14 +107,15 @@ internal static class EmailLoginEndpoints
         // A known user keeps the name: the insert changes nothing when the address exists.
         var now = time.GetUtcNow();
         var ids = await db.Database.SqlQuery<long>($"""
-            INSERT INTO identity.users (email, display_name, created_at)
-            VALUES ({email}, {name}, {now})
+            INSERT INTO identity.users (email, email_verified_at, display_name, created_at)
+            VALUES ({email}, {now}, {name}, {now})
             ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
             RETURNING id AS "Value"
             """).ToListAsync(http.RequestAborted);
 
         if ((await users.GetAccessAsync(ids[0], http.RequestAborted)).IsSuspended) return AuthJson.Suspended();
 
+        await users.AutoApproveAsync(ids[0], http.RequestAborted);
         // SEC-15: an admin with the second factor on also gives its code.
         if (await factors.TicketIfNeededAsync(http, ids[0], SessionTokens.ByEmail) is { } ticket)
             return SecondFactorEndpoints.Ask(ticket);

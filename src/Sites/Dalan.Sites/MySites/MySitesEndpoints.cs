@@ -56,13 +56,15 @@ internal static class MySitesEndpoints
         });
 
         // SITE-24: a name is kept before any agent runs; 200 when it is already the caller's.
-        sites.MapPost("", async (HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IOptionsMonitor<SitesOptions> options) =>
+        sites.MapPost("", async (
+            HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IUserDirectory users, IOptionsMonitor<SitesOptions> options) =>
         {
             var settings = options.CurrentValue;
             if (settings.Domain.Length == 0)
                 return SitesJson.Error(StatusCodes.Status503ServiceUnavailable, "sites_off", "Sites are not turned on in this server yet.");
             var name = (await SitesJson.ReadAsync<ReserveRequest>(http))?.Name;
             var userId = TunnelEndpoints.UserId(http);
+            if (await TunnelEndpoints.SiteRefusedAsync(users, userId, http.RequestAborted) is { } refused) return refused;
             var before = await book.ListAsync(userId, http.RequestAborted);
             var (error, bad, claimed) = await book.ClaimAsync(userId, [name], http.RequestAborted);
             if (error != ClaimError.None) return TunnelEndpoints.ClaimFailed(error, bad, settings);

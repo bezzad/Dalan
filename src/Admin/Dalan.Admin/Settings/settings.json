@@ -304,8 +304,8 @@
       "en": "Builder without approval"
     },
     "help": {
-      "fa": "کاربری که شماره موبایلش تأیید شده، بدون انتظار برای مدیر سازنده می‌شود.",
-      "en": "A user with a verified phone becomes a builder without waiting for an admin."
+      "fa": "هر کاربر بدون انتظار برای مدیر سازنده می‌شود و می‌تواند بات بسازد. سایت همچنان شماره‌ی موبایل تأییدشده می‌خواهد.",
+      "en": "Every user becomes a builder without waiting for an admin and can make bots. A site still needs a verified mobile number."
     },
     "unit": "",
     "risky": false,
@@ -2430,5 +2430,51 @@
     "max": 300,
     "risky": false,
     "restart": true
+  },
+  "Identity:EmailLinkHours": {
+    "group": "Identity",
+    "name": {
+      "fa": "عمر لینک تأیید ایمیل",
+      "en": "Email link life"
+    },
+    "help": {
+      "fa": "مدتی که لینک تأیید ایمیل کار می‌کند. هر لینک فقط یک بار کار می‌کند.",
+      "en": "Time an email verification link works. Each link works only once."
+    },
+    "unit": "hours",
+    "min": 1,
+    "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:NationalIdCheck": {
+    "group": "Identity",
+    "name": {
+      "fa": "تطبیق کد ملی برای سایت",
+      "en": "National id check for sites"
+    },
+    "help": {
+      "fa": "روشن: ساختن سایت کد ملی‌ای می‌خواهد که مال صاحب شماره‌ی موبایل باشد. تا وقتی سرویس استعلام وصل نشده، همه قبول می‌شوند.",
+      "en": "On: a site needs a national id that belongs to the owner of the mobile number. Until a check service is set, every id passes."
+    },
+    "unit": "",
+    "risky": false,
+    "restart": false
+  },
+  "Identity:MaxPersonNameLength": {
+    "group": "Identity",
+    "name": {
+      "fa": "بیشترین طول نام و نام خانوادگی",
+      "en": "Longest first or last name"
+    },
+    "help": {
+      "fa": "بیشترین تعداد نویسه‌ی نام یا نام خانوادگی در حساب.",
+      "en": "Most characters of a first or last name on the account."
+    },
+    "unit": "characters",
+    "min": 10,
+    "max": 200,
+    "risky": false,
+    "restart": false
   }
 }

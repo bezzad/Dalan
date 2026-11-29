@@ -25,6 +25,7 @@ export interface PublicNumbers {
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
 export type Page = "landing" | "privacy" | "faq" | "showcase" | "guide" | "about" | "contact" | "guideBot" | "guideSite" | "guideLogin" | "login"
+  | "verifyEmail"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
 
@@ -44,6 +45,8 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   if (path === "/guide/site") return "guideSite";
   // CLI-97: the guide of Login with Dalan; AUTH-41: its consent screen, after Dalan's own login.
   if (path === "/guide/login") return "guideLogin";
+  // CLI-119: the email proof link (AUTH-49) works logged in or not.
+  if (path === "/verify-email") return "verifyEmail";
   if (path === "/oauth/authorize") return loggedIn ? "authorize" : "login";
   if (path.startsWith("/@")) return loggedIn ? "chat" : "login";
   // CLI-81: the dashboard; the old addresses move into it after login (dashboardAddress), so a visitor is asked to log in.

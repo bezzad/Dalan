@@ -37,11 +37,27 @@ internal static class TunnelEndpoints
     }
 
     /// <summary>The user of the session or key. "sub" is the standard JWT claim; Identity puts the user id there.</summary>
+    /// <summary>SITE-28: a site needs a proven phone, and with Identity:NationalIdCheck a matching national id. Null: allowed.</summary>
+    internal static async Task<IResult?> SiteRefusedAsync(IUserDirectory users, long userId, CancellationToken cancellationToken) =>
+        (await users.GetAccessAsync(userId, cancellationToken)).SiteRefusal switch
+        {
+            null => null,
+            "phone_required" => SitesJson.Error(StatusCodes.Status403Forbidden, "phone_required",
+                "A site needs a verified mobile number. Verify it in your account screen; bots do not need it."),
+            "national_id_required" => SitesJson.Error(StatusCodes.Status403Forbidden, "national_id_required",
+                "A site needs your national id. Write it in your account screen."),
+            "national_id_unknown" => SitesJson.Error(StatusCodes.Status503ServiceUnavailable, "national_id_unknown",
+                "Your national id could not be checked now. Try again later."),
+            _ => SitesJson.Error(StatusCodes.Status403Forbidden, "national_id_mismatch",
+                "Your national id does not belong to the owner of your mobile number."),
+        };
+
     internal static long UserId(HttpContext http) =>
         long.Parse(http.User.FindFirstValue("sub")!, CultureInfo.InvariantCulture);
 
     private static async Task<IResult> OpenAsync(
-        HttpContext http, SiteBook book, DemoBook demos, TunnelHub hub, SiteLogins logins, IAuditLog audit, IOptionsMonitor<SitesOptions> options)
+        HttpContext http, SiteBook book, DemoBook demos, TunnelHub hub, SiteLogins logins, IAuditLog audit, IUserDirectory users,
+        IOptionsMonitor<SitesOptions> options)
     {
         var settings = options.CurrentValue;
         if (settings.Domain.Length == 0)
@@ -58,6 +74,7 @@ internal static class TunnelEndpoints
         var clean = Array.Empty<string>();
         if (names.Length > 0)
         {
+            if (await SiteRefusedAsync(users, userId, http.RequestAborted) is { } refused) return refused;
             var (error, name, claimed) = await book.ClaimAsync(userId, names, http.RequestAborted);
             if (error != ClaimError.None) return ClaimFailed(error, name, settings);
             clean = claimed;

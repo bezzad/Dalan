@@ -53,15 +53,15 @@ internal static class DevLoginEndpoint
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var now = time.GetUtcNow();
         var ids = await db.Database.SqlQuery<long>($"""
-            INSERT INTO identity.users (phone, display_name, created_at)
-            VALUES ({phone}, {name}, {now})
+            INSERT INTO identity.users (phone, phone_verified_at, display_name, created_at)
+            VALUES ({phone}, {now}, {name}, {now})
             ON CONFLICT (phone) DO UPDATE SET display_name = EXCLUDED.display_name
             RETURNING id AS "Value"
             """).ToListAsync(http.RequestAborted);
 
         if ((await users.GetAccessAsync(ids[0], http.RequestAborted)).IsSuspended) return AuthJson.Suspended();
 
-        await users.ApproveByPhoneAsync(ids[0], http.RequestAborted);
+        await users.AutoApproveAsync(ids[0], http.RequestAborted);
         await sessions.SignInAsync(http, ids[0], SessionTokens.ByDevLogin);
         return AuthJson.Ok(await users.ProfileAsync(ids[0], http.RequestAborted));
     }

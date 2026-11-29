@@ -8,7 +8,24 @@ namespace Dalan.Identity;
 /// <summary>What a person may see of an account. Never the phone number or the password hash (AUTH-04).</summary>
 internal sealed record ProfileJson(
     long Id, string Name, string? Username, string? Email, bool HasPassword, bool HasPhone, bool Admin, string Builder, bool HasGithub,
-    bool Totp);
+    bool Totp)
+{
+    /// <summary>AUTH-48: <see cref="HasPhone"/> and <see cref="Email"/> are proven; these are written but not proven yet.</summary>
+    public bool PhoneVerified => HasPhone;
+
+    public bool EmailVerified => Email is not null;
+
+    public string? UnverifiedPhone { get; init; }
+
+    public string? UnverifiedEmail { get; init; }
+
+    /// <summary>AUTH-47.</summary>
+    public string? FirstName { get; init; }
+
+    public string? LastName { get; init; }
+
+    public string? NationalId { get; init; }
+}
 
 internal sealed record ErrorJson(string Error, string Message);
 

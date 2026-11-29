@@ -17,6 +17,12 @@ public sealed record UserAccess(bool IsAdmin, bool IsBuilder, bool IsSuspended)
     /// <summary>AUTH-37: the user has the second factor on. Read only for an admin (SEC-15); false for others.</summary>
     public bool HasSecondFactor { get; init; }
 
+    /// <summary>
+    /// SITE-28: why the user may not have a site now, or null: "phone_required", "national_id_required",
+    /// "national_id_mismatch" or "national_id_unknown" (the check could not answer).
+    /// </summary>
+    public string? SiteRefusal { get; init; }
+
     /// <summary>SEC-15: admin powers anywhere (not only /api/admin) need the second factor on, else the user acts as a common user.</summary>
     public bool ActsAsAdmin => IsAdmin && HasSecondFactor;
 }

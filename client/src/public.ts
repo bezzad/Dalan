@@ -1,5 +1,5 @@
 // The public pages (CLI-26 to CLI-28, CLI-38, CLI-56, CLI-57): landing, privacy, FAQ, showcase, the guides, about and contact. They open with or without login.
-import { api } from "./api.ts";
+import { api, ApiError } from "./api.ts";
 import { errorText } from "./app.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
@@ -14,10 +14,10 @@ import { about, categoryName, closing, faqItems, footerLine, hero, initial, labe
 import { installCommands } from "./appGuide.ts";
 import { toast } from "./toast.ts";
 
-export type PublicPage = "landing" | "privacy" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "notFound";
+export type PublicPage = "landing" | "privacy" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "verifyEmail" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "verifyEmail", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -216,6 +216,27 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "contact":
       body.append(h("h2", { class: "title" }, t("contact")), contactForm());
       break;
+    case "verifyEmail": {
+      // CLI-119, AUTH-49: the link of the email proves the address; it works on any device.
+      const result = h("p", { role: "status" }, t("verifyEmailWait"));
+      const card = h("section", { class: "card column" }, h("h2", {}, t("verifyEmailTitle")), result, error);
+      body.append(card);
+      const token = new URLSearchParams(location.search).get("token") ?? "";
+      api.proveEmailLink(token).then(
+        () => {
+          result.textContent = t("verifyEmailDone");
+          card.append(enterButton(t("login")));
+        },
+        failure => {
+          result.textContent = "";
+          if (failure instanceof ApiError && failure.code === "merge_needed") {
+            context.go("/dashboard/security?merge=1");
+            return;
+          }
+          failed(failure);
+        });
+      break;
+    }
     case "showcase":
       body.append(h("h2", { class: "title" }, t("showcase")));
       showcase(body);

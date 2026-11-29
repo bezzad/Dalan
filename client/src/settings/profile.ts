@@ -1,4 +1,5 @@
-// CLI-77: the Profile section: the username (AUTH-15), the mobile number of a level 1 user (CLI-34) an email (CLI-70) and Delete my account (AUTH-36).
+// CLI-77: the Profile section: the username (AUTH-15), name and national id (CLI-120), the mobile number of a level 1 user
+// (CLI-34, CLI-119: red while not verified), an email proven by a link (CLI-70, CLI-119) and Delete my account (AUTH-36).
 // A number or an email that clashes with another account goes to the merge question on Login and security.
 import { api } from "../api.ts";
 import type { App } from "../app.ts";
@@ -31,16 +32,41 @@ export function profileSection(app: App): HTMLElement {
     }).element;
   }
 
+  /** CLI-120, AUTH-47: first name, last name and national id. */
+  function person(): HTMLElement {
+    const field = (id: string, value: string | null | undefined, options: Record<string, string | boolean> = {}) =>
+      h("input", { id, type: "text", dir: "auto", value: value ?? "", ...options });
+    const first = field("first-name", app.user.first_name, { autocomplete: "given-name" });
+    const last = field("last-name", app.user.last_name, { autocomplete: "family-name" });
+    const nationalId = field("national-id", app.user.national_id, { inputmode: "numeric", dir: "ltr", autocomplete: "off", maxlength: "10" });
+    const label = (id: string, key: "firstName" | "lastName" | "nationalId") => h("label", { for: id }, t(key));
+    return rowForm(app, {
+      title: t("personTitle"), help: t("personNote"),
+      controls: [label("first-name", "firstName"), first, label("last-name", "lastName"), last, label("national-id", "nationalId"), nationalId],
+      inputs: [first, last, nationalId], label: t("save"),
+      action: async () => {
+        app.user = await api.saveProfile({
+          first_name: first.value.trim(), last_name: last.value.trim(), national_id: latinDigits(nationalId.value.trim()) });
+        nationalId.value = app.user.national_id ?? "";
+      },
+    }).element;
+  }
+
   // CLI-34: a level 1 user verifies a mobile number with an SMS code (AUTH-26). Step 1 sends the code, step 2 checks it.
+  // CLI-119: a number written but not verified (AUTH-48) is shown in red, ready to verify.
   function phone(): HTMLElement {
     if (app.user.has_phone) return settingRow(t("phone"), t("phoneSetNote"), badge(true, t));
+    const unverified = app.user.unverified_phone ?? null;
     const input = h("input", {
-      id: "phone", type: "tel", inputmode: "tel", dir: "ltr", autocomplete: "tel", placeholder: "09121234567", required: true });
+      id: "phone", type: "tel", inputmode: "tel", dir: "ltr", autocomplete: "tel", placeholder: "09121234567", required: true,
+      value: unverified ?? "", ...(unverified ? { class: "unverified", "aria-invalid": "true" } : {}) });
     const codeLabel = h("label", { for: "phone-code", hidden: true }, t("code"));
     const code = h("input", { id: "phone-code", type: "text", inputmode: "numeric", dir: "ltr", autocomplete: "one-time-code", hidden: true });
     let sentTo: string | null = null;
+    const warning = unverified ? [h("span", { class: "badge off unverified" }, t("phoneNotVerified"))] : [];
     const row = rowForm(app, {
-      title: t("phone"), help: t("verifyPhoneNote"), controls: [input, codeLabel, code], inputs: [input, code], label: t("sendCode"),
+      title: t("phone"), help: t(unverified ? "phoneNotVerifiedNote" : "verifyPhoneNote"),
+      controls: [...warning, input, codeLabel, code], inputs: [input, code], label: t(unverified ? "verify" : "sendCode"),
       action: async () => {
         if (sentTo === null) {
           const number = phoneNumber(input.value);
@@ -66,44 +92,26 @@ export function profileSection(app: App): HTMLElement {
     return row.element;
   }
 
-  // CLI-70: add an email address (AUTH-30). Step 1 sends the code, step 2 checks it.
+  // CLI-70, CLI-119: an email is proven only by the link Dalan sends to it (AUTH-49). Until then it is "not verified".
   function email(): HTMLElement {
     if (app.user.email !== null) return settingRow(t("email"), t("emailSetNote"), h("p", { dir: "ltr" }, app.user.email));
+    const unverified = app.user.unverified_email ?? null;
     const input = h("input", {
-      id: "email", type: "email", dir: "ltr", autocomplete: "email", placeholder: "sara@example.com", required: true });
-    const codeLabel = h("label", { for: "email-code", hidden: true }, t("code"));
-    const code = h("input", { id: "email-code", type: "text", inputmode: "numeric", dir: "ltr", autocomplete: "one-time-code", hidden: true });
-    let sentTo: string | null = null;
-    const row = rowForm(app, {
-      title: t("email"), help: t("addEmailNote"), controls: [input, codeLabel, code], inputs: [input, code], label: t("sendCode"),
+      id: "email", type: "email", dir: "ltr", autocomplete: "email", placeholder: "sara@example.com", required: true, value: unverified ?? "" });
+    const help = unverified ? t("emailNotVerifiedNote").replace("{email}", unverified) : t("addEmailNote");
+    return rowForm(app, {
+      title: t("email"), help, controls: [input], inputs: [input], label: t(unverified ? "sendLinkAgain" : "sendLink"),
       action: async () => {
-        if (sentTo === null) {
-          const address = input.value.trim();
-          const { challenge, difficulty } = await api.challenge({ email: address });
-          await api.sendEmailCode(address, challenge, await solve(challenge, difficulty));
-          sentTo = address;
-          input.disabled = true;
-          codeLabel.hidden = code.hidden = false;
-          code.required = true;
-          row.button.textContent = t("save");
-          code.focus();
-          return "emailCodeSent";
-        }
-        try {
-          app.user = await api.addEmail(sentTo, latinDigits(code.value));
-        } catch (failure) {
-          if (!isMergeNeeded(failure)) throw failure;
-          return toMerge();
-        }
+        app.user = await api.sendEmailLink(input.value.trim());
         draw();
+        return "linkSent";
       },
-    });
-    return row.element;
+    }).element;
   }
 
   function draw(): void {
     // AUTH-36: an admin comes from the server's environment and cannot delete the account here.
-    element.replaceChildren(username(), phone(), email(), ...(app.user.admin ? [] : [deleteCard(app)]));
+    element.replaceChildren(username(), person(), phone(), email(), ...(app.user.admin ? [] : [deleteCard(app)]));
   }
   draw();
   return element;

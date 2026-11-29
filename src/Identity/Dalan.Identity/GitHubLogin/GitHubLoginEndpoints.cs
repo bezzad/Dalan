@@ -103,8 +103,8 @@ internal static class GitHubLoginEndpoints
             var name = account.Name.Length == 0 ? "GitHub" : account.Name[..Math.Min(account.Name.Length, max)];
             var now = time.GetUtcNow();
             var ids = await db.Database.SqlQuery<long>($"""
-                INSERT INTO identity.users (email, github_id, display_name, created_at)
-                VALUES ({email}, {account.Id}, {name}, {now})
+                INSERT INTO identity.users (email, email_verified_at, github_id, display_name, created_at)
+                VALUES ({email}, {now}, {account.Id}, {name}, {now})
                 ON CONFLICT (email) DO UPDATE SET github_id = EXCLUDED.github_id
                 RETURNING id AS "Value"
                 """).ToListAsync(http.RequestAborted);
@@ -112,6 +112,7 @@ internal static class GitHubLoginEndpoints
         }
 
         if ((await users.GetAccessAsync(userId.Value, http.RequestAborted)).IsSuspended) return Fail(log, "suspended");
+        await users.AutoApproveAsync(userId.Value, http.RequestAborted);
 
         // ADM-01: this door knows its caller, so it records the real address before the login.
         await accessLog.RecordAsync(

@@ -24,12 +24,15 @@ internal static class MergeEndpoints
 
     private sealed record MergeRequest(string? Code);
 
+    private sealed record LinkRequest(string? Token);
+
     public static void MapMerge(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/account/merge", GetAsync).RequireAuthorization();
         endpoints.MapPost("/api/account/merge", MergeAsync).RequireAuthorization();
         endpoints.MapDelete("/api/account/merge", DropAsync).RequireAuthorization();
         endpoints.MapPost("/api/account/email", LinkEmailAsync).RequireAuthorization();
+        endpoints.MapPost("/api/auth/email/link", ProveByLinkAsync);
         endpoints.MapGet("/api/account/github", LinkGitHubAsync).RequireAuthorization();
     }
 
@@ -78,7 +81,7 @@ internal static class MergeEndpoints
             return Refused(refusal, plan.Field);
         }
 
-        await users.ApproveByPhoneAsync(plan.KeptId, http.RequestAborted);
+        await users.AutoApproveAsync(plan.KeptId, http.RequestAborted);
         if (plan.KeptId != userId)
             await sessions.SignInAsync(http, plan.KeptId, http.User.FindFirstValue(SessionTokens.MethodClaim) ?? SessionTokens.ByDevLogin);
         return AuthJson.Ok(await users.ProfileAsync(plan.KeptId, http.RequestAborted));
@@ -95,7 +98,8 @@ internal static class MergeEndpoints
     /// <summary>AUTH-30: an email code proves the address; a free address is added, one of another account makes a pending merge.</summary>
     private static async Task<IResult> LinkEmailAsync(
         HttpContext http, IDbContextFactory<IdentityDb> dbFactory, EmailCodes codes, SessionTokens sessions,
-        AccountMerger merger, UserAdmin users, SecurityLog log, IAccessLog accessLog)
+        AccountMerger merger, UserAdmin users, SecurityLog log, IAccessLog accessLog, TimeProvider time, EmailLinks links,
+        IOptionsMonitor<IdentityOptions> options)
     {
         var request = await AuthJson.ReadAsync<EmailRequest>(http);
         if (EmailAddress.Normalize(request?.Email) is not { } email) return EmailLoginEndpoints.BadEmail();
@@ -107,27 +111,83 @@ internal static class MergeEndpoints
         if (await db.Users.AnyAsync(u => u.Id == userId && u.Email != null, http.RequestAborted))
             return AuthJson.Error(StatusCodes.Status409Conflict, "has_email", "This account has an email address already.");
 
-        var (check, codeId) = await codes.CheckAsync(email, request!.Code?.Trim() ?? "", http.RequestAborted);
+        // AUTH-49: no code: the address is kept unproven and gets one link.
+        if (string.IsNullOrWhiteSpace(request!.Code))
+        {
+            var wait = options.CurrentValue.EmailWaitSeconds;
+            return await links.SendAsync(userId, email, http.Connection, http.RequestAborted) switch
+            {
+                EmailLinks.Sent.Ok => AuthJson.Ok(await users.ProfileAsync(userId, http.RequestAborted)),
+                EmailLinks.Sent.TooSoon => AuthJson.TooManyRequests(http, "rate_limited", TimeSpan.FromSeconds(wait),
+                    $"A link was sent a moment ago. Wait {wait} second(s)."),
+                EmailLinks.Sent.TooMany => AuthJson.Error(StatusCodes.Status429TooManyRequests, "rate_limited",
+                    "Too many links to this address today. Try again tomorrow."),
+                _ => AuthJson.Error(StatusCodes.Status503ServiceUnavailable, "email_failed", "The email could not be sent. Try again later."),
+            };
+        }
+
+        var (check, codeId) = await codes.CheckAsync(email, request.Code.Trim(), http.RequestAborted);
         if (check == CodeCheck.Wrong || !await codes.UseAsync(codeId, http.RequestAborted)) return SmsLoginEndpoints.WrongCode();
 
+        return await ProvenAsync(http, db, sessions, merger, users, log, time, userId, email);
+    }
+
+    /// <summary>
+    /// AUTH-30, AUTH-48: the user proved the address. A free one becomes the email; one of another account makes a
+    /// pending merge, which needs a session of this user.
+    /// </summary>
+    private static async Task<IResult> ProvenAsync(
+        HttpContext http, IdentityDb db, SessionTokens sessions, AccountMerger merger, UserAdmin users, SecurityLog log,
+        TimeProvider time, long userId, string email)
+    {
+        var signedIn = http.User.Identity?.IsAuthenticated == true && SessionTokens.UserId(http.User) == userId;
         if (await OwnerAsync(db, u => u.Email == email, http.RequestAborted) is { } other && other != userId)
-            return await OfferAsync(http, sessions, merger, userId, other, AccountMerger.ByEmail);
+            return signedIn ? await OfferAsync(http, sessions, merger, userId, other, AccountMerger.ByEmail) : LogInToMerge();
         try
         {
             await db.Users.Where(u => u.Id == userId && u.Email == null)
-                .ExecuteUpdateAsync(set => set.SetProperty(u => u.Email, email), http.RequestAborted);
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.Email, email).SetProperty(u => u.EmailVerifiedAt, time.GetUtcNow())
+                    .SetProperty(u => u.UnverifiedEmail, (string?)null), http.RequestAborted);
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             // Another account took the address in the same moment.
             if (await OwnerAsync(db, u => u.Email == email, http.RequestAborted) is { } owner)
-                return await OfferAsync(http, sessions, merger, userId, owner, AccountMerger.ByEmail);
+                return signedIn ? await OfferAsync(http, sessions, merger, userId, owner, AccountMerger.ByEmail) : LogInToMerge();
             throw;
         }
 
         log.WayLinked(userId, AccountMerger.ByEmail);
         return AuthJson.Ok(await users.ProfileAsync(userId, http.RequestAborted));
     }
+
+    private static IResult LogInToMerge() => AuthJson.Error(StatusCodes.Status409Conflict, "log_in_to_merge",
+        "This email belongs to another Dalan account. Log in to the account that asked for the link, then open the link again to merge.");
+
+    /// <summary>
+    /// AUTH-49: the link of the email proves it. No session is needed for a free address. A link opened without the
+    /// session of its user, for an address of another account, is not spent, so it works again after a login.
+    /// </summary>
+    private static async Task<IResult> ProveByLinkAsync(
+        HttpContext http, IDbContextFactory<IdentityDb> dbFactory, EmailLinks links, SessionTokens sessions,
+        AccountMerger merger, UserAdmin users, SecurityLog log, IAccessLog accessLog, TimeProvider time)
+    {
+        var token = (await AuthJson.ReadAsync<LinkRequest>(http))?.Token;
+        if (await links.FindAsync(token, http.RequestAborted) is not { } proven) return BadLink();
+
+        // ADM-01: the link names its user, so this door knows its caller.
+        await accessLog.RecordAsync(AccessActor.User, proven.UserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        var signedIn = http.User.Identity?.IsAuthenticated == true && SessionTokens.UserId(http.User) == proven.UserId;
+        if (!signedIn && await OwnerAsync(db, u => u.Email == proven.Email, http.RequestAborted) is { } other && other != proven.UserId)
+            return LogInToMerge();
+        if (!await links.UseAsync(token!, http.RequestAborted)) return BadLink();
+        return await ProvenAsync(http, db, sessions, merger, users, log, time, proven.UserId, proven.Email);
+    }
+
+    private static IResult BadLink() =>
+        AuthJson.BadRequest("bad_link", "This link is used, too old or not right. Ask for a new one in the account screen.");
+
 
     /// <summary>AUTH-30: starts the GitHub login; its way back links instead of logging in (see the GitHub callback).</summary>
     private static async Task<IResult> LinkGitHubAsync(

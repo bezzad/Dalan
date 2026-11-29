@@ -268,9 +268,33 @@ namespace Dalan.Identity.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("email");
 
+                    b.Property<DateTimeOffset?>("EmailVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_verified_at");
+
+                    b.Property<string>("FirstName")
+                        .HasColumnType("text")
+                        .HasColumnName("first_name");
+
                     b.Property<long?>("GithubId")
                         .HasColumnType("bigint")
                         .HasColumnName("github_id");
+
+                    b.Property<string>("LastName")
+                        .HasColumnType("text")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("NationalId")
+                        .HasColumnType("text")
+                        .HasColumnName("national_id");
+
+                    b.Property<string>("NationalIdCheck")
+                        .HasColumnType("text")
+                        .HasColumnName("national_id_check");
+
+                    b.Property<DateTimeOffset?>("NationalIdCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("national_id_checked_at");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text")
@@ -280,9 +304,21 @@ namespace Dalan.Identity.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
+                    b.Property<DateTimeOffset?>("PhoneVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("phone_verified_at");
+
                     b.Property<DateTimeOffset?>("SuspendedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("suspended_at");
+
+                    b.Property<string>("UnverifiedEmail")
+                        .HasColumnType("text")
+                        .HasColumnName("unverified_email");
+
+                    b.Property<string>("UnverifiedPhone")
+                        .HasColumnType("text")
+                        .HasColumnName("unverified_phone");
 
                     b.Property<string>("Username")
                         .HasColumnType("text")

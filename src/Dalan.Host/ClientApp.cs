@@ -27,6 +27,8 @@ public static class ClientApp
         foreach (var path in (string[])["/", "/chats", "/bots", "/bots/new", "/bots/{username}", "/account", "/account/profile", "/account/security", "/account/notifications", "/account/preferences", "/account/builder", "/account/keys", "/admin", "/apps", "/privacy", "/faq", "/about", "/contact", "/showcase", "/guide", "/guide/bot", "/guide/site", "/guide/login",
             // AUTH-41: the login and consent screen of "Login with Dalan"; the page posts its query to POST /oauth/authorize.
             "/oauth/authorize", "/@{username}",
+            // CLI-119, AUTH-49: the page of the email proof link.
+            "/verify-email",
             // CLI-81: the dashboard; the client decides what each address under it shows, and says "Not found" itself.
             "/dashboard", "/dashboard/{**rest}"])
             app.MapGet(path, Page).DisableRateLimiting();
