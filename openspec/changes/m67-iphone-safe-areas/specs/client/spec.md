@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-128 Pages fit the edges of the screen
-Every screen SHALL keep its content out of the status bar, the notch and the home bar with the safe-area insets (`viewport-fit=cover`), in a browser and in the installed app, on iOS and Android. The top SHALL be 12px under the top inset; the bottom SHALL be the larger of 12px and the bottom inset, not their sum; the sides SHALL be at least the side insets. In the installed app on iOS the top SHALL get 16px more, so the header is clear of the blur iOS draws under the status bar. The `theme-color` of the page and the app manifests SHALL be the page background of the current theme (it follows the theme button, CLI-35), and the iOS status bar style SHALL be `default`.
+Every screen SHALL keep its content out of the status bar, notch and home bar with the safe-area insets, in a browser and in the installed app. The top SHALL be 12px under the top inset, the bottom the larger of 12px and the bottom inset. In the installed app on iOS the top SHALL get 16px more, clear of the iOS blur. The `theme-color` SHALL be the page background of the current theme.
 
 #### Scenario: Installed app on an iPhone
 - **WHEN** a user opens a bot chat in the app installed from the Home Screen of an iPhone
