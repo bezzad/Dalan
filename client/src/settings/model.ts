@@ -6,7 +6,7 @@ import { builderView, keysShown, type BuilderState } from "../panels.ts";
 
 export type SectionId =
   | "chats" | "bots" | "apps"
-  | "profile" | "security" | "notifications" | "preferences" | "keys"
+  | "profile" | "security" | "inbox" | "notifications" | "preferences" | "keys"
   | "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup";
 export type GroupId = "workspace" | "account" | "building" | "admin";
 
@@ -35,6 +35,7 @@ export const sections: readonly Section[] = [
   { id: "apps", group: "workspace", glyph: "apps", title: "myApps", help: null },
   { id: "profile", group: "account", glyph: "profile", title: "sectionProfile", help: "sectionProfileHelp" },
   { id: "security", group: "account", glyph: "shield", title: "sectionSecurity", help: "sectionSecurityHelp" },
+  { id: "inbox", group: "account", glyph: "inbox", title: "inboxPage", help: "inboxPageHelp" },
   { id: "notifications", group: "account", glyph: "bell", title: "notifications", help: "sectionNotificationsHelp" },
   { id: "preferences", group: "account", glyph: "sliders", title: "sectionPreferences", help: "sectionPreferencesHelp" },
   { id: "keys", group: "building", glyph: "key", title: "sectionKeys", help: "aiAgentsNote" },

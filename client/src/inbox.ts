@@ -1,4 +1,5 @@
-// CLI-96: the bell in the header. The unread count, a panel with the newest notices, "More", and a tap opens a notice's link.
+// CLI-96: the bell in the header. The unread count, a panel with only the unread notices, "More", and a tap opens a notice's link.
+// What the panel shows is marked read, so it never shows there again; the inbox page (CLI-125) keeps it, as read.
 import { api, type Notice } from "./api.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
@@ -16,10 +17,16 @@ export function noticeLink(link: string | null): string | null {
   return link && link.startsWith("/") && !link.startsWith("//") && !link.includes("\\") ? link : null;
 }
 
-/** The newest unread notice shown: opening the panel marks it and every older one read. Null when nothing is unread. */
-export function readUpTo(notices: readonly Notice[]): number | null {
-  return notices.some(notice => !notice.read) ? Math.max(...notices.map(notice => notice.id)) : null;
+/** The unread notices shown: the panel marks only these read (an older unread one it did not show stays unread). */
+export function unreadIds(notices: readonly Notice[]): number[] {
+  return notices.filter(notice => !notice.read).map(notice => notice.id);
 }
+
+/** CLI-125: the inbox page changed the inbox; each bell reads its count again. */
+export const inboxChanged = "dalan-inbox-changed";
+
+/** CLI-125: the inbox address. */
+export const inboxPath = "/dashboard/inbox";
 
 /** "More" asks for the notices before the oldest one shown. */
 export function nextBefore(notices: readonly Notice[]): number | null {
@@ -33,11 +40,17 @@ export function bellMenu(language: Language, go: (path: string) => void): HTMLEl
   const summary = h("summary", { class: "round", title: t("inbox"), "aria-label": t("inbox") }, glyph("bell"), count);
   const list = h("ul", { class: "notices" });
   const more = h("button", { type: "button", class: "small", hidden: true }, t("more"));
-  const panel = h("div", { class: "panel" }, h("strong", { class: "head" }, t("inbox")), list, more);
+  const all = h("a", { class: "all", href: inboxPath, onclick: (event: Event) => {
+    event.preventDefault();
+    menu.open = false;
+    go(inboxPath);
+  } }, t("inboxAll"));
+  const panel = h("div", { class: "panel" }, h("strong", { class: "head" }, t("inbox")), list, more, all);
   const menu = h("details", { class: "menu bell" }, summary, panel);
   let shown: Notice[] = [];
 
-  const setCount = (unread: number) => {
+  const setCount = (value: number) => {
+    const unread = Math.max(0, value);
     count.textContent = badgeText(unread);
     count.hidden = unread <= 0;
     summary.setAttribute("aria-label", unread > 0 ? `${t("inbox")} (${language.number(unread)})` : t("inbox"));
@@ -61,22 +74,26 @@ export function bellMenu(language: Language, go: (path: string) => void): HTMLEl
     shown = [...shown, ...page];
     list.append(...page.map(row));
     if (!shown.length) {
-      list.replaceChildren(h("li", { class: "empty" }, glyph("bell"), h("strong", {}, t("inboxEmpty")),
+        list.replaceChildren(h("li", { class: "empty" }, glyph("bell"), h("strong", {}, t("inboxNoUnread")),
         h("span", { class: "note" }, t("inboxEmptyNote"))));
     }
     more.hidden = !hasMore;
   };
 
+  /** Shows a page of unread notices, then marks only those read. */
+  const show = async (page: { notices: Notice[]; unread: number; more: boolean }) => {
+    draw(page.notices, page.more);
+    const ids = unreadIds(page.notices);
+    if (ids.length) {
+      await api.markNotices(ids, true);
+      setCount(page.unread - ids.length);
+    }
+  };
+
   const open = async () => {
     shown = [];
     list.replaceChildren();
-    const page = await api.inbox();
-    draw(page.notices, page.more);
-    const upTo = readUpTo(page.notices);
-    if (upTo !== null) {
-      await api.readInbox(upTo);
-      setCount(0);
-    }
+    await show(await api.inbox(undefined, true));
   };
 
   menu.addEventListener("toggle", () => {
@@ -85,11 +102,17 @@ export function bellMenu(language: Language, go: (path: string) => void): HTMLEl
   more.addEventListener("click", () => {
     const before = nextBefore(shown);
     if (before === null) return;
-    api.inbox(before).then(page => draw(page.notices, page.more), () => toast(t("inboxFailed"), "error"));
+    api.inbox(before, true).then(show).catch(() => toast(t("inboxFailed"), "error"));
   });
 
-  setCount(0);
   // The count of this screen; an error leaves the bell plain (the stream or the next screen tries again).
-  api.inbox().then(page => setCount(page.unread), () => {});
+  const refresh = () => api.inbox(undefined, true).then(page => setCount(page.unread), () => {});
+  const changed = () => {
+    if (!menu.isConnected) document.removeEventListener(inboxChanged, changed);
+    else void refresh();
+  };
+  document.addEventListener(inboxChanged, changed);
+  setCount(0);
+  void refresh();
   return menu;
 }

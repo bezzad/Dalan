@@ -20,14 +20,14 @@ const admin: SettingsUser = { ...user, admin: true };
 test("CLI-77 desktop: the side menu has the Account group, the current item is Profile", () => {
   const menu = settingsMenu(user);
   assert.deepEqual(menu.map(entry => entry.group), ["workspace", "account"]);
-  assert.deepEqual(menu[1]!.sections.map(section => section.id), ["profile", "security", "notifications", "preferences"]);
+  assert.deepEqual(menu[1]!.sections.map(section => section.id), ["profile", "security", "inbox", "notifications", "preferences"]);
   assert.deepEqual(settingsTarget("/dashboard/profile", "", user, true), { section: "profile", path: "/dashboard/profile" });
 });
 
 test("CLI-77 one address per section", () => {
   const settings = sections.filter(section => section.group === "account" || section.group === "building");
   assert.deepEqual(settings.map(section => sectionPath(section.id)),
-    ["/dashboard/profile", "/dashboard/security", "/dashboard/notifications", "/dashboard/preferences", "/dashboard/keys"]);
+    ["/dashboard/profile", "/dashboard/security", "/dashboard/inbox", "/dashboard/notifications", "/dashboard/preferences", "/dashboard/keys"]);
   assert.deepEqual(settingsTarget("/dashboard/security", "", user, true), { section: "security", path: "/dashboard/security" });
   assert.deepEqual(settingsTarget("/dashboard/security", "", user, false), { section: "security", path: "/dashboard/security" });
   // Every address is a screen of a logged-in user, and the host serves it (CLI-01).
@@ -96,7 +96,7 @@ test("CLI-77 a row's button is plain, and primary only while its value changed",
   assert.match(row, /button\.classList\.toggle\("primary", options\.inputs\.some\(/);
   assert.match(row, /changedValue\(saved\[i\] \?\? "", input\.value\)/);
   // No section draws a primary button of its own.
-  for (const file of ["profile", "security", "notifications", "preferences", "building"])
+  for (const file of ["profile", "security", "inbox", "notifications", "preferences", "building"])
     assert.doesNotMatch(source(`../src/settings/${file}.ts`), /class: "primary"/, file);
 });
 

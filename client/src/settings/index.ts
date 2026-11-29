@@ -11,18 +11,20 @@ import { h } from "../dom.ts";
 import { glyph } from "../icon.ts";
 import { keysSection } from "./building.ts";
 import { dashboardMenu, dashboardPath, dashboardTarget, sectionPath, sections, type SectionId } from "./model.ts";
+import { inboxSection } from "./inbox.ts";
 import { notificationsSection } from "./notifications.ts";
 import { preferencesSection } from "./preferences.ts";
 import { profileSection } from "./profile.ts";
 import { securitySection } from "./security.ts";
 import { totpCard } from "./totpCard.ts";
 
-type AccountSection = Extract<SectionId, "profile" | "security" | "notifications" | "preferences" | "keys">;
+type AccountSection = Extract<SectionId, "profile" | "security" | "inbox" | "notifications" | "preferences" | "keys">;
 
 /** The rows of each settings section. Adding one is an entry here and one in `sections` (model.ts). */
 const content: Record<AccountSection, (app: App) => HTMLElement> = {
   profile: profileSection,
   security: securitySection,
+  inbox: inboxSection,
   notifications: notificationsSection,
   preferences: preferencesSection,
   keys: keysSection,
