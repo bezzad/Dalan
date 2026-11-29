@@ -632,7 +632,7 @@ No English text that the product shows SHALL name Iran: client texts, page title
 - **THEN** they see the way to become a builder, and no site list
 
 ### Requirement: CLI-42 Simple header and a phone menu
-The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SHALL be only in the footer. Below 760px the links SHALL fold into a round ☰ button after the header tools, which opens a panel with the same links; a link, a click outside or Escape SHALL close it. A tick icon in a list SHALL sit in the middle of the first text line. No page SHALL scroll sideways on a phone, in portrait or in landscape.
+The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SHALL be only in the footer. Below 760px the links SHALL fold into a round ☰ button after the header tools, which opens a panel with the same links; a link, a click outside or Escape SHALL close it. A tick icon in a list SHALL sit in the middle of the first text line. No page SHALL scroll sideways on a phone, in portrait or in landscape. The header and its menus SHALL stay above every part of the page, so a tap on them never reaches what scrolls under them.
 
 #### Scenario: Header and footer links
 - **WHEN** a public page is drawn in Persian or English
@@ -653,6 +653,10 @@ The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SH
 #### Scenario: No sideways scroll
 - **WHEN** the landing, guide, showcase, FAQ, privacy, login, bot list and chat pages are open in a browser at 360 by 740 and at 740 by 360 pixels
 - **THEN** no page is wider than the screen
+
+#### Scenario: Header on top
+- **WHEN** the style sheet is read
+- **THEN** the site header's `z-index` is above every other `z-index` of the page (a whole-card link of a plan card, a box of a diagram), and only the floating layers (message menu, toasts, picture viewer) are above it
 
 ### Requirement: CLI-43 Natural, formal Persian
 Every Persian text the client shows SHALL be a little formal and use the common Persian word of the glossary in docs/UI.md, never a literal translation. Dalan has bots, not robots: «بات», never «ربات». «می‌» and «ها» SHALL be joined with a zero-width non-joiner.
