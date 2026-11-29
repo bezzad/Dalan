@@ -26,7 +26,7 @@ printf '#!/bin/sh\necho "caddy $*" >> %s/commands.log\n[ ! -f %s/BAD ]\n' "$tmp"
 chmod +x "$bin"/*
 export PATH="$bin:$PATH" DALAN_ROOT="$root" Sites__Domain=dalans.ir ARVANCLOUD_API_KEY='Apikey 1234-abcd' CERT_EMAIL=owner@example.ir
 
-# Rule: OPS-18 first certificate: copied for Caddy, the site block written, Caddy restarted once
+# Rule: OPS-18 first certificate: copied for Caddy, the site block written, Caddy reloaded once (never restarted)
 touch "$tmp/NEW"
 bash "$script" > "$tmp/out" || { cat "$tmp/out"; fail "first run failed"; }
 args=$(cat "$tmp/lego.log")
@@ -46,26 +46,27 @@ block="$root/etc/caddy/wildcard.caddy"
 grep -qx '\*\.dalans\.ir {' "$block" || fail "no site block for *.dalans.ir: $(cat "$block")"
 grep -qF "tls $certs/wildcard.crt $certs/wildcard.key" "$block" || fail "the site block does not use the certificate: $(cat "$block")"
 grep -qx '	import site' "$block" || fail "the site block does not proxy like the other sites"
-[ "$(grep -c 'systemctl restart caddy.service' "$tmp/commands.log")" = 1 ] || fail "Caddy not restarted once: $(cat "$tmp/commands.log")"
-grep -q "caddy validate --config $root/etc/caddy/Caddyfile --adapter caddyfile" "$tmp/commands.log" || fail "the config was not checked before the restart"
-echo "PASS OPS-18 first certificate: Caddy gets it, its block and one restart"
+[ "$(grep -cx 'systemctl reload-or-restart caddy.service' "$tmp/commands.log")" = 1 ] || fail "Caddy not reloaded once: $(cat "$tmp/commands.log")"
+grep -q 'systemctl restart' "$tmp/commands.log" && fail "Caddy restarted: every connection would be refused for a while"
+grep -q "caddy validate --config $root/etc/caddy/Caddyfile --adapter caddyfile" "$tmp/commands.log" || fail "the config was not checked before the reload"
+echo "PASS OPS-18 first certificate: Caddy gets it, its block and one reload"
 
 # Rule: OPS-18 a certificate Caddy cannot use: the block goes, Caddy is not restarted, so dalanet.ir stays up
 touch "$tmp/NEW" "$tmp/BAD"; : > "$tmp/commands.log"
 if bash "$script" > "$tmp/out" 2>&1; then fail "a bad certificate did not fail the hook"; fi
 [ -f "$block" ] && fail "the bad site block stayed: Caddy would not start"
-grep -q 'systemctl restart' "$tmp/commands.log" && fail "Caddy was restarted with a bad config"
+grep -q 'systemctl re' "$tmp/commands.log" && fail "Caddy was reloaded with a bad config"
 rm "$tmp/BAD"
 echo "PASS OPS-18 a certificate Caddy cannot use leaves Caddy running as it was"
 
-# Rule: OPS-18 nothing due: nothing copied, Caddy not restarted
+# Rule: OPS-18 nothing due: nothing copied, Caddy not reloaded
 rm "$tmp/NEW"; : > "$tmp/commands.log"; : > "$tmp/lego.log"
 echo old > "$certs/wildcard.crt"
 bash "$script" > "$tmp/out" || { cat "$tmp/out"; fail "run with nothing due failed"; }
 [ -s "$tmp/lego.log" ] || fail "lego not asked"
 [ "$(cat "$certs/wildcard.crt")" = old ] || fail "certificate copied with nothing due"
 [ -s "$tmp/commands.log" ] && fail "something ran with nothing due: $(cat "$tmp/commands.log")"
-echo "PASS OPS-18 nothing due: no copy, no restart"
+echo "PASS OPS-18 nothing due: no copy, no reload"
 
 # Rule: OPS-18 no email: lego gets no --email; no key or no sites domain: lego is not run
 : > "$tmp/lego.log"
@@ -85,4 +86,10 @@ grep -qx 'EnvironmentFile=/etc/dalan/arvan.env' "$service" || fail "dalan-cert.s
 grep -qx 'ExecStart=/opt/dalan/tools/wildcard-cert.sh' "$service" || fail "dalan-cert.service does not run the script"
 grep -q 'arvan' "$repo/deploy/dalan.service" && fail "dalan.service must not read the ArvanCloud key"
 grep -qx 'SupplementaryGroups=dalan-cert' "$repo/deploy/caddy.service" || fail "Caddy is not in the group that reads the key"
-echo "PASS OPS-18 units: daily timer, key only for dalan-cert.service, Caddy reads the key by its group"
+# Rule: OPS-18 reload without downtime: the admin API only on a socket in /run/caddy, which only Caddy (and root) opens
+caddy_unit="$repo/deploy/caddy.service"
+grep -qx 'RuntimeDirectory=caddy' "$caddy_unit" && grep -qx 'RuntimeDirectoryMode=0700' "$caddy_unit" || fail "caddy.service has no private /run/caddy"
+grep -qx 'ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --address unix//run/caddy/admin.sock --force' "$caddy_unit" \
+  || fail "caddy.service cannot reload on the admin socket"
+grep -qx '	admin unix/{$DALAN_CADDY_ADMIN:/run/caddy/admin.sock}' "$repo/deploy/Caddyfile" || fail "Caddy's admin API is not on the socket"
+echo "PASS OPS-18 units: daily timer, key only for dalan-cert.service, Caddy reads the key by its group and reloads on its socket"
