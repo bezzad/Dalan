@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Fido2" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Downloads/install.sh;Downloads/install.ps1;Downloads/agent.Dockerfile" />

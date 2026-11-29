@@ -6,6 +6,7 @@ using Dalan.Sites.Downloads;
 using Dalan.Sites.Login;
 using Dalan.Sites.MySites;
 using Dalan.Sites.Names;
+using Dalan.Sites.Passkeys;
 using Dalan.Sites.Proxy;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Builder;
@@ -50,6 +51,12 @@ public static class SitesService
         services.AddSingleton<SiteLogins>();
         services.AddSingleton<ISiteDirectory>(provider => provider.GetRequiredService<SiteLogins>());
         services.AddSingleton<LoginGate>();
+        // SITE-29 to SITE-36: only the owner, with a passkey; TG-27 makes links through IPasskeyLinks.
+        services.AddSingleton<PasskeyStore>();
+        services.AddSingleton<PasskeyLimit>();
+        services.AddSingleton<PasskeyGate>();
+        services.AddSingleton<PasskeyLinks>();
+        services.AddSingleton<IPasskeyLinks>(provider => provider.GetRequiredService<PasskeyLinks>());
         return services;
     }
 
@@ -77,6 +84,7 @@ public static class SitesService
     {
         endpoints.MapTunnel();
         endpoints.MapMySites();
+        endpoints.MapPasskeys();
         endpoints.MapCertificateCheck();
         endpoints.MapAgentDownloads();
         return endpoints;
@@ -88,6 +96,7 @@ public static class SitesService
         await using var db = await services.GetRequiredService<IDbContextFactory<SitesDb>>().CreateDbContextAsync(cancellationToken);
         await db.Database.MigrateAsync(cancellationToken);
         await services.GetRequiredService<SiteLogins>().LoadAsync(cancellationToken);
+        await services.GetRequiredService<PasskeyStore>().LoadAsync(cancellationToken);
     }
 
     /// <summary>SITE-13: true when the sites domain is Dalan's own host or a name under it.</summary>

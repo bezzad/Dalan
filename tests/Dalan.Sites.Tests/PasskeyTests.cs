@@ -1,0 +1,537 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Dalan.Agent;
+using Dalan.Testing;
+using static Dalan.Sites.Tests.SitesApp;
+
+namespace Dalan.Sites.Tests;
+
+/// <summary>SITE-29 to SITE-36, AGT-19: a site only its owner opens, with a passkey.</summary>
+public class PasskeyTests(PostgresServer postgres)
+{
+    private const string Vault = $"https://vault.{Domain}";
+
+    private static readonly string[] BadFresh = ["admin"];
+
+    private sealed record Owner(HttpClient Builder, long UserId, string Key, HttpClient Agent, string Session);
+
+    /// <summary>A builder with the online site "vault" (and more names), "vault" in mode passkey.</summary>
+    private static async Task<Owner> OwnerAsync(DalanApp app, string[]? fresh = null, string name = "Builder", params string[] more)
+    {
+        var (builder, userId, key) = await app.BuilderAsync(name);
+        var agent = app.Agent(key);
+        var session = await agent.SessionAsync(["vault", .. more]);
+        await SetModeAsync(builder, "vault", "passkey", fresh);
+        return new Owner(builder, userId, key, agent, session);
+    }
+
+    private static async Task<long> SiteIdAsync(HttpClient builder, string site) =>
+        (await builder.GetFromJsonAsync<JsonElement>("/api/sites", Cancel)).GetProperty("sites").EnumerateArray()
+            .Single(s => s.GetProperty("name").GetString() == site).GetProperty("id").GetInt64();
+
+    private static async Task<JsonElement> SetModeAsync(HttpClient builder, string site, string mode, string[]? fresh = null)
+    {
+        var response = await builder.PutAsJsonAsync($"/api/sites/{await SiteIdAsync(builder, site)}/login", new { mode, fresh }, Cancel);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+    }
+
+    /// <summary>SITE-31: a link from the API; returns the token after "#".</summary>
+    private static async Task<string> LinkAsync(HttpClient builder, string? site = "vault")
+    {
+        var response = await builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var url = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("url").GetString()!;
+        Assert.StartsWith($"https://{site ?? "vault"}.{Domain}/.dalan/passkey/register#", url);
+        return url[(url.IndexOf('#') + 1)..];
+    }
+
+    /// <summary>The page's own POST: JSON, with the site's Origin, as the browser sends it.</summary>
+    private static Task<HttpResponseMessage> PostAsync(HttpClient visitor, string path, object body, string origin = Vault)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Origin", origin);
+        return visitor.SendAsync(request, Cancel);
+    }
+
+    /// <summary>The origin of the page that calls: the visitor's own host (the passkey page lives there).</summary>
+    private static string Page(HttpClient visitor) => visitor.BaseAddress!.GetLeftPart(UriPartial.Authority);
+
+    private static async Task<JsonElement> JsonOf(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+
+    /// <summary>SITE-31: the register page's two calls. Returns the answer of the second.</summary>
+    private static async Task<HttpResponseMessage> RegisterAsync(
+        HttpClient visitor, SoftAuthenticator passkey, string token, string origin = Vault, bool verified = true)
+    {
+        var page = Page(visitor);
+        var options = await PostAsync(visitor, "/.dalan/passkey/register/options", new { token }, page);
+        if (options.StatusCode != HttpStatusCode.OK) return options;
+        var credential = passkey.Create(await JsonOf(options), origin, verified);
+        return await PostAsync(visitor, "/.dalan/passkey/register", new { token, name = "iPhone", credential, @return = "/" }, page);
+    }
+
+    /// <summary>SITE-30: the login page's two calls. Returns the answer of the second.</summary>
+    private static async Task<HttpResponseMessage> LoginAsync(HttpClient visitor, SoftAuthenticator passkey, string origin = Vault, bool verified = true)
+    {
+        var page = Page(visitor);
+        var options = await PostAsync(visitor, "/.dalan/passkey/login/options", new { }, page);
+        Assert.Equal(HttpStatusCode.OK, options.StatusCode);
+        var credential = passkey.Get(await JsonOf(options), origin, verified);
+        return await PostAsync(visitor, "/.dalan/passkey/login", new { credential, @return = "/notes" }, page);
+    }
+
+    /// <summary>The owner's browser on "vault" with a passkey added by a link (which also logs in).</summary>
+    private static async Task<(HttpClient Visitor, SoftAuthenticator Passkey)> RegisteredAsync(DalanApp app, Owner owner, string endPoint = "5.6.7.8:1234")
+    {
+        var visitor = app.Visitor("vault", endPoint);
+        var passkey = new SoftAuthenticator();
+        var done = await RegisterAsync(visitor, passkey, await LinkAsync(owner.Builder));
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        return (visitor, passkey);
+    }
+
+    /// <summary>The visitor's request reaches the site: the agent answers it.</summary>
+    private static async Task<HttpResponseMessage> ThroughAsync(Owner owner, Task<HttpResponseMessage> page, string text = "ok")
+    {
+        var request = Assert.Single(await owner.Agent.PollAsync(owner.Session));
+        await owner.Agent.AnswerAsync(owner.Session, request.GetProperty("id").GetInt64(), 200, text);
+        return await page;
+    }
+
+    private static async Task AgentGotNothingAsync(Owner owner) => Assert.Empty(await owner.Agent.PollAsync(owner.Session, timeout: 0));
+
+    private static Task<long> AuditCountAsync(DalanApp app, string action) =>
+        PostgresServer.ScalarAsync<long>(app.ConnectionString, $"SELECT count(*) FROM admin.audit_log WHERE action = '{action}'");
+
+    [Fact]
+    [Trait("Rule", "SITE-29")]
+    public async Task SITE29_stranger_is_sent_to_the_passkey_page_and_the_site_gets_nothing()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+
+        var response = await app.Visitor("vault").GetAsync("/notes?id=1", Cancel);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/.dalan/passkey?r=%2Fnotes%3Fid%3D1", response.Headers.Location!.OriginalString);
+        await AgentGotNothingAsync(owner);
+        // The page is Dalan's, with a strict policy: only its own script, never in a frame.
+        var page = await app.Visitor("vault").GetAsync(response.Headers.Location.OriginalString, Cancel);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var policy = page.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("frame-ancestors 'none'", policy);
+        Assert.Contains("script-src 'nonce-", policy);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-29")]
+    public async Task SITE29_a_call_or_an_upgrade_with_no_session_gets_401()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var visitor = app.Visitor("vault");
+
+        var post = await visitor.PostAsync("/api", new StringContent("x"), Cancel);
+        using var upgrade = new HttpRequestMessage(HttpMethod.Get, "/live");
+        upgrade.Headers.Add("Connection", "Upgrade");
+        upgrade.Headers.Add("Upgrade", "websocket");
+        upgrade.Headers.Add("Sec-WebSocket-Version", "13");
+        upgrade.Headers.Add("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==");
+        var socket = await visitor.SendAsync(upgrade, Cancel);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, post.StatusCode);
+        Assert.Equal("passkey_required", post.SiteError());
+        Assert.Equal(HttpStatusCode.Unauthorized, socket.StatusCode);
+        Assert.Equal("passkey_required", socket.SiteError());
+        await AgentGotNothingAsync(owner);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-29")]
+    public async Task SITE29_the_mode_is_set_and_read_back_and_dalan_login_stays_on_with_on_true()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app, fresh: ["/admin"]);
+
+        var site = (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites", Cancel)).GetProperty("sites")[0];
+        Assert.Equal("passkey", site.GetProperty("login_mode").GetString());
+        Assert.False(site.GetProperty("login").GetBoolean());
+        Assert.Equal("/admin", site.GetProperty("fresh")[0].GetString());
+
+        var response = await owner.Builder.PutAsJsonAsync($"/api/sites/{site.GetProperty("id").GetInt64()}/login", new { on = true }, Cancel);
+        var dalan = await JsonOf(response);
+        Assert.Equal("dalan", dalan.GetProperty("login_mode").GetString());
+        Assert.True(dalan.GetProperty("login").GetBoolean());
+        Assert.Equal(1, await AuditCountAsync(app, "site.login.passkey"));
+        var bad = await owner.Builder.PutAsJsonAsync($"/api/sites/{site.GetProperty("id").GetInt64()}/login", new { mode = "passkey", fresh = BadFresh }, Cancel);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-30")]
+    public async Task SITE30_owner_logs_in_with_the_passkey_and_reaches_the_site()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (_, passkey) = await RegisteredAsync(app, owner);
+        var visitor = app.Visitor("vault", "5.6.7.9:2222");
+
+        var options = await PostAsync(visitor, "/.dalan/passkey/login/options", new { });
+        var json = await JsonOf(options);
+        Assert.Equal(Domain, json.GetProperty("rpId").GetString());
+        Assert.Equal("required", json.GetProperty("userVerification").GetString());
+        var login = await PostAsync(visitor, "/.dalan/passkey/login", new { credential = passkey.Get(json, Vault), @return = "/notes" });
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal("/notes", (await JsonOf(login)).GetProperty("next").GetString());
+        var page = await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel), "secret notes");
+        Assert.Equal("secret notes", await page.Content.ReadAsStringAsync(Cancel));
+        // ADM-01: the login is in the access log as the owner, with the real address and port.
+        Assert.Contains($"User {owner.UserId} 5.6.7.9 2222", await app.AccessLogAsync());
+        Assert.Equal(1, await AuditCountAsync(app, "site.passkey.login"));
+        Assert.Equal(1, await AuditCountAsync(app, "site.passkey.register"));
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-30")]
+    public async Task SITE30_registration_asks_for_a_verified_discoverable_passkey_of_the_sites_domain()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var token = await LinkAsync(owner.Builder);
+
+        var options = await JsonOf(await PostAsync(app.Visitor("vault"), "/.dalan/passkey/register/options", new { token }));
+
+        Assert.Equal(Domain, options.GetProperty("rp").GetProperty("id").GetString());
+        var selection = options.GetProperty("authenticatorSelection");
+        Assert.Equal("required", selection.GetProperty("residentKey").GetString());
+        Assert.Equal("required", selection.GetProperty("userVerification").GetString());
+        Assert.Equal("none", options.GetProperty("attestation").GetString());
+        // SITE-30: the user handle is random (32 bytes), not the user id.
+        Assert.Equal(32, System.Buffers.Text.Base64Url.DecodeFromChars(options.GetProperty("user").GetProperty("id").GetString()).Length);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-30")]
+    public async Task SITE30_wrong_origin_or_no_user_verification_fails()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (_, passkey) = await RegisteredAsync(app, owner);
+
+        foreach (var (origin, verified) in new[] { ($"https://evil.{Domain}", true), (Vault, false) })
+        {
+            var login = await LoginAsync(app.Visitor("vault"), passkey, origin, verified);
+            Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
+            Assert.Equal("passkey_failed", await login.ErrorCodeAsync());
+            Assert.DoesNotContain(login.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [],
+                c => c.StartsWith("__Host-dalan_passkey=", StringComparison.Ordinal));
+        }
+
+        // Registration checks the same: no user verification, no passkey.
+        using var unverified = new SoftAuthenticator();
+        Assert.Equal("passkey_failed", await (await RegisterAsync(app.Visitor("vault"), unverified, await LinkAsync(owner.Builder), verified: false)).ErrorCodeAsync());
+        Assert.Equal(2, await AuditCountAsync(app, "site.passkey.login_failed"));
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-30")]
+    public async Task SITE30_a_passkey_of_another_owner_does_not_open_the_site()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        using var mine = (await RegisteredAsync(app, owner)).Passkey;
+        var (stranger, _, strangerKey) = await app.BuilderAsync("Stranger");
+        await app.Agent(strangerKey).SessionAsync("diary");
+        await SetModeAsync(stranger, "diary", "passkey");
+        using var theirs = new SoftAuthenticator();
+        var diary = app.Visitor("diary");
+        Assert.Equal(HttpStatusCode.OK, (await RegisterAsync(diary, theirs, await LinkAsync(stranger, "diary"), $"https://diary.{Domain}")).StatusCode);
+
+        var login = await LoginAsync(app.Visitor("vault"), theirs);
+
+        Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
+        Assert.Equal("passkey_failed", await login.ErrorCodeAsync());
+        Assert.Equal(1, await AuditCountAsync(app, "site.passkey.login_failed"));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-31")]
+    public async Task SITE31_the_link_works_once()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var token = await LinkAsync(owner.Builder);
+        using var first = new SoftAuthenticator();
+        using var second = new SoftAuthenticator();
+
+        var made = await RegisterAsync(app.Visitor("vault"), first, token);
+        var again = await RegisterAsync(app.Visitor("vault"), second, token);
+
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        Assert.Contains(made.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-dalan_passkey=", StringComparison.Ordinal));
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Equal("link_used_or_expired", await again.ErrorCodeAsync());
+        var list = await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel);
+        Assert.Equal("iPhone", Assert.Single(list.GetProperty("passkeys").EnumerateArray()).GetProperty("name").GetString());
+        // The token is kept only as its SHA-256 hash.
+        Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            $"SELECT count(*) FROM sites.passkey_links WHERE token_hash = sha256(convert_to('{token}', 'UTF8'))"));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-31")]
+    public async Task SITE31_an_old_link_or_a_site_of_another_owner_fails()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (stranger, _, strangerKey) = await app.BuilderAsync("Stranger");
+        await app.Agent(strangerKey).SessionAsync("diary");
+        using var passkey = new SoftAuthenticator();
+
+        var elsewhere = await RegisterAsync(app.Visitor("diary"), passkey, await LinkAsync(owner.Builder), $"https://diary.{Domain}");
+        // Another builder cannot make a link on vault; a builder with no site gets no_site.
+        var refused = await stranger.PostAsJsonAsync("/api/sites/passkeys/links", new { site = "vault" }, Cancel);
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        var (empty, _, _) = await app.BuilderAsync("Empty");
+        var none = await empty.PostAsJsonAsync("/api/sites/passkeys/links", new { }, Cancel);
+        Assert.Equal("no_site", await none.ErrorCodeAsync());
+        var token = await LinkAsync(owner.Builder);
+        app.Time.Advance(TimeSpan.FromMinutes(16));
+        var late = await RegisterAsync(app.Visitor("vault"), passkey, token);
+
+        Assert.Equal("link_used_or_expired", await elsewhere.ErrorCodeAsync());
+        Assert.Equal("link_used_or_expired", await late.ErrorCodeAsync());
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM sites.passkeys"));
+        Assert.Equal(2, await AuditCountAsync(app, "site.passkey.register_failed"));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-32")]
+    public async Task SITE32_the_cookie_is_host_only_httponly_secure_and_lax()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (_, passkey) = await RegisteredAsync(app, owner);
+
+        var login = await LoginAsync(app.Visitor("vault"), passkey);
+
+        var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-dalan_passkey=", StringComparison.Ordinal));
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"max-age={12 * 3600}", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-32")]
+    public async Task SITE32_the_cookie_of_one_site_does_not_open_another_site_of_the_owner()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app, more: ["diary"]);
+        await SetModeAsync(owner.Builder, "diary", "passkey");
+        var (_, passkey) = await RegisteredAsync(app, owner);
+        var login = await LoginAsync(app.Visitor("vault"), passkey);
+        var cookie = login.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("__Host-dalan_passkey=", StringComparison.Ordinal)).Split(';')[0];
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Add("Cookie", cookie);
+        var diary = app.CreateClient(new() { BaseAddress = new Uri($"https://diary.{Domain}"), AllowAutoRedirect = false, HandleCookies = false });
+        var response = await diary.SendAsync(request, Cancel);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith("/.dalan/passkey", response.Headers.Location!.OriginalString);
+        // After a login there, one passkey opens both (one relying party).
+        var both = await LoginAsync(app.Visitor("diary"), passkey, $"https://diary.{Domain}");
+        Assert.Equal(HttpStatusCode.OK, both.StatusCode);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-32")]
+    public async Task SITE32_the_session_ends_after_its_hours_and_the_proxy_cookies_never_reach_the_site()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+
+        using var withOwn = new HttpRequestMessage(HttpMethod.Get, "/");
+        withOwn.Headers.Add("Cookie", "theme=dark");
+        var page = visitor.SendAsync(withOwn, Cancel);
+        var request = Assert.Single(await owner.Agent.PollAsync(owner.Session));
+        await owner.Agent.AnswerAsync(owner.Session, request.GetProperty("id").GetInt64(), 200, "ok");
+        Assert.Equal(HttpStatusCode.OK, (await page).StatusCode);
+        var cookies = string.Join(";", request.GetProperty("headers").GetProperty("Cookie").EnumerateArray().Select(c => c.GetString()));
+        Assert.Contains("theme=dark", cookies);
+        Assert.DoesNotContain("__Host-dalan", cookies);
+        app.Time.Advance(TimeSpan.FromHours(13));
+        var late = await visitor.GetAsync("/", Cancel);
+
+        Assert.Equal(HttpStatusCode.Redirect, late.StatusCode);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-33")]
+    public async Task SITE33_revoke_all_ends_every_session_and_every_link()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, first) = await RegisteredAsync(app, owner);
+        using var second = (await RegisteredAsync(app, owner, "5.6.7.11:1")).Passkey;
+        var unused = await LinkAsync(owner.Builder);
+        Assert.Equal(2, (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").GetArrayLength());
+
+        var revoke = await owner.Builder.DeleteAsync("/api/sites/passkeys", Cancel);
+
+        Assert.Equal(2, (await JsonOf(revoke)).GetProperty("removed").GetInt32());
+        Assert.Equal(0, (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").GetArrayLength());
+        var old = await visitor.GetAsync("/", Cancel);
+        Assert.Equal(HttpStatusCode.Redirect, old.StatusCode);
+        Assert.StartsWith("/.dalan/passkey", old.Headers.Location!.OriginalString);
+        using var third = new SoftAuthenticator();
+        Assert.Equal("link_used_or_expired", await (await RegisterAsync(app.Visitor("vault"), third, unused)).ErrorCodeAsync());
+        Assert.Equal(1, await AuditCountAsync(app, "site.passkey.revoke_all"));
+        first.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-33")]
+    public async Task SITE33_remove_one_passkey()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+        var id = (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys")[0].GetProperty("id").GetInt64();
+        var (stranger, _, _) = await app.BuilderAsync("Stranger");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync($"/api/sites/passkeys/{id}", Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Builder.DeleteAsync($"/api/sites/passkeys/{id}", Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await visitor.GetAsync("/", Cancel)).StatusCode);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-34")]
+    public async Task SITE34_too_many_tries_from_one_address_get_429_and_failed_tries_are_audited()
+    {
+        await using var app = await StartAsync(postgres, ("Sites:PasskeyCallsPerMinute", "3"));
+        var owner = await OwnerAsync(app);
+        var visitor = app.Visitor("vault", "9.9.9.9:1");
+        using var unknown = new SoftAuthenticator();
+        var fake = unknown.Get(JsonElement.Parse("""{"rpId":"sites.test","challenge":"AAAA"}"""), Vault);
+
+        var answers = new List<HttpResponseMessage>();
+        for (var i = 0; i < 4; i++) answers.Add(await PostAsync(visitor, "/.dalan/passkey/login", new { credential = fake }));
+
+        Assert.All(answers.Take(3), a => Assert.Equal(HttpStatusCode.BadRequest, a.StatusCode));
+        Assert.Equal(HttpStatusCode.TooManyRequests, answers[3].StatusCode);
+        Assert.Equal("too_many_attempts", await answers[3].ErrorCodeAsync());
+        Assert.Equal(3, await AuditCountAsync(app, "site.passkey.login_failed"));
+        Assert.Equal(3, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            $"SELECT count(*) FROM admin.audit_log WHERE action = 'site.passkey.login_failed' AND user_id = {owner.UserId} AND target = 'site vault' AND detail LIKE 'address 9.9.9.9;%'"));
+        // Another address may still try, and the next minute opens again.
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(app.Visitor("vault", "9.9.9.8:1"), "/.dalan/passkey/login", new { credential = fake })).StatusCode);
+        app.Time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(visitor, "/.dalan/passkey/login", new { credential = fake })).StatusCode);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-35")]
+    public async Task SITE35_a_call_from_another_site_is_refused_also_with_the_owners_cookie()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/delete-all") { Content = new StringContent("x") };
+        request.Headers.Add("Origin", $"https://evil.{Domain}");
+        var response = await visitor.SendAsync(request, Cancel);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("cross_origin", response.SiteError());
+        await AgentGotNothingAsync(owner);
+        // The site's own page may post.
+        using var own = new HttpRequestMessage(HttpMethod.Post, "/api/save") { Content = new StringContent("x") };
+        own.Headers.Add("Origin", Vault);
+        Assert.Equal(HttpStatusCode.OK, (await ThroughAsync(owner, visitor.SendAsync(own, Cancel))).StatusCode);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-36")]
+    public async Task SITE36_a_sensitive_path_asks_for_a_fresh_passkey()
+    {
+        // The agent stays online over the 6 minutes of the test clock.
+        await using var app = await StartAsync(postgres, ("Sites:SessionIdleSeconds", "3600"));
+        var owner = await OwnerAsync(app, fresh: ["/admin"]);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+        app.Time.Advance(TimeSpan.FromMinutes(6));
+
+        var notes = await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel));
+        var admin = await visitor.GetAsync("/admin/users", Cancel);
+        var call = await visitor.PostAsync("/admin", new StringContent("x"), Cancel);
+        var near = await ThroughAsync(owner, visitor.GetAsync("/administrator", Cancel));
+
+        Assert.Equal(HttpStatusCode.OK, notes.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, admin.StatusCode);
+        Assert.Equal("/.dalan/passkey?r=%2Fadmin%2Fusers&fresh=1", admin.Headers.Location!.OriginalString);
+        Assert.Equal("fresh_passkey_required", call.SiteError());
+        Assert.Equal(HttpStatusCode.OK, near.StatusCode);
+        // A new check opens it again.
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(visitor, passkey)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ThroughAsync(owner, visitor.GetAsync("/admin/users", Cancel))).StatusCode);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-19")]
+    public void AGT19_agent_reads_the_passkey_commands()
+    {
+        var on = CommandLine.Parse(["passkey", "on", "Vault", "--fresh", "/admin,/pay"]);
+        Assert.Equal((CommandKind.Passkey, "on", "vault"), (on.Kind, on.Action, on.Site));
+        Assert.Equal(["/admin", "/pay"], on.Fresh!);
+        Assert.Null(CommandLine.Parse(["passkey", "link"]).Site);
+        Assert.Equal("list", CommandLine.Parse(["passkey", "list"]).Action);
+        Assert.Throws<AgentStopException>(() => CommandLine.Parse(["passkey", "off"]));
+        Assert.Throws<AgentStopException>(() => CommandLine.Parse(["passkey", "link", "--fresh", "/a"]));
+        Assert.Throws<AgentStopException>(() => CommandLine.Parse(["passkey", "on", "vault", "--fresh", "admin"]));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-19")]
+    public async Task AGT19_on_link_and_reset_from_the_command_line()
+    {
+        await using var app = await StartAsync(postgres);
+        var (builder, _, key) = await app.BuilderAsync();
+        await app.Agent(key).SessionAsync("vault");
+        var server = app.CreateClient();
+
+        var on = await PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "on", "vault", "--fresh", "/admin"]));
+        var link = await PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "link"]));
+        using var passkey = new SoftAuthenticator();
+        var token = link.Split('\n').Single(l => l.StartsWith("https://", StringComparison.Ordinal)).Trim().Split('#')[1];
+        Assert.Equal(HttpStatusCode.OK, (await RegisterAsync(app.Visitor("vault"), passkey, token)).StatusCode);
+        var list = await PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "list"]));
+        var reset = await PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "reset"]));
+
+        Assert.Contains($"Only you can open https://vault.{Domain}", on);
+        var site = (await builder.GetFromJsonAsync<JsonElement>("/api/sites", Cancel)).GetProperty("sites")[0];
+        Assert.Equal("passkey", site.GetProperty("login_mode").GetString());
+        Assert.Equal("/admin", site.GetProperty("fresh")[0].GetString());
+        Assert.Contains($"https://vault.{Domain}/.dalan/passkey/register#", link);
+        Assert.Contains("iPhone", list);
+        Assert.Contains("Removed 1 passkey(s)", reset);
+        Assert.Contains($"https://vault.{Domain}/.dalan/passkey/register#", reset);
+        Assert.Equal(0, (await builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").GetArrayLength());
+        var off = await PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "off", "vault"]));
+        Assert.Contains("open to everyone again", off);
+        await Assert.ThrowsAsync<AgentStopException>(() => PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "on", "nosuch"])));
+    }
+}

@@ -107,3 +107,18 @@ A site of Dalan can let its visitors log in with their Dalan account. Two ways; 
 - The code works once and only for a short time; the ID token and access token (for `{site}/oauth/userinfo`) are short too. There are no refresh tokens: keep your own session after login.
 - Errors come back to `redirect_uri` as `error=access_denied` (the user said no) or `error=invalid_request` (no PKCE). A wrong return address is refused on Dalan's own page.
 - The user sees and removes the sites they allowed in "Login and security"; the next login then asks again.
+
+## Only the owner, with a passkey
+
+A site may be open only to its owner, with a passkey (Face ID, Touch ID, a device lock or a security key; WebAuthn).
+
+    dalan passkey on shop --fresh /admin,/pay   # only you; these paths ask for the passkey again after a few minutes
+    dalan passkey link shop                     # a one-time link (a few minutes) to add a passkey on a phone or computer
+    dalan passkey list
+    dalan passkey reset                         # remove every passkey, end every session, print a new link
+    dalan passkey off shop
+
+- Nothing reaches the app without the owner's passkey session: a page load goes to `/.dalan/passkey` on the site, any other call and every WebSocket upgrade gets 401 `passkey_required`. A call that changes something from another origin gets 403 `cross_origin`.
+- The relying party is the sites domain, so one passkey opens all the owner's sites. There is no open registration: only the one-time link. A bot of the owner can ask for one with the Bot API method `sendPasskeyLink` (optional `site`); the link goes into the owner's chat with that bot, never to the bot.
+- The session is the host-only cookie `__Host-dalan_passkey` (HttpOnly, Secure, SameSite=Lax, 12 hours by default). `/.dalan/logout` ends it.
+- HTTP with the access key: `PUT /api/sites/<id>/login` with `{"mode":"passkey","fresh":["/admin"]}` (mode `off`, `dalan` or `passkey`); `POST /api/sites/passkeys/links` with `{"site":"shop"}`; `GET` and `DELETE /api/sites/passkeys`; `DELETE /api/sites/passkeys/<passkey id>`.

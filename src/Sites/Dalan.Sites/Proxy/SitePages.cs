@@ -22,6 +22,11 @@ internal static class SitePages
             "The login did not finish, or it took too long. Open the site's page again."),
         ["login_denied"] = ("شما اجازه ندادید؛ بدون ورود نمی‌توانید این سایت را ببینید.", "You did not allow it. This site needs a login."),
         ["logged_out"] = ("از این سایت خارج شدید.", "You logged out of this site."),
+        ["passkey_required"] = ("این سایت فقط برای صاحب آن است. صفحه را باز کنید و با کلید عبور وارد شوید.",
+            "This site is only for its owner. Open the page and log in with your passkey."),
+        ["fresh_passkey_required"] = ("این بخش حساس است. صفحه را باز کنید و دوباره با کلید عبور تأیید کنید.",
+            "This part is sensitive. Open the page and confirm with your passkey again."),
+        ["cross_origin"] = ("این درخواست از سایت دیگری آمده است و پذیرفته نمی‌شود.", "This request came from another site and is refused."),
     };
 
     public static string Render(string code)

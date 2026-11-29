@@ -293,6 +293,8 @@ In Layer 2 the builder's frontend and backend stay unchanged. The page is served
 
 **Dalan Agent.** A small program from Dalan that the builder runs beside the unchanged backend: `dalan login <key>` once, then `dalan http 3000 --name mysite` (more `<port> --name <name>` pairs for more sites in one agent; `dalan start` runs the saved ones). It connects out to `tunnel.dalanet.ir` by WebSocket, or by long polling when WebSocket is blocked. The builder writes no polling code. Built in Layer 2 milestone 1 (decisions 60 to 63). `dalan http` is for trying: it runs while the terminal is open. `dalan service install` keeps the saved sites online in the background and after a restart; `dalan status` shows them. A name can be reserved in "My apps" before any agent runs (milestone 15).
 
+**Only the owner, with a passkey.** A builder can make a site open only to themselves: `dalan passkey on <site>` (or the switch in My apps). Nothing reaches the app without the owner's passkey (Face ID, Touch ID, a device lock); a passkey is added only with a one-time link from `dalan passkey link` or the owner's own bot, and `dalan passkey reset` removes them all. Sensitive paths can ask for a fresh check (`--fresh /admin`). Visitor WebSockets are not carried by the tunnel yet; the gate already refuses an upgrade with no session.
+
 **Demo link.** `dalan demo 3000` gives a test link with no name to claim: `https://dalans.ir/<random id>/`, open for 24 hours, at most 3 live demos per builder, ended at once by Ctrl+C. The first visit sets a cookie, so the app's own links (`/app.js`) keep going to the same demo. All demos share one origin, so a demo is for tests, not for real accounts (decision 67).
 
 **Two ways to run a site:**
@@ -531,6 +533,9 @@ None of these is planned work. They are recorded so the design does not block th
 | Login with Dalan: ID token and access token life (`Identity:OAuthTokenMinutes`) | 10 minutes, no refresh token | Assumed (milestone 39) |
 | Login with Dalan: signing key (`Identity:OAuthSigningKey`) | ES256, made once by `deploy/setup.sh`; never changed (the sites' user ids come from it) | Assumed (milestone 39) |
 | Proxy login on a site: cookie life, time to log in (`Sites:LoginCookieHours`, `Sites:LoginStateMinutes`) | 24 hours, 10 minutes | Assumed (milestone 39) |
+| Passkey sites: one-time link life (`Sites:PasskeyLinkMinutes`) | 15 minutes, one use | Assumed (milestone 78) |
+| Passkey sites: session life, fresh check for sensitive paths (`Sites:PasskeyLoginHours`, `Sites:PasskeyFreshMinutes`) | 12 hours, 5 minutes | Assumed (milestone 78) |
+| Passkey sites: calls per address per minute, time to confirm (`Sites:PasskeyCallsPerMinute`, `Sites:PasskeyStateMinutes`) | 20, 5 minutes | Assumed (milestone 78) |
 
 **Confirmed by the owner on 2026-11-16:**
 
