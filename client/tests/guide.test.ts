@@ -19,7 +19,7 @@ test("CLI-38 CLI-111 every library points at Dalan, never at Telegram, and reads
 });
 
 test("CLI-111 the site flow has one install line per device, from Dalan's own site", () => {
-  assert.deepEqual([...devices], ["linux", "pi", "windows", "macos", "docker"]);
+  assert.deepEqual([...devices], ["linux", "pi", "windows", "macos", "docker", "kiri"]);
   const site = "https://example.ir";
   const tunnel = "https://tunnel.example.ir";
   for (const device of ["linux", "pi", "macos"] as const) {
@@ -38,6 +38,15 @@ test("CLI-111 the site flow has one install line per device, from Dalan's own si
   for (const device of devices) {
     assert.doesNotMatch(JSON.stringify(siteCommands(device, site, tunnel, "k", 3000, "mysite")), /docker\.io|ghcr\.io|github\.com/, device);
   }
+});
+
+test("CLI-129 Kiri runs the same image as Docker, with the kiri command", () => {
+  const kiri = siteCommands("kiri", "https://example.ir", "https://tunnel.example.ir", "dalan_k", 8080, "shop");
+  assert.equal(kiri.install, "kiri build -t dalan https://example.ir/agent.Dockerfile");
+  assert.equal(kiri.login, "kiri run --rm -v dalan:/data dalan login dalan_k --server https://tunnel.example.ir");
+  assert.equal(kiri.run, "kiri run -d --name dalan --restart unless-stopped --network host -v dalan:/data dalan http 8080 --name shop");
+  assert.equal(kiri.keep, null, "Kiri keeps Docker's restart policy");
+  assert.equal(kiri.run.replace(/^kiri/, "docker"), siteCommands("docker", "https://example.ir", "https://tunnel.example.ir", "dalan_k", 8080, "shop").run);
 });
 
 test("CLI-111 the device is guessed from the browser, and Linux when unsure", () => {
