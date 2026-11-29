@@ -1,7 +1,8 @@
 // Builds the PWA into client/dist: compiled scripts, the files of client/public, and the font.
 // Plain Node, so it runs the same on Linux, macOS and Windows. The server embeds client/dist (CLI-02).
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -23,3 +24,13 @@ cpSync(path("node_modules/@fontsource-variable/source-serif-4/files/source-serif
 cpSync(path("node_modules/@fontsource-variable/source-serif-4/LICENSE"), path("dist/fonts/OFL-SourceSerif4.txt"));
 cpSync(path("node_modules/@fontsource-variable/noto-naskh-arabic/files/noto-naskh-arabic-arabic-wght-normal.woff2"), path("dist/fonts/naskh.woff2"));
 cpSync(path("node_modules/@fontsource-variable/noto-naskh-arabic/LICENSE"), path("dist/fonts/OFL-NotoNaskhArabic.txt"));
+
+// CLI-124: a hash of every built file goes into sw.js, so a new release is a new service worker and open apps reload.
+// The same client gives the same hash, so a server-only release reloads nobody.
+const hash = createHash("sha256");
+for (const file of readdirSync(path("dist"), { recursive: true, encoding: "utf8" }).sort()) {
+  if (file === "sw.js") continue;
+  try { hash.update(file).update(readFileSync(path("dist", file))); } catch { /* a folder */ }
+}
+const worker = path("dist/sw.js");
+writeFileSync(worker, readFileSync(worker, "utf8").replace("__BUILD__", hash.digest("hex").slice(0, 16)));

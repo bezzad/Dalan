@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CLI-124 Menus open inside the screen
+### Requirement: CLI-125 Menus open inside the screen
 Every drop-down menu (`details.menu`: Documentation, the bell, the user menu) SHALL open inside the screen with an 8px margin, in right-to-left and left-to-right. When its panel would cross an edge, it SHALL move back in; it SHALL never be wider than the screen less 16px. Menu lines SHALL be short: the Documentation menu says "Bot guide", "Site guide", "Login with Dalan" and "For AI (llms.txt)" (Persian "هوش مصنوعی (llms.txt)"), not the long titles of the guide pages.
 
 #### Scenario: Persian phone

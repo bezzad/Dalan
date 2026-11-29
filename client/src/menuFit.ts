@@ -1,4 +1,4 @@
-// CLI-124: every drop-down menu opens inside the screen, in both directions.
+// CLI-125: every drop-down menu opens inside the screen, in both directions.
 
 export const menuMargin = 8;
 

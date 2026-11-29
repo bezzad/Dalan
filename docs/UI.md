@@ -47,7 +47,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - **New** opens the create form (its own page, or a card on top of the list); after it, the item's own value is shown once (a token, a key, the one command of a new app) with Copy and Close.
 - **Words**: titles and buttons have no full stop; the paragraph is one or two plain sentences, never steps.
 - **Phone**: the title keeps its line; New and Documentation go under it.
-- **Menus inside the screen (CLI-124)**: every drop-down (`details.menu`: Documentation, bell, user menu) opens inside the screen with an 8px margin; `keepMenusInside` moves a panel back in and caps its width. Menu lines are short (two or three words), never a page title.
+- **Menus inside the screen (CLI-125)**: every drop-down (`details.menu`: Documentation, bell, user menu) opens inside the screen with an 8px margin; `keepMenusInside` moves a panel back in and caps its width. Menu lines are short (two or three words), never a page title.
 - The small `.empty` (bell, admin tables) stays for small panels: a centred grey icon and one line.
 
 ## Addresses
