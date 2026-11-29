@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rules: OPS-16, OPS-17
 # Rule: DEL-08
+# Rule: OPS-23
 # deploy/pull-deploy.sh against a local git repository whose build and deploy scripts are fakes.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -27,6 +28,7 @@ cp "$root/deploy/version.sh" "$work/deploy/version.sh"
 cat > "$work/scripts/build-release.sh" <<'SH'
 #!/bin/bash
 grep -qx FAIL "$(dirname "$0")/../state" && exit 1
+env | grep -E '^(MSBUILDDISABLENODEREUSE|DOTNET_CLI_USE_MSBUILD_SERVER|UseSharedCompilation)=' | sort > "$DEPLOY_DIR/build.env"
 mkdir -p "$1/agent" && echo linux > "$1/agent/dalan-linux-x64"
 SH
 cat > "$work/deploy/deploy.sh" <<'SH'
@@ -51,6 +53,11 @@ bash "$script" > /dev/null || fail "first run failed"
 bash "$script" > /dev/null || fail "second run failed"
 [ "$(deploys)" = 1 ] || fail "the same commit was deployed twice"
 echo "PASS OPS-16 DEL-08 the server builds and deploys a new main once, with the running Windows and macOS agents"
+
+# Rule: OPS-23 the build starts no build server that stays in memory
+[ "$(cat "$DEPLOY_DIR/build.env")" = "$(printf 'DOTNET_CLI_USE_MSBUILD_SERVER=0\nMSBUILDDISABLENODEREUSE=1\nUseSharedCompilation=false')" ] \
+  || fail "the build does not get the no-build-server settings: $(cat "$DEPLOY_DIR/build.env")"
+echo "PASS OPS-23 the build runs with no MSBuild node reuse, no MSBuild server and no shared compiler"
 
 grep -qx "git ls-remote --exit-code $DALAN_REPO refs/heads/main" "$tmp/git.log" || fail "not asked for refs/heads/main only: $(cat "$tmp/git.log")"
 [ "$(wc -l < "$tmp/git.log")" = 1 ] || fail "a run with nothing new did more than ask: $(cat "$tmp/git.log")"

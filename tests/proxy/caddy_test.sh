@@ -3,6 +3,7 @@
 # Rule: SEC-10
 # Rule: OPS-15
 # Rule: OPS-18
+# Rule: OPS-22
 # Runs deploy/Caddyfile with a stub upstream. Needs the caddy binary on PATH.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -14,33 +15,49 @@ cleanup() { kill "${upstream:-}" "${proxy:-}" 2>/dev/null || true; rm -rf "$tmp"
 trap cleanup EXIT
 
 # The stub upstream answers every path with the X-Forwarded-For header it got.
+# OPS-22: its /ready answers 503 while the file "notready" is there; every other request it gets is written to served.log.
 cat > "$tmp/upstream.py" <<'PY'
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-import sys
+import os, sys
 
 class Echo(BaseHTTPRequestHandler):
-    def do_GET(self):
-        # SITE-17 stub: write down each certificate question and say no.
-        if self.path.startswith("/api/sites/tls"):
-            with open(sys.argv[1], "a") as asked:
-                asked.write(self.path + "\n")
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-        body = ",".join(self.headers.get_all("X-Forwarded-For") or []).encode()
-        self.send_response(200)
+    def answer(self, code, body=b""):
+        self.send_response(code)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self):
+        if self.path == "/ready":
+            self.answer(503 if os.path.exists(os.path.join(sys.argv[1], "notready")) else 200)
+            return
+        # SITE-17 stub: write down each certificate question and say no.
+        if self.path.startswith("/api/sites/tls"):
+            with open(os.path.join(sys.argv[1], "asked.log"), "a") as asked:
+                asked.write(self.path + "\n")
+            self.answer(404)
+            return
+        with open(os.path.join(sys.argv[1], "served.log"), "a") as served:
+            served.write(self.command + " " + self.path + "\n")
+        self.answer(200, ",".join(self.headers.get_all("X-Forwarded-For") or []).encode())
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.do_GET()
+
     def log_message(self, *args):
         pass
 
+HTTPServer.allow_reuse_address = True
 HTTPServer(("127.0.0.1", 18081), Echo).serve_forever()
 PY
-python3 "$tmp/upstream.py" "$tmp/asked.log" & upstream=$!
+start_upstream() {
+  python3 "$tmp/upstream.py" "$tmp" & upstream=$!
+  for _ in $(seq 50); do curl -s -o /dev/null http://127.0.0.1:18081/ready && return; sleep 0.1; done
+  fail "the stub upstream did not start"
+}
+start_upstream
 
 # The Caddyfile runs from a fake /etc/caddy, where wildcard-cert.sh writes wildcard.caddy (OPS-18). At first there is none.
 server="$tmp/root"; mkdir -p "$server/etc/caddy" "$server/etc/dalan" "$server/var/lib/dalan-cert/certificates"
@@ -137,3 +154,35 @@ kill -0 "$proxy" 2>/dev/null || fail "Caddy stopped during the reload"
 [ "$(wc -l < "$tmp/ok.log")" -ge 10 ] || fail "too few requests ran during the reload to tell"
 curl -s --noproxy "*" --max-time 3 http://127.0.0.1:2019/config/ >/dev/null && fail "the admin API listens on a TCP port"
 echo "PASS OPS-18 reload without downtime: the same Caddy serves the new certificate, no request failed, admin only on a socket"
+
+# Rule: OPS-22 a request during a restart waits for Dalan, not 502
+# Like a deploy: Dalan stops, a visitor posts, Dalan is back 2 s later.
+kill "$upstream"; wait "$upstream" 2>/dev/null || true
+sleep 1.5 # Caddy asks /ready every second, so it knows Dalan is down
+: > "$tmp/served.log"
+curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 30 -X POST -d 'hello' http://127.0.0.1:18080/api/send > "$tmp/code" & waiter=$!
+sleep 2
+start_upstream
+wait "$waiter" || true
+read -r code took < "$tmp/code"
+[ "$code" = 200 ] || { cat "$tmp/caddy.log"; fail "a POST during a restart got $code, want 200 after the wait"; }
+awk -v t="$took" 'BEGIN { exit !(t >= 2) }' || fail "the POST came back in ${took}s, before Dalan was back"
+grep -qx 'POST /api/send' "$tmp/served.log" || fail "Dalan did not get the waiting POST: $(cat "$tmp/served.log")"
+echo "PASS OPS-22 a POST during a restart waits and gets 200 when Dalan is back"
+
+# Rule: OPS-22 no traffic while /ready says 503
+touch "$tmp/notready"
+sleep 1.5
+: > "$tmp/served.log"
+curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://127.0.0.1:18080/page > "$tmp/code" & waiter=$!
+sleep 2
+[ -s "$tmp/served.log" ] && fail "Dalan got traffic while /ready said 503: $(cat "$tmp/served.log")"
+rm "$tmp/notready"
+wait "$waiter" || true
+[ "$(cat "$tmp/code")" = 200 ] || fail "the request held for /ready got $(cat "$tmp/code"), want 200"
+grep -qx 'GET /page' "$tmp/served.log" || fail "Dalan did not get the held request"
+# The wait must be longer than a normal stop (OPS-03).
+wait_s=$(sed -n 's/.*lb_try_duration {\$DALAN_UPSTREAM_WAIT:\([0-9]*\)s}.*/\1/p' "$root/deploy/Caddyfile")
+shutdown_s=$(grep -o '"ShutdownTimeoutSeconds": *[0-9]*' "$root/src/Dalan.Host/appsettings.json" | grep -o '[0-9]*$')
+[ -n "$wait_s" ] && [ "$wait_s" -gt "$shutdown_s" ] || fail "DALAN_UPSTREAM_WAIT (${wait_s:-none}s) is not more than ShutdownTimeoutSeconds ($shutdown_s)"
+echo "PASS OPS-22 no traffic until /ready says 200; the wait is longer than a normal stop"

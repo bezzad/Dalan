@@ -298,6 +298,12 @@ grep -qxF '[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0
   "$root/home/deploy/.ssh/known_hosts" || fail "GitHub's host key is not pinned"
 grep -qx '  StrictHostKeyChecking yes' "$root/home/deploy/.ssh/config" || fail "an unknown GitHub host key is not refused"
 grep -qF 'systemctl enable --now dalan-pull.timer' "$state/commands.log" || fail "pull timer not started"
+# Rule: OPS-23 the build has a memory cap and is killed before Dalan
+for line in MemoryHigh=2G MemoryMax=2560M MemorySwapMax=0 CPUWeight=20 OOMScoreAdjust=500; do
+  grep -qx "$line" "$root/etc/systemd/system/dalan-pull.service" || fail "dalan-pull.service has no $line"
+done
+grep -qx 'OOMScoreAdjust=-500' "$root/etc/systemd/system/dalan.service" || fail "dalan.service has no OOMScoreAdjust=-500"
+echo "PASS OPS-23 the build has a memory cap; the kernel kills it before Dalan"
 grep -qF 'ssh-ed25519 BBBB dalan-pull' "$tmp/out-pull" || fail "setup does not print the GitHub deploy key"
 bash "$src/setup.sh" dalanet.ir api.dalanet.ir "$src/deploy.pub" > /dev/null || fail "second PULL_DEPLOY run failed"
 [ "$(grep -c 'ssh-keygen' "$state/commands.log")" = 1 ] || fail "GitHub key made again"
