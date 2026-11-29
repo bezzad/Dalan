@@ -24,6 +24,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - **A colour per card** (CLI-104): `.tone-green`, `.tone-blue`, `.tone-violet`, `.tone-amber` set `--tone`; the badge, the label, the ticks and the traffic picture use it. On hover a plan card takes a soft tint of it and its button turns light; the whole card is its "Get started" link, with a hand cursor (CLI-109).
 - **Traffic pictures** (CLI-107): dashed lines in the card's colour whose dashes march the way a request goes (down into Dalan, out from the middle of the fork, down to the computer), each with a small arrow at its end. Still with reduced motion.
 - **Header links** in English are small monospace capitals (CLI-103).
+- **Screen edges (CLI-128)**: every screen keeps out of the status bar, notch and home bar with `--safe-top`, `--safe-bottom`, `--safe-left`, `--safe-right` (the `env(safe-area-inset-*)` values). Top: 12px under the inset; bottom: the larger of 12px and the home bar. In the app installed on an iPhone the top gets 16px more, clear of the blur iOS draws under the status bar (a page cannot turn it off). The bars take the page colour of the theme (`theme-color`).
 - **Width**: public pages up to `--page-width`. Inner pages (`main.wide`) up to 960px; a simple list or chat may stay narrow. Below that, a 16px side gutter. No sideways scroll on a phone.
 - **Page title row**: Back, the title, then the main action of the page as one primary button at the end (for example "New bot"), and Documentation after it on a list page (CLI-110).
 

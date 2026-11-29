@@ -28,7 +28,8 @@ import { keepMenusInside } from "./menuFit.ts";
 import { keepUpdated } from "./update.ts";
 
 const language = new Language(document.documentElement, localStorage);
-const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches);
+const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches,
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
 let app: App | null = null;
 let live: Live | null = null;
 let screen: Screen | null = null;

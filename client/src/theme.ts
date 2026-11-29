@@ -10,14 +10,24 @@ export interface ThemeRoot {
   dataset: Record<string, string | undefined>;
 }
 
+/** CLI-128: the page background of each theme (--bg in app.css), given to the browser and system bars. */
+export const barColors: Record<ThemeName, string> = { light: "#fafafa", dark: "#141716" };
+
+/** A `<meta name="theme-color">`: its colour follows the theme. */
+export interface BarColor {
+  content: string;
+}
+
 export class Theme {
   private readonly root: ThemeRoot;
+  private readonly bars: ArrayLike<BarColor>;
   private readonly storage: LangStorage;
   current: ThemeName;
 
-  /** `deviceDark`: the device asks for dark. Used only while the visitor has made no choice. */
-  constructor(root: ThemeRoot, storage: LangStorage, deviceDark: boolean) {
+  /** `deviceDark`: the device asks for dark. Used only while the visitor has made no choice. `bars`: the theme-color tags. */
+  constructor(root: ThemeRoot, storage: LangStorage, deviceDark: boolean, bars: ArrayLike<BarColor> = []) {
     this.root = root;
+    this.bars = bars;
     this.storage = storage;
     const saved = storage.getItem(StorageKey);
     this.current = saved === "light" || saved === "dark" ? saved : deviceDark ? "dark" : "light";
@@ -38,6 +48,7 @@ export class Theme {
 
   private apply(): void {
     this.root.dataset["theme"] = this.current;
+    for (let i = 0; i < this.bars.length; i++) this.bars[i]!.content = barColors[this.current];
   }
 }
 

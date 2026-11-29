@@ -72,7 +72,7 @@ internal static class BotIconEndpoints
 
         http.Response.Headers.CacheControl = "public, max-age=300";
         return Results.Json(
-            new BotManifest(home, bot.Name, bot.Name, "fa", "auto", home, home, "standalone", "#f4f6f5", "#0f6e5c", icons),
+            new BotManifest(home, bot.Name, bot.Name, "fa", "auto", home, home, "standalone", "#fafafa", "#fafafa", icons),
             ApiJson.Options,
             "application/manifest+json");
     }
