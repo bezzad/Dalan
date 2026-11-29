@@ -46,7 +46,8 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - **Empty state** (`.empty-state`, `emptyState()`): in place of an empty list, one block in the middle of the page, its content at the start side: a 64px `--brand-soft` square with the page's 32px glyph in `--brand`, the noun as a big title (28px), one paragraph (16px, `--muted`) that says what the thing is and why it helps, then "New …" and Documentation in a row. No other card, list or hint on the page. Room under it for the open menu.
 - **New** opens the create form (its own page, or a card on top of the list); after it, the item's own value is shown once (a token, a key, the one command of a new app) with Copy and Close.
 - **Words**: titles and buttons have no full stop; the paragraph is one or two plain sentences, never steps.
-- **Phone**: the title keeps its line; New and Documentation go under it, and the menu opens at the start side.
+- **Phone**: the title keeps its line; New and Documentation go under it.
+- **Menus inside the screen (CLI-125)**: every drop-down (`details.menu`: Documentation, bell, user menu) opens inside the screen with an 8px margin; `keepMenusInside` moves a panel back in and caps its width. Menu lines are short (two or three words), never a page title.
 - The small `.empty` (bell, admin tables) stays for small panels: a centred grey icon and one line.
 
 ## Addresses

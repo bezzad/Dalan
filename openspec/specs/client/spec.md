@@ -1868,6 +1868,18 @@ The build SHALL write a hash of the built client into `sw.js`, so each client re
 - **WHEN** the new worker takes over while the person types in a text field
 - **THEN** the page loads again only when it is hidden
 
+### Requirement: CLI-125 Menus open inside the screen
+Every drop-down menu (`details.menu`: Documentation, the bell, the user menu) SHALL open inside the screen with an 8px margin, in right-to-left and left-to-right. When its panel would cross an edge, it SHALL move back in; it SHALL never be wider than the screen less 16px. Menu lines SHALL be short: the Documentation menu says "Bot guide", "Site guide", "Login with Dalan" and "For AI (llms.txt)" (Persian "هوش مصنوعی (llms.txt)"), not the long titles of the guide pages.
+
+#### Scenario: Persian phone
+- **GIVEN** a 390px wide phone in Persian and the Documentation button left of "New bot"
+- **WHEN** the menu opens
+- **THEN** its panel starts at 8px or more from the left and ends at 8px or more from the right of the screen
+
+#### Scenario: Short lines
+- **WHEN** the Documentation menu of `/bots` is shown in Persian or English
+- **THEN** each line is at most 24 characters long
+
 ### Requirement: CLI-126 Plain words for beginners
 The texts a beginner reads (landing, about, FAQ, plans, what you get, security list, guide steps, empty states of My bots and My apps, the Login with Dalan switch) SHALL use plain words in Persian and English and SHALL NOT explain how Dalan works inside (no "long polling", "getUpdates", "relay", "tunnel", "public IP", "proxy", "agent" and the like). The developer pages (`/llms.txt`, Bot API reference, code samples, the AI prompt) keep their exact words.
 
