@@ -400,11 +400,11 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 
 #### Scenario: Diagram parts
 - **WHEN** the bot card picture is read in Persian or English
-- **THEN** it goes from the users through Dalan to your computer, and the link to the computer says the call goes out from the computer only
+- **THEN** it goes from the users through Dalan to your computer, in plain words (CLI-126)
 
 #### Scenario: Each plan opens its guide
 - **WHEN** the plans are read in Persian or English
-- **THEN** there are two, bot relay and sites, both built, and their guides are `/guide/bot` and `/guide/site`
+- **THEN** there are two, bots and sites, both built, and their guides are `/guide/bot` and `/guide/site`
 
 #### Scenario: No install steps
 - **WHEN** the landing page is drawn
@@ -1530,7 +1530,7 @@ Every signed-in page SHALL have a bell in the header with the unread count (none
 - **THEN** that user's admin page opens
 
 ### Requirement: CLI-97 Login with Dalan for builders
-Each site in My apps SHALL have "Login with Dalan": a switch, the client id, a "New secret" button that shows the secret once with Copy, the discovery address, and a switch "Require login on the proxy" (SITE-26). `/guide/login`, in both languages, SHALL explain both ways step by step with the addresses from the public settings and short examples (Node, Python, PHP, PocketBase); `/llms.txt` SHALL have the same.
+Each site in My apps SHALL have "Login with Dalan": a switch, the client id, a "New secret" button that shows the secret once with Copy, the discovery address, and a switch "Visitors log in with Dalan first" (SITE-26). `/guide/login`, in both languages, SHALL explain both ways step by step with the addresses from the public settings and short examples (Node, Python, PHP, PocketBase); `/llms.txt` SHALL have the same.
 
 #### Scenario: Turn on in My apps
 - **WHEN** the owner of `shop` turns on Login with Dalan
@@ -1851,3 +1851,14 @@ When `google_login` is on, the login card SHALL show a "Log in with Google" butt
 #### Scenario: Off
 - **WHEN** `google_login` is off
 - **THEN** there is no Google button
+
+### Requirement: CLI-126 Plain words for beginners
+The texts a beginner reads (landing, about, FAQ, plans, what you get, security list, guide steps, empty states of My bots and My apps, the Login with Dalan switch) SHALL use plain words in Persian and English and SHALL NOT explain how Dalan works inside (no "long polling", "getUpdates", "relay", "tunnel", "public IP", "proxy", "agent" and the like). The developer pages (`/llms.txt`, Bot API reference, code samples, the AI prompt) keep their exact words.
+
+#### Scenario: Landing and empty states
+- **WHEN** the beginner texts are read in Persian or English
+- **THEN** none says "long polling", "getUpdates", "relay", "tunnel", "public IP", "connects out", "outgoing", "proxy", "hash", "rate limit", "proof of work", "Web Push", "subdomain" or "agent"; they say "no server to buy and no modem setup" instead
+
+#### Scenario: Bots and sites
+- **WHEN** the hero, the closing call, the page description and the app manifest are read
+- **THEN** they name both bots and sites, not bots alone
