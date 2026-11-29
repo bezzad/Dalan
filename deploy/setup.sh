@@ -16,7 +16,7 @@
 #   goes into /etc/dalan/arvan.env (root only), lego (copied by install.sh) to /usr/local/bin, and dalan-cert.timer starts.
 #   Without the key nothing changes; a server that has arvan.env keeps it and its timer.
 # Settings (environment):
-#   SWAP_MB      default 2048. A server with less memory than this and no swap gets a swap file of this size.
+#   SWAP_MB      default 2048. A server with no swap gets a swap file of this size (0: none).
 #   DALAN_ROOT   for tests only (default empty, the real /); MEMINFO for tests only (default /proc/meminfo)
 set -euo pipefail
 
@@ -40,7 +40,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql curl rsync nftab
 
 swap_mb="${SWAP_MB:-2048}"
 memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${MEMINFO:-/proc/meminfo}")
-if [ "$memory_mb" -lt "$swap_mb" ] && [ -z "$(swapon --show --noheadings)" ] && [ ! -f "$root/swapfile" ]; then
+if [ "$swap_mb" -gt 0 ] && [ -z "$(swapon --show --noheadings)" ] && [ ! -f "$root/swapfile" ]; then
   echo "Swap file of $swap_mb MB (the server has $memory_mb MB of memory)"
   fallocate -l "${swap_mb}M" "$root/swapfile"
   chmod 600 "$root/swapfile"

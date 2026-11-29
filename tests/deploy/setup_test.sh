@@ -54,7 +54,7 @@ exit 0
 SH
 for tool in curl wget git scp ssh; do printf '#!/bin/sh\necho %s >> %s/forbidden.log\nexit 1\n' "$tool" "$state" > "$bin/$tool"; done
 chmod +x "$bin"/*
-printf 'MemTotal:        1000000 kB\n' > "$tmp/meminfo"
+printf 'MemTotal:        8000000 kB\n' > "$tmp/meminfo"
 export PATH="$bin:$PATH" DALAN_ROOT="$root" MEMINFO="$tmp/meminfo"
 env_file="$root/etc/dalan/dalan.env"
 
@@ -110,10 +110,10 @@ grep -qF 'groupadd --system dalan-cert' "$state/commands.log" || fail "the group
 [ -e "$root/etc/systemd/system/dalan-cert.timer" ] && fail "certificate timer installed without the key"
 echo "PASS OPS-18 no key: no timer, no key file"
 
-# Rule: OPS-09 small server gets swap once
-grep -qF 'fallocate -l 2048M' "$state/commands.log" || fail "no swap file on a 1 GB server"
+# Rule: OPS-09 a server with no swap gets swap once, also a big one (8 GB here)
+grep -qF 'fallocate -l 2048M' "$state/commands.log" || fail "no swap file on an 8 GB server with no swap"
 grep -qx '/swapfile none swap sw 0 0' "$root/etc/fstab" || fail "swap not in fstab"
-echo "PASS OPS-09 small server gets swap"
+echo "PASS OPS-09 server with no swap gets swap"
 
 # Rule: OPS-09 deploy user rights
 [ "$(cat "$root/etc/sudoers.d/dalan-deploy")" = 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart dalan' ] \

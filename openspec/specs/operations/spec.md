@@ -157,8 +157,8 @@ The front proxy SHALL serve the tunnel host (`DALAN_TUNNEL_DOMAIN`, default `tun
 - **WHEN** `setup.sh` runs on a fresh server
 - **THEN** the `dalan`, `caddy` and backup units are installed and enabled, and Caddy gets the domains
 
-#### Scenario: Small server
-- **GIVEN** a server with less memory than `SWAP_MB` (start 2048) and no swap
+#### Scenario: Server with no swap
+- **GIVEN** a server with no swap, of any memory size, and `SWAP_MB` (start 2048) more than 0
 - **WHEN** `setup.sh` runs, and runs again
 - **THEN** a swap file of `SWAP_MB` is made once and kept after a reboot
 
