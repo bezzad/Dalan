@@ -216,6 +216,9 @@ test("CLI-136 the hero says a few words, and its call is \"Get started (free)\" 
 
 test("CLI-137 every name of the strip has its logo, and the strip names apps and AI tools", () => {
   const strip = all(landing("en")).find(element => hasClass(element, "strip"))!;
+  // No words above the logos: the label is only the strip's accessible name.
+  assert.equal(byTag(strip, "p").length, 0);
+  assert.ok(strip.getAttribute("aria-label"));
   const items = byTag(byTag(strip, "ul")[0]!, "li");
   for (const name of ["Telegram", "WhatsApp", "GitHub", "ChatGPT", "Claude", "Python"]) assert.ok(items.some(item => item.textContent === name), name);
   for (const item of items) {

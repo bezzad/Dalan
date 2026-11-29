@@ -342,7 +342,6 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         h("p", { class: "lead" }, hero[lang].text),
         h("div", { class: "row" }, startButton())),
       h("section", { class: "strip", "aria-label": stripLabel[lang] },
-        h("p", {}, stripLabel[lang]),
         h("div", { class: "rail", dir: "ltr" }, h("div", { class: "track" }, names(false), names(true)))),
       h("section", { id: "plans", class: "products" },
         label(labels[lang].plans),

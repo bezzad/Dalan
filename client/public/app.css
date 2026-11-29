@@ -752,7 +752,6 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 
 /* CLI-26, CLI-105: the strip of names under the hero; it moves slowly to the end side, with faded edges. */
 .strip { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); margin-block-start: calc(var(--space-xl) * -1); }
-.strip > p { margin: 0; font-size: 14px; }
 .strip .rail {
   width: 100%; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
