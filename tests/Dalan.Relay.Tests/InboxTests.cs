@@ -168,6 +168,7 @@ public class InboxTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "NTF-12")]
+    [Trait("Rule", "NTF-14")]
     public async Task NTF12_only_unread_for_the_bell_and_a_read_one_can_be_unread_again()
     {
         await using var app = await StartAsync();
@@ -192,8 +193,8 @@ public class InboxTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "NTF-12")]
-    public async Task NTF12_a_bad_read_is_refused()
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF14_a_bad_read_is_refused()
     {
         await using var app = await StartAsync(("Notification:InboxPageSize", "2"));
         var (browser, _) = await app.LoginAsync();
@@ -208,8 +209,8 @@ public class InboxTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "NTF-12")]
-    public async Task NTF12_delete_one_then_clear_only_ones_own()
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF14_delete_one_then_clear_only_ones_own()
     {
         await using var app = await StartAsync();
         var (sara, saraId) = await app.LoginAsync("Sara");
@@ -238,8 +239,8 @@ public class InboxTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "NTF-12")]
-    public async Task NTF12_clear_keeps_a_notice_that_came_later()
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF14_clear_keeps_a_notice_that_came_later()
     {
         await using var app = await StartAsync();
         var (browser, userId) = await app.LoginAsync();
