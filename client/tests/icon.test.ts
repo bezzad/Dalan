@@ -1,13 +1,51 @@
 // Rule: CLI-50
-// The square cut and the size fit of a bot icon, and its address.
+// The icon editor's frame math, the size fit of a bot icon, and its address. The editor itself runs in a real browser
+// (tests/client-e2e/cropper.spec.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { botIconUrl, firstThatFits, hasTransparency, pickIconEncoding, qualities, squareCut } from "../src/icon.ts";
+import { clampCrop, drawRect, leastZoom, mostZoom, panBy, startCrop, zoomAt } from "../src/crop.ts";
+import { botIconUrl, firstThatFits, hasTransparency, pickIconEncoding, qualities } from "../src/icon.ts";
 
-test("CLI-50 a wide or tall picture keeps its middle square", () => {
-  assert.deepEqual(squareCut(1200, 800), { x: 200, y: 0, size: 800 });
-  assert.deepEqual(squareCut(600, 900), { x: 0, y: 150, size: 600 });
-  assert.deepEqual(squareCut(512, 512), { x: 0, y: 0, size: 512 });
+test("CLI-50 the editor starts on the middle square, as before", () => {
+  const wide = { width: 1200, height: 800 };
+  // The middle 800 by 800 of 1200 by 800 fills the 512 by 512 icon.
+  assert.deepEqual(drawRect(startCrop(wide), wide, 512), { x: -128, y: 0, width: 768, height: 512 });
+  const tall = { width: 600, height: 900 };
+  assert.deepEqual(drawRect(startCrop(tall), tall, 512), { x: 0, y: -128, width: 512, height: 768 });
+  const square = { width: 512, height: 512 };
+  assert.deepEqual(drawRect(startCrop(square), square, 512), { x: 0, y: 0, width: 512, height: 512 });
+});
+
+test("CLI-50 zooming out leaves a transparent edge, down to half the frame", () => {
+  const square = { width: 400, height: 400 };
+  const out = zoomAt(startCrop(square), square, 0.8);
+  // Zoomed about the middle: the picture stays in the middle with an even edge.
+  assert.deepEqual(drawRect(out, square, 512), { x: 51.19999999999999, y: 51.19999999999999, width: 409.6, height: 409.6 });
+  assert.equal(zoomAt(out, square, 0.01).zoom, 0.5, "never smaller than half the frame");
+  const wide = { width: 1200, height: 800 };
+  assert.equal(leastZoom(wide), 1 / 3, "the long side is half the frame");
+  assert.equal(zoomAt(startCrop(wide), wide, 100).zoom, mostZoom);
+});
+
+test("CLI-50 a moved picture covers the frame when it is bigger, and stays inside it when smaller", () => {
+  const square = { width: 400, height: 400 };
+  const big = zoomAt(startCrop(square), square, 2);
+  assert.deepEqual(panBy(big, square, 5, 5), { zoom: 2, x: 0, y: 0 });
+  assert.deepEqual(panBy(big, square, -5, -5), { zoom: 2, x: -1, y: -1 });
+  const small = zoomAt(startCrop(square), square, 0.5);
+  assert.deepEqual(panBy(small, square, 5, -5), { zoom: 0.5, x: 0.5, y: 0 });
+  // A wide picture at zoom 1 moves only from side to side.
+  const wide = { width: 1200, height: 800 };
+  assert.deepEqual(clampCrop({ zoom: 1, x: -2, y: 0.3 }, wide), { zoom: 1, x: -0.5, y: 0 });
+});
+
+test("CLI-50 zooming with two fingers or the wheel keeps the point under them", () => {
+  const square = { width: 400, height: 400 };
+  const point = { x: 0.25, y: 0.25 };
+  const zoomed = zoomAt(startCrop(square), square, 2, point);
+  // The picture's point under (0.25, 0.25) is still its quarter point.
+  assert.equal((point.x - zoomed.x) / zoomed.zoom, 0.25);
+  assert.equal((point.y - zoomed.y) / zoomed.zoom, 0.25);
 });
 
 test("CLI-50 the quality falls until the icon fits the limit", async () => {

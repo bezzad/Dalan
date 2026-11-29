@@ -79,7 +79,7 @@ createServer((request, response) => {
     response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? {}));
     return;
   }
-  const harness = ["/harness.html", "/dashboard.html"].includes(path);
+  const harness = ["/harness.html", "/dashboard.html", "/cropper.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
   const app = ["/", "/guide/site", "/guide/bot", "/guide/login", "/faq", "/@mofidbot"].includes(path) || path.startsWith("/dashboard/");
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
