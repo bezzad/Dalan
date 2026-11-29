@@ -1,5 +1,6 @@
 // Calls to the server. Same origin only; the session is a cookie the browser sends by itself.
 import { adminListQuery } from "./adminTables.ts";
+import type { LoginMode } from "./loginGuide.ts";
 import { createCaller } from "./caller.ts";
 import type { Message, Page } from "./messages.ts";
 import type { PublicNumbers, ShowcaseBot } from "./pages.ts";
@@ -287,6 +288,8 @@ export interface Site {
   online: boolean;
   /** SITE-26: the proxy asks for Dalan's login. */
   login?: boolean;
+  /** SITE-29: "off", "dalan" or "passkey" (only the owner). */
+  login_mode?: LoginMode;
 }
 
 /** AUTH-40: a site with Login with Dalan on; `secret` only right after turn on or New secret. */
@@ -491,6 +494,8 @@ export const api = {
     (await call<{ requests: SiteRequest[] }>("GET", `/api/sites/${siteId}/requests?after=${after}`)).requests,
   /** SITE-26 */
   setProxyLogin: (siteId: number, on: boolean) => call<Site>("PUT", `/api/sites/${siteId}/login`, { on }),
+  /** SITE-29: "off", "dalan" or "passkey" (CLI-139). */
+  setLoginMode: (siteId: number, mode: LoginMode) => call<Site>("PUT", `/api/sites/${siteId}/login`, { mode }),
   /** AUTH-40 */
   loginClients: async () => (await call<{ clients: LoginClient[] }>("GET", "/api/oauth/clients")).clients,
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),

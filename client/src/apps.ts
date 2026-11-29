@@ -5,7 +5,7 @@ import { errorText, type App, type Screen } from "./app.ts";
 import { defaultSiteName, httpCommand } from "./appGuide.ts";
 import { h } from "./dom.ts";
 import { docsMenu, emptyState, newButton } from "./listPage.ts";
-import { discoveryUrl } from "./loginGuide.ts";
+import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGuide.ts";
 import { builderStep } from "./builder.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
@@ -160,7 +160,7 @@ export function appsScreen(app: App): Screen {
 
   /**
    * CLI-97: Login with Dalan for each site: the switch (AUTH-40), the client id, New secret (shown once, with Copy), the discovery
-   * address, and "Require login on the proxy" (SITE-26). Drawn again only when the sites change, so a secret on screen stays.
+   * address, "Require login on the proxy" (SITE-26) and "Only me, with my passkey" (CLI-139). Drawn again only when the sites change, so a secret on screen stays.
    */
   function loginCard(mine: MySites, siteUrl: string, clients: LoginClient[]): { element: HTMLElement; draw: () => void } {
     const on = new Set(clients.map(client => client.client_id));
@@ -222,12 +222,24 @@ export function appsScreen(app: App): Screen {
           ...(secret ? [h("p", { class: "note" }, t("secretOnce")), codeBlock(secret)] : []),
           h("div", { class: "row" }, newSecret),
         ] : []),
-        switchRow(`proxy-${entry.id}`, t("proxyLoginSwitch"), entry.login === true, async value => {
-          const saved = await api.setProxyLogin(entry.id, value);
+        switchRow(`proxy-${entry.id}`, t("proxyLoginSwitch"), loginSwitches(entry.login_mode).dalan, async value => {
+          const saved = await api.setLoginMode(entry.id, modeFor("dalan", value));
           entry.login = saved.login;
+          entry.login_mode = saved.login_mode;
           toast(t(value ? "proxyLoginOn" : "proxyLoginOff"));
+          draw();
         }),
-        h("p", { class: "note" }, t("proxyLoginNote")));
+        h("p", { class: "note" }, t("proxyLoginNote")),
+        // CLI-139: only the owner, with a passkey (SITE-29); it and the Dalan login turn each other off.
+        switchRow(`passkey-${entry.id}`, t("passkeySwitch"), loginSwitches(entry.login_mode).passkey, async value => {
+          const saved = await api.setLoginMode(entry.id, modeFor("passkey", value));
+          entry.login = saved.login;
+          entry.login_mode = saved.login_mode;
+          toast(t(value ? "passkeyOn" : "passkeyOff"));
+          draw();
+        }),
+        h("p", { class: "note" }, t("passkeyNote")),
+        ...(loginSwitches(entry.login_mode).passkey ? [codeBlock(passkeyCommands(entry.name))] : []));
     }
 
     function draw(): void {

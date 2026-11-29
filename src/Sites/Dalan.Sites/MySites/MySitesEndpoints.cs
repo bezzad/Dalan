@@ -2,6 +2,7 @@ using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
+using Dalan.Sites.Passkeys;
 using Dalan.Sites.Traffic;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Builder;
@@ -13,10 +14,20 @@ namespace Dalan.Sites.MySites;
 
 internal sealed record ReserveRequest(string? Name);
 
-internal sealed record LoginRequest(bool? On);
+/// <summary>SITE-26: <c>{"on":true}</c> is mode dalan; SITE-29: <see cref="Mode"/> "off", "dalan" or "passkey", with fresh paths (SITE-36).</summary>
+internal sealed record LoginRequest(bool? On, string? Mode, string[]? Fresh);
 
-/// <summary>SITE-16; <see cref="Login"/>: SITE-26, the proxy asks for Dalan's login.</summary>
-internal sealed record SiteJson(long Id, string Name, string Url, bool Online, DateTimeOffset CreatedAt, bool Login);
+/// <summary>
+/// SITE-16; <see cref="Login"/>: SITE-26, the proxy asks for Dalan's login. <see cref="LoginMode"/> and <see cref="Fresh"/>: SITE-29,
+/// SITE-36.
+/// </summary>
+internal sealed record SiteJson(
+    long Id, string Name, string Url, bool Online, DateTimeOffset CreatedAt, bool Login, string LoginMode, string[] Fresh)
+{
+    public static SiteJson Of(Site site, SitesOptions settings, TunnelHub hub, SiteLogins logins) => new(
+        site.Id, site.Name, settings.UrlOf(site.Name), hub.IsOnline(site.Name), site.CreatedAt, logins.IsOn(site.Name),
+        logins.ModeOf(site.Name), logins.Of(site.Name)?.FreshPaths ?? []);
+}
 
 /// <summary>SITE-27: the last requests of one site, oldest first.</summary>
 internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests);
@@ -37,22 +48,26 @@ internal static class MySitesEndpoints
             var settings = options.CurrentValue;
             var mine = await book.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted);
             return SitesJson.Ok(new MySitesJson(settings.Domain, settings.Scheme, settings.TunnelUrl,
-                mine.Select(s => new SiteJson(s.Id, s.Name, settings.UrlOf(s.Name), hub.IsOnline(s.Name), s.CreatedAt, logins.IsOn(s.Name)))));
+                mine.Select(s => SiteJson.Of(s, settings, hub, logins))));
         });
 
-        // SITE-26: the switch "Require login on the proxy".
+        // SITE-26: the switch "Require login on the proxy"; SITE-29: or only the owner, with a passkey.
         sites.MapPut("/{siteId:long}/login", async (
             long siteId, HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IAuditLog audit, IOptionsMonitor<SitesOptions> options) =>
         {
             var userId = TunnelEndpoints.UserId(http);
-            if (await SitesJson.ReadAsync<LoginRequest>(http) is not { On: { } on })
-                return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_request", "Send {\"on\":true} or {\"on\":false}.");
-            if (!await logins.SetAsync(userId, siteId, on, http.RequestAborted))
+            var asked = await SitesJson.ReadAsync<LoginRequest>(http);
+            var mode = asked?.Mode ?? (asked?.On is { } on ? (on ? LoginMode.Dalan : LoginMode.Off) : null);
+            var fresh = PasskeyGate.CleanFreshPaths(asked?.Fresh);
+            if (!LoginMode.IsKnown(mode) || fresh is null)
+                return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_request",
+                    "Send {\"mode\":\"off\"}, {\"mode\":\"dalan\"} or {\"mode\":\"passkey\",\"fresh\":[\"/admin\"]} (each fresh path starts with /, at most 20).");
+            if (await logins.SetAsync(userId, siteId, mode!, fresh, http.RequestAborted) is not { } name)
                 return SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this id.");
             var site = (await book.ListAsync(userId, http.RequestAborted)).Single(s => s.Id == siteId);
-            await audit.RecordAsync(userId, on ? "site.login.on" : "site.login.off", $"site {site.Name}", null, http.RequestAborted);
-            var settings = options.CurrentValue;
-            return SitesJson.Ok(new SiteJson(site.Id, site.Name, settings.UrlOf(site.Name), hub.IsOnline(site.Name), site.CreatedAt, on));
+            await audit.RecordAsync(userId, mode switch { LoginMode.Off => "site.login.off", LoginMode.Dalan => "site.login.on", _ => "site.login.passkey" }, $"site {name}",
+                fresh.Length > 0 && mode == LoginMode.Passkey ? "fresh " + string.Join(',', fresh) : null, http.RequestAborted);
+            return SitesJson.Ok(SiteJson.Of(site, options.CurrentValue, hub, logins));
         });
 
         // SITE-24: a name is kept before any agent runs; 200 when it is already the caller's.
@@ -69,7 +84,7 @@ internal static class MySitesEndpoints
             var (error, bad, claimed) = await book.ClaimAsync(userId, [name], http.RequestAborted);
             if (error != ClaimError.None) return TunnelEndpoints.ClaimFailed(error, bad, settings);
             var site = (await book.ListAsync(userId, http.RequestAborted)).Single(s => s.Name == claimed[0]);
-            var json = new SiteJson(site.Id, site.Name, settings.UrlOf(site.Name), hub.IsOnline(site.Name), site.CreatedAt, logins.IsOn(site.Name));
+            var json = SiteJson.Of(site, settings, hub, logins);
             return before.Any(s => s.Id == site.Id) ? SitesJson.Ok(json) : Results.Json(json, SitesJson.Options, statusCode: StatusCodes.Status201Created);
         });
 

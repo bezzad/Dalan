@@ -2,6 +2,7 @@ using System.Net;
 using Dalan.Sites.Demos;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
+using Dalan.Sites.Passkeys;
 using Dalan.Sites.Traffic;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Http;
@@ -14,12 +15,15 @@ namespace Dalan.Sites.Proxy;
 /// <summary>SITE-08 to SITE-12: a visitor request to "name.(sites domain)" goes through the site's session and back.</summary>
 internal sealed class SiteProxy(
     TunnelHub hub, SiteBook book, DemoBook demos, IOptionsMonitor<SitesOptions> options, TimeProvider time, IConfiguration configuration,
-    SiteLogins logins, LoginGate gate, SiteTraffic traffic)
+    SiteLogins logins, LoginGate gate, PasskeyGate passkeys, SiteTraffic traffic)
 {
     /// <summary>SITE-26: who the visitor is, for the site. Only the proxy sets them; a visitor's own are always dropped.</summary>
     public const string UserHeader = "X-Dalan-User";
 
     public const string NameHeader = "X-Dalan-Name";
+
+    /// <summary>SITE-26, SITE-29: every cookie of the proxy (login, passkey and their states) starts so; none reaches the site.</summary>
+    private const string OwnCookiePrefix = "__Host-dalan_";
 
     /// <summary>Headers of one connection only; they never pass a proxy (RFC 9110 section 7.6.1).</summary>
     private static readonly HashSet<string> HopByHop = new(StringComparer.OrdinalIgnoreCase)
@@ -55,6 +59,9 @@ internal sealed class SiteProxy(
             return;
         }
 
+        // SITE-29: only the owner, with a passkey; nothing reaches the site before the gate says yes.
+        if (site.Length > 0 && logins.Of(site) is { Mode: LoginMode.Passkey } owner && !await passkeys.AllowAsync(http, site, owner)) return;
+
         LoginTicket? login = null;
         if (site.Length > 0 && logins.IsOn(site) && (login = gate.Read(http, site)) is null)
         {
@@ -76,9 +83,18 @@ internal sealed class SiteProxy(
         await RelayAsync(http, session, site, http.Request.Path, null, login);
     }
 
-    /// <summary>SITE-26: "/.dalan/callback" ends a login and goes back to the page it started on; "/.dalan/logout" ends it.</summary>
+    /// <summary>
+    /// SITE-26: "/.dalan/callback" ends a login and goes back to the page it started on; "/.dalan/logout" ends it.
+    /// SITE-29 to SITE-31: "/.dalan/passkey" and below are the passkey pages and calls.
+    /// </summary>
     private async Task OwnPathAsync(HttpContext http, string site, PathString own)
     {
+        if (own.StartsWithSegments("/passkey", out var rest))
+        {
+            await passkeys.HandleAsync(http, site, rest);
+            return;
+        }
+
         if (own == "/callback" && logins.IsOn(site))
         {
             var (back, error) = await gate.CallbackAsync(http, site);
@@ -96,6 +112,7 @@ internal sealed class SiteProxy(
         if (own == "/logout")
         {
             LoginGate.Logout(http);
+            PasskeyGate.Logout(http);
             await PageAsync(http, StatusCodes.Status200OK, "logged_out");
             return;
         }
@@ -359,8 +376,7 @@ internal sealed class SiteProxy(
         if (headers.TryGetValue("Cookie", out var cookies))
         {
             var kept = cookies.SelectMany(line => line.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-                .Where(pair => !pair.StartsWith(LoginGate.Cookie + "=", StringComparison.Ordinal)
-                    && !pair.StartsWith(LoginGate.StateCookie + "=", StringComparison.Ordinal))
+                .Where(pair => !pair.StartsWith(OwnCookiePrefix, StringComparison.Ordinal))
                 .ToArray();
             if (kept.Length == 0) headers.Remove("Cookie");
             else headers["Cookie"] = [string.Join("; ", kept)];

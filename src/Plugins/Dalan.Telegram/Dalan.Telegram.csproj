@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Relay/Dalan.Relay.Contracts/Dalan.Relay.Contracts.csproj" />
+    <ProjectReference Include="../../Sites/Dalan.Sites.Contracts/Dalan.Sites.Contracts.csproj" />
   </ItemGroup>
 </Project>

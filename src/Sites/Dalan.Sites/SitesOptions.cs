@@ -64,6 +64,24 @@ public sealed class SitesOptions
     /// <summary>SITE-27: how many of the last requests of each site its owner can see in "Inspect traffic"; 1 to 500 (0 keeps none).</summary>
     public int TrafficRequests { get; set; }
 
+    /// <summary>SITE-31: life of a one-time link to add a passkey.</summary>
+    public int PasskeyLinkMinutes { get; set; }
+
+    /// <summary>SITE-32: life of the passkey session cookie on a site host.</summary>
+    public int PasskeyLoginHours { get; set; }
+
+    /// <summary>SITE-36: how old the passkey check may be on a fresh path of a site.</summary>
+    public int PasskeyFreshMinutes { get; set; }
+
+    /// <summary>SITE-34: POST calls under /.dalan/passkey per visitor address per minute.</summary>
+    public int PasskeyCallsPerMinute { get; set; }
+
+    /// <summary>SITE-30: time between the challenge and the signed answer of one passkey ceremony.</summary>
+    public int PasskeyStateMinutes { get; set; }
+
+    /// <summary>SITE-30: the relying party id of the passkeys: the host of <see cref="Domain"/>.</summary>
+    public string PasskeyRpId => HostOnly(Domain).ToLowerInvariant();
+
     public long MaxBodyBytes => MaxBodyMb * 1024L * 1024L;
 
     public long MaxAnswerBytes => MaxAnswerMb * 1024L * 1024L;

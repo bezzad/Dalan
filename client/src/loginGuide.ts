@@ -115,10 +115,12 @@ redirect_uri    ${a.callback}   (or ${localTests} for tests)
 scope           openid profile   (+ email)
 PKCE            S256, required`;
   const run = "dalan http 3000 --name shop --login";
+  const passkey = passkeyCommands("shop");
   return lang === "fa" ? [
     { title: "یک سایت در دالان داشته باشید", text: "ابتدا سایت خود را با راهنمای سایت روی دالان آنلاین کنید. «ورود با دالان» برای سایت‌هایی است که در «برنامه‌های من» دارید؛ نمونه‌ی این راهنما سایت shop است." },
     { title: "راه ۱: یک گزینه را روشن کنید، بدون کد", text: `ساده‌ترین راه: در «برنامه‌های من» گزینه‌ی «بازدیدکنندگان اول وارد دالان شوند» را برای سایت روشن کنید، یا برنامه‌ی رابط را با --login اجرا کنید. بازدیدکننده‌ای که وارد نشده است، به صفحه‌ی ورود دالان می‌رود و بعد به همان صفحه‌ی ${a.site} برمی‌گردد.`, code: run },
     { title: "کاربر را در برنامه‌ی خود بخوانید", text: "هر درخواست با دو سرآیند به برنامه‌ی شما می‌رسد: X-Dalan-User (شناسه‌ی کاربر، مخصوص همین سایت) و X-Dalan-Name (نام، با کدگذاری درصدی UTF-8). بازدیدکننده نمی‌تواند این سرآیندها را خودش بفرستد. خروج: /.dalan/logout روی همان سایت.", samples: proxySamples() },
+    { title: "فقط خودتان، با کلید عبور", text: "برای صفحه‌ی مدیریت، داشبورد خانه یا ابزار خصوصی: در «برنامه‌های من» گزینه‌ی «فقط خودم، با کلید عبور» را روشن کنید یا فرمان زیر را بزنید. دیگر هیچ درخواستی (حتی WebSocket) بدون کلید عبور شما به برنامه نمی‌رسد. ثبت کلید عبور آزاد نیست: فقط با پیوند یک‌بارمصرف فرمان link (یا متد sendPasskeyLink بات خودتان) که چند دقیقه کار می‌کند. پیوند را روی آیفون یا مکی باز کنید که باید کلید را نگه دارد؛ Face ID یا Touch ID کافی است و iCloud Keychain آن را همگام می‌کند. یک کلید عبور همه‌ی سایت‌های شما را باز می‌کند. با --fresh مسیرهای حساس پس از چند دقیقه دوباره کلید عبور می‌خواهند. گوشی گم شد؟ reset همه‌ی کلیدها را پاک می‌کند، همه را بیرون می‌کند و پیوند تازه می‌دهد.", code: passkey },
     { title: "راه ۲: OpenID Connect را روشن کنید", text: "اگر خودتان ورود را در برنامه می‌سازید، در «برنامه‌های من» گزینه‌ی «ورود با دالان» را برای سایت روشن کنید. شناسه‌ی کلاینت نام سایت است. رمز کلاینت فقط یک بار نمایش داده می‌شود؛ آن را کپی کنید و بیرون از کد نگه دارید. «رمز جدید» رمز قبلی را بلافاصله از کار می‌اندازد." },
     { title: "این مقدارها را در کتابخانه‌ی خود بگذارید", text: "هر کتابخانه‌ی استاندارد OpenID Connect کار می‌کند. آدرس بازگشت باید روی آدرس خود سایت باشد.", code: facts },
     { title: "نمونه‌ی کد", text: "کتابخانه‌ی خود را انتخاب کنید:", samples: loginSamples(a) },
@@ -128,12 +130,34 @@ PKCE            S256, required`;
     { title: "Have a site on Dalan", text: "First put your site online with the site guide. Login with Dalan is for the sites in \"My apps\"; this guide uses the site shop." },
     { title: "Way 1: turn on one switch, no code", text: `The easy way: in "My apps" turn on "Visitors log in with Dalan first" for the site, or run the Dalan program with --login. A visitor who is not logged in goes to Dalan's login, then back to the same page of ${a.site}.`, code: run },
     { title: "Read the user in your app", text: "Each request reaches your app with two headers: X-Dalan-User (the user's id, only for this site) and X-Dalan-Name (the name, percent-encoded UTF-8). A visitor cannot send these headers themselves. Log out: /.dalan/logout on the same site.", samples: proxySamples() },
+    { title: "Only you, with your passkey", text: "For an admin page, a home dashboard or a private tool: turn on \"Only me, with my passkey\" in \"My apps\", or run the command below. Then no request (WebSocket too) reaches your app without your passkey. Nobody can add a passkey freely: only with the one-time link of the link command (or the sendPasskeyLink method of your own bot), which works for a few minutes. Open the link on the iPhone or Mac that should hold the passkey; Face ID or Touch ID is enough, and iCloud Keychain syncs it. One passkey opens all your sites. With --fresh, sensitive paths ask for the passkey again after a few minutes. Lost your phone? reset removes every passkey, logs everyone out and prints a new link.", code: passkey },
     { title: "Way 2: turn on OpenID Connect", text: "If your app does the login itself, turn on \"Login with Dalan\" for the site in \"My apps\". The client id is the site name. The client secret is shown only once: copy it and keep it outside your code. \"New secret\" stops the old one at once." },
     { title: "Put these values in your library", text: "Any standard OpenID Connect library works. The return address must be on the site's own address.", code: facts },
     { title: "Code samples", text: "Pick your library:", samples: loginSamples(a) },
     { title: "The user's privacy", text: "A site never gets the phone number. The user id (sub) is different for each site. The email comes only when you ask for email and the user ticks it. The user sees and removes the sites they allowed in \"Login and security\"." },
     { title: "If it does not work", text: "error=access_denied means the user said no; error=invalid_request means no PKCE. A wrong return address is refused on Dalan's own page. A 400 invalid_grant from the token step means the secret, the code or the verifier is wrong, or the code was used. There are no refresh tokens: keep your site's own session after the login." },
   ];
+}
+
+/** CLI-139: the passkey commands of the guide and of the My apps card. */
+export function passkeyCommands(site: string): string {
+  return `dalan passkey on ${site} --fresh /admin
+dalan passkey link ${site}
+dalan passkey list
+dalan passkey reset`;
+}
+
+/** SITE-29: how a site asks its visitors to log in. */
+export type LoginMode = "off" | "dalan" | "passkey";
+
+/** CLI-139: what the two switches of a site's card show. They turn each other off, so at most one is on. */
+export function loginSwitches(mode: LoginMode | undefined): { dalan: boolean; passkey: boolean } {
+  return { dalan: mode === "dalan", passkey: mode === "passkey" };
+}
+
+/** CLI-139: the mode one switch asks for. Turning a switch on replaces the other one's mode; off is no login. */
+export function modeFor(which: "dalan" | "passkey", on: boolean): LoginMode {
+  return on ? which : "off";
 }
 
 /** AUTH-41: the query of /oauth/authorize as the site sent it, for the consent screen to post. */

@@ -2245,6 +2245,86 @@
     "risky": false,
     "restart": false
   },
+  "Sites:PasskeyLinkMinutes": {
+    "group": "Sites",
+    "name": {
+      "fa": "عمر پیوند افزودن کلید عبور",
+      "en": "Passkey link lasts"
+    },
+    "help": {
+      "fa": "مدتی که پیوند یک‌بارمصرف افزودن کلید عبور (passkey) کار می‌کند.",
+      "en": "How long a one-time link to add a passkey works."
+    },
+    "unit": "minutes",
+    "min": 1,
+    "max": 1440,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:PasskeyLoginHours": {
+    "group": "Sites",
+    "name": {
+      "fa": "عمر ورود با کلید عبور",
+      "en": "Passkey login lasts"
+    },
+    "help": {
+      "fa": "صاحب سایتی که فقط با کلید عبور باز می‌شود، پس از این مدت دوباره با Face ID یا Touch ID وارد می‌شود.",
+      "en": "On a site open only with a passkey, the owner checks the passkey again after this time."
+    },
+    "unit": "hours",
+    "min": 1,
+    "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:PasskeyFreshMinutes": {
+    "group": "Sites",
+    "name": {
+      "fa": "تازگی کلید عبور برای مسیرهای حساس",
+      "en": "Fresh passkey for sensitive paths"
+    },
+    "help": {
+      "fa": "در مسیرهای حساسی که صاحب سایت تعیین کرده، ورودی که از این قدیمی‌تر است دوباره کلید عبور می‌خواهد.",
+      "en": "On the sensitive paths the owner chose, a login older than this asks for the passkey again."
+    },
+    "unit": "minutes",
+    "min": 1,
+    "max": 1440,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:PasskeyCallsPerMinute": {
+    "group": "Sites",
+    "name": {
+      "fa": "تلاش‌های کلید عبور در دقیقه",
+      "en": "Passkey tries per minute"
+    },
+    "help": {
+      "fa": "بیشترین درخواست ورود یا افزودن کلید عبور از یک نشانی در هر دقیقه.",
+      "en": "The most passkey login or add calls from one address in a minute."
+    },
+    "unit": "requests",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:PasskeyStateMinutes": {
+    "group": "Sites",
+    "name": {
+      "fa": "مهلت تأیید کلید عبور",
+      "en": "Passkey check wait"
+    },
+    "help": {
+      "fa": "مدتی که بازدیدکننده برای تأیید کلید عبور در مرورگر دارد.",
+      "en": "Time a visitor has to confirm the passkey in the browser."
+    },
+    "unit": "minutes",
+    "min": 1,
+    "max": 60,
+    "risky": false,
+    "restart": false
+  },
   "Sites:MaxAnswerMb": {
     "group": "Sites",
     "name": {

@@ -1,7 +1,7 @@
 // Rules: CLI-97, AUTH-41, AUTH-43
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, proxySamples } from "../src/loginGuide.ts";
+import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
 import { loginTarget, safeNext } from "../src/next.ts";
 import { pageFor, type PublicNumbers } from "../src/pages.ts";
 
@@ -58,4 +58,20 @@ test("AUTH-43 the consent screen says what the site gets, never the phone", () =
   assert.deepEqual(consentItems(["openid"]), ["consentId"]);
   assert.deepEqual(consentItems(["openid", "profile", "email"]), ["consentId", "consentName"]);
   assert.equal(hostOf("https://shop.dalans.ir"), "shop.dalans.ir");
+});
+
+// Rule: CLI-139
+test("CLI-139 the passkey switch and the Dalan login switch turn each other off", () => {
+  assert.deepEqual(loginSwitches("passkey"), { dalan: false, passkey: true });
+  assert.deepEqual(loginSwitches("dalan"), { dalan: true, passkey: false });
+  assert.deepEqual(loginSwitches(undefined), { dalan: false, passkey: false });
+  assert.equal(modeFor("passkey", true), "passkey");
+  assert.equal(modeFor("dalan", true), "dalan");
+  assert.equal(modeFor("passkey", false), "off");
+  assert.match(passkeyCommands("vault"), /dalan passkey link vault/);
+  for (const lang of ["fa", "en"] as const) {
+    const all = JSON.stringify(loginGuideSteps(lang, numbers));
+    assert.ok(all.includes("dalan passkey on shop --fresh /admin"), `${lang}: the passkey way`);
+    assert.ok(all.includes("sendPasskeyLink"), `${lang}: the bot's way`);
+  }
 });

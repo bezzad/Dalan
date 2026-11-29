@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Dalan.Relay.Contracts;
+using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Dalan.Telegram;
 
@@ -76,6 +78,9 @@ public static class TelegramAdapter
             // TG-09: Dalan has no webhook to delete, and shows no "typing" yet. Libraries call both and expect true.
             "DELETEWEBHOOK" or "SENDCHATACTION" => TelegramJson.Ok(true),
             "SETCHATMENUBUTTON" => call.SetMenuButton(),
+            // TG-27: Dalan's own method; the link goes to the owner's chat, never to the bot.
+            "SENDPASSKEYLINK" => await call.SendPasskeyLinkAsync(
+                http.RequestServices.GetService<IBotAdmin>(), http.RequestServices.GetService<IPasskeyLinks>()),
             _ => TelegramJson.BadRequest($"method {method} is not supported by Dalan"),
         };
     }
@@ -397,6 +402,33 @@ public static class TelegramAdapter
 
             var type = scope is { } s && s.TryGetProperty("type", out var t) ? t.GetString() : "default";
             return type is "default" or "all_private_chats";
+        }
+
+        /// <summary>
+        /// TG-27: a one-time passkey link (SITE-31) for the bot's owner, sent by the bot into the owner's own chat with it. The answer
+        /// is only true: the bot never holds the link.
+        /// </summary>
+        public async Task<IResult> SendPasskeyLinkAsync(IBotAdmin? bots, IPasskeyLinks? links)
+        {
+            if (bots is null || links is null) return TelegramJson.BadRequest("method sendPasskeyLink is not supported by Dalan");
+            if (await bots.FindAsync(bot.Id, cancellationToken) is not { } found) return TelegramJson.Error(StatusCodes.Status401Unauthorized, "Unauthorized");
+            var (link, error) = await links.CreateAsync(found.OwnerUserId, parameters.Text("site"), cancellationToken);
+            if (link is null)
+                return TelegramJson.BadRequest(error switch
+                {
+                    PasskeyLinkError.SiteNotFound => "site not found",
+                    PasskeyLinkError.SitesOff => "sites are off on this server",
+                    _ => "no site",
+                });
+
+            var minutes = Math.Max(1, (int)Math.Round((link.ExpiresAt - DateTimeOffset.UtcNow).TotalMinutes));
+            var text = $"""
+                پیوند یک‌بارمصرف افزودن کلید عبور برای {link.Site} (فقط یک بار، تا {minutes} دقیقه):
+                One-time link to add a passkey for {link.Site} (works once, for {minutes} minutes):
+                {link.Url}
+                """;
+            var (sent, _) = await gateway.SendAsync(bot.Id, found.OwnerUserId, new OutgoingMessage(text), cancellationToken);
+            return sent == BotError.None ? TelegramJson.Ok(true) : ErrorOf(sent, "send", withFile: false);
         }
 
         /// <summary>TG-26: a chat moved by an account merge answers like a Telegram group that moved, with migrate_to_chat_id.</summary>
