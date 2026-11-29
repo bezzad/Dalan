@@ -7,4 +7,4 @@ Owner asked 2026-11-29 after dalanet.ir and the whole server froze during a self
       lines), pull_deploy_test (the build gets the no-build-server settings)
 - [x] 3. Caddyfile `lb_try_duration`, `lb_try_interval`, `health_uri`, `health_interval`; unit lines; `pull-deploy.sh` exports
 - [x] 4. Docs: SERVER.md, ARCHITECTURE decisions log
-- [ ] 5. CI green, final review, merge, archive. The owner runs `install.sh` once on the server
+- [x] 5. CI green, final review, merge (#187), archive. The owner runs `install.sh` once on the server
