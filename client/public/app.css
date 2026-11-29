@@ -1454,3 +1454,60 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 /* CLI-119: a phone written but not verified (AUTH-48) is red until its SMS code is right. */
 input.unverified { border-color: var(--danger); color: var(--danger); }
 .badge.unverified { color: var(--danger); border-color: var(--danger); }
+
+/* CLI-131: the cookie pill, at the bottom in the middle until a choice is made. */
+.cookie-notice {
+  position: fixed; inset-block-end: calc(16px + var(--safe-bottom)); inset-inline-start: 50%; z-index: 40; translate: -50% 0;
+  display: flex; align-items: center; gap: 2px; max-width: calc(100vw - 32px); padding: 4px 4px 4px 14px; padding-inline: 14px 4px;
+  border: 1px solid var(--control-line); border-radius: 999px; background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+  font-size: 14px; white-space: nowrap;
+}
+[dir="rtl"] .cookie-notice { translate: 50% 0; }
+.cookie-notice > span { margin-inline-end: 6px; }
+.cookie-notice .round { display: inline-grid; place-items: center; width: 32px; height: 32px; min-height: 32px; border: 0; color: var(--muted); }
+.cookie-notice .round:hover, .cookie-notice .round:focus-visible { color: var(--text); background: var(--line); }
+.cookie-notice .round .icon { width: 18px; height: 18px; }
+
+/* CLI-132: the privacy preferences page. */
+.prefs-lead { margin: 0; color: var(--muted); }
+.prefs-lead a { color: var(--brand); }
+.card.prefs { gap: 0; }
+.card.prefs > h2 { margin: 0 0 8px; }
+.card.prefs > .note { margin: 0; }
+.prefs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.prefs-row h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.prefs-row.choices { margin-block-start: 20px; padding-block-end: 16px; border-block-end: 1px solid var(--line); }
+.prefs-row .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.prefs-row .always { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+.prefs-group { padding-block: 16px; }
+.prefs-group + .prefs-group { border-block-start: 1px solid var(--line); }
+.prefs-group:last-child { padding-block-end: 0; }
+.prefs-item summary { display: flex; gap: 10px; padding-block: 8px; cursor: pointer; list-style: none; }
+.prefs-item summary::-webkit-details-marker { display: none; }
+.prefs-item summary .glyph { flex: none; width: 16px; height: 16px; margin-block-start: calc((1lh - 16px) / 2); color: var(--muted); transition: rotate .15s; }
+[dir="rtl"] .prefs-item summary .glyph { scale: -1 1; }
+.prefs-item[open] summary .glyph { rotate: 90deg; }
+[dir="rtl"] .prefs-item[open] summary .glyph { rotate: -90deg; }
+.prefs-item summary > span, .prefs-none { display: flex; flex-direction: column; gap: 2px; }
+.prefs-item summary strong, .prefs-none strong { font-size: 14px; font-weight: 600; }
+.prefs-item dl.facts { margin: 4px 0 8px; margin-inline-start: 26px; padding: 12px; border-radius: 8px; background: var(--bg); font-size: 14px; }
+.prefs-item dl.facts dt { display: flex; flex-direction: column; color: var(--text); }
+.prefs-item dl.facts dt code { align-self: flex-start; font-family: var(--mono); font-size: 13px; }
+.prefs-item dl.facts dt .note { font-size: 12px; }
+.prefs-none { margin-block-start: 8px; padding: 12px; border-radius: 8px; background: var(--bg); }
+@media (max-width: 560px) {
+  .prefs-item dl.facts { grid-template-columns: 1fr; gap: 2px; margin-inline-start: 0; }
+  .prefs-item dl.facts dd + dt { margin-block-start: 10px; }
+  .prefs-row.choices { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .prefs-item summary .glyph { transition: none; } }
+
+/* CLI-132: a switch drawn from a checkbox; both on this page are read-only. */
+input.switch {
+  appearance: none; flex: none; width: 36px; height: 20px; min-height: 0; margin: 0; border-radius: 999px; cursor: not-allowed;
+  background: var(--control-line) radial-gradient(circle at 10px 50%, #fff 6px, transparent 6.5px) no-repeat;
+}
+input.switch:checked { background: var(--brand) radial-gradient(circle at calc(100% - 10px) 50%, #fff 6px, transparent 6.5px) no-repeat; }
+[dir="rtl"] input.switch { background: var(--control-line) radial-gradient(circle at calc(100% - 10px) 50%, #fff 6px, transparent 6.5px) no-repeat; }
+[dir="rtl"] input.switch:checked { background: var(--brand) radial-gradient(circle at 10px 50%, #fff 6px, transparent 6.5px) no-repeat; }
+input.switch:disabled:not(:checked) { opacity: .6; }
