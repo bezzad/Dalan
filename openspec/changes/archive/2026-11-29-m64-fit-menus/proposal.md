@@ -1,4 +1,4 @@
-# m63: menus fit a phone screen
+# m64: menus fit a phone screen
 
 ## Why
 The owner (2026-11-29, screenshot of `/bots` in Persian on a phone): the Documentation menu opens past the left edge

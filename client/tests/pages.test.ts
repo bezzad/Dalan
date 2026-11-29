@@ -1,7 +1,8 @@
-// Rules: CLI-26, CLI-27, CLI-28, CLI-29, CLI-30, CLI-37, CLI-56
+// Rules: CLI-26, CLI-27, CLI-28, CLI-29, CLI-30, CLI-37, CLI-56, CLI-126
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { about, botPageUsername, categoryName, faqItems, initial, landing, notOffered, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, type PublicNumbers } from "../src/pages.ts";
+import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, notOffered, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type PublicNumbers } from "../src/pages.ts";
+import { texts } from "../src/i18n.ts";
 
 const numbers: PublicNumbers = { history_messages: 200, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60,
   site_url: "https://dalanet.ir", bot_api_url: "https://api.dalanet.ir", contact_max_length: 2000 };
@@ -19,12 +20,11 @@ test("CLI-26 the landing page has the three messages in order and never says tun
   }
 });
 
-test("CLI-26 the bot card shows users, Dalan and your computer, and the computer only calls out", () => {
+test("CLI-26 the bot card shows users, Dalan and your computer at home", () => {
   const [en, fa] = [products.en[0]!, products.fa[0]!];
   assert.match(en.from, /users/i);
   assert.match(en.frame, /your computer/i);
-  assert.match(en.frame, /outgoing only/);
-  assert.match(fa.frame, /خروجی/);
+  assert.match(fa.frame, /کامپیوتر شما/);
   // The traffic splits in two below Dalan, like two bots on one computer.
   for (const product of [...products.en, ...products.fa]) assert.equal(product.branches.length, 2);
 });
@@ -147,3 +147,21 @@ test("CLI-30 the ready prompt names the addresses from the server and no key", (
   assert.match(readyPrompt("en", "https://other.ir", "https://bots.other.ir"), /https:\/\/bots\.other\.ir/);
 });
 
+
+test("CLI-126 beginner texts use plain words, not how Dalan works inside", () => {
+  const jargon = /long.?poll|getUpdates|relay|tunnel|تونل|public IP|IP عمومی|connects? (only )?out|calls out|outgoing|خروجی|proxy|پروکسی|hash|هش|rate limit|proof of work|Web Push|subdomain|زیردامنه|\bagent\b/i;
+  const beginnerKeys = ["siteFlowIntro", "botFlowIntro", "flowInstall", "flowTraffic", "dockerNote", "talkNote", "botsEmptyText", "appsEmptyText",
+    "guideLoginNote", "proxyLoginSwitch", "proxyLoginNote", "proxyLoginOn", "proxyLoginOff"] as const;
+  for (const lang of ["fa", "en"] as const) {
+    const parts: unknown[] = [landing[lang], hero[lang], about[lang], products[lang], offers[lang], security[lang], tryNow[lang], labels[lang],
+      faqItems(lang, numbers, lang === "fa" ? persian : english), ...beginnerKeys.map(key => texts[lang][key])];
+    for (const part of parts) assert.doesNotMatch(JSON.stringify(part), jargon, JSON.stringify(part).slice(0, 80));
+  }
+});
+
+test("CLI-126 the hero and the closing call name both bots and sites", () => {
+  assert.match(hero.en.title, /bot and site/);
+  assert.match(hero.fa.title, /بات و سایت/);
+  assert.match(closing.en.glow, /bot or site/);
+  assert.match(closing.fa.glow, /بات یا سایت/);
+});

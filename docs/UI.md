@@ -109,7 +109,7 @@ After ngrok's login card, its principles only (owner, 2026-11-28).
 
 ## Login with Dalan (CLI-97, AUTH-41)
 - Consent screen (`/oauth/authorize`): the site header, then one card in the app column: "Log in to shop.dalans.ir with Dalan", who is logged in, what the site gets (an id only for it; the name), an email tick box (off) only when the site asks for email, the line "never your phone", then Allow (primary) and Deny. A visitor logs in first and comes back to the same address. A bad site or return address is an error card with Home, never a redirect.
-- My apps: a "Login with Dalan" card under the sites, one block per site: the OpenID Connect switch, then the client id and discovery address (`dl.facts`), the secret once in a code block with Copy, "New secret" (asks first); and the switch "Require login on the proxy" with one grey line about the headers. Turning a switch off asks first when it cannot be undone.
+- My apps: a "Login with Dalan" card under the sites, one block per site: the OpenID Connect switch, then the client id and discovery address (`dl.facts`), the secret once in a code block with Copy, "New secret" (asks first); and the switch "Visitors log in with Dalan first" with one grey line about the headers. Turning a switch off asks first when it cannot be undone.
 - Login and security: a "Sites you allowed" card, one row per site with Remove (asks first).
 
 ## Setup flow (CLI-111)
