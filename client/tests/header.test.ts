@@ -36,8 +36,10 @@ function all(root: FakeElement): FakeElement[] {
 }
 
 const documentListeners = new Map<string, (event: unknown) => void>();
+const scrolled: string[] = [];
 Object.assign(globalThis, {
   document: {
+    getElementById: (id: string) => ({ scrollIntoView: () => scrolled.push(id) }),
     createElement: (tag: string) => new FakeElement(tag),
     createElementNS: (_: string, tag: string) => new FakeElement(tag),
     addEventListener: (name: string, listener: (event: unknown) => void) => documentListeners.set(name, listener),
@@ -48,6 +50,7 @@ Object.assign(globalThis, {
 const { headerTools, publicScreen } = await import("../src/public.ts");
 const { Language } = await import("../src/i18n.ts");
 const { Theme } = await import("../src/theme.ts");
+const pages = await import("../src/pages.ts");
 
 function storage() {
   const store = new Map<string, string>();
@@ -158,8 +161,8 @@ test("CLI-26 the landing page has the plans with their guides and no install ste
     assert.ok(!byTag(content, "pre").length, "no code");
     const plans = all(content).find(element => element.getAttribute("id") === "plans")!;
     assert.deepEqual(hrefs(plans), ["/guide/bot", "/guide/site"]);
-    // Every list of the landing page with icons uses the shared ticks class.
-    for (const list of byTag(content, "ul").filter(list => byTag(list, "svg").length)) assert.ok(hasClass(list, "ticks"), list.className);
+    // Every list of the landing page with icons uses the shared ticks class (the logos of the strip are no icons, CLI-132).
+    for (const list of byTag(content, "ul").filter(list => byTag(list, "svg").some(svg => hasClass(svg, "icon")))) assert.ok(hasClass(list, "ticks"), list.className);
   }
 });
 
@@ -176,6 +179,46 @@ test("CLI-26 the hero has one call, and the strip of names follows it", () => {
     assert.equal(lists.length, 2);
     assert.ok(byTag(lists[0]!, "li").length >= 6);
     assert.equal(lists[1]!.getAttribute("aria-hidden"), "true");
+  }
+});
+
+test("CLI-131 the hero says a few words, and its call is \"Get started (free)\" to the plans, logged in or not", () => {
+  const { hero, labels } = pages;
+  assert.equal(labels.en.start, "Get started (free)");
+  assert.equal(labels.fa.start, "شروع کنید (رایگان)");
+  for (const lang of ["fa", "en"] as const) {
+    assert.ok(`${hero[lang].title} ${hero[lang].glow}`.split(/\s+/).filter(Boolean).length <= 7, `${lang}: a short title`);
+    assert.match(hero[lang].text, lang === "en" ? /Free/ : /رایگان/);
+    for (const email of [null, "user@example.com"]) {
+      const language = new Language({ lang: "", dir: "" }, storage());
+      if (lang === "en") language.toggle();
+      let entered = 0;
+      const gone: string[] = [];
+      const page = publicScreen("landing", { language, loggedIn: email !== null, email, user: null, go: path => gone.push(path),
+        enter: () => entered++, tools: document.createElement("div") }) as unknown as FakeElement;
+      const content = all(page).find(element => hasClass(element, "content"))!;
+      const calls = [content.children[0] as FakeElement, all(content).find(element => hasClass(element, "cta"))!]
+        .map(section => byTag(section, "button")[0]!);
+      scrolled.length = 0;
+      for (const call of calls) {
+        assert.equal(call.textContent, labels[lang].start, `${lang}, ${email}: the label`);
+        call.listeners.get("click")!({ preventDefault: () => {} });
+      }
+      assert.equal(entered, 0, `${lang}, ${email}: never the login or the chats`);
+      assert.deepEqual(scrolled, ["plans", "plans"]);
+      assert.deepEqual(gone, []);
+    }
+  }
+});
+
+test("CLI-132 every name of the strip has its logo, and the strip names apps and AI tools", () => {
+  const strip = all(landing("en")).find(element => hasClass(element, "strip"))!;
+  const items = byTag(byTag(strip, "ul")[0]!, "li");
+  for (const name of ["Telegram", "WhatsApp", "GitHub", "ChatGPT", "Claude", "Python"]) assert.ok(items.some(item => item.textContent === name), name);
+  for (const item of items) {
+    const logo = byTag(item, "svg")[0];
+    assert.ok(logo && hasClass(logo, "logo"), `${item.textContent}: a logo`);
+    assert.ok(byTag(logo, "path")[0]!.getAttribute("d"), `${item.textContent}: a path`);
   }
 });
 

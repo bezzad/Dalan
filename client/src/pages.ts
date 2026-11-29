@@ -2,6 +2,7 @@
 // The owner may change these texts; a lawyer should read them before the public launch (DESIGN section 13).
 
 import { dashboardAddress, dashboardPath } from "./settings/model.ts";
+import { stripLogos } from "./logos.ts";
 
 export type Lang = "fa" | "en";
 
@@ -86,17 +87,17 @@ export const about: Record<Lang, { title: string; text: string }[]> = {
   ],
 };
 
-/** CLI-26: the hero at the top of the landing page. `glow` is drawn in the accent green on its own line. */
+/** CLI-26, CLI-131: the hero at the top of the landing page: a few words, like ngrok's (owner, 2026-11-29). `glow` is drawn in the accent on its own line. */
 export const hero: Record<Lang, { title: string; glow: string; text: string }> = {
   fa: {
-    title: "بات و سایت روی کامپیوتر خودتان؛",
-    glow: "در دسترس کاربران سراسر ایران",
-    text: "دالان کاربران تأییدشده را به بات یا سایتی که روی کامپیوتر شما اجرا می‌شود می‌رساند؛ بدون خرید سرور و بدون هیچ تنظیمی روی مودم.",
+    title: "بات و سایت شما،",
+    glow: "آنلاین از خانه",
+    text: "رایگان. بدون سرور، بدون تنظیم مودم.",
   },
   en: {
-    title: "Your bot and site on your computer,",
-    glow: "reachable from anywhere",
-    text: "Dalan brings verified users to the bot or site on your own computer. No server to buy, nothing to set up on your modem.",
+    title: "Your bot and site,",
+    glow: "online from home",
+    text: "Free. No server, no modem setup.",
   },
 };
 
@@ -210,11 +211,11 @@ export const security: Record<Lang, string[]> = {
     "A robot check before each SMS", "Admin audit log", "Servers inside the country", "No foreign scripts or fonts", "HTTPS only"],
 };
 
-/** CLI-26: the strip under the hero: what Dalan works with. Names of languages and tools, the same in both languages. */
-export const stripNames: readonly string[] = ["Python", "Node.js", ".NET", "Go", "PHP", "Java", "Rust", "Ruby", "Django", "Laravel", "Next.js", "Flask"];
+/** CLI-26, CLI-132: the strip under the hero: what Dalan works with. Names of apps, languages and tools, the same in both languages; each has its logo (logos.ts). */
+export const stripNames: readonly string[] = Object.keys(stripLogos);
 export const stripLabel: Record<Lang, string> = {
-  fa: "با هر زبانی که بات یا سایت شما با آن نوشته شده کار می‌کند",
-  en: "Works with whatever your bot or site is written in",
+  fa: "با پیام‌رسان‌ها، زبان‌ها و ابزارهای شما کار می‌کند",
+  en: "Works with the apps, languages and tools you already use",
 };
 
 /** CLI-26: "Try it now": the one install line of the site agent, with links to both guides (owner, 2026-11-28). */
@@ -239,10 +240,10 @@ export const closing: Record<Lang, { title: string; glow: string; text: string }
 
 /** CLI-26: the small labels above the landing sections and the words of the footer. */
 export const labels: Record<Lang, Record<"plans" | "plansTitle" | "getStarted" | "offers" | "offersTitle" | "why" | "security" | "soon" | "resources" | "product" | "start", string>> = {
-  fa: { plans: "طرح‌ها", plansTitle: "چه چیزی را می‌خواهید آنلاین کنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "هر آنچه برای ارتباط کاربران با کامپیوتر شما لازم است",
-    why: "چرا دالان؟", security: "امنیت، از همان ابتدا", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "رایگان امتحان کنید" },
-  en: { plans: "Plans", plansTitle: "What do you want to put online?", getStarted: "Get started", offers: "What you get", offersTitle: "Everything to bring users to your computer",
-    why: "Why Dalan", security: "Security from day one", soon: "Soon", resources: "Resources", product: "Product", start: "Try it (free)" },
+  fa: { plans: "محصولات ما", plansTitle: "چه چیزی را می‌خواهید آنلاین کنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "هر آنچه برای ارتباط کاربران با کامپیوتر شما لازم است",
+    why: "چرا دالان؟", security: "امنیت، از همان ابتدا", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "شروع کنید (رایگان)" },
+  en: { plans: "Our products", plansTitle: "What do you want to put online?", getStarted: "Get started", offers: "What you get", offersTitle: "Everything to bring users to your computer",
+    why: "Why Dalan", security: "Security from day one", soon: "Soon", resources: "Resources", product: "Product", start: "Get started (free)" },
 };
 
 /** CLI-27: the six points of DESIGN section 13. `n` writes a number in the page's digits. */

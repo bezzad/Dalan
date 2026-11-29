@@ -10,6 +10,7 @@ import { botFlow, siteFlow } from "./setupGuides.ts";
 import { stepper } from "./stepper.ts";
 import type { Language } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
+import { evenOddLogos, stripLogos, wordmarkLogos } from "./logos.ts";
 import { about, categoryName, closing, faqItems, footerLine, hero, initial, labels, landing, notOffered, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
 import { installCommands } from "./appGuide.ts";
 import { toast } from "./toast.ts";
@@ -105,6 +106,23 @@ export function headerTools(
     userArea);
 }
 
+/** CLI-132: the filled logo of a name in the strip, in one colour; nothing when it has none. */
+function logo(name: string): SVGSVGElement[] {
+  const d = stripLogos[name];
+  if (!d) return [];
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("logo");
+  if (wordmarkLogos.has(name)) svg.classList.add("wordmark");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", d);
+  if (evenOddLogos.has(name)) path.setAttribute("fill-rule", "evenodd");
+  svg.append(path);
+  return [svg];
+}
+
 export function icon(name: keyof typeof icons): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -126,7 +144,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   const error = h("p", { class: "error", role: "alert" });
   const failed = (failure: unknown) => { error.textContent = t(errorText(failure)); };
 
-  /** Opens the login screen (or the bot list). In the page body a visitor sees "Try it (free)" (owner, 2026-11-18). */
+  /** Opens the login screen (or the bot list). */
   const enterButton = (label: string) => h("button", { type: "button", class: "primary", onclick: context.enter }, context.loggedIn ? t("chats") : label);
 
   /** A link inside the site, without a page load. "/#plans" goes to the landing page, then to its plans. */
@@ -139,6 +157,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     document.getElementById(hash)?.scrollIntoView({ behavior: "smooth" });
   }
   const link = (href: string, label: string, kind = "") => h("a", { href, class: kind, onclick: event => go(event, href) }, label);
+  /** CLI-131: the big call of the landing page, for everyone: to the plans, where each plan opens its guide (owner, 2026-11-29). */
+  const startButton = () => h("button", { type: "button", class: "primary", onclick: event => go(event, "/#plans") }, labels[lang].start);
 
   // CLI-42: three links only; FAQ and privacy are in the footer. On a phone the links fold into the ☰ button.
   const navLinks = () => [link("/#plans", labels[lang].plans), link("/showcase", t("showcase")), link("/guide", t("guide"))];
@@ -303,7 +323,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     /** CLI-103: a big section title in the display font. */
     const title = (text: string) => h("h2", { class: "landing-title" }, text);
     /** CLI-105: the names twice in a row, so the loop has no seam; the second copy is for the eye only. */
-    const names = (hidden: boolean) => h("ul", hidden ? { "aria-hidden": "true" } : {}, ...stripNames.map(name => h("li", {}, name)));
+    const names = (hidden: boolean) => h("ul", hidden ? { "aria-hidden": "true" } : {}, ...stripNames.map(name => h("li", {}, ...logo(name), wordmarkLogos.has(name) ? h("span", { class: "sr-only" }, name) : name)));
     const tryPart = h("section", { id: "try", class: "try-now tone-violet" },
       h("span", { class: "badge-icon" }, icon("share")),
       label(tryNow[lang].label),
@@ -313,7 +333,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("section", { class: "hero" },
         h("h2", {}, hero[lang].title, h("br"), h("span", { class: "accent" }, hero[lang].glow)),
         h("p", { class: "lead" }, hero[lang].text),
-        h("div", { class: "row" }, enterButton(labels[lang].start))),
+        h("div", { class: "row" }, startButton())),
       h("section", { class: "strip", "aria-label": stripLabel[lang] },
         h("p", {}, stripLabel[lang]),
         h("div", { class: "rail", dir: "ltr" }, h("div", { class: "track" }, names(false), names(true)))),
@@ -341,7 +361,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("section", { class: "cta" },
         h("h2", {}, closing[lang].title, h("br"), h("span", { class: "accent" }, closing[lang].glow)),
         h("p", {}, closing[lang].text),
-        h("div", { class: "row wrap" }, enterButton(labels[lang].start), link("/showcase", t("showcase"), "button"))));
+        h("div", { class: "row wrap" }, startButton(), link("/showcase", t("showcase"), "button"))));
     // The install line needs the site address from the public settings; the links come right away.
     const links = h("div", { class: "row wrap more" },
       link("/guide/site", tryNow[lang].site, "arrow"), link("/guide/bot", tryNow[lang].bot, "arrow"));

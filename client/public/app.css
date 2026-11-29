@@ -745,7 +745,9 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 }
 .strip .track { display: flex; width: max-content; animation: strip 40s linear infinite; }
 .strip ul { display: flex; gap: 56px; margin: 0; padding: 0 28px; list-style: none; }
-.strip li { font-size: 24px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; color: color-mix(in srgb, var(--muted) 70%, var(--bg)); }
+.strip li { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; color: color-mix(in srgb, var(--muted) 70%, var(--bg)); }
+.strip li .logo { width: 28px; height: 28px; flex: none; fill: currentColor; }
+.strip li .logo.wordmark { width: 56px; height: 56px; }
 @keyframes strip { to { transform: translateX(-50%); } }
 :lang(fa) .strip .track { animation-direction: reverse; }
 @media (prefers-reduced-motion: reduce) {
