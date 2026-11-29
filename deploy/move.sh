@@ -4,11 +4,13 @@
 #   prepare  install.sh on the new server with the old server's deploy key and GitHub key (GitHub knows that one, so no
 #            new deploy key), then the new server's first build of main. The old server keeps running.
 #   cutover  the old server stops (its build and Dalan) and makes a last backup; it is restored on the new server and
-#            install.sh runs again there. If a step fails, Dalan on the old server starts again. DNS is the owner's step.
-#   finish   after the owner moved the DNS records: checks they point to the new server, restarts Caddy there so it asks
-#            for the certificates at once, and checks https://<site>/health.
+#            install.sh runs again there. With ARVAN_API_KEY, every A record of the site domain and SITES_DOMAIN at
+#            ArvanCloud that holds the old address then gets the new one, and finish runs. If a step fails, Dalan on the
+#            old server starts again.
+#   finish   checks the site and API domains point to the new server, restarts Caddy there so it asks for the
+#            certificates at once, and checks https://<site>/health. Run it alone after moving DNS records by hand.
 # Settings: as install.sh (SITES_DOMAIN, ARVAN_API_KEY, PULL_DEPLOY); BUILD_WAIT_SECONDS (default 2400),
-#   POLL_SECONDS (default 30); INSTALL_SH for tests only.
+#   POLL_SECONDS (default 30), ARVAN_API (default https://napi.arvancloud.ir/cdn/4.0); INSTALL_SH for tests only.
 set -euo pipefail
 step="${1:?prepare, cutover or finish}"; old="${2:?root@<old server>}"; new="${3:?root@<new server>}"
 site="${4:?site domain}"; api="${5:?api domain}"
@@ -30,6 +32,53 @@ poll="${POLL_SECONDS:-30}"
 # setup.sh writes the deploy user's key each run: the new server gets the key the old one has.
 ssh "$old" 'cat /home/deploy/.ssh/authorized_keys' > "$work/deploy.pub"
 [ -s "$work/deploy.pub" ] || fail "/home/deploy/.ssh/authorized_keys on $old is empty"
+arvan="${ARVAN_API:-https://napi.arvancloud.ir/cdn/4.0}"
+zones() { echo "$site"; [ -z "${SITES_DOMAIN:-}" ] || echo "$SITES_DOMAIN"; }
+# The A records of a zone at ArvanCloud that hold an address: "<id> <record JSON>" per line.
+records_with() {
+  curl -fsS -H "Authorization: $ARVAN_API_KEY" "$arvan/domains/$1/dns-records?page=1&per_page=300" \
+    | jq -c --arg ip "$2" '.data[] | select((.type | ascii_downcase) == "a" and any(.value[]?; .ip == $ip)) | [.id, .] '
+}
+dns_check() {
+  local found
+  found=$(records_with "$site" "${old#*@}") || fail "ArvanCloud does not list the DNS records of $site: give ARVAN_API_KEY DNS access to it"
+  [ -n "$found" ] || fail "No A record of $site at ArvanCloud holds ${old#*@}"
+}
+dns_switch() {
+  local zone line id body
+  for zone in $(zones); do
+    records_with "$zone" "${old#*@}" > "$work/records" || fail "ArvanCloud does not list the DNS records of $zone"
+    while read -r line; do
+      id=$(jq -r '.[0]' <<< "$line")
+      body=$(jq -c --arg old "${old#*@}" --arg new "${new#*@}" '.[1] | {type, name, ttl, cloud: false,
+        upstream_https: (.upstream_https // "default"),
+        ip_filter_mode: (.ip_filter_mode // {count: "single", order: "none", geo_filter: "none"}),
+        value: [.value[] | if .ip == $old then .ip = $new else . end]}' <<< "$line")
+      echo "DNS $zone $(jq -r .name <<< "$body") -> ${new#*@}"
+      curl -fsS -X PUT -H "Authorization: $ARVAN_API_KEY" -H 'Content-Type: application/json' -d "$body" \
+        "$arvan/domains/$zone/dns-records/$id" > /dev/null || fail "ArvanCloud did not change the record $id of $zone"
+    done < "$work/records"
+  done
+}
+finish() {
+  local address="${new#*@}" name got tries
+  for name in "$site" "$api"; do
+    tries=0
+    until got=$(ssh "$new" "getent ahostsv4 $name | awk 'NR==1 { print \$1 }'") && [ "$got" = "$address" ]; do
+      tries=$((tries + 1))
+      [ "$tries" -lt "${DNS_TRIES:-12}" ] || fail "$name points to '$got', not $address: change its A record at ArvanCloud and wait a few minutes"
+      sleep "$poll"
+    done
+  done
+  ssh "$new" 'systemctl restart caddy.service'
+  tries=0
+  until ssh "$new" "curl -fsS https://$site/health"; do
+    tries=$((tries + 1)); [ "$tries" -lt 20 ] || fail "https://$site does not answer from $new: journalctl -u caddy there"
+    sleep "$poll"
+  done
+  echo
+  echo "Done: https://$site runs on $address. Set DEPLOY_HOST to deploy@$address (docs/SERVER.md section 4)."
+}
 install_dalan() { bash "${INSTALL_SH:-$here/install.sh}" "$new" "$site" "$api" "$work/deploy.pub"; }
 
 case "$step" in
@@ -54,6 +103,7 @@ case "$step" in
     ;;
   cutover)
     ssh "$new" 'test -e /opt/dalan/current' || fail "$new has no release yet: run this workflow with step prepare first"
+    [ -z "${ARVAN_API_KEY:-}" ] || dns_check
     echo "The old server stops"
     old_stopped=1
     ssh "$old" 'systemctl disable --now dalan-pull.timer && systemctl stop dalan-pull.service dalan.service'
@@ -70,25 +120,17 @@ case "$step" in
       tries=$((tries + 1)); [ "$tries" -lt 10 ] || fail "$new is not ready after the restore: journalctl -u dalan there"
       sleep "$poll"
     done
-    old_stopped=
-    echo
-    echo "Moved: $new has the data of $old, whose Dalan stays stopped. Next: point the DNS records to the new server"
-    echo "and set DEPLOY_HOST to deploy@${new#*@} (docs/SERVER.md section 4)."
+    if [ -n "${ARVAN_API_KEY:-}" ]; then
+      dns_switch
+      old_stopped=
+      finish
+    else
+      old_stopped=
+      echo
+      echo "Moved: $new has the data of $old, whose Dalan stays stopped. Next: point the DNS records to the new server,"
+      echo "then run this workflow with step finish (docs/SERVER.md section 4)."
+    fi
     ;;
-  finish)
-    address="${new#*@}"
-    for name in "$site" "$api"; do
-      got=$(ssh "$new" "getent ahostsv4 $name | awk 'NR==1 { print \$1 }'")
-      [ "$got" = "$address" ] || fail "$name points to '$got', not $address: change its A record at ArvanCloud and wait a few minutes"
-    done
-    ssh "$new" 'systemctl restart caddy.service'
-    tries=0
-    until ssh "$new" "curl -fsS https://$site/health"; do
-      tries=$((tries + 1)); [ "$tries" -lt 20 ] || fail "https://$site does not answer from $new: journalctl -u caddy there"
-      sleep "$poll"
-    done
-    echo
-    echo "Done: https://$site runs on $new. Set DEPLOY_HOST to deploy@$address (docs/SERVER.md section 4)."
-    ;;
+  finish) finish ;;
   *) fail "The step is prepare, cutover or finish, not '$step'" ;;
 esac

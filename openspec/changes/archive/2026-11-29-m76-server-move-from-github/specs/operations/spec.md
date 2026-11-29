@@ -12,6 +12,11 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 - **WHEN** the owner runs step `cutover`
 - **THEN** the old server's build timer and Dalan stop before its last backup, that backup is restored on the new server, `install.sh` runs again there and `/ready` answers
 
+#### Scenario: Cutover moves the DNS records
+- **GIVEN** `ARVAN_API_KEY` may change the DNS records of the site domain and `SITES_DOMAIN`
+- **WHEN** step `cutover` has restored the backup
+- **THEN** every A record there that holds the old address gets the new one (CDN off), and `finish` runs; a refused change starts the old server again, and with no A record of the site domain holding the old address the old server is not touched
+
 #### Scenario: Cutover without a release
 - **GIVEN** the new server has no release yet
 - **WHEN** step `cutover` runs

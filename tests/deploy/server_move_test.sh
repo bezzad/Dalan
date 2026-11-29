@@ -90,3 +90,59 @@ grep -qx 'Host 198.51.100.1 203.0.113.10' "$tmp/ssh/config" || fail "the config 
 ci '198.51.100.1 ssh-ed25519 AAAA' && fail "a new server with no pinned host key passed"
 grep -q 'DEPLOY_KNOWN_HOSTS has no key for 203.0.113.10' "$tmp/out" || fail "no clear message: $(cat "$tmp/out")"
 echo "PASS OPS-24 ci-ssh.sh checks both servers, each with a pinned host key"
+
+# cutover with ARVAN_API_KEY: the A records with the old address get the new one, then finish.
+cat > "$tmp/bin/ssh" <<SH
+#!/bin/bash
+target="\$1"; shift; cmd="\$*"
+echo "\$target \$cmd" >> "$tmp/ssh.log"
+case "\$cmd" in
+  *'cat /home/deploy/.ssh/authorized_keys'*) echo 'ssh-ed25519 AAAA ci-deploy' ;;
+  *'cat > /var/backups'*) cat > /dev/null ;;
+  *backup.sh*) echo dalan-2026-11-29-2000.tar.gz ;;
+  *'cat /var/backups/dalan/'*) echo archive ;;
+  *getent*) [ -e "$tmp/switched" ] && echo 203.0.113.10 || echo 198.51.100.1 ;;
+esac
+exit 0
+SH
+cat > "$tmp/bin/curl" <<SH
+#!/bin/bash
+echo "curl \$*" >> "$tmp/curl.log"
+case "\$*" in
+  *'-X PUT'*) touch "$tmp/switched"; [ -e "$tmp/put.fail" ] && exit 22; exit 0 ;;
+  *'/domains/dalanet.ir/dns-records?'*) cat "$tmp/zone-site.json" ;;
+  *'/domains/dalans.ir/dns-records?'*) echo '{"data":[{"id":"s1","type":"a","name":"*","ttl":120,"cloud":false,"value":[{"ip":"198.51.100.1","port":null,"weight":100,"country":""}]}]}' ;;
+esac
+SH
+chmod +x "$tmp/bin/curl"
+cat > "$tmp/zone-site.json" <<'JSON'
+{"data":[
+ {"id":"r1","type":"a","name":"@","ttl":120,"cloud":false,"upstream_https":"default","value":[{"ip":"198.51.100.1","port":null,"weight":100,"country":""}]},
+ {"id":"r2","type":"a","name":"api","ttl":120,"cloud":false,"value":[{"ip":"198.51.100.1","port":null,"weight":100,"country":""}]},
+ {"id":"r3","type":"a","name":"mail","ttl":120,"cloud":false,"value":[{"ip":"192.0.2.7"}]},
+ {"id":"r4","type":"txt","name":"@","ttl":120,"value":{"text":"v=spf1 a -all"}}]}
+JSON
+arvan_run() { : > "$tmp/ssh.log"; : > "$tmp/curl.log"; rm -f "$tmp/switched"
+  PATH="$tmp/bin:$PATH" INSTALL_SH="$tmp/install.sh" POLL_SECONDS=0 ARVAN_API_KEY='Apikey k' SITES_DOMAIN=dalans.ir \
+  bash "$repo/deploy/move.sh" cutover root@198.51.100.1 root@203.0.113.10 dalanet.ir api.dalanet.ir > "$tmp/out" 2>&1; }
+arvan_run || fail "cutover with DNS failed: $(cat "$tmp/out")"
+[ "$(grep -c -- '-X PUT' "$tmp/curl.log")" = 3 ] || fail "not the three A records with the old address: $(cat "$tmp/curl.log")"
+for id in dalanet.ir/dns-records/r1 dalanet.ir/dns-records/r2 dalans.ir/dns-records/s1; do
+  grep -- '-X PUT' "$tmp/curl.log" | grep -q "$id" || fail "record $id not changed"
+done
+grep -- '-X PUT' "$tmp/curl.log" | grep -q 'r3\|r4' && fail "a record without the old address was changed"
+grep -q '"ip":"203.0.113.10"' "$tmp/curl.log" || fail "the new address was not sent"
+grep -q '"cloud":false' "$tmp/curl.log" || fail "the CDN must stay off"
+grep -q 'Authorization: Apikey k' "$tmp/curl.log" || fail "no ArvanCloud key"
+grep -q '^root@203.0.113.10 systemctl restart caddy.service' "$tmp/ssh.log" || fail "finish did not run after the DNS moved"
+grep -q 'systemctl start dalan.service' "$tmp/ssh.log" && fail "the old server started again after a good move"
+echo "PASS OPS-24 cutover moves the A records that hold the old address at ArvanCloud, then finishes"
+
+touch "$tmp/put.fail"
+arvan_run && fail "a refused DNS change passed"
+grep -q '^root@198.51.100.1 systemctl start dalan.service' "$tmp/ssh.log" || fail "the old server did not start again"
+rm -f "$tmp/put.fail"
+printf '{"data":[]}' > "$tmp/zone-site.json"
+arvan_run && fail "a zone with no record of the old server passed"
+grep -q '^root@198.51.100.1 systemctl' "$tmp/ssh.log" && fail "the old server stopped though DNS cannot move"
+echo "PASS OPS-24 a refused DNS change starts the old server again; with no record to move the old server is not touched"

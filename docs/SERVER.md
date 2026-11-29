@@ -309,8 +309,8 @@ Done once, 2026-11-29: webdade (80.244.7.112, hardware fault at the host) to an 
 **From GitHub, when the old server still runs (OPS-24).** Workflow `server-move` (Actions, server-move, Run workflow; the old server is the one in `DEPLOY_HOST`) does the steps below except DNS and secrets. Before it: the public key of `SERVER_ROOT_SSH_KEY` in `/root/.ssh/authorized_keys` on the new server (`ssh-copy-id -i <key>.pub root@<new>`), TCP 22, 80, 443 open in its firewall, and the output of `ssh-keyscan <new>` added under the old lines of `DEPLOY_KNOWN_HOSTS`. Then three runs, each with `new_server` = the new address:
 
 1. `prepare`: `install.sh` on the new server with the old deploy key and the old GitHub key (GitHub needs no new deploy key), then its first build. The old server runs on.
-2. `cutover`: the old server stops (Dalan and its build timer), makes a last backup, which is restored on the new one; `install.sh` runs again. If it fails, the old server starts again. Dalan is down until the DNS moves.
-3. Move the DNS records (step 4 below), wait until `dig +short dalanet.ir` shows the new address, then `finish`: Caddy gets the certificates and the site is checked.
+2. `cutover`: the old server stops (Dalan and its build timer), makes a last backup, which is restored on the new one; `install.sh` runs again. Then every A record at ArvanCloud in the site domain and the sites domain that holds the old address gets the new one (`ARVAN_API_KEY` needs DNS access to both domains), and `finish` runs. If a step fails before that, the old server starts again. A few minutes down.
+3. `finish` (only after moving DNS records by hand): checks the domains point to the new server, restarts Caddy there for the certificates, checks the site.
 
 Last, set `DEPLOY_HOST` to `deploy@<new>`. The rest by hand:
 
