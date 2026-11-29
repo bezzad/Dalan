@@ -1,4 +1,4 @@
-# m64: read, unread, delete and clear in the inbox
+# m65: read, unread, delete and clear in the inbox
 
 ## Why
 The owner (2026-11-29): the inbox has no read and unread state a user can see or change, no way to delete one
