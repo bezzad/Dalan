@@ -480,6 +480,21 @@ body.viewing { overflow: hidden; }
 .viewer.picture .stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
 .viewer.picture .stage img { max-width: 100%; max-height: 100%; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
 .viewer.html iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+/* CLI-50: the icon editor: the picture under a round frame, a checkerboard where it is transparent, zoom and the two buttons. */
+.viewer.crop { align-items: center; justify-content: center; overflow-y: auto; background: rgb(0 0 0 / .92); }
+.crop-box { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 420px; padding: 16px; }
+.crop-box h2 { margin: 0; font-size: 18px; }
+.crop-stage { position: relative; width: min(360px, calc(100vw - 32px), calc(100dvh - 260px)); min-width: 160px; aspect-ratio: 1; overflow: hidden;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 20px 20px; }
+.crop-stage:active { cursor: grabbing; }
+.crop-stage img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; }
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .55); outline: 2px solid rgb(255 255 255 / .8); outline-offset: -1px; pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; width: 100%; }
+.crop-zoom input[type="range"] { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--brand); }
+.crop-box .note { margin: 0; color: rgb(255 255 255 / .7); text-align: center; font-size: 13px; }
+.crop-actions { display: flex; justify-content: flex-end; gap: 10px; width: 100%; }
+.crop-actions button:not(.primary) { border-color: rgb(255 255 255 / .3); background: transparent; color: #fff; }
 a.button { text-decoration: none; }
 form.row > button:not(.primary) { padding: 8px 10px; }
 

@@ -2,9 +2,7 @@
 
 ## Purpose
 Defines how the running Dalan server reports its health, starts, stops, logs and reads settings, so it can run under systemd or any container platform.
-
 ## Requirements
-
 ### Requirement: OPS-01 Liveness endpoint
 The server SHALL answer `GET /health` with HTTP 200 and a JSON body with `status` set to `ok` and `version` set to the release version. It MUST NOT call the database or any other dependency.
 
@@ -298,9 +296,39 @@ With `ARVAN_API_KEY` given to setup, the server SHALL get one Let's Encrypt cert
 - **THEN** a link refuses the restore and changes nothing; the `LD_PRELOAD` line is not written
 
 ### Requirement: OPS-20 Backup and restore on request
-`setup.sh` SHALL make `/var/backups/dalan` (root:dalan 750) with `uploads` and `requests` (dalan:dalan 700), install `restore.sh` and the units `dalan-backup.path` and `dalan-restore.path`. A file `requests/backup` SHALL start the backup; a file `requests/restore` holding an archive name SHALL start `restore.sh` with that archive from `/var/backups/dalan` or `uploads`. Each script SHALL remove its request file first. `dalan.service` SHALL be able to write only `uploads` and `requests` there.
+`setup.sh` SHALL make `/var/backups/dalan` (root:dalan 750) with `uploads` and `requests` (dalan:dalan 700) and install `restore.sh`, `dalan-backup.path` and `dalan-restore.path`. `requests/backup` SHALL start a backup; `requests/restore` with an archive name SHALL start `restore.sh` with that archive (from the folder or `uploads`). Each script SHALL first remove its request. `dalan.service` SHALL write only `uploads` and `requests` there; a run that changes it SHALL restart Dalan.
 
 #### Scenario: The dashboard asks for a restore
 - **GIVEN** `requests/restore` holds `dalan-upload-2026-11-28-101500.tar.gz`
 - **WHEN** `restore.sh --request` runs
 - **THEN** the request file is gone and that upload is restored; a name with `/` or `..` is refused
+
+#### Scenario: A new dalan.service
+- **GIVEN** setup ran before
+- **WHEN** it runs again with a changed `dalan.service`
+- **THEN** it restarts Dalan; with the same unit and settings it does not
+
+### Requirement: OPS-22 Visitors wait during a restart
+While Dalan is not running or its `/ready` does not answer 200, the front proxy SHALL hold each request (any method) and send it to Dalan as soon as it is ready, for at most `DALAN_UPSTREAM_WAIT` (start `60s`, more than `Dalan:ShutdownTimeoutSeconds`). The proxy SHALL ask `/ready` every second straight on the upstream address, never through a public host, so OPS-06 stays. Only one Dalan process runs at a time.
+
+#### Scenario: Request during a restart
+- **GIVEN** Dalan is stopped
+- **WHEN** a visitor sends a request and Dalan starts 2 s later
+- **THEN** the visitor gets Dalan's 200, not 502 or 503
+
+#### Scenario: Started but not ready
+- **GIVEN** Dalan runs and `/ready` answers 503
+- **WHEN** a visitor sends a request
+- **THEN** Dalan gets no request until `/ready` answers 200, and then the visitor gets 200
+
+### Requirement: OPS-23 The build cannot freeze the server
+`dalan-pull.service` SHALL run with `MemoryHigh=2G`, `MemoryMax=2560M`, `MemorySwapMax=0`, `CPUWeight=20` and `OOMScoreAdjust=500`; `dalan.service` SHALL have `OOMScoreAdjust=-500`. `pull-deploy.sh` SHALL build with `MSBUILDDISABLENODEREUSE=1`, `DOTNET_CLI_USE_MSBUILD_SERVER=0` and `UseSharedCompilation=false`, so no build server stays in memory after the build. A build that goes over `MemoryMax` is killed, and the running release stays (OPS-16).
+
+#### Scenario: The units
+- **WHEN** setup installs the units with `PULL_DEPLOY=1`
+- **THEN** `dalan-pull.service` has the memory cap, `CPUWeight=20` and `OOMScoreAdjust=500`, and `dalan.service` has `OOMScoreAdjust=-500`
+
+#### Scenario: No build servers
+- **WHEN** `pull-deploy.sh` runs the build
+- **THEN** the build sees `MSBUILDDISABLENODEREUSE=1`, `DOTNET_CLI_USE_MSBUILD_SERVER=0` and `UseSharedCompilation=false`
+

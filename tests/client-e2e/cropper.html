@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- The browser tests' page for the icon editor (CLI-50): "Choose" opens it on the app's 512 by 512 icon; ?dir=rtl for Persian.
+     The result goes to window.result: null (cancelled), "bad", or the icon's type and the alpha of its corner and middle. -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalan icon editor</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main><button type="button" id="choose">Choose</button></main>
+<script type="module">
+  import { editIcon } from "/cropper.js";
+
+  document.documentElement.dir = new URLSearchParams(location.search).get("dir") ?? "ltr";
+  const t = key => ({ iconEdit: "Edit icon", iconSet: "Set icon", cancel: "Cancel", zoom: "Zoom", zoomIn: "Zoom in", zoomOut: "Zoom out", iconEditNote: "Drag to move." })[key] ?? key;
+  document.getElementById("choose").onclick = async () => {
+    window.result = undefined;
+    const file = await (await fetch("/icons/icon-512.png")).blob();
+    const icon = await editIcon(t, file, 200);
+    if (!icon || icon === "bad") { window.result = icon; return; }
+    const bitmap = await createImageBitmap(icon);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    const alpha = (x, y) => context.getImageData(x, y, 1, 1).data[3];
+    window.result = { type: icon.type, width: bitmap.width, height: bitmap.height, corner: alpha(2, 2), middle: alpha(256, 256) };
+  };
+  window.ready = true;
+</script>
+</body>
+</html>

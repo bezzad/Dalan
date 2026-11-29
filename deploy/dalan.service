@@ -37,6 +37,8 @@ EnvironmentFile=/etc/dalan/domains.env
 EnvironmentFile=-/opt/dalan/current/version.env
 Restart=on-failure
 RestartSec=5
+# OPS-23: when memory runs out, the kernel kills the build (OOMScoreAdjust=500) long before Dalan.
+OOMScoreAdjust=-500
 # Must be longer than Dalan:ShutdownTimeoutSeconds.
 TimeoutStopSec=40
 
