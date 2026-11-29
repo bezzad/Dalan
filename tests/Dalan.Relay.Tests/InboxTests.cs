@@ -120,9 +120,13 @@ public class InboxTests(PostgresServer postgres)
 
         var list = await app.Browser().GetAsync("/api/inbox", Cancel);
         var read = await app.Browser().PostAsJsonAsync("/api/inbox/read", new { up_to = 1 }, Cancel);
+        var delete = await app.Browser().DeleteAsync("/api/inbox/1", Cancel);
+        var clear = await app.Browser().DeleteAsync("/api/inbox?up_to=1", Cancel);
 
         Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, delete.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, clear.StatusCode);
     }
 
     [Fact]
@@ -157,6 +161,96 @@ public class InboxTests(PostgresServer postgres)
             await listener.UserMergedAsync(gone, keptId, Cancel);
 
         Assert.Equal("old news", Assert.Single((await ListAsync(kept)).GetProperty("notices").EnumerateArray()).GetProperty("title").GetString());
+    }
+
+    private static long[] Ids(JsonElement list) =>
+        list.GetProperty("notices").EnumerateArray().Select(n => n.GetProperty("id").GetInt64()).ToArray();
+
+    [Fact]
+    [Trait("Rule", "NTF-12")]
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF12_only_unread_for_the_bell_and_a_read_one_can_be_unread_again()
+    {
+        await using var app = await StartAsync();
+        var (browser, userId) = await app.LoginAsync();
+        await Inbox(app).AddAsync(userId, "old", "", null, Cancel);
+        await Inbox(app).AddAsync(userId, "new", "", null, Cancel);
+        var ids = Ids(await ListAsync(browser));
+
+        // The bell marks only what it showed.
+        (await browser.PostAsJsonAsync("/api/inbox/read", new { ids = new[] { ids[1] } }, Cancel)).EnsureSuccessStatusCode();
+        var unread = await ListAsync(browser, "?unread=true");
+        var all = await ListAsync(browser);
+
+        Assert.Equal(["new"], unread.GetProperty("notices").EnumerateArray().Select(n => n.GetProperty("title").GetString()).ToArray());
+        Assert.Equal(1, unread.GetProperty("unread").GetInt32());
+        Assert.Equal(2, all.GetProperty("notices").GetArrayLength());
+        Assert.True(all.GetProperty("notices")[1].GetProperty("read").GetBoolean());
+
+        (await browser.PostAsJsonAsync("/api/inbox/read", new { ids = new[] { ids[1] }, read = false }, Cancel)).EnsureSuccessStatusCode();
+
+        Assert.Equal(2, (await ListAsync(browser, "?unread=true")).GetProperty("unread").GetInt32());
+    }
+
+    [Fact]
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF14_a_bad_read_is_refused()
+    {
+        await using var app = await StartAsync(("Notification:InboxPageSize", "2"));
+        var (browser, _) = await app.LoginAsync();
+
+        var none = await browser.PostAsJsonAsync("/api/inbox/read", new { ids = Array.Empty<long>() }, Cancel);
+        var tooMany = await browser.PostAsJsonAsync("/api/inbox/read", new { ids = new long[] { 1, 2, 3 } }, Cancel);
+        var both = await browser.PostAsJsonAsync("/api/inbox/read", new { up_to = 1, ids = new long[] { 1 } }, Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, both.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF14_delete_one_then_clear_only_ones_own()
+    {
+        await using var app = await StartAsync();
+        var (sara, saraId) = await app.LoginAsync("Sara");
+        var (ali, aliId) = await app.LoginAsync("Ali");
+        foreach (var title in new[] { "one", "two", "three" }) await Inbox(app).AddAsync(saraId, title, "", null, Cancel);
+        await Inbox(app).AddAsync(aliId, "for Ali", "", null, Cancel);
+        var ids = Ids(await ListAsync(sara));
+        var aliNotice = Ids(await ListAsync(ali))[0];
+
+        var deleted = await sara.DeleteAsync($"/api/inbox/{ids[1]}", Cancel);
+        var again = await sara.DeleteAsync($"/api/inbox/{ids[1]}", Cancel);
+        var others = await sara.DeleteAsync($"/api/inbox/{aliNotice}", Cancel);
+        var afterDelete = await ListAsync(sara);
+        var noUpTo = await sara.DeleteAsync("/api/inbox", Cancel);
+        var cleared = await sara.DeleteAsync($"/api/inbox?up_to={aliNotice}", Cancel);
+
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, others.StatusCode);
+        Assert.Equal([ids[0], ids[2]], Ids(afterDelete));
+        Assert.Equal(HttpStatusCode.BadRequest, noUpTo.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        Assert.Empty(Ids(await ListAsync(sara)));
+        Assert.Equal(0, (await ListAsync(sara)).GetProperty("unread").GetInt32());
+        Assert.Equal([aliNotice], Ids(await ListAsync(ali)));
+    }
+
+    [Fact]
+    [Trait("Rule", "NTF-14")]
+    public async Task NTF14_clear_keeps_a_notice_that_came_later()
+    {
+        await using var app = await StartAsync();
+        var (browser, userId) = await app.LoginAsync();
+        await Inbox(app).AddAsync(userId, "seen", "", null, Cancel);
+        var shown = Ids(await ListAsync(browser))[0];
+        await Inbox(app).AddAsync(userId, "later", "", null, Cancel);
+
+        (await browser.DeleteAsync($"/api/inbox?up_to={shown}", Cancel)).EnsureSuccessStatusCode();
+
+        Assert.Equal("later", Assert.Single((await ListAsync(browser)).GetProperty("notices").EnumerateArray()).GetProperty("title").GetString());
     }
 
     // ---------- NTF-13 ----------

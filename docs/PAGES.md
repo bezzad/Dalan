@@ -29,6 +29,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Workspace | `/dashboard/apps` | My apps (`apps.ts`) | everyone; same next step |
 | Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
 | Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
+| Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |
 | Account | `/dashboard/notifications` | Web Push on this device | everyone |
 | Account | `/dashboard/preferences` | theme, language, calendar | everyone |
 | Building | `/dashboard/keys` | Access keys and the AI prompt (`agents.ts`) | builder or admin |

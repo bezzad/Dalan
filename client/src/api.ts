@@ -364,6 +364,15 @@ export interface Command {
   description: string;
 }
 
+/** NTF-12: the query of an inbox page. */
+export function inboxQuery(before: number | undefined, unread: boolean): string {
+  const query = new URLSearchParams();
+  if (before) query.set("before", String(before));
+  if (unread) query.set("unread", "true");
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
 const call = createCaller((path, init) => fetch(path, init));
 
 /** REL-52: a file that replies says so in a header. */
@@ -465,9 +474,14 @@ export const api = {
   builderBots: async () => (await call<{ bots: BuilderBot[] }>("GET", "/api/builder/bots")).bots,
   createBot: (username: string, name: string) => call<NewToken>("POST", "/api/builder/bots", { username, name }),
   mySites: () => call<MySites>("GET", "/api/sites"),
-  /** NTF-12: `before` is the oldest id shown. */
-  inbox: (before?: number) => call<InboxPage>("GET", `/api/inbox${before ? `?before=${before}` : ""}`),
+  /** NTF-12: `before` is the oldest id shown; `unread` lists only the unread ones (the bell, CLI-96). */
+  inbox: (before?: number, unread = false) => call<InboxPage>("GET", `/api/inbox${inboxQuery(before, unread)}`),
   readInbox: (upTo: number) => call<null>("POST", "/api/inbox/read", { up_to: upTo }),
+  /** NTF-12: marks these notices read, or unread with `read` false. */
+  markNotices: (ids: number[], read: boolean) => call<null>("POST", "/api/inbox/read", { ids, read }),
+  deleteNotice: (id: number) => call<null>("DELETE", `/api/inbox/${id}`),
+  /** NTF-12: clears the inbox up to the newest id shown. */
+  clearInbox: (upTo: number) => call<null>("DELETE", `/api/inbox?up_to=${upTo}`),
   deleteSite: (siteId: number) => call<null>("DELETE", `/api/sites/${siteId}`),
   reserveSite: (name: string) => call<Site>("POST", "/api/sites", { name }),
   /** SITE-27: the site's last requests after the id `after`, oldest first. */
