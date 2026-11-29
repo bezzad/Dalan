@@ -1,4 +1,4 @@
-// Rules: CLI-111
+// Rules: CLI-111, CLI-135
 // In a real browser, in both languages: the bot and site guides are setup flows. Every step is on the page, numbered;
 // the device or library picker changes the commands; the key shows as dots until the eye; the app's state is live.
 import { expect, test, type Page } from "@playwright/test";
@@ -18,12 +18,19 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps).toHaveCount(5);
     await expect(steps.nth(0).locator(".flow-num")).toBeVisible();
     await expect(page.locator("ol.stepper")).toHaveCount(0);
-    // Step 1: a device per line, the chosen one ticked; Docker builds the image from Dalan itself.
-    await page.locator(".picker .pick", { hasText: deviceName[lang].docker }).click();
-    await expect(page.locator(".picker .pick[aria-checked=true]")).toContainText(deviceName[lang].docker);
-    await expect(steps.nth(0).locator(".command-line pre")).toContainText("docker build -t dalan http://localhost:4173/agent.Dockerfile");
-    await page.locator(".picker .pick", { hasText: deviceName[lang].pi }).click();
-    await expect(steps.nth(0).locator(".command-line pre")).toContainText("install.sh | sh");
+    // Step 1 (CLI-135): a round button per system, named only in its tooltip; Docker builds the image from Dalan itself.
+    const os = steps.nth(0).locator(".os-row");
+    await os.getByRole("radio", { name: deviceName[lang].docker }).click();
+    await expect(os.getByRole("radio", { name: deviceName[lang].docker })).toHaveAttribute("aria-checked", "true");
+    await expect(os.getByRole("radio", { name: deviceName[lang].docker })).toHaveAttribute("title", deviceName[lang].docker);
+    await expect(steps.nth(0).locator(".pill-line code")).toHaveText("$ docker build -t dalan http://localhost:4173/agent.Dockerfile");
+    await os.getByRole("radio", { name: deviceName[lang].pi }).click();
+    await expect(steps.nth(0).locator(".pill-line code")).toContainText("install.sh | sh");
+    // Kiri has no mark: it is under "…", which then shows its name.
+    await os.locator(".os-more button.os").click();
+    await os.locator(".os-menu button", { hasText: "Kiri" }).click();
+    await expect(os.locator(".os-more button.os")).toHaveText("Kiri");
+    await expect(steps.nth(0).locator(".pill-line code")).toContainText("kiri build -t dalan");
     // Step 2: the key is made on the page and stays as dots until the eye.
     await steps.nth(1).locator("button.primary").click();
     const login = steps.nth(1).locator(".command-line pre");

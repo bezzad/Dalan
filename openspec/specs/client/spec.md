@@ -1969,7 +1969,54 @@ A failed call SHALL talk about the connection only when the server did not answe
 - **WHEN** Back up now gets 503 `backup_not_ready`
 - **THEN** the message says to run `deploy/install.sh` again
 
-### Requirement: CLI-131 A short hero and a free start
+### Requirement: CLI-131 Cookie notice
+Until the person makes a choice on this browser, every screen but a bot's chat (`/@<bot>`) and `/privacy-preferences` SHALL show a small pill at the bottom in the middle: "We use cookies", a gear that opens `/privacy-preferences`, ✕ (Reject: required only) and ✓ (Accept all). The choice SHALL be kept on this browser (`dalan.consent`). The pill SHALL follow the language and theme and fit a phone.
+
+#### Scenario: First visit
+- **GIVEN** a browser with no choice kept
+- **WHEN** the landing page, a public page, the login screen or the dashboard is shown
+- **THEN** the pill shows; it does not show in a bot's chat or on `/privacy-preferences`
+
+#### Scenario: A choice hides it
+- **WHEN** the person presses ✕ or ✓
+- **THEN** `dalan.consent` is `required` or `all`, and the pill is not shown again on this browser
+
+#### Scenario: A browser that keeps nothing
+- **GIVEN** storage that fails (private mode)
+- **WHEN** the person presses ✓
+- **THEN** the pill hides for this page load and shows again on the next
+
+### Requirement: CLI-132 Privacy preferences page
+`/privacy-preferences` SHALL be a public page, linked from the footer, with Reject all and Accept all, a Required group that is always on, and an Optional group. Every cookie or key it names SHALL be one the code really sets, and every cookie of dalanet.ir and key of the client SHALL be named. While Dalan sets nothing optional, the Optional group SHALL say so.
+
+#### Scenario: Only what is used
+- **WHEN** the page lists cookies and keys
+- **THEN** each is set by the server or the client, none is missing, and no analytics, advertising or tracking item is listed
+
+#### Scenario: Required items open
+- **WHEN** Sign-in, Security or Preferences is opened
+- **THEN** it shows each cookie or key and what it keeps, in both languages
+
+#### Scenario: Buttons keep the choice
+- **WHEN** Accept all is pressed on the page
+- **THEN** `dalan.consent` is `all`, a toast says it was saved, and the Optional switch shows on
+
+### Requirement: CLI-135 Icons to pick the system
+Wherever a command changes by system (landing install line, `/guide/site` step 1, `/guide/bot` token step), one shared picker SHALL show (owner, 2026-11-29, after ngrok): round icon-only buttons with each system's mark, drawn by the client (rule 7), the name in tooltip and `aria-label`, the chosen one filled; a system with no mark under "…". The visitor's system SHALL be chosen first. The command SHALL be in one round pill with `$` (`>` for PowerShell) and Copy.
+
+#### Scenario: The visitor's system first
+- **WHEN** a visitor on Windows opens the landing page
+- **THEN** Windows is chosen and the pill shows `> irm <site>/install.ps1 | iex`; on macOS, Linux or an iPhone it is `$ curl -fsSL <site>/install.sh | sh`
+
+#### Scenario: Icons with names
+- **WHEN** the picker is drawn
+- **THEN** each system is a round button with only its mark, and its name is its tooltip and its accessible name
+
+#### Scenario: More systems
+- **WHEN** a builder presses "…" in step 1 of `/guide/site` and picks Kiri
+- **THEN** "…" shows "Kiri" and the pill shows `kiri build -t dalan <site>/agent.Dockerfile`
+
+### Requirement: CLI-136 A short hero and a free start
 The hero SHALL have only a two-line title naming bots and sites (CLI-126) and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
 
 #### Scenario: Logged in
@@ -1981,7 +2028,7 @@ The hero SHALL have only a two-line title naming bots and sites (CLI-126) and on
 - **WHEN** the hero is read in Persian or English
 - **THEN** its title has at most seven words and its short line says "free"
 
-### Requirement: CLI-132 Logos in the strip
+### Requirement: CLI-137 Logos in the strip
 Each name in the strip of names (CLI-105) SHALL have its logo before it, drawn in the page in one colour (rule 7: nothing from another host). The strip SHALL name the apps people write bots for (Telegram, WhatsApp, Discord, Signal, Viber, Messenger), GitHub, ChatGPT and Claude, besides languages and frameworks.
 
 #### Scenario: Every name has a logo

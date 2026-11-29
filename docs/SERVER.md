@@ -4,7 +4,7 @@ How to set up the production server, deploy, back up and run the shutdown drill.
 
 ## 1. Before the server
 
-1. Server in an Iranian data centre, newest Ubuntu LTS, 2 vCPU, 4 GB RAM, 40 GB or more SSD. In the provider's firewall open only TCP 22, 80, 443.
+1. Server in an Iranian data centre (ours: ArvanCloud cloud server, since 2026-11-29), newest Ubuntu LTS, 2 vCPU or more, 4 GB RAM or more (8 GB is safer: the server builds main itself), 50 GB or more SSD, one public IPv4. In the provider's firewall (Arvan: security group) open only TCP 22, 80, 443 inbound; outbound stays open.
 2. Log in with your own SSH key instead of a password (on your own machine; skip `ssh-keygen` if `~/.ssh/id_ed25519.pub` exists):
 
    ```bash
@@ -35,7 +35,7 @@ git pull
 bash deploy/install.sh root@<server> dalanet.ir api.dalanet.ir ~/.ssh/dalan-deploy.pub
 ```
 
-The user is root or has sudo. It downloads Caddy here, copies it with `deploy/` to the server and runs `deploy/setup.sh` with sudo. A server with less than 2 GB of memory and no swap gets a 2 GB swap file (`SWAP_MB`). The server downloads only Ubuntu packages from its mirror. It is safe to run again.
+The user is root or has sudo. It downloads Caddy here, copies it with `deploy/` to the server and runs `deploy/setup.sh` with sudo. A server with no swap gets a 2 GB swap file (`SWAP_MB`; `0` for none). The build may not use it (OPS-23). The server downloads only Ubuntu packages from its mirror. It is safe to run again.
 
 Result: users `dalan` (service) and `deploy` (builds and deploys; may only `sudo systemctl restart dalan`), PostgreSQL with database `dalan`, Caddy, `rsync` (the deploy needs it), the units `dalan`, `caddy`, `dalan-backup.timer` (with `dalan-backup.path` and `dalan-restore.path`), Postfix and OpenDKIM for the login emails, `/etc/dalan/domains.env` (the domains; written each run) and `/etc/dalan/dalan.env` with a new database password, signing key and push keys. The secrets are made once and never overwritten; setup only adds the email lines at the end when it has no `Notification__Smtp__Host` line.
 
@@ -85,7 +85,7 @@ At the end setup prints three TXT records. Add them in the DNS panel (Arvan: DNS
 | `dalan._domainkey` | `v=DKIM1; h=sha256; k=rsa; p=...` (from the setup output, or `sudo cat /etc/dkimkeys/dalan.txt`) |
 | `_dmarc` | `v=DMARC1; p=none` |
 
-Reverse DNS (PTR) is not needed: ours stays the provider default (`hosted-by.webdade.cloud`) and login emails still reach the Gmail inbox (2026-11-22). Only if a mail provider rejects us, set the PTR of the server address to `dalanet.ir` in the server provider's panel.
+Reverse DNS (PTR) is not needed: on the first server it stayed the provider default and login emails still reached the Gmail inbox (2026-11-22). Only if a mail provider rejects us, set the PTR of the server address to `dalanet.ir` in the server provider's panel.
 
 Check:
 
@@ -180,6 +180,18 @@ Only `install.sh`, `scripts/ci.sh` (the tests, docs/TESTING.md) and SSH need you
 2. Your own SSH key: `ssh-keygen -t ed25519`, then put `~/.ssh/id_ed25519.pub` on the server. From the old computer: `ssh-copy-id -i <new key>.pub root@<server>`; with no old computer, paste it into `/root/.ssh/authorized_keys` from the provider's web console. Check: `ssh root@<server>` asks no password.
 3. The CI public key, which `install.sh` needs: `ssh root@<server> cat /home/deploy/.ssh/authorized_keys > ~/.ssh/dalan-deploy.pub`. The CI private key stays only in the GitHub secret; if it is lost or leaked, make a new pair (section 1, step 5), run `install.sh` with the new `.pub`, and put the new private key in `DEPLOY_SSH_KEY`.
 4. Run `install.sh` again with the same settings when needed. `dalan.env` on the server keeps every secret, so nothing else moves with you.
+
+### Setup from GitHub (OPS-21)
+
+Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer is not needed. It runs after each merge to main that changes `deploy/`, `global.json` or `ci.yml`, and by hand (Actions, `server-setup`, "Run workflow"). It sends `SITES_DOMAIN`, `ARVAN_API_KEY` and `PULL_DEPLOY=1` (a new .NET SDK or Node reaches the server by itself); the other settings stay as the server has them. It reads the deploy user's key from the server, so `DEPLOY_SSH_KEY` stays the same. It waits for a deploy by hand, and the other way round.
+
+| Secret (repository, or environment `production`) | Value |
+|---|---|
+| `SERVER_ROOT_SSH_KEY` | a private key whose `.pub` is in `/root/.ssh/authorized_keys`; best a new pair only for this (`ssh-keygen -t ed25519 -f ~/.ssh/dalan-root -N ''`, then `ssh-copy-id -i ~/.ssh/dalan-root.pub root@<server>`) |
+| `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | the same as for `ci`: root logs in to the server in `DEPLOY_HOST`. A new server: change these two |
+| `ARVAN_API_KEY` | `Apikey <key>` |
+
+Variables (optional): `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
 
 A bot you run at home (for example ArcaneBot) needs only its token and `https://api.<domain>`; the site page `/guide` has the steps.
 
@@ -289,6 +301,19 @@ An archive has every secret of the server: keep downloaded ones in a safe place,
 After a restore everyone logs in again, the admin too: the sessions' key is the old server's. `restore.sh` restores the database into a new database first, so a dump that does not restore leaves the server as it was. It never takes units, programs or `domains.env` from an archive.
 
 A server set up before m41 needs `install.sh` run once more for the new folders and units.
+
+### Move to another provider (checklist)
+
+Done once, 2026-11-29: webdade (80.244.7.112, hardware fault at the host) to an ArvanCloud cloud server. The backups were only on the old server, so keep a downloaded one somewhere else too.
+
+1. New server (section 1). At Arvan: panel.arvancloud.ir, Cloud Server (سرور ابری), create a server (ابرک) in an Iranian region, Ubuntu (newest LTS), the plan, your `~/.ssh/id_ed25519.pub` as its SSH key, a security group with TCP 22, 80, 443. The Ubuntu image may log in as `ubuntu`, not `root`: `install.sh` works with either (it uses sudo). To log in as root later: `sudo cp ~/.ssh/authorized_keys /root/.ssh/`.
+2. On your computer the old host key is wrong now: `ssh-keygen -R <old address>`.
+3. `install.sh` with the same settings as before (section 2: `SITES_DOMAIN`, `ARVAN_API_KEY`, `PULL_DEPLOY=1`, `ADMIN_PHONES`, `SMS=smsir` with `SMSIR_KEY`, GitHub and Google values). Without a backup, a fresh server has new secrets: everyone logs in again; data stays on the old server.
+4. DNS at Arvan, every `A` record to the new address, CDN off: `@`, `api`, `tunnel` in the site domain; `@`, `*` in the sites domain. Check: `dig +short dalanet.ir`. The certificates come by themselves after that.
+5. Mail: the new server has a new DKIM key: replace the `dalan._domainkey` TXT record (setup prints it). SPF (`a`) follows the `A` record. Check that port 25 is open (section 2); if not, ask the provider to open it.
+6. GitHub: the new server makes a new deploy key; add it (section 3, "The GitHub deploy key") and delete the old `dalan-server` key. In Settings, Environments, `production`, update `DEPLOY_HOST` (`deploy@<new address>`) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <new address>`).
+7. SMS.ir: if the API key is limited to server addresses, add the new address in the SMS.ir panel.
+8. The old data, when the old server is back: Back up and Download there, then restore it on the new server (above). A restore replaces the database, so what was made on the new server before it is lost; do it soon. Then cancel the old server.
 
 ## 5. Shutdown drill
 

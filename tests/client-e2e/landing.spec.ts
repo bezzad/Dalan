@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
+// Rules: CLI-26, CLI-135, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
 // In a real browser: the home page in the look of ngrok's (owner, 2026-11-28): one call in the hero, the display font
 // served by Dalan, a colour per card, "Try it now" with its install line, the strip, and no sideways scroll on a phone.
 import { expect, test, type Page } from "@playwright/test";
@@ -13,9 +13,14 @@ for (const lang of ["en", "fa"] as const) {
   test(`CLI-26 one call in the hero; "Try it now" has the install line and both guides (${lang})`, async ({ page }) => {
     await open(page, lang);
     await expect(page.locator(".hero button, .hero a")).toHaveCount(1);
-    const line = page.locator("#try .install .line code");
+    // CLI-135: the visitor's system is chosen first (Windows for desktop Chrome, Linux for an iPhone); each system is a
+    // round button with its name in the tooltip.
+    const line = page.locator("#try .install .pill-line code");
+    const windows = await page.evaluate(() => /Windows/.test(navigator.userAgent));
+    await expect(page.locator("#try .os-row button[aria-checked=true]")).toHaveAttribute("title", windows ? /Windows|ویندوز/ : /Linux|لینوکس/);
+    await page.locator("#try .os-row").getByRole("radio", { name: /Linux|لینوکس/ }).click();
     await expect(line).toHaveText(/^\$ curl -fsSL http:\/\/localhost:\d+\/install\.sh \| sh$/);
-    await page.locator("#try .systems button").nth(1).click();
+    await page.locator("#try .os-row").getByRole("radio", { name: /Windows|ویندوز/ }).click();
     await expect(line).toHaveText(/^> irm http:\/\/localhost:\d+\/install\.ps1 \| iex$/);
     expect(await page.locator("#try a").evaluateAll(links => links.map(a => a.getAttribute("href")))).toEqual(["/guide/site", "/guide/bot"]);
   });

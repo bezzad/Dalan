@@ -2,7 +2,9 @@
 
 ## Purpose
 Defines how the running Dalan server reports its health, starts, stops, logs and reads settings, so it can run under systemd or any container platform.
+
 ## Requirements
+
 ### Requirement: OPS-01 Liveness endpoint
 The server SHALL answer `GET /health` with HTTP 200 and a JSON body with `status` set to `ok` and `version` set to the release version. It MUST NOT call the database or any other dependency.
 
@@ -157,8 +159,8 @@ The front proxy SHALL serve the tunnel host (`DALAN_TUNNEL_DOMAIN`, default `tun
 - **WHEN** `setup.sh` runs on a fresh server
 - **THEN** the `dalan`, `caddy` and backup units are installed and enabled, and Caddy gets the domains
 
-#### Scenario: Small server
-- **GIVEN** a server with less memory than `SWAP_MB` (start 2048) and no swap
+#### Scenario: Server with no swap
+- **GIVEN** a server with no swap, of any memory size, and `SWAP_MB` (start 2048) more than 0
 - **WHEN** `setup.sh` runs, and runs again
 - **THEN** a swap file of `SWAP_MB` is made once and kept after a reboot
 
@@ -332,3 +334,20 @@ While Dalan is not running or its `/ready` does not answer 200, the front proxy 
 - **WHEN** `pull-deploy.sh` runs the build
 - **THEN** the build sees `MSBUILDDISABLENODEREUSE=1`, `DOTNET_CLI_USE_MSBUILD_SERVER=0` and `UseSharedCompilation=false`
 
+### Requirement: OPS-21 Server setup from GitHub
+Workflow `server-setup` SHALL run `deploy/install.sh` on a GitHub runner after a push to main that changes `deploy/`, `global.json` or a workflow, and by hand, with `SITES_DOMAIN`, `ARVAN_API_KEY`, `PULL_DEPLOY=1` and the deploy user's key read from the server, one run at a time with the deploy by hand. `deploy/ci-ssh.sh` SHALL log in as root to the server in `DEPLOY_HOST` with `SERVER_ROOT_SSH_KEY` and only a host key pinned in `DEPLOY_KNOWN_HOSTS`.
+
+#### Scenario: GitHub cannot reach the server
+- **GIVEN** the server does not answer on port 22 from GitHub
+- **WHEN** the workflow runs
+- **THEN** it fails after three tries with "GitHub cannot reach <server>" and says to run `install.sh` from the owner's computer
+
+#### Scenario: A secret is missing
+- **GIVEN** `SERVER_ROOT_SSH_KEY` is empty, or `DEPLOY_KNOWN_HOSTS` has no key for the server
+- **WHEN** the workflow runs
+- **THEN** it fails at once and names the secret, and nothing reaches the server
+
+#### Scenario: The key is refused or the host key differs
+- **GIVEN** the server refuses the key, or answers with another host key
+- **WHEN** the workflow runs
+- **THEN** it fails and says where the public key goes, or to put the new `ssh-keyscan` output in `DEPLOY_KNOWN_HOSTS`

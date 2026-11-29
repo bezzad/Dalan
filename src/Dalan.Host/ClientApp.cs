@@ -24,7 +24,7 @@ public static class ClientApp
     /// <summary>The page itself (CLI-51: one address per screen). Only these addresses exist; any other unknown path is a real 404.</summary>
     public static void MapClientPage(this WebApplication app)
     {
-        foreach (var path in (string[])["/", "/chats", "/bots", "/bots/new", "/bots/{username}", "/account", "/account/profile", "/account/security", "/account/notifications", "/account/preferences", "/account/builder", "/account/keys", "/admin", "/apps", "/privacy", "/faq", "/about", "/contact", "/showcase", "/guide", "/guide/bot", "/guide/site", "/guide/login",
+        foreach (var path in (string[])["/", "/chats", "/bots", "/bots/new", "/bots/{username}", "/account", "/account/profile", "/account/security", "/account/notifications", "/account/preferences", "/account/builder", "/account/keys", "/admin", "/apps", "/privacy", "/privacy-preferences", "/faq", "/about", "/contact", "/showcase", "/guide", "/guide/bot", "/guide/site", "/guide/login",
             // AUTH-41: the login and consent screen of "Login with Dalan"; the page posts its query to POST /oauth/authorize.
             "/oauth/authorize", "/@{username}",
             // CLI-119, AUTH-49: the page of the email proof link.

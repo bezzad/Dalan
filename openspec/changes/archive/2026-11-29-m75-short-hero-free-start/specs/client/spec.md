@@ -34,7 +34,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 
 ## ADDED Requirements
 
-### Requirement: CLI-131 A short hero and a free start
+### Requirement: CLI-136 A short hero and a free start
 The hero SHALL have only a two-line title naming bots and sites (CLI-126) and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
 
 #### Scenario: Logged in
@@ -46,7 +46,7 @@ The hero SHALL have only a two-line title naming bots and sites (CLI-126) and on
 - **WHEN** the hero is read in Persian or English
 - **THEN** its title has at most seven words and its short line says "free"
 
-### Requirement: CLI-132 Logos in the strip
+### Requirement: CLI-137 Logos in the strip
 Each name in the strip of names (CLI-105) SHALL have its logo before it, drawn in the page in one colour (rule 7: nothing from another host). The strip SHALL name the apps people write bots for (Telegram, WhatsApp, Discord, Signal, Viber, Messenger), GitHub, ChatGPT and Claude, besides languages and frameworks.
 
 #### Scenario: Every name has a logo

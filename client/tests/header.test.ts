@@ -51,6 +51,7 @@ const { headerTools, publicScreen } = await import("../src/public.ts");
 const { Language } = await import("../src/i18n.ts");
 const { Theme } = await import("../src/theme.ts");
 const pages = await import("../src/pages.ts");
+const { Consent } = await import("../src/consent.ts");
 
 function storage() {
   const store = new Map<string, string>();
@@ -61,7 +62,8 @@ function screen(page: "landing" | "about" | "contact", lang: "fa" | "en", email:
   const language = new Language({ lang: "", dir: "" }, storage());
   if (lang === "en") language.toggle();
   return publicScreen(page, {
-    language, loggedIn: email !== null, email, user: null, go: () => {}, enter: () => {}, tools: document.createElement("div") }) as unknown as FakeElement;
+    language, loggedIn: email !== null, email, user: null, go: () => {}, enter: () => {}, tools: document.createElement("div"),
+    consent: new Consent(storage()) }) as unknown as FakeElement;
 }
 
 const landing = (lang: "fa" | "en") => screen("landing", lang);
@@ -143,7 +145,8 @@ test("CLI-42 the header stays above the page, so a tap on it never reaches a car
   const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
   const header = Number(/header\.site \{[^}]*z-index: (\d+)/.exec(css)?.[1]);
   // Only the floating layers go above it; the header's own menus live inside its stacking context.
-  const floating = /^\.(message-menu|toasts|viewer)\b|^\.menu\b|^header\.site\b/;
+  // CLI-131: the cookie pill floats too.
+  const floating = /^\.(message-menu|toasts|viewer|cookie-notice)\b|^\.menu\b|^header\.site\b/;
   for (const [, selector, value] of css.matchAll(/([^{}]+)\{[^}]*?z-index: (-?\d+)/g)) {
     const name = selector!.replace(/\/\*[\s\S]*?\*\//g, "").trim();
     if (floating.test(name)) continue;
@@ -161,7 +164,7 @@ test("CLI-26 the landing page has the plans with their guides and no install ste
     assert.ok(!byTag(content, "pre").length, "no code");
     const plans = all(content).find(element => element.getAttribute("id") === "plans")!;
     assert.deepEqual(hrefs(plans), ["/guide/bot", "/guide/site"]);
-    // Every list of the landing page with icons uses the shared ticks class (the logos of the strip are no icons, CLI-132).
+    // Every list of the landing page with icons uses the shared ticks class (the logos of the strip are no icons, CLI-137).
     for (const list of byTag(content, "ul").filter(list => byTag(list, "svg").some(svg => hasClass(svg, "icon")))) assert.ok(hasClass(list, "ticks"), list.className);
   }
 });
@@ -182,7 +185,7 @@ test("CLI-26 the hero has one call, and the strip of names follows it", () => {
   }
 });
 
-test("CLI-131 the hero says a few words, and its call is \"Get started (free)\" to the plans, logged in or not", () => {
+test("CLI-136 the hero says a few words, and its call is \"Get started (free)\" to the plans, logged in or not", () => {
   const { hero, labels } = pages;
   assert.equal(labels.en.start, "Get started (free)");
   assert.equal(labels.fa.start, "شروع کنید (رایگان)");
@@ -195,7 +198,7 @@ test("CLI-131 the hero says a few words, and its call is \"Get started (free)\" 
       let entered = 0;
       const gone: string[] = [];
       const page = publicScreen("landing", { language, loggedIn: email !== null, email, user: null, go: path => gone.push(path),
-        enter: () => entered++, tools: document.createElement("div") }) as unknown as FakeElement;
+        enter: () => entered++, tools: document.createElement("div"), consent: new Consent(storage()) }) as unknown as FakeElement;
       const content = all(page).find(element => hasClass(element, "content"))!;
       const calls = [content.children[0] as FakeElement, all(content).find(element => hasClass(element, "cta"))!]
         .map(section => byTag(section, "button")[0]!);
@@ -211,7 +214,7 @@ test("CLI-131 the hero says a few words, and its call is \"Get started (free)\" 
   }
 });
 
-test("CLI-132 every name of the strip has its logo, and the strip names apps and AI tools", () => {
+test("CLI-137 every name of the strip has its logo, and the strip names apps and AI tools", () => {
   const strip = all(landing("en")).find(element => hasClass(element, "strip"))!;
   const items = byTag(byTag(strip, "ul")[0]!, "li");
   for (const name of ["Telegram", "WhatsApp", "GitHub", "ChatGPT", "Claude", "Python"]) assert.ok(items.some(item => item.textContent === name), name);

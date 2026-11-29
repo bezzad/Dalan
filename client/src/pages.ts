@@ -25,7 +25,7 @@ export interface PublicNumbers {
 }
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
-export type Page = "landing" | "privacy" | "faq" | "showcase" | "guide" | "about" | "contact" | "guideBot" | "guideSite" | "guideLogin" | "login"
+export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "guideBot" | "guideSite" | "guideLogin" | "login"
   | "verifyEmail"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
@@ -48,6 +48,8 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   if (path === "/guide/login") return "guideLogin";
   // CLI-119: the email proof link (AUTH-49) works logged in or not.
   if (path === "/verify-email") return "verifyEmail";
+  // CLI-132: the privacy preferences of the cookie pill.
+  if (path === "/privacy-preferences") return "privacyPreferences";
   if (path === "/oauth/authorize") return loggedIn ? "authorize" : "login";
   if (path.startsWith("/@")) return loggedIn ? "chat" : "login";
   // CLI-81: the dashboard; the old addresses move into it after login (dashboardAddress), so a visitor is asked to log in.
@@ -87,7 +89,7 @@ export const about: Record<Lang, { title: string; text: string }[]> = {
   ],
 };
 
-/** CLI-26, CLI-131: the hero at the top of the landing page: a few words, like ngrok's (owner, 2026-11-29). `glow` is drawn in the accent on its own line. */
+/** CLI-26, CLI-136: the hero at the top of the landing page: a few words, like ngrok's (owner, 2026-11-29). `glow` is drawn in the accent on its own line. */
 export const hero: Record<Lang, { title: string; glow: string; text: string }> = {
   fa: {
     title: "بات و سایت شما،",
@@ -211,7 +213,7 @@ export const security: Record<Lang, string[]> = {
     "A robot check before each SMS", "Admin audit log", "Servers inside the country", "No foreign scripts or fonts", "HTTPS only"],
 };
 
-/** CLI-26, CLI-132: the strip under the hero: what Dalan works with. Names of apps, languages and tools, the same in both languages; each has its logo (logos.ts). */
+/** CLI-26, CLI-137: the strip under the hero: what Dalan works with. Names of apps, languages and tools, the same in both languages; each has its logo (logos.ts). */
 export const stripNames: readonly string[] = Object.keys(stripLogos);
 export const stripLabel: Record<Lang, string> = {
   fa: "با پیام‌رسان‌ها، زبان‌ها و ابزارهای شما کار می‌کند",
@@ -365,3 +367,103 @@ export function footerLine(lang: Lang, version: string | null | undefined, now: 
   const shown = version && /^v\d+\.\d+\.\d+$/.test(version) ? version : "";
   return { text: `© ${year} ${lang === "fa" ? "دالان" : "Dalan"}`, version: shown };
 }
+
+/** CLI-132: one group item of the privacy preferences page; `keeps` names only what the code really sets. */
+export interface CookieItem {
+  title: string;
+  text: string;
+  keeps: { name: string; what: string }[];
+}
+
+/** CLI-131, CLI-132: the words of the cookie pill and of `/privacy-preferences`. The audit is in openspec change m70. */
+export const privacyPrefs: Record<Lang, {
+  notice: string; settings: string; reject: string; accept: string;
+  title: string; intro: [string, string, string]; cardTitle: string; cardText: string;
+  choices: string; rejectAll: string; acceptAll: string; required: string; alwaysOn: string; optional: string;
+  noneTitle: string; noneText: string; cookie: string; storage: string; saved: string; items: CookieItem[];
+}> = {
+  fa: {
+    notice: "از کوکی استفاده می‌کنیم.",
+    settings: "تنظیمات حریم خصوصی",
+    reject: "رد",
+    accept: "پذیرش",
+    title: "تنظیمات حریم خصوصی",
+    intro: ["تعیین کنید دالان چه چیزی را در مرورگر شما نگه دارد. برای اینکه بدانید چه چیزی را و چرا نگه می‌داریم، ", "صفحه‌ی حریم خصوصی", " را بخوانید."],
+    cardTitle: "انتخاب کنید داده‌هایتان چگونه استفاده شود",
+    cardText: "هر چیزی که نگه می‌داریم در یکی از دو گروه است. گروه ضروری همیشه روشن است و گروه اختیاری به انتخاب شماست. هر مورد را باز کنید تا ببینید چه چیزی را نگه می‌دارد.",
+    choices: "انتخاب شما",
+    rejectAll: "رد همه",
+    acceptAll: "پذیرش همه",
+    required: "ضروری",
+    alwaysOn: "همیشه روشن",
+    optional: "اختیاری",
+    noneTitle: "هیچ کوکی اختیاری نداریم",
+    noneText: "دالان هیچ کوکی تحلیلی، تبلیغاتی یا ردیابی ندارد. بازدید صفحه‌ها بدون کوکی و بدون نشانی IP شمرده می‌شود. اگر روزی مورد اختیاری اضافه شود، فقط با پذیرش شما روشن می‌شود.",
+    cookie: "کوکی",
+    storage: "حافظه‌ی مرورگر",
+    saved: "انتخاب شما ذخیره شد.",
+    items: [
+      { title: "ورود به حساب", text: "شما را در این مرورگر وارد نگه می‌دارد.", keeps: [
+        { name: "__Host-dalan_session", what: "نشست ورود؛ جاوااسکریپت به آن دسترسی ندارد." },
+        { name: "__Host-dalan_refresh", what: "نشست را بدون ورود دوباره تمدید می‌کند." },
+      ] },
+      { title: "امنیت", text: "حساب شما را در برابر ورود جعلی حفظ می‌کند.", keeps: [
+        { name: "__Host-dalan_trusted", what: "فقط اگر «در این دستگاه دیگر کد نخواه» را انتخاب کنید." },
+        { name: "__Host-dalan_github", what: "چند دقیقه، هنگام ورود با GitHub." },
+        { name: "__Host-dalan_google", what: "چند دقیقه، هنگام ورود با Google." },
+      ] },
+      { title: "تنظیمات شما", text: "انتخاب‌های شما را در همین دستگاه به خاطر می‌سپارد.", keeps: [
+        { name: "dalan.theme", what: "پوسته‌ی روشن یا تیره." },
+        { name: "dalan.lang", what: "زبان." },
+        { name: "dalan.calendar", what: "تقویم." },
+        { name: "dalan.consent", what: "همین انتخاب کوکی." },
+        { name: "dalan.returning", what: "اینکه پیش‌تر در این مرورگر وارد شده‌اید، تا راه‌های سریع‌تر ورود اول بیایند." },
+        { name: "dalan.draft.*", what: "متن پیام‌هایی که هنوز نفرستاده‌اید؛ با خروج پاک می‌شود." },
+        { name: "dalan.next", what: "صفحه‌ای که پس از ورود به آن برمی‌گردید." },
+        { name: "Cache", what: "فایل‌های خود برنامه، برای باز شدن بدون اینترنت." },
+      ] },
+    ],
+  },
+  en: {
+    notice: "We use cookies.",
+    settings: "Privacy preferences",
+    reject: "Reject",
+    accept: "Accept",
+    title: "Privacy preferences",
+    intro: ["Decide what Dalan keeps in your browser. For what we collect and why, read our ", "privacy page", "."],
+    cardTitle: "Choose how we use your data",
+    cardText: "Everything we keep falls under one of two groups. Required stays on. Optional is your call. Open an item to see what it keeps.",
+    choices: "Your choices",
+    rejectAll: "Reject all",
+    acceptAll: "Accept all",
+    required: "Required",
+    alwaysOn: "Always on",
+    optional: "Optional",
+    noneTitle: "We have no optional cookies",
+    noneText: "Dalan sets no analytics, advertising or tracking cookies. Page views are counted with no cookie and no IP address. If an optional item is ever added, it stays off until you accept it.",
+    cookie: "Cookie",
+    storage: "Browser storage",
+    saved: "Your choice is saved.",
+    items: [
+      { title: "Sign-in", text: "Keeps you signed in on this browser.", keeps: [
+        { name: "__Host-dalan_session", what: "Your sign-in; scripts cannot read it." },
+        { name: "__Host-dalan_refresh", what: "Renews your sign-in without logging in again." },
+      ] },
+      { title: "Security", text: "Keeps your account safe from forged logins.", keeps: [
+        { name: "__Host-dalan_trusted", what: "Only if you choose \"Don't ask for the code on this device\"." },
+        { name: "__Host-dalan_github", what: "A few minutes, while you log in with GitHub." },
+        { name: "__Host-dalan_google", what: "A few minutes, while you log in with Google." },
+      ] },
+      { title: "Your preferences", text: "Remembers your choices on this device.", keeps: [
+        { name: "dalan.theme", what: "Light or dark theme." },
+        { name: "dalan.lang", what: "Language." },
+        { name: "dalan.calendar", what: "Calendar." },
+        { name: "dalan.consent", what: "This cookie choice." },
+        { name: "dalan.returning", what: "That you logged in on this browser before, so the faster ways come first." },
+        { name: "dalan.draft.*", what: "Messages you have not sent yet; removed when you log out." },
+        { name: "dalan.next", what: "The page to come back to after login." },
+        { name: "Cache", what: "The app's own files, so it opens without internet." },
+      ] },
+    ],
+  },
+};
