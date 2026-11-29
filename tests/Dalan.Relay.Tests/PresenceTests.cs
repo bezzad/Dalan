@@ -248,6 +248,72 @@ public class PresenceTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "REL-61")]
+    public async Task REL61_bot_that_polls_on_time_is_not_slow()
+    {
+        await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"));
+        var chat = await Chat.StartAsync(app);
+        Assert.Single(await chat.Bot.UpdatesAsync());
+        app.Time.Advance(TimeSpan.FromSeconds(3));
+
+        var poll = chat.Bot.GetAsync("/v1/updates?offset=999999&timeout=30", Cancel);
+        await app.Queue().PollWaitsAsync();
+        app.Time.Advance(TimeSpan.FromSeconds(25));
+        var status = await StatusAsync(chat);
+
+        Assert.True(status.GetProperty("online").GetBoolean());
+        Assert.False(status.GetProperty("slow").GetBoolean());
+        app.Time.Advance(TimeSpan.FromSeconds(10));
+        await poll;
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-61")]
+    public async Task REL61_bot_that_waits_long_between_calls_is_slow()
+    {
+        await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"), ("Relay:BotOnlineSeconds", "60"));
+        var chat = await Chat.StartAsync(app);
+        Assert.Single(await chat.Bot.UpdatesAsync());
+        app.Time.Advance(TimeSpan.FromSeconds(20));
+
+        var quiet = await StatusAsync(chat);
+        Assert.True(quiet.GetProperty("online").GetBoolean());
+        Assert.True(quiet.GetProperty("slow").GetBoolean());
+        Assert.True((await ListedAsync(chat)).GetProperty("slow").GetBoolean());
+
+        var poll = chat.Bot.GetAsync("/v1/updates?offset=999999&timeout=30", Cancel);
+        await app.Queue().PollWaitsAsync();
+        var late = await StatusAsync(chat);
+        Assert.True(late.GetProperty("online").GetBoolean());
+        Assert.True(late.GetProperty("slow").GetBoolean());
+        app.Time.Advance(TimeSpan.FromSeconds(31));
+        await poll;
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-61")]
+    public async Task REL61_bot_back_from_offline_is_not_slow_and_offline_is_not_slow()
+    {
+        await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"), ("Relay:BotOnlineSeconds", "60"));
+        var chat = await Chat.StartAsync(app);
+        Assert.Single(await chat.Bot.UpdatesAsync());
+        // Five minutes: offline, and still inside the login (Identity:AccessTokenMinutes).
+        app.Time.Advance(TimeSpan.FromMinutes(5));
+
+        var gone = await StatusAsync(chat);
+        Assert.False(gone.GetProperty("online").GetBoolean());
+        Assert.False(gone.GetProperty("slow").GetBoolean());
+
+        var poll = chat.Bot.GetAsync("/v1/updates?offset=999999&timeout=30", Cancel);
+        await app.Queue().PollWaitsAsync();
+        var back = await StatusAsync(chat);
+        Assert.True(back.GetProperty("online").GetBoolean());
+        Assert.False(back.GetProperty("slow").GetBoolean());
+        app.Time.Advance(TimeSpan.FromSeconds(31));
+        await poll;
+    }
+
+    [Fact]
     [Trait("Rule", "REL-33")]
     public async Task REL33_bot_that_never_polled()
     {

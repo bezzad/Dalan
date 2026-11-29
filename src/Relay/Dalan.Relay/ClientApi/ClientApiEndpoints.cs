@@ -77,7 +77,7 @@ internal static class ClientApiEndpoints
         return ApiJson.Ok(new BotsResponse(bots.Select(bot =>
         {
             var status = presence.Of(bot.Id, bot.LastSeenAt);
-            return new BotJson(bot.Id, bot.Username, bot.Name, bot.Unread, status.Online, status.LastSeen, bot.Suspended, bot.IconVersion);
+            return new BotJson(bot.Id, bot.Username, bot.Name, bot.Unread, status.Online, status.Slow, status.LastSeen, bot.Suspended, bot.IconVersion);
         })));
     }
 
@@ -205,7 +205,7 @@ internal static class ClientApiEndpoints
         if (bot is null) return BotNotFound();
 
         var status = presence.Of(botId, bot.LastSeenAt);
-        return ApiJson.Ok(new StatusJson(status.Online, status.LastSeen));
+        return ApiJson.Ok(new StatusJson(status.Online, status.Slow, status.LastSeen));
     }
 
     /// <summary>REL-26: the bot's command menu.</summary>

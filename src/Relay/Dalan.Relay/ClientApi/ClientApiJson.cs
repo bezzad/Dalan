@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Dalan.Relay.ClientApi;
 
 /// <summary>REL-14: a bot in the user's list, with the unread count (REL-32) and the status (REL-33).</summary>
-internal sealed record BotJson(long Id, string Username, string Name, int Unread, bool Online, DateTimeOffset? LastSeen, bool Suspended, int IconVersion);
+internal sealed record BotJson(long Id, string Username, string Name, int Unread, bool Online, bool Slow, DateTimeOffset? LastSeen, bool Suspended, int IconVersion);
 
 internal sealed record BotsResponse(IEnumerable<BotJson> Bots);
 
@@ -33,7 +33,7 @@ internal sealed record ReadRequest(long? MessageId);
 
 internal sealed record UnreadJson(int Unread);
 
-internal sealed record StatusJson(bool Online, DateTimeOffset? LastSeen);
+internal sealed record StatusJson(bool Online, bool Slow, DateTimeOffset? LastSeen);
 
 internal sealed record PressRequest(long? MessageId, string? Data);
 

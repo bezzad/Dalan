@@ -1,4 +1,4 @@
-// Rules: CLI-45, CLI-80, CLI-91, CLI-115
+// Rules: CLI-45, CLI-80, CLI-91, CLI-115, CLI-128
 // The chat page is the bot's own page: its icon and name, then search, the bell, the user menu and the Dalan mark.
 // A press on the icon or the name opens the bot's details.
 import assert from "node:assert/strict";
@@ -36,7 +36,8 @@ Object.assign(globalThis, {
 
 const { botInfo, botLink, chatHeader, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
 
-const t = (key: "search" | "close" | "botInfo") => ({ search: "Search", close: "Close", botInfo: "Bot details" })[key];
+const t = (key: "search" | "close" | "botInfo" | "lightOn" | "lightSlow" | "lightOff") =>
+  ({ search: "Search", close: "Close", botInfo: "Bot details", lightOn: "Online", lightSlow: "Slow", lightOff: "Offline" })[key];
 const tool = (name: string) => { const element = new FakeElement("button"); element.setAttribute("class", name); return element as unknown as HTMLElement; };
 
 test("CLI-45 the chat header shows only the bot's icon and name, then search, the bell, the user menu and the Dalan mark", () => {
@@ -59,7 +60,7 @@ test("CLI-115 a press on the bot's icon or name opens its details", () => {
   let opened = 0;
   const header = chatHeader({ username: "mofid", t, onSearch: () => {}, onInfo: () => { opened++; }, tools: [] });
   const who = all(header.element as unknown as FakeElement).find(child => child.className === "bot-info")!;
-  assert.ok(all(who).some(child => child.className === "face"), "the icon is in the button");
+  assert.ok(all(who).some(child => child.className.split(" ").includes("face")), "the icon is in the button");
   assert.equal(who.getAttribute("title"), "Bot details");
 
   who.listeners.get("click")!();
@@ -142,6 +143,22 @@ test("CLI-80 the voice button shows the line mic svg, no emoji, and keeps the na
 });
 
 const offlineText = "{name} is offline and won't answer now. Your messages wait for it; if it doesn't come back in time, they show \"not delivered\".";
+
+test("CLI-128 the header's light is on the bot's icon, hidden until the first status, and stays after the icon loads", () => {
+  const header = chatHeader({ username: "mofid", t, onSearch: () => {}, onInfo: () => {}, tools: [] });
+  const element = header.element as unknown as FakeElement;
+  const light = () => all(element).find(child => child.className.startsWith("light"))!;
+  assert.ok(light().hidden);
+
+  header.showBot("Arcane", "/api/bots/1/icon?v=1");
+  header.showStatus({ online: true, slow: true });
+
+  const face = all(element).find(child => child.className === "face lit")!;
+  assert.deepEqual(face.children.map(child => (child as FakeElement).tag), ["img", "span"]);
+  assert.equal(light().className, "light slow");
+  assert.equal(light().getAttribute("aria-label"), "Slow");
+  assert.ok(!light().hidden);
+});
 
 test("CLI-91 the offline bar shows for an offline or never-seen bot and names it", () => {
   const bar = offlineBar("mofid", offlineText);

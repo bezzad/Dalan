@@ -251,6 +251,8 @@ export interface Bot {
 /** REL-33: is the bot's home computer on? */
 export interface BotStatus {
   online: boolean;
+  /** REL-33: online, but it answers late. */
+  slow: boolean;
   last_seen: string | null;
 }
 

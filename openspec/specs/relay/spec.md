@@ -172,7 +172,7 @@ Every Client API call (paths under `/api/bots`, `/api/events` and `/api/settings
 - **THEN** the response is 404 `bot_not_found`
 
 ### Requirement: REL-14 List my bots
-`GET /api/bots` SHALL return `{"bots":[...]}` with every bot this user has an active chat with, newest chat first, and no other bot; a deleted chat (REL-58) is not in it. Each bot has `id`, `username`, `name`, `unread` (REL-32), `online` and `last_seen` (REL-33).
+`GET /api/bots` SHALL return `{"bots":[...]}` with every bot this user has an active chat with, newest chat first, and no other bot; a deleted chat (REL-58) is not in it. Each bot has `id`, `username`, `name`, `unread` (REL-32), `online`, `slow` and `last_seen` (REL-33).
 
 #### Scenario: Two users, two bots
 - **GIVEN** user A wrote to bot 1 and user B wrote to bot 2
@@ -500,7 +500,7 @@ Each chat SHALL keep the user's read position. `POST /api/bots/{bot id}/read` wi
 - **THEN** the response is 400 with `bad_request`, or 404 with `bot_not_found`
 
 ### Requirement: REL-33 Bot status
-The server SHALL remember when each bot last called get-updates, through any bot door. A bot is online while a get-updates call of it runs, and for `Relay:BotOnlineSeconds` (start 60) after its last call ended. `GET /api/bots/{bot id}/status` SHALL answer `{"online": bool, "last_seen": time or null}`. The last-seen time SHALL survive a restart (it may be up to `BotOnlineSeconds` older there).
+The server SHALL remember when each bot last called get-updates, through any bot door. A bot is online while a get-updates call of it runs, and for `Relay:BotOnlineSeconds` (start 60) after its last call ended. `GET /api/bots/{bot id}/status` SHALL answer `{"online": bool, "slow": bool (REL-61), "last_seen": time or null}`. The last-seen time SHALL survive a restart (it may be up to `BotOnlineSeconds` older there).
 
 #### Scenario: Polling now
 - **WHEN** a bot's get-updates call is waiting
@@ -978,3 +978,20 @@ Any builder MAY make a bot (REL-36, REL-46). Each new bot SHALL add a notice (NT
 #### Scenario: No bot or no session
 - **WHEN** the id is unknown, or there is no session
 - **THEN** the answer is 404, or 401
+
+### Requirement: REL-61 Slow bot
+An online bot (REL-33) SHALL be slow when no get-updates call of it runs and the last one ended more than `Relay:BotSlowSeconds` (start 10) ago, or when the gap between its last two calls was longer than that. A gap of `BotOnlineSeconds` or more is a return from offline, not slow. An offline bot is never slow. Every answer with `online` (the status, REL-14, the builder's bots) SHALL have `slow` beside it.
+
+#### Scenario: Polling on time
+- **WHEN** a bot polls again 3 seconds after its last call and that call is waiting
+- **THEN** the status is `online` true and `slow` false
+
+#### Scenario: Slow
+- **GIVEN** the slow setting at 10 and a bot whose last get-updates call ended 20 seconds ago
+- **WHEN** a user asks, and again after the bot polls (a 20 second gap) and waits
+- **THEN** both times the status is `online` true and `slow` true
+
+#### Scenario: Back from offline
+- **GIVEN** a bot that was offline for five minutes
+- **WHEN** it polls again
+- **THEN** the status is `online` true and `slow` false

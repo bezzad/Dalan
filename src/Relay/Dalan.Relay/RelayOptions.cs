@@ -44,6 +44,7 @@ public sealed class RelayOptions
     public int FileSweepMinutes { get; set; }
     public int UserUploadMbPerDay { get; set; }
     public int BotOnlineSeconds { get; set; }
+    public int BotSlowSeconds { get; set; }
     public int ClientStatusRefreshSeconds { get; set; }
     public int MaxBotsPerBuilder { get; set; }
     public int MaxBotNameLength { get; set; }

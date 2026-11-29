@@ -18,7 +18,7 @@ internal sealed record RenameBotRequest(string? Name);
 internal sealed record DeletedBotJson(long Id, bool Deleted);
 
 internal sealed record BuilderBotJson(
-    long Id, string Username, string Name, DateTimeOffset CreatedAt, bool Online, DateTimeOffset? LastSeen, bool Suspended,
+    long Id, string Username, string Name, DateTimeOffset CreatedAt, bool Online, bool Slow, DateTimeOffset? LastSeen, bool Suspended,
     ShowcaseJson? Showcase, int IconVersion);
 
 internal sealed record BuilderBotsResponse(IEnumerable<BuilderBotJson> Bots);
@@ -206,7 +206,7 @@ internal sealed partial class BuilderBots(
         return found.ConvertAll(b =>
         {
             var status = presence.Of(b.Id, b.LastSeenAt);
-            return new BuilderBotJson(b.Id, b.Username, b.Name, b.CreatedAt, status.Online, status.LastSeen, b.Suspended,
+            return new BuilderBotJson(b.Id, b.Username, b.Name, b.CreatedAt, status.Online, status.Slow, status.LastSeen, b.Suspended,
                 entries.GetValueOrDefault(b.Id), b.IconVersion);
         });
     }

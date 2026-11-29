@@ -67,7 +67,7 @@ Base {site}, header `Authorization: Bearer <access key>`:
 - `GET /api/builder/bots`: your bots
 - `POST /api/builder/bots` with `{"username": "weather_bot", "name": "Weather"}`: a new bot and its token (shown once)
 - `POST /api/builder/bots/<id>/token`: a new token; the old one stops at once
-- `GET /api/builder/bots/<id>`: one bot with `online` and `last_seen`
+- `GET /api/builder/bots/<id>`: one bot with `online`, `slow` (it answers late) and `last_seen`
 - `PUT /api/builder/bots/<id>/icon` with the image as the body (PNG, JPEG or WebP, small): sets the icon; `DELETE` removes it. `GET /api/bots/<id>/icon` shows it to anyone (use `?v=<icon_version>` for caching)
 
 A bot username is 5 to 32 characters of a-z, 0-9 and _, starting with a letter.
