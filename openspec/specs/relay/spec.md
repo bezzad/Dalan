@@ -875,7 +875,7 @@ A message MAY reply to a message of its chat: the user sends `reply_to` (a messa
 - **THEN** the response is 400 `bad_entities` and nothing is stored
 
 ### Requirement: REL-54 Install one bot
-`GET /@{username}/manifest.webmanifest` SHALL need no session and give the bot's manifest: `id`, `start_url`, `scope` `/@username`, `name` and `short_name` its name, `display` "standalone"; icons only the bot's (REL-51), real size read when saved, purpose "any", when square and 192 or more, else Dalan's. Chrome takes only PNG, SVG or WebP, so a JPEG icon SHALL be listed as `/api/bots/{id}/icon.svg`: an SVG of the same size that holds the JPEG as it is, `image/svg+xml`, with a policy that loads nothing else. `GET /@{username}/icon` SHALL give that icon, else Dalan's 192. Unknown, deleted or suspended: 404. The `/@{username}` page SHALL link these instead of the main ones.
+`GET /@{username}/manifest.webmanifest` SHALL need no session and give the bot's manifest: `id`, `start_url`, `scope` `/@username`, `name` and `short_name` its name, `display` "standalone"; icons only the bot's (REL-51), real size, purpose "any", when square and 192 or more, else Dalan's; a JPEG as `/api/bots/{id}/icon.svg`. `GET /@{username}/icon` SHALL give that icon, else Dalan's 192. Unknown or suspended: 404. The `/@{username}` page SHALL link these.
 
 #### Scenario: Manifest of a bot
 - **GIVEN** bot "mofidbot" named "Mofid" with a 512 by 512 PNG icon
