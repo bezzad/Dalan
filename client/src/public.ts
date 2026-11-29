@@ -11,7 +11,8 @@ import { stepper } from "./stepper.ts";
 import type { Language } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { about, categoryName, closing, faqItems, footerLine, hero, initial, labels, landing, notOffered, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
-import { installCommands } from "./appGuide.ts";
+import { commandPill, osPicker } from "./osPicker.ts";
+import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
 export type PublicPage = "landing" | "privacy" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "verifyEmail" | "notFound";
@@ -350,30 +351,18 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     (numbers ??= api.publicSettings()).then(values => links.before(installLine(values.site_url), demo(values)), () => numbers = null);
   }
 
-  /** CLI-26: one install line in a pill: the system tabs (Linux and macOS, Windows), the colored command and Copy. */
+  /** CLI-26, CLI-135: the install line: a round button per system (this visitor's chosen first), then the command and Copy. */
   function installLine(siteUrl: string): HTMLElement {
-    const install = installCommands(siteUrl);
-    const systems = [{ name: "Linux / macOS", code: install.unix }, { name: "Windows", code: install.windows }];
-    const line = h("code", {});
-    const tabs = h("div", { class: "systems", role: "tablist" });
-    let current = systems[0]!.code;
-    const copy = h("button", {
-      type: "button", class: "round copy-line", title: t("copy"), "aria-label": t("copy"),
-      onclick: async () => {
-        await navigator.clipboard.writeText(current);
-        toast(t("copied"), "ok");
-      },
-    }, icon("copy"));
-    const pick = (index: number) => {
-      current = systems[index]!.code;
-      for (const [i, tab] of [...tabs.children].entries()) tab.setAttribute("aria-selected", String(i === index));
-      // The first word, the flags, the address and the rest each have their colour, like a terminal.
-      line.replaceChildren(h("span", { class: "prompt" }, index === 0 ? "$ " : "> "), ...current.split(" ").flatMap((word, i) => [
-        h("span", { class: i === 0 ? "cmd" : word.startsWith("-") ? "flag" : word.startsWith("http") ? "url" : "word" }, word), " "]).slice(0, -1));
-    };
-    tabs.append(...systems.map((system, i) => h("button", { type: "button", role: "tab", onclick: () => pick(i) }, system.name)));
-    pick(0);
-    return h("div", { class: "install" }, tabs, h("div", { class: "line", dir: "ltr" }, line, copy));
+    let device = guessDevice(typeof navigator === "object" ? navigator.userAgent : "");
+    const pill = () => commandPill(siteCommands(device, siteUrl, "", "", 3000, "").install, t, { powershell: device === "windows" });
+    let line = pill();
+    const systems = osPicker(t, devices, device, picked => {
+      device = picked;
+      const next = pill();
+      line.replaceWith(next);
+      line = next;
+    });
+    return h("div", { class: "install" }, systems, line);
   }
 
   /**
