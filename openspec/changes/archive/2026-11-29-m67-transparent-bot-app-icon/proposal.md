@@ -1,4 +1,4 @@
-# m66: a bot's app icon keeps its transparency
+# m67: a bot's app icon keeps its transparency
 
 ## Why
 The owner (2026-11-29): a bot installed as an app or a shortcut (phone, Ubuntu desktop) shows a white square around
