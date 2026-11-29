@@ -14,6 +14,9 @@ dir="${DEPLOY_DIR:-/opt/dalan}"
 repo="${DALAN_REPO:-git@github.com:bezzad/Dalan.git}"
 ref=refs/heads/main
 src="$dir/src"
+# OPS-23: no build server stays in memory after the build (MSBuild nodes, the MSBuild server, the compiler server).
+# Here, not in dalan-pull.service, so it reaches the server with the next build, without install.sh.
+export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
 
 # One run at a time; a run that finds another one running just stops.
 exec 9>"$dir/pull.lock"
