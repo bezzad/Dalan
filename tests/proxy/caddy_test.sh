@@ -160,7 +160,7 @@ echo "PASS OPS-18 reload without downtime: the same Caddy serves the new certifi
 kill "$upstream"; wait "$upstream" 2>/dev/null || true
 sleep 1.5 # Caddy asks /ready every second, so it knows Dalan is down
 : > "$tmp/served.log"
-curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 30 -X POST -d 'hello' http://127.0.0.1:18080/api/send > "$tmp/code" & waiter=$!
+curl -s -o /dev/null -w '%{http_code} %{time_total}\n' --max-time 30 -X POST -d 'hello' http://127.0.0.1:18080/api/send > "$tmp/code" & waiter=$!
 sleep 2
 start_upstream
 wait "$waiter" || true
