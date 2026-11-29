@@ -356,6 +356,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       const status = await api.status(bot.id);
       const seen = app.language.seen(status, new Date());
       header.status.textContent = seen;
+      header.showStatus(status);
       offline.update(status, suspended);
     } catch {
       // The next round tries again.

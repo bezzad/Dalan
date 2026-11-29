@@ -1401,6 +1401,22 @@
     "risky": false,
     "restart": false
   },
+  "Relay:BotSlowSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "کند بودن بات",
+      "en": "Bot slow after"
+    },
+    "help": {
+      "fa": "اگر بات آنلاین این مدت درخواست تازه‌ای نفرستد، یا بین دو درخواستش بیش از این صبر کند، چراغش نارنجی می‌شود.",
+      "en": "An online bot that sends no new poll for this long, or waits longer than this between two polls, gets an orange light."
+    },
+    "unit": "seconds",
+    "min": 2,
+    "max": 600,
+    "risky": false,
+    "restart": false
+  },
   "Relay:BotRequestLimit": {
     "group": "Relay",
     "name": {

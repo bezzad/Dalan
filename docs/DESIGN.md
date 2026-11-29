@@ -484,6 +484,7 @@ None of these is planned work. They are recorded so the design does not block th
 | Tunnel close wait (after the close frame, the agent's time to hang up; `Sites:CloseWaitSeconds`) | 2 seconds | Assumed |
 | Long-polling timeout | 30 seconds default, 50 maximum | Assumed (Telegram-like) |
 | Bot shown as online | Last poll under 60 seconds ago | Assumed |
+| Bot shown as slow (`Relay:BotSlowSeconds`) | No poll for 10 seconds, or 10 seconds between two polls | Assumed (m67) |
 | Bot status refresh in an open chat | Every 30 seconds | Assumed (milestone 7) |
 | Push kept by the push service | 1 day | Assumed (milestone 7) |
 | Push subscriptions per user | 10 devices | Assumed (milestone 7) |

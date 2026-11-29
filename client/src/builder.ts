@@ -4,6 +4,7 @@ import { errorText, type App, type Screen } from "./app.ts";
 import { codeBlock } from "./codeView.ts";
 import { h } from "./dom.ts";
 import { botFace, squareIcon } from "./icon.ts";
+import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
 import { botByUsername, builderView, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
@@ -51,12 +52,27 @@ export function myBotsScreen(app: App): Screen {
     return { element };
   }
   element.replaceChildren(titleRow(back, t("back"), t("myBots")), body);
+  // CLI-128: each bot's light and "online" or "last seen", by its id; they follow the bots while the list is shown.
+  const lights = new Map<number, (bot: BuilderBot) => void>();
+  keepLightsLive(element, app.statusRefreshSeconds, () => api.builderBots(), () => lights);
   api.builderBots().then(bots => {
     if (bots.length === 0) {
       body.replaceChildren(emptyState("bots", t("botsEmptyTitle"), t("botsEmptyText"), create(), docs()));
       return;
     }
     element.replaceChildren(titleRow(back, t("back"), t("myBots"), create(), docs()), body);
+    const row = (bot: BuilderBot) => {
+      const light = statusLight(t, bot);
+      const seen = h("span", { class: "note" }, app.language.seen(bot, new Date()));
+      lights.set(bot.id, next => {
+        light.update(next);
+        seen.textContent = app.language.seen(next, new Date());
+      });
+      return [withLight(botFace(bot), light),
+        h("div", { class: "who" }, h("strong", { dir: "auto" }, bot.name), h("span", { class: "note", dir: "ltr" }, `@${bot.username}`)),
+        ...(bot.suspended ? [h("span", { class: "badge danger" }, t("suspended"))] : []),
+        seen];
+    };
     body.replaceChildren(h("section", { class: "card" }, h("ul", { class: "rows bot-list" }, ...bots.map(bot => h("li", {}, h("a", {
       class: "line",
       href: `/bots/${bot.username}`,
@@ -65,10 +81,7 @@ export function myBotsScreen(app: App): Screen {
         app.go(`/bots/${bot.username}`);
       },
     },
-    botFace(bot),
-    h("div", { class: "who" }, h("strong", { dir: "auto" }, bot.name), h("span", { class: "note", dir: "ltr" }, `@${bot.username}`)),
-    ...(bot.suspended ? [h("span", { class: "badge danger" }, t("suspended"))] : []),
-    h("span", { class: "note" }, app.language.seen(bot, new Date()))))))));
+    ...row(bot)))))));
   }, failed);
   return { element };
 }
@@ -191,7 +204,7 @@ export function botPageScreen(app: App, username: string): Screen {
       h("span", { class: "note", dir: "ltr" }, `@${current.username}`),
       h("span", { class: "note" }, app.language.seen(current, new Date())));
     return h("section", { class: "card bot-head" },
-      h("div", { class: "line" }, botFace(current), nameLine,
+      h("div", { class: "line" }, withLight(botFace(current), statusLight(t, current)), nameLine,
         ...(current.suspended ? [h("span", { class: "badge danger" }, t("suspended"))] : [])),
       h("div", { class: "row wrap" },
         h("button", { type: "button", class: "small", onclick: event => rename(current, event.currentTarget as HTMLElement) }, t("rename")),
