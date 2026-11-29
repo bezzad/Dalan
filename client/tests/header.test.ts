@@ -216,6 +216,9 @@ test("CLI-136 the hero says a few words, and its call is \"Get started (free)\" 
 
 test("CLI-137 every name of the strip has its logo, and the strip names apps and AI tools", () => {
   const strip = all(landing("en")).find(element => hasClass(element, "strip"))!;
+  // No words above the logos: the label is only the strip's accessible name.
+  assert.equal(byTag(strip, "p").length, 0);
+  assert.ok(strip.getAttribute("aria-label"));
   const items = byTag(byTag(strip, "ul")[0]!, "li");
   for (const name of ["Telegram", "WhatsApp", "GitHub", "ChatGPT", "Claude", "Python"]) assert.ok(items.some(item => item.textContent === name), name);
   for (const item of items) {
@@ -270,4 +273,12 @@ test("CLI-57 a visitor types the email; a user with an email gets it filled and 
   const page = screen("contact", "en");
   assert.equal(byTag(page, "textarea").length, 1);
   assert.ok(byTag(page, "button").some(button => button.getAttribute("type") === "submit"));
+});
+
+test("CLI-138 the big pills of the landing page light up under the mouse, and stand still with reduced motion", () => {
+  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  const hover = /\.hero button\.primary:hover[^{]*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(hover, /brightness\(/);
+  assert.match(hover, /box-shadow/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.hero button\.primary, \.cta button\.primary \{ transition: none; \}/);
 });

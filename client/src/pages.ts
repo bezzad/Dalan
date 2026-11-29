@@ -215,6 +215,7 @@ export const security: Record<Lang, string[]> = {
 
 /** CLI-26, CLI-137: the strip under the hero: what Dalan works with. Names of apps, languages and tools, the same in both languages; each has its logo (logos.ts). */
 export const stripNames: readonly string[] = Object.keys(stripLogos);
+/** CLI-137: the strip has no words above it (owner, 2026-11-29); this is only its name for screen readers. */
 export const stripLabel: Record<Lang, string> = {
   fa: "با پیام‌رسان‌ها، زبان‌ها و ابزارهای شما کار می‌کند",
   en: "Works with the apps, languages and tools you already use",
