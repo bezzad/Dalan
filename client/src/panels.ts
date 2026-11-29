@@ -26,6 +26,8 @@ export interface BuilderBot {
   name: string;
   created_at: string;
   online: boolean;
+  /** REL-33 */
+  slow: boolean;
   last_seen: string | null;
   suspended: boolean;
   /** REL-51: 0 with no icon. */

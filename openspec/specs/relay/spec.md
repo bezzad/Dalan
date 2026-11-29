@@ -172,7 +172,7 @@ Every Client API call (paths under `/api/bots`, `/api/events` and `/api/settings
 - **THEN** the response is 404 `bot_not_found`
 
 ### Requirement: REL-14 List my bots
-`GET /api/bots` SHALL return `{"bots":[...]}` with every bot this user has an active chat with, newest chat first, and no other bot; a deleted chat (REL-58) is not in it. Each bot has `id`, `username`, `name`, `unread` (REL-32), `online` and `last_seen` (REL-33).
+`GET /api/bots` SHALL return `{"bots":[...]}` with every bot this user has an active chat with, newest chat first, and no other bot; a deleted chat (REL-58) is not in it. Each bot has `id`, `username`, `name`, `unread` (REL-32), `online`, `slow` and `last_seen` (REL-33).
 
 #### Scenario: Two users, two bots
 - **GIVEN** user A wrote to bot 1 and user B wrote to bot 2
@@ -500,7 +500,7 @@ Each chat SHALL keep the user's read position. `POST /api/bots/{bot id}/read` wi
 - **THEN** the response is 400 with `bad_request`, or 404 with `bot_not_found`
 
 ### Requirement: REL-33 Bot status
-The server SHALL remember when each bot last called get-updates, through any bot door. A bot is online while a get-updates call of it runs, and for `Relay:BotOnlineSeconds` (start 60) after its last call ended. `GET /api/bots/{bot id}/status` SHALL answer `{"online": bool, "last_seen": time or null}`. The last-seen time SHALL survive a restart (it may be up to `BotOnlineSeconds` older there).
+The server SHALL remember when each bot last called get-updates, through any bot door. A bot is online while a get-updates call of it runs, and for `Relay:BotOnlineSeconds` (start 60) after its last call ended. `GET /api/bots/{bot id}/status` SHALL answer `{"online": bool, "slow": bool (REL-61), "last_seen": time or null}`. The last-seen time SHALL survive a restart (it may be up to `BotOnlineSeconds` older there).
 
 #### Scenario: Polling now
 - **WHEN** a bot's get-updates call is waiting
@@ -875,17 +875,27 @@ A message MAY reply to a message of its chat: the user sends `reply_to` (a messa
 - **THEN** the response is 400 `bad_entities` and nothing is stored
 
 ### Requirement: REL-54 Install one bot
-`GET /@{username}/manifest.webmanifest` SHALL need no session and give the bot's manifest: `id`, `start_url`, `scope` `/@username`, `name` and `short_name` its name, `display` "standalone"; icons only the bot's (REL-51), real size read when saved, purpose "any", when square and 192 or more, else Dalan's. `GET /@{username}/icon` SHALL give that icon, else Dalan's 192. Unknown, deleted or suspended: 404. The `/@{username}` page SHALL link these instead of the main ones.
+`GET /@{username}/manifest.webmanifest` SHALL need no session and give the bot's manifest: `id`, `start_url`, `scope` `/@username`, `name` and `short_name` its name, `display` "standalone"; icons only the bot's (REL-51), real size, when square and 192 or more, else Dalan's: "any" (a JPEG as `icon.svg`) and "maskable" (`icon-maskable.svg`). `GET /@{username}/icon` SHALL give that icon, else Dalan's 192. Unknown or suspended: 404.
 
 #### Scenario: Manifest of a bot
 - **GIVEN** bot "mofidbot" named "Mofid" with a 512 by 512 PNG icon
 - **WHEN** a browser asks for `/@mofidbot/manifest.webmanifest`
-- **THEN** it is JSON with `start_url` "/@mofidbot", `scope` "/@mofidbot", `name` "Mofid", and one icon: the bot's, `sizes` "512x512", `purpose` "any"; no Dalan icon
+- **THEN** it is JSON with `start_url` "/@mofidbot", `scope` "/@mofidbot", `name` "Mofid", and two icons: the bot's PNG, `sizes` "512x512", `purpose` "any", and its maskable SVG, `sizes` "512x512", `purpose` "maskable"; no Dalan icon
 
 #### Scenario: Real size
 - **GIVEN** the bot set a 640 by 640 JPEG with `setMyProfilePhoto`
 - **WHEN** a browser asks for its manifest
 - **THEN** the icon has `sizes` "640x640"
+
+#### Scenario: JPEG icon
+- **GIVEN** bot "mofidbot" with a 512 by 512 JPEG icon
+- **WHEN** a browser asks for its manifest
+- **THEN** its "any" icon is `/api/bots/{id}/icon.svg`, type `image/svg+xml`, `sizes` "512x512", and that address gives an SVG that holds the JPEG as it is, with a policy that loads nothing else
+
+#### Scenario: Maskable icon
+- **GIVEN** bot "mofidbot" with a 512 by 512 PNG icon with a transparent ground
+- **WHEN** a browser asks for its maskable icon
+- **THEN** it is an SVG of 512 by 512 (never one icon with both purposes) with the app's ground `#f4f6f5` and the PNG's bytes as they are at 410 by 410 from 51, 51; for an icon not fit for an app the address gives 404
 
 #### Scenario: Icon not fit for an app
 - **GIVEN** the bot has no icon, or a 100 by 100 one, or a 600 by 400 one
@@ -968,3 +978,20 @@ Any builder MAY make a bot (REL-36, REL-46). Each new bot SHALL add a notice (NT
 #### Scenario: No bot or no session
 - **WHEN** the id is unknown, or there is no session
 - **THEN** the answer is 404, or 401
+
+### Requirement: REL-61 Slow bot
+An online bot (REL-33) SHALL be slow when no get-updates call of it runs and the last one ended more than `Relay:BotSlowSeconds` (start 10) ago, or when the gap between its last two calls was longer than that. A gap of `BotOnlineSeconds` or more is a return from offline, not slow. An offline bot is never slow. Every answer with `online` (the status, REL-14, the builder's bots) SHALL have `slow` beside it.
+
+#### Scenario: Polling on time
+- **WHEN** a bot polls again 3 seconds after its last call and that call is waiting
+- **THEN** the status is `online` true and `slow` false
+
+#### Scenario: Slow
+- **GIVEN** the slow setting at 10 and a bot whose last get-updates call ended 20 seconds ago
+- **WHEN** a user asks, and again after the bot polls (a 20 second gap) and waits
+- **THEN** both times the status is `online` true and `slow` true
+
+#### Scenario: Back from offline
+- **GIVEN** a bot that was offline for five minutes
+- **WHEN** it polls again
+- **THEN** the status is `online` true and `slow` false

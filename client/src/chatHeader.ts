@@ -1,6 +1,7 @@
 // CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the bell, the user menu
 // and the Dalan mark. No Back button: the browser and the Dalan mark go back. CLI-115: the rest is in the bot's details.
 import { h } from "./dom.ts";
+import { statusLight, type LightKey } from "./light.ts";
 import type { Message } from "./messages.ts";
 import { initial } from "./pages.ts";
 import { icon } from "./public.ts";
@@ -35,6 +36,8 @@ export interface ChatHeader {
   status: HTMLElement;
   /** The bot's name, and its showcase icon; with no icon (or a failed one) its first letter. */
   showBot(name: string, iconUrl: string | null): void;
+  /** CLI-128: the light on the icon, shown from the first status on. */
+  showStatus(status: { online: boolean; slow?: boolean }): void;
   /** Closes the search and shows every message again (CLI-14: before going to the pinned message). */
   clearSearch(): void;
 }
@@ -45,14 +48,15 @@ export interface ChatHeader {
  */
 export function chatHeader(options: {
   username: string;
-  t: (key: "search" | "close" | "botInfo") => string;
+  t: (key: "search" | "close" | "botInfo" | LightKey) => string;
   onSearch: (query: string) => void;
   onInfo: () => void;
   /** The bell, the user menu and the Dalan mark, in this order. */
   tools: HTMLElement[];
 }): ChatHeader {
   const { username, t, onSearch } = options;
-  const face = h("span", { class: "face" }, h("span", { class: "avatar", "aria-hidden": "true" }, initial(username)));
+  const light = statusLight(t);
+  const face = h("span", { class: "face lit" }, h("span", { class: "avatar", "aria-hidden": "true" }, initial(username)), light.element);
   const name = h("span", { class: "name", dir: "auto" }, `@${username}`);
   const status = h("span", { role: "status" });
   const who = h("h1", { class: "who" },
@@ -82,10 +86,11 @@ export function chatHeader(options: {
     element: h("header", { class: "bot" }, who, box, open, ...options.tools),
     status,
     clearSearch: () => { if (!box.hidden) closeSearch(); },
+    showStatus: light.update,
     showBot(botName, iconUrl) {
       name.textContent = botName;
       const letter = () => h("span", { class: "avatar", "aria-hidden": "true" }, initial(botName));
-      face.replaceChildren(iconUrl ? h("img", { class: "avatar", src: iconUrl, alt: "", onerror: () => face.replaceChildren(letter()) }) : letter());
+      face.replaceChildren(iconUrl ? h("img", { class: "avatar", src: iconUrl, alt: "", onerror: () => face.replaceChildren(letter(), light.element) }) : letter(), light.element);
     },
   };
 }

@@ -978,7 +978,7 @@ Message bubbles SHALL use the sizes of Telegram Desktop at the same window width
 - **THEN** the page says the bot was not found and links to `/bots`
 
 ### Requirement: CLI-50 Bot icons
-The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the bot's page and the showcase, round and cut to fill, at `?v=<icon_version>`; with no icon, or one that fails to load, the first letter. The picker on `/bots/new` and the bot's page SHALL take PNG, JPEG or WebP, cut the middle square to 512 by 512, and lower the JPEG quality until it fits `max_bot_icon_kb`.
+The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the bot's page and the showcase, round, at `?v=<icon_version>`; with no icon, or one that fails to load, the first letter. The picker SHALL take PNG, JPEG or WebP, cut the middle square to 512 by 512 and fit `max_bot_icon_kb`: a transparent picture as PNG, else WebP; an opaque one, or one that fits neither way, as a JPEG on white with lower quality until it fits.
 
 #### Scenario: No icon
 - **WHEN** a bot with `icon_version` 0 is in the chat list
@@ -987,6 +987,10 @@ The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the
 #### Scenario: Square cut
 - **WHEN** the builder picks a 1200 by 800 picture
 - **THEN** the upload is a 512 by 512 JPEG of the middle 800 by 800, at most `max_bot_icon_kb`
+
+#### Scenario: Transparent picture
+- **WHEN** the builder picks a PNG with a transparent ground
+- **THEN** the upload is a PNG with the same transparency when it fits `max_bot_icon_kb`, else a WebP that fits; never a JPEG on white while one of them fits
 
 ### Requirement: CLI-51 One address per screen
 Each screen SHALL have its own address, and opening it (reload, Back, a shared link) SHALL show that screen: `/chats`, `/@<username>`, `/bots`, `/bots/new`, `/bots/<username>`, `/account`, `/admin`, `/apps`. The user menu SHALL go to these addresses. `/admin` for a non-admin SHALL go to `/chats`. After login the client SHALL open the address asked for, else `/chats`.
@@ -1906,3 +1910,30 @@ The texts a beginner reads (landing, about, FAQ, plans, what you get, security l
 #### Scenario: Clear all
 - **WHEN** the user taps "Clear all" and confirms
 - **THEN** the page shows the empty inbox and the bell shows none
+
+### Requirement: CLI-128 Bot status light
+The bot's icon SHALL have a small round light at its bottom right, in both directions: green when the bot is online, orange when it is slow, red when it is offline (REL-33, REL-61). The light's label and title SHALL say it in words. It SHALL be in the chat header (shown after the first status), the chat list, My bots and the bot's page. The chat header, the chat list and My bots SHALL ask again every `status_refresh_seconds` (REL-18) and change only the lights.
+
+#### Scenario: Three colors
+- **WHEN** the status is online, online and slow, or offline
+- **THEN** the light is green "Online", orange "Slow", or red "Offline"
+
+#### Scenario: Live
+- **GIVEN** the chat list shows a green light for `@shop`
+- **WHEN** the bot stops and the list asks again after it is offline
+- **THEN** its light is red, with no new list drawn
+
+### Requirement: CLI-128 Pages fit the edges of the screen
+Every screen SHALL keep its content out of the status bar, notch and home bar with the safe-area insets, in a browser and in the installed app. The top SHALL be 12px under the top inset, the bottom the larger of 12px and the bottom inset. In the installed app on iOS the top SHALL get 16px more, clear of the iOS blur. The `theme-color` SHALL be the page background of the current theme.
+
+#### Scenario: Installed app on an iPhone
+- **WHEN** a user opens a bot chat in the app installed from the Home Screen of an iPhone
+- **THEN** the header starts below the status bar and its blur, and the composer sits just above the home bar with no extra gap
+
+#### Scenario: A phone without insets
+- **WHEN** the page opens on a phone or computer with no notch and no home bar
+- **THEN** the page looks as before: 12px at the top and the bottom
+
+#### Scenario: Theme colour
+- **WHEN** the user switches to the dark theme
+- **THEN** the browser and system bars turn the dark page colour

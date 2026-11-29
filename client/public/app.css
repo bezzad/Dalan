@@ -53,6 +53,10 @@
   --on-brand: #fff;
   --mine: #dcf2ea;
   --danger: #b3261e;
+  /* CLI-128: the bot status light: online, slow, offline. */
+  --light-on: #1fb26b;
+  --light-slow: #f08c00;
+  --light-off: #e5383b;
   --on-danger: #fff;
   /* CLI-13: Telegram's "primary" button colour; green and red are --brand and --danger. */
   --primary: #2f6fdb;
@@ -121,6 +125,9 @@
     --on-brand: #06231c;
     --mine: #1f4037;
     --danger: #ff8a80;
+    --light-on: #3ddc84;
+    --light-slow: #ffa94d;
+    --light-off: #ff6b6b;
     --on-danger: #2b0603;
     --primary: #7cb0ff;
     --on-primary: #06162e;
@@ -147,6 +154,9 @@
   --on-brand: #06231c;
   --mine: #1f4037;
   --danger: #ff8a80;
+  --light-on: #3ddc84;
+  --light-slow: #ffa94d;
+  --light-off: #ff6b6b;
   --on-danger: #2b0603;
   --primary: #7cb0ff;
   --on-primary: #06162e;
@@ -640,6 +650,14 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 .token .code code { padding: 0; background: none; }
 .link-text { padding: 6px 10px; border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; font-family: var(--mono); }
 .bots .avatar, .bot-list .avatar { width: 40px; height: 40px; }
+/* CLI-128: the status light on the bot's icon, at its bottom right in both directions (right, not inline-end). */
+.face.lit { position: relative; flex: none; display: inline-flex; }
+.light { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.light[hidden] { display: none; }
+.light.on { background: var(--light-on); }
+.light.slow { background: var(--light-slow); }
+.light.off { background: var(--light-off); }
+.bot-head .light { width: 16px; height: 16px; right: 1px; bottom: 1px; }
 /* Toasts (docs/UI.md): bottom corner, one line each, gone after a few seconds or a click. */
 .toasts { position: fixed; inset-block-end: calc(16px + var(--safe-bottom)); inset-inline-end: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: min(400px, calc(100vw - 32px)); pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 14px; pointer-events: auto; cursor: pointer; animation: toast-in .2s ease-out; }

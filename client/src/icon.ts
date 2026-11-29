@@ -38,7 +38,32 @@ export async function firstThatFits(encode: (quality: number) => Promise<Blob>, 
 /** Side of the uploaded icon in pixels. */
 export const iconSide = 512;
 
-/** CLI-50: the middle square of the picked file, 512 by 512, as a JPEG of at most `maxKb`. Null when it cannot fit or be read. */
+/** True when any pixel of RGBA data is not fully opaque. */
+export function hasTransparency(rgba: Uint8ClampedArray): boolean {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! < 255) return true;
+  return false;
+}
+
+/** Encodes the drawn square as a type, at a quality where the type has one. */
+export type IconEncoder = (type: "image/png" | "image/webp" | "image/jpeg", quality?: number) => Promise<Blob>;
+
+/**
+ * CLI-50: the upload of a drawn square. A picture with transparency stays transparent: PNG, else WebP at the first quality
+ * that fits (a browser that cannot write WebP gives another type, which is skipped). Else, or when neither fits, a JPEG
+ * on white (`flatten` paints the ground first), as before. Null when nothing fits `maxBytes`.
+ */
+export async function pickIconEncoding(transparent: boolean, encode: IconEncoder, flatten: () => void, maxBytes: number): Promise<Blob | null> {
+  if (transparent) {
+    const png = await encode("image/png");
+    if (png.size <= maxBytes) return png;
+    const webp = await firstThatFits(quality => encode("image/webp", quality), maxBytes);
+    if (webp?.type === "image/webp") return webp;
+  }
+  flatten();
+  return firstThatFits(quality => encode("image/jpeg", quality), maxBytes);
+}
+
+/** CLI-50: the middle square of the picked file, 512 by 512, of at most `maxKb`; transparent stays transparent. Null when it cannot fit or be read. */
 export async function squareIcon(file: Blob, maxKb: number): Promise<Blob | null> {
   let bitmap: ImageBitmap;
   try {
@@ -48,14 +73,19 @@ export async function squareIcon(file: Blob, maxKb: number): Promise<Blob | null
   }
   const cut = squareCut(bitmap.width, bitmap.height);
   const canvas = h("canvas", { width: String(iconSide), height: String(iconSide) });
-  const context = canvas.getContext("2d")!;
-  // JPEG has no transparency: a white ground, like Telegram.
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, iconSide, iconSide);
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(bitmap, cut.x, cut.y, cut.size, cut.size, 0, 0, iconSide, iconSide);
   bitmap.close();
-  return firstThatFits(quality => new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("no image")), "image/jpeg", quality)), maxKb * 1024);
+  const transparent = hasTransparency(context.getImageData(0, 0, iconSide, iconSide).data);
+  // JPEG has no transparency: a white ground behind the picture, like Telegram.
+  const flatten = () => {
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, iconSide, iconSide);
+  };
+  const encode: IconEncoder = (type, quality) => new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("no image")), type, quality));
+  return pickIconEncoding(transparent, encode, flatten, maxKb * 1024);
 }
 
 /** CLI-77, CLI-78: the line icons of the settings area and the user menu, on a 24 by 24 grid, drawn in the page (rule 7). */

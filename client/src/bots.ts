@@ -3,6 +3,7 @@ import { api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
+import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { icon } from "./public.ts";
 import { toast } from "./toast.ts";
 
@@ -26,9 +27,18 @@ export function botsScreen(app: App): Screen {
     },
   }, username, h("button", { type: "submit", class: "primary" }, t("open")));
 
+  /** CLI-128: the light of each bot shown, by its id. */
+  let lights = new Map<number, (bot: { id: number; online: boolean; slow: boolean }) => void>();
+  const light = (bot: { id: number; online: boolean; slow: boolean }) => {
+    const shown = statusLight(t, bot);
+    lights.set(bot.id, shown.update);
+    return shown;
+  };
+
   // CLI-18: each bot with its unread count.
   function load(): void {
     api.bots().then(bots => {
+      lights = new Map();
       list.replaceChildren(...(bots.length === 0 ? [h("li", { class: "note" }, t("noBots"))] : []), ...bots.map(bot =>
         h("li", {},
           h("a", {
@@ -38,8 +48,8 @@ export function botsScreen(app: App): Screen {
               app.go(`/@${bot.username}`);
             },
           },
-          // CLI-50: the bot's icon or its first letter.
-          botFace(bot),
+          // CLI-50: the bot's icon or its first letter; CLI-128: its light.
+          withLight(botFace(bot), light(bot)),
           // <bdi>: a Latin name keeps its own direction, but the row still starts at the language's side.
           h("strong", {}, h("bdi", {}, bot.name)),
           h("span", { dir: "ltr" }, `@${bot.username}`),
@@ -90,6 +100,8 @@ export function botsScreen(app: App): Screen {
         app.go(`/${path}`);
       },
     }, t(label)))));
+
+  keepLightsLive(element, app.statusRefreshSeconds, () => api.bots(), () => lights);
 
   return { element, onMessage: reload, onRead: reload };
 }

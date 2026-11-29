@@ -44,7 +44,7 @@ test("CLI-128 the bar colours are the page backgrounds of the themes", () => {
   assert.match(html, /<meta name="theme-color" content="#141716" media="\(prefers-color-scheme: dark\)">/);
   assert.equal(manifest["theme_color"], "#fafafa");
   assert.equal(manifest["background_color"], "#fafafa");
-  assert.match(botManifest, /"standalone", "#fafafa", "#fafafa", icons\)/);
+  assert.match(botManifest, /"standalone", AppGround, "#fafafa", icons\)/, "a bot app: the theme colour of the page");
 });
 
 test("CLI-128 the theme colour follows the theme button", () => {

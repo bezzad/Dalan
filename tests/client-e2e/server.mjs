@@ -35,13 +35,13 @@ const answers = {
     { id: 2, version: 2, from: "bot", text: "Tehran · 7°C, Mostly clear\nTomorrow 5° / 17°", date: "2026-11-28T20:00:01Z",
       reply_keyboard: [["🦊", "🔷", "♻️", "✉️"], ["⚙️", "💻"]] },
   ] },
-  "/api/bots/4/status": { online: true, last_seen: null },
+  "/api/bots/4/status": { online: true, slow: false, last_seen: null },
   "/api/bots/4/commands": { commands: [{ command: "start", description: "Start" }] },
 };
 
 // CLI-110: with the cookie `full=1` the builder has one bot, one site and one key, so the lists are not empty.
 const full = {
-  "/api/builder/bots": { bots: [{ id: 4, username: "mofidbot", name: "Mofid", created_at: "2026-11-01T00:00:00Z", online: true, last_seen: null, suspended: false, icon_version: 0, showcase: null }] },
+  "/api/builder/bots": { bots: [{ id: 4, username: "mofidbot", name: "Mofid", created_at: "2026-11-01T00:00:00Z", online: true, slow: false, last_seen: null, suspended: false, icon_version: 0, showcase: null }] },
   "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 1, name: "mysite", url: "http://mysite.localhost", online: true }] },
   "/api/account/keys": { keys: [{ id: 1, name: "laptop", created_at: "2026-11-01T00:00:00Z", expires_at: "2027-11-01T00:00:00Z", addresses: [] }] },
   "/api/showcase": { categories: ["tools"], bots: [] },
