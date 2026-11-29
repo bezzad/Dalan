@@ -50,7 +50,7 @@ step rules 'bash scripts/check-rules.sh && bash tests/scripts/check_rules_test.s
   bash tests/delivery/install_script_test.sh'
 step deploy-scripts 'bash tests/deploy/deploy_test.sh && bash tests/deploy/setup_test.sh && bash tests/deploy/backup_test.sh &&
   bash tests/deploy/drill_test.sh && bash tests/deploy/pull_deploy_test.sh && bash tests/deploy/wildcard_cert_test.sh &&
-  bash tests/deploy/server_setup_test.sh'
+  bash tests/deploy/server_setup_test.sh && bash tests/deploy/server_move_test.sh'
 step proxy 'bash tests/proxy/caddy_test.sh'
 step e2e 'bash tests/client-e2e/e2e_test.sh'
 # The image for local runs and container platforms; production does not use it.
