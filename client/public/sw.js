@@ -1,6 +1,8 @@
 // Service worker. It makes the app installable (CLI-09), opens the app's own files when there is no network,
 // and shows pushes (CLI-22). API calls are never cached: messages come from the server, by live stream and sync.
 const CACHE = "dalan-shell";
+// CLI-124: the build puts a hash of the client here, so each release is a new worker and open apps take it (update.ts).
+const BUILD = "__BUILD__";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
