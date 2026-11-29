@@ -353,7 +353,7 @@ Workflow `server-setup` SHALL run `deploy/install.sh` on a GitHub runner after a
 - **THEN** it fails and says where the public key goes, or to put the new `ssh-keyscan` output in `DEPLOY_KNOWN_HOSTS`
 
 ### Requirement: OPS-24 Move to a new server from GitHub
-Workflow `server-move` SHALL run only by hand, one run at a time with the deploy, with the new server's IPv4 address and one step: `prepare`, `cutover` or `finish` (`deploy/move.sh`). It SHALL log in as root to the old server (in `DEPLOY_HOST`) and the new one with `SERVER_ROOT_SSH_KEY` and only host keys pinned in `DEPLOY_KNOWN_HOSTS`.
+Workflow `server-move` SHALL run only by hand, one run at a time with the deploy, with the new server's IPv4 address and one step: `prepare`, `cutover`, `install`, `dns` or `finish` (`deploy/move.sh`). It SHALL log in as root to the old server (in `DEPLOY_HOST`) and the new one with `SERVER_ROOT_SSH_KEY` and only host keys pinned in `DEPLOY_KNOWN_HOSTS`.
 
 #### Scenario: Prepare
 - **WHEN** the owner runs the workflow with step `prepare`
@@ -378,6 +378,10 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 - **GIVEN** the restore fails on the new server
 - **WHEN** step `cutover` runs
 - **THEN** Dalan and the build timer start again on the old server, and the run fails
+
+#### Scenario: Move with the owner's own backup
+- **WHEN** the owner runs step `install`, restores his own backup on the new server, then runs step `dns`
+- **THEN** `install.sh` runs on the new server with the public key of `DEPLOY_SSH_KEY` and prints the new server's GitHub key, the A records move as in a cutover, and neither step logs in to the old server
 
 #### Scenario: Finish before the DNS moved
 - **GIVEN** `dalanet.ir` still points to the old server

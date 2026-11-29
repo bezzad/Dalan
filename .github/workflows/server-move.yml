@@ -1,6 +1,7 @@
 name: server-move
 
-# OPS-24: moves Dalan to a new server from GitHub, by hand only, in three runs: prepare, cutover, finish
+# OPS-24: moves Dalan to a new server from GitHub, by hand only: prepare, cutover (finish only after DNS by hand); or,
+# with the owner's own backup and no login to the old server: install, (the owner restores), dns
 # (deploy/move.sh; docs/SERVER.md section 4). The old server is the one in DEPLOY_HOST.
 # Before: the public key of SERVER_ROOT_SSH_KEY in /root/.ssh/authorized_keys on the new server, and the output of
 # 'ssh-keyscan <new server>' added to DEPLOY_KNOWN_HOSTS (keep the old lines). After finish: DEPLOY_HOST=deploy@<new>.
@@ -11,9 +12,9 @@ on:
         description: The new server's IPv4 address
         required: true
       step:
-        description: prepare (the new server, the old one runs on), cutover (the data moves; Dalan is down until the DNS moves), finish (after the DNS records point to the new server)
+        description: prepare and cutover (with the old server), or install and dns (the new server only; the owner restores his own backup between them); finish checks the site
         type: choice
-        options: [prepare, cutover, finish]
+        options: [prepare, cutover, install, dns, finish]
         default: prepare
 
 permissions:
@@ -47,11 +48,21 @@ jobs:
           old="${DEPLOY_HOST#*@}"
           [ "$old" != "$NEW_SERVER" ] || { echo "::error::DEPLOY_HOST is already the new server: the move is done"; exit 1; }
           echo "OLD=root@$old" >> "$GITHUB_ENV"; echo "NEW=root@$NEW_SERVER" >> "$GITHUB_ENV"
-          bash deploy/ci-ssh.sh "root@$old" "root@$NEW_SERVER"
+          case "$STEP" in
+            prepare|cutover) bash deploy/ci-ssh.sh "root@$old" "root@$NEW_SERVER" ;;
+            *) bash deploy/ci-ssh.sh "root@$NEW_SERVER" ;;
+          esac
 
       - name: Move (${{ inputs.step }})
         env:
           ARVAN_API_KEY: ${{ secrets.ARVAN_API_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           # The first install sends the .NET SDK and Node (OPS-16).
-          PULL_DEPLOY: ${{ inputs.step == 'prepare' && '1' || '' }}
-        run: bash deploy/move.sh "$STEP" "$OLD" "$NEW" "$SITE_DOMAIN" "$API_DOMAIN"
+          PULL_DEPLOY: ${{ (inputs.step == 'prepare' || inputs.step == 'install') && '1' || '' }}
+        run: |
+          if [ "$STEP" = install ]; then
+            [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::The secret DEPLOY_SSH_KEY is empty"; exit 1; }
+            (umask 077 && printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$RUNNER_TEMP/deploy-key")
+            DEPLOY_PUB=$(ssh-keygen -y -f "$RUNNER_TEMP/deploy-key"); rm -f "$RUNNER_TEMP/deploy-key"; export DEPLOY_PUB
+          fi
+          bash deploy/move.sh "$STEP" "$OLD" "$NEW" "$SITE_DOMAIN" "$API_DOMAIN"

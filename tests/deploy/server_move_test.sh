@@ -8,7 +8,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 
-for line in 'workflow_dispatch:' 'options: [prepare, cutover, finish]' 'group: deploy-production' 'cancel-in-progress: false' \
+for line in 'workflow_dispatch:' 'options: [prepare, cutover, install, dns, finish]' 'group: deploy-production' 'cancel-in-progress: false' \
             'secrets.SERVER_ROOT_SSH_KEY' 'secrets.DEPLOY_KNOWN_HOSTS' 'secrets.DEPLOY_HOST' 'secrets.ARVAN_API_KEY' \
             'bash deploy/ci-ssh.sh "root@$old" "root@$NEW_SERVER"' 'bash deploy/move.sh "$STEP" "$OLD" "$NEW"'; do
   grep -qF -- "$line" "$workflow" || fail "the workflow has no: $line"
@@ -146,3 +146,34 @@ printf '{"data":[]}' > "$tmp/zone-site.json"
 arvan_run && fail "a zone with no record of the old server passed"
 grep -q '^root@198.51.100.1 systemctl' "$tmp/ssh.log" && fail "the old server stopped though DNS cannot move"
 echo "PASS OPS-24 a refused DNS change starts the old server again; with no record to move the old server is not touched"
+
+# install and dns: the new server only, for the owner's own backup.
+grep -qF 'bash deploy/ci-ssh.sh "root@$NEW_SERVER"' "$workflow" || fail "install and dns must not need the old server"
+grep -qF 'ssh-keygen -y -f "$RUNNER_TEMP/deploy-key"' "$workflow" || fail "install must take the deploy key from DEPLOY_SSH_KEY"
+cat > "$tmp/bin/ssh" <<SH
+#!/bin/bash
+target="\$1"; shift; cmd="\$*"
+echo "\$target \$cmd" >> "$tmp/ssh.log"
+case "\$cmd" in
+  *'cat /home/deploy/.ssh/github.pub'*) echo 'ssh-ed25519 GGGG dalan-pull@dalanet.ir' ;;
+  *getent*) [ -e "$tmp/switched" ] && echo 203.0.113.10 || echo 198.51.100.1 ;;
+esac
+exit 0
+SH
+own() { : > "$tmp/ssh.log"; : > "$tmp/curl.log"; rm -f "$tmp/switched"
+  PATH="$tmp/bin:$PATH" INSTALL_SH="$tmp/install.sh" POLL_SECONDS=0 SITES_DOMAIN=dalans.ir "$@" > "$tmp/out" 2>&1; }
+own env DEPLOY_PUB='ssh-ed25519 DDDD ci' bash "$repo/deploy/move.sh" install root@198.51.100.1 root@203.0.113.10 dalanet.ir api.dalanet.ir \
+  || fail "install failed: $(cat "$tmp/out")"
+[ "$(cat "$tmp/deploy.pub.sent")" = 'ssh-ed25519 DDDD ci' ] || fail "install did not use DEPLOY_PUB"
+grep -q 'ssh-ed25519 GGGG dalan-pull@dalanet.ir' "$tmp/out" || fail "the new GitHub key was not printed"
+grep -q '^root@198.51.100.1' "$tmp/ssh.log" && fail "install logged in to the old server"
+cp "$tmp/zone-site.json" "$tmp/zone-empty.json"
+cat > "$tmp/zone-site.json" <<'JSON'
+{"data":[{"id":"r1","type":"a","name":"@","ttl":120,"cloud":false,"value":[{"ip":"198.51.100.1"}]}]}
+JSON
+own env ARVAN_API_KEY='Apikey k' bash "$repo/deploy/move.sh" dns root@198.51.100.1 root@203.0.113.10 dalanet.ir api.dalanet.ir \
+  || fail "dns failed: $(cat "$tmp/out")"
+[ "$(grep -c -- '-X PUT' "$tmp/curl.log")" = 2 ] || fail "dns did not move the records: $(cat "$tmp/curl.log")"
+grep -q '^root@198.51.100.1' "$tmp/ssh.log" && fail "dns logged in to the old server"
+grep -q '^root@203.0.113.10 systemctl restart caddy.service' "$tmp/ssh.log" || fail "dns did not finish"
+echo "PASS OPS-24 install and dns work on the new server only, with the deploy key from DEPLOY_SSH_KEY"
