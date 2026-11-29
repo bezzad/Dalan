@@ -35,7 +35,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 ## ADDED Requirements
 
 ### Requirement: CLI-131 A short hero and a free start
-The hero SHALL say only a two-line title that names both bots and sites (CLI-126) and one short line that says Dalan is free, no server and no modem setup (owner, 2026-11-29, like ngrok's "Connect anything, anywhere."). Its one call and the closing call SHALL be "Get started (free)" (Persian «شروع کنید (رایگان)») for a visitor and for a logged-in user alike, and SHALL go to the plans (`#plans`), whose cards open each guide (CLI-38); never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
+The hero SHALL have only a two-line title naming bots and sites (CLI-126) and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
 
 #### Scenario: Logged in
 - **GIVEN** a logged-in user
