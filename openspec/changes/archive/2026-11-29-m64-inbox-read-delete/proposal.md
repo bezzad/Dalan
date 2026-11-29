@@ -1,4 +1,4 @@
-# m63: read, unread, delete and clear in the inbox
+# m64: read, unread, delete and clear in the inbox
 
 ## Why
 The owner (2026-11-29): the inbox has no read and unread state a user can see or change, no way to delete one
@@ -12,6 +12,6 @@ it again once it is read.
   to that id (clear all).
 - CLI-96 (changed): the bell lists only unread notices and marks only the ones it showed read, so a read notice never
   comes back there. Its panel links to the inbox page.
-- CLI-125 (new): the inbox page `/dashboard/inbox` (Account group): every notice, read ones grey, unread bold; per
+- CLI-127 (new): the inbox page `/dashboard/inbox` (Account group): every notice, read ones grey, unread bold; per
   notice "Mark read" or "Mark unread" and "Delete"; "Mark all read" and "Clear all" (with a confirm).
 - No new settings.

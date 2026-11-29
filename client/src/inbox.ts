@@ -1,5 +1,5 @@
 // CLI-96: the bell in the header. The unread count, a panel with only the unread notices, "More", and a tap opens a notice's link.
-// What the panel shows is marked read, so it never shows there again; the inbox page (CLI-125) keeps it, as read.
+// What the panel shows is marked read, so it never shows there again; the inbox page (CLI-127) keeps it, as read.
 import { api, type Notice } from "./api.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
@@ -22,10 +22,10 @@ export function unreadIds(notices: readonly Notice[]): number[] {
   return notices.filter(notice => !notice.read).map(notice => notice.id);
 }
 
-/** CLI-125: the inbox page changed the inbox; each bell reads its count again. */
+/** CLI-127: the inbox page changed the inbox; each bell reads its count again. */
 export const inboxChanged = "dalan-inbox-changed";
 
-/** CLI-125: the inbox address. */
+/** CLI-127: the inbox address. */
 export const inboxPath = "/dashboard/inbox";
 
 /** "More" asks for the notices before the oldest one shown. */

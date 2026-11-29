@@ -1,4 +1,4 @@
-// CLI-125: the inbox page. Every notice, newest first, with "More": unread ones bold, read ones grey. Each one has "Mark read"
+// CLI-127: the inbox page. Every notice, newest first, with "More": unread ones bold, read ones grey. Each one has "Mark read"
 // or "Mark unread" and "Delete"; the page has "Mark all read" and "Clear all" (asks first). The bell (CLI-96) shows only unread ones.
 import { api, type Notice } from "../api.ts";
 import { errorText, type App } from "../app.ts";

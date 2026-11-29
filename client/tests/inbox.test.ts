@@ -1,4 +1,4 @@
-// Rules: CLI-96, CLI-125
+// Rules: CLI-96, CLI-127
 // The bell: the unread badge, which links a notice may open, which notice the panel marks read, and where it sits.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -78,13 +78,13 @@ test("CLI-96 the bell asks only for unread notices", () => {
   assert.equal(inboxQuery(undefined, false), "");
 });
 
-test("CLI-125 the inbox page is in the Account group at /dashboard/inbox", () => {
+test("CLI-127 the inbox page is in the Account group at /dashboard/inbox", () => {
   const user: SettingsUser = { builder: "none", admin: false, has_phone: true, has_password: true, has_github: false, email: null };
   assert.equal(sectionPath("inbox"), inboxPath);
   assert.deepEqual(dashboardTarget(inboxPath, "", user, true), { section: "inbox", path: inboxPath });
 });
 
-test("CLI-125 the page: read and unread, delete, mark all read, clear all with a confirm, and the bells refresh", () => {
+test("CLI-127 the page: read and unread, delete, mark all read, clear all with a confirm, and the bells refresh", () => {
   const page = source("../src/settings/inbox.ts");
   assert.match(page, /api\.inbox\(before\)/);
   assert.match(page, /api\.markNotices\(\[notice\.id\], read\)/);
@@ -101,5 +101,5 @@ test("CLI-125 the page: read and unread, delete, mark all read, clear all with a
       assert.ok(texts[lang][key], `${lang}.${key}`);
   }
   assert.match(source("../../docs/PAGES.md"), /`\/dashboard\/inbox`/);
-  assert.match(source("../../docs/UI.md"), /Inbox page \(CLI-125\)/);
+  assert.match(source("../../docs/UI.md"), /Inbox page \(CLI-127\)/);
 });

@@ -400,11 +400,11 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 
 #### Scenario: Diagram parts
 - **WHEN** the bot card picture is read in Persian or English
-- **THEN** it goes from the users through Dalan to your computer, and the link to the computer says the call goes out from the computer only
+- **THEN** it goes from the users through Dalan to your computer, in plain words (CLI-126)
 
 #### Scenario: Each plan opens its guide
 - **WHEN** the plans are read in Persian or English
-- **THEN** there are two, bot relay and sites, both built, and their guides are `/guide/bot` and `/guide/site`
+- **THEN** there are two, bots and sites, both built, and their guides are `/guide/bot` and `/guide/site`
 
 #### Scenario: No install steps
 - **WHEN** the landing page is drawn
@@ -1518,7 +1518,7 @@ When the email login's code is right but the address belongs to no account (the 
 - **THEN** the name box shows with the note that a new account will be made and how to add the email to an existing one
 
 ### Requirement: CLI-96 The bell
-Every signed-in page SHALL have a bell in the header with the unread count (none when 0). It SHALL open a panel with only the unread notices, newest first, and "More"; opening it SHALL mark the shown ones read, so a read notice never shows in the bell again. A notice with a link SHALL open it. The panel SHALL link to the inbox page (CLI-125). A push for a notice SHALL open its link (CLI-22). The count SHALL refresh with the live stream, on each screen change, or when the inbox page changes it.
+Every signed-in page SHALL have a bell in the header with the unread count (none when 0). It SHALL open a panel with only the unread notices, newest first, and "More"; opening it SHALL mark the shown ones read, so a read notice never shows in the bell again. A notice with a link SHALL open it. The panel SHALL link to the inbox page (CLI-127). A push for a notice SHALL open its link (CLI-22). The count SHALL refresh with the live stream, on each screen change, or when the inbox page changes it.
 
 #### Scenario: Unread
 - **GIVEN** two unread notices
@@ -1535,7 +1535,7 @@ Every signed-in page SHALL have a bell in the header with the unread count (none
 - **THEN** that user's admin page opens
 
 ### Requirement: CLI-97 Login with Dalan for builders
-Each site in My apps SHALL have "Login with Dalan": a switch, the client id, a "New secret" button that shows the secret once with Copy, the discovery address, and a switch "Require login on the proxy" (SITE-26). `/guide/login`, in both languages, SHALL explain both ways step by step with the addresses from the public settings and short examples (Node, Python, PHP, PocketBase); `/llms.txt` SHALL have the same.
+Each site in My apps SHALL have "Login with Dalan": a switch, the client id, a "New secret" button that shows the secret once with Copy, the discovery address, and a switch "Visitors log in with Dalan first" (SITE-26). `/guide/login`, in both languages, SHALL explain both ways step by step with the addresses from the public settings and short examples (Node, Python, PHP, PocketBase); `/llms.txt` SHALL have the same.
 
 #### Scenario: Turn on in My apps
 - **WHEN** the owner of `shop` turns on Login with Dalan
@@ -1857,7 +1857,18 @@ When `google_login` is on, the login card SHALL show a "Log in with Google" butt
 - **WHEN** `google_login` is off
 - **THEN** there is no Google button
 
-### Requirement: CLI-125 The inbox page
+### Requirement: CLI-126 Plain words for beginners
+The texts a beginner reads (landing, about, FAQ, plans, what you get, security list, guide steps, empty states of My bots and My apps, the Login with Dalan switch) SHALL use plain words in Persian and English and SHALL NOT explain how Dalan works inside (no "long polling", "getUpdates", "relay", "tunnel", "public IP", "proxy", "agent" and the like). The developer pages (`/llms.txt`, Bot API reference, code samples, the AI prompt) keep their exact words.
+
+#### Scenario: Landing and empty states
+- **WHEN** the beginner texts are read in Persian or English
+- **THEN** none says "long polling", "getUpdates", "relay", "tunnel", "public IP", "connects out", "outgoing", "proxy", "hash", "rate limit", "proof of work", "Web Push", "subdomain" or "agent"; they say "no server to buy and no modem setup" instead
+
+#### Scenario: Bots and sites
+- **WHEN** the hero, the closing call, the page description and the app manifest are read
+- **THEN** they name both bots and sites, not bots alone
+
+### Requirement: CLI-127 The inbox page
 `/dashboard/inbox` (Account group) SHALL list every notice of the user, newest first, with "More": unread ones bold, read ones grey. Each notice SHALL have "Mark read" or "Mark unread" and "Delete". The page SHALL have "Mark all read" and "Clear all"; "Clear all" SHALL ask first. Opening a notice's link SHALL mark it read. The page SHALL say when the inbox is empty.
 
 #### Scenario: Mark unread

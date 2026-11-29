@@ -1277,7 +1277,7 @@ a.back { align-self: flex-start; color: var(--muted); text-decoration: none; }
 .menu.bell .notices .empty strong { color: var(--text); }
 .menu.bell .panel > button.small { align-self: center; margin: 4px; }
 .menu.bell .panel > .all { align-self: center; padding: 8px 10px; font-size: 14px; }
-/* CLI-125: the inbox page: unread notices bold, read ones grey. */
+/* CLI-127: the inbox page: unread notices bold, read ones grey. */
 .inbox .notices .title { font-weight: 400; overflow-wrap: anywhere; }
 .inbox .notices .unread .title { font-weight: 700; }
 .inbox .notices .notice:not(.unread) .title, .inbox .notices .notice:not(.unread) a.title { color: var(--muted); }

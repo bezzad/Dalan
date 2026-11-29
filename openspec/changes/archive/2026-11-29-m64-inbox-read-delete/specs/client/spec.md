@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-96 The bell
-Every signed-in page SHALL have a bell in the header with the unread count (none when 0). It SHALL open a panel with only the unread notices, newest first, and "More"; opening it SHALL mark the shown ones read, so a read notice never shows in the bell again. A notice with a link SHALL open it. The panel SHALL link to the inbox page (CLI-125). A push for a notice SHALL open its link (CLI-22). The count SHALL refresh with the live stream, on each screen change, or when the inbox page changes it.
+Every signed-in page SHALL have a bell in the header with the unread count (none when 0). It SHALL open a panel with only the unread notices, newest first, and "More"; opening it SHALL mark the shown ones read, so a read notice never shows in the bell again. A notice with a link SHALL open it. The panel SHALL link to the inbox page (CLI-127). A push for a notice SHALL open its link (CLI-22). The count SHALL refresh with the live stream, on each screen change, or when the inbox page changes it.
 
 #### Scenario: Unread
 - **GIVEN** two unread notices
@@ -19,7 +19,7 @@ Every signed-in page SHALL have a bell in the header with the unread count (none
 
 ## ADDED Requirements
 
-### Requirement: CLI-125 The inbox page
+### Requirement: CLI-127 The inbox page
 `/dashboard/inbox` (Account group) SHALL list every notice of the user, newest first, with "More": unread ones bold, read ones grey. Each notice SHALL have "Mark read" or "Mark unread" and "Delete". The page SHALL have "Mark all read" and "Clear all"; "Clear all" SHALL ask first. Opening a notice's link SHALL mark it read. The page SHALL say when the inbox is empty.
 
 #### Scenario: Mark unread
