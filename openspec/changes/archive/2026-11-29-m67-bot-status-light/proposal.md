@@ -5,7 +5,8 @@ The owner (2026-11-29): show a nice light at the right of the bot's icon: red wh
 offline, orange when it is slow, green when it is OK.
 
 ## What changes
-- REL-33 (changed): the status also has `slow`. A bot is slow while it is online but answers late: no get-updates
+- REL-33 (changed): the status also has `slow` (REL-61).
+- REL-61 (new): a bot is slow while it is online but answers late: no get-updates
   call runs and the last one ended more than `Relay:BotSlowSeconds` (start 10) ago, or the gap between its last two
   calls was longer than that. A gap of `BotOnlineSeconds` or more is a return from offline, not slow. Every answer
   with `online` (the status, REL-14 list, the builder's bots) has `slow` beside it.

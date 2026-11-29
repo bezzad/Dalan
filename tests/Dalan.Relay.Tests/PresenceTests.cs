@@ -248,8 +248,8 @@ public class PresenceTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "REL-33")]
-    public async Task REL33_bot_that_polls_on_time_is_not_slow()
+    [Trait("Rule", "REL-61")]
+    public async Task REL61_bot_that_polls_on_time_is_not_slow()
     {
         await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"));
         var chat = await Chat.StartAsync(app);
@@ -268,8 +268,8 @@ public class PresenceTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "REL-33")]
-    public async Task REL33_bot_that_waits_long_between_calls_is_slow()
+    [Trait("Rule", "REL-61")]
+    public async Task REL61_bot_that_waits_long_between_calls_is_slow()
     {
         await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"), ("Relay:BotOnlineSeconds", "60"));
         var chat = await Chat.StartAsync(app);
@@ -291,8 +291,8 @@ public class PresenceTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "REL-33")]
-    public async Task REL33_bot_back_from_offline_is_not_slow_and_offline_is_not_slow()
+    [Trait("Rule", "REL-61")]
+    public async Task REL61_bot_back_from_offline_is_not_slow_and_offline_is_not_slow()
     {
         await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"), ("Relay:BotOnlineSeconds", "60"));
         var chat = await Chat.StartAsync(app);

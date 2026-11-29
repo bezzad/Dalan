@@ -1,4 +1,4 @@
-// CLI-128: the bot's status light on its icon: green online, orange slow, red offline (REL-33).
+// CLI-128: the bot's status light on its icon: green online, orange slow, red offline (REL-33, REL-61).
 import { h } from "./dom.ts";
 
 export type LightState = "on" | "slow" | "off";
