@@ -978,7 +978,7 @@ Message bubbles SHALL use the sizes of Telegram Desktop at the same window width
 - **THEN** the page says the bot was not found and links to `/bots`
 
 ### Requirement: CLI-50 Bot icons
-The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the bot's page and the showcase, round and cut to fill, at `?v=<icon_version>`; with no icon, or one that fails to load, the first letter. The picker on `/bots/new` and the bot's page SHALL take PNG, JPEG or WebP, cut the middle square to 512 by 512, and lower the JPEG quality until it fits `max_bot_icon_kb`.
+The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the bot's page and the showcase, round, at `?v=<icon_version>`; with no icon, or one that fails to load, the first letter. The picker SHALL take PNG, JPEG or WebP, cut the middle square to 512 by 512 and fit `max_bot_icon_kb`: a transparent picture as PNG, else WebP; an opaque one, or one that fits neither way, as a JPEG on white with lower quality until it fits.
 
 #### Scenario: No icon
 - **WHEN** a bot with `icon_version` 0 is in the chat list
@@ -987,6 +987,10 @@ The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the
 #### Scenario: Square cut
 - **WHEN** the builder picks a 1200 by 800 picture
 - **THEN** the upload is a 512 by 512 JPEG of the middle 800 by 800, at most `max_bot_icon_kb`
+
+#### Scenario: Transparent picture
+- **WHEN** the builder picks a PNG with a transparent ground
+- **THEN** the upload is a PNG with the same transparency when it fits `max_bot_icon_kb`, else a WebP that fits; never a JPEG on white while one of them fits
 
 ### Requirement: CLI-51 One address per screen
 Each screen SHALL have its own address, and opening it (reload, Back, a shared link) SHALL show that screen: `/chats`, `/@<username>`, `/bots`, `/bots/new`, `/bots/<username>`, `/account`, `/admin`, `/apps`. The user menu SHALL go to these addresses. `/admin` for a non-admin SHALL go to `/chats`. After login the client SHALL open the address asked for, else `/chats`.
