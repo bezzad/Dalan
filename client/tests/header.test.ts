@@ -48,6 +48,7 @@ Object.assign(globalThis, {
 const { headerTools, publicScreen } = await import("../src/public.ts");
 const { Language } = await import("../src/i18n.ts");
 const { Theme } = await import("../src/theme.ts");
+const { Consent } = await import("../src/consent.ts");
 
 function storage() {
   const store = new Map<string, string>();
@@ -58,7 +59,8 @@ function screen(page: "landing" | "about" | "contact", lang: "fa" | "en", email:
   const language = new Language({ lang: "", dir: "" }, storage());
   if (lang === "en") language.toggle();
   return publicScreen(page, {
-    language, loggedIn: email !== null, email, user: null, go: () => {}, enter: () => {}, tools: document.createElement("div") }) as unknown as FakeElement;
+    language, loggedIn: email !== null, email, user: null, go: () => {}, enter: () => {}, tools: document.createElement("div"),
+    consent: new Consent(storage()) }) as unknown as FakeElement;
 }
 
 const landing = (lang: "fa" | "en") => screen("landing", lang);
@@ -140,7 +142,8 @@ test("CLI-42 the header stays above the page, so a tap on it never reaches a car
   const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
   const header = Number(/header\.site \{[^}]*z-index: (\d+)/.exec(css)?.[1]);
   // Only the floating layers go above it; the header's own menus live inside its stacking context.
-  const floating = /^\.(message-menu|toasts|viewer)\b|^\.menu\b|^header\.site\b/;
+  // CLI-131: the cookie pill floats too.
+  const floating = /^\.(message-menu|toasts|viewer|cookie-notice)\b|^\.menu\b|^header\.site\b/;
   for (const [, selector, value] of css.matchAll(/([^{}]+)\{[^}]*?z-index: (-?\d+)/g)) {
     const name = selector!.replace(/\/\*[\s\S]*?\*\//g, "").trim();
     if (floating.test(name)) continue;

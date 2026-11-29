@@ -10,15 +10,16 @@ import { botFlow, siteFlow } from "./setupGuides.ts";
 import { stepper } from "./stepper.ts";
 import type { Language } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
-import { about, categoryName, closing, faqItems, footerLine, hero, initial, labels, landing, notOffered, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
+import { about, categoryName, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, notOffered, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
 import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
+import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "verifyEmail" | "notFound";
+export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "verifyEmail" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "verifyEmail", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "verifyEmail", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -33,6 +34,8 @@ export interface PublicContext {
   enter(): void;
   /** The end of the site header: language, theme, and a login button or the user menu (headerTools). */
   tools: HTMLElement;
+  /** CLI-131: the cookie choice of this browser. */
+  consent: Consent;
 }
 
 let numbers: Promise<PublicNumbers> | null = null;
@@ -203,6 +206,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "privacy":
       withNumbers(values => body.append(h("section", { class: "card" }, h("h2", {}, t("privacy")),
         h("ol", {}, ...privacyPoints(language.current, values, n).map(point => h("li", {}, point))))));
+      break;
+    case "privacyPreferences":
+      body.append(...privacyPreferences(context.consent, lang, label => link("/privacy", label)));
       break;
     case "faq":
       body.append(h("h2", { class: "title" }, t("faq")));
@@ -569,6 +575,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     h("div", { class: "columns" },
       column(labels[lang].product, ...products[lang].map(product => link(product.guide, product.label)), link("/showcase", t("showcase"))),
       column(labels[lang].resources, link("/guide", t("guide")), link("/faq", t("faq")), link("/privacy", t("privacy")),
+        link(preferencesPath, privacyPrefs[lang].settings),
         h("a", { href: "/llms.txt" }, "llms.txt"), h("a", { href: "/dalan.mjs" }, "dalan.mjs")),
       column(t("appName"), link("/about", t("about")), link("/contact", t("contact")))),
     copyright,

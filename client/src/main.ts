@@ -4,6 +4,7 @@ import { loginErrorText, type App, type Screen } from "./app.ts";
 import { Backoff } from "./backoff.ts";
 import { chatScreen } from "./chat.ts";
 import { Connection } from "./connection.ts";
+import { Consent, cookieNotice, showsNotice } from "./consent.ts";
 import { Drafts } from "./compose.ts";
 import { closeOverlays } from "./overlays.ts";
 import { Language, type TextKey } from "./i18n.ts";
@@ -30,6 +31,7 @@ import { keepUpdated } from "./update.ts";
 const language = new Language(document.documentElement, localStorage);
 const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches,
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+const consent = new Consent(localStorage);
 let app: App | null = null;
 let live: Live | null = null;
 let screen: Screen | null = null;
@@ -59,6 +61,8 @@ function show(element: HTMLElement): void {
   document.querySelector("link[rel=apple-touch-icon]")?.setAttribute("href", links.appleIcon);
   document.body.replaceChildren(element, toastRegion(), connection.status);
   countView(location.pathname);
+  // CLI-131: the cookie pill, until this browser has made a choice.
+  if (showsNotice(location.pathname, consent.choice)) document.body.append(cookieNotice(consent, language.current, navigate));
   connection.apply();
   // An address like "/#plans": the part is drawn now, so go to it.
   if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -182,6 +186,7 @@ function publicPage(page: PublicPage, loggedIn: boolean): HTMLElement {
     user: app?.user ?? null,
     go: navigate,
     enter: loggedIn ? () => navigate("/chats") : showLogin,
+    consent,
   });
 }
 
