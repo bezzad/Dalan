@@ -749,6 +749,14 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 .hero button.primary, .cta button.primary { padding-inline: 24px; background: var(--text); border-color: var(--text); color: var(--bg); }
 .hero button.primary { min-height: 48px; padding-inline: 28px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), 0 8px 32px color-mix(in srgb, var(--violet) 30%, transparent); }
 :lang(en) .hero button.primary, :lang(en) .cta button.primary { font: 600 14px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+/* CLI-138: the big pills light up under the mouse, like ngrok's: brighter, with a wider glow. */
+.hero button.primary, .cta button.primary { transition: filter .2s, box-shadow .2s, transform .2s; }
+.hero button.primary:hover, .cta button.primary:hover, .hero button.primary:focus-visible, .cta button.primary:focus-visible {
+  filter: brightness(1.2);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent), 0 0 28px color-mix(in srgb, var(--text) 45%, transparent), 0 0 72px color-mix(in srgb, var(--violet) 60%, transparent);
+  transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) { .hero button.primary, .cta button.primary { transition: none; } .hero button.primary:hover, .cta button.primary:hover { transform: none; } }
 
 /* CLI-26, CLI-105: the strip of names under the hero; it moves slowly to the end side, with faded edges. */
 .strip { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); margin-block-start: calc(var(--space-xl) * -1); }
