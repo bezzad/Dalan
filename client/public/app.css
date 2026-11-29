@@ -185,6 +185,22 @@ body {
 html[dir="rtl"] { direction: ltr; }
 html[dir="rtl"] body { direction: rtl; }
 
+/* CLI-128: the edges of the screen. viewport-fit=cover lets a page reach under the status bar, the notch and the home bar;
+   these insets keep the page's own content out of them. env() is 0 where the device has none, so nothing moves there.
+   An installed app on an iPhone (standalone, iOS 26 and later) draws a soft blur below the status bar, over the top of the
+   page; iOS draws it, a page cannot turn it off, so the top gets 16px more there to keep the header clear of it. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root { --safe-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  }
+}
+
 /* App screens: a 608px column, but the main is as wide as the window, so the scroller (and its scrollbar) reaches the edge. */
 main {
   /* vw, not %: the value is used again by the children, where % would mean something else. */
@@ -193,7 +209,8 @@ main {
   flex-direction: column;
   gap: 12px;
   height: 100dvh;
-  padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom));
+  /* The home bar already leaves room below, so the bottom is the larger of the two, not their sum (CLI-128). */
+  padding: calc(12px + var(--safe-top)) max(var(--gutter), var(--safe-right)) max(12px, var(--safe-bottom)) max(var(--gutter), var(--safe-left));
 }
 
 header {
@@ -520,7 +537,7 @@ select { font: inherit; color: inherit; padding: 8px; border: 1px solid var(--li
 main.public { --gutter: max(16px, calc((100vw - var(--page-width)) / 2)); height: auto; min-height: 100dvh; padding-block-end: 0; overflow-x: clip; }
 /* Grow to fill the screen so the footer stays at the bottom of short pages. */
 main.public > .scroller { flex: 1 0 auto; overflow: visible; }
-main.public > header.site { position: sticky; top: 0; margin-block-start: -12px; padding-block: 12px; background: var(--bg); }
+main.public > header.site { position: sticky; top: 0; margin-block-start: calc(-12px - var(--safe-top)); padding-block: calc(12px + var(--safe-top)) 12px; background: var(--bg); }
 .label { font: 600 var(--text-label)/1.6 var(--mono); letter-spacing: var(--tracking); text-transform: uppercase; color: var(--muted); }
 .soon { padding: 0 6px; border-radius: 6px; background: rgb(242 180 90 / .15); color: var(--accent); font: 600 var(--text-small)/1.7 var(--mono); letter-spacing: 0; }
 :lang(en) .public h2 { font-weight: 600; letter-spacing: -.02em; }
@@ -642,7 +659,7 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 .light.off { background: var(--light-off); }
 .bot-head .light { width: 16px; height: 16px; right: 1px; bottom: 1px; }
 /* Toasts (docs/UI.md): bottom corner, one line each, gone after a few seconds or a click. */
-.toasts { position: fixed; inset-block-end: calc(16px + env(safe-area-inset-bottom)); inset-inline-end: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+.toasts { position: fixed; inset-block-end: calc(16px + var(--safe-bottom)); inset-inline-end: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: min(400px, calc(100vw - 32px)); pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 14px; pointer-events: auto; cursor: pointer; animation: toast-in .2s ease-out; }
 .toast .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--brand); }
 .toast.error .dot { background: var(--danger); }
@@ -919,7 +936,7 @@ ul.ticks li .soon { margin-inline-start: auto; flex: none; }
 /* Closing call and footer */
 .cta { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); padding: var(--space-xl) var(--space-m); text-align: center; }
 .cta h2 { font-size: clamp(32px, 5.6vw, 60px); line-height: 1.25; }
-footer.site { position: relative; margin-block-start: auto; display: flex; flex-direction: column; gap: var(--space-l); padding-block: var(--space-l) 0; border-block-start: 1px solid var(--line); overflow: hidden; }
+footer.site { position: relative; margin-block-start: auto; display: flex; flex-direction: column; gap: var(--space-l); padding-block: var(--space-l) var(--safe-bottom); border-block-start: 1px solid var(--line); overflow: hidden; }
 footer.site .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-l); }
 footer.site .column { gap: 6px; font: 14px/1.8 var(--mono); color: var(--muted); }
 footer.site .column .label { color: var(--text); margin-block-end: 4px; }
@@ -994,11 +1011,11 @@ main.login {
   gap: 24px;
   height: auto;
   min-height: 100dvh;
-  padding-block: 72px 32px;
+  padding-block: calc(72px + var(--safe-top)) max(32px, var(--safe-bottom));
   letter-spacing: -.006em;
 }
 :lang(fa) main.login { letter-spacing: 0; }
-.login-corner { position: absolute; inset-block-start: 16px; inset-inline-end: 16px; display: flex; gap: var(--space-s); }
+.login-corner { position: absolute; inset-block-start: calc(16px + var(--safe-top)); inset-inline-end: 16px; display: flex; gap: var(--space-s); }
 .login-head { flex: none; margin: 0; font-size: inherit; overflow: visible; white-space: normal; }
 .login-head a { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
 .login-logo { display: flex; }
@@ -1305,7 +1322,7 @@ a.back { align-self: flex-start; color: var(--muted); text-decoration: none; }
 .inbox .notices .empty .glyph { width: 32px; height: 32px; }
 .inbox .notices .empty strong { color: var(--text); }
 .inbox > button.small { margin-block-start: var(--space-m); }
-@media (max-width: 420px) { .menu.bell .panel { position: fixed; inset-inline: 16px; top: 64px; width: auto; } }
+@media (max-width: 420px) { .menu.bell .panel { position: fixed; inset-inline: 16px; top: calc(64px + var(--safe-top)); width: auto; } }
 /* CLI-52: on a touch screen a long press opens Dalan's message menu, not the system's text menu or picture callout. */
 @media (pointer: coarse) {
   .messages li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
