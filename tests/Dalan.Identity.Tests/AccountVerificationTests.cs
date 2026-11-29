@@ -72,16 +72,20 @@ public class AccountVerificationTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-49")]
+    [Trait("Rule", "ADM-04")]
     public async Task AUTH49_the_link_proves_the_email_once()
     {
         await using var app = await StartAsync(postgres);
         var (browser, _) = await app.LoginAsync();
+        DalanApp.From(browser, "203.0.113.7:51000");
         (await browser.PostAsJsonAsync("/api/account/email", new { email = Email }, Cancel)).EnsureSuccessStatusCode();
         var (to, link) = app.Email.Links[^1];
         Assert.Equal(Email, to);
         Assert.Contains("/verify-email?token=", link, StringComparison.Ordinal);
         // Nothing but the link goes to the unproven address.
         Assert.Empty(app.Email.Sent);
+        // ADM-04: the sent link is recorded with its address, like an email code.
+        Assert.Contains($"Email {Email} 203.0.113.7 51000", await app.AccessLogAsync());
 
         // The link works with no session, for instance on another device.
         var anyone = app.Browser();

@@ -115,7 +115,7 @@ internal static class MergeEndpoints
         if (string.IsNullOrWhiteSpace(request!.Code))
         {
             var wait = options.CurrentValue.EmailWaitSeconds;
-            return await links.SendAsync(userId, email, http.RequestAborted) switch
+            return await links.SendAsync(userId, email, http.Connection, http.RequestAborted) switch
             {
                 EmailLinks.Sent.Ok => AuthJson.Ok(await users.ProfileAsync(userId, http.RequestAborted)),
                 EmailLinks.Sent.TooSoon => AuthJson.TooManyRequests(http, "rate_limited", TimeSpan.FromSeconds(wait),

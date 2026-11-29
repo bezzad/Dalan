@@ -1,8 +1,10 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using Dalan.Admin.Contracts;
 using Dalan.Identity.Data;
 using Dalan.Notification.Contracts;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
@@ -16,6 +18,7 @@ internal sealed record ProvenEmail(long UserId, string Email);
 internal sealed class EmailLinks(
     IDbContextFactory<IdentityDb> dbFactory,
     IEmailSender email,
+    IAccessLog accessLog,
     IConfiguration configuration,
     IOptionsMonitor<IdentityOptions> options,
     TimeProvider time)
@@ -24,9 +27,10 @@ internal sealed class EmailLinks(
 
     /// <summary>
     /// Keeps the address as the user's unproven email and sends one link, within the email limits: one link per
-    /// Identity:EmailWaitSeconds for a user, Identity:EmailPerAddressPerDay for an address.
+    /// Identity:EmailWaitSeconds for a user, Identity:EmailPerAddressPerDay for an address. A sent link is recorded with the
+    /// address and the caller (ADM-04), like an email code.
     /// </summary>
-    public async Task<Sent> SendAsync(long userId, string address, CancellationToken cancellationToken)
+    public async Task<Sent> SendAsync(long userId, string address, ConnectionInfo caller, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
         var now = time.GetUtcNow();
@@ -51,7 +55,9 @@ internal sealed class EmailLinks(
             VALUES ({Hash(token)}, {userId}, {address}, {now}, {expires});
             """, cancellationToken);
         var site = (configuration["Admin:SiteUrl"] ?? "").TrimEnd('/');
-        return await email.SendVerifyLinkAsync(address, $"{site}/verify-email?token={token}", cancellationToken) ? Sent.Ok : Sent.Failed;
+        if (!await email.SendVerifyLinkAsync(address, $"{site}/verify-email?token={token}", cancellationToken)) return Sent.Failed;
+        await accessLog.RecordEmailAsync(address, caller.RemoteIpAddress, caller.RemotePort, cancellationToken);
+        return Sent.Ok;
     }
 
     /// <summary>The user and address of a live link, or null.</summary>
