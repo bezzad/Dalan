@@ -22,7 +22,7 @@ function downloadLink(t: T, href: string, name: string): HTMLAnchorElement {
  * The layer every viewer uses: over the whole chat, the page under it does not scroll, Esc closes it and the focus goes back
  * to what opened it. `onClose` runs once.
  */
-function layer(className: string, label: string, onClose: () => void): { element: HTMLElement; close: () => void } {
+export function layer(className: string, label: string, onClose: () => void): { element: HTMLElement; close: () => void } {
   const opener = document.activeElement as HTMLElement | null;
   const element = h("div", { class: `viewer ${className}`, role: "dialog", "aria-modal": "true", "aria-label": label });
   let open = true;

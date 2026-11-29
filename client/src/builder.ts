@@ -3,7 +3,8 @@ import { ApiError, api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { codeBlock } from "./codeView.ts";
 import { h } from "./dom.ts";
-import { botFace, squareIcon } from "./icon.ts";
+import { editIcon } from "./cropper.ts";
+import { botFace } from "./icon.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
@@ -86,7 +87,7 @@ export function myBotsScreen(app: App): Screen {
   return { element };
 }
 
-/** CLI-50: a file picker that cuts the picture to a square and gives the icon, with a preview. */
+/** CLI-50: a file picker that opens the icon editor and gives the icon, with a preview. */
 function iconPicker(app: App, onIcon: (icon: Blob) => void): { input: HTMLInputElement; preview: HTMLElement } {
   const t = app.language.t.bind(app.language);
   const preview = h("span", { class: "icon-preview" });
@@ -95,8 +96,9 @@ function iconPicker(app: App, onIcon: (icon: Blob) => void): { input: HTMLInputE
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    const icon = await squareIcon(file, app.maxBotIconKb);
-    if (!icon) {
+    const icon = await editIcon(t, file, app.maxBotIconKb);
+    if (!icon) return;
+    if (icon === "bad") {
       toast(t("badIcon"), "error");
       return;
     }
