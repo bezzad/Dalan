@@ -978,19 +978,32 @@ Message bubbles SHALL use the sizes of Telegram Desktop at the same window width
 - **THEN** the page says the bot was not found and links to `/bots`
 
 ### Requirement: CLI-50 Bot icons
-The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the bot's page and the showcase, round, at `?v=<icon_version>`; with no icon, or one that fails to load, the first letter. The picker SHALL take PNG, JPEG or WebP, cut the middle square to 512 by 512 and fit `max_bot_icon_kb`: a transparent picture as PNG, else WebP; an opaque one, or one that fits neither way, as a JPEG on white with lower quality until it fits.
+The bot icon (REL-51) SHALL show round wherever the bot shows, at `?v=<icon_version>`; with none, or a failed load, the first letter. A picked PNG, JPEG or WebP SHALL open the icon editor: a round frame, drag to move, zoom from the long side at half the frame to 4 times, starting on the middle square; what the picture does not cover is transparent. "Set icon" SHALL upload 512 by 512 within `max_bot_icon_kb`: transparent as PNG, else WebP; else a JPEG on white.
 
 #### Scenario: No icon
 - **WHEN** a bot with `icon_version` 0 is in the chat list
 - **THEN** its row shows the first letter and asks for no image
 
 #### Scenario: Square cut
-- **WHEN** the builder picks a 1200 by 800 picture
+- **WHEN** the builder picks a 1200 by 800 picture and taps "Set icon" without a change
 - **THEN** the upload is a 512 by 512 JPEG of the middle 800 by 800, at most `max_bot_icon_kb`
 
 #### Scenario: Transparent picture
-- **WHEN** the builder picks a PNG with a transparent ground
+- **WHEN** the builder picks a PNG with a transparent ground and sets it
 - **THEN** the upload is a PNG with the same transparency when it fits `max_bot_icon_kb`, else a WebP that fits; never a JPEG on white while one of them fits
+
+#### Scenario: Zoomed out
+- **WHEN** the builder picks an opaque picture, zooms all the way out and taps "Set icon"
+- **THEN** the picture is half the icon's width in its middle, the rest is transparent, and the upload is a PNG
+
+#### Scenario: Move and zoom
+- **GIVEN** the editor in a right-to-left page on a phone
+- **WHEN** the builder zooms in and drags to the right
+- **THEN** the picture moves to the right and the frame shows the new part; the frame and the buttons fit the screen
+
+#### Scenario: Cancel
+- **WHEN** the builder taps Cancel or presses Esc in the editor
+- **THEN** the editor closes and the bot keeps its icon
 
 ### Requirement: CLI-51 One address per screen
 Each screen SHALL have its own address, and opening it (reload, Back, a shared link) SHALL show that screen: `/chats`, `/@<username>`, `/bots`, `/bots/new`, `/bots/<username>`, `/account`, `/admin`, `/apps`. The user menu SHALL go to these addresses. `/admin` for a non-admin SHALL go to `/chats`. After login the client SHALL open the address asked for, else `/chats`.

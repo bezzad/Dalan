@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-50 Bot icons
-The bot icon (REL-51) SHALL show in the chat header, the chat list, My bots, the bot's page and the showcase, round, at `?v=<icon_version>`; with no icon, or one that fails to load, the first letter. The picker SHALL take PNG, JPEG or WebP and then open the icon editor: the picture under a round frame, with a checkerboard where nothing is drawn, moved with a drag and zoomed with a slider, − and + buttons, two fingers or the mouse wheel. It SHALL start on the middle square. Zoom SHALL go from the picture's long side at half the frame to 4 times the start; a side bigger than the frame always covers it, a smaller one stays inside it, and what the picture does not cover is transparent. It SHALL work on a phone and move with the pointer in a right-to-left page. "Set icon" SHALL upload the frame as 512 by 512 fit to `max_bot_icon_kb`: a transparent result as PNG, else WebP; an opaque one, or one that fits neither way, as a JPEG on white with lower quality until it fits. Cancel or Esc SHALL upload nothing.
+The bot icon (REL-51) SHALL show round wherever the bot shows, at `?v=<icon_version>`; with none, or a failed load, the first letter. A picked PNG, JPEG or WebP SHALL open the icon editor: a round frame, drag to move, zoom from the long side at half the frame to 4 times, starting on the middle square; what the picture does not cover is transparent. "Set icon" SHALL upload 512 by 512 within `max_bot_icon_kb`: transparent as PNG, else WebP; else a JPEG on white.
 
 #### Scenario: No icon
 - **WHEN** a bot with `icon_version` 0 is in the chat list
