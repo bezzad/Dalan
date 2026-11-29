@@ -24,6 +24,7 @@ import { dashboardScreen } from "./settings/index.ts";
 import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/model.ts";
 import { Theme, themeButton } from "./theme.ts";
 import { sendView, viewCounter } from "./views.ts";
+import { keepUpdated } from "./update.ts";
 
 const language = new Language(document.documentElement, localStorage);
 const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches);
@@ -263,6 +264,7 @@ window.addEventListener("online", () => { if (!app) location.reload(); });
 
 if ("serviceWorker" in navigator) {
   void navigator.serviceWorker.register("/sw.js");
+  keepUpdated(navigator.serviceWorker);
   // CLI-22: a tap on a notification while the app is open goes to that chat.
   navigator.serviceWorker.addEventListener("message", event => {
     const open = (event.data as { open?: unknown } | null)?.open;
