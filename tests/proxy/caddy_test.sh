@@ -45,13 +45,14 @@ python3 "$tmp/upstream.py" "$tmp/asked.log" & upstream=$!
 # The Caddyfile runs from a fake /etc/caddy, where wildcard-cert.sh writes wildcard.caddy (OPS-18). At first there is none.
 server="$tmp/root"; mkdir -p "$server/etc/caddy" "$server/etc/dalan" "$server/var/lib/dalan-cert/certificates"
 # The domains as setup.sh writes them; the deploy hook reads them to check the config (caddy validate).
-printf 'DALAN_SITE_DOMAIN=http://localhost:18080\nDALAN_API_DOMAIN=http://127.0.0.1:18080\nDALAN_TUNNEL_DOMAIN=http://tunnel.localhost:18080\nDALAN_UPSTREAM=127.0.0.1:18081\nDALAN_HTTP_PORT=18082\nDALAN_HTTPS_PORT=18443\n' \
-  > "$server/etc/dalan/domains.env"
+# DALAN_CADDY_ADMIN: the admin socket, in the test folder instead of /run/caddy (OPS-18 reload).
+printf 'DALAN_SITE_DOMAIN=http://localhost:18080\nDALAN_API_DOMAIN=http://127.0.0.1:18080\nDALAN_TUNNEL_DOMAIN=http://tunnel.localhost:18080\nDALAN_UPSTREAM=127.0.0.1:18081\nDALAN_HTTP_PORT=18082\nDALAN_HTTPS_PORT=18443\nDALAN_CADDY_ADMIN=%s\n' \
+  "$tmp/admin.sock" > "$server/etc/dalan/domains.env"
 cp "$root/deploy/Caddyfile" "$server/etc/caddy/Caddyfile"
 start_caddy() {
-  DALAN_SITE_DOMAIN=http://localhost:18080 DALAN_API_DOMAIN=http://127.0.0.1:18080 DALAN_TUNNEL_DOMAIN=http://tunnel.localhost:18080 \
-    DALAN_UPSTREAM=127.0.0.1:18081 DALAN_HTTP_PORT=18082 DALAN_HTTPS_PORT=18443 \
-    caddy run --config "$server/etc/caddy/Caddyfile" --adapter caddyfile >"$tmp/caddy.log" 2>&1 & proxy=$!
+  # Like caddy.service: the domains come from domains.env. The background shell becomes Caddy (exec), so $proxy is Caddy.
+  { set -a; . "$server/etc/dalan/domains.env"; set +a
+    exec caddy run --config "$server/etc/caddy/Caddyfile" --adapter caddyfile >"$tmp/caddy.log" 2>&1; } & proxy=$!
   # Wait for a 200: Caddy may answer 502 before the stub upstream listens.
   for _ in $(seq 50); do curl -fs -o /dev/null http://127.0.0.1:18080/ && break; sleep 0.2; done
   kill -0 "$proxy" 2>/dev/null || { cat "$tmp/caddy.log"; fail "Caddy did not start"; }
@@ -81,22 +82,58 @@ echo "PASS OPS-15 tunnel host is served and a site host gets a certificate only 
 echo "PASS OPS-18 no wildcard certificate yet: the import matches no file and Caddy starts"
 
 # Rule: OPS-18 a new site in a shutdown: the wildcard certificate, and no certificate authority or ask
+# Rule: OPS-18 reload without downtime: the same Caddy serves the new certificate and no request in between fails
 # A self-signed certificate for *.sites.test where lego keeps it; the real deploy hook copies it and writes the block.
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj '/CN=*.sites.test' \
-  -addext 'subjectAltName=DNS:*.sites.test' -keyout "$server/var/lib/dalan-cert/certificates/_.sites.test.key" \
-  -out "$server/var/lib/dalan-cert/certificates/_.sites.test.crt" 2>/dev/null
+new_cert() {
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=*.sites.test/O=$1" \
+    -addext 'subjectAltName=DNS:*.sites.test' -keyout "$server/var/lib/dalan-cert/certificates/_.sites.test.key" \
+    -out "$server/var/lib/dalan-cert/certificates/_.sites.test.crt" 2>/dev/null
+  cp "$server/var/lib/dalan-cert/certificates/_.sites.test.crt" "$tmp/ca-$1.crt"
+}
+# The fake systemctl does what caddy.service's ExecReload does: a reload on the admin socket.
 mkdir "$tmp/bin"
-printf '#!/bin/sh\necho "$0 $*" >> %s/hook.log\n' "$tmp" > "$tmp/bin/systemctl"; cp "$tmp/bin/systemctl" "$tmp/bin/chgrp"
+cat > "$tmp/bin/systemctl" <<SH
+#!/bin/bash
+echo "systemctl \$*" >> "$tmp/hook.log"
+[ "\$*" = "reload-or-restart caddy.service" ] || exit 0
+set -a; . "$server/etc/dalan/domains.env"; set +a
+exec caddy reload --config "$server/etc/caddy/Caddyfile" --adapter caddyfile --address "unix/\$DALAN_CADDY_ADMIN" --force
+SH
+printf '#!/bin/sh\n' > "$tmp/bin/chgrp"
 chmod +x "$tmp/bin"/*
-PATH="$tmp/bin:$PATH" DALAN_ROOT="$server" bash "$root/deploy/wildcard-cert.sh" hook sites.test > /dev/null || fail "deploy hook failed"
-grep -q 'systemctl restart caddy.service' "$tmp/hook.log" || fail "the hook does not restart Caddy"
-kill "$proxy"; wait "$proxy" 2>/dev/null || true
+hook() { PATH="$tmp/bin:$PATH" DALAN_ROOT="$server" bash "$root/deploy/wildcard-cert.sh" hook sites.test > "$tmp/hook.out" 2>&1 \
+  || { cat "$tmp/hook.out" "$tmp/caddy.log"; fail "deploy hook failed"; }; }
+# Which certificate a new site host gets: its organization names it ("" when the handshake fails).
+served() { echo | openssl s_client -connect 127.0.0.1:18443 -servername new.sites.test 2>/dev/null | openssl x509 -noout -subject 2>/dev/null \
+  | sed -n 's/.*O *= *\([a-z]*\).*/\1/p'; }
+# Requests that run the whole time; each failed one writes a line.
+probe() { while [ ! -f "$tmp/stop" ]; do curl -s -o /dev/null -k --noproxy "*" --max-time 5 --resolve new.sites.test:18443:127.0.0.1 \
+  https://new.sites.test:18443/ && echo ok >> "$tmp/ok.log" || echo failed >> "$tmp/failed.log"; done; }
+
+new_cert first
 : > "$tmp/asked.log"
-start_caddy
-got=$(curl -s --noproxy "*" --max-time 10 --cacert "$server/var/lib/dalan-cert/certificates/_.sites.test.crt" \
+hook
+grep -qx 'systemctl reload-or-restart caddy.service' "$tmp/hook.log" || fail "the hook does not reload Caddy: $(cat "$tmp/hook.log")"
+grep -q 'systemctl restart' "$tmp/hook.log" && fail "the hook restarts Caddy"
+[ "$(served)" = first ] || { cat "$tmp/caddy.log"; fail "after the reload Caddy does not serve the wildcard certificate"; }
+got=$(curl -s --noproxy "*" --max-time 10 --cacert "$tmp/ca-first.crt" \
   --resolve new.sites.test:18443:127.0.0.1 -w ' %{local_port}' https://new.sites.test:18443/) \
   || { cat "$tmp/caddy.log"; fail "a new site host did not get the wildcard certificate"; }
 [ "${got% *}" = "127.0.0.1:${got#* }" ] || fail "the wildcard block does not pass the real address: '$got'"
 [ -s "$tmp/asked.log" ] && fail "Caddy asked Dalan about a host the wildcard certificate covers: $(cat "$tmp/asked.log")"
 grep -qi 'obtaining certificate' "$tmp/caddy.log" && fail "Caddy went to a certificate authority: $(grep -i 'obtaining' "$tmp/caddy.log")"
 echo "PASS OPS-18 a new site host gets the wildcard certificate; Caddy asks no one"
+
+# A renewal: the same site block, a new certificate file. Requests run all the time.
+probe & prober=$!
+sleep 1
+new_cert second
+hook
+sleep 1
+touch "$tmp/stop"; wait "$prober"
+kill -0 "$proxy" 2>/dev/null || fail "Caddy stopped during the reload"
+[ "$(served)" = second ] || { cat "$tmp/caddy.log"; fail "after the renewal Caddy still serves the old certificate"; }
+[ -s "$tmp/failed.log" ] && fail "$(wc -l < "$tmp/failed.log") requests failed during the reload"
+[ "$(wc -l < "$tmp/ok.log")" -ge 10 ] || fail "too few requests ran during the reload to tell"
+curl -s --noproxy "*" --max-time 3 http://127.0.0.1:2019/config/ >/dev/null && fail "the admin API listens on a TCP port"
+echo "PASS OPS-18 reload without downtime: the same Caddy serves the new certificate, no request failed, admin only on a socket"
