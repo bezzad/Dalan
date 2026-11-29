@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: OPS-21 Server setup from GitHub
-Workflow `server-setup` SHALL run `deploy/install.sh` on a GitHub runner after a push to main that changes `deploy/`, `global.json` or a workflow, and by hand, with `SITES_DOMAIN`, `ARVAN_API_KEY`, `PULL_DEPLOY=1` and the deploy user's key read from the server, one run at a time with the deploy by hand. `deploy/ci-ssh.sh` SHALL log in with `SERVER_ROOT_SSH_KEY` and only a host key pinned in `DEPLOY_KNOWN_HOSTS`.
+Workflow `server-setup` SHALL run `deploy/install.sh` on a GitHub runner after a push to main that changes `deploy/`, `global.json` or a workflow, and by hand, with `SITES_DOMAIN`, `ARVAN_API_KEY`, `PULL_DEPLOY=1` and the deploy user's key read from the server, one run at a time with the deploy by hand. `deploy/ci-ssh.sh` SHALL log in as root to the server in `DEPLOY_HOST` with `SERVER_ROOT_SSH_KEY` and only a host key pinned in `DEPLOY_KNOWN_HOSTS`.
 
 #### Scenario: GitHub cannot reach the server
 - **GIVEN** the server does not answer on port 22 from GitHub

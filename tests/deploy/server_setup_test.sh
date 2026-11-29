@@ -11,13 +11,14 @@ mkdir "$tmp/bin"
 
 # The workflow: after a merge that changes the setup, and by hand; one at a time with the deploy; the secret names.
 for line in 'branches: [main]' '- deploy/**' 'workflow_dispatch:' 'group: deploy-production' 'cancel-in-progress: false' \
-            'secrets.SERVER_ROOT_SSH_KEY' 'secrets.DEPLOY_KNOWN_HOSTS' 'secrets.ARVAN_API_KEY' 'bash deploy/ci-ssh.sh' \
+            'secrets.SERVER_ROOT_SSH_KEY' 'secrets.DEPLOY_KNOWN_HOSTS' 'secrets.DEPLOY_HOST' 'root@${DEPLOY_HOST#*@}' 'secrets.ARVAN_API_KEY' 'bash deploy/ci-ssh.sh' \
             'bash deploy/install.sh "$SERVER_HOST" "$SITE_DOMAIN" "$API_DOMAIN"' "SITES_DOMAIN: \${{ vars.SITES_DOMAIN || 'dalans.ir' }}"; do
   grep -qF -- "$line" "$workflow" || fail "the workflow has no: $line"
 done
+grep -qE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' "$workflow" && fail "the server address must come from the secret DEPLOY_HOST"
 grep -q 'continue-on-error' "$workflow" && fail "a step may not ignore its failure"
 grep -q 'StrictHostKeyChecking no\|ssh-keyscan "' "$workflow" "$script" && fail "the host key must be pinned, never trusted on first use"
-echo "PASS OPS-21 the workflow runs install.sh after a setup change on main and by hand, with the pinned host key"
+echo "PASS OPS-21 the workflow runs install.sh after a setup change on main and by hand, with the pinned host key, on the server in DEPLOY_HOST"
 
 # The fake ssh: prints $tmp/ssh.out and exits with $tmp/ssh.code.
 printf '#!/bin/sh\necho "ssh $*" >> %s/ssh.log\ncat %s/ssh.out 2>/dev/null\nexit $(cat %s/ssh.code)\n' "$tmp" "$tmp" "$tmp" > "$tmp/bin/ssh"

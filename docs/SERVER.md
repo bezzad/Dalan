@@ -165,10 +165,10 @@ Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer i
 | Secret (repository, or environment `production`) | Value |
 |---|---|
 | `SERVER_ROOT_SSH_KEY` | a private key whose `.pub` is in `/root/.ssh/authorized_keys`; best a new pair only for this (`ssh-keygen -t ed25519 -f ~/.ssh/dalan-root -N ''`, then `ssh-copy-id -i ~/.ssh/dalan-root.pub root@<server>`) |
-| `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan <server>` (the same as for `ci`) |
+| `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | the same as for `ci`: root logs in to the server in `DEPLOY_HOST`. A new server: change these two |
 | `ARVAN_API_KEY` | `Apikey <key>` |
 
-Variables (optional): `SERVER_HOST` (start `root@80.244.7.112`), `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
+Variables (optional): `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
 
 A bot you run at home (for example ArcaneBot) needs only its token and `https://api.<domain>`; the site page `/guide` has the steps.
 

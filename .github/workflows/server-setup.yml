@@ -3,8 +3,8 @@ name: server-setup
 # OPS-21: runs deploy/install.sh from GitHub, so the owner's computer is not needed. A merge to main that changes the
 # server setup (deploy/, global.json, the tool versions in ci.yml) runs it; "Run workflow" runs it by hand.
 # The code itself still reaches the server by the server's own build of main (OPS-16).
-# Secrets (repository, or environment production): SERVER_ROOT_SSH_KEY, DEPLOY_KNOWN_HOSTS, ARVAN_API_KEY.
-# Variables (optional, repository): SERVER_HOST, SITE_DOMAIN, API_DOMAIN, SITES_DOMAIN.
+# Secrets (repository, or environment production): SERVER_ROOT_SSH_KEY, DEPLOY_KNOWN_HOSTS, ARVAN_API_KEY, and DEPLOY_HOST
+# (deploy@<server>): root logs in to the same server. Variables (optional): SITE_DOMAIN, API_DOMAIN, SITES_DOMAIN.
 on:
   push:
     branches: [main]
@@ -28,7 +28,6 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 30
     env:
-      SERVER_HOST: ${{ vars.SERVER_HOST || 'root@80.244.7.112' }}
       SITE_DOMAIN: ${{ vars.SITE_DOMAIN || 'dalanet.ir' }}
       API_DOMAIN: ${{ vars.API_DOMAIN || 'api.dalanet.ir' }}
       SITES_DOMAIN: ${{ vars.SITES_DOMAIN || 'dalans.ir' }}
@@ -37,9 +36,13 @@ jobs:
 
       - name: SSH key and server host key
         env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           SSH_KEY: ${{ secrets.SERVER_ROOT_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: bash deploy/ci-ssh.sh "$SERVER_HOST"
+        run: |
+          [ -n "$DEPLOY_HOST" ] || { echo "::error::The secret DEPLOY_HOST (deploy@<server>) is empty"; exit 1; }
+          echo "SERVER_HOST=root@${DEPLOY_HOST#*@}" >> "$GITHUB_ENV"
+          bash deploy/ci-ssh.sh "root@${DEPLOY_HOST#*@}"
 
       - name: Run install.sh
         env:
