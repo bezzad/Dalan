@@ -24,6 +24,7 @@ import { dashboardScreen } from "./settings/index.ts";
 import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/model.ts";
 import { Theme, themeButton } from "./theme.ts";
 import { sendView, viewCounter } from "./views.ts";
+import { keepMenusInside } from "./menuFit.ts";
 import { keepUpdated } from "./update.ts";
 
 const language = new Language(document.documentElement, localStorage);
@@ -258,6 +259,7 @@ function fail(error: unknown): void {
   else connection.setDown();
 }
 
+keepMenusInside();
 window.addEventListener("popstate", render);
 // Back on the network before the app could start: start again.
 window.addEventListener("online", () => { if (!app) location.reload(); });
