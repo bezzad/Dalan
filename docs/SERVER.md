@@ -158,6 +158,18 @@ Only `install.sh`, `scripts/ci.sh` (the tests, docs/TESTING.md) and SSH need you
 3. The CI public key, which `install.sh` needs: `ssh root@<server> cat /home/deploy/.ssh/authorized_keys > ~/.ssh/dalan-deploy.pub`. The CI private key stays only in the GitHub secret; if it is lost or leaked, make a new pair (section 1, step 5), run `install.sh` with the new `.pub`, and put the new private key in `DEPLOY_SSH_KEY`.
 4. Run `install.sh` again with the same settings when needed. `dalan.env` on the server keeps every secret, so nothing else moves with you.
 
+### Setup from GitHub (OPS-21)
+
+Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer is not needed. It runs after each merge to main that changes `deploy/`, `global.json` or `ci.yml`, and by hand (Actions, `server-setup`, "Run workflow"). It sends `SITES_DOMAIN`, `ARVAN_API_KEY` and `PULL_DEPLOY=1` (a new .NET SDK or Node reaches the server by itself); the other settings stay as the server has them. It reads the deploy user's key from the server, so `DEPLOY_SSH_KEY` stays the same. It waits for a deploy by hand, and the other way round.
+
+| Secret (repository, or environment `production`) | Value |
+|---|---|
+| `SERVER_ROOT_SSH_KEY` | a private key whose `.pub` is in `/root/.ssh/authorized_keys`; best a new pair only for this (`ssh-keygen -t ed25519 -f ~/.ssh/dalan-root -N ''`, then `ssh-copy-id -i ~/.ssh/dalan-root.pub root@<server>`) |
+| `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan <server>` (the same as for `ci`) |
+| `ARVAN_API_KEY` | `Apikey <key>` |
+
+Variables (optional): `SERVER_HOST` (start `root@80.244.7.112`), `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
+
 A bot you run at home (for example ArcaneBot) needs only its token and `https://api.<domain>`; the site page `/guide` has the steps.
 
 ## 3. Deploy
