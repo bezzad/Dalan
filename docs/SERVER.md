@@ -306,6 +306,14 @@ A server set up before m41 needs `install.sh` run once more for the new folders 
 
 Done once, 2026-11-29: webdade (80.244.7.112, hardware fault at the host) to an ArvanCloud cloud server. The backups were only on the old server, so keep a downloaded one somewhere else too.
 
+**From GitHub, when the old server still runs (OPS-24).** Workflow `server-move` (Actions, server-move, Run workflow; the old server is the one in `DEPLOY_HOST`) does the steps below except DNS and secrets. Before it: the public key of `SERVER_ROOT_SSH_KEY` in `/root/.ssh/authorized_keys` on the new server (`ssh-copy-id -i <key>.pub root@<new>`), TCP 22, 80, 443 open in its firewall, and the output of `ssh-keyscan <new>` added under the old lines of `DEPLOY_KNOWN_HOSTS`. Then three runs, each with `new_server` = the new address:
+
+1. `prepare`: `install.sh` on the new server with the old deploy key and the old GitHub key (GitHub needs no new deploy key), then its first build. The old server runs on.
+2. `cutover`: the old server stops (Dalan and its build timer), makes a last backup, which is restored on the new one; `install.sh` runs again. If it fails, the old server starts again. Dalan is down until the DNS moves.
+3. Move the DNS records (step 4 below), wait until `dig +short dalanet.ir` shows the new address, then `finish`: Caddy gets the certificates and the site is checked.
+
+Last, set `DEPLOY_HOST` to `deploy@<new>`. The rest by hand:
+
 1. New server (section 1). At Arvan: panel.arvancloud.ir, Cloud Server (سرور ابری), create a server (ابرک) in an Iranian region, Ubuntu (newest LTS), the plan, your `~/.ssh/id_ed25519.pub` as its SSH key, a security group with TCP 22, 80, 443. The Ubuntu image may log in as `ubuntu`, not `root`: `install.sh` works with either (it uses sudo). To log in as root later: `sudo cp ~/.ssh/authorized_keys /root/.ssh/`.
 2. On your computer the old host key is wrong now: `ssh-keygen -R <old address>`.
 3. `install.sh` with the same settings as before (section 2: `SITES_DOMAIN`, `ARVAN_API_KEY`, `PULL_DEPLOY=1`, `ADMIN_PHONES`, `SMS=smsir` with `SMSIR_KEY`, GitHub and Google values). Without a backup, a fresh server has new secrets: everyone logs in again; data stays on the old server.

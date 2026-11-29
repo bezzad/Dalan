@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# OPS-24: moves Dalan from the old server to a new one. Runs on a GitHub runner (workflow server-move), never on a server.
+# Usage: deploy/move.sh prepare|cutover|finish root@<old> root@<new> <site domain> <api domain>
+#   prepare  install.sh on the new server with the old server's deploy key and GitHub key (GitHub knows that one, so no
+#            new deploy key), then the new server's first build of main. The old server keeps running.
+#   cutover  the old server stops (its build and Dalan) and makes a last backup; it is restored on the new server and
+#            install.sh runs again there. If a step fails, Dalan on the old server starts again. DNS is the owner's step.
+#   finish   after the owner moved the DNS records: checks they point to the new server, restarts Caddy there so it asks
+#            for the certificates at once, and checks https://<site>/health.
+# Settings: as install.sh (SITES_DOMAIN, ARVAN_API_KEY, PULL_DEPLOY); BUILD_WAIT_SECONDS (default 2400),
+#   POLL_SECONDS (default 30); INSTALL_SH for tests only.
+set -euo pipefail
+step="${1:?prepare, cutover or finish}"; old="${2:?root@<old server>}"; new="${3:?root@<new server>}"
+site="${4:?site domain}"; api="${5:?api domain}"
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+old_stopped=
+cleanup() {
+  local code=$?
+  if [ "$code" != 0 ] && [ -n "$old_stopped" ]; then
+    echo "The move failed: Dalan on the old server starts again." >&2
+    ssh "$old" 'systemctl start dalan.service; systemctl enable --now dalan-pull.timer' || echo "::error::Could not start Dalan on $old again" >&2
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+fail() { echo "::error title=Server move::$*" >&2; exit 1; }
+poll="${POLL_SECONDS:-30}"
+
+# setup.sh writes the deploy user's key each run: the new server gets the key the old one has.
+ssh "$old" 'cat /home/deploy/.ssh/authorized_keys' > "$work/deploy.pub"
+[ -s "$work/deploy.pub" ] || fail "/home/deploy/.ssh/authorized_keys on $old is empty"
+install_dalan() { bash "${INSTALL_SH:-$here/install.sh}" "$new" "$site" "$api" "$work/deploy.pub"; }
+
+case "$step" in
+  prepare)
+    install_dalan
+    echo "The old server's GitHub key"
+    ssh "$old" 'tar -C /home/deploy/.ssh -cf - github github.pub' \
+      | ssh "$new" 'tar -C /home/deploy/.ssh --no-same-owner -xf - && chown deploy:deploy /home/deploy/.ssh/github /home/deploy/.ssh/github.pub && chmod 600 /home/deploy/.ssh/github'
+    echo "The first build on $new (about 10 to 20 minutes)"
+    ssh "$new" 'rm -f /opt/dalan/pull-failed; systemctl start --no-block dalan-pull.service'
+    waited=0
+    until ssh "$new" 'test -e /opt/dalan/current && curl -fsS http://127.0.0.1:5000/health'; do
+      if ssh "$new" 'test -s /opt/dalan/pull-failed'; then
+        ssh "$new" 'journalctl -u dalan-pull -n 40 --no-pager' >&2 || true
+        fail "The build on $new failed (the journal is above)"
+      fi
+      [ "$waited" -lt "${BUILD_WAIT_SECONDS:-2400}" ] || fail "No release on $new after $waited s: journalctl -u dalan-pull there"
+      sleep "$poll"; waited=$((waited + poll))
+    done
+    echo
+    echo "Ready: $new runs main with an empty database. Next: run this workflow with step cutover."
+    ;;
+  cutover)
+    ssh "$new" 'test -e /opt/dalan/current' || fail "$new has no release yet: run this workflow with step prepare first"
+    echo "The old server stops"
+    old_stopped=1
+    ssh "$old" 'systemctl disable --now dalan-pull.timer && systemctl stop dalan-pull.service dalan.service'
+    echo "The last backup"
+    name=$(ssh "$old" '/opt/dalan/tools/backup.sh >&2 && basename "$(ls -t /var/backups/dalan/dalan-*.tar.gz | head -n 1)"')
+    [[ "$name" =~ ^dalan-[A-Za-z0-9-]+\.tar\.gz$ ]] || fail "No backup name from $old: '$name'"
+    ssh "$old" "cat /var/backups/dalan/$name" \
+      | ssh "$new" "cat > /var/backups/dalan/$name && chown root:dalan /var/backups/dalan/$name && chmod 640 /var/backups/dalan/$name"
+    echo "Restore $name on $new"
+    ssh "$new" "/opt/dalan/tools/restore.sh $name"
+    install_dalan
+    tries=0
+    until ssh "$new" 'curl -fsS http://127.0.0.1:5000/ready'; do
+      tries=$((tries + 1)); [ "$tries" -lt 10 ] || fail "$new is not ready after the restore: journalctl -u dalan there"
+      sleep "$poll"
+    done
+    old_stopped=
+    echo
+    echo "Moved: $new has the data of $old, whose Dalan stays stopped. Next: point the DNS records to the new server"
+    echo "and set DEPLOY_HOST to deploy@${new#*@} (docs/SERVER.md section 4)."
+    ;;
+  finish)
+    address="${new#*@}"
+    for name in "$site" "$api"; do
+      got=$(ssh "$new" "getent ahostsv4 $name | awk 'NR==1 { print \$1 }'")
+      [ "$got" = "$address" ] || fail "$name points to '$got', not $address: change its A record at ArvanCloud and wait a few minutes"
+    done
+    ssh "$new" 'systemctl restart caddy.service'
+    tries=0
+    until ssh "$new" "curl -fsS https://$site/health"; do
+      tries=$((tries + 1)); [ "$tries" -lt 20 ] || fail "https://$site does not answer from $new: journalctl -u caddy there"
+      sleep "$poll"
+    done
+    echo
+    echo "Done: https://$site runs on $new. Set DEPLOY_HOST to deploy@$address (docs/SERVER.md section 4)."
+    ;;
+  *) fail "The step is prepare, cutover or finish, not '$step'" ;;
+esac

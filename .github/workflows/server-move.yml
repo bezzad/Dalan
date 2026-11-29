@@ -1,0 +1,57 @@
+name: server-move
+
+# OPS-24: moves Dalan to a new server from GitHub, by hand only, in three runs: prepare, cutover, finish
+# (deploy/move.sh; docs/SERVER.md section 4). The old server is the one in DEPLOY_HOST.
+# Before: the public key of SERVER_ROOT_SSH_KEY in /root/.ssh/authorized_keys on the new server, and the output of
+# 'ssh-keyscan <new server>' added to DEPLOY_KNOWN_HOSTS (keep the old lines). After finish: DEPLOY_HOST=deploy@<new>.
+on:
+  workflow_dispatch:
+    inputs:
+      new_server:
+        description: The new server's IPv4 address
+        required: true
+      step:
+        description: prepare (the new server, the old one runs on), cutover (the data moves; Dalan is down until the DNS moves), finish (after the DNS records point to the new server)
+        type: choice
+        options: [prepare, cutover, finish]
+        default: prepare
+
+permissions:
+  contents: read
+
+jobs:
+  move:
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    timeout-minutes: 90
+    env:
+      SITE_DOMAIN: ${{ vars.SITE_DOMAIN || 'dalanet.ir' }}
+      API_DOMAIN: ${{ vars.API_DOMAIN || 'api.dalanet.ir' }}
+      SITES_DOMAIN: ${{ vars.SITES_DOMAIN || 'dalans.ir' }}
+      NEW_SERVER: ${{ inputs.new_server }}
+      STEP: ${{ inputs.step }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SSH keys and the host keys of both servers
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.SERVER_ROOT_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ "$NEW_SERVER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::new_server must be an IPv4 address"; exit 1; }
+          [ -n "$DEPLOY_HOST" ] || { echo "::error::The secret DEPLOY_HOST (deploy@<old server>) is empty"; exit 1; }
+          old="${DEPLOY_HOST#*@}"
+          [ "$old" != "$NEW_SERVER" ] || { echo "::error::DEPLOY_HOST is already the new server: the move is done"; exit 1; }
+          echo "OLD=root@$old" >> "$GITHUB_ENV"; echo "NEW=root@$NEW_SERVER" >> "$GITHUB_ENV"
+          bash deploy/ci-ssh.sh "root@$old" "root@$NEW_SERVER"
+
+      - name: Move (${{ inputs.step }})
+        env:
+          ARVAN_API_KEY: ${{ secrets.ARVAN_API_KEY }}
+          # The first install sends the .NET SDK and Node (OPS-16).
+          PULL_DEPLOY: ${{ inputs.step == 'prepare' && '1' || '' }}
+        run: bash deploy/move.sh "$STEP" "$OLD" "$NEW" "$SITE_DOMAIN" "$API_DOMAIN"
