@@ -4,8 +4,11 @@
 #   DALAN_TUNNEL_DOMAIN  for example tunnel.dalanet.ir (the site agents connect here)
 #   DALAN_UPSTREAM       Kestrel address, default 127.0.0.1:5000
 #   DALAN_HTTP_PORT, DALAN_HTTPS_PORT   default 80 and 443 (tests use other ports)
+#   DALAN_CADDY_ADMIN    the admin socket, default /run/caddy/admin.sock (tests use another)
 {
-	admin off
+	# OPS-18: the admin API only on a Unix socket in /run/caddy (mode 700, caddy.service), never on a TCP port.
+	# `systemctl reload caddy` uses it to load a new certificate with no downtime.
+	admin unix/{$DALAN_CADDY_ADMIN:/run/caddy/admin.sock}
 	http_port {$DALAN_HTTP_PORT:80}
 	https_port {$DALAN_HTTPS_PORT:443}
 	# OPS-15: a site host gets its certificate on its first visit, only when Dalan says it is a real site (SITE-17).
