@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-42 Simple header and a phone menu
-The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SHALL be only in the footer. Below 760px the links SHALL fold into a round ☰ button after the header tools, which opens a panel with the same links; a link, a click outside or Escape SHALL close it. A tick icon in a list SHALL sit in the middle of the first text line. No page SHALL scroll sideways on a phone, in portrait or in landscape. The header and its menus SHALL stay above every part of the page, so a tap on them never reaches what scrolls under them.
+The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SHALL be only in the footer. Below 760px the links SHALL fold into a round ☰ button after the header tools, which opens a panel with the same links; a link, a click outside or Escape SHALL close it. A tick icon in a list SHALL sit in the middle of the first text line. No page SHALL scroll sideways on a phone, in portrait or in landscape.
 
 #### Scenario: Header and footer links
 - **WHEN** a public page is drawn in Persian or English
@@ -25,4 +25,4 @@ The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SH
 
 #### Scenario: Header on top
 - **WHEN** the style sheet is read
-- **THEN** the site header's `z-index` is above every other `z-index` of the page (a whole-card link of a plan card, a box of a diagram), and only the floating layers (message menu, toasts, picture viewer) are above it
+- **THEN** the header and its menus stay above the page, so a tap on them never reaches what scrolls under them: the site header's `z-index` is above every other `z-index` of the page (a whole-card link of a plan card, a box of a diagram), and only the floating layers (message menu, toasts, picture viewer) are above it
