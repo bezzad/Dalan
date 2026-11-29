@@ -297,7 +297,8 @@ public class PresenceTests(PostgresServer postgres)
         await using var app = await RelayApp.StartAsync(postgres, ("Relay:BotSlowSeconds", "10"), ("Relay:BotOnlineSeconds", "60"));
         var chat = await Chat.StartAsync(app);
         Assert.Single(await chat.Bot.UpdatesAsync());
-        app.Time.Advance(TimeSpan.FromHours(1));
+        // Five minutes: offline, and still inside the login (Identity:AccessTokenMinutes).
+        app.Time.Advance(TimeSpan.FromMinutes(5));
 
         var gone = await StatusAsync(chat);
         Assert.False(gone.GetProperty("online").GetBoolean());

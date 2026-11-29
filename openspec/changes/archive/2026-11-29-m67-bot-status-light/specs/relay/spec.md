@@ -36,6 +36,6 @@ An online bot (REL-33) SHALL be slow when no get-updates call of it runs and the
 - **THEN** both times the status is `online` true and `slow` true
 
 #### Scenario: Back from offline
-- **GIVEN** a bot that was offline for an hour
+- **GIVEN** a bot that was offline for five minutes
 - **WHEN** it polls again
 - **THEN** the status is `online` true and `slow` false
