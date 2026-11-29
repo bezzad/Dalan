@@ -517,7 +517,8 @@ main.public > header.site { position: sticky; top: 0; margin-block-start: -12px;
 :lang(fa) .public h2 { font-weight: 800; }
 
 /* Header (CLI-42): logo, three links, the tools. On a phone the links fold into the ☰ button. */
-header.site { position: relative; z-index: 2; gap: var(--space-m); }
+/* Above every part of the page (CLI-109's whole-card link too), so a tap on the header never reaches what scrolls under it. */
+header.site { position: relative; z-index: 10; gap: var(--space-m); }
 header.site h1 { flex: 0 0 auto; font-size: 22px; line-height: 1; overflow: visible; }
 header.site h1 a { display: inline-flex; align-items: center; gap: var(--space-s); color: var(--text); text-decoration: none; }
 header.site nav.links { flex: 1; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 2px; }

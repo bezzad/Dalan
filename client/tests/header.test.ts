@@ -136,6 +136,18 @@ test("CLI-42 on a phone the links fold into the ☰ button; list icons sit on th
   assert.doesNotMatch(css, /li \.icon \{[^}]*margin-block-start: 2px/);
 });
 
+test("CLI-42 the header stays above the page, so a tap on it never reaches a card under it", () => {
+  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  const header = Number(/header\.site \{[^}]*z-index: (\d+)/.exec(css)?.[1]);
+  // Only the floating layers go above it; the header's own menus live inside its stacking context.
+  const floating = /^\.(message-menu|toasts|viewer)\b|^\.menu\b|^header\.site\b/;
+  for (const [, selector, value] of css.matchAll(/([^{}]+)\{[^}]*?z-index: (-?\d+)/g)) {
+    const name = selector!.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    if (floating.test(name)) continue;
+    assert.ok(Number(value) < header, `${name} (z-index ${value}) is under the header (${header})`);
+  }
+});
+
 test("CLI-26 the landing page has the plans with their guides and no install steps", () => {
   for (const lang of ["fa", "en"] as const) {
     const page = landing(lang);
