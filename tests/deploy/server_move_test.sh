@@ -8,7 +8,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 
-for line in 'workflow_dispatch:' 'options: [prepare, cutover, install, dns, finish]' 'group: deploy-production' 'cancel-in-progress: false' \
+for line in 'workflow_dispatch:' 'options: [prepare, cutover, install, dns, finish, status]' 'group: deploy-production' 'cancel-in-progress: false' \
             'secrets.SERVER_ROOT_SSH_KEY' 'secrets.DEPLOY_KNOWN_HOSTS' 'secrets.DEPLOY_HOST' 'secrets.ARVAN_API_KEY' \
             'bash deploy/ci-ssh.sh "root@$old" "root@$NEW_SERVER"' 'bash deploy/move.sh "$STEP" "$OLD" "$NEW"'; do
   grep -qF -- "$line" "$workflow" || fail "the workflow has no: $line"
@@ -177,3 +177,8 @@ own env ARVAN_API_KEY='Apikey k' bash "$repo/deploy/move.sh" dns root@198.51.100
 grep -q '^root@198.51.100.1' "$tmp/ssh.log" && fail "dns logged in to the old server"
 grep -q '^root@203.0.113.10 systemctl restart caddy.service' "$tmp/ssh.log" || fail "dns did not finish"
 echo "PASS OPS-24 install and dns work on the new server only, with the deploy key from DEPLOY_SSH_KEY"
+
+own bash "$repo/deploy/move.sh" status root@198.51.100.1 root@203.0.113.10 dalanet.ir api.dalanet.ir || fail "status failed: $(cat "$tmp/out")"
+grep -qF 'curl -fsS http://127.0.0.1:5000/health' "$tmp/ssh.log" || fail "status did not ask /health"
+grep -q '^root@198.51.100.1' "$tmp/ssh.log" && fail "status logged in to the old server"
+echo "PASS OPS-24 status shows the new server's build and health, without the old server"

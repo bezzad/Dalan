@@ -353,7 +353,7 @@ Workflow `server-setup` SHALL run `deploy/install.sh` on a GitHub runner after a
 - **THEN** it fails and says where the public key goes, or to put the new `ssh-keyscan` output in `DEPLOY_KNOWN_HOSTS`
 
 ### Requirement: OPS-24 Move to a new server from GitHub
-Workflow `server-move` SHALL run only by hand, one run at a time with the deploy, with the new server's IPv4 address and one step: `prepare`, `cutover`, `install`, `dns` or `finish` (`deploy/move.sh`). It SHALL log in as root to the old server (in `DEPLOY_HOST`) and the new one with `SERVER_ROOT_SSH_KEY` and only host keys pinned in `DEPLOY_KNOWN_HOSTS`.
+Workflow `server-move` SHALL run only by hand, one run at a time with the deploy, with the new server's IPv4 address and one step: `prepare`, `cutover`, `install`, `dns`, `finish` or `status` (`deploy/move.sh`; `status` shows the new server's release, build log and `/health`). It SHALL log in as root to the old server (in `DEPLOY_HOST`) and the new one with `SERVER_ROOT_SSH_KEY` and only host keys pinned in `DEPLOY_KNOWN_HOSTS`.
 
 #### Scenario: Prepare
 - **WHEN** the owner runs the workflow with step `prepare`
