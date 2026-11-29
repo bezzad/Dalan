@@ -85,6 +85,10 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - Bottom corner at the end side, above the page; gone after a few seconds or a click. Errors in form fields may also show next to the field.
 - The same text is shown once (a new one replaces it), and at most 3 at a time; a new one removes the oldest, so toasts never cover the menu for long (CLI-98).
 
+## Cookie notice (CLI-131, CLI-132)
+- A pill at the bottom in the middle (`.cookie-notice`): "We use cookies", then a gear (`cog`, opens `/privacy-preferences`), ✕ (Reject) and ✓ (Accept) as 32px round buttons. Every screen but a bot's chat and the preferences page, until a choice is kept (`dalan.consent`).
+- The preferences page is one card: Reject all and Accept all, then Required ("Always on" switch) and Optional (switch, read-only while it is empty). Items open (`details.prefs-item`) to show each cookie or key in monospace and what it keeps. List only what the code really sets (a test checks it).
+
 ## Scrollbars
 - On a computer: 6px, and clear until the mouse is over the part that scrolls (or the keyboard is in it), like Telegram. A touch screen keeps its own (CLI-100).
 

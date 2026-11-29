@@ -15,6 +15,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide/site` | Site setup flow | needs login and a builder (CLI-66) |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
+| `/privacy-preferences` | Privacy preferences: Reject all, Accept all, what each cookie and key keeps | `consent.ts` (CLI-132); the cookie pill's gear and the footer link here |
 | `/oauth/authorize` | Login with Dalan consent | `authorize.ts` (AUTH-41) |
 | `/verify-email` | The email proof link | `public.ts`; logged in or not (CLI-119, AUTH-49) |
 | `/@<bot>` | Chat with a bot | `chat.ts`, full screen, outside the dashboard |
