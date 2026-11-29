@@ -3,8 +3,8 @@
 import { httpCommand, installCommands, loginCommand, serviceCommands } from "./appGuide.ts";
 
 /** The devices an app can run on: cheap always-on boards and home servers first among equals (owner, 2026-11-28). */
-export type Device = "linux" | "pi" | "windows" | "macos" | "docker";
-export const devices: readonly Device[] = ["linux", "pi", "windows", "macos", "docker"];
+export type Device = "linux" | "pi" | "windows" | "macos" | "docker" | "kiri";
+export const devices: readonly Device[] = ["linux", "pi", "windows", "macos", "docker", "kiri"];
 
 /** The device of this browser, as a first guess; the person can pick another. */
 export function guessDevice(userAgent: string): Device {
@@ -15,24 +15,26 @@ export function guessDevice(userAgent: string): Device {
 }
 
 export interface SiteCommands {
-  /** Step 1: install the agent (Docker: build its image from Dalan). */
+  /** Step 1: install the agent (Docker or Kiri: build its image from Dalan). */
   install: string;
   /** Step 2: log in once with the key. */
   login: string;
   /** Step 3: put the app online now. */
   run: string;
-  /** Step 4: keep it online after a restart; null when the run command already does (Docker). */
+  /** Step 4: keep it online after a restart; null when the run command already does (Docker, Kiri). */
   keep: string | null;
 }
 
 /** CLI-111: the commands of the site flow for one device. `key` is the real key, or a placeholder. */
 export function siteCommands(device: Device, site: string, tunnel: string, key: string, port: number, name: string): SiteCommands {
   const install = installCommands(site);
-  if (device === "docker") {
+  if (device === "docker" || device === "kiri") {
+    // CLI-129: Kiri runs the same image with the same flags; only the command name differs.
+    const tool = device;
     return {
-      install: `docker build -t dalan ${site}/agent.Dockerfile`,
-      login: `docker run --rm -v dalan:/data dalan login ${key}${tunnel ? ` --server ${tunnel}` : ""}`,
-      run: `docker run -d --name dalan --restart unless-stopped --network host -v dalan:/data dalan http ${port} --name ${name}`,
+      install: `${tool} build -t dalan ${site}/agent.Dockerfile`,
+      login: `${tool} run --rm -v dalan:/data dalan login ${key}${tunnel ? ` --server ${tunnel}` : ""}`,
+      run: `${tool} run -d --name dalan --restart unless-stopped --network host -v dalan:/data dalan http ${port} --name ${name}`,
       keep: null,
     };
   }

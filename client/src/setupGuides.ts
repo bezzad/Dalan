@@ -26,9 +26,9 @@ export interface FlowContext {
   enter: () => void;
 }
 
-const deviceGlyph: Record<Device, GlyphName> = { linux: "terminal", pi: "board", windows: "window", macos: "laptop", docker: "box" };
-const deviceName: Record<Device, TextKey> = { linux: "deviceLinux", pi: "devicePi", windows: "deviceWindows", macos: "deviceMacos", docker: "deviceDocker" };
-const deviceNote: Partial<Record<Device, TextKey>> = { pi: "piNote", windows: "windowsNote", docker: "dockerNote" };
+const deviceGlyph: Record<Device, GlyphName> = { linux: "terminal", pi: "board", windows: "window", macos: "laptop", docker: "box", kiri: "box" };
+const deviceName: Record<Device, TextKey> = { linux: "deviceLinux", pi: "devicePi", windows: "deviceWindows", macos: "deviceMacos", docker: "deviceDocker", kiri: "deviceKiri" };
+const deviceNote: Partial<Record<Device, TextKey>> = { pi: "piNote", windows: "windowsNote", docker: "dockerNote", kiri: "kiriNote" };
 
 const note = (text: string) => h("p", { class: "note" }, text);
 const fail = (t: FlowContext["t"]) => (failure: unknown) => toast(t(errorText(failure)), "error");
@@ -76,7 +76,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
       { title: t("flowKeep"), body: c.keep
         ? [command(c.keep, t), note(t("keepNote")), ...(device === "windows" ? [note(t("serviceWindowsNote"))] : []),
           command(serviceCommands.status, t)]
-        : [note(t("dockerKeepNote"))] },
+        : [note(t(device === "kiri" ? "kiriKeepNote" : "dockerKeepNote"))] },
       { title: t("flowTraffic"), body: [traffic] },
     ];
     element.replaceChildren(flow(steps, n));
