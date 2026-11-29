@@ -107,6 +107,10 @@ export function errorText(error: unknown): TextKey {
     case "github_denied": return "githubDenied";
     case "github_no_email": return "githubNoEmail";
     case "github_unavailable": return "githubUnavailable";
+    case "google_state": return "googleState";
+    case "google_denied": return "googleDenied";
+    case "google_no_email": return "googleNoEmail";
+    case "google_unavailable": return "googleUnavailable";
     case "not_builder": return "notBuilder";
     case "bot_limit": return "botLimit";
     case "name_taken": return "nameTaken";

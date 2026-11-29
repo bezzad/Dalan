@@ -14,6 +14,9 @@ public sealed class User
     /// <summary>The id of the user's GitHub account, set by the first GitHub login (AUTH-28).</summary>
     public long? GithubId { get; set; }
 
+    /// <summary>AUTH-54: the "sub" of the user's Google account, set by the first Google login.</summary>
+    public string? GoogleSub { get; set; }
+
     public required string DisplayName { get; set; }
     public string? Username { get; set; }
 

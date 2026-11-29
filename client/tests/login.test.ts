@@ -116,3 +116,19 @@ test("CLI-95 a new email address shows, above the name box, that this makes a ne
   assert.match(texts.fa.newAccountNote, /حساب تازه/);
   assert.match(texts.fa.newAccountNote, new RegExp(texts.fa.sectionProfile));
 });
+
+test("CLI-123 the Google button shows only when the admin turned it on, after SMS for a new browser", () => {
+  assert.deepEqual(loginOrder(settings, false), ["sms", "github", "email"]);
+  assert.deepEqual(loginOrder({ ...settings, google_login: true }, false), ["sms", "google", "github", "email"]);
+  assert.deepEqual(loginOrder({ ...settings, google_login: true }, true), ["google", "github", "email", "sms"]);
+});
+
+test("CLI-123 the Google button opens the server's start address and every Google error has its text", () => {
+  const source = readFileSync(new URL("../src/login.ts", import.meta.url), "utf8");
+  assert.match(source, /href: "\/api\/auth\/google"/);
+  for (const code of ["google_state", "google_denied", "google_no_email", "google_unavailable"]) {
+    const key = loginErrorText(`?login_error=${code}`);
+    assert.ok(key && key !== "failed", code);
+    assert.notEqual(texts.fa[key], texts.en[key]);
+  }
+});

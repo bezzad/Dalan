@@ -111,6 +111,20 @@ Then log in with your Gmail address on the site; in Gmail, "Show original" shoul
 
 The login card then shows "Log in with GitHub" first. GitHub users are level 1, like email users. When the international internet is cut, GitHub cannot be reached and the card says to use email or SMS.
 
+### Log in with Google (optional)
+
+1. First check that the server can reach Google: `curl -sI https://oauth2.googleapis.com/token | head -1` on the server. No answer means Google login cannot work from this server.
+2. At https://console.cloud.google.com make a project `Dalan`. In **Google Auth Platform**, **Branding**: app name `Dalan`, your support email, authorized domain `dalanet.ir`. **Audience**: External, then **Publish app**. Scopes: only `openid`, `email` and `profile` (no Google review is needed for these).
+3. **Clients**, **Create client**: type **Web application**, name `Dalan`. Authorized redirect URI `https://dalanet.ir/api/auth/google/callback` (your site domain). **Create**, and copy the **Client ID** and **Client secret**.
+4. On your own machine, run `install.sh` again with the two values:
+
+   ```bash
+   GOOGLE_CLIENT_ID=<client id> GOOGLE_CLIENT_SECRET=<client secret> \
+     bash deploy/install.sh root@<server> dalanet.ir api.dalanet.ir ~/.ssh/dalan-deploy.pub
+   ```
+
+The login card then shows "Log in with Google". Google users are level 1. A Google email that an account has is that account.
+
 ### Sites (Layer 2, optional)
 
 Users' sites live on their own registered domain (ours: `dalans.ir`), never under the site domain (SITE-13). The site agents connect to the tunnel host, `tunnel.<site domain>` unless `TUNNEL_DOMAIN` says another.

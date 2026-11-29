@@ -191,6 +191,7 @@ internal sealed class AccountMerger(
         kept.UnverifiedPhone ??= kept.Phone is null ? gone.UnverifiedPhone : null;
         kept.UnverifiedEmail ??= kept.Email is null ? gone.UnverifiedEmail : null;
         kept.GithubId ??= gone.GithubId;
+        kept.GoogleSub ??= gone.GoogleSub;
         kept.PasswordHash ??= gone.PasswordHash;
         kept.Username ??= gone.Username;
         if (gone.Builder > kept.Builder)
@@ -205,6 +206,7 @@ internal sealed class AccountMerger(
         one.Phone is not null && two.Phone is not null && one.Phone != two.Phone ? "phone"
         : one.Email is not null && two.Email is not null && one.Email != two.Email ? "email"
         : one.GithubId is not null && two.GithubId is not null && one.GithubId != two.GithubId ? "github"
+        : one.GoogleSub is not null && two.GoogleSub is not null && one.GoogleSub != two.GoogleSub ? "google"
         : null;
 
     private async Task<MergePlanJson> PlanAsync(IdentityDb db, User me, User other, string way, CancellationToken cancellationToken)

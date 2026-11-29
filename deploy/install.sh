@@ -13,6 +13,7 @@
 #   SMSIR_KEY       the SMS.ir API key
 #   ROTATE_SECRETS  1: new database password, signing key (everyone logs in again) and push keys
 #   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub OAuth app for "Log in with GitHub" (OPS-14; docs/SERVER.md)
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   the Google OAuth client for "Log in with Google" (AUTH-54; docs/SERVER.md)
 #   PULL_DEPLOY=1   the server builds and deploys main itself (OPS-16): also downloads the .NET SDK (the version in
 #                   global.json, newest patch) and Node (the major version CI uses) here and copies them
 #   DALAN_CACHE     default ~/.cache/dalan-install: Caddy, Node and the .NET SDK stay here, so the next run downloads
@@ -89,7 +90,7 @@ if [ "${PULL_DEPLOY:-}" = 1 ]; then
 fi
 cp "$key" "$work/dalan-setup/deploy.pub"
 # A file, not the command line, so the key is not visible in the server's process list.
-(umask 077 && for name in ADMIN_PHONES SMS SMSIR_KEY ROTATE_SECRETS GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET SITES_DOMAIN TUNNEL_DOMAIN PULL_DEPLOY ARVAN_API_KEY CERT_EMAIL; do
+(umask 077 && for name in ADMIN_PHONES SMS SMSIR_KEY ROTATE_SECRETS GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SITES_DOMAIN TUNNEL_DOMAIN PULL_DEPLOY ARVAN_API_KEY CERT_EMAIL; do
   [ -z "${!name:-}" ] || printf '%s=%q\n' "$name" "${!name}"
 done > "$work/dalan-setup/settings.env")
 

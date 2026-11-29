@@ -8,6 +8,7 @@ using Dalan.Identity.Sessions;
 using Dalan.Identity.Codes;
 using Dalan.Identity.EmailLogin;
 using Dalan.Identity.GitHubLogin;
+using Dalan.Identity.GoogleLogin;
 using Dalan.Identity.Merge;
 using Dalan.Identity.Profile;
 using Dalan.Identity.OAuth;
@@ -70,6 +71,11 @@ public static class IdentityService
             // GitHub refuses API calls without a User-Agent.
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Dalan");
         }).RemoveAllLoggers();
+        // AUTH-54.
+        services.AddHttpClient<GoogleLogin.GoogleClient>((provider, client) =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptionsMonitor<IdentityOptions>>().CurrentValue.Google.TimeoutSeconds);
+        }).RemoveAllLoggers();
 
         // The session is checked by the standard JWT handler. Other services only ask ASP.NET Core who the user is.
         // AUTH-22: access keys are a second scheme that only the builder doors ask for.
@@ -99,6 +105,7 @@ public static class IdentityService
         endpoints.MapTrustedDevices();
         endpoints.MapMerge();
         endpoints.MapProfile();
+        endpoints.MapGoogleLogin();
         endpoints.MapAccessKeys();
         endpoints.MapAuthorize();
         endpoints.MapTokens();
