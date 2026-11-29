@@ -15,6 +15,11 @@ Environment=XDG_DATA_HOME=/var/lib XDG_CONFIG_HOME=/var/lib
 # DALAN_SITE_DOMAIN, DALAN_API_DOMAIN and DALAN_TUNNEL_DOMAIN, written by setup.sh.
 EnvironmentFile=/etc/dalan/domains.env
 ExecStart=/usr/local/bin/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+# OPS-18: a reload swaps the config (and a new certificate) in the running Caddy, so no connection is refused.
+# --force: a renewed certificate leaves the config text the same. Only Caddy and root can open /run/caddy.
+ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --address unix//run/caddy/admin.sock --force
+RuntimeDirectory=caddy
+RuntimeDirectoryMode=0700
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 Restart=on-failure
