@@ -12,9 +12,9 @@ on:
         description: The new server's IPv4 address
         required: true
       step:
-        description: prepare and cutover (with the old server), or install and dns (the new server only; the owner restores his own backup between them); finish checks the site
+        description: prepare and cutover (with the old server), or install and dns (the new server only; the owner restores his own backup between them); finish checks the site; status shows the new server's build
         type: choice
-        options: [prepare, cutover, install, dns, finish]
+        options: [prepare, cutover, install, dns, finish, status]
         default: prepare
 
 permissions:

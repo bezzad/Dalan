@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # OPS-24: moves Dalan from the old server to a new one. Runs on a GitHub runner (workflow server-move), never on a server.
-# Usage: deploy/move.sh prepare|cutover|install|dns|finish root@<old> root@<new> <site domain> <api domain>
+# Usage: deploy/move.sh prepare|cutover|install|dns|finish|status root@<old> root@<new> <site domain> <api domain>
 #   prepare  install.sh on the new server with the old server's deploy key and GitHub key (GitHub knows that one, so no
 #            new deploy key), then the new server's first build of main. The old server keeps running.
 #   cutover  the old server stops (its build and Dalan) and makes a last backup; it is restored on the new server and
@@ -10,6 +10,7 @@
 #   install  without the old server (the owner restores his own backup): install.sh on the new server with the deploy key
 #            in DEPLOY_PUB, then its first build starts. Prints the new GitHub key for the owner to add.
 #   dns      without the old server: the A records that hold the old address move to the new one, then finish.
+#   status   the new server only: its release, /health and the end of its build log.
 #   finish   checks the site and API domains point to the new server, restarts Caddy there so it asks for the
 #            certificates at once, and checks https://<site>/health. Run it alone after moving DNS records by hand.
 # Settings: as install.sh (SITES_DOMAIN, ARVAN_API_KEY, PULL_DEPLOY); BUILD_WAIT_SECONDS (default 2400),
@@ -155,5 +156,10 @@ case "$step" in
     finish
     ;;
   finish) finish ;;
-  *) fail "The step is prepare, cutover, install, dns or finish, not '$step'" ;;
+  status)
+    ssh "$new" 'readlink /opt/dalan/current || echo "no release yet"; cat /opt/dalan/pull-failed 2>/dev/null && echo "(this commit failed to build)"
+      journalctl -u dalan-pull -n 15 --no-pager -o cat; echo; curl -fsS http://127.0.0.1:5000/health' \
+      || fail "Dalan on $new does not answer /health yet"
+    ;;
+  *) fail "The step is prepare, cutover, install, dns, finish or status, not '$step'" ;;
 esac
