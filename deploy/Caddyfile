@@ -3,6 +3,7 @@
 #   DALAN_API_DOMAIN     for example api.dalanet.ir
 #   DALAN_TUNNEL_DOMAIN  for example tunnel.dalanet.ir (the site agents connect here)
 #   DALAN_UPSTREAM       Kestrel address, default 127.0.0.1:5000
+#   DALAN_UPSTREAM_WAIT  how long a request waits for Dalan during a restart, default 60s (OPS-22)
 #   DALAN_HTTP_PORT, DALAN_HTTPS_PORT   default 80 and 443 (tests use other ports)
 #   DALAN_CADDY_ADMIN    the admin socket, default /run/caddy/admin.sock (tests use another)
 {
@@ -24,6 +25,13 @@
 	# A load balancer in front of this proxy changes both places: docs/ARCHITECTURE.md section 11.
 	reverse_proxy {$DALAN_UPSTREAM:127.0.0.1:5000} {
 		header_up X-Forwarded-For {remote}
+		# OPS-22: during a deploy's restart a request waits for Dalan instead of a 502 or 503. Caddy asks /ready every
+		# second on the upstream address itself (the public 404 of OPS-06 stays) and holds requests until it says 200.
+		# The wait must be longer than Dalan:ShutdownTimeoutSeconds (30). Only one Dalan runs (docs/ARCHITECTURE.md).
+		lb_try_duration {$DALAN_UPSTREAM_WAIT:60s}
+		lb_try_interval 250ms
+		health_uri /ready
+		health_interval 1s
 	}
 }
 
