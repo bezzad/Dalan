@@ -103,6 +103,9 @@ public sealed class IdentityOptions
     /// <summary>AUTH-50: a site needs a national id that the check (IIdentityCheck) matches with the phone.</summary>
     public bool NationalIdCheck { get; set; }
 
+    /// <summary>AUTH-51: what a new account gives at its first code login besides the name: "username,password,contact".</summary>
+    public string? SignupFields { get; set; }
+
     /// <summary>AUTH-47: the longest first or last name.</summary>
     public int MaxPersonNameLength { get; set; }
 

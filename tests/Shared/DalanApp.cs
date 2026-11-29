@@ -262,6 +262,8 @@ public sealed class DalanApp(
         builder.UseSetting("Identity:AccessTokenMinutes", "15");
         // AUTH-39 is off unless a test turns it on, so the tests of the manual builder flow keep their meaning.
         builder.UseSetting("Identity:AutoBuilder", "false");
+        // AUTH-51: a test login asks only the name unless the test turns sign-up on.
+        builder.UseSetting("Identity:SignupFields", "");
         // Small work, so tests are fast. The real values are in appsettings.json.
         builder.UseSetting("Identity:PowDifficultyBits", "4");
         builder.UseSetting("Identity:PasswordMemoryKb", "64");

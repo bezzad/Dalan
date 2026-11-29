@@ -19,7 +19,7 @@ internal static class EmailLoginEndpoints
 {
     private sealed record EmailRequest(string? Email, string? Challenge, string? Nonce);
 
-    private sealed record VerifyRequest(string? Email, string? Code, string? Name);
+    private sealed record VerifyRequest(string? Email, string? Code, string? Name, string? Username, string? Password, string? Phone);
 
     public static void MapEmailLogin(this IEndpointRouteBuilder endpoints)
     {
@@ -80,7 +80,8 @@ internal static class EmailLoginEndpoints
         IOptionsMonitor<IdentityOptions> options,
         UserAdmin users,
         TimeProvider time,
-        SecondFactors factors)
+        SecondFactors factors,
+        Signup.SignupFields signup)
     {
         var request = await AuthJson.ReadAsync<VerifyRequest>(http);
         if (EmailAddress.Normalize(request?.Email) is not { } email) return BadEmail();
@@ -102,16 +103,40 @@ internal static class EmailLoginEndpoints
                 $"""This address is new. Send the same call again with "name": 1 to {options.CurrentValue.MaxNameLength} characters.""");
         }
 
+        // AUTH-51: a new account signs up here; the code try comes back on a missing or bad field.
+        var fields = new Signup.SignupValues(null, null, null, null);
+        if (isNew)
+        {
+            var (error, values) = await signup.CheckAsync(
+                new Signup.SignupRequest(request.Username, request.Password, null, request.Phone), byPhone: false, http.RequestAborted);
+            if (error is not null)
+            {
+                await codes.GiveBackTryAsync(codeId, http.RequestAborted);
+                return error;
+            }
+
+            fields = values;
+        }
+
         if (!await codes.UseAsync(codeId, http.RequestAborted)) return SmsLoginEndpoints.WrongCode();
 
         // A known user keeps the name: the insert changes nothing when the address exists.
         var now = time.GetUtcNow();
-        var ids = await db.Database.SqlQuery<long>($"""
-            INSERT INTO identity.users (email, email_verified_at, display_name, created_at)
-            VALUES ({email}, {now}, {name}, {now})
-            ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
-            RETURNING id AS "Value"
-            """).ToListAsync(http.RequestAborted);
+        List<long> ids;
+        try
+        {
+            ids = await db.Database.SqlQuery<long>($"""
+                INSERT INTO identity.users (email, email_verified_at, display_name, created_at, username, password_hash, unverified_phone)
+                VALUES ({email}, {now}, {name}, {now}, {fields.Username}, {fields.PasswordHash}, {fields.Phone})
+                ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
+                RETURNING id AS "Value"
+                """).ToListAsync(http.RequestAborted);
+        }
+        catch (Npgsql.PostgresException exception) when (exception.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)
+        {
+            // Another account took the username in the same moment.
+            return Signup.SignupFields.UsernameTaken();
+        }
 
         if ((await users.GetAccessAsync(ids[0], http.RequestAborted)).IsSuspended) return AuthJson.Suspended();
 

@@ -80,6 +80,7 @@ export function errorText(error: unknown): TextKey {
     case "bad_national_id": return "badNationalId";
     case "bad_person_name": return "badPersonName";
     case "bad_link": return "badLink";
+    case "signup_required": return "signupNote";
     case "log_in_to_merge": return "logInToMerge";
     case "email_failed": return "emailFailed";
     case "phone_taken": return "phoneTaken";

@@ -109,9 +109,34 @@ export function profileSection(app: App): HTMLElement {
     }).element;
   }
 
+  /** CLI-122, AUTH-53: after a new GitHub account, the rest of the sign-up on top: username, password, phone (unproven, AUTH-52). */
+  function signupCard(): HTMLElement {
+    const user = h("input", { id: "signup-username", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "username",
+      value: app.user.username ?? "", required: true });
+    const secret = h("input", { id: "signup-password", type: "password", dir: "ltr", autocomplete: "new-password", required: !app.user.has_password });
+    const number = h("input", { id: "signup-phone", type: "tel", inputmode: "tel", dir: "ltr", autocomplete: "tel", placeholder: "09121234567",
+      value: app.user.unverified_phone ?? "", required: !app.user.has_phone });
+    const label = (id: string, key: "username" | "password" | "phone") => h("label", { for: id }, t(key));
+    return rowForm(app, {
+      title: t("signupTitle"), help: t("signupCardNote"),
+      controls: [label("signup-username", "username"), user, label("signup-password", "password"), secret, label("signup-phone", "phone"), number],
+      inputs: [user, secret, number], label: t("save"),
+      action: async () => {
+        app.user = await api.setUsername(user.value.trim());
+        if (secret.value) await api.setPassword(secret.value);
+        if (!app.user.has_phone && number.value.trim()) app.user = await api.keepPhone(phoneNumber(number.value));
+        signup = false;
+        draw();
+        return "signupSaved";
+      },
+    }).element;
+  }
+
+  let signup = new URLSearchParams(location.search).get("signup") === "1";
+
   function draw(): void {
     // AUTH-36: an admin comes from the server's environment and cannot delete the account here.
-    element.replaceChildren(username(), person(), phone(), email(), ...(app.user.admin ? [] : [deleteCard(app)]));
+    element.replaceChildren(...(signup ? [signupCard()] : []), username(), person(), phone(), email(), ...(app.user.admin ? [] : [deleteCard(app)]));
   }
   draw();
   return element;

@@ -149,7 +149,15 @@ internal static partial class AccountEndpoints
         if (await db.Users.AnyAsync(u => u.Id == userId && u.Phone != null, http.RequestAborted))
             return AuthJson.Error(StatusCodes.Status409Conflict, "has_phone", "This account has a mobile number already.");
 
-        var (check, codeId) = await codes.CheckAsync(phone, request!.Code?.Trim() ?? "", http.RequestAborted);
+        // AUTH-52: no code: the number is kept unproven, with no SMS; a code proves it later.
+        if (string.IsNullOrWhiteSpace(request!.Code))
+        {
+            await db.Users.Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.UnverifiedPhone, phone), http.RequestAborted);
+            return AuthJson.Ok(await users.ProfileAsync(userId, http.RequestAborted));
+        }
+
+        var (check, codeId) = await codes.CheckAsync(phone, request.Code.Trim(), http.RequestAborted);
         if (check == CodeCheck.Wrong || !await codes.UseAsync(codeId, http.RequestAborted)) return SmsLoginEndpoints.WrongCode();
 
         if (await MergeEndpoints.OwnerAsync(db, u => u.Phone == phone, http.RequestAborted) is { } other)
@@ -176,5 +184,5 @@ internal static partial class AccountEndpoints
     }
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{4,31}$")]
-    private static partial Regex UsernameShape();
+    internal static partial Regex UsernameShape();
 }

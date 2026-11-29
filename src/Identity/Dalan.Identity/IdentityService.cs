@@ -56,6 +56,7 @@ public static class IdentityService
         services.AddSingleton<TrustedDevices>();
         services.AddSingleton<AccountMerger>();
         services.AddSingleton<EmailLogin.EmailLinks>();
+        services.AddSingleton<Signup.SignupFields>();
         // AUTH-50: a provider plugin registers its own check before this one.
         services.TryAddSingleton<IIdentityCheck, Profile.NoIdentityCheck>();
         services.AddSingleton<MergeFollowUp>();

@@ -33,6 +33,16 @@ export interface User {
   national_id?: string | null;
 }
 
+/** AUTH-51: what a new account gives at its first code login besides the name. */
+export interface SignupFields {
+  username: string;
+  password: string;
+  /** After an SMS code. */
+  email?: string;
+  /** After an email code. */
+  phone?: string;
+}
+
 /** AUTH-31: one side of a merge. */
 export interface MergeSide {
   id: number;
@@ -366,14 +376,18 @@ export const api = {
     call<{ challenge: string; difficulty: number }>("POST", "/api/auth/challenge", target),
   sendCode: (phone: string, challenge: string, nonce: string) =>
     call<{ expires_in: number; retry_in: number; code_digits: number }>("POST", "/api/auth/sms", { phone, challenge, nonce }),
-  verifyCode: (phone: string, code: string, name?: string) => call<LoginAnswer>("POST", "/api/auth/sms/verify", { phone, code, name }),
+  /** AUTH-51: a new number also sends the sign-up fields. */
+  verifyCode: (phone: string, code: string, name?: string, signup?: SignupFields) =>
+    call<LoginAnswer>("POST", "/api/auth/sms/verify", { phone, code, name, ...signup }),
   /** AUTH-24, AUTH-25 */
   sendEmailCode: (email: string, challenge: string, nonce: string) =>
     call<{ expires_in: number; retry_in: number; code_digits: number }>("POST", "/api/auth/email", { email, challenge, nonce }),
-  verifyEmailCode: (email: string, code: string, name?: string) =>
-    call<LoginAnswer>("POST", "/api/auth/email/verify", { email, code, name }),
+  verifyEmailCode: (email: string, code: string, name?: string, signup?: SignupFields) =>
+    call<LoginAnswer>("POST", "/api/auth/email/verify", { email, code, name, ...signup }),
   /** AUTH-26: the code comes from sendCode. */
   addPhone: (phone: string, code: string) => call<User>("POST", "/api/account/phone", { phone, code }),
+  /** AUTH-52: keeps the number unproven, with no SMS. */
+  keepPhone: (phone: string) => call<User>("POST", "/api/account/phone", { phone }),
   /** AUTH-30: the code comes from sendEmailCode. */
   addEmail: (email: string, code: string) => call<User>("POST", "/api/account/email", { email, code }),
   /** AUTH-49: keeps the address unproven and sends one link to it. */

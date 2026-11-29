@@ -223,6 +223,20 @@ export function loginScreen(
     nameField.hidden = name.disabled = true;
     // CLI-95: a new email makes a new account; the person may have one already, by mobile number.
     const newAccount = h("p", { class: "note", hidden: true }, t("newAccountNote"));
+    // CLI-121, AUTH-51: the sign-up step: a username, a password, and the other way (an email after SMS, a phone after email).
+    const username = h("input", { id: "signup-username", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "username" });
+    const secret = h("input", { id: "signup-password", type: "password", dir: "ltr", autocomplete: "new-password" });
+    const other = channel === "sms" ? emailInput() : phoneInput();
+    other.id = "signup-other";
+    other.required = false;
+    const signupFields = h("div", { class: "column", hidden: true },
+      h("p", { class: "note" }, t("signupNote")),
+      field("signup-username", "username", username),
+      field("signup-password", "password", secret),
+      field("signup-other", channel === "sms" ? "email" : "phone", other));
+    const signup = () => signupFields.hidden ? undefined : {
+      username: username.value.trim(), password: secret.value,
+      ...(channel === "sms" ? { email: other.value.trim() } : { phone: phoneNumber(other.value) }) };
 
     // CLI-61: "Send again" is off while the server would refuse it, with the time left on it.
     const again = h("button", { type: "button", class: "link" });
@@ -256,17 +270,21 @@ export function loginScreen(
     const view = form(way.title, way.sent, "login", [
       h("p", { dir: "ltr" }, to),
       field("code", "code", code),
-      newAccount, nameField,
+      newAccount, nameField, signupFields,
       again,
       h("button", { type: "button", class: "link", onclick: () => open(channel) }, t(way.change)),
     ], async () => {
       reading.abort();
       try {
-        loggedIn(await way.verify(to, latinDigits(code.value), name.disabled ? undefined : name.value));
+        loggedIn(await way.verify(to, latinDigits(code.value), name.disabled ? undefined : name.value, signup()));
       } catch (failure) {
-        if (!(failure instanceof ApiError && failure.code === "name_required")) throw failure;
+        if (!(failure instanceof ApiError && (failure.code === "name_required" || failure.code === "signup_required"))) throw failure;
         nameField.hidden = name.disabled = false;
         newAccount.hidden = channel !== "email";
+        if (failure.code === "signup_required") {
+          signupFields.hidden = false;
+          username.required = secret.required = other.required = true;
+        }
         name.focus();
       }
     });
