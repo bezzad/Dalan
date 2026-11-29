@@ -40,3 +40,7 @@ The texts a beginner reads (landing, about, FAQ, plans, what you get, security l
 #### Scenario: Landing and empty states
 - **WHEN** the beginner texts are read in Persian or English
 - **THEN** none says "long polling", "getUpdates", "relay", "tunnel", "public IP", "connects out", "outgoing", "proxy", "hash", "rate limit", "proof of work", "Web Push", "subdomain" or "agent"; they say "no server to buy and no modem setup" instead
+
+#### Scenario: Bots and sites
+- **WHEN** the hero, the closing call, the page description and the app manifest are read
+- **THEN** they name both bots and sites, not bots alone

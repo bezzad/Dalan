@@ -12,4 +12,5 @@ simply so the user is not confused.
   Developer pages (`/llms.txt`, Bot API reference, code samples, the AI prompt) stay exact.
 - CLI-26 (changed): the bot card picture says "your computer · at home", not "outgoing only"; the plans are "bots" and "sites".
 - The switch "Require login on the proxy" is now "Visitors log in with Dalan first" (SITE-26 is the same).
+- The hero, the closing call, the page description and the manifest name both bots and sites (owner, 2026-11-29).
 - No new settings.

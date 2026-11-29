@@ -89,12 +89,12 @@ export const about: Record<Lang, { title: string; text: string }[]> = {
 /** CLI-26: the hero at the top of the landing page. `glow` is drawn in the accent green on its own line. */
 export const hero: Record<Lang, { title: string; glow: string; text: string }> = {
   fa: {
-    title: "بات روی کامپیوتر خودتان؛",
+    title: "بات و سایت روی کامپیوتر خودتان؛",
     glow: "در دسترس کاربران سراسر ایران",
     text: "دالان کاربران تأییدشده را به بات یا سایتی که روی کامپیوتر شما اجرا می‌شود می‌رساند؛ بدون خرید سرور و بدون هیچ تنظیمی روی مودم.",
   },
   en: {
-    title: "Your bot on your computer,",
+    title: "Your bot and site on your computer,",
     glow: "reachable from anywhere",
     text: "Dalan brings verified users to the bot or site on your own computer. No server to buy, nothing to set up on your modem.",
   },
@@ -233,8 +233,8 @@ export const demoSite: Record<Lang, { name: string; pages: { label: string; path
 
 /** CLI-26: the closing call of the landing page. */
 export const closing: Record<Lang, { title: string; glow: string; text: string }> = {
-  fa: { title: "همین حالا شروع کنید", glow: "بات خود را راه‌اندازی کنید", text: "وارد شوید و اولین بات خود را بسازید، یا بات‌های ویترین را ببینید." },
-  en: { title: "Your turn", glow: "Put your bot online", text: "Log in and make your first bot, or look at the bots in the showcase." },
+  fa: { title: "همین حالا شروع کنید", glow: "بات یا سایت خود را آنلاین کنید", text: "وارد شوید و اولین بات یا سایت خود را بسازید، یا بات‌های ویترین را ببینید." },
+  en: { title: "Your turn", glow: "Put your bot or site online", text: "Log in and make your first bot or site, or look at the bots in the showcase." },
 };
 
 /** CLI-26: the small labels above the landing sections and the words of the footer. */

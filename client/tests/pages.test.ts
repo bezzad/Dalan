@@ -1,7 +1,7 @@
 // Rules: CLI-26, CLI-27, CLI-28, CLI-29, CLI-30, CLI-37, CLI-56, CLI-126
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { about, botPageUsername, categoryName, faqItems, hero, initial, labels, landing, notOffered, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type PublicNumbers } from "../src/pages.ts";
+import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, notOffered, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type PublicNumbers } from "../src/pages.ts";
 import { texts } from "../src/i18n.ts";
 
 const numbers: PublicNumbers = { history_messages: 200, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60,
@@ -157,4 +157,11 @@ test("CLI-126 beginner texts use plain words, not how Dalan works inside", () =>
       faqItems(lang, numbers, lang === "fa" ? persian : english), ...beginnerKeys.map(key => texts[lang][key])];
     for (const part of parts) assert.doesNotMatch(JSON.stringify(part), jargon, JSON.stringify(part).slice(0, 80));
   }
+});
+
+test("CLI-126 the hero and the closing call name both bots and sites", () => {
+  assert.match(hero.en.title, /bot and site/);
+  assert.match(hero.fa.title, /بات و سایت/);
+  assert.match(closing.en.glow, /bot or site/);
+  assert.match(closing.fa.glow, /بات یا سایت/);
 });
