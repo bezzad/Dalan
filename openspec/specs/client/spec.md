@@ -417,7 +417,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 
 #### Scenario: One call in the hero
 - **WHEN** the landing page is drawn in Persian or English
-- **THEN** the hero has exactly one button, "Try it (free)", and the strip of names follows the hero
+- **THEN** the hero has exactly one button, "Get started (free)", and the strip of names follows the hero
 
 #### Scenario: Which screen
 - **WHEN** the address is `/`, `/bots`, `/privacy`, `/faq`, `/showcase` or `/@bot`, for a visitor and for a logged-in user
@@ -2015,3 +2015,22 @@ Wherever a command changes by system (landing install line, `/guide/site` step 1
 #### Scenario: More systems
 - **WHEN** a builder presses "…" in step 1 of `/guide/site` and picks Kiri
 - **THEN** "…" shows "Kiri" and the pill shows `kiri build -t dalan <site>/agent.Dockerfile`
+
+### Requirement: CLI-136 A short hero and a free start
+The hero SHALL have only a two-line title naming bots and sites (CLI-126) and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
+
+#### Scenario: Logged in
+- **GIVEN** a logged-in user
+- **WHEN** the landing page is drawn in Persian or English
+- **THEN** the hero button says "Get started (free)", not "Chats", and pressing it goes to `/#plans`
+
+#### Scenario: Few words
+- **WHEN** the hero is read in Persian or English
+- **THEN** its title has at most seven words and its short line says "free"
+
+### Requirement: CLI-137 Logos in the strip
+Each name in the strip of names (CLI-105) SHALL have its logo before it, drawn in the page in one colour (rule 7: nothing from another host). The strip SHALL name the apps people write bots for (Telegram, WhatsApp, Discord, Signal, Viber, Messenger), GitHub, ChatGPT and Claude, besides languages and frameworks.
+
+#### Scenario: Every name has a logo
+- **WHEN** the landing page is drawn
+- **THEN** every name of the strip has an inline SVG logo, and the names include Telegram, WhatsApp, GitHub, ChatGPT and Claude
