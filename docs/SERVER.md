@@ -312,6 +312,8 @@ Done once, 2026-11-29: webdade (80.244.7.112, hardware fault at the host) to an 
 2. `cutover`: the old server stops (Dalan and its build timer), makes a last backup, which is restored on the new one; `install.sh` runs again. Then every A record at ArvanCloud in the site domain and the sites domain that holds the old address gets the new one (`ARVAN_API_KEY` needs DNS access to both domains), and `finish` runs. If a step fails before that, the old server starts again. A few minutes down.
 3. `finish` (only after moving DNS records by hand): checks the domains point to the new server, restarts Caddy there for the certificates, checks the site.
 
+With your own backup file instead (no login to the old server): `install` (it prints the new server's GitHub key: add it as a deploy key, read-only), wait for the first build (`curl -s http://127.0.0.1:5000/health` on the new server), restore the backup there (`scp` it to `/var/backups/dalan/`, then `/opt/dalan/tools/restore.sh <name>`), then `dns`. What the old server got after your backup is not moved.
+
 Last, set `DEPLOY_HOST` to `deploy@<new>`. The rest by hand:
 
 1. New server (section 1). At Arvan: panel.arvancloud.ir, Cloud Server (سرور ابری), create a server (ابرک) in an Iranian region, Ubuntu (newest LTS), the plan, your `~/.ssh/id_ed25519.pub` as its SSH key, a security group with TCP 22, 80, 443. The Ubuntu image may log in as `ubuntu`, not `root`: `install.sh` works with either (it uses sudo). To log in as root later: `sudo cp ~/.ssh/authorized_keys /root/.ssh/`.

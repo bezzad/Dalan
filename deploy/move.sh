@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # OPS-24: moves Dalan from the old server to a new one. Runs on a GitHub runner (workflow server-move), never on a server.
-# Usage: deploy/move.sh prepare|cutover|finish root@<old> root@<new> <site domain> <api domain>
+# Usage: deploy/move.sh prepare|cutover|install|dns|finish root@<old> root@<new> <site domain> <api domain>
 #   prepare  install.sh on the new server with the old server's deploy key and GitHub key (GitHub knows that one, so no
 #            new deploy key), then the new server's first build of main. The old server keeps running.
 #   cutover  the old server stops (its build and Dalan) and makes a last backup; it is restored on the new server and
 #            install.sh runs again there. With ARVAN_API_KEY, every A record of the site domain and SITES_DOMAIN at
 #            ArvanCloud that holds the old address then gets the new one, and finish runs. If a step fails, Dalan on the
 #            old server starts again.
+#   install  without the old server (the owner restores his own backup): install.sh on the new server with the deploy key
+#            in DEPLOY_PUB, then its first build starts. Prints the new GitHub key for the owner to add.
+#   dns      without the old server: the A records that hold the old address move to the new one, then finish.
 #   finish   checks the site and API domains point to the new server, restarts Caddy there so it asks for the
 #            certificates at once, and checks https://<site>/health. Run it alone after moving DNS records by hand.
 # Settings: as install.sh (SITES_DOMAIN, ARVAN_API_KEY, PULL_DEPLOY); BUILD_WAIT_SECONDS (default 2400),
@@ -29,9 +32,12 @@ trap cleanup EXIT
 fail() { echo "::error title=Server move::$*" >&2; exit 1; }
 poll="${POLL_SECONDS:-30}"
 
-# setup.sh writes the deploy user's key each run: the new server gets the key the old one has.
-ssh "$old" 'cat /home/deploy/.ssh/authorized_keys' > "$work/deploy.pub"
-[ -s "$work/deploy.pub" ] || fail "/home/deploy/.ssh/authorized_keys on $old is empty"
+# setup.sh writes the deploy user's key each run: the new server gets the key the old one has, or DEPLOY_PUB.
+deploy_key() {
+  if [ -n "${DEPLOY_PUB:-}" ]; then printf '%s\n' "$DEPLOY_PUB" > "$work/deploy.pub"
+  else ssh "$old" 'cat /home/deploy/.ssh/authorized_keys' > "$work/deploy.pub"; fi
+  [ -s "$work/deploy.pub" ] || fail "No deploy key: /home/deploy/.ssh/authorized_keys on $old is empty"
+}
 arvan="${ARVAN_API:-https://napi.arvancloud.ir/cdn/4.0}"
 zones() { echo "$site"; [ -z "${SITES_DOMAIN:-}" ] || echo "$SITES_DOMAIN"; }
 # The A records of a zone at ArvanCloud that hold an address: "<id> <record JSON>" per line.
@@ -83,6 +89,7 @@ install_dalan() { bash "${INSTALL_SH:-$here/install.sh}" "$new" "$site" "$api" "
 
 case "$step" in
   prepare)
+    deploy_key
     install_dalan
     echo "The old server's GitHub key"
     ssh "$old" 'tar -C /home/deploy/.ssh -cf - github github.pub' \
@@ -104,6 +111,7 @@ case "$step" in
   cutover)
     ssh "$new" 'test -e /opt/dalan/current' || fail "$new has no release yet: run this workflow with step prepare first"
     [ -z "${ARVAN_API_KEY:-}" ] || dns_check
+    deploy_key
     echo "The old server stops"
     old_stopped=1
     ssh "$old" 'systemctl disable --now dalan-pull.timer && systemctl stop dalan-pull.service dalan.service'
@@ -131,6 +139,21 @@ case "$step" in
       echo "then run this workflow with step finish (docs/SERVER.md section 4)."
     fi
     ;;
+  install)
+    [ -n "${DEPLOY_PUB:-}" ] || fail "install needs DEPLOY_PUB (the public key of DEPLOY_SSH_KEY)"
+    deploy_key
+    install_dalan
+    ssh "$new" 'rm -f /opt/dalan/pull-failed; systemctl start --no-block dalan-pull.service'
+    echo
+    echo "Installed. Add this key on GitHub (Settings, Deploy keys, read-only); the first build starts within a minute:"
+    ssh "$new" 'cat /home/deploy/.ssh/github.pub'
+    ;;
+  dns)
+    [ -n "${ARVAN_API_KEY:-}" ] || fail "dns needs ARVAN_API_KEY"
+    dns_check
+    dns_switch
+    finish
+    ;;
   finish) finish ;;
-  *) fail "The step is prepare, cutover or finish, not '$step'" ;;
+  *) fail "The step is prepare, cutover, install, dns or finish, not '$step'" ;;
 esac
