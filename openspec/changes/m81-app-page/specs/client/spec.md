@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-39 My apps
-"My apps" (`/dashboard/apps`) SHALL list a builder's sites, one row each with only the name, the address and online or offline, refreshed every 10 seconds. The whole row SHALL open the app's page (CLI-140); the list SHALL have no Delete button and no login switches. With sites, the title row has "New app" and Documentation; with none, the empty state of CLI-110. "New app" opens a form (site name, port); Create reserves the name (SITE-24) or says why not, then shows `dalan http <port> --name <name>` with Copy. Setup steps SHALL be only in the public site guide (CLI-38). A non-builder sees how to become one.
+"My apps" (`/dashboard/apps`) SHALL list a builder's sites, each row only name, address and online or offline, refreshed every 10 seconds; the row SHALL open the app's page (CLI-140). The title row has "New app" and Documentation; no sites shows the empty state of CLI-110. "New app" opens a form (name, port); Create reserves the name (SITE-24), then shows `dalan http <port> --name <name>` with Copy. Setup steps SHALL be only in the site guide (CLI-38). A non-builder sees how to become one.
 
 #### Scenario: Reserve
 - **WHEN** a builder presses "New app", gives the name `mysite` and port `3000`, and presses Create
@@ -23,7 +23,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-140 An app's own page
-`/dashboard/apps/<name>` SHALL be the page of the builder's app `<name>`, with Back to My apps in the title row and three cards: the app (its address as a link, online or offline refreshed every 10 seconds, and `dalan http 3000 --name <name>` with Copy), Login with Dalan for this app only (CLI-97, CLI-139), and Delete, which asks first and then opens My apps. A name that is not one of the builder's apps SHALL say so, with a button back to My apps. A user who is not a builder SHALL see My apps with the next step (CLI-23).
+`/dashboard/apps/<name>` SHALL be the page of the builder's app `<name>`, with Back to My apps and three cards: the app (address link, online or offline refreshed every 10 seconds, `dalan http 3000 --name <name>` with Copy), Login with Dalan for this app only (CLI-97, CLI-139), and Delete. A name that is not the builder's app SHALL say so, with a way back. A non-builder sees My apps (CLI-23).
 
 #### Scenario: Open an app
 - **GIVEN** the builder's app `shop` is online
