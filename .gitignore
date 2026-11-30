@@ -436,6 +436,7 @@ src/Dalan.Host/backups/
 playwright-report/
 test-results/
 
-# Server backups hold every secret (docs/SERVER.md section 4): never in the repository.
+# Server backups hold every secret (docs/SERVER.md section 4): keep them in db-backups/, never in a commit.
+db-backups/
 dalan-*.tar.gz
 *.tar.gz.gpg
