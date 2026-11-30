@@ -69,6 +69,20 @@ createServer((request, response) => {
     response.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ id: 2, name: "agent", key: "dalan_testkey123", created_at: "2026-11-28T00:00:00Z", expires_at: "2027-11-28T00:00:00Z", addresses: [] }));
     return;
   }
+  // CLI-144: a bot made in the bot flow gets its first token; a replaced token of @mofidbot is a new one.
+  if (request.method === "POST" && path === "/api/builder/bots") {
+    let text = "";
+    request.on("data", part => { text += part; });
+    request.on("end", () => {
+      const { username, name } = JSON.parse(text || "{}");
+      response.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ id: 7, username, name, token: "7:newbottoken" }));
+    });
+    return;
+  }
+  if (request.method === "POST" && path === "/api/builder/bots/4/token") {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ id: 4, username: "mofidbot", name: "Mofid", token: "4:replacedtoken" }));
+    return;
+  }
   // REL-60: a QR-like picture for the bot's details.
   if (path === "/api/bots/4/qr") {
     response.writeHead(200, { "Content-Type": "image/svg+xml" }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#fff"/><rect width="2" height="2" fill="#000"/><rect x="2" y="2" width="2" height="2" fill="#000"/></svg>');

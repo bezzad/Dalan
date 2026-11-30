@@ -65,7 +65,62 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(0).locator(".command-line pre").first()).toHaveText("npm install grammy");
     await expect(steps.nth(0).locator(".code pre")).toContainText("apiRoot: \"http://localhost:4173\"");
     await expect(steps.nth(2).locator(".command-line pre")).toHaveText("node bot.mjs");
+    // CLI-144: the bot is followed only once it is chosen.
+    await steps.nth(1).locator("button.use-bot").click();
+    await steps.nth(1).locator("select#flow-bot").selectOption({ label: "@mofidbot" });
     await expect(steps.nth(2).locator(".waiting.ready")).toContainText("@mofidbot", { timeout: 8000 });
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@mofidbot");
+  });
+
+  test(`CLI-144 the bot guide: no button while the list loads, a new bot on the page, an old bot only by choice (${lang})`, async ({ page }) => {
+    const posts: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && request.url().includes("/api/builder/bots")) posts.push(new URL(request.url()).pathname);
+    });
+    // The bot list comes late: until then step 2 has no button the page could move under a click.
+    let release: () => void = () => {};
+    const late = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/builder/bots", async route => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await late;
+      await route.fallback();
+    });
+    await open(page, "/guide/bot", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    await expect(steps.nth(1).locator(".loading-note")).toBeVisible();
+    await expect(steps.nth(1).locator("button")).toHaveCount(0);
+    release();
+    // No bot is chosen: the create form, no Replace token, and the link has no bot's name.
+    await expect(steps.nth(1).locator("input#flow-bot-username")).toBeVisible();
+    await expect(steps.nth(1).locator("button.danger")).toHaveCount(0);
+    await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@your_bot");
+    // An old bot only by choice; its question names it, and No changes nothing.
+    await steps.nth(1).locator("button.use-bot").click();
+    const select = steps.nth(1).locator("select#flow-bot");
+    await expect(select).toHaveValue("");
+    await expect(steps.nth(1).locator("button.danger")).toHaveCount(0);
+    await select.selectOption({ label: "@mofidbot" });
+    await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@mofidbot");
+    const questions: string[] = [];
+    page.once("dialog", dialog => { questions.push(dialog.message()); void dialog.dismiss(); });
+    await steps.nth(1).locator("button.danger").click();
+    await expect.poll(() => questions.length).toBe(1);
+    expect(questions[0]).toContain("@mofidbot");
+    expect(posts).toEqual([]);
+    page.once("dialog", dialog => void dialog.accept());
+    await steps.nth(1).locator("button.danger").click();
+    await expect(steps.nth(1).locator(".pill-line")).toBeVisible();
+    expect(posts).toEqual(["/api/builder/bots/4/token"]);
+    // A new bot: made on the page, its token as dots, and no other bot's token replaced.
+    posts.length = 0;
+    await page.reload();
+    await steps.nth(1).locator("input#flow-bot-username").fill("weather_bot");
+    await steps.nth(1).locator("input#flow-bot-name").fill("Weather");
+    await steps.nth(1).locator("button.primary").click();
+    const pill = steps.nth(1).locator(".pill-line code");
+    await expect(pill).toContainText("BOT_TOKEN");
+    await expect(pill).not.toContainText("7:newbottoken");
+    await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@weather_bot");
+    expect(posts).toEqual(["/api/builder/bots"]);
   });
 }
