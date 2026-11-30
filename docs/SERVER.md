@@ -304,7 +304,7 @@ A server set up before m41 needs `install.sh` run once more for the new folders 
 
 ### Move to another provider (checklist)
 
-Done once, 2026-11-29: webdade (80.244.7.112, hardware fault at the host) to an ArvanCloud cloud server. The backups were only on the old server, so keep a downloaded one somewhere else too.
+Done once, 2026-11-30: webdade (80.244.7.112, hardware fault at the host) to an ArvanCloud cloud server (95.38.185.233), with steps `install`, the owner's own backup and `dns`, about 5 minutes down. The backups were only on the old server, so keep a downloaded one somewhere else too.
 
 **From GitHub, when the old server still runs (OPS-24).** Workflow `server-move` (Actions, server-move, Run workflow; the old server is the one in `DEPLOY_HOST`) does the steps below except DNS and secrets. Before it: the public key of `SERVER_ROOT_SSH_KEY` in `/root/.ssh/authorized_keys` on the new server (`ssh-copy-id -i <key>.pub root@<new>`), TCP 22, 80, 443 open in its firewall, and the output of `ssh-keyscan <new>` added under the old lines of `DEPLOY_KNOWN_HOSTS`. Then three runs, each with `new_server` = the new address:
 
