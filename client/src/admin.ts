@@ -9,7 +9,7 @@ import type { TextKey } from "./i18n.ts";
 import { categoryName, initial } from "./pages.ts";
 import { cleanValue, settingGroups, settingMatches, settingName, utc, type Setting } from "./panels.ts";
 import { adminDetailPath, sectionPath, type SectionId } from "./settings/model.ts";
-import { backupDetail, backupStatus, botCells, restoreAllowed, restoreWord, userCells } from "./adminTables.ts";
+import { backupDetail, backupKept, backupStatus, botCells, restoreAllowed, restoreWord, retentionValue, userCells } from "./adminTables.ts";
 
 /** The admin sections of the dashboard (settings/model.ts). */
 export type AdminSection = Extract<SectionId, "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
@@ -387,6 +387,32 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       ...(state.restore_waiting ? [h("p", { class: "error" }, t("restoreWaiting"))] : []),
       h("p", { class: "note" }, t("backupKeepSafe")));
 
+    // CLI-141, ADM-29: what the daily backup keeps; root's prune.sh applies a change at once.
+    const keep = h("select", { id: "backup-keep" },
+      h("option", { value: "count" }, t("backupKeepCount")), h("option", { value: "days" }, t("backupKeepDays")));
+    keep.value = state.retention?.keep ?? "days";
+    const value = h("input", { type: "number", min: "1", max: "9999", step: "1", required: true, dir: "ltr",
+      "aria-label": t("backupKeepValue"), value: String(state.retention?.value ?? 14) });
+    const save = h("button", { type: "submit" }, t("save"));
+    const daily = h("form", {
+      class: "card column",
+      onsubmit: event => {
+        event.preventDefault();
+        const number = retentionValue(value.value);
+        if (number === null) { value.reportValidity(); return; }
+        busy(save, async () => {
+          await api.saveRetention({ keep: keep.value === "count" ? "count" : "days", value: number });
+          toast(t("backupKeepSaved"));
+          await showBackup();
+        });
+      },
+    },
+    h("h2", {}, t("backupDaily")),
+    h("p", { class: "note" }, t("backupDailyNote")),
+    h("label", { for: "backup-keep" }, t("backupKeep")),
+    h("div", { class: "row wrap" }, keep, value, save),
+    h("p", { class: "note" }, backupKept(state.retention, t)));
+
     // The danger card (docs/UI.md): the word, then a question, then the restore.
     const danger = h("div", { class: "column" });
     function openRestore(backup: Backup): void {
@@ -413,14 +439,25 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     const download = (backup: Backup) => h("button", { type: "button", class: "small", onclick: () => {
       api.backups().then(() => { location.href = api.backupUrl(backup.name); }, failed);
     } }, t("download"));
+    // CLI-141: a step with no way back asks first (docs/UI.md); root deletes it, so the row says so until it is gone.
+    const remove = (backup: Backup) => {
+      const button = h("button", { type: "button", class: "small danger" }, t("delete"));
+      button.addEventListener("click", () => {
+        if (!confirm(t("backupDeleteConfirm"))) return;
+        busy(button, async () => { await api.deleteBackup(backup.name); toast(t("backupDeleteStarted")); await showBackup(); });
+      });
+      return button;
+    };
+    const buttons = (backup: Backup) => state.deleting.includes(backup.name)
+      ? [h("span", { class: "note" }, t("backupDeleting"))]
+      : [download(backup), h("button", { type: "button", class: "small", onclick: () => openRestore(backup) }, t("restore")), remove(backup)];
     const rows = state.backups.length === 0
       ? h("p", { class: "note" }, t("noBackups"))
       : h("section", { class: "card" }, h("h2", {}, t("backupList")), h("ul", { class: "rows" }, ...state.backups.map(backup => h("li", {},
         h("div", { class: "line" },
           h("div", { class: "who" }, h("strong", { dir: "ltr" }, backup.name), h("span", { class: "note" }, backupDetail(backup, t, when))),
-          download(backup),
-          h("button", { type: "button", class: "small", onclick: () => openRestore(backup) }, t("restore")))))));
-    body.replaceChildren(actions, danger, rows);
+          ...buttons(backup))))));
+    body.replaceChildren(actions, danger, rows, daily);
   }
 
   const shows: Record<AdminSection, () => void | Promise<void>> = {

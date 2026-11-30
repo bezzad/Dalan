@@ -14,14 +14,21 @@ namespace Dalan.Admin.ServerBackups;
 
 internal sealed record BackupJson(string Name, long Size, DateTimeOffset At, bool Uploaded);
 
+/// <summary>ADM-29: keep the newest <c>Value</c> backups ("count") or those of the last <c>Value</c> days ("days").</summary>
+internal sealed record RetentionJson(string Keep, int Value);
+
 internal sealed record BackupsResponse(
-    IEnumerable<BackupJson> Backups, bool BackupWaiting, bool RestoreWaiting, string? BackupStatus, string? RestoreStatus);
+    IEnumerable<BackupJson> Backups, bool BackupWaiting, bool RestoreWaiting, string? BackupStatus, string? RestoreStatus,
+    IEnumerable<string> Deleting, RetentionJson? Retention);
 
 internal sealed record RestoreRequest(string? Confirm);
 
+internal sealed record RetentionRequest(string? Keep, int? Value);
+
 /// <summary>
-/// ADM-21, ADM-22: the backups of the server. This process only reads the archives and writes request files; root does the
-/// rest (deploy/backup.sh, deploy/restore.sh, started by dalan-backup.path and dalan-restore.path, OPS-20).
+/// ADM-21, ADM-22, ADM-28, ADM-29: the backups of the server. This process only reads the archives and writes request files;
+/// root does the rest (deploy/backup.sh, restore.sh, prune.sh, started by dalan-backup.path, dalan-restore.path and
+/// dalan-prune.path, OPS-20, OPS-25).
 /// </summary>
 internal static partial class BackupEndpoints
 {
@@ -32,6 +39,13 @@ internal static partial class BackupEndpoints
     [GeneratedRegex(@"^dalan-[A-Za-z0-9-]+\.tar\.gz$")]
     private static partial Regex ArchiveName();
 
+    /// <summary>ADM-29: the largest count or number of days; prune.sh takes at most four digits.</summary>
+    public const int MaxRetention = 9999;
+
+    /// <summary>The one line of requests/retention; prune.sh reads the same.</summary>
+    [GeneratedRegex(@"^(count|days) ([1-9][0-9]{0,3})$")]
+    private static partial Regex RetentionLine();
+
     public static void MapBackups(this RouteGroupBuilder admin)
     {
         admin.MapGet("/backups", List);
@@ -39,6 +53,8 @@ internal static partial class BackupEndpoints
         admin.MapPost("/backups/upload", UploadAsync);
         admin.MapGet("/backups/{name}", DownloadAsync);
         admin.MapPost("/backups/{name}/restore", RestoreAsync);
+        admin.MapDelete("/backups/{name}", DeleteAsync);
+        admin.MapPut("/backups/retention", RetentionAsync);
     }
 
     private static string Folder(IHostEnvironment environment, IOptionsMonitor<AdminOptions> options) =>
@@ -67,7 +83,24 @@ internal static partial class BackupEndpoints
         return AdminJson.Ok(new BackupsResponse(
             [.. Archives(folder, false).Concat(Archives(Path.Combine(folder, "uploads"), true)).OrderByDescending(b => b.At)],
             File.Exists(Path.Combine(requests, "backup")), File.Exists(Path.Combine(requests, "restore")),
-            Status(Path.Combine(folder, "backup-status")), Status(Path.Combine(folder, "restore-status"))));
+            Status(Path.Combine(folder, "backup-status")), Status(Path.Combine(folder, "restore-status")),
+            Deleting(requests), Retention(Path.Combine(requests, "retention"))));
+    }
+
+    /// <summary>ADM-28: the archives that wait for prune.sh to delete them.</summary>
+    private static string[] Deleting(string requests) =>
+        Directory.Exists(requests)
+            ? [.. new DirectoryInfo(requests).EnumerateFiles("delete-*").Select(f => f.Name["delete-".Length..])
+                .Where(n => ArchiveName().IsMatch(n)).Order(StringComparer.Ordinal)]
+            : [];
+
+    /// <summary>ADM-29: the admin's choice, or null when there is none (prune.sh then keeps BACKUP_KEEP_DAYS).</summary>
+    private static RetentionJson? Retention(string path)
+    {
+        var match = Status(path) is { } line ? RetentionLine().Match(line) : null;
+        return match is { Success: true }
+            ? new RetentionJson(match.Groups[1].Value, int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture))
+            : null;
     }
 
     /// <summary>
@@ -182,6 +215,33 @@ internal static partial class BackupEndpoints
         if (!await WriteRequestAsync(folder, "restore", name + "\n", loggers, http.RequestAborted)) return NotReady(folder);
         await audit.RecordAsync(AdminFilter.UserId(http), "backup.restore", name, null, http.RequestAborted);
         return Results.StatusCode(StatusCodes.Status202Accepted);
+    }
+
+    /// <summary>ADM-28: root's prune.sh deletes it (the folder is root's); the page shows it as deleting until then.</summary>
+    private static async Task<IResult> DeleteAsync(
+        string name, HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit,
+        ILoggerFactory loggers)
+    {
+        var folder = Folder(environment, options);
+        if (Find(folder, name) is null) return NotFound();
+        if (!await WriteRequestAsync(folder, "delete-" + name, "", loggers, http.RequestAborted)) return NotReady(folder);
+        await audit.RecordAsync(AdminFilter.UserId(http), "backup.delete", name, null, http.RequestAborted);
+        return Results.StatusCode(StatusCodes.Status202Accepted);
+    }
+
+    /// <summary>ADM-29: dalan-prune.path sees the change and prune.sh applies it at once, and again after each backup.</summary>
+    private static async Task<IResult> RetentionAsync(
+        HttpContext http, IHostEnvironment environment, IOptionsMonitor<AdminOptions> options, IAuditLog audit, ILoggerFactory loggers)
+    {
+        if (await AdminJson.ReadAsync<RetentionRequest>(http) is not { Keep: "count" or "days", Value: >= 1 and <= MaxRetention } choice)
+            return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_retention",
+                $$"""Send JSON like {"keep": "count", "value": 5}: keep is count or days, value is 1 to {{MaxRetention}}.""");
+
+        var folder = Folder(environment, options);
+        var line = string.Create(CultureInfo.InvariantCulture, $"{choice.Keep} {choice.Value}");
+        if (!await WriteRequestAsync(folder, "retention", line + "\n", loggers, http.RequestAborted)) return NotReady(folder);
+        await audit.RecordAsync(AdminFilter.UserId(http), "backup.retention", "backup", line, http.RequestAborted);
+        return Results.NoContent();
     }
 
     /// <summary>ADM-21 (m69): a clear answer instead of a 500 the page could only call "check your connection".</summary>

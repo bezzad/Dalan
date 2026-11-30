@@ -2,12 +2,12 @@
 # OPS-11: one archive of the server: the database and the files a new server needs (deploy/restore.sh puts it back).
 # Runs as root from dalan-backup.service: daily (dalan-backup.timer), or when the dashboard writes requests/backup (OPS-20).
 # The archive holds every secret of the server: only root and the group dalan (the download in the dashboard) read it.
+# After it, prune.sh (OPS-25) deletes the old ones: the admin's retention, or BACKUP_KEEP_DAYS.
 # Settings (environment): BACKUP_DIR (default /var/backups/dalan), BACKUP_KEEP_DAYS (default 14), BACKUP_DATABASE (default dalan)
 #   DALAN_ROOT   for tests only (default empty, the real /)
 set -euo pipefail
 root="${DALAN_ROOT:-}"
 dir="${BACKUP_DIR:-$root/var/backups/dalan}"
-keep="${BACKUP_KEEP_DAYS:-14}"
 database="${BACKUP_DATABASE:-dalan}"
 
 # The request of the dashboard is done by this run; a new one while it runs starts the next run.
@@ -43,7 +43,6 @@ chmod 640 "$work/archive"
 name="dalan-$(date -u +%Y-%m-%d-%H%M%S).tar.gz"
 mv -f "$work/archive" "$dir/$name"
 
-find "$dir" -maxdepth 1 \( -name 'dalan-*.tar.gz' -o -name 'dalan-*.dump' \) -mtime "+$keep" -delete
-[ ! -d "$dir/uploads" ] || find "$dir/uploads" -maxdepth 1 -name 'dalan-*.tar.gz' -mtime "+$keep" -delete
+BACKUP_DIR="$dir" bash "$(dirname "$0")/prune.sh" >/dev/null || fail "prune.sh failed"
 status ok "$name"
 echo "Backup $dir/$name is done."

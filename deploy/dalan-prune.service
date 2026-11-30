@@ -1,0 +1,11 @@
+# OPS-25: delete the asked backups and keep the rest by the retention (prune.sh). Started by dalan-prune.path.
+# Root, because the archives are root's.
+[Unit]
+Description=Dalan backup delete and retention
+
+[Service]
+Type=oneshot
+Environment=BACKUP_DIR=/var/backups/dalan BACKUP_KEEP_DAYS=14
+EnvironmentFile=-/etc/dalan/backup.env
+ExecStart=/opt/dalan/tools/prune.sh
+PrivateTmp=true
