@@ -664,6 +664,25 @@ public class PasskeyTests(PostgresServer postgres)
         PostgresServer.ScalarAsync<string>(app.ConnectionString, $"SELECT phone FROM identity.users WHERE id = {userId}");
 
     [Fact]
+    [Trait("Rule", "SITE-42")]
+    public async Task SITE42_the_page_names_a_passkey_that_is_already_there()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        using var passkey = (await RegisteredAsync(app, owner)).Passkey;
+
+        // The browser learns the passkeys the owner has, so a password manager that holds one refuses a second.
+        var token = await LinkAsync(owner.Builder);
+        var options = await JsonOf(await PostAsync(app.Visitor("vault"), "/.dalan/passkey/register/options", new { token }));
+        Assert.Single(options.GetProperty("excludeCredentials").EnumerateArray());
+
+        // That refusal (InvalidStateError) has its own message on the page.
+        var page = await (await app.Visitor("vault").GetAsync("/.dalan/passkey/register", Cancel)).Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("\"InvalidStateError\"", page);
+        Assert.Contains("This password manager already has a passkey of yours.", page);
+    }
+
+    [Fact]
     [Trait("Rule", "SITE-40")]
     public async Task SITE40_the_owner_hears_of_every_new_passkey()
     {
