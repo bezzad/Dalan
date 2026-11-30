@@ -1,4 +1,4 @@
-// Rules: CLI-35, CLI-42, CLI-26, CLI-56, CLI-57, CLI-104
+// Rules: CLI-35, CLI-42, CLI-26, CLI-56, CLI-57, CLI-104, CLI-145
 // The header (language and theme buttons, three links, the ☰ menu), the footer links, and a landing page with no install steps.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -58,7 +58,7 @@ function storage() {
   return { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) };
 }
 
-function screen(page: "landing" | "about" | "contact", lang: "fa" | "en", email: string | null = null): FakeElement {
+function screen(page: "landing" | "about" | "contact" | "changelog", lang: "fa" | "en", email: string | null = null): FakeElement {
   const language = new Language({ lang: "", dir: "" }, storage());
   if (lang === "en") language.toggle();
   return publicScreen(page, {
@@ -239,6 +239,47 @@ test("CLI-104 each plan and each 'What you get' card has its own colour", () => 
       assert.ok(found.every(Boolean), `${id}: every card has a tone`);
       assert.equal(new Set(found).size, count, `${id}: all different`);
     }
+  }
+});
+
+test("CLI-145 the Resources column of every public page's footer links the changelog", () => {
+  for (const lang of ["fa", "en"] as const) {
+    for (const page of ["landing", "about", "changelog"] as const) {
+      const column = byTag(byTag(screen(page, lang), "footer")[0]!, "div")
+        .find(element => hasClass(element, "column") && element.textContent.startsWith(pages.labels[lang].resources))!;
+      assert.ok(hrefs(column).includes("/changelog"), `${page} ${lang}`);
+    }
+  }
+});
+
+test("CLI-145 the changelog page lists each release as version / time: title, newest first, and tags fixes", async () => {
+  const entries = [
+    { version: "v1.1.2", date: "2026-11-30T15:56:00Z", title: "Fix the bot icon editor", pr: 198, fix: true },
+    { version: "v1.1.1", date: "2026-11-29T08:00:00+03:30", title: "Each app has its own page", fix: false },
+  ];
+  const asked: string[] = [];
+  const saved = globalThis.fetch;
+  globalThis.fetch = (async (address: string, ...rest: unknown[]) => {
+    if (address !== "/changelog.json") return (saved as (...args: unknown[]) => unknown)(address, ...rest);
+    asked.push(address);
+    return { ok: true, json: async () => entries };
+  }) as unknown as typeof fetch;
+  try {
+    for (const lang of ["fa", "en"] as const) {
+      const page = screen("changelog", lang);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const list = byTag(page, "ol").find(element => hasClass(element, "changelog"))!;
+      assert.equal(list.getAttribute("dir"), "ltr");
+      const rows = byTag(list, "li");
+      assert.deepEqual(rows.map(row => byTag(row, "span").find(span => hasClass(span, "head"))!.textContent),
+        ["v1.1.2 / 2026-11-30 19:26", "v1.1.1 / 2026-11-29 08:00"]);
+      assert.equal(byTag(rows[0]!, "span").find(span => hasClass(span, "what"))!.textContent, "Fix the bot icon editor (#198)");
+      assert.equal(byTag(rows[0]!, "span").find(span => hasClass(span, "tag-fix"))!.textContent, lang === "fa" ? "رفع مشکل" : "Fix");
+      assert.equal(byTag(rows[1]!, "span").some(span => hasClass(span, "tag-fix")), false);
+    }
+    assert.deepEqual(asked, ["/changelog.json", "/changelog.json"]);
+  } finally {
+    globalThis.fetch = saved;
   }
 });
 

@@ -32,6 +32,20 @@ public class ClientAppTests(PostgresServer postgres)
     }
 
     [Theory]
+    [Trait("Rule", "CLI-145")]
+    [InlineData("/changelog", "text/html")]
+    [InlineData("/changelog.json", "application/json")]
+    public async Task CLI145_changelog_page_and_its_list_are_served(string path, string type)
+    {
+        await using var app = await StartAsync();
+
+        var response = await app.CreateClient().GetAsync(path, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
     [Trait("Rule", "CLI-01")]
     [Trait("Rule", "CLI-77")]
     [Trait("Rule", "CLI-81")]
