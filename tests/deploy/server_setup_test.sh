@@ -20,6 +20,12 @@ grep -q 'continue-on-error' "$workflow" && fail "a step may not ignore its failu
 grep -q 'StrictHostKeyChecking no\|ssh-keyscan "' "$workflow" "$script" && fail "the host key must be pinned, never trusted on first use"
 echo "PASS OPS-21 the workflow runs install.sh after a setup change on main and by hand, with the pinned host key, on the server in DEPLOY_HOST"
 
+# Rule: OPS-26 the Google client comes from two optional secrets, into install.sh's environment (never a command line)
+for line in 'GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}' 'GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}'; do
+  grep -qF -- "$line" "$workflow" || fail "the workflow has no: $line"
+done
+echo "PASS OPS-26 the workflow passes the Google client secrets to install.sh"
+
 # The fake ssh: prints $tmp/ssh.out and exits with $tmp/ssh.code.
 printf '#!/bin/sh\necho "ssh $*" >> %s/ssh.log\ncat %s/ssh.out 2>/dev/null\nexit $(cat %s/ssh.code)\n' "$tmp" "$tmp" "$tmp" > "$tmp/bin/ssh"
 chmod +x "$tmp/bin/ssh"

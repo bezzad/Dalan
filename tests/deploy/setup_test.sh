@@ -428,7 +428,7 @@ bash "$src/setup.sh" dalanet.ir api.dalanet.ir "$src/deploy.pub" > "$tmp/out3" |
 [ "$(grep -c '^Identity__GitHub__ClientId=abc$' "$env_file")" = 1 ] || fail "client id: $(grep GitHub "$env_file")"
 [ "$(grep -c '^Identity__GitHub__ClientSecret=s3$' "$env_file")" = 1 ] || fail "client secret"
 [ "$(grep -c '^Identity__GitHub__CallbackUrl=https://dalanet.ir/api/auth/github/callback$' "$env_file")" = 1 ] || fail "callback url"
-# AUTH-54: the Google client the same way.
+# Rule: OPS-26 the Google client the same way.
 [ "$(grep -c '^Identity__Google__ClientId=g1$' "$env_file")" = 1 ] || fail "google client id"
 [ "$(grep -c '^Identity__Google__ClientSecret=g2$' "$env_file")" = 1 ] || fail "google client secret"
 [ "$(grep -c '^Identity__Google__CallbackUrl=https://dalanet.ir/api/auth/google/callback$' "$env_file")" = 1 ] || fail "google callback url"
