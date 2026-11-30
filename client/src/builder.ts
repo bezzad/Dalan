@@ -102,7 +102,14 @@ function iconPicker(app: App, onIcon: (icon: Blob) => void): { input: HTMLInputE
       toast(t("badIcon"), "error");
       return;
     }
-    preview.replaceChildren(h("img", { class: "avatar", src: URL.createObjectURL(icon), alt: "" }));
+    // A canvas, not a blob: address: the page's CSP (SEC-04) allows images only from its own origin.
+    const shown = await createImageBitmap(icon).catch(() => null);
+    if (shown) {
+      const face = h("canvas", { class: "avatar", width: String(shown.width), height: String(shown.height), "aria-hidden": "true" });
+      face.getContext("2d")!.drawImage(shown, 0, 0);
+      shown.close();
+      preview.replaceChildren(face);
+    }
     onIcon(icon);
   });
   return { input, preview };
