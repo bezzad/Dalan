@@ -496,6 +496,8 @@ export const api = {
   setProxyLogin: (siteId: number, on: boolean) => call<Site>("PUT", `/api/sites/${siteId}/login`, { on }),
   /** SITE-29: "off", "dalan" or "passkey" (CLI-139). */
   setLoginMode: (siteId: number, mode: LoginMode) => call<Site>("PUT", `/api/sites/${siteId}/login`, { mode }),
+  /** SITE-31, CLI-141: a one-time link to add a passkey on the site; `url` holds the secret after "#". */
+  passkeyLink: (site: string) => call<{ site: string; url: string }>("POST", "/api/sites/passkeys/links", { site }),
   /** AUTH-40 */
   loginClients: async () => (await call<{ clients: LoginClient[] }>("GET", "/api/oauth/clients")).clients,
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),

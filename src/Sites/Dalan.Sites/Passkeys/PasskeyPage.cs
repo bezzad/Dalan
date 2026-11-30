@@ -18,8 +18,8 @@ internal static class PasskeyPage
             ? ("افزودن کلید عبور", "Add a passkey")
             : ("ورود با کلید عبور", "Log in with your passkey");
         var (noteFa, noteEn) = register
-            ? ("این پیوند یک‌بار مصرف است. با Face ID، Touch ID یا قفل دستگاه یک کلید عبور بسازید؛ در iCloud Keychain همگام می‌شود و همه‌ی سایت‌های شما در دالان را باز می‌کند.",
-                "This link works once. Make a passkey with Face ID, Touch ID or your device lock. iCloud Keychain syncs it, and it opens all your sites on Dalan.")
+            ? ("این صفحه یک‌بار کار می‌کند. با Face ID، Touch ID یا قفل دستگاه یک کلید عبور روی همین دستگاه بسازید. همه‌ی سایت‌های شما در دالان را باز می‌کند.",
+                "This page works once. Make a passkey on this device with Face ID, Touch ID or your device lock. It opens all your sites on Dalan.")
             : fresh
                 ? ("این بخش حساس است؛ دوباره با کلید عبور تأیید کنید.", "This part is sensitive. Confirm with your passkey again.")
                 : ("این سایت فقط برای صاحب آن است. با Face ID، Touch ID یا قفل دستگاه وارد شوید.",
@@ -28,6 +28,10 @@ internal static class PasskeyPage
         var nameField = register
             ? """<label>نام این دستگاه · Name of this device<input id="name" maxlength="60" dir="auto" autocomplete="off"></label>"""
             : "";
+        // SITE-39: a device with no passkey adds one through the owner's Dalan login.
+        var addDevice = register
+            ? ""
+            : """<p class="add">کلید عبوری روی این دستگاه ندارید؟ · No passkey on this device?</p><a id="add" class="second" href="/.dalan/passkey/add">افزودن این دستگاه · Add this device</a>""";
         return $$$"""
             <!doctype html>
             <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,12 +45,14 @@ internal static class PasskeyPage
             label{display:grid;gap:6px;text-align:start;font-size:.92rem}input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
             button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
             #error{color:var(--bad);min-height:1.5em}small{color:var(--muted);direction:ltr}
+            .add{color:var(--muted);font-size:.92rem}.second{font-weight:600;padding:12px;border:1px solid var(--line);border-radius:12px;color:var(--accent);text-decoration:none}
             </style></head><body><main>
             <h1>{{{titleFa}}}<br><span class="en">{{{titleEn}}}</span></h1>
             <p>{{{noteFa}}}</p><p class="en">{{{noteEn}}}</p>
             {{{nameField}}}
             <button id="go" type="button">{{{button}}}</button>
             <p id="error" role="alert"></p>
+            {{{addDevice}}}
             <small dir="ltr">{{{WebUtility.HtmlEncode(site)}}} · Dalan</small>
             </main>
             <script nonce="{{{nonce}}}">
@@ -54,8 +60,10 @@ internal static class PasskeyPage
               const kind = "{{{kind}}}";
               const base = "/.dalan/passkey/" + (kind === "register" ? "register" : "login");
               const token = kind === "register" ? location.hash.slice(1) : "";
-              if (token) history.replaceState(null, "", location.pathname);
               const back = new URLSearchParams(location.search).get("r") || "/";
+              if (token) history.replaceState(null, "", location.pathname);
+              const add = document.getElementById("add");
+              if (add) add.href = "/.dalan/passkey/add?r=" + encodeURIComponent(back);
               const go = document.getElementById("go"), error = document.getElementById("error"), name = document.getElementById("name");
               if (name) name.value = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad"
                 : /Mac/.test(navigator.userAgent) ? "Mac" : /Android/.test(navigator.userAgent) ? "Android"
@@ -84,7 +92,7 @@ internal static class PasskeyPage
                 const code = failure && failure.error;
                 if (code === "link_used_or_expired") say("این پیوند استفاده شده یا منقضی شده است. پیوند تازه بگیرید.", "This link was used or is too old. Get a new one.");
                 else if (code === "too_many_attempts") say("تلاش‌ها زیاد بود. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
-                else if (code === "no_passkey") say("هنوز کلید عبوری ساخته نشده است. با «dalan passkey link» یک پیوند بگیرید.", "No passkey yet. Get a link with \"dalan passkey link\".");
+                else if (code === "no_passkey") say("هنوز کلید عبوری ساخته نشده است. «افزودن این دستگاه» را بزنید.", "No passkey yet. Tap \"Add this device\".");
                 else if (failure && failure.name === "NotAllowedError") say("لغو شد یا زمان آن گذشت.", "Cancelled, or it took too long.");
                 else say("نشد. دوباره تلاش کنید.", "It did not work. Try again.");
               }

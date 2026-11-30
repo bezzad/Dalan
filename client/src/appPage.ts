@@ -7,7 +7,7 @@ import { builderStep } from "./builder.ts";
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
 import { docsMenu } from "./listPage.ts";
-import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGuide.ts";
+import { discoveryUrl, loginSwitches, modeFor, passkeyCommands, passkeyLinkTarget } from "./loginGuide.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
 
@@ -170,7 +170,20 @@ export function appPageScreen(app: App, name: string): Screen {
           draw();
         }),
         h("p", { class: "note" }, t("passkeyNote")),
-        ...(loginSwitches(site.login_mode).passkey ? [codeBlock(passkeyCommands(site.name), t)] : []));
+        // CLI-141: the system window saves the passkey on this device; no terminal, no link to carry.
+        ...(loginSwitches(site.login_mode).passkey ? [
+          h("div", { class: "row" }, h("button", {
+            type: "button", class: "primary", onclick: async () => {
+              try {
+                const target = passkeyLinkTarget((await api.passkeyLink(site.name)).url, site.name);
+                if (target) location.assign(target);
+                else toast(t("failed"), "error");
+              } catch (failure) {
+                failed(failure);
+              }
+            },
+          }, t("passkeyHere"))),
+          codeBlock(passkeyCommands(site.name), t)] : []));
     }
 
     draw();

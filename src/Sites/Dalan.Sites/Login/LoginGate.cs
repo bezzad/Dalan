@@ -17,8 +17,11 @@ namespace Dalan.Sites.Login;
 /// </summary>
 internal sealed record LoginTicket(string Site, string Subject, string Name, long Expires, long? AuthTime = null);
 
-/// <summary>What waits in the state cookie while the visitor is on Dalan's login page.</summary>
-internal sealed record StateTicket(string Site, string State, string Verifier, string Return, long Expires);
+/// <summary>
+/// What waits in the state cookie while the visitor is on Dalan's login page. <see cref="Purpose"/>: null for the login of
+/// SITE-26, <see cref="LoginGate.AddPasskey"/> for "Add this device" (SITE-39).
+/// </summary>
+internal sealed record StateTicket(string Site, string State, string Verifier, string Return, long Expires, string? Purpose = null);
 
 /// <summary>
 /// SITE-26: the login on the proxy. The proxy is Dalan's own client of the site (AUTH-41 with PKCE, no secret: it swaps the code
@@ -37,6 +40,9 @@ internal sealed class LoginGate(
 
     public const string CallbackPath = "/.dalan/callback";
 
+    /// <summary>SITE-39: the purpose of a login that only proves the owner, to add a passkey.</summary>
+    public const string AddPasskey = "passkey";
+
     private readonly IDataProtector _login = protection.CreateProtector("Sites.Login");
     private readonly IDataProtector _state = protection.CreateProtector("Sites.LoginState");
 
@@ -47,19 +53,18 @@ internal sealed class LoginGate(
         return ticket is not null && ticket.Site == site && ticket.Expires > time.GetUtcNow().ToUnixTimeMilliseconds() ? ticket : null;
     }
 
-    /// <summary>Sends the visitor to Dalan's authorize step, and keeps the state, the PKCE verifier and the path to come back to.</summary>
-    public void Challenge(HttpContext http, string site)
+    /// <summary>
+    /// Sends the visitor to Dalan's authorize step, and keeps the state, the PKCE verifier and the path to come back to: the
+    /// current one, or <paramref name="back"/> (SITE-39, with <paramref name="purpose"/>).
+    /// </summary>
+    public void Challenge(HttpContext http, string site, string? purpose = null, string? back = null)
     {
         var settings = options.CurrentValue;
         var state = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        var path = http.Request.Path.Value ?? "/";
-        // Only a path of this host: "//host" or "/\host" would leave it.
-        var back = path.StartsWith("//", StringComparison.Ordinal) || path.StartsWith("/\\", StringComparison.Ordinal)
-            ? "/"
-            : path + http.Request.QueryString;
         var lifetime = TimeSpan.FromMinutes(settings.LoginStateMinutes);
-        var ticket = new StateTicket(site, state, verifier, back, time.GetUtcNow().Add(lifetime).ToUnixTimeMilliseconds());
+        var ticket = new StateTicket(site, state, verifier, LocalPath(back ?? (http.Request.Path.Value ?? "/") + http.Request.QueryString),
+            time.GetUtcNow().Add(lifetime).ToUnixTimeMilliseconds(), purpose);
         http.Response.Cookies.Append(StateCookie, Protect(_state, ticket), CookieOptions(lifetime));
 
         var issuer = (configuration["Admin:SiteUrl"] ?? "").TrimEnd('/');
@@ -82,26 +87,42 @@ internal sealed class LoginGate(
     /// </summary>
     public async Task<(string? Return, string? Error)> CallbackAsync(HttpContext http, string site)
     {
+        var (ticket, user, error) = await RedeemAsync(http, site, purpose: null);
+        if (error is not null) return (null, error);
+
+        var lifetime = TimeSpan.FromHours(options.CurrentValue.LoginCookieHours);
+        var login = new LoginTicket(site, user!.Subject, user.Name, time.GetUtcNow().Add(lifetime).ToUnixTimeMilliseconds());
+        http.Response.Cookies.Append(Cookie, Protect(_login, login), CookieOptions(lifetime));
+        return (ticket!.Return, null);
+    }
+
+    /// <summary>
+    /// The way back from Dalan for a login of this <paramref name="purpose"/>: checks the state and swaps the code. Sets no
+    /// cookie. Returns the waiting ticket and the user, or the error code of the page to show.
+    /// </summary>
+    public async Task<(StateTicket? Ticket, ProxyLoginUser? User, string? Error)> RedeemAsync(HttpContext http, string site, string? purpose)
+    {
         var settings = options.CurrentValue;
         var ticket = Unprotect<StateTicket>(_state, http.Request.Cookies[StateCookie]);
         http.Response.Cookies.Delete(StateCookie, CookieOptions(lifetime: null));
         var query = http.Request.Query;
-        if (ticket is null || ticket.Site != site || ticket.Expires <= time.GetUtcNow().ToUnixTimeMilliseconds()
+        if (ticket is null || ticket.Site != site || ticket.Purpose != purpose || ticket.Expires <= time.GetUtcNow().ToUnixTimeMilliseconds()
             || !Same(ticket.State, query["state"].ToString()))
         {
-            return (null, "login_failed");
+            return (null, null, "login_failed");
         }
 
-        if (query["error"].ToString() == "access_denied") return (null, "login_denied");
+        if (query["error"].ToString() == "access_denied") return (null, null, "login_denied");
         var user = await proxyLogin.RedeemAsync(site, query["code"].ToString(), ticket.Verifier, settings.UrlOf(site) + CallbackPath,
             http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
-        if (user is null) return (null, "login_failed");
-
-        var lifetime = TimeSpan.FromHours(settings.LoginCookieHours);
-        var login = new LoginTicket(site, user.Subject, user.Name, time.GetUtcNow().Add(lifetime).ToUnixTimeMilliseconds());
-        http.Response.Cookies.Append(Cookie, Protect(_login, login), CookieOptions(lifetime));
-        return (ticket.Return, null);
+        return user is null ? (null, null, "login_failed") : (ticket, user, null);
     }
+
+    /// <summary>Only a path of this host: one that does not start with "/", or "//host" or "/\host", becomes "/".</summary>
+    public static string LocalPath(string? path) =>
+        string.IsNullOrEmpty(path) || path[0] != '/' || path.StartsWith("//", StringComparison.Ordinal) || path.StartsWith("/\\", StringComparison.Ordinal)
+            ? "/"
+            : path;
 
     public static void Logout(HttpContext http) => http.Response.Cookies.Delete(Cookie, CookieOptions(lifetime: null));
 

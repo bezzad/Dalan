@@ -562,4 +562,120 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Equal(app.Time.GetUtcNow().ToUnixTimeSeconds(), checkedAt);
         passkey.Dispose();
     }
+
+    private const string Issuer = "https://dalanet.ir";
+
+    /// <summary>
+    /// SITE-39: "Add this device" on the passkey page: the visitor's browser goes to Dalan's authorize step, where
+    /// <paramref name="dalan"/> (a Dalan session in the same browser) answers. Returns the authorize answer and the browser.
+    /// </summary>
+    private static async Task<(HttpResponseMessage Answer, HttpClient Visitor, Uri Authorize)> AddThisDeviceAsync(DalanApp app, HttpClient dalan)
+    {
+        var visitor = app.Visitor("vault");
+        var start = await visitor.GetAsync("/.dalan/passkey/add?r=%2Fnotes", Cancel);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        var authorize = start.Headers.Location!;
+        Assert.StartsWith(Issuer + "/oauth/authorize?", authorize.ToString());
+        Assert.Contains("redirect_uri=" + Uri.EscapeDataString($"{Vault}/.dalan/callback"), authorize.Query);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/authorize")
+        {
+            Content = JsonContent.Create(new { query = authorize.Query, answer = (string?)null, email = false }),
+        };
+        request.Headers.Add("Origin", "https://localhost");
+        return (await dalan.SendAsync(request, Cancel), visitor, authorize);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-39")]
+    public async Task SITE39_the_owner_adds_this_device_through_the_dalan_login()
+    {
+        await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
+        var owner = await OwnerAsync(app);
+
+        // The login page offers it, also before the first passkey.
+        var page = await (await app.Visitor("vault").GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("/.dalan/passkey/add", page);
+
+        var (answer, visitor, _) = await AddThisDeviceAsync(app, owner.Builder);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        // No consent screen for the owner: straight back to the site.
+        var back = new Uri((await JsonOf(answer)).GetProperty("redirect").GetString()!);
+        Assert.Equal($"{Vault}/.dalan/callback", back.GetLeftPart(UriPartial.Path));
+
+        var callback = await visitor.GetAsync(back.PathAndQuery, Cancel);
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        var register = callback.Headers.Location!.OriginalString;
+        Assert.StartsWith("/.dalan/passkey/register?r=%2Fnotes#", register);
+        // Only the link: no Dalan login cookie on the site.
+        Assert.DoesNotContain(callback.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [],
+            c => c.StartsWith("__Host-dalan_login=", StringComparison.Ordinal));
+        Assert.Equal(1, await AuditCountAsync(app, "site.passkey.link"));
+
+        using var passkey = new SoftAuthenticator();
+        var done = await RegisterAsync(visitor, passkey, register[(register.IndexOf('#') + 1)..]);
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var reached = await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel), "secret notes");
+        Assert.Equal("secret notes", await reached.Content.ReadAsStringAsync(Cancel));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-41")]
+    public async Task SITE41_another_user_cannot_add_a_passkey()
+    {
+        await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
+        var owner = await OwnerAsync(app);
+        var (stranger, _) = await app.LoginAsync("Stranger");
+
+        var (answer, _, _) = await AddThisDeviceAsync(app, stranger);
+
+        Assert.Equal(HttpStatusCode.Forbidden, answer.StatusCode);
+        Assert.Equal("owner_only", await answer.ErrorCodeAsync());
+        Assert.Equal(0, await AuditCountAsync(app, "site.passkey.link"));
+        await AgentGotNothingAsync(owner);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-41")]
+    public async Task SITE41_an_old_dalan_login_must_log_in_again()
+    {
+        await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
+        var owner = await OwnerAsync(app);
+        app.Time.Advance(TimeSpan.FromMinutes(6));
+
+        var (answer, _, authorize) = await AddThisDeviceAsync(app, owner.Builder);
+        Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
+        Assert.Equal("fresh_login_required", await answer.ErrorCodeAsync());
+
+        // After a new login in this browser it goes on.
+        var login = await owner.Builder.PostAsJsonAsync("/api/dev/login", new { phone = await PhoneOfAsync(app, owner.UserId), name = "Builder" }, Cancel);
+        login.EnsureSuccessStatusCode();
+        using var again = new HttpRequestMessage(HttpMethod.Post, "/oauth/authorize")
+        {
+            Content = JsonContent.Create(new { query = authorize.Query, answer = (string?)null, email = false }),
+        };
+        again.Headers.Add("Origin", "https://localhost");
+        var redirect = await owner.Builder.SendAsync(again, Cancel);
+        Assert.Equal(HttpStatusCode.OK, redirect.StatusCode);
+        Assert.True((await JsonOf(redirect)).TryGetProperty("redirect", out _));
+    }
+
+    private static Task<string> PhoneOfAsync(DalanApp app, long userId) =>
+        PostgresServer.ScalarAsync<string>(app.ConnectionString, $"SELECT phone FROM identity.users WHERE id = {userId}");
+
+    [Fact]
+    [Trait("Rule", "SITE-40")]
+    public async Task SITE40_the_owner_hears_of_every_new_passkey()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+
+        using var passkey = (await RegisteredAsync(app, owner, "5.6.7.8:1234")).Passkey;
+
+        var notice = await PostgresServer.ScalarAsync<string>(app.ConnectionString,
+            $"SELECT title || ' ' || text FROM notification.inbox WHERE user_id = {owner.UserId} ORDER BY id DESC LIMIT 1");
+        Assert.Contains("vault", notice);
+        Assert.Contains("iPhone", notice);
+        Assert.Contains("5.6.7.8", notice);
+    }
 }

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
+using Dalan.Notification.Contracts;
 using Dalan.Sites.Login;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
@@ -27,7 +28,8 @@ internal sealed record CeremonyTicket(string Site, string Kind, string Challenge
 /// </summary>
 internal sealed partial class PasskeyGate(
     IDataProtectionProvider protection, PasskeyStore store, SiteLogins logins, PasskeyLimit limit, IUserDirectory users,
-    IProxyLogin proxyLogin, IAuditLog audit, IAccessLog access, IOptionsMonitor<SitesOptions> options, TimeProvider time, ILogger<PasskeyGate> logger)
+    IProxyLogin proxyLogin, IAuditLog audit, IAccessLog access, LoginGate loginGate, IInbox inbox, IOptionsMonitor<SitesOptions> options,
+    TimeProvider time, ILogger<PasskeyGate> logger)
 {
     public const string Cookie = "__Host-dalan_passkey";
     public const string StateCookie = "__Host-dalan_passkey_state";
@@ -113,6 +115,9 @@ internal sealed partial class PasskeyGate(
             // The login page only where it is the gate; the page to add a passkey on any site of the owner's.
             if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register);
             else if ((!rest.HasValue || rest == "/") && mode?.Mode == LoginMode.Passkey) await OwnPageAsync(http, site, PasskeyPage.Login);
+            // SITE-39: "Add this device" goes through Dalan's login; only the owner comes back with a link.
+            else if (rest == "/add" && mode?.Mode == LoginMode.Passkey)
+                loginGate.Challenge(http, site, LoginGate.AddPasskey, LoginGate.LocalPath(http.Request.Query["r"].ToString()));
             else await PageAsync(http, StatusCodes.Status404NotFound, "site_not_found");
             return;
         }
@@ -153,7 +158,7 @@ internal sealed partial class PasskeyGate(
     private async Task<IResult> LoginOptionsAsync(HttpContext http, string site, SiteLogin login)
     {
         var keys = await store.ListAsync(login.OwnerUserId, http.RequestAborted);
-        if (keys.Count == 0) return SitesJson.Error(StatusCodes.Status409Conflict, "no_passkey", "The owner has no passkey yet. Run: dalan passkey link");
+        if (keys.Count == 0) return SitesJson.Error(StatusCodes.Status409Conflict, "no_passkey", "The owner has no passkey yet. Tap \"Add this device\".");
         var challenge = RandomNumberGenerator.GetBytes(32);
         StartCeremony(http, site, PasskeyPage.Login, challenge);
         return Raw(LoginOptions(site, keys, challenge).ToJson());
@@ -277,7 +282,48 @@ internal sealed partial class PasskeyGate(
         await access.RecordAsync(AccessActor.User, link.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
         await audit.RecordAsync(link.OwnerUserId, "site.passkey.register", $"site {site}",
             string.Create(CultureInfo.InvariantCulture, $"address {address}; passkey {id.Value}; {label}"), http.RequestAborted);
+        await TellOwnerAsync(link.OwnerUserId, site, label, address, http.RequestAborted);
         return SitesJson.Ok(new { next = Back(body) });
+    }
+
+    /// <summary>
+    /// SITE-39: the way back from Dalan's login of "Add this device". Only the site's owner gets a one-time link (SITE-31) and
+    /// goes to the page that adds the passkey; no login cookie is set.
+    /// </summary>
+    public async Task AddCallbackAsync(HttpContext http, string site, SiteLogin login)
+    {
+        var (ticket, user, error) = await loginGate.RedeemAsync(http, site, LoginGate.AddPasskey);
+        if (error is null && user!.Subject != proxyLogin.SubjectOf(site, login.OwnerUserId)) error = "login_failed";
+        if (error is not null)
+        {
+            await RegisterFailedAsync(http, site, $"add: {error}", login.OwnerUserId);
+            await PageAsync(http, error == "login_denied" ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest, error);
+            return;
+        }
+
+        var token = await store.NewLinkAsync(login.OwnerUserId, site, http.RequestAborted);
+        await audit.RecordAsync(login.OwnerUserId, "site.passkey.link", $"site {site}", $"address {Address(http)}; this device", http.RequestAborted);
+        http.Response.Headers.CacheControl = "no-store";
+        // The token is after "#", so no log keeps it.
+        http.Response.Redirect($"{PagePath}/register?r={Uri.EscapeDataString(ticket!.Return)}#{token}");
+    }
+
+    /// <summary>SITE-40: a notice in the owner's inbox (pushed, else SMS). A notice that fails does not undo the passkey.</summary>
+    private async Task TellOwnerAsync(long ownerUserId, string site, string label, string address, CancellationToken cancellationToken)
+    {
+        var host = $"{site}.{options.CurrentValue.Domain}";
+        try
+        {
+            await inbox.AddAsync(ownerUserId, $"کلید عبور تازه روی {host}",
+                $"دستگاه: {label} · نشانی: {address}. اگر کار شما نبود، آن را در «برنامه‌های من» حذف کنید. New passkey \"{label}\" on {host} from {address}.",
+                "/dashboard/apps", cancellationToken);
+        }
+#pragma warning disable CA1031 // The passkey is saved; a notice that failed must not fail the owner's call.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            Log.NoticeFailed(logger, site, exception.GetType().Name);
+        }
     }
 
     private async Task RegisterFailedAsync(HttpContext http, string site, string reason, long? ownerUserId = null)
@@ -497,5 +543,8 @@ internal sealed partial class PasskeyGate(
 
         [LoggerMessage(EventId = 7305, Level = LogLevel.Warning, Message = "Passkey calls limited on {Site} from {Address}")]
         public static partial void Limited(ILogger logger, string site, string address);
+
+        [LoggerMessage(EventId = 7306, Level = LogLevel.Error, Message = "The owner of {Site} could not be told of a new passkey ({Error})")]
+        public static partial void NoticeFailed(ILogger logger, string site, string error);
     }
 }

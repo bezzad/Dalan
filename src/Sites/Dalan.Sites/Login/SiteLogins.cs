@@ -103,6 +103,7 @@ internal sealed class SiteLogins(IDbContextFactory<SitesDb> dbFactory, IOptionsM
         if (settings.Domain.Length == 0) return null;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var owner = await db.Sites.Where(s => s.Name == name).Select(s => (long?)s.OwnerUserId).FirstOrDefaultAsync(cancellationToken);
-        return owner is null ? null : new SiteLoginInfo(owner.Value, settings.UrlOf(name), IsOn(name));
+        return owner is null ? null : new SiteLoginInfo(owner.Value, settings.UrlOf(name), IsOn(name),
+            ModeOf(name) == LoginMode.Passkey ? settings.PasskeyAddLoginMinutes : null);
     }
 }

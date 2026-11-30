@@ -41,6 +41,8 @@ dalan passkey off mysite
 
 Your app gets `X-Dalan-User`, `X-Dalan-Name` and `X-Dalan-Auth-Time`. To prove a request came through your own agent, add `"headers": {"X-App-Key": "@~/.config/myapp/key"}` to the site in `~/.config/dalan/dalan.json`: the agent adds it on your computer, and the value never leaves it. Behind a firewall that blocks Dalan: `"proxy": "socks5://host:port"` in the same file.
 
+Add the passkey on each device once, with no terminal: open the site on that device, tap "Add this device" and log in to Dalan. Only the owner, with a Dalan login of the last few minutes, gets through; the system window saves the passkey (iCloud Keychain on iPhone and Mac, Google on Android), and every new passkey sends you a notice. "Add a passkey on this device" in My apps does the same.
+
 A bot of yours can also send you the link (Bot API method `sendPasskeyLink`). The MCP server and `dalan.mjs` manage bots only; sites and passkeys are in the `dalan` agent and the HTTP API. Full guide: <https://dalanet.ir/llms.txt> (section "Only the owner, with a passkey") and <https://dalanet.ir/guide/login>.
 
 ## Docs

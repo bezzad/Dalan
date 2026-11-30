@@ -535,6 +535,7 @@ None of these is planned work. They are recorded so the design does not block th
 | Proxy login on a site: cookie life, time to log in (`Sites:LoginCookieHours`, `Sites:LoginStateMinutes`) | 24 hours, 10 minutes | Assumed (milestone 39) |
 | Passkey sites: one-time link life (`Sites:PasskeyLinkMinutes`) | 15 minutes, one use | Assumed (milestone 78) |
 | Passkey sites: session life, fresh check for sensitive paths (`Sites:PasskeyLoginHours`, `Sites:PasskeyFreshMinutes`) | 12 hours, 5 minutes | Assumed (milestone 78) |
+| Passkey sites: how old the owner's Dalan login may be for "Add this device" (`Sites:PasskeyAddLoginMinutes`) | 5 minutes | Assumed (milestone 82) |
 | Passkey sites: calls per address per minute, time to confirm (`Sites:PasskeyCallsPerMinute`, `Sites:PasskeyStateMinutes`) | 20, 5 minutes | Assumed (milestone 78) |
 
 **Confirmed by the owner on 2026-11-16:**
