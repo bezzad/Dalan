@@ -102,6 +102,13 @@ internal sealed class SiteProxy(
             return;
         }
 
+        // SITE-39: on a site in mode passkey the way back from Dalan only adds a passkey of the owner's.
+        if (own == "/callback" && logins.Of(site) is { Mode: LoginMode.Passkey } owner)
+        {
+            await passkeys.AddCallbackAsync(http, site, owner);
+            return;
+        }
+
         if (own == "/callback" && logins.IsOn(site))
         {
             var (back, error) = await gate.CallbackAsync(http, site);

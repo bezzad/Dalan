@@ -2293,6 +2293,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:PasskeyAddLoginMinutes": {
+    "group": "Sites",
+    "name": {
+      "fa": "تازگی ورود برای افزودن کلید عبور",
+      "en": "Fresh login to add a passkey"
+    },
+    "help": {
+      "fa": "برای «افزودن این دستگاه»، ورود صاحب سایت به دالان در این مرورگر باید از این تازه‌تر باشد؛ وگرنه دوباره وارد می‌شود.",
+      "en": "For \"Add this device\", the owner's Dalan login in this browser must be newer than this; else they log in again."
+    },
+    "unit": "minutes",
+    "min": 1,
+    "max": 60,
+    "risky": false,
+    "restart": false
+  },
   "Sites:PasskeyCallsPerMinute": {
     "group": "Sites",
     "name": {

@@ -1,7 +1,7 @@
 // Rules: CLI-97, AUTH-41, AUTH-43
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
+import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, passkeyLinkTarget, proxySamples } from "../src/loginGuide.ts";
 import { loginTarget, safeNext } from "../src/next.ts";
 import { pageFor, type PublicNumbers } from "../src/pages.ts";
 
@@ -58,6 +58,17 @@ test("AUTH-43 the consent screen says what the site gets, never the phone", () =
   assert.deepEqual(consentItems(["openid"]), ["consentId"]);
   assert.deepEqual(consentItems(["openid", "profile", "email"]), ["consentId", "consentName"]);
   assert.equal(hostOf("https://shop.dalans.ir"), "shop.dalans.ir");
+});
+
+// Rule: CLI-141
+test("CLI-141 the button opens only the site's own one-time register page", () => {
+  const link = "https://vault.dalans.ir/.dalan/passkey/register#abc";
+  assert.equal(passkeyLinkTarget(link, "vault"), link);
+  assert.equal(passkeyLinkTarget(link, "diary"), null);
+  assert.equal(passkeyLinkTarget("https://vault.dalans.ir/.dalan/passkey/register", "vault"), null);
+  assert.equal(passkeyLinkTarget("http://vault.dalans.ir/.dalan/passkey/register#abc", "vault"), null);
+  assert.equal(passkeyLinkTarget("https://vault.evil.ir/elsewhere#abc", "vault"), null);
+  assert.equal(passkeyLinkTarget("not a link", "vault"), null);
 });
 
 // Rule: CLI-139

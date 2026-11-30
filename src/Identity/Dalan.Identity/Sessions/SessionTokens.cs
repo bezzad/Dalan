@@ -150,6 +150,15 @@ internal sealed class SessionTokens(
     public static System.Net.IPAddress? Address(HttpContext http) =>
         http.Connection.RemoteIpAddress is { IsIPv4MappedToIPv6: true } mapped ? mapped.MapToIPv4() : http.Connection.RemoteIpAddress;
 
+    /// <summary>SITE-39: when this browser's session of the user started (its login), or null when it has none.</summary>
+    public async Task<DateTimeOffset?> LoginTimeAsync(HttpContext http, long userId)
+    {
+        if (RefreshHash(http) is not { } current) return null;
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        return await db.Sessions.Where(s => s.TokenHash == current && s.UserId == userId)
+            .Select(s => (DateTimeOffset?)s.CreatedAt).FirstOrDefaultAsync(http.RequestAborted);
+    }
+
     /// <summary>AUTH-31: the session row of this browser's user, or null when it sent no refresh token or the session ended.</summary>
     public async Task<long?> SessionIdAsync(HttpContext http, long userId)
     {

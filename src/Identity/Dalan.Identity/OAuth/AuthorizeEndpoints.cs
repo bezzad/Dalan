@@ -33,7 +33,8 @@ internal static partial class AuthorizeEndpoints
     public static void MapAuthorize(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/authorize", AuthorizeAsync);
 
     private static async Task<IResult> AuthorizeAsync(
-        HttpContext http, ISiteDirectory sites, OAuthStore store, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory)
+        HttpContext http, ISiteDirectory sites, OAuthStore store, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory,
+        SessionTokens sessions, TimeProvider time)
     {
         if (!SameOrigin(http))
             return AuthJson.Error(StatusCodes.Status403Forbidden, "bad_origin", "This call must come from Dalan's own page.");
@@ -46,13 +47,16 @@ internal static partial class AuthorizeEndpoints
         var site = clientId is null ? null : await sites.FindAsync(clientId, http.RequestAborted);
         var client = site is null ? null : await store.FindClientAsync(clientId!, http.RequestAborted);
         var clientOn = client is not null && client.OwnerUserId == site!.OwnerUserId;
-        if (site is null || (!clientOn && !site.ProxyLogin)) return BadClient();
+        // SITE-39: a site in mode passkey takes its proxy's return too, only to add a passkey of its owner.
+        var passkeySite = site?.PasskeyAddLoginMinutes is not null;
+        if (site is null || (!clientOn && !site.ProxyLogin && !passkeySite)) return BadClient();
 
         var kind = ReturnAddress.Check(redirect, site.Url);
-        if (kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin))
+        if (kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin && !passkeySite))
             return AuthJson.BadRequest("invalid_redirect_uri",
                 $"This login may return only to {site.Url}/... or http://localhost. The site must send another redirect_uri.");
         if (kind != ReturnKind.Proxy && !clientOn) return BadClient();
+        var addingPasskey = kind == ReturnKind.Proxy && !site.ProxyLogin;
 
         // From here the return address is the site's own, so errors go back to it (RFC 6749 section 4.1.2.1).
         var state = One(query, "state");
@@ -75,23 +79,36 @@ internal static partial class AuthorizeEndpoints
         var granted = Scopes.Known(scopes);
         var askEmail = granted.Contains(Scopes.Email) && user.Email is not null;
         bool email;
-        switch (body.Answer)
+        if (addingPasskey)
         {
-            case null:
-                var consent = await store.FindConsentAsync(userId, clientId!, http.RequestAborted);
-                if (consent is null || consent.OwnerUserId != site.OwnerUserId || !Scopes.Covers(consent.Scopes, granted))
-                    return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, site.Url, user.DisplayName, user.Username,
-                        user.Email, granted, askEmail)));
-                email = consent.Email && askEmail;
-                break;
-            case "deny":
-                return Back(redirect!, state, "access_denied");
-            case "allow":
-                email = body.Email && askEmail;
-                await store.SaveConsentAsync(userId, clientId!, site.OwnerUserId, string.Join(' ', granted), email, http.RequestAborted);
-                break;
-            default:
-                return AuthJson.BadRequest("bad_request", "The answer must be \"allow\", \"deny\" or null.");
+            // SITE-39: only the owner, with a fresh login in this browser; no consent, the site is the owner's own.
+            if (userId != site.OwnerUserId)
+                return AuthJson.Error(StatusCodes.Status403Forbidden, "owner_only", "Only the owner of this site can add a passkey to it.");
+            var loggedIn = await sessions.LoginTimeAsync(http, userId);
+            if (loggedIn is null || loggedIn < time.GetUtcNow().AddMinutes(-site.PasskeyAddLoginMinutes!.Value))
+                return AuthJson.Error(StatusCodes.Status401Unauthorized, "fresh_login_required", "Log in to Dalan again to add a passkey.");
+            email = false;
+        }
+        else
+        {
+            switch (body.Answer)
+            {
+                case null:
+                    var consent = await store.FindConsentAsync(userId, clientId!, http.RequestAborted);
+                    if (consent is null || consent.OwnerUserId != site.OwnerUserId || !Scopes.Covers(consent.Scopes, granted))
+                        return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, site.Url, user.DisplayName, user.Username,
+                            user.Email, granted, askEmail)));
+                    email = consent.Email && askEmail;
+                    break;
+                case "deny":
+                    return Back(redirect!, state, "access_denied");
+                case "allow":
+                    email = body.Email && askEmail;
+                    await store.SaveConsentAsync(userId, clientId!, site.OwnerUserId, string.Join(' ', granted), email, http.RequestAborted);
+                    break;
+                default:
+                    return AuthJson.BadRequest("bad_request", "The answer must be \"allow\", \"deny\" or null.");
+            }
         }
 
         var code = await store.NewCodeAsync(clientId!, userId, redirect!, challenge, One(query, "nonce"), string.Join(' ', granted), email,

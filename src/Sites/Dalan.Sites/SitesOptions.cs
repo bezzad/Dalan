@@ -79,6 +79,9 @@ public sealed class SitesOptions
     /// <summary>SITE-30: time between the challenge and the signed answer of one passkey ceremony.</summary>
     public int PasskeyStateMinutes { get; set; }
 
+    /// <summary>SITE-39: how old the owner's Dalan login may be to add a passkey with "Add this device".</summary>
+    public int PasskeyAddLoginMinutes { get; set; }
+
     /// <summary>SITE-30: the relying party id of the passkeys: the host of <see cref="Domain"/>.</summary>
     public string PasskeyRpId => HostOnly(Domain).ToLowerInvariant();
 
