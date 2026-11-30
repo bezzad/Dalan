@@ -13,7 +13,7 @@ on GitHub): log in once the normal way, the site offers a passkey, and the syste
   made by the server, and the system window saves the passkey on this device. No terminal, no link to carry.
 - SITE-40: every new passkey puts a notice in the owner's inbox (pushed, else SMS: NTF-12, NTF-13), with the site, the
   device name and the address, so a passkey the owner did not add is seen at once.
-- CLI-141: My apps has "Add a passkey on this device" for a site in mode passkey.
+- CLI-142: My apps has "Add a passkey on this device" for a site in mode passkey.
 - CLI-139 (modified): the note names "Add this device" first; `dalan passkey link` stays for the terminal and bots.
 
 ## Decisions (owner OK-ed the plan 2026-11-30)

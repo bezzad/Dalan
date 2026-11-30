@@ -2,7 +2,9 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
+
 ## Requirements
+
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -2046,7 +2048,7 @@ The hero call and the closing call SHALL get brighter under the mouse or keyboar
 - **THEN** the pill is brighter and its glow is wider
 
 ### Requirement: CLI-139 Passkey switch in My apps
-The login card of each site in My apps SHALL have the switch "Only me, with my passkey" (SITE-29). Turning it on SHALL turn off "Visitors log in with Dalan first", and the other way round. The note SHALL say how to add a passkey (`dalan passkey link`).
+The login card of each site in My apps SHALL have the switch "Only me, with my passkey" (SITE-29). Turning it on SHALL turn off "Visitors log in with Dalan first", and the other way round. The note SHALL say that the owner adds a passkey on each device with "Add this device" on the site's login page or the button of CLI-142; `dalan passkey link` stays for the terminal.
 
 #### Scenario: The switch
 - **WHEN** the owner turns on "Only me, with my passkey" for `vault`
@@ -2074,3 +2076,11 @@ Each row of the Backup page SHALL have Delete, which asks first; a row that wait
 #### Scenario: Delete
 - **WHEN** the admin presses Delete on a backup and says yes
 - **THEN** the page asks the server to delete it and shows the row as "Deleting…"
+
+### Requirement: CLI-142 Add a passkey on this device from My apps
+The login card of a site in mode `passkey` in My apps SHALL have the button "Add a passkey on this device". It SHALL call `POST /api/sites/passkeys/links` with the site and open the link it gets in the same tab, so the system window saves the passkey on this device (SITE-31).
+
+#### Scenario: The button
+- **GIVEN** `vault` is in mode `passkey`
+- **WHEN** the owner taps "Add a passkey on this device" for `vault`
+- **THEN** the page asks a link for `vault` and opens it
