@@ -1,16 +1,34 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-143 Changelog
-`/changelog` SHALL be a public page, for a visitor and for a logged-in user, and the Resources column of every public page's footer SHALL link it. The client build SHALL write `changelog.json` from the code history of main, first parent only, with no person or AI writing it: one entry per commit, newest first, with the version the server shows for that commit (OPS-17: `v<VERSION>.<commits since VERSION changed>`, `v0.0.<n>` before any VERSION), the commit time, the title and its pull request number. The page SHALL show each entry as `<version> / <yyyy-MM-dd HH:mm in Tehran>` and the title under it, left to right with Latin digits in both languages. A title with one of the words fix, fixes, fixed, fixing, bug, bugs, broken, no longer, crash, crashes, revert, reverts, hotfix or regression SHALL get a "Fix" tag. `changelog.json` SHALL NOT be part of the service worker's hash (CLI-124). Without a code history the list SHALL be empty and the page SHALL say so.
+`/changelog` SHALL be a public page, linked in the Resources column of every public page's footer. The client build SHALL write `changelog.json` from the first-parent history of main, with no person or AI writing it: one entry per commit, newest first, with the version the server shows (OPS-17), the time, the title and the pull request. A fix SHALL get a "Fix" tag. The file SHALL NOT be part of the service worker's hash (CLI-124).
 
 #### Scenario: A release
 - **GIVEN** VERSION is `1.1` and main has 212 commits after it changed
 - **WHEN** the newest commit is built
 - **THEN** the first entry is `v1.1.212 / 2026-11-30 19:26` with its title, the same version as `/health`
 
+#### Scenario: Before any VERSION
+- **WHEN** the 7th commit of main, older than VERSION, is listed
+- **THEN** its version is `v0.0.7`
+
+#### Scenario: How an entry looks
+- **WHEN** the page shows an entry, in Persian or in English
+- **THEN** it reads `<version> / <yyyy-MM-dd HH:mm in Tehran>` with the title under it, left to right, Latin digits
+
 #### Scenario: A fix
 - **WHEN** a commit's title is "Fix bot icon editor: picture blocked by the CSP (#198)"
 - **THEN** its entry shows the title with `(#198)` and a "Fix" tag
+- **AND** only these words in a title make a fix: fix, fixes, fixed, fixing, bug, bugs, broken, no longer, crash, crashes, revert, reverts, hotfix, regression
+
+#### Scenario: A title names Iran
+- **WHEN** a commit's title is "Milestone 11: Iran server setup"
+- **THEN** its entry says "Milestone 11: the country server setup" (CLI-41)
+
+#### Scenario: No code history
+- **GIVEN** a copy of the code without its history
+- **WHEN** it is built
+- **THEN** the list is empty and the page says so
 
 #### Scenario: Footer link
 - **WHEN** a public page is drawn, in Persian or in English

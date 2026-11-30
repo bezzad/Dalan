@@ -28,6 +28,12 @@ test("CLI-143 only fix words tag an entry as a fix", () => {
   assert.equal(changelogEntries([{ date: "2026-11-30T00:00:00Z", title: "Fix the editor (#198)" }])[0]!.fix, true);
 });
 
+test("CLI-143 CLI-41 a title that names Iran says the country instead", () => {
+  const [entry] = changelogEntries([{ date: "2026-11-20T10:00:00Z", title: "Milestone 11: Iran server setup, Iranian users (#17)" }]);
+  assert.equal(entry!.title, "Milestone 11: the country server setup, the country users");
+  assert.doesNotMatch(JSON.stringify(entry), /iran/i);
+});
+
 test("CLI-143 the head is the version and the time in Tehran, Latin digits", () => {
   const entry: ChangelogEntry = { version: "v1.1.212", date: "2026-11-30T15:56:12Z", title: "x", fix: false };
   assert.equal(changelogHead(entry), "v1.1.212 / 2026-11-30 19:26");

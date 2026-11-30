@@ -27,7 +27,8 @@ export function changelogEntries(commits: readonly Commit[]): ChangelogEntry[] {
     const version = base ? `v${base}.${since}` : `v0.0.${i + 1}`;
     // GitHub adds " (#123)" to a squashed pull request's title.
     const match = /^(.*?)\s*\(#(\d+)\)$/.exec(commit.title);
-    const title = match ? match[1]! : commit.title;
+    // CLI-41: English text never names Iran, so a title says "the country" instead.
+    const title = (match ? match[1]! : commit.title).replace(/iran(ian)?/gi, "the country");
     const entry: ChangelogEntry = { version, date: commit.date, title, fix: isFix(title) };
     if (match) entry.pr = Number(match[2]);
     return entry;
