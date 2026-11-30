@@ -2,6 +2,7 @@
 // or "Mark unread" and "Delete"; the page has "Mark all read" and "Clear all" (asks first). The bell (CLI-96) shows only unread ones.
 import { api, type Notice } from "../api.ts";
 import { errorText, type App } from "../app.ts";
+import { ask } from "../ask.ts";
 import { h } from "../dom.ts";
 import { glyph } from "../icon.ts";
 import { inboxChanged, nextBefore, noticeLink } from "../inbox.ts";
@@ -95,9 +96,9 @@ export function inboxSection(app: App): HTMLElement {
     });
   });
 
-  clear.addEventListener("click", () => {
+  clear.addEventListener("click", async () => {
     const upTo = newestId(notices);
-    if (upTo === null || !confirm(t("clearInboxConfirm"))) return;
+    if (upTo === null || !await ask(t, t("clearInboxConfirm"), "clearInbox", true)) return;
     void change(async () => {
       await api.clearInbox(upTo);
       notices = [];

@@ -2,6 +2,7 @@
 import { ApiError, api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { codeBlock } from "./codeView.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { editIcon } from "./cropper.ts";
 import { botFace } from "./icon.ts";
@@ -316,7 +317,7 @@ export function botPageScreen(app: App, username: string): Screen {
   }
 
   async function rotate(current: BuilderBot): Promise<void> {
-    if (!confirm(t("newTokenConfirm"))) return;
+    if (!await ask(t, t("newTokenConfirm"), "newToken")) return;
     try {
       token = await api.rotateToken(current.id);
       toast(t("tokenMade"));
@@ -328,7 +329,7 @@ export function botPageScreen(app: App, username: string): Screen {
 
   // REL-49: gone at once for the owner and its users (the admin keeps its chats), so ask first.
   async function remove(current: BuilderBot): Promise<void> {
-    if (!confirm(t("deleteBotConfirm").replace("{name}", `@${current.username}`))) return;
+    if (!await ask(t, t("deleteBotConfirm").replace("{name}", `@${current.username}`), "delete", true)) return;
     try {
       await api.deleteBot(current.id);
       toast(t("botDeleted"));
