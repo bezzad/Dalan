@@ -40,6 +40,8 @@ URL: {site}/api/mcp (Streamable HTTP, stateless). Header: `Authorization: Bearer
 
 Tools: `list_bots`, `create_bot` (username, name), `rotate_token` (bot_id), `bot_status` (bot_id), `set_bot_icon` (bot_id, image_base64: PNG, JPEG or WebP).
 
+The MCP tools and the CLI below are for bots. Sites, their login and passkeys are in the `dalan` agent and the HTTP API (see "Run a web app" and "Only the owner, with a passkey").
+
 Claude Code:
 
     claude mcp add --transport http dalan {site}/api/mcp --header "Authorization: Bearer $DALAN_KEY"
