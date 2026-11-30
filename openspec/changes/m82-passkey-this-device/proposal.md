@@ -1,4 +1,4 @@
-# m81: Add a passkey on this device, with one tap
+# m82: Add a passkey on this device, with one tap
 
 ## Why
 Owner (2026-11-30): today a passkey is added only with a one-time link from the terminal (`dalan passkey link`, SITE-31),
