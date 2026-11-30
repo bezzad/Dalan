@@ -48,8 +48,8 @@ bash "$src/scripts/build-release.sh" "$out" || give_up "Build"
 for file in "$dir/current/agent/"*; do
   [ -e "$file" ] && [ ! -e "$out/agent/$(basename "$file")" ] && cp "$file" "$out/agent/"
 done
-# OPS-17: the shown version is v<major.minor from VERSION>.<commits on main since VERSION changed>, so every update counts up;
-# the owner raises VERSION for a bigger step. The release folder keeps the sha name.
+# OPS-17: the shown version is v<main from VERSION>.<major: code commits>.<revision: docs-only commits> (deploy/version.sh),
+# so every update counts up; the owner raises VERSION for a bigger step. The release folder keeps the sha name.
 shown=$(bash "$src/deploy/version.sh" "$src" "$sha")
 DEPLOY_HOST=local DEPLOY_DIR="$dir" bash "$src/deploy/deploy.sh" "$out" "$version" "$shown" || give_up "Deploy"
 # OPS-27: this commit's units and root tools, for dalan-units.path (root) to put in place; the stamp starts it.

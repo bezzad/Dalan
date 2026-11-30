@@ -2,9 +2,7 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
-
 ## Requirements
-
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -2125,3 +2123,43 @@ In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see it
 - **THEN** no bot is chosen, step 2 has no "Replace token" button, and step 4 shows `/@your_bot`
 - **WHEN** they press "Use one of my bots" and choose `@mofidbot`, then "Replace token"
 - **THEN** the question names `@mofidbot`, and only after yes is its token replaced
+
+### Requirement: CLI-145 Changelog
+`/changelog` SHALL be a public page, linked in the Resources column of every public page's footer. The client build SHALL write `changelog.json` from the first-parent history of main, with no person or AI writing it: one entry per commit, newest first, with the version the server shows (OPS-17), the time, the title and the pull request. A fix SHALL get a "Fix" tag. The file SHALL NOT be part of the service worker's hash (CLI-124).
+
+#### Scenario: A release
+- **GIVEN** VERSION is `1.1` and main has 212 commits after it changed
+- **WHEN** the newest commit is built
+- **THEN** the first entry is `v1.1.212 / 2026-11-30 19:26` with its title, the same version as `/health`
+
+#### Scenario: Before any VERSION
+- **WHEN** the 7th commit of main, older than VERSION, is listed
+- **THEN** its version is `v0.0.7`
+
+#### Scenario: How an entry looks
+- **WHEN** the page shows an entry, in Persian or in English
+- **THEN** it reads `<version> / <yyyy-MM-dd HH:mm in Tehran>` with the title under it, left to right, Latin digits
+
+#### Scenario: A fix
+- **WHEN** a commit's title is "Fix bot icon editor: picture blocked by the CSP (#198)"
+- **THEN** its entry shows the title with `(#198)` and a "Fix" tag
+- **AND** only these words in a title make a fix: fix, fixes, fixed, fixing, bug, bugs, broken, no longer, crash, crashes, revert, reverts, hotfix, regression
+
+#### Scenario: A title names Iran
+- **WHEN** a commit's title is "Milestone 11: Iran server setup"
+- **THEN** its entry says "Milestone 11: the country server setup" (CLI-41)
+
+#### Scenario: No code history
+- **GIVEN** a copy of the code without its history
+- **WHEN** it is built
+- **THEN** the list is empty and the page says so
+
+#### Scenario: Footer link
+- **WHEN** a public page is drawn, in Persian or in English
+- **THEN** the Resources column of its footer links `/changelog`
+
+#### Scenario: A server-only release
+- **GIVEN** a commit that changes only server code
+- **WHEN** it is built
+- **THEN** `changelog.json` has a new entry, but the service worker's hash does not change and no open app reloads
+

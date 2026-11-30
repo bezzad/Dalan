@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { changelogEntries } from "./src/changelog.ts";
+import { readCommits } from "./history.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const path = (...parts) => root + parts.join("/");
@@ -26,26 +27,11 @@ cpSync(path("node_modules/@fontsource-variable/source-serif-4/LICENSE"), path("d
 cpSync(path("node_modules/@fontsource-variable/noto-naskh-arabic/files/noto-naskh-arabic-arabic-wght-normal.woff2"), path("dist/fonts/naskh.woff2"));
 cpSync(path("node_modules/@fontsource-variable/noto-naskh-arabic/LICENSE"), path("dist/fonts/OFL-NotoNaskhArabic.txt"));
 
-// CLI-145: the changelog, from the git history of main (first parent: one entry per pull request). No git (a copy
-// without .git): an empty list, and the page says so.
-writeFileSync(path("dist/changelog.json"), JSON.stringify(changelogEntries(gitCommits())));
-
-function gitCommits() {
-  const git = (...args) => execFileSync("git", ["-C", path(".."), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
-  try {
-    const changed = new Set(git("log", "--first-parent", "--format=%H", "HEAD", "--", "VERSION").split("\n").filter(Boolean));
-    return git("log", "--first-parent", "--reverse", "--format=%H%x1f%cI%x1f%s", "HEAD").split("\n").filter(Boolean).map(line => {
-      const [sha, date, title] = line.split("\x1f");
-      if (!changed.has(sha)) return { date, title };
-      let versionFile = "";
-      try { versionFile = git("show", `${sha}:VERSION`); } catch { /* VERSION was deleted */ }
-      return { date, title, versionFile };
-    });
-  } catch {
-    console.warn("No git history: changelog.json is empty");
-    return [];
-  }
-}
+// CLI-145: the changelog, from the git history of main (first parent: one commit per pull request); only main and
+// major releases, no docs-only revisions (OPS-17). No git (a copy without .git): an empty list, and the page says so.
+let commits = [];
+try { commits = readCommits(path("..")); } catch { console.warn("No git history: changelog.json is empty"); }
+writeFileSync(path("dist/changelog.json"), JSON.stringify(changelogEntries(commits)));
 
 // CLI-124: a hash of every built file goes into sw.js, so a new release is a new service worker and open apps reload.
 // The same client gives the same hash, so a server-only release reloads nobody. changelog.json changes with every
