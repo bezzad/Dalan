@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-135, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
+// Rules: CLI-26, CLI-68, CLI-135, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
 // In a real browser: the home page in the look of ngrok's (owner, 2026-11-28): one call in the hero, the display font
 // served by Dalan, a colour per card, "Try it now" with its install line, the strip, and no sideways scroll on a phone.
 import { expect, test, type Page } from "@playwright/test";
@@ -121,4 +121,29 @@ test("CLI-109 a click anywhere on a plan card opens its guide, with a hand curso
   const hub = (await card.locator(".hub").boundingBox())!;
   await page.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
   await expect(page).toHaveURL(/\/guide\/site$/);
+});
+
+/** CLI-68: the gap from the header's bottom to the plans' label, once the scroll has stopped. */
+async function gapBelowHeader(page: Page): Promise<number> {
+  let last = -1;
+  await expect.poll(async () => {
+    const y = await page.evaluate(() => scrollY);
+    const still = y === last;
+    last = y;
+    return still && y > 0;
+  }, { intervals: [250] }).toBe(true);
+  return page.evaluate(() => document.querySelector("#plans .label")!.getBoundingClientRect().top - document.querySelector("header.site")!.getBoundingClientRect().bottom);
+}
+
+test(`CLI-68 "Get started (free)" stops with the plans below the header, not under it`, async ({ page }) => {
+  await open(page, "en");
+  await page.locator(".hero button").click();
+  expect(await gapBelowHeader(page)).toBeGreaterThanOrEqual(0);
+});
+
+test("CLI-68 the address /#plans opens with the plans below the header", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.goto("/#plans");
+  await expect(page.locator("#plans .label")).toBeVisible();
+  expect(await gapBelowHeader(page)).toBeGreaterThanOrEqual(0);
 });
