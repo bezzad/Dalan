@@ -1,4 +1,4 @@
-# m85: a public changelog
+# m87: a public changelog
 
 ## Why
 The owner (2026-11-30) wants to see what every release changed, from the site, without asking an AI to read the code.
