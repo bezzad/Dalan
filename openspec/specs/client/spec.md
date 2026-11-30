@@ -853,7 +853,7 @@ No text, example, test or doc of the product SHALL name a personal or company pr
 - **THEN** it is `mysite`
 
 ### Requirement: CLI-68 A new page starts at the top
-When the person goes to another address of the site (a header or footer link, the menu, a button), the screen SHALL scroll to the top. A link with a `#part` SHALL scroll to that part instead. Back and Forward SHALL keep the browser's own scroll place. This holds on a phone too, where the header and footer links are far apart.
+When the person goes to another address of the site (a header or footer link, the menu, a button), the screen SHALL scroll to the top. A link with a `#part` SHALL scroll to that part instead, and the part SHALL show below the sticky header, not under it. Back and Forward SHALL keep the browser's own scroll place. This holds on a phone too, where the header and footer links are far apart.
 
 #### Scenario: Footer link from the bottom
 - **GIVEN** the person scrolled to the bottom of the landing page
@@ -863,6 +863,10 @@ When the person goes to another address of the site (a header or footer link, th
 #### Scenario: Link with a part
 - **WHEN** the person presses a link to `/#plans`
 - **THEN** the screen scrolls to the plans, not to the top
+
+#### Scenario: The part is below the header
+- **WHEN** the person presses "Get started (free)", or opens the address `/#plans`
+- **THEN** the top of the plans, with their label, shows below the header
 
 ### Requirement: CLI-69 No zoom on a focused field
 The page SHALL have the viewport `width=device-width, initial-scale=1` with no `maximum-scale` and no `user-scalable`, and the style sheet SHALL set a font size of at least 16px on every field, so a focused field never zooms the page. A person SHALL still be able to zoom with a pinch or a double tap (owner, 2026-11-25: people with poor eyesight need it).
@@ -2101,3 +2105,4 @@ The client SHALL never use the browser's `confirm()`, `alert()` or `prompt()`. E
 #### Scenario: A bot's alert
 - **WHEN** a bot answers a button press with `show_alert` and a text
 - **THEN** the text shows in Dalan's own box with Close
+
