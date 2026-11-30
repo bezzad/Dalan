@@ -2,9 +2,7 @@
 
 ## Purpose
 Defines how the running Dalan server reports its health, starts, stops, logs and reads settings, so it can run under systemd or any container platform.
-
 ## Requirements
-
 ### Requirement: OPS-01 Liveness endpoint
 The server SHALL answer `GET /health` with HTTP 200 and a JSON body with `status` set to `ok` and `version` set to the release version. It MUST NOT call the database or any other dependency.
 
@@ -415,3 +413,12 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 - **GIVEN** `requests/retention` is a link, or holds `count 0` or `days 5; rm -rf /`
 - **WHEN** `prune.sh` runs with `BACKUP_KEEP_DAYS=14`
 - **THEN** it keeps the archives of the last 14 days
+
+### Requirement: OPS-26 Cookie keys survive a restart
+The server SHALL keep its Data Protection key ring (passkey sessions, site login tickets, file view links) in the folder `Dalan:KeyFolder`, made when missing and readable only by the service user, under the application name `Dalan`, so a restart or a new release reads the same keys. When the setting is empty ASP.NET's default place SHALL be used (development and tests). The unit SHALL set it to `/var/lib/dalan/keys`.
+
+#### Scenario: A cookie after a restart
+- **GIVEN** a value protected by a server with `Dalan:KeyFolder` set
+- **WHEN** a new server process with the same folder, started from another release folder, reads it
+- **THEN** it gets the same value back
+
