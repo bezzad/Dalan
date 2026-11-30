@@ -10,7 +10,8 @@ const textFile = /\.(html|css|js|json|webmanifest|svg)$/;
 const allowed = ["http://www.w3.org/2000/svg"];
 
 test("CLI-03 no built client file names a foreign host", () => {
-  const files = readdirSync(dist, { recursive: true, encoding: "utf8" }).filter(file => textFile.test(file));
+  // changelog.json (CLI-143) is commit titles shown as text, never an address that is loaded.
+  const files = readdirSync(dist, { recursive: true, encoding: "utf8" }).filter(file => textFile.test(file) && file !== "changelog.json");
   assert.ok(files.includes("index.html") && files.includes("main.js"), "the client is not built: run npm run build");
 
   for (const file of files) {

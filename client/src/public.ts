@@ -15,12 +15,13 @@ import { about, categoryName, privacyPrefs, closing, faqItems, footerLine, hero,
 import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
+import { changelogHead, type ChangelogEntry } from "./changelog.ts";
 import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "verifyEmail" | "notFound";
+export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "verifyEmail", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "changelog", "verifyEmail", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -262,6 +263,18 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           }
           failed(failure);
         });
+      break;
+    }
+    case "changelog": {
+      // CLI-143: every release of main, newest first, made by the build from the code history; fixes have a tag.
+      const list = h("ol", { class: "changelog", dir: "ltr" });
+      body.append(h("h2", { class: "title" }, t("changelog")), h("p", { class: "note" }, t("changelogNote")), h("section", { class: "card" }, list), error);
+      fetch("/changelog.json").then(response => response.ok ? response.json() as Promise<ChangelogEntry[]> : Promise.reject(new Error(String(response.status)))).then(
+        entries => list.replaceChildren(...entries.length ? entries.map(entry => h("li", { class: entry.fix ? "fix" : "" },
+          h("span", { class: "head" }, changelogHead(entry)),
+          entry.fix ? h("span", { class: "tag-fix" }, t("changelogFix")) : "",
+          h("span", { class: "what" }, entry.pr ? `${entry.title} (#${entry.pr})` : entry.title))) : [h("li", { class: "note" }, t("changelogEmpty"))]),
+        failed);
       break;
     }
     case "showcase":
@@ -593,7 +606,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     h("div", { class: "columns" },
       column(labels[lang].product, ...products[lang].map(product => link(product.guide, product.label)), link("/showcase", t("showcase"))),
       column(labels[lang].resources, link("/guide", t("guide")), link("/faq", t("faq")), link("/privacy", t("privacy")),
-        link(preferencesPath, privacyPrefs[lang].settings),
+        link(preferencesPath, privacyPrefs[lang].settings), link("/changelog", t("changelog")),
         h("a", { href: "/llms.txt" }, "llms.txt"), h("a", { href: "/dalan.mjs" }, "dalan.mjs")),
       column(t("appName"), link("/about", t("about")), link("/contact", t("contact")))),
     copyright,
