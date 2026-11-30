@@ -1,6 +1,7 @@
 // The list of the user's bots, and a field to open a bot by its username.
 import { api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
@@ -66,7 +67,7 @@ export function botsScreen(app: App): Screen {
   load();
 
   async function remove(bot: { id: number; username: string }): Promise<void> {
-    if (!confirm(t("deleteChatConfirm").replace("{name}", `@${bot.username}`))) return;
+    if (!await ask(t, t("deleteChatConfirm").replace("{name}", `@${bot.username}`), "deleteChat", true)) return;
     try {
       await api.deleteChat(bot.id);
       toast(t("chatDeleted"));

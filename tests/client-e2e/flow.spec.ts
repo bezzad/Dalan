@@ -26,10 +26,10 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(0).locator(".pill-line code")).toHaveText("$ docker build -t dalan http://localhost:4173/agent.Dockerfile");
     await os.getByRole("radio", { name: deviceName[lang].pi }).click();
     await expect(steps.nth(0).locator(".pill-line code")).toContainText("install.sh | sh");
-    // Kiri has no mark: it is under "…", which then shows its name.
-    await os.locator(".os-more button.os").click();
-    await os.locator(".os-menu button", { hasText: "Kiri" }).click();
-    await expect(os.locator(".os-more button.os")).toHaveText("Kiri");
+    // Kiri has its own mark, so no "…" is left.
+    await expect(os.locator(".os-more")).toHaveCount(0);
+    await os.getByRole("radio", { name: "Kiri" }).click();
+    await expect(os.getByRole("radio", { name: "Kiri" })).toHaveAttribute("aria-checked", "true");
     await expect(steps.nth(0).locator(".pill-line code")).toContainText("kiri build -t dalan");
     // Step 2: the key is made on the page and stays as dots until the eye.
     await steps.nth(1).locator("button.primary").click();
@@ -103,14 +103,15 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(1).locator("button.danger")).toHaveCount(0);
     await select.selectOption({ label: "@mofidbot" });
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@mofidbot");
-    const questions: string[] = [];
-    page.once("dialog", dialog => { questions.push(dialog.message()); void dialog.dismiss(); });
+    // CLI-143: Dalan's own box asks, names the bot, and Cancel sends nothing.
+    const box = page.locator("dialog.modal.ask");
     await steps.nth(1).locator("button.danger").click();
-    await expect.poll(() => questions.length).toBe(1);
-    expect(questions[0]).toContain("@mofidbot");
+    await expect(box.locator("p")).toContainText("@mofidbot");
+    await box.locator("button[value=no]").click();
+    await expect(box).toHaveCount(0);
     expect(posts).toEqual([]);
-    page.once("dialog", dialog => void dialog.accept());
     await steps.nth(1).locator("button.danger").click();
+    await box.locator("button.danger").click();
     await expect(steps.nth(1).locator(".pill-line")).toBeVisible();
     expect(posts).toEqual(["/api/builder/bots/4/token"]);
     // A new bot: made on the page, its token as dots, and no other bot's token replaced.

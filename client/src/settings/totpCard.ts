@@ -5,6 +5,7 @@
 import { api, type TrustedDevice } from "../api.ts";
 import { errorText, type App } from "../app.ts";
 import { latinDigits } from "../digits.ts";
+import { ask } from "../ask.ts";
 import { h } from "../dom.ts";
 import { toast } from "../toast.ts";
 import { recoveryFile } from "../totp.ts";
@@ -21,8 +22,8 @@ function svgNode(svg: string): Node {
 function trustedList(app: App, failed: (failure: unknown) => void): HTMLElement {
   const t = app.language.t.bind(app.language);
   const list = h("ul", { class: "sessions" });
-  const all = h("button", { type: "button", hidden: true, onclick: () => {
-    if (!confirm(t("trustedForgetAllConfirm"))) return;
+  const all = h("button", { type: "button", hidden: true, onclick: async () => {
+    if (!await ask(t, t("trustedForgetAllConfirm"), "trustedForgetAll")) return;
     api.forgetTrustedDevices().then(load, failed);
   } }, t("trustedForgetAll"));
 

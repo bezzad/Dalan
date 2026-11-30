@@ -87,3 +87,9 @@ test("CLI-135 the system of the visitor is chosen first", () => {
   assert.equal(guessDevice("Mozilla/5.0 (X11; Linux x86_64)"), "linux");
   assert.equal(guessDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), "linux");
 });
+
+test("CLI-135 every system of the site guide and the install line has its own mark, so no \"…\" is left", async () => {
+  const { deviceMark } = await import("../src/osPicker.ts");
+  for (const device of devices) assert.ok(deviceMark[device], `${device} has a mark`);
+  assert.equal(deviceMark.kiri, "kiri");
+});

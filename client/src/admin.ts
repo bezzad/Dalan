@@ -2,6 +2,7 @@
 // messages (ADM-18), settings (CLI-83), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
 import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ContactMessage, type ShowcaseRequest } from "./api.ts";
 import { errorText, type App } from "./app.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { toast } from "./toast.ts";
 import { siteStatsSection } from "./siteStats.ts";
@@ -91,12 +92,12 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     const range = number && (setting.min ?? null) !== null && (setting.max ?? null) !== null ? `${setting.min} – ${setting.max}` : "";
     const row = h("form", {
       class: "setting-row admin-setting",
-      onsubmit: event => {
+      onsubmit: async event => {
         event.preventDefault();
         const value = cleanValue(setting.kind, input.value);
         if (value === null) return;
         // A risky setting asks first, with the old and the new value.
-        if (setting.risky && !confirm(`${t("riskyConfirm")}\n${setting.value || "—"} → ${value}`)) return;
+        if (setting.risky && !await ask(t, `${t("riskyConfirm")}\n${setting.value || "—"} → ${value}`, "goOn", true)) return;
         api.setSetting(setting.key, value).then(replace, failed);
       },
     },
@@ -188,7 +189,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       // CLI-84: the admin may change a "no" into a "yes".
       ...(user.builder === "refused" ? [action("approve", async () => redraw(await api.setBuilder(user.id, true)))] : []),
       action(user.suspended ? "unsuspend" : "suspend", async () => {
-        if (user.suspended || confirm(t("suspendConfirm"))) redraw(await api.suspendUser(user.id, !user.suspended));
+        if (user.suspended || await ask(t, t("suspendConfirm"), "suspend", true)) redraw(await api.suspendUser(user.id, !user.suspended));
       }),
       action("tabAccess", async () => showAccess("user", String(user.id))));
   }
@@ -249,7 +250,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
           ["colLastSeen", shown.last_seen_at ? local(shown.last_seen_at) : "—"]),
         h("div", { class: "row wrap" },
           action(shown.suspended ? "unsuspend" : "suspend", async () => {
-            if (shown.suspended || confirm(t("suspendConfirm"))) draw(await api.suspendBot(shown.id, !shown.suspended));
+            if (shown.suspended || await ask(t, t("suspendConfirm"), "suspend", true)) draw(await api.suspendBot(shown.id, !shown.suspended));
           }),
           action("tabAccess", async () => showAccess("bot", String(shown.id))))));
     draw(bot);
@@ -421,9 +422,9 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       word.addEventListener("input", () => { go.disabled = !restoreAllowed(word.value); });
       const form = h("form", {
         class: "card danger column",
-        onsubmit: event => {
+        onsubmit: async event => {
           event.preventDefault();
-          if (!restoreAllowed(word.value) || !confirm(t("restoreConfirm"))) return;
+          if (!restoreAllowed(word.value) || !await ask(t, t("restoreConfirm"), "restore", true)) return;
           busy(go, async () => { await api.restoreBackup(backup.name, restoreWord); toast(t("restoreStarted")); await showBackup(); });
         },
       },
@@ -442,8 +443,8 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     // CLI-141: a step with no way back asks first (docs/UI.md); root deletes it, so the row says so until it is gone.
     const remove = (backup: Backup) => {
       const button = h("button", { type: "button", class: "small danger" }, t("delete"));
-      button.addEventListener("click", () => {
-        if (!confirm(t("backupDeleteConfirm"))) return;
+      button.addEventListener("click", async () => {
+        if (!await ask(t, t("backupDeleteConfirm"), "delete", true)) return;
         busy(button, async () => { await api.deleteBackup(backup.name); toast(t("backupDeleteStarted")); await showBackup(); });
       });
       return button;

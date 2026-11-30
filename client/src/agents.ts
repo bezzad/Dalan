@@ -2,6 +2,7 @@
 // CLI-110: "New key" and Documentation over the list; with no key, the empty state with both.
 import { ApiError, api, type AccessKey } from "./api.ts";
 import { errorText, type App } from "./app.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { docsMenu, emptyState, newButton } from "./listPage.ts";
 import { toast } from "./toast.ts";
@@ -96,7 +97,7 @@ export function agentsPart(app: App): HTMLElement {
   }
 
   async function remove(keyId: number): Promise<void> {
-    if (!confirm(t("deleteKeyConfirm"))) return;
+    if (!await ask(t, t("deleteKeyConfirm"), "deleteKey", true)) return;
     error.textContent = "";
     try {
       await api.deleteKey(keyId);

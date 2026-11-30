@@ -2017,9 +2017,9 @@ Wherever a command changes by system (landing install line, `/guide/site` step 1
 - **WHEN** the picker is drawn
 - **THEN** each system is a round button with only its mark, and its name is its tooltip and its accessible name
 
-#### Scenario: More systems
-- **WHEN** a builder presses "…" in step 1 of `/guide/site` and picks Kiri
-- **THEN** "…" shows "Kiri" and the pill shows `kiri build -t dalan <site>/agent.Dockerfile`
+#### Scenario: Kiri has its mark
+- **WHEN** a builder presses the Kiri mark (its leaning face, owner 2026-11-30) in step 1 of `/guide/site`
+- **THEN** Kiri is chosen, no "…" is shown, and the pill shows `kiri build -t dalan <site>/agent.Dockerfile`
 
 ### Requirement: CLI-136 A short hero and a free start
 The hero SHALL have only a two-line title naming bots and sites (CLI-126) and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).

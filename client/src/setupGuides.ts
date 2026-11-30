@@ -3,6 +3,7 @@
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
 import { defaultSiteName, serviceCommands } from "./appGuide.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { codeBox, command, flow, picker, trafficTable, waiting, type FlowStep } from "./flow.ts";
 import { botServiceCode } from "./guide.ts";
@@ -216,7 +217,8 @@ export function botFlow(context: FlowContext): HTMLElement {
   }
 
   async function rotate(): Promise<void> {
-    if (!bot || !confirm(t("replaceTokenConfirm").replaceAll("{name}", `@${bot.username}`))) return;
+    // CLI-143: Dalan's own box; red, as the bot stops.
+    if (!bot || !await ask(t, t("replaceTokenConfirm").replaceAll("{name}", `@${bot.username}`), "replaceToken", true)) return;
     try {
       token = (await api.rotateToken(bot.id)).token;
       toast(t("tokenMade"));

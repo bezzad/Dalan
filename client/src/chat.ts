@@ -6,6 +6,7 @@
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
 import { api, type Bot, type Command } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
+import { tell } from "./ask.ts";
 import { botInfo, botLink, chatHeader, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
 import { Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
 import { h } from "./dom.ts";
@@ -766,7 +767,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       if (botId !== bot?.id) return;
       if (presses.answered(answer.callback_id)) draw();
       if (!answer.text) return;
-      if (answer.show_alert) alert(answer.text);
+      if (answer.show_alert) void tell(t, answer.text);
       else note.textContent = answer.text;
     },
   };
