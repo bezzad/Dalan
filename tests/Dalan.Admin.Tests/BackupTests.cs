@@ -156,6 +156,82 @@ public sealed class BackupTests(PostgresServer postgres) : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "ADM-28")]
+    public async Task ADM28_delete_an_archive()
+    {
+        Directory.CreateDirectory(_folder);
+        await File.WriteAllBytesAsync(Path.Combine(_folder, "dalan-2026-11-28-070000.tar.gz"), Archive, Cancel);
+        await using var app = await StartAsync();
+        var (admin, _) = await app.AdminAsync();
+
+        var response = await admin.DeleteAsync("/api/admin/backups/dalan-2026-11-28-070000.tar.gz", Cancel);
+        var list = await admin.JsonAsync("/api/admin/backups");
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.True(File.Exists(Path.Combine(_folder, "requests", "delete-dalan-2026-11-28-070000.tar.gz")));
+        Assert.Equal("dalan-2026-11-28-070000.tar.gz", Assert.Single(list.Rows("deleting")).GetString());
+        Assert.Equal(["backup.delete"], await AuditActionsAsync(admin));
+    }
+
+    [Theory]
+    [Trait("Rule", "ADM-28")]
+    [InlineData("..%2Fdalan.env")]
+    [InlineData("dalan-2026-11-28-080000.tar.gz")]
+    public async Task ADM28_a_path_or_unknown_name_is_not_deleted(string name)
+    {
+        Directory.CreateDirectory(_folder);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "dalan.env"), "secret", Cancel);
+        await using var app = await StartAsync();
+        var (admin, _) = await app.AdminAsync();
+
+        var response = await admin.DeleteAsync($"/api/admin/backups/{name}", Cancel);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("backup_not_found", await response.ErrorCodeAsync());
+        Assert.False(Directory.Exists(Path.Combine(_folder, "requests")));
+        Assert.Empty(await AuditActionsAsync(admin));
+    }
+
+    [Fact]
+    [Trait("Rule", "ADM-29")]
+    public async Task ADM29_keep_the_newest_5()
+    {
+        await using var app = await StartAsync();
+        var (admin, _) = await app.AdminAsync();
+        var before = await admin.JsonAsync("/api/admin/backups");
+
+        var response = await admin.PutAsJsonAsync("/api/admin/backups/retention", new { keep = "count", value = 5 }, Cancel);
+        var retention = (await admin.JsonAsync("/api/admin/backups")).GetProperty("retention");
+
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, before.GetProperty("retention").ValueKind);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("count 5\n", await File.ReadAllTextAsync(Path.Combine(_folder, "requests", "retention"), Cancel));
+        Assert.Equal("count", retention.GetProperty("keep").GetString());
+        Assert.Equal(5, retention.GetProperty("value").GetInt32());
+        Assert.Equal(["backup.retention"], await AuditActionsAsync(admin));
+    }
+
+    [Theory]
+    [Trait("Rule", "ADM-29")]
+    [InlineData("""{"keep": "count", "value": 0}""")]
+    [InlineData("""{"keep": "days", "value": 10000}""")]
+    [InlineData("""{"keep": "weeks", "value": 2}""")]
+    [InlineData("""{"keep": "days"}""")]
+    [InlineData("""not json""")]
+    public async Task ADM29_a_bad_value_is_refused(string body)
+    {
+        await using var app = await StartAsync();
+        var (admin, _) = await app.AdminAsync();
+
+        var response = await admin.PutAsync("/api/admin/backups/retention",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"), Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("bad_retention", await response.ErrorCodeAsync());
+        Assert.False(File.Exists(Path.Combine(_folder, "requests", "retention")));
+    }
+
+    [Fact]
     [Trait("Rule", "ADM-22")]
     public async Task ADM22_not_gzip_or_too_large_is_not_kept()
     {

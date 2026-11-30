@@ -138,3 +138,51 @@ ln -s "$tmp/secret" "$requests/restore"
 if DALAN_ROOT="$new" bash "$deploy/restore.sh" --request >/dev/null 2>&1; then fail "a link as the request was read"; fi
 [ ! -L "$requests/restore" ] || fail "the link request was not removed"
 echo "PASS OPS-20 a restore request is done once and only by name"
+
+# Rule: OPS-25 keep the newest 2
+p="$tmp/prune"; pdir="$p/var/backups/dalan"; mkdir -p "$pdir"/{uploads,requests}
+fresh() { rm -rf "${pdir:?}"/dalan-* "$pdir"/uploads/* "$pdir"/requests/*; }
+touch -d '-3 days' "$pdir/dalan-2026-11-27-000000.tar.gz"; touch -d '-2 days' "$pdir/dalan-2026-11-28-000000.tar.gz"
+touch -d '-1 day' "$pdir/dalan-2026-11-29-000000.tar.gz"
+touch -d '-40 days' "$pdir/uploads/dalan-upload-a.tar.gz" "$pdir/uploads/dalan-upload-b.tar.gz"
+echo 'count 2' > "$pdir/requests/retention"
+DALAN_ROOT="$p" bash "$deploy/prune.sh" >/dev/null || fail "prune failed"
+[ "$(ls "$pdir" | grep -c '\.tar\.gz$')" = 2 ] && [ ! -e "$pdir/dalan-2026-11-27-000000.tar.gz" ] || fail "count 2 kept: $(ls "$pdir")"
+[ "$(ls "$pdir/uploads" | wc -l)" = 2 ] || fail "count 2 deleted uploads: $(ls "$pdir/uploads")"
+[ -f "$pdir/requests/retention" ] || fail "the retention file was removed"
+echo "PASS OPS-25 keeps the newest N"
+
+# Rule: OPS-25 only old archives
+fresh
+touch -d '-20 days' "$pdir/dalan-2026-11-10-000000.tar.gz"; touch -d '-30 days' "$pdir/dalan-2026-10-31-000000.tar.gz"
+echo 'days 7' > "$pdir/requests/retention"
+DALAN_ROOT="$p" bash "$deploy/prune.sh" >/dev/null || fail "prune failed"
+[ -f "$pdir/dalan-2026-11-10-000000.tar.gz" ] || fail "the newest archive was deleted"
+[ ! -e "$pdir/dalan-2026-10-31-000000.tar.gz" ] || fail "the 30-day-old archive was kept"
+echo "PASS OPS-25 the newest archive stays"
+
+# Rule: OPS-25 a delete request
+fresh
+touch "$pdir/dalan-2026-11-28-070000.tar.gz" "$pdir/dalan-2026-11-29-070000.tar.gz" "$pdir/uploads/dalan-upload-c.tar.gz" "$p/secret"
+touch "$pdir/requests/delete-dalan-2026-11-28-070000.tar.gz" "$pdir/requests/delete-x" "$pdir/requests/delete-dalan-upload-c.tar.gz"
+ln -s "$p/secret" "$pdir/dalan-link.tar.gz"; touch "$pdir/requests/delete-dalan-link.tar.gz"
+DALAN_ROOT="$p" bash "$deploy/prune.sh" >/dev/null || fail "prune failed"
+[ -z "$(ls -A "$pdir/requests")" ] || fail "requests left: $(ls "$pdir/requests")"
+[ ! -e "$pdir/dalan-2026-11-28-070000.tar.gz" ] && [ ! -e "$pdir/uploads/dalan-upload-c.tar.gz" ] || fail "asked archives kept"
+[ -f "$pdir/dalan-2026-11-29-070000.tar.gz" ] && [ -f "$p/secret" ] && [ -L "$pdir/dalan-link.tar.gz" ] || fail "deleted what was not asked, or a link"
+echo "PASS OPS-25 a delete request deletes only that archive"
+
+# Rule: OPS-25 a bad retention file
+for bad in link 'count 0' 'days 5; rm -rf /' 'count 99999'; do
+  fresh
+  touch -d '-10 days' "$pdir/dalan-2026-11-20-000000.tar.gz"; touch -d '-20 days' "$pdir/dalan-2026-11-10-000000.tar.gz"
+  touch "$pdir/dalan-2026-11-30-000000.tar.gz"
+  if [ "$bad" = link ]; then echo 'count 1' > "$p/retention"; ln -s "$p/retention" "$pdir/requests/retention"
+  else echo "$bad" > "$pdir/requests/retention"; fi
+  DALAN_ROOT="$p" BACKUP_KEEP_DAYS=14 bash "$deploy/prune.sh" >/dev/null || fail "prune failed with $bad"
+  [ -f "$pdir/dalan-2026-11-20-000000.tar.gz" ] && [ ! -e "$pdir/dalan-2026-11-10-000000.tar.gz" ] || fail "$bad was not 14 days: $(ls "$pdir")"
+done
+grep -qx 'PathExistsGlob=/var/backups/dalan/requests/delete-\*' "$deploy/dalan-prune.path" || fail "prune path unit: delete"
+grep -qx 'PathChanged=/var/backups/dalan/requests/retention' "$deploy/dalan-prune.path" || fail "prune path unit: retention"
+grep -q 'prune.sh' "$deploy/backup.sh" || fail "backup.sh does not prune"
+echo "PASS OPS-25 a bad retention file means BACKUP_KEEP_DAYS"

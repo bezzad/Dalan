@@ -214,6 +214,16 @@ export interface Backups {
   restore_waiting: boolean;
   backup_status: string | null;
   restore_status: string | null;
+  /** ADM-28: the names root's prune.sh has not deleted yet. */
+  deleting: string[];
+  /** ADM-29: the admin's choice; null: the server's start value (BACKUP_KEEP_DAYS). */
+  retention: Retention | null;
+}
+
+/** ADM-29: keep the newest `value` backups, or those of the last `value` days. */
+export interface Retention {
+  keep: "count" | "days";
+  value: number;
 }
 
 /** ADM-09 */
@@ -567,6 +577,8 @@ export const api = {
   backupUrl: (name: string) => `/api/admin/backups/${encodeURIComponent(name)}`,
   uploadBackup: (file: Blob) => call<Backup>("POST", "/api/admin/backups/upload", file),
   restoreBackup: (name: string, confirm: string) => call<null>("POST", `/api/admin/backups/${encodeURIComponent(name)}/restore`, { confirm }),
+  deleteBackup: (name: string) => call<null>("DELETE", `/api/admin/backups/${encodeURIComponent(name)}`),
+  saveRetention: (retention: Retention) => call<null>("PUT", "/api/admin/backups/retention", retention),
   showcaseRequests: async () => (await call<{ entries: ShowcaseRequest[] }>("GET", "/api/admin/showcase")).entries,
   reviewShowcase: (botId: number, approve: boolean) => call<null>("POST", `/api/admin/showcase/${botId}`, { approve }),
   commands: async (botId: number) =>

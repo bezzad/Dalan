@@ -1,0 +1,11 @@
+# OPS-20, OPS-25: the dashboard deletes a backup (requests/delete-<name>) or changes how many to keep (requests/retention).
+[Unit]
+Description=Dalan backup delete and retention on request
+
+[Path]
+PathExistsGlob=/var/backups/dalan/requests/delete-*
+PathChanged=/var/backups/dalan/requests/retention
+Unit=dalan-prune.service
+
+[Install]
+WantedBy=paths.target

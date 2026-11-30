@@ -41,7 +41,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
 | Admin | `/dashboard/admin/messages` | contact messages | admin |
 | Admin | `/dashboard/admin/settings` | every setting (CLI-83) | admin |
-| Admin | `/dashboard/admin/access`, `/audit`, `/backup` | access log, audit log, backups | admin |
+| Admin | `/dashboard/admin/access`, `/audit`, `/backup` | access log, audit log, backups (download, restore, delete, what the daily backup keeps) | admin |
 
 An admin without 2FA sees only its set-up on admin pages (SEC-15). An admin address for anyone else is "Not found".
 

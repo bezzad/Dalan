@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { adminListQuery, backupDetail, backupSize, backupStatus, botCells, restoreAllowed, userCells } from "../src/adminTables.ts";
+import { adminListQuery, backupDetail, backupKept, backupSize, backupStatus, retentionValue, botCells, restoreAllowed, userCells } from "../src/adminTables.ts";
 import { dashboardMenu, dashboardTarget, sectionPath, type SettingsUser } from "../src/settings/model.ts";
 
 const t = (key: string) => ({ approved: "Approved", requested: "Requested", refused: "Refused", none: "None" } as Record<string, string>)[key] ?? key;
@@ -85,4 +85,21 @@ test("CLI-99 Restore needs the word RESTORE and asks first; it says everyone log
   const api = source("api.ts");
   assert.match(api, /"\/api\/admin\/backups\/upload"/);
   assert.match(api, /`\/api\/admin\/backups\/\$\{encodeURIComponent\(name\)\}\/restore`, \{ confirm \}/);
+});
+
+test("CLI-140 Delete asks first and the row says Deleting; the Keep card says what is kept", () => {
+  const words = (key: string) => ({
+    backupKeptCount: "newest {n}", backupKeptDays: "last {n} days", backupKeptDefault: "start value" } as Record<string, string>)[key] ?? key;
+  assert.equal(backupKept(null, words), "start value");
+  assert.equal(backupKept({ keep: "count", value: 5 }, words), "newest 5");
+  assert.equal(backupKept({ keep: "days", value: 30 }, words), "last 30 days");
+  assert.equal(retentionValue(" 7 "), 7);
+  assert.equal(retentionValue("9999"), 9999);
+  for (const bad of ["", "0", "10000", "2.5", "-1", "x"]) assert.equal(retentionValue(bad), null, bad);
+  const admin = source("admin.ts");
+  assert.match(admin, /if \(!confirm\(t\("backupDeleteConfirm"\)\)\) return;/);
+  assert.match(admin, /state\.deleting\.includes\(backup\.name\)\s*\? \[h\("span", \{ class: "note" \}, t\("backupDeleting"\)\)\]/);
+  const api = source("api.ts");
+  assert.match(api, /call<null>\("DELETE", `\/api\/admin\/backups\/\$\{encodeURIComponent\(name\)\}`\)/);
+  assert.match(api, /call<null>\("PUT", "\/api\/admin\/backups\/retention", retention\)/);
 });

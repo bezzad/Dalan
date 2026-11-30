@@ -215,13 +215,13 @@ printf 'DALAN_SITE_DOMAIN=%s\nDALAN_API_DOMAIN=%s\nDALAN_TUNNEL_DOMAIN=%s\nAdmin
   "$site" "$api" "$tunnel" "$site" "$api" "$site" "$tunnel" "${SITES_DOMAIN:-}" "${SITES_DOMAIN:-}" > "$domains_file"
 chmod 644 "$domains_file"
 rm -f "$root/etc/dalan/caddy.env"
-install -m 755 "$here/backup.sh" "$here/restore.sh" "$here/drill.sh" "$root/opt/dalan/tools/"
-for unit in dalan.service caddy.service dalan-backup.service dalan-backup.timer dalan-backup.path dalan-restore.path dalan-restore.service; do
+install -m 755 "$here/backup.sh" "$here/restore.sh" "$here/prune.sh" "$here/drill.sh" "$root/opt/dalan/tools/"
+for unit in dalan.service caddy.service dalan-backup.service dalan-backup.timer dalan-backup.path dalan-restore.path dalan-restore.service dalan-prune.path dalan-prune.service; do
   install -m 644 "$here/$unit" "$root/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
 systemctl enable dalan.service
-systemctl enable --now dalan-backup.timer dalan-backup.path dalan-restore.path
+systemctl enable --now dalan-backup.timer dalan-backup.path dalan-restore.path dalan-prune.path
 
 if [ "${PULL_DEPLOY:-}" = 1 ]; then
   echo "Build on this server (OPS-16)"
