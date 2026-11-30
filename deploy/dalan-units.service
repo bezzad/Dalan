@@ -1,0 +1,9 @@
+# OPS-27: put Dalan's units and root tools of the deployed commit in place (units.sh). Started by dalan-units.path.
+# Root, because the units and tools are root's.
+[Unit]
+Description=Dalan units and tools update
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dalan/tools/units.sh
+PrivateTmp=true

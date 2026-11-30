@@ -9,7 +9,7 @@ mkdir -p "$bin" "$state" "$root"/{etc/sudoers.d,etc/dkimkeys,etc/systemd/system,
 
 # The setup folder as install.sh copies it: deploy/ plus a fake caddy binary.
 src="$tmp/dalan-setup"; mkdir "$src"
-cp "$deploy"/{setup.sh,backup.sh,restore.sh,drill.sh,Caddyfile,dalan.service,caddy.service,dalan-backup.service,dalan-backup.timer,dalan-backup.path,dalan-restore.path,dalan-restore.service,prune.sh,dalan-prune.path,dalan-prune.service} "$src/"
+cp "$deploy"/{setup.sh,backup.sh,restore.sh,drill.sh,Caddyfile,dalan.service,caddy.service,dalan-backup.service,dalan-backup.timer,dalan-backup.path,dalan-restore.path,dalan-restore.service,prune.sh,dalan-prune.path,dalan-prune.service,units.sh,dalan-units.path,dalan-units.service} "$src/"
 cp "$deploy"/{wildcard-cert.sh,dalan-cert.service,dalan-cert.timer} "$src/"
 printf '#!/bin/sh\n' > "$src/caddy"; echo 'caddy 2.11.9' > "$src/caddy.version"
 echo 'ssh-ed25519 AAAA ci-deploy' > "$src/deploy.pub"
@@ -94,6 +94,9 @@ for unit in dalan-backup.path dalan-restore.path dalan-restore.service dalan-pru
 done
 grep -qF 'systemctl enable --now dalan-backup.timer dalan-backup.path dalan-restore.path dalan-prune.path' "$state/commands.log" || fail "path units not started"
 [ -x "$root/opt/dalan/tools/restore.sh" ] && [ -x "$root/opt/dalan/tools/prune.sh" ] || fail "restore.sh or prune.sh not installed"
+# Rule: OPS-27 setup installs the watcher that puts each deploy's units in place
+[ -x "$root/opt/dalan/tools/units.sh" ] && [ -f "$root/etc/systemd/system/dalan-units.path" ] && [ -f "$root/etc/systemd/system/dalan-units.service" ] || fail "units.sh or its units not installed"
+grep -qF 'systemctl enable --now dalan-units.path' "$state/commands.log" || fail "dalan-units.path not started"
 [ -d "$root/var/backups/dalan/uploads" ] && [ -d "$root/var/backups/dalan/requests" ] || fail "backup folders not made"
 [ "$(stat -c %a "$root/var/backups/dalan")" = 750 ] && [ "$(stat -c %a "$root/var/backups/dalan/requests")" = 700 ] || fail "backup folder modes"
 grep -qx 'PathExists=/var/backups/dalan/requests/backup' "$root/etc/systemd/system/dalan-backup.path" || fail "backup path unit"
@@ -383,7 +386,7 @@ chmod +x "$inst/bin"/*
 mkdir "$inst/pkg" && printf '#!/bin/sh\n' > "$inst/pkg/caddy" && tar -czf "$inst/caddy_${ci_version}_linux_amd64.tar.gz" -C "$inst/pkg" caddy
 PATH="$inst/bin:$PATH" bash "$deploy/install.sh" admin@server dalanet.ir api.dalanet.ir "$src/deploy.pub" >/dev/null || fail "install.sh failed"
 grep -q "releases/download/v${ci_version}/caddy_${ci_version}_linux_amd64.tar.gz" "$inst/urls.log" || fail "install.sh did not fetch Caddy $ci_version"
-for f in caddy setup.sh drill.sh backup.sh restore.sh prune.sh dalan-prune.path dalan-prune.service dalan-backup.path dalan-restore.path dalan-restore.service Caddyfile caddy.service deploy.pub; do [ -f "$inst/copied/$f" ] || fail "$f not copied"; done
+for f in caddy setup.sh drill.sh backup.sh restore.sh prune.sh units.sh dalan-units.path dalan-units.service dalan-prune.path dalan-prune.service dalan-backup.path dalan-restore.path dalan-restore.service Caddyfile caddy.service deploy.pub; do [ -f "$inst/copied/$f" ] || fail "$f not copied"; done
 grep -q "ssh -t admin@server sudo bash /tmp/dalan-setup/setup.sh 'dalanet.ir' 'api.dalanet.ir' /tmp/dalan-setup/deploy.pub" "$inst/remote.log" || fail "setup not run: $(cat "$inst/remote.log")"
 [ -f "$inst/copied/settings.env" ] && [ ! -s "$inst/copied/settings.env" ] || fail "settings.env should be empty without settings"
 rm -rf "$inst/copied" "$inst/remote.log"
