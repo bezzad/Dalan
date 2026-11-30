@@ -11,7 +11,7 @@ import { stepper } from "./stepper.ts";
 import type { Language } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { evenOddLogos, stripLogos, wordmarkLogos } from "./logos.ts";
-import { about, categoryName, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, notOffered, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
+import { about, categoryName, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
 import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -355,8 +355,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("span", { class: "badge-icon" }, icon(offerIcons[i]!)),
           h("h3", {}, group.title),
           h("p", {}, group.text),
-          ticks(group.items.map(item => [h("span", {}, item.text), ...(item.soon ? [soon()] : [])]))))),
-        h("p", { class: "note" }, notOffered[lang])),
+          ticks(group.items.map(item => [h("span", {}, item.text), ...(item.soon ? [soon()] : [])])))))),
       h("section", { id: "features", class: "features" },
         label(labels[lang].why),
         h("div", { class: "cards" }, ...landing[lang].map((message, i) => h("article", {},

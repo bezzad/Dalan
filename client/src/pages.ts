@@ -199,12 +199,6 @@ export const offers: Record<Lang, OfferGroup[]> = {
   ],
 };
 
-/** CLI-37: what Dalan does not offer, said plainly. */
-export const notOffered: Record<Lang, string> = {
-  fa: "امکاناتی که فعلاً ارائه نمی‌دهیم: پورت TCP خام، SSH یا دسکتاپ از راه دور، و درگاه هوش مصنوعی.",
-  en: "What we do not offer: raw TCP ports, SSH or remote desktop, and an AI gateway.",
-};
-
 /** CLI-26: what Dalan really does for safety (CLAUDE.md rules 5, 7, 8 and 13). */
 export const security: Record<Lang, string[]> = {
   fa: ["کاربران تأییدشده با ایمیل یا پیامک", "بات هرگز شماره‌ی کاربر را نمی‌بیند", "توکن بات به‌صورت امن", "رمز عبور به‌صورت امن",
