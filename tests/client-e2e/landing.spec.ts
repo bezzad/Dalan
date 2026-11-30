@@ -132,7 +132,7 @@ async function gapBelowHeader(page: Page): Promise<number> {
     last = y;
     return still && y > 0;
   }, { intervals: [250] }).toBe(true);
-  return page.evaluate(() => document.querySelector("#plans .label")!.getBoundingClientRect().top - document.querySelector("header.site")!.getBoundingClientRect().bottom);
+  return page.evaluate(() => document.querySelector("#plans > .label")!.getBoundingClientRect().top - document.querySelector("header.site")!.getBoundingClientRect().bottom);
 }
 
 test(`CLI-68 "Get started (free)" stops with the plans below the header, not under it`, async ({ page }) => {
@@ -144,6 +144,6 @@ test(`CLI-68 "Get started (free)" stops with the plans below the header, not und
 test("CLI-68 the address /#plans opens with the plans below the header", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
   await page.goto("/#plans");
-  await expect(page.locator("#plans .label")).toBeVisible();
+  await expect(page.locator("#plans > .label")).toBeVisible();
   expect(await gapBelowHeader(page)).toBeGreaterThanOrEqual(0);
 });
