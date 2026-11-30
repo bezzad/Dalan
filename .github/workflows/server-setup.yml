@@ -5,6 +5,7 @@ name: server-setup
 # The code itself still reaches the server by the server's own build of main (OPS-16).
 # Secrets (repository, or environment production): SERVER_ROOT_SSH_KEY, DEPLOY_KNOWN_HOSTS, ARVAN_API_KEY, and DEPLOY_HOST
 # (deploy@<server>): root logs in to the same server. Variables (optional): SITE_DOMAIN, API_DOMAIN, SITES_DOMAIN.
+# OPS-26 (optional secrets): GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET turn on "Log in with Google"; empty keeps dalan.env.
 on:
   push:
     branches: [main]
@@ -47,6 +48,8 @@ jobs:
       - name: Run install.sh
         env:
           ARVAN_API_KEY: ${{ secrets.ARVAN_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # The server keeps the .NET SDK and Node up to date (OPS-16); only a new version is sent.
           PULL_DEPLOY: "1"
         run: |

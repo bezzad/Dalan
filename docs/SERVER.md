@@ -111,19 +111,31 @@ Then log in with your Gmail address on the site; in Gmail, "Show original" shoul
 
 The login card then shows "Log in with GitHub" first. GitHub users are level 1, like email users. When the international internet is cut, GitHub cannot be reached and the card says to use email or SMS.
 
-### Log in with Google (optional)
+### Log in with Google (optional, OPS-26)
 
-1. First check that the server can reach Google: `curl -sI https://oauth2.googleapis.com/token | head -1` on the server. No answer means Google login cannot work from this server.
-2. At https://console.cloud.google.com make a project `Dalan`. In **Google Auth Platform**, **Branding**: app name `Dalan`, your support email, authorized domain `dalanet.ir`. **Audience**: External, then **Publish app**. Scopes: only `openid`, `email` and `profile` (no Google review is needed for these).
-3. **Clients**, **Create client**: type **Web application**, name `Dalan`. Authorized redirect URI `https://dalanet.ir/api/auth/google/callback` (your site domain). **Create**, and copy the **Client ID** and **Client secret**.
-4. On your own machine, run `install.sh` again with the two values:
+Off until the two values below are on the server. The open task is `openspec/changes/m83-google-login-setup`.
+
+1. **Can the server reach Google?** Log in to the server (`ssh root@<server>`) and run `curl -sI https://oauth2.googleapis.com/token | head -1`. A line like `HTTP/2 404` or `405` is good. No answer means Google login cannot work from this server; stop here.
+2. **Project.** Open https://console.cloud.google.com and sign in with the Google account that will own the client. At the top, the project list, **New project**, name `Dalan`, **Create**, then select it.
+3. **Consent screen.** Menu (top left), **APIs & Services**, **OAuth consent screen** (it opens **Google Auth Platform**), **Get started**:
+   - App name `Dalan`; user support email: your email. **Next**.
+   - Audience: **External**. **Next**. Contact email: your email. **Next**, accept, **Create**.
+   - **Branding**: App home page `https://dalanet.ir`; Authorized domains: add `dalanet.ir`. **Save**.
+   - **Data access**: **Add or remove scopes**, tick only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`. **Update**, **Save**. These need no Google review.
+   - **Audience**: **Publish app**, **Confirm**. While it says "Testing", only the test users you add can log in.
+4. **Client.** **Clients**, **Create client**: Application type **Web application**, name `Dalan`. Under **Authorized redirect URIs**, **Add URI**: `https://dalanet.ir/api/auth/google/callback` (exactly; your site domain). Leave "Authorized JavaScript origins" empty. **Create**. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and the **Client secret** (starts with `GOCSPX-`); keep the secret only in the next step.
+5. **Put them on the server, from GitHub.** github.com/bezzad/Dalan, **Settings**, **Secrets and variables**, **Actions**, **New repository secret**: name `GOOGLE_CLIENT_ID`, value the client id, **Add secret**. Again for `GOOGLE_CLIENT_SECRET`. Then **Actions**, **server-setup**, **Run workflow**, branch `main`, **Run workflow**. It writes `Identity__Google__ClientId`, `ClientSecret` and `CallbackUrl` into `/etc/dalan/dalan.env` and restarts Dalan.
+
+   Without GitHub (it cannot reach the server), from your computer instead:
 
    ```bash
    GOOGLE_CLIENT_ID=<client id> GOOGLE_CLIENT_SECRET=<client secret> \
      bash deploy/install.sh root@<server> dalanet.ir api.dalanet.ir ~/.ssh/dalan-deploy.pub
    ```
 
-The login card then shows "Log in with Google". Google users are level 1. A Google email that an account has is that account.
+6. **Check.** Open https://dalanet.ir in a private window: the login card shows "Log in with Google". Log in once. `ssh root@<server> grep -c Identity__Google__ /etc/dalan/dalan.env` prints `3`.
+
+Google users are level 1. A Google email that an account has is that account. To turn it off: delete the three `Identity__Google__` lines from `dalan.env` and `systemctl restart dalan` (and the two GitHub secrets, or the next setup run writes them again). If the secret leaks: **Clients**, `Dalan`, **Add secret**, put the new one in `GOOGLE_CLIENT_SECRET`, run `server-setup`, then disable the old secret.
 
 ### Sites (Layer 2, optional)
 
@@ -190,6 +202,7 @@ Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer i
 | `SERVER_ROOT_SSH_KEY` | a private key whose `.pub` is in `/root/.ssh/authorized_keys`; best a new pair only for this (`ssh-keygen -t ed25519 -f ~/.ssh/dalan-root -N ''`, then `ssh-copy-id -i ~/.ssh/dalan-root.pub root@<server>`) |
 | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | the same as for `ci`: root logs in to the server in `DEPLOY_HOST`. A new server: change these two |
 | `ARVAN_API_KEY` | `Apikey <key>` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional: "Log in with Google" (section "Log in with Google") |
 
 Variables (optional): `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
 
