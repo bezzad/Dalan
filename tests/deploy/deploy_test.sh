@@ -128,7 +128,7 @@ git -C "$src" add -A && git -C "$src" -c user.name=t -c user.email=t@t commit -q
 echo x > "$src/a" && git -C "$src" add -A && git -C "$src" -c user.name=t -c user.email=t@t commit -qm two
 sha=$(git -C "$src" rev-parse HEAD); git -C "$src" checkout -q --detach "$sha"
 bash "$src/deploy/deploy.sh" "$tmp/pkg" "${sha::12}" >/dev/null || fail "deploy with no shown version failed"
-grep -qx "Dalan__Version=v1.1.1" "$tmp/server/releases/${sha::12}/version.env" || fail "old copy, no version: $(cat "$tmp/server/releases/${sha::12}/version.env")"
+grep -qx "Dalan__Version=v1.1.0" "$tmp/server/releases/${sha::12}/version.env" || fail "old copy, no version: $(cat "$tmp/server/releases/${sha::12}/version.env")"
 git -C "$src" checkout -q main
 bash "$src/deploy/deploy.sh" "$tmp/pkg" "${sha::11}" "2026.11.20-old" >/dev/null || fail "deploy from a checkout on a branch failed"
 grep -qx "Dalan__Version=2026.11.20-old" "$tmp/server/releases/${sha::11}/version.env" || fail "a checkout on a branch changed the given text"

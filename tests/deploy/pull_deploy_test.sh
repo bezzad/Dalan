@@ -105,20 +105,20 @@ bash "$script" > /dev/null || fail "the next run after a failed fetch failed"
 [ "$(deploys)" = 3 ] || fail "the next run after a failed fetch did not deploy"
 echo "PASS OPS-16 a failed fetch fails the run, the next run tries again"
 
-# Rule: OPS-17 the version is v<VERSION>.<commits since VERSION changed>; the release folder keeps the sha name
+# Rule: OPS-17 the version is v<main>.<major>.<revision>: a new main in VERSION starts at .0.0, a code commit raises major; the release folder keeps the sha name
 echo 1.1 > "$work/VERSION"
 commit "version 1.1"
 git -C "$work" push -q "$DALAN_REPO" main
 sha=$(git -C "$work" rev-parse HEAD | cut -c1-12)
 bash "$script" > /dev/null || fail "the run after VERSION changed failed"
 [ "$(tail -1 "$DEPLOY_DIR/deploys.log")" = "deploy $sha" ] || fail "the release is not named by the sha: $(tail -1 "$DEPLOY_DIR/deploys.log")"
-[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = "v1.1.0" ] || fail "a new VERSION does not start at .0: $(tail -1 "$DEPLOY_DIR/versions.log")"
+[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = "v1.0.0" ] || fail "a new main does not start at .0.0: $(tail -1 "$DEPLOY_DIR/versions.log")"
 [ -d "$DEPLOY_DIR/releases/$sha" ] || fail "no releases/$sha"
 commit "next update"
 git -C "$work" push -q "$DALAN_REPO" main
 bash "$script" > /dev/null || fail "the next update failed"
-[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = "v1.1.1" ] || fail "the next update does not count up: $(tail -1 "$DEPLOY_DIR/versions.log")"
-echo "PASS OPS-17 the version is v<VERSION>.<updates since>; each update counts up; the folder keeps the sha"
+[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = "v1.1.0" ] || fail "a code update does not raise major: $(tail -1 "$DEPLOY_DIR/versions.log")"
+echo "PASS OPS-17 the version is v<main>.<major>.<revision>; a new main starts at .0.0, a code update raises major; the folder keeps the sha"
 
 # Rule: OPS-16 the copy setup installed only fetches; the steps come from the commit it builds, so a change to this
 # script reaches the server with the next build (the installed copy made the old version text, and the footer showed none).
@@ -133,8 +133,25 @@ git -C "$work" push -q "$DALAN_REPO" main
 before=$(deploys)
 bash "$installed" > /dev/null || fail "the run of the installed copy failed"
 [ "$(deploys)" = $((before + 1)) ] || fail "the commit was not deployed exactly once: $(( $(deploys) - before ))"
-[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = "v1.1.2" ] || fail "the old installed copy chose the version: $(tail -1 "$DEPLOY_DIR/versions.log")"
+[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = "v1.2.0" ] || fail "the old installed copy chose the version: $(tail -1 "$DEPLOY_DIR/versions.log")"
 echo "PASS OPS-16 the installed copy hands over to the pull-deploy.sh of the commit it builds"
+
+# Rule: OPS-17 a commit that changes only docs (openspec/, docs/, *.md) raises the revision; the next code commit raises
+# major and sets the revision back to 0; VERSION with the same main ("1.1" to "1") starts nothing new.
+shown() { bash "$root/deploy/version.sh" "$work" HEAD; }
+docs_commit() { mkdir -p "$work/$(dirname "$1")"; echo "$2" > "$work/$1"; git -C "$work" add -A; git -C "$work" -c user.name=t -c user.email=t@t commit -qm "$2"; }
+docs_commit openspec/changes/m1/tasks.md "archive m1"
+[ "$(shown)" = "v1.2.1" ] || fail "an openspec-only commit does not raise the revision: $(shown)"
+docs_commit README.md "readme"
+docs_commit docs/SERVER.md "docs"
+[ "$(shown)" = "v1.2.3" ] || fail "*.md and docs/ commits do not raise the revision: $(shown)"
+commit "a fix"
+[ "$(shown)" = "v1.3.0" ] || fail "a code commit after docs does not raise major: $(shown)"
+echo 1 > "$work/VERSION"; git -C "$work" add -A; git -C "$work" -c user.name=t -c user.email=t@t commit -qm "same main"
+[ "$(shown)" = "v1.4.0" ] || fail "VERSION with the same main started again: $(shown)"
+echo 2 > "$work/VERSION"; commit "main 2"
+[ "$(shown)" = "v2.0.0" ] || fail "a new main does not start at .0.0: $(shown)"
+echo "PASS OPS-17 docs-only commits raise the revision, code commits raise major, a new main starts at .0.0"
 
 # The units and the build: every minute; /health before the switch (build-release.sh), /ready after it (deploy.sh).
 grep -qx 'OnUnitInactiveSec=1min' "$root/deploy/dalan-pull.timer" || fail "the timer does not run every minute"

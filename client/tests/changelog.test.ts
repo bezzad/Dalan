@@ -1,43 +1,70 @@
 // Rules: CLI-145, OPS-17
-// The changelog: made by the build from the code history of main, one entry per release, the version the server shows.
+// The changelog: made by the build from the code history of main, one entry per main or major release, the version the server shows.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { changelogEntries, changelogHead, isFix, type ChangelogEntry } from "../src/changelog.ts";
+import { changelogEntries, changelogHead, isDocsOnly, isFix, versions, type ChangelogEntry, type Commit } from "../src/changelog.ts";
+import { readCommits } from "../history.ts";
 import { pageFor } from "../src/pages.ts";
 
-test("CLI-145 the version counts up from the last VERSION change, as deploy/version.sh does; before any VERSION it is v0.0.<n>", () => {
+const code = ["src/a.cs"];
+const docs = ["openspec/changes/m1/tasks.md"];
+const commit = (title: string, files: string[], versionFile?: string): Commit =>
+  ({ date: "2026-11-20T10:00:00Z", title, files, ...versionFile === undefined ? {} : { versionFile } });
+
+test("OPS-17 a code commit raises major, a docs-only commit raises revision, a new main starts at .0.0", () => {
+  const history = [
+    commit("First", code),
+    commit("Spec", docs),
+    commit("Set VERSION", ["VERSION"], "1.1\n"),
+    commit("Feature", code),
+    commit("Archive", docs),
+    commit("README", ["README.md"]),
+    commit("Fix", ["client/src/a.ts", "docs/UI.md"]),
+    commit("VERSION 1.1 to 1, same main", ["VERSION"], "1"),
+    commit("Main 2", ["VERSION", "src/b.cs"], "2"),
+    commit("Docs", docs),
+  ];
+  assert.deepEqual(versions(history), ["v0.1.0", "v0.1.1", "v1.0.0", "v1.1.0", "v1.1.1", "v1.1.2", "v1.2.0", "v1.3.0", "v2.0.0", "v2.0.1"]);
+});
+
+test("OPS-17 only openspec/, docs/ and *.md files make a docs-only commit", () => {
+  assert.equal(isDocsOnly(["openspec/specs/client/spec.md", "docs/SERVER.md", "README.md", "client/README.md"]), true);
+  for (const files of [[], ["VERSION"], ["client/public/llms.txt"], ["docs/SERVER.md", "deploy/version.sh"], [".github/workflows/ci.yml"]])
+    assert.equal(isDocsOnly(files), false, files.join(", "));
+});
+
+test("CLI-145 the changelog lists only main and major releases, newest first; docs-only revisions are left out", () => {
   const entries = changelogEntries([
-    { date: "2026-11-20T10:00:00Z", title: "First" },
-    { date: "2026-11-21T10:00:00Z", title: "Second" },
-    { date: "2026-11-22T10:00:00Z", title: "Set VERSION (#5)", versionFile: "1.1\n" },
-    { date: "2026-11-23T10:00:00Z", title: "Next (#6)" },
-    { date: "2026-11-24T10:00:00Z", title: "Bigger step", versionFile: "1.2" },
-    { date: "2026-11-25T10:00:00Z", title: "Last" },
+    commit("First", code),
+    commit("Set VERSION (#5)", ["VERSION"], "1"),
+    commit("Next (#6)", code),
+    commit("Archive m6 (#7)", docs),
+    commit("Last", code),
   ]);
-  assert.deepEqual(entries.map(entry => entry.version), ["v1.2.1", "v1.2.0", "v1.1.1", "v1.1.0", "v0.0.2", "v0.0.1"]);
-  assert.deepEqual(entries.map(entry => entry.title), ["Last", "Bigger step", "Next", "Set VERSION", "Second", "First"]);
-  assert.deepEqual(entries.map(entry => entry.pr), [undefined, undefined, 6, 5, undefined, undefined]);
+  assert.deepEqual(entries.map(entry => entry.version), ["v1.2.0", "v1.1.0", "v1.0.0", "v0.1.0"]);
+  assert.deepEqual(entries.map(entry => entry.title), ["Last", "Next", "Set VERSION", "First"]);
+  assert.deepEqual(entries.map(entry => entry.pr), [undefined, 6, 5, undefined]);
 });
 
 test("CLI-145 only fix words tag an entry as a fix", () => {
   for (const title of ["Fix bot icon editor: picture blocked by the CSP", "m37: owner's fixes: long press", "Header on top: header taps no longer open the plan card",
     "install.sh keeps symlinks: the server's npm was broken", "Revert the new login", "A bug in the inbox"]) assert.equal(isFix(title), true, title);
   for (const title of ["Each app has its own page", "Send again with a countdown", "Prefix and suffix", "Archive m84 (OPS-26)"]) assert.equal(isFix(title), false, title);
-  assert.equal(changelogEntries([{ date: "2026-11-30T00:00:00Z", title: "Fix the editor (#198)" }])[0]!.fix, true);
+  assert.equal(changelogEntries([commit("Fix the editor (#198)", code)])[0]!.fix, true);
 });
 
 test("CLI-145 CLI-41 a title that names Iran says the country instead", () => {
-  const [entry] = changelogEntries([{ date: "2026-11-20T10:00:00Z", title: "Milestone 11: Iran server setup, Iranian users (#17)" }]);
+  const [entry] = changelogEntries([commit("Milestone 11: Iran server setup, Iranian users (#17)", code)]);
   assert.equal(entry!.title, "Milestone 11: the country server setup, the country users");
   assert.doesNotMatch(JSON.stringify(entry), /iran/i);
 });
 
 test("CLI-145 the head is the version and the time in Tehran, Latin digits", () => {
-  const entry: ChangelogEntry = { version: "v1.1.212", date: "2026-11-30T15:56:12Z", title: "x", fix: false };
-  assert.equal(changelogHead(entry), "v1.1.212 / 2026-11-30 19:26");
-  assert.equal(changelogHead({ ...entry, date: "2026-11-30T19:26:12+03:30" }), "v1.1.212 / 2026-11-30 19:26");
+  const entry: ChangelogEntry = { version: "v1.88.0", date: "2026-11-30T15:56:12Z", title: "x", fix: false };
+  assert.equal(changelogHead(entry), "v1.88.0 / 2026-11-30 19:26");
+  assert.equal(changelogHead({ ...entry, date: "2026-11-30T19:26:12+03:30" }), "v1.88.0 / 2026-11-30 19:26");
 });
 
 test("CLI-145 /changelog is a public page, for a visitor and for a logged-in user", () => {
@@ -52,14 +79,17 @@ test("CLI-145 the build writes changelog.json and leaves it out of the service w
   assert.ok(existsSync(file), "the client is not built: run npm run build");
   const entries = JSON.parse(readFileSync(file, "utf8")) as ChangelogEntry[];
   assert.ok(Array.isArray(entries));
+  assert.ok(entries.every(entry => entry.version.endsWith(".0")), "a revision is listed");
 });
 
-test("CLI-145 OPS-17 the newest entry has the version the server shows for this commit", t => {
+test("OPS-17 CLI-145 the client counts each of the last commits as deploy/version.sh does", t => {
   const root = new URL("../../", import.meta.url).pathname;
-  let head: string;
-  try { head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
-  catch { return t.skip("no code history here"); }
-  const entries = JSON.parse(readFileSync(new URL("../dist/changelog.json", import.meta.url), "utf8")) as ChangelogEntry[];
-  const shown = execFileSync("bash", [`${root}deploy/version.sh`, root, head], { encoding: "utf8" }).trim();
-  assert.equal(entries[0]?.version, shown);
+  let commits: ReturnType<typeof readCommits>;
+  try { commits = readCommits(root); } catch { return t.skip("no code history here"); }
+  const numbers = versions(commits);
+  const last = Math.max(0, commits.length - 8);
+  for (let i = commits.length - 1; i >= last; i--) {
+    const shown = execFileSync("bash", [`${root}deploy/version.sh`, root, commits[i]!.sha], { encoding: "utf8" }).trim();
+    assert.equal(numbers[i], shown, `${commits[i]!.sha.slice(0, 7)} ${commits[i]!.title}`);
+  }
 });
