@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-144 The bot guide never stops a bot by surprise
-In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page (username and name, then "Create bot") and SHALL see its first token there; making it SHALL change no other bot. While the builder's bot list loads, step 2 SHALL show no button, so the page never changes under a click. The guide SHALL never choose an existing bot by itself: "Use one of my bots" SHALL open a list with no bot chosen. Only after the builder chooses a bot SHALL steps 3 and 4 show it and step 2 show a red "Replace token" button; its question SHALL name the bot and say it stops until the new token is put in it. Until a bot is made or chosen, step 4 SHALL show `@your_bot`.
+In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see its first token there, with no change to any other bot. While the bot list loads, step 2 SHALL show no button. The guide SHALL never choose an existing bot by itself; only a bot the builder chooses SHALL show in steps 3 and 4 and get a red "Replace token" button, whose question names the bot.
 
 #### Scenario: The list is still loading
 - **GIVEN** a builder whose bot list has not come yet

@@ -77,7 +77,9 @@ for (const lang of ["en", "fa"] as const) {
     page.on("request", request => {
       if (request.method() === "POST" && request.url().includes("/api/builder/bots")) posts.push(new URL(request.url()).pathname);
     });
-    // The bot list comes late: until then step 2 has no button the page could move under a click.
+    // The bot list comes late: until then step 2 has no button the page could move under a click. A service worker's
+    // fetch passes by page.route (WebKit), so it is kept out here.
+    await page.context().route("**/sw.js", route => route.abort());
     let release: () => void = () => {};
     const late = new Promise<void>(resolve => { release = resolve; });
     await page.route("**/api/builder/bots", async route => {
