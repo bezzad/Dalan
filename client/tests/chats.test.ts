@@ -10,7 +10,7 @@ const source = (file: string) => readFileSync(new URL(file, import.meta.url), "u
 test("CLI-108 each row has Delete chat, which asks first, calls REL-58 and loads the list again", () => {
   const bots = source("../src/bots.ts");
   assert.match(bots, /title: t\("deleteChat"\), "aria-label": t\("deleteChat"\), onclick: \(\) => remove\(bot\)/);
-  assert.match(bots, /if \(!confirm\(t\("deleteChatConfirm"\)/);
+  assert.match(bots, /if \(!await ask\(t, t\("deleteChatConfirm"\)/);
   assert.match(bots, /await api\.deleteChat\(bot\.id\);\s+toast\(t\("chatDeleted"\)\);\s+load\(\);/);
   assert.match(source("../src/api.ts"), /deleteChat: \(botId: number\) => call<\{ deleted: boolean \}>\("DELETE", `\/api\/bots\/\$\{botId\}\/chat`\)/);
 });

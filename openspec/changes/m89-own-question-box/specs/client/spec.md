@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-143 Dalan asks in its own box
-The client SHALL never use the browser's own `confirm()`, `alert()` or `prompt()` boxes. Every question before a step with no way back, and every message a bot sends with `show_alert`, SHALL show in Dalan's own modal box in the page's language and theme (docs/UI.md). A question SHALL have Cancel and a button with the step's own word (for example "Delete" or "New token"), red when the step removes something. Cancel SHALL have the focus. Cancel, Esc, a press outside the box and a new screen SHALL answer no, and nothing SHALL be sent.
+The client SHALL never use the browser's `confirm()`, `alert()` or `prompt()`. Every question before a step with no way back, and a bot's `show_alert` text, SHALL show in Dalan's own modal box (docs/UI.md). A question SHALL have Cancel, with the focus, and the step's own word, red when it removes something.
 
 #### Scenario: New token
 - **WHEN** the builder presses "New token" on the bot guide
