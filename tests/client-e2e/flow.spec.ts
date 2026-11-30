@@ -26,10 +26,10 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(0).locator(".pill-line code")).toHaveText("$ docker build -t dalan http://localhost:4173/agent.Dockerfile");
     await os.getByRole("radio", { name: deviceName[lang].pi }).click();
     await expect(steps.nth(0).locator(".pill-line code")).toContainText("install.sh | sh");
-    // Kiri has no mark: it is under "…", which then shows its name.
-    await os.locator(".os-more button.os").click();
-    await os.locator(".os-menu button", { hasText: "Kiri" }).click();
-    await expect(os.locator(".os-more button.os")).toHaveText("Kiri");
+    // Kiri has its own mark, so no "…" is left.
+    await expect(os.locator(".os-more")).toHaveCount(0);
+    await os.getByRole("radio", { name: "Kiri" }).click();
+    await expect(os.getByRole("radio", { name: "Kiri" })).toHaveAttribute("aria-checked", "true");
     await expect(steps.nth(0).locator(".pill-line code")).toContainText("kiri build -t dalan");
     // Step 2: the key is made on the page and stays as dots until the eye.
     await steps.nth(1).locator("button.primary").click();
