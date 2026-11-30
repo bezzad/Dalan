@@ -651,8 +651,8 @@ button.danger { color: var(--danger); }
 .card.create .field { display: flex; flex-direction: column; gap: 6px; }
 @media (min-width: 700px) { .card.create .fields { grid-template-columns: 1fr 1fr; } }
 /* CLI-24 and CLI-49: My bots rows open the bot's page; the page head; the icon picker. */
-.bot-list a.line { color: inherit; text-decoration: none; flex-wrap: nowrap; }
-.bot-list a.line:hover strong { color: var(--brand); }
+.bot-list a.line, .app-list a.line { color: inherit; text-decoration: none; flex-wrap: nowrap; }
+.bot-list a.line:hover strong, .app-list a.line:hover strong { color: var(--brand); }
 .card.create .field.icon { grid-column: 1 / -1; }
 .icon-row { align-items: center; }
 .icon-preview:empty { display: none; }

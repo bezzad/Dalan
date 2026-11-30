@@ -1,11 +1,12 @@
-// CLI-39: "My apps": the builder's sites (SITE-16), kept fresh while the screen is open, "New app" and Documentation
-// (CLI-110). The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
-import { api, type LoginClient, type MySites, type Site } from "./api.ts";
+// CLI-39: "My apps": the builder's sites (SITE-16), one row each (name, address, online), kept fresh while the screen is
+// open, "New app" and Documentation (CLI-110). A row opens the app's own page (CLI-140, appPage.ts), where it is changed.
+// The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
+import { api, type MySites, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { defaultSiteName, httpCommand } from "./appGuide.ts";
+import { appPath, codeBlock } from "./appPage.ts";
 import { h } from "./dom.ts";
 import { docsMenu, emptyState, newButton } from "./listPage.ts";
-import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGuide.ts";
 import { builderStep } from "./builder.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
@@ -28,20 +29,16 @@ export function appsScreen(app: App): Screen {
     return { element };
   }
 
-  Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => [] as LoginClient[])])
-    .then(([mine, settings, clients]) => draw(mine, settings.site_url, clients))
-    .catch(failed);
+  api.mySites().then(draw).catch(failed);
   return { element };
 
   /** CLI-110: the sites with "New app" and Documentation, or the empty state. No setup steps: /guide/site has them. */
-  function draw(mine: MySites, siteUrl: string, clients: LoginClient[]): void {
-    const logins = loginCard(mine, siteUrl, clients);
-    const list = h("ul", { class: "rows" });
+  function draw(mine: MySites): void {
+    const list = h("ul", { class: "rows app-list" });
     let open = false;
     const creating = newAppForm(mine, site => {
       const wasEmpty = mine.sites.length === 0;
       mine.sites = [...mine.sites.filter(other => other.id !== site.id), site].sort((a, b) => a.name.localeCompare(b.name));
-      logins.draw();
       if (wasEmpty) render();
       else drawList();
     }, () => {
@@ -65,7 +62,7 @@ export function appsScreen(app: App): Screen {
       }
       element.replaceChildren(title(create(), docs()), body);
       body.replaceChildren(...off, ...(open ? [creating.element] : []),
-        ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list), logins.element] : []));
+        ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list)] : []));
     }
     // The list follows the agent while this screen is open; it stops when the screen is gone.
     const timer = setInterval(() => {
@@ -80,27 +77,20 @@ export function appsScreen(app: App): Screen {
         else drawList();
       }).catch(() => { /* the next round tries again */ });
     }, refreshMs);
-    const drawList = () => list.replaceChildren(...mine.sites.map(site => h("li", {},
-      h("div", { class: "line" },
-        h("div", { class: "who" },
-          h("strong", { dir: "ltr" }, site.name),
-          h("a", { class: "note", dir: "ltr", href: site.url, target: "_blank", rel: "noopener" }, site.url)),
-        h("span", { class: site.online ? "site-state on" : "site-state note" }, t(site.online ? "siteOnline" : "siteOffline")),
-        h("button", { type: "button", class: "small danger", onclick: () => void remove(site) }, t("delete"))))));
-
-    async function remove(site: Site): Promise<void> {
-      if (!confirm(t("deleteSiteConfirm").replace("{name}", site.name))) return;
-      try {
-        await api.deleteSite(site.id);
-        mine.sites = mine.sites.filter(other => other.id !== site.id);
-        logins.draw();
-        if (mine.sites.length === 0) render();
-        else drawList();
-        toast(t("siteDeleted"));
-      } catch (failure) {
-        failed(failure);
-      }
-    }
+    // CLI-39: only the header of each app; the whole row opens its page. The address is text: a link holds no other link.
+    const row = (site: Site) => h("li", {}, h("a", {
+      class: "line",
+      href: appPath(site.name),
+      onclick: event => {
+        event.preventDefault();
+        app.go(appPath(site.name));
+      },
+    },
+    h("div", { class: "who" },
+      h("strong", { dir: "ltr" }, site.name),
+      h("span", { class: "note", dir: "ltr" }, site.url)),
+    h("span", { class: site.online ? "site-state on" : "site-state note" }, t(site.online ? "siteOnline" : "siteOffline"))));
+    const drawList = () => list.replaceChildren(...mine.sites.map(row));
 
     drawList();
     render();
@@ -135,7 +125,7 @@ export function appsScreen(app: App): Screen {
           reserved(site);
           toast(t("nameReserved").replace("{name}", site.name));
           element.replaceChildren(h("h2", {}, site.name), h("p", {}, t("appMadeNote")),
-            codeBlock(httpCommand([{ port: Number(port.value) || 3000, name: site.name }])),
+            codeBlock(httpCommand([{ port: Number(port.value) || 3000, name: site.name }]), t),
             h("div", { class: "row" }, h("button", { type: "button", onclick: closed }, t("close"))));
         } catch (failure) {
           failed(failure);
@@ -156,109 +146,5 @@ export function appsScreen(app: App): Screen {
     };
     form.reset();
     return form;
-  }
-
-  /**
-   * CLI-97: Login with Dalan for each site: the switch (AUTH-40), the client id, New secret (shown once, with Copy), the discovery
-   * address, "Require login on the proxy" (SITE-26) and "Only me, with my passkey" (CLI-139). Drawn again only when the sites change, so a secret on screen stays.
-   */
-  function loginCard(mine: MySites, siteUrl: string, clients: LoginClient[]): { element: HTMLElement; draw: () => void } {
-    const on = new Set(clients.map(client => client.client_id));
-    const secrets = new Map<string, string>();
-    /** The person pressed Cancel: the switch goes back, with no error. */
-    const kept = new Error("kept");
-    const list = h("div", {});
-    const element = h("section", { class: "card column" },
-      h("h2", {}, t("loginWithDalan")),
-      h("p", { class: "note" }, t("loginWithDalanNote")),
-      list);
-
-    function switchRow(id: string, label: string, checked: boolean, change: (value: boolean) => Promise<void>): HTMLElement {
-      const box = h("input", { id, type: "checkbox", checked });
-      box.addEventListener("change", () => {
-        box.disabled = true;
-        change(box.checked).catch(failure => {
-          box.checked = !box.checked;
-          if (failure !== kept) failed(failure);
-        }).finally(() => { box.disabled = false; });
-      });
-      return h("label", { class: "check", for: id }, box, h("span", {}, label));
-    }
-
-    function site(entry: Site): HTMLElement {
-      const secret = secrets.get(entry.name);
-      const newSecret = h("button", { type: "button", class: "small", onclick: async () => {
-        if (!confirm(t("newSecretConfirm").replace("{name}", entry.name))) return;
-        try {
-          const made = await api.newLoginSecret(entry.name);
-          secrets.set(entry.name, made.secret ?? "");
-          draw();
-          toast(t("secretMade"));
-        } catch (failure) {
-          failed(failure);
-        }
-      } }, t("newSecret"));
-      return h("div", { class: "login-site" },
-        h("strong", { dir: "ltr" }, entry.name),
-        switchRow(`oidc-${entry.id}`, t("loginOidcSwitch"), on.has(entry.name), async value => {
-          if (value) {
-            const made = await api.turnOnLogin(entry.name);
-            on.add(entry.name);
-            if (made.secret) secrets.set(entry.name, made.secret);
-            toast(t(made.secret ? "loginOnCopySecret" : "loginOn"));
-          } else {
-            if (!confirm(t("loginOffConfirm").replace("{name}", entry.name))) throw kept;
-            await api.turnOffLogin(entry.name);
-            on.delete(entry.name);
-            secrets.delete(entry.name);
-            toast(t("loginOff"));
-          }
-          draw();
-        }),
-        ...(on.has(entry.name) ? [
-          h("dl", { class: "facts" },
-            h("dt", {}, t("clientId")), h("dd", { dir: "ltr" }, entry.name),
-            h("dt", {}, t("discovery")), h("dd", { dir: "ltr" }, discoveryUrl(siteUrl))),
-          ...(secret ? [h("p", { class: "note" }, t("secretOnce")), codeBlock(secret)] : []),
-          h("div", { class: "row" }, newSecret),
-        ] : []),
-        switchRow(`proxy-${entry.id}`, t("proxyLoginSwitch"), loginSwitches(entry.login_mode).dalan, async value => {
-          const saved = await api.setLoginMode(entry.id, modeFor("dalan", value));
-          entry.login = saved.login;
-          entry.login_mode = saved.login_mode;
-          toast(t(value ? "proxyLoginOn" : "proxyLoginOff"));
-          draw();
-        }),
-        h("p", { class: "note" }, t("proxyLoginNote")),
-        // CLI-139: only the owner, with a passkey (SITE-29); it and the Dalan login turn each other off.
-        switchRow(`passkey-${entry.id}`, t("passkeySwitch"), loginSwitches(entry.login_mode).passkey, async value => {
-          const saved = await api.setLoginMode(entry.id, modeFor("passkey", value));
-          entry.login = saved.login;
-          entry.login_mode = saved.login_mode;
-          toast(t(value ? "passkeyOn" : "passkeyOff"));
-          draw();
-        }),
-        h("p", { class: "note" }, t("passkeyNote")),
-        ...(loginSwitches(entry.login_mode).passkey ? [codeBlock(passkeyCommands(entry.name))] : []));
-    }
-
-    function draw(): void {
-      list.replaceChildren(...mine.sites.map(site));
-    }
-
-    draw();
-    return { element, draw };
-  }
-
-  /** A command: monospace, dark in both themes, with Copy (docs/UI.md). */
-  function codeBlock(code: string): HTMLElement {
-    return h("div", { class: "code" },
-      h("pre", { dir: "ltr" }, h("code", {}, code)),
-      h("button", {
-        type: "button", class: "copy", onclick: async () => {
-          await navigator.clipboard.writeText(code);
-          toast(t("copied"));
-        },
-      }, t("copy")));
   }
 }

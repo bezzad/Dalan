@@ -1,0 +1,197 @@
+// CLI-140: one app's own page (`/dashboard/apps/<name>`): the app with its start command, Login with Dalan for this app
+// only (CLI-97, CLI-139), and Delete. My apps (CLI-39) is only the list of headers; a row opens this page.
+import { api, type LoginClient, type Site } from "./api.ts";
+import { errorText, type App, type Screen } from "./app.ts";
+import { httpCommand } from "./appGuide.ts";
+import { builderStep } from "./builder.ts";
+import { h } from "./dom.ts";
+import type { TextKey } from "./i18n.ts";
+import { docsMenu } from "./listPage.ts";
+import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGuide.ts";
+import { builderView } from "./panels.ts";
+import { toast } from "./toast.ts";
+
+/** CLI-39: My apps. */
+export const appsPath = "/dashboard/apps";
+
+/** CLI-140: the address of an app's page. */
+export function appPath(name: string): string {
+  return `${appsPath}/${name}`;
+}
+
+/** CLI-140: how often the page asks again, so "online" follows the agent (the same as the list, CLI-39). */
+const refreshMs = 10_000;
+
+/** A command: monospace, dark in both themes, with Copy (docs/UI.md). */
+export function codeBlock(code: string, t: (key: TextKey) => string): HTMLElement {
+  return h("div", { class: "code" },
+    h("pre", { dir: "ltr" }, h("code", {}, code)),
+    h("button", {
+      type: "button", class: "copy", onclick: async () => {
+        await navigator.clipboard.writeText(code);
+        toast(t("copied"));
+      },
+    }, t("copy")));
+}
+
+export function appPageScreen(app: App, name: string): Screen {
+  const t = app.language.t.bind(app.language);
+  const failed = (failure: unknown) => toast(t(errorText(failure)), "error");
+  const body = h("div", { class: "scroller" });
+  const title = h("h1", { dir: "ltr" }, name);
+  const element = h("main", { class: "wide" },
+    h("header", {}, h("button", { type: "button", class: "link", onclick: () => app.go(appsPath) }, t("back")), title,
+      docsMenu("apps", t, path => app.go(path))), body);
+
+  if (builderView(app.user) !== "bots") {
+    body.append(builderStep(app));
+    return { element };
+  }
+
+  Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => [] as LoginClient[])])
+    .then(([mine, settings, clients]) => {
+      const site = mine.sites.find(entry => entry.name === name);
+      if (!site) {
+        body.replaceChildren(h("section", { class: "card" }, h("p", {}, t("appMissing")),
+          h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => app.go(appsPath) }, t("backToApps")))));
+        return;
+      }
+      body.replaceChildren(headCard(site), loginCard(site, settings.site_url, clients), deleteCard(site));
+    }, failure => {
+      failed(failure);
+      body.replaceChildren(h("p", { class: "error" }, t(errorText(failure))));
+    });
+  return { element };
+
+  /** The app: its address, online or offline (kept fresh while the page is open), and the command that puts it online. */
+  function headCard(site: Site): HTMLElement {
+    const state = h("span", {});
+    const show = (online: boolean) => {
+      state.className = online ? "site-state on" : "site-state note";
+      state.textContent = t(online ? "siteOnline" : "siteOffline");
+    };
+    show(site.online);
+    const timer = setInterval(() => {
+      if (!element.isConnected) {
+        clearInterval(timer);
+        return;
+      }
+      api.mySites().then(fresh => {
+        const now = fresh.sites.find(entry => entry.id === site.id);
+        if (now) show(now.online);
+      }).catch(() => { /* the next round tries again */ });
+    }, refreshMs);
+    return h("section", { class: "card column" },
+      h("div", { class: "line" },
+        h("div", { class: "who" },
+          h("strong", { dir: "ltr" }, site.name),
+          h("a", { class: "note", dir: "ltr", href: site.url, target: "_blank", rel: "noopener" }, site.url)),
+        state),
+      h("p", { class: "note" }, t("appStartCommand")),
+      codeBlock(httpCommand([{ port: 3000, name: site.name }]), t));
+  }
+
+  /**
+   * CLI-97, CLI-139: Login with Dalan for this app: the switch (AUTH-40), the client id, New secret (shown once, with Copy),
+   * the discovery address, "Visitors log in with Dalan first" (SITE-26) and "Only me, with my passkey" (SITE-29).
+   */
+  function loginCard(site: Site, siteUrl: string, clients: LoginClient[]): HTMLElement {
+    let on = clients.some(client => client.client_id === site.name);
+    let secret = "";
+    /** The person pressed Cancel: the switch goes back, with no error. */
+    const kept = new Error("kept");
+    const inner = h("div", { class: "login-site" });
+    const element = h("section", { class: "card column" },
+      h("h2", {}, t("loginWithDalan")),
+      h("p", { class: "note" }, t("loginWithDalanNote")),
+      inner);
+
+    function switchRow(id: string, label: string, checked: boolean, change: (value: boolean) => Promise<void>): HTMLElement {
+      const box = h("input", { id, type: "checkbox", checked });
+      box.addEventListener("change", () => {
+        box.disabled = true;
+        change(box.checked).catch(failure => {
+          box.checked = !box.checked;
+          if (failure !== kept) failed(failure);
+        }).finally(() => { box.disabled = false; });
+      });
+      return h("label", { class: "check", for: id }, box, h("span", {}, label));
+    }
+
+    function draw(): void {
+      const newSecret = h("button", { type: "button", class: "small", onclick: async () => {
+        if (!confirm(t("newSecretConfirm").replace("{name}", site.name))) return;
+        try {
+          const made = await api.newLoginSecret(site.name);
+          secret = made.secret ?? "";
+          draw();
+          toast(t("secretMade"));
+        } catch (failure) {
+          failed(failure);
+        }
+      } }, t("newSecret"));
+      inner.replaceChildren(
+        switchRow(`oidc-${site.id}`, t("loginOidcSwitch"), on, async value => {
+          if (value) {
+            const made = await api.turnOnLogin(site.name);
+            on = true;
+            if (made.secret) secret = made.secret;
+            toast(t(made.secret ? "loginOnCopySecret" : "loginOn"));
+          } else {
+            if (!confirm(t("loginOffConfirm").replace("{name}", site.name))) throw kept;
+            await api.turnOffLogin(site.name);
+            on = false;
+            secret = "";
+            toast(t("loginOff"));
+          }
+          draw();
+        }),
+        ...(on ? [
+          h("dl", { class: "facts" },
+            h("dt", {}, t("clientId")), h("dd", { dir: "ltr" }, site.name),
+            h("dt", {}, t("discovery")), h("dd", { dir: "ltr" }, discoveryUrl(siteUrl))),
+          ...(secret ? [h("p", { class: "note" }, t("secretOnce")), codeBlock(secret, t)] : []),
+          h("div", { class: "row" }, newSecret),
+        ] : []),
+        switchRow(`proxy-${site.id}`, t("proxyLoginSwitch"), loginSwitches(site.login_mode).dalan, async value => {
+          const saved = await api.setLoginMode(site.id, modeFor("dalan", value));
+          site.login = saved.login;
+          site.login_mode = saved.login_mode;
+          toast(t(value ? "proxyLoginOn" : "proxyLoginOff"));
+          draw();
+        }),
+        h("p", { class: "note" }, t("proxyLoginNote")),
+        // CLI-139: only the owner, with a passkey (SITE-29); it and the Dalan login turn each other off.
+        switchRow(`passkey-${site.id}`, t("passkeySwitch"), loginSwitches(site.login_mode).passkey, async value => {
+          const saved = await api.setLoginMode(site.id, modeFor("passkey", value));
+          site.login = saved.login;
+          site.login_mode = saved.login_mode;
+          toast(t(value ? "passkeyOn" : "passkeyOff"));
+          draw();
+        }),
+        h("p", { class: "note" }, t("passkeyNote")),
+        ...(loginSwitches(site.login_mode).passkey ? [codeBlock(passkeyCommands(site.name), t)] : []));
+    }
+
+    draw();
+    return element;
+  }
+
+  /** Delete: the name is free again, so ask first; then My apps. */
+  function deleteCard(site: Site): HTMLElement {
+    const remove = async () => {
+      if (!confirm(t("deleteSiteConfirm").replace("{name}", site.name))) return;
+      try {
+        await api.deleteSite(site.id);
+        toast(t("siteDeleted"));
+        app.go(appsPath);
+      } catch (failure) {
+        failed(failure);
+      }
+    };
+    return h("section", { class: "card column danger" },
+      h("h2", {}, t("deleteApp")),
+      h("p", { class: "note" }, t("deleteAppNote")),
+      h("div", { class: "row" }, h("button", { type: "button", class: "danger", onclick: () => void remove() }, t("delete"))));
+  }
+}

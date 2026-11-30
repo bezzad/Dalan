@@ -3,6 +3,7 @@
 // admin has the second factor (SEC-15). Each page is at its own address under /dashboard (CLI-51). Below 760px there is no
 // side menu: "/dashboard" is the menu as a list and a page starts with "‹ Dashboard". docs/UI.md, part "Dashboard".
 import { adminPage, type AdminSection } from "../admin.ts";
+import { appPageScreen } from "../appPage.ts";
 import { appsScreen } from "../apps.ts";
 import type { App, Screen } from "../app.ts";
 import { botsScreen } from "../bots.ts";
@@ -36,7 +37,7 @@ const admin = new Set<SectionId>(["overview", "requests", "users", "adminBots", 
 /** A workspace page is the screen it always was (its own title row, its live updates), now inside the frame. */
 function workspaceScreen(app: App, section: SectionId, sub: string | undefined): Screen {
   if (section === "chats") return botsScreen(app);
-  if (section === "apps") return appsScreen(app);
+  if (section === "apps") return sub ? appPageScreen(app, sub) : appsScreen(app);
   if (sub === "new") return newBotScreen(app);
   return sub ? botPageScreen(app, sub) : myBotsScreen(app);
 }
