@@ -24,6 +24,8 @@ builder.Logging.AddJsonConsole(o =>
 builder.Services.Configure<HostOptions>(o =>
     o.ShutdownTimeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int>("Dalan:ShutdownTimeoutSeconds")));
 
+// OPS-26: cookie keys on disk, so a restart keeps every passkey and site login.
+builder.Services.AddKeyRing(builder.Configuration);
 builder.Services.AddClientAddress(builder.Configuration);
 builder.Services.AddIpRateLimit(builder.Configuration);
 
