@@ -4,7 +4,7 @@
 The client SHALL never use the browser's `confirm()`, `alert()` or `prompt()`. Every question before a step with no way back, and a bot's `show_alert` text, SHALL show in Dalan's own modal box (docs/UI.md). A question SHALL have Cancel, with the focus, and the step's own word, red when it removes something.
 
 #### Scenario: New token
-- **WHEN** the builder presses "New token" on a bot's own page (`/bots/<username>`)
+- **WHEN** the builder presses "New token" on the bot guide
 - **THEN** Dalan's own box asks "With a new token the old one stops at once. Go on?" with Cancel and "New token"
 - **AND** the browser's "dalanet.ir says" box never shows
 

@@ -22,6 +22,23 @@ In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see it
 
 ## MODIFIED Requirements
 
+### Requirement: CLI-143 Dalan asks in its own box
+The client SHALL never use the browser's `confirm()`, `alert()` or `prompt()`. Every question before a step with no way back, and a bot's `show_alert` text, SHALL show in Dalan's own modal box (docs/UI.md). A question SHALL have Cancel, with the focus, and the step's own word, red when it removes something.
+
+#### Scenario: New token
+- **WHEN** the builder presses "New token" on a bot's own page (`/bots/<username>`)
+- **THEN** Dalan's own box asks "With a new token the old one stops at once. Go on?" with Cancel and "New token"
+- **AND** the browser's "dalanet.ir says" box never shows
+
+#### Scenario: Cancel sends nothing
+- **GIVEN** the box asks before a key is deleted
+- **WHEN** the user presses Cancel, presses Esc or presses outside the box
+- **THEN** the box closes and the key stays
+
+#### Scenario: A bot's alert
+- **WHEN** a bot answers a button press with `show_alert` and a text
+- **THEN** the text shows in Dalan's own box with Close
+
 ### Requirement: CLI-111 The bot and site guides are setup flows
 `/guide/site` and `/guide/bot` SHALL show every step at once, numbered down the start side (owner, 2026-11-28, after ngrok). Site: pick a device, make a key, run it with a live "waiting" box, keep it online, live traffic (SITE-27). Bot: pick a library, the token, run it with a live "waiting" box, the link, keep it running. A key or token SHALL show as dots until the eye is pressed.
 
