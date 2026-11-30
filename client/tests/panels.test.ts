@@ -95,7 +95,7 @@ test("CLI-30 the keys part shows in the account only for an approved builder or 
 });
 
 test("CLI-30 My bots and My apps do not link to Access keys", () => {
-  for (const file of ["../src/builder.ts", "../src/apps.ts"]) {
+  for (const file of ["../src/builder.ts", "../src/apps.ts", "../src/appPage.ts"]) {
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /account\/keys|keysLink/);
   }
 });

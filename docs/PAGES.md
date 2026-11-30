@@ -28,7 +28,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 |---|---|---|---|
 | Workspace | `/dashboard/chats` | Chats (`bots.ts`) | everyone |
 | Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`) | everyone; a non-builder sees the next step (CLI-23) |
-| Workspace | `/dashboard/apps` | My apps (`apps.ts`) | everyone; same next step |
+| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list; a row opens the app's page (`appPage.ts`: start command, Login with Dalan, Delete; CLI-140) | everyone; same next step |
 | Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
 | Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
 | Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |
