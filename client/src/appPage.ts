@@ -170,7 +170,7 @@ export function appPageScreen(app: App, name: string): Screen {
           draw();
         }),
         h("p", { class: "note" }, t("passkeyNote")),
-        // CLI-141: the system window saves the passkey on this device; no terminal, no link to carry.
+        // CLI-142: the system window saves the passkey on this device; no terminal, no link to carry.
         ...(loginSwitches(site.login_mode).passkey ? [
           h("div", { class: "row" }, h("button", {
             type: "button", class: "primary", onclick: async () => {

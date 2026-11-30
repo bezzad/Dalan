@@ -60,8 +60,8 @@ test("AUTH-43 the consent screen says what the site gets, never the phone", () =
   assert.equal(hostOf("https://shop.dalans.ir"), "shop.dalans.ir");
 });
 
-// Rule: CLI-141
-test("CLI-141 the button opens only the site's own one-time register page", () => {
+// Rule: CLI-142
+test("CLI-142 the button opens only the site's own one-time register page", () => {
   const link = "https://vault.dalans.ir/.dalan/passkey/register#abc";
   assert.equal(passkeyLinkTarget(link, "vault"), link);
   assert.equal(passkeyLinkTarget(link, "diary"), null);

@@ -139,7 +139,7 @@ PKCE            S256, required`;
   ];
 }
 
-/** CLI-141: the address "Add a passkey on this device" opens: only the site's own one-time register page, else null. */
+/** CLI-142: the address "Add a passkey on this device" opens: only the site's own one-time register page, else null. */
 export function passkeyLinkTarget(url: string, site: string): string | null {
   try {
     const link = new URL(url);
