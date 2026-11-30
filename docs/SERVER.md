@@ -288,11 +288,7 @@ The admin does it in the dashboard, **Admin, Backup** (`/dashboard/admin/backup`
 
 If a button says the server cannot write to the backup folder (`backup_not_ready`), `install.sh` has not run since the backup page came (m41): run it once more with the same settings. It makes `/var/backups/dalan/uploads` and `requests`, installs the units and the new `dalan.service`, and restarts Dalan. Check on the server: `ls -ld /var/backups/dalan/requests` (owner `dalan`) and `systemctl cat dalan | grep ReadWritePaths`; `journalctl -u dalan | grep 'backup folder'` shows the real error.
 
-An archive has every secret of the server: keep downloaded ones in a safe place, never in a commit or a chat. On your computer, the folder `db-backups/` in the repository is ignored by git (so is any `dalan-*.tar.gz`). A backup of the running server into it:
-
-```bash
-mkdir -p db-backups && f=$(ssh root@<server> '/opt/dalan/tools/backup.sh >/dev/null && ls -t /var/backups/dalan/*.tar.gz | head -1') && scp "root@<server>:$f" db-backups/
-```
+An archive has every secret of the server: keep downloaded ones in a safe place, never in a commit or a chat. On your computer, the folder `db-backups/` in the repository is ignored by git (so is any `dalan-*.tar.gz`). A backup of the running server into it: `bash db-backups/pull.sh` (it prints the new file; another server: `DALAN_SERVER=root@<server>`).
 
 **Move to a new server:**
 1. On the old server: Back up now, then Download (or `scp root@<old>:/var/backups/dalan/dalan-<newest>.tar.gz .`).
