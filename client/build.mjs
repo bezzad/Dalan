@@ -26,7 +26,7 @@ cpSync(path("node_modules/@fontsource-variable/source-serif-4/LICENSE"), path("d
 cpSync(path("node_modules/@fontsource-variable/noto-naskh-arabic/files/noto-naskh-arabic-arabic-wght-normal.woff2"), path("dist/fonts/naskh.woff2"));
 cpSync(path("node_modules/@fontsource-variable/noto-naskh-arabic/LICENSE"), path("dist/fonts/OFL-NotoNaskhArabic.txt"));
 
-// CLI-143: the changelog, from the git history of main (first parent: one entry per pull request). No git (a copy
+// CLI-145: the changelog, from the git history of main (first parent: one entry per pull request). No git (a copy
 // without .git): an empty list, and the page says so.
 writeFileSync(path("dist/changelog.json"), JSON.stringify(changelogEntries(gitCommits())));
 
@@ -49,7 +49,7 @@ function gitCommits() {
 
 // CLI-124: a hash of every built file goes into sw.js, so a new release is a new service worker and open apps reload.
 // The same client gives the same hash, so a server-only release reloads nobody. changelog.json changes with every
-// commit (CLI-143), so it is left out.
+// commit (CLI-145), so it is left out.
 const hash = createHash("sha256");
 for (const file of readdirSync(path("dist"), { recursive: true, encoding: "utf8" }).sort()) {
   if (file === "sw.js" || file === "changelog.json") continue;

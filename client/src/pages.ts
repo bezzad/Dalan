@@ -40,7 +40,7 @@ export function botPageUsername(path: string): string | null {
 
 export function pageFor(path: string, loggedIn: boolean): Page {
   // CLI-56, CLI-57: about and contact are public too.
-  // CLI-143: the changelog is public too.
+  // CLI-145: the changelog is public too.
   if (["/privacy", "/faq", "/showcase", "/guide", "/about", "/contact", "/changelog"].includes(path)) return path.slice(1) as Page;
   // CLI-38: the guide of each plan.
   if (path === "/guide/bot") return "guideBot";

@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CLI-143 Changelog
+### Requirement: CLI-145 Changelog
 `/changelog` SHALL be a public page, linked in the Resources column of every public page's footer. The client build SHALL write `changelog.json` from the first-parent history of main, with no person or AI writing it: one entry per commit, newest first, with the version the server shows (OPS-17), the time, the title and the pull request. A fix SHALL get a "Fix" tag. The file SHALL NOT be part of the service worker's hash (CLI-124).
 
 #### Scenario: A release

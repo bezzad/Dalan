@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # CLI-143: the client build makes the changelog from the whole history of main.
+          # CLI-145: the client build makes the changelog from the whole history of main.
           fetch-depth: 0
       - uses: actions/setup-dotnet@v6
         with:

@@ -266,7 +266,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       break;
     }
     case "changelog": {
-      // CLI-143: every release of main, newest first, made by the build from the code history; fixes have a tag.
+      // CLI-145: every release of main, newest first, made by the build from the code history; fixes have a tag.
       const list = h("ol", { class: "changelog", dir: "ltr" });
       body.append(h("h2", { class: "title" }, t("changelog")), h("p", { class: "note" }, t("changelogNote")), h("section", { class: "card" }, list), error);
       fetch("/changelog.json").then(response => response.ok ? response.json() as Promise<ChangelogEntry[]> : Promise.reject(new Error(String(response.status)))).then(

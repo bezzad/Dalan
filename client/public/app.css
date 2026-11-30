@@ -1551,7 +1551,7 @@ input.switch:checked { background: var(--brand) radial-gradient(circle at calc(1
 [dir="rtl"] input.switch { background: var(--control-line) radial-gradient(circle at calc(100% - 10px) 50%, #fff 6px, transparent 6.5px) no-repeat; }
 [dir="rtl"] input.switch:checked { background: var(--brand) radial-gradient(circle at 10px 50%, #fff 6px, transparent 6.5px) no-repeat; }
 input.switch:disabled:not(:checked) { opacity: .6; }
-/* CLI-143: the changelog: one row per release, the version and time on top in mono, a Fix tag, then the title. */
+/* CLI-145: the changelog: one row per release, the version and time on top in mono, a Fix tag, then the title. */
 ol.changelog { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 ol.changelog li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-s); padding-block: 10px; border-block-end: 1px solid var(--line); }
 ol.changelog li:last-child { border-block-end: 0; }

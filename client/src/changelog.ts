@@ -1,4 +1,4 @@
-// CLI-143: the changelog. The build (build.mjs) makes changelog.json from the git history of main, with no person or AI
+// CLI-145: the changelog. The build (build.mjs) makes changelog.json from the git history of main, with no person or AI
 // writing it: one entry per commit on main, the same version the server shows (OPS-17), its time and its title.
 
 /** One commit on main, oldest first. `versionFile` is the text of VERSION when this commit changed that file. */
@@ -7,13 +7,13 @@ export interface Commit { date: string; title: string; versionFile?: string }
 /** One release in changelog.json, newest first. */
 export interface ChangelogEntry { version: string; date: string; title: string; pr?: number; fix: boolean }
 
-/** CLI-143: a title that says a problem was fixed. Only these words count, so the tag is the same on every build. */
+/** CLI-145: a title that says a problem was fixed. Only these words count, so the tag is the same on every build. */
 export function isFix(title: string): boolean {
   return /\b(fix|fixes|fixed|fixing|bug|bugs|broken|no longer|crash|crashes|revert|reverts|hotfix|regression)\b/i.test(title);
 }
 
 /**
- * CLI-143, OPS-17: the entries of the commits (oldest first), newest first. The version is v<VERSION>.<commits since VERSION
+ * CLI-145, OPS-17: the entries of the commits (oldest first), newest first. The version is v<VERSION>.<commits since VERSION
  * changed>, as deploy/version.sh gives it; before any VERSION it is v0.0.<number of the commit>.
  */
 export function changelogEntries(commits: readonly Commit[]): ChangelogEntry[] {
@@ -36,7 +36,7 @@ export function changelogEntries(commits: readonly Commit[]): ChangelogEntry[] {
   return entries.reverse();
 }
 
-/** CLI-143: the head of an entry, `v1.1.212 / 2026-11-30 19:26`, the time in Tehran, Latin digits in both languages. */
+/** CLI-145: the head of an entry, `v1.1.212 / 2026-11-30 19:26`, the time in Tehran, Latin digits in both languages. */
 export function changelogHead(entry: ChangelogEntry): string {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",

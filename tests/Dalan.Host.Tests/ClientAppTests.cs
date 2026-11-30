@@ -32,10 +32,10 @@ public class ClientAppTests(PostgresServer postgres)
     }
 
     [Theory]
-    [Trait("Rule", "CLI-143")]
+    [Trait("Rule", "CLI-145")]
     [InlineData("/changelog", "text/html")]
     [InlineData("/changelog.json", "application/json")]
-    public async Task CLI143_changelog_page_and_its_list_are_served(string path, string type)
+    public async Task CLI145_changelog_page_and_its_list_are_served(string path, string type)
     {
         await using var app = await StartAsync();
 
