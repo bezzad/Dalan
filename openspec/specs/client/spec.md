@@ -2,9 +2,7 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
-
 ## Requirements
-
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -617,11 +615,16 @@ No English text that the product shows SHALL name Iran: client texts, page title
 - **THEN** the text does not contain "Iran" in any case
 
 ### Requirement: CLI-39 My apps
-"My apps" (`/apps`) SHALL list a builder's sites (name, address link, online or offline), delete asks first, refreshed every 10 seconds. With sites, the title row has "New app" and Documentation; with none, the empty state of CLI-110. "New app" opens a form (site name, port); Create reserves the name (SITE-24) or says why not, then shows `dalan http <port> --name <name>` with Copy. Setup steps SHALL be only in the public site guide (CLI-38). A non-builder sees how to become one.
+"My apps" (`/dashboard/apps`) SHALL list a builder's sites, each row only name, address and online or offline, refreshed every 10 seconds; the row SHALL open the app's page (CLI-140). The title row has "New app" and Documentation; no sites shows the empty state of CLI-110. "New app" opens a form (name, port); Create reserves the name (SITE-24), then shows `dalan http <port> --name <name>` with Copy. Setup steps SHALL be only in the site guide (CLI-38). A non-builder sees how to become one.
 
 #### Scenario: Reserve
 - **WHEN** a builder presses "New app", gives the name `mysite` and port `3000`, and presses Create
 - **THEN** the name appears in the list, a toast says so, and the form shows `dalan http 3000 --name mysite`; a taken name shows its error
+
+#### Scenario: Only the headers
+- **GIVEN** a builder with the apps `shop` and `blog`
+- **WHEN** they open "My apps"
+- **THEN** each row shows only the name, the address and online or offline, with no Delete and no login switch, and a tap on `shop` opens `/dashboard/apps/shop`
 
 #### Scenario: Guide commands
 - **WHEN** a builder opens "My apps"
@@ -2048,3 +2051,20 @@ The login card of each site in My apps SHALL have the switch "Only me, with my p
 #### Scenario: The switch
 - **WHEN** the owner turns on "Only me, with my passkey" for `vault`
 - **THEN** the page calls `PUT /api/sites/{id}/login` with mode `passkey`, and the Dalan login switch shows off
+
+### Requirement: CLI-140 An app's own page
+`/dashboard/apps/<name>` SHALL be the page of the builder's app `<name>`, with Back to My apps and three cards: the app (address link, online or offline refreshed every 10 seconds, `dalan http 3000 --name <name>` with Copy), Login with Dalan for this app only (CLI-97, CLI-139), and Delete. A name that is not the builder's app SHALL say so, with a way back. A non-builder sees My apps (CLI-23).
+
+#### Scenario: Open an app
+- **GIVEN** the builder's app `shop` is online
+- **WHEN** they open `/dashboard/apps/shop`
+- **THEN** the page shows `shop`, its address, "Online", the start command with Copy, and the Login with Dalan switches of `shop` only
+
+#### Scenario: Delete
+- **WHEN** the builder presses Delete on `shop` and confirms
+- **THEN** the site is deleted, a toast says so, and My apps opens without `shop`
+
+#### Scenario: Not an app of theirs
+- **WHEN** a builder opens `/dashboard/apps/other`
+- **THEN** the page says the app is not in their apps, with a button back to My apps
+
