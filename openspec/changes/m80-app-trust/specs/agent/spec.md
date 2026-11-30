@@ -1,12 +1,16 @@
 ## ADDED Requirements
 
 ### Requirement: AGT-20 The agent's own headers
-A site in the config file MAY have `headers`: names and values the agent SHALL add to every visitor request of that site, after dropping the visitor's headers of the same names. A value `@<file>` SHALL be the trimmed text of that file (`~/` is the home folder). The values SHALL never be sent to Dalan. The agent SHALL stop at start with a message for a name of HTTP's own (`Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `Cookie`), a name starting with `X-Dalan-` or `X-Forwarded-`, an empty or multi-line value, or a file it cannot read. `dalan http` SHALL keep a site's saved headers.
+A site in the config file MAY have `headers`: the agent SHALL add them to every visitor request of that site, after dropping the visitor's headers of the same names, and SHALL never send them to Dalan. A value `@<file>` SHALL be the trimmed text of that file (`~/` is the home folder). A header the agent may not set SHALL stop it at start with a message. `dalan http` SHALL keep a site's saved headers.
 
 #### Scenario: Only the agent's value reaches the app
 - **GIVEN** `mysite` has `"headers": {"X-App-Key": "@~/app-key"}` and the file holds `s3cret`
 - **WHEN** a visitor sends `X-App-Key: a guess`
 - **THEN** the app gets `X-App-Key: s3cret` only
+
+#### Scenario: A header the agent may not set
+- **WHEN** a site's headers have `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade` or `Cookie`, a name starting with `X-Dalan-` or `X-Forwarded-`, an empty or multi-line value, or a file that cannot be read
+- **THEN** the agent stops at start and says which site and header
 
 ### Requirement: AGT-21 The agent never hangs
 A WebSocket connect that gets no answer in 20 seconds SHALL fail, and a WebSocket with no answer to a ping for 20 seconds SHALL count as lost, so the agent connects again (AGT-06). After a loss, the agent SHALL write `Online again.` when its sites are back.
