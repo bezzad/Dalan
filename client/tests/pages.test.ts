@@ -1,7 +1,7 @@
 // Rules: CLI-26, CLI-27, CLI-28, CLI-29, CLI-30, CLI-37, CLI-56, CLI-126
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, notOffered, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type PublicNumbers } from "../src/pages.ts";
+import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type PublicNumbers } from "../src/pages.ts";
 import { texts } from "../src/i18n.ts";
 
 const numbers: PublicNumbers = { history_messages: 200, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60,
@@ -53,12 +53,9 @@ test("CLI-37 what you get: three ready groups, then sites and gateway: a local s
   assert.match(offers.en[3]!.title, /Sites/);
 });
 
-test("CLI-37 says what Dalan does not offer and never says tunnel", () => {
+test("CLI-37 has no not-offered line and never says tunnel", () => {
   for (const lang of ["fa", "en"] as const) {
-    assert.match(notOffered[lang], /TCP/);
-    assert.match(notOffered[lang], /SSH/);
-    assert.match(notOffered[lang], /AI|هوش مصنوعی/);
-    assert.doesNotMatch(JSON.stringify(offers[lang]) + notOffered[lang], /tunnel|تونل/i);
+    assert.doesNotMatch(JSON.stringify(offers[lang]), /tunnel|تونل|do not offer|ارائه نمی‌دهیم/i);
   }
 });
 

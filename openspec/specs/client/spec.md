@@ -558,15 +558,15 @@ The login screen SHALL be one card that opens with the password form (CLI-62). U
 - **THEN** it has its own text, in Persian and in English
 
 ### Requirement: CLI-37 What you get
-The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. The first three SHALL list only built things. In the fourth, the first item (a local site at a fixed Dalan subdomain, CLI-39) is built; every other item SHALL be marked "soon". One line SHALL say what Dalan does not offer. No text SHALL say "tunnel".
+The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. The first three SHALL list only built things. In the fourth, the first item (a local site at a fixed Dalan subdomain, CLI-39) is built; every other item SHALL be marked "soon". No text SHALL say what Dalan does not offer, or "tunnel".
 
 #### Scenario: Ready and soon
 - **WHEN** the groups are read in Persian or English
 - **THEN** there are four, no thing in the first three is marked soon, the first thing of the fourth is not marked soon, and every other thing in the fourth is marked soon
 
-#### Scenario: Honest about what is not offered
-- **WHEN** the not-offered line is read in Persian or English
-- **THEN** it names TCP, SSH and the AI gateway, and no text of the section says "tunnel"
+#### Scenario: No not-offered line, no tunnel
+- **WHEN** the section is read in Persian or English
+- **THEN** it has no line about what Dalan does not offer, and no text of the section says "tunnel"
 
 ### Requirement: CLI-38 Guide to run a bot
 Anyone SHALL see at `/guide` a choice of plan: a bot or a site. `/guide/bot` (for anyone) and `/guide/site` (CLI-66) SHALL be setup flows (CLI-111) in both languages, with addresses and numbers from the public settings. Each library SHALL read its token from `BOT_TOKEN` and point at Dalan's Bot API, never `api.telegram.org`. The guides SHALL live only on these public pages; the dashboard links to them (CLI-110).
