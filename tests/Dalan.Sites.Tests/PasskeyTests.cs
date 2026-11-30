@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -7,7 +8,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>SITE-29 to SITE-36, AGT-19: a site only its owner opens, with a passkey.</summary>
+/// <summary>SITE-29 to SITE-37, AGT-19: a site only its owner opens, with a passkey.</summary>
 public class PasskeyTests(PostgresServer postgres)
 {
     private const string Vault = $"https://vault.{Domain}";
@@ -533,5 +534,32 @@ public class PasskeyTests(PostgresServer postgres)
         var off = await PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "off", "vault"]));
         Assert.Contains("open to everyone again", off);
         await Assert.ThrowsAsync<AgentStopException>(() => PasskeyCommands.RunAsync(server, key, CommandLine.Parse(["passkey", "on", "nosuch"])));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-37")]
+    public async Task SITE37_the_site_learns_the_owner_and_when_the_passkey_was_checked()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+        using var forged = new HttpRequestMessage(HttpMethod.Get, "/notes");
+        forged.Headers.Add("X-Dalan-User", "admin");
+        forged.Headers.Add("X-Dalan-Name", "Admin");
+        forged.Headers.Add("X-Dalan-Auth-Time", "1");
+
+        var page = visitor.SendAsync(forged, Cancel);
+        var request = Assert.Single(await owner.Agent.PollAsync(owner.Session));
+        await owner.Agent.AnswerAsync(owner.Session, request.GetProperty("id").GetInt64(), 200, "ok");
+
+        Assert.Equal(HttpStatusCode.OK, (await page).StatusCode);
+        var headers = request.GetProperty("headers");
+        var subject = Assert.Single(headers.GetProperty("X-Dalan-User").EnumerateArray()).GetString();
+        Assert.False(string.IsNullOrEmpty(subject));
+        Assert.NotEqual("admin", subject);
+        Assert.Equal("Builder", Uri.UnescapeDataString(Assert.Single(headers.GetProperty("X-Dalan-Name").EnumerateArray()).GetString()!));
+        var checkedAt = long.Parse(Assert.Single(headers.GetProperty("X-Dalan-Auth-Time").EnumerateArray()).GetString()!, CultureInfo.InvariantCulture);
+        Assert.Equal(app.Time.GetUtcNow().ToUnixTimeSeconds(), checkedAt);
+        passkey.Dispose();
     }
 }

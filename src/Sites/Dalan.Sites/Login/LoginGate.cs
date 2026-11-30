@@ -11,8 +11,11 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Sites.Login;
 
-/// <summary>The login of one visitor on one site, inside the login cookie. <see cref="Expires"/> is Unix milliseconds.</summary>
-internal sealed record LoginTicket(string Site, string Subject, string Name, long Expires);
+/// <summary>
+/// The login of one visitor on one site, inside the login cookie. <see cref="Expires"/> is Unix milliseconds.
+/// SITE-37: a passkey visit gets one too (never in a cookie), with <see cref="AuthTime"/>, the passkey check's time.
+/// </summary>
+internal sealed record LoginTicket(string Site, string Subject, string Name, long Expires, long? AuthTime = null);
 
 /// <summary>What waits in the state cookie while the visitor is on Dalan's login page.</summary>
 internal sealed record StateTicket(string Site, string State, string Verifier, string Return, long Expires);

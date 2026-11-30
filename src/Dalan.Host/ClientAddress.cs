@@ -27,7 +27,9 @@ public static partial class ClientAddress
         var trusted = TrustedProxies(configuration);
         return services.Configure<ForwardedHeadersOptions>(options =>
         {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+            // SITE-38: the scheme too, so a site behind Dalan learns the visitor came over https (X-Forwarded-Proto). Only from
+            // the same trusted proxies; the visitor's own header from anywhere else is ignored.
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             // No hop count: walk the header from the right until the first address that is not a trusted proxy.
             options.ForwardLimit = null;
             options.KnownProxies.Clear();

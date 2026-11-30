@@ -22,6 +22,9 @@ internal sealed class SiteProxy(
 
     public const string NameHeader = "X-Dalan-Name";
 
+    /// <summary>SITE-37: a passkey visit: the time of the owner's passkey check, Unix seconds.</summary>
+    public const string AuthTimeHeader = "X-Dalan-Auth-Time";
+
     /// <summary>SITE-26, SITE-29: every cookie of the proxy (login, passkey and their states) starts so; none reaches the site.</summary>
     private const string OwnCookiePrefix = "__Host-dalan_";
 
@@ -59,11 +62,15 @@ internal sealed class SiteProxy(
             return;
         }
 
-        // SITE-29: only the owner, with a passkey; nothing reaches the site before the gate says yes.
-        if (site.Length > 0 && logins.Of(site) is { Mode: LoginMode.Passkey } owner && !await passkeys.AllowAsync(http, site, owner)) return;
-
         LoginTicket? login = null;
-        if (site.Length > 0 && logins.IsOn(site) && (login = gate.Read(http, site)) is null)
+        // SITE-29: only the owner, with a passkey; nothing reaches the site before the gate says yes.
+        // SITE-37: the site then learns who: the owner, as Dalan's login would say, and when the passkey was checked.
+        if (site.Length > 0 && logins.Of(site) is { Mode: LoginMode.Passkey } owner)
+        {
+            if (await passkeys.AllowAsync(http, site, owner) is not { } pass) return;
+            login = passkeys.Visitor(site, pass);
+        }
+        else if (site.Length > 0 && logins.IsOn(site) && (login = gate.Read(http, site)) is null)
         {
             // A page load goes to Dalan's login; any other call cannot follow a login page, so it gets 401.
             if (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)) gate.Challenge(http, site);
@@ -353,7 +360,8 @@ internal sealed class SiteProxy(
 
     /// <summary>
     /// SITE-08: the visitor's headers, without hop-by-hop and forwarded ones; then the real address, scheme and host.
-    /// SITE-26: never the visitor's own X-Dalan-User or X-Dalan-Name, nor the proxy's cookies; then the login, when there is one.
+    /// SITE-26, SITE-37: never the visitor's own X-Dalan-User, X-Dalan-Name or X-Dalan-Auth-Time, nor the proxy's cookies; then
+    /// the login, when there is one.
     /// The name is percent-encoded UTF-8, because a header carries only ASCII.
     /// </summary>
     private static Dictionary<string, string[]> RequestHeaders(HttpContext http, LoginTicket? login)
@@ -365,7 +373,8 @@ internal sealed class SiteProxy(
         foreach (var (name, values) in http.Request.Headers)
         {
             if (HopByHop.Contains(name) || named.Contains(name) || name.StartsWith("X-Forwarded-", StringComparison.OrdinalIgnoreCase)
-                || name.Equals(UserHeader, StringComparison.OrdinalIgnoreCase) || name.Equals(NameHeader, StringComparison.OrdinalIgnoreCase))
+                || name.Equals(UserHeader, StringComparison.OrdinalIgnoreCase) || name.Equals(NameHeader, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AuthTimeHeader, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -386,6 +395,8 @@ internal sealed class SiteProxy(
         {
             headers[UserHeader] = [login.Subject];
             headers[NameHeader] = [Uri.EscapeDataString(login.Name)];
+            if (login.AuthTime is { } checkedAt)
+                headers[AuthTimeHeader] = [(checkedAt / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture)];
         }
 
         if (http.Connection.RemoteIpAddress is { } address) headers["X-Forwarded-For"] = [Text(address)];

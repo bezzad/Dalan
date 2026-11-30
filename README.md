@@ -39,6 +39,8 @@ dalan passkey reset                      # remove every passkey, end every sessi
 dalan passkey off mysite
 ```
 
+Your app gets `X-Dalan-User`, `X-Dalan-Name` and `X-Dalan-Auth-Time`. To prove a request came through your own agent, add `"headers": {"X-App-Key": "@~/.config/myapp/key"}` to the site in `~/.config/dalan/dalan.json`: the agent adds it on your computer, and the value never leaves it. Behind a firewall that blocks Dalan: `"proxy": "socks5://host:port"` in the same file.
+
 A bot of yours can also send you the link (Bot API method `sendPasskeyLink`). The MCP server and `dalan.mjs` manage bots only; sites and passkeys are in the `dalan` agent and the HTTP API. Full guide: <https://dalanet.ir/llms.txt> (section "Only the owner, with a passkey") and <https://dalanet.ir/guide/login>.
 
 ## Docs

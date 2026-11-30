@@ -125,7 +125,7 @@ internal static class SitesApp
 
     /// <summary>The real agent against the test server, with <paramref name="local"/> as the app on the home computer.</summary>
     public static TunnelClient RealAgent(this DalanApp app, string key, HttpMessageHandler local, TextWriter? output = null,
-        bool webSocket = true, Action<string>? openBrowser = null)
+        bool webSocket = true, Action<string>? openBrowser = null, IReadOnlyDictionary<string, KeyValuePair<string, string>[]>? added = null)
     {
         var server = app.CreateClient();
         WebSocketConnector connect = webSocket
@@ -149,6 +149,7 @@ internal static class SitesApp
         {
             FirstWait = TimeSpan.FromMilliseconds(20),
             OpenBrowser = openBrowser,
+            AddedHeaders = added ?? new Dictionary<string, KeyValuePair<string, string>[]>(),
         };
     }
 
