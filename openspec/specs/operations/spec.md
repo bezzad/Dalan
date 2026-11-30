@@ -415,10 +415,33 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 - **THEN** it keeps the archives of the last 14 days
 
 ### Requirement: OPS-26 Cookie keys survive a restart
-The server SHALL keep its Data Protection key ring (passkey sessions, site login tickets, file view links) in the folder `Dalan:KeyFolder`, made when missing and readable only by the service user, under the application name `Dalan`, so a restart or a new release reads the same keys. When the setting is empty ASP.NET's default place SHALL be used (development and tests). The unit SHALL set it to `/var/lib/dalan/keys`.
+The server SHALL keep its Data Protection key ring (passkey sessions, site logins, file view links) under the application name `Dalan` in `Dalan:KeyFolder`, or when that is empty in `$STATE_DIRECTORY/keys` (systemd's `StateDirectory`, `/var/lib/dalan`), made when missing and readable only by the service user, so a restart or a new release keeps the keys with no unit change. With neither, ASP.NET's default place SHALL be used.
 
 #### Scenario: A cookie after a restart
 - **GIVEN** a value protected by a server with `Dalan:KeyFolder` set
 - **WHEN** a new server process with the same folder, started from another release folder, reads it
 - **THEN** it gets the same value back
+
+#### Scenario: Under systemd
+- **GIVEN** no `Dalan:KeyFolder` and `STATE_DIRECTORY` set
+- **WHEN** a value is protected, and a new process from another release folder reads it
+- **THEN** it gets the same value back, and the keys are in `$STATE_DIRECTORY/keys`
+
+### Requirement: OPS-27 Units and tools update themselves
+After a deploy that succeeded, `pull-deploy.sh` SHALL copy the commit's `deploy/*.service|timer|path|sh` to `/opt/dalan/staged`, then write `staged/stamp`. `dalan-units.path` (root) SHALL then run `units.sh`: it SHALL install only Dalan's own unit and tool names, only regular files up to 64 KB, only units the server already has, and only when changed; then reload systemd and restart what changed.
+
+#### Scenario: A changed unit
+- **GIVEN** a deploy whose `dalan.service` differs from the installed one
+- **WHEN** `units.sh` runs
+- **THEN** the new file is installed, systemd reloads and dalan restarts; an enabled timer or path that changed restarts
+
+#### Scenario: Nothing changed
+- **GIVEN** the same staged files again
+- **WHEN** `units.sh` runs
+- **THEN** systemctl is not called
+
+#### Scenario: A name outside the list, a link or a new unit
+- **GIVEN** `staged/evil.service`, a `dalan.service` that is a link, a file over 64 KB, and a `dalan-cert.timer` the server does not have
+- **WHEN** `units.sh` runs
+- **THEN** none of them is installed, and the journal names the new unit, which needs `install.sh`
 
