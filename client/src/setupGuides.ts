@@ -104,9 +104,11 @@ export function botFlow(context: FlowContext): HTMLElement {
   const element = h("div", { class: "flow-page" });
   const libraries = sdks(numbers.bot_api_url);
   let sdk = libraries[0]!;
-  let bots: BuilderBot[] = [];
-  let bot: BuilderBot | null = null;
+  // CLI-144: null while the list loads (step 2 has no button then). No bot is chosen until the builder makes or picks one.
+  let bots: BuilderBot[] | null = null;
+  let bot: { id: number; username: string } | null = null;
   let token: string | null = null;
+  let useMine = false;
   const shells: readonly Device[] = ["linux", "windows", "macos"];
   const guessed = guessDevice(typeof navigator === "object" ? navigator.userAgent : "");
   let shell: Device = shells.includes(guessed) ? guessed : "linux";
@@ -128,30 +130,69 @@ export function botFlow(context: FlowContext): HTMLElement {
     if (!user) return [h("p", {}, t("tokenLogin")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: context.enter }, t("login")))];
     if (!builder) return [h("p", {}, t("phoneRequired")), h("div", { class: "row" },
       h("button", { type: "button", class: "primary", onclick: () => context.go("/account/profile") }, t("verifyPhone")))];
-    if (!bot) return [h("p", {}, t("tokenNoBot")), h("div", { class: "row" },
-      h("button", { type: "button", class: "primary", onclick: () => context.go("/bots/new") }, t("newBot")))];
-    const choose = bots.length > 1
-      ? [h("label", { for: "flow-bot" }, t("pickBot")), (() => {
-        const select = h("select", { id: "flow-bot", dir: "ltr" }, ...bots.map(each => h("option", { value: String(each.id) }, `@${each.username}`)));
-        select.value = String(bot.id);
-        select.addEventListener("change", () => {
-          bot = bots.find(each => String(each.id) === select.value) ?? bot;
-          token = null;
-          draw();
-        });
-        return select;
-      })()]
-      : [];
-    if (!token) return [...choose, h("p", {}, t("tokenText")), h("div", { class: "row" },
-      h("button", { type: "button", class: "primary", onclick: rotate }, t("newToken")))];
-    // CLI-135: the line that sets the token for the chosen system; Windows sets it in PowerShell.
-    const lines = tokenCommands(token);
+    if (bots === null) return [h("p", { class: "note loading-note" }, t("loading"))];
+    const mine = bots;
+    if (!useMine) {
+      if (token) return tokenLines(token);
+      return [createForm, ...(mine.length > 0 ? [h("div", { class: "row" },
+        h("button", { type: "button", class: "use-bot", onclick: () => { useMine = true; draw(); } }, t("useMyBot")))] : [])];
+    }
+    // CLI-144: an existing bot only by choice; the list starts with no bot chosen.
+    const select = h("select", { id: "flow-bot", dir: "ltr" }, h("option", { value: "" }, t("chooseBot")),
+      ...mine.map(each => h("option", { value: String(each.id) }, `@${each.username}`)));
+    select.value = bot ? String(bot.id) : "";
+    select.addEventListener("change", () => {
+      bot = mine.find(each => String(each.id) === select.value) ?? null;
+      token = null;
+      draw();
+    });
+    const choose = [h("label", { for: "flow-bot" }, t("pickBot")), select, h("div", { class: "row" },
+      h("button", { type: "button", class: "new-bot", onclick: () => { useMine = false; bot = null; token = null; draw(); } }, t("newBot")))];
+    if (!bot) return choose;
+    if (token) return [...choose, ...tokenLines(token)];
+    const name = `@${bot.username}`;
+    return [...choose, h("p", {}, t("replaceTokenText").replaceAll("{name}", name)), h("div", { class: "row" },
+      h("button", { type: "button", class: "danger", onclick: rotate }, t("replaceToken")))];
+  }
+
+  // CLI-135: the line that sets the token for the chosen system; Windows sets it in PowerShell.
+  function tokenLines(shown: string): (Node | string)[] {
+    const lines = tokenCommands(shown);
     const windows = shell === "windows";
-    return [...choose, osPicker(t, shells, shell, picked => {
+    return [osPicker(t, shells, shell, picked => {
       shell = picked;
       draw();
-    }), commandPill(windows ? lines.windows : lines.unix, t, { powershell: windows, secret: token }), note(t("tokenOnce"))];
+    }), commandPill(windows ? lines.windows : lines.unix, t, { powershell: windows, secret: shown }), note(t("tokenOnce"))];
   }
+
+  // CLI-144: a new bot is made on the page, and its first token shows here; no other bot is touched. Made once, so
+  // what the builder typed stays when another library is picked.
+  const username = h("input", { id: "flow-bot-username", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", placeholder: "weather_bot", required: true });
+  const botName = h("input", { id: "flow-bot-name", type: "text", dir: "auto", autocomplete: "off", required: true });
+  const create = h("button", { type: "submit", class: "primary" }, t("createBot"));
+  const createForm = h("form", {
+    class: "flow-create",
+    onsubmit: async (event: Event) => {
+      event.preventDefault();
+      create.disabled = true;
+      try {
+        const made = await api.createBot(username.value.trim().replace(/^@/, ""), botName.value.trim());
+        bot = { id: made.id, username: made.username };
+        token = made.token;
+        toast(t("botMade"));
+        draw();
+      } catch (failure) {
+        fail(t)(failure);
+      } finally {
+        create.disabled = false;
+      }
+    },
+  },
+  h("p", {}, t("tokenNoBot")),
+  h("div", { class: "fields" },
+    h("div", { class: "field" }, h("label", { for: "flow-bot-username" }, t("botUsername")), username, note(t("usernameNote"))),
+    h("div", { class: "field" }, h("label", { for: "flow-bot-name" }, t("name")), botName)),
+  h("div", { class: "row" }, create));
 
   function draw(): void {
     const groups = [...new Set(libraries.map(each => each.language))].map(language => ({
@@ -176,7 +217,8 @@ export function botFlow(context: FlowContext): HTMLElement {
   }
 
   async function rotate(): Promise<void> {
-    if (!bot || !await ask(t, t("newTokenConfirm"), "newToken")) return;
+    // CLI-143: Dalan's own box; red, as the bot stops.
+    if (!bot || !await ask(t, t("replaceTokenConfirm").replaceAll("{name}", `@${bot.username}`), "replaceToken", true)) return;
     try {
       token = (await api.rotateToken(bot.id)).token;
       toast(t("tokenMade"));
@@ -187,11 +229,14 @@ export function botFlow(context: FlowContext): HTMLElement {
   }
 
   if (builder) {
+    // A failed list still lets the builder make a new bot.
     api.builderBots().then(found => {
       bots = found;
-      bot = found[0] ?? null;
       draw();
-    }, () => draw());
+    }, () => {
+      bots = [];
+      draw();
+    });
   }
   draw();
   return element;

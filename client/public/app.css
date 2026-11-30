@@ -649,9 +649,11 @@ button.danger { color: var(--danger); }
 .rows > li:last-child { border-block-end: 0; }
 .rows .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .rows .who { display: flex; flex-direction: column; flex: 1; min-width: 160px; }
-.card.create .fields { display: grid; gap: 12px; }
-.card.create .field { display: flex; flex-direction: column; gap: 6px; }
-@media (min-width: 700px) { .card.create .fields { grid-template-columns: 1fr 1fr; } }
+/* CLI-144: the bot guide's create form looks like the /bots/new one. */
+.card.create .fields, .flow-create .fields { display: grid; gap: 12px; }
+.card.create .field, .flow-create .field { display: flex; flex-direction: column; gap: 6px; }
+@media (min-width: 700px) { .card.create .fields, .flow-create .fields { grid-template-columns: 1fr 1fr; } }
+.flow-create { display: flex; flex-direction: column; gap: 12px; }
 /* CLI-24 and CLI-49: My bots rows open the bot's page; the page head; the icon picker. */
 .bot-list a.line, .app-list a.line { color: inherit; text-decoration: none; flex-wrap: nowrap; }
 .bot-list a.line:hover strong, .app-list a.line:hover strong { color: var(--brand); }
