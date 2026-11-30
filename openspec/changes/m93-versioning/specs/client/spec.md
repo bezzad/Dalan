@@ -13,6 +13,10 @@
 - **WHEN** a commit that changes only `openspec/` is built (`v1.88.1`)
 - **THEN** the changelog has no entry for it, and the first entry is still `v1.88.0`
 
+#### Scenario: Before any VERSION
+- **WHEN** the 7th code commit of main, older than VERSION, is listed
+- **THEN** its version is `v0.7.0`
+
 #### Scenario: How an entry looks
 - **WHEN** the page shows an entry, in Persian or in English
 - **THEN** it reads `<version> / <yyyy-MM-dd HH:mm in Tehran>` with the title under it, left to right, Latin digits
