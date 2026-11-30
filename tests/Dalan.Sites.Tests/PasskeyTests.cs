@@ -592,7 +592,6 @@ public class PasskeyTests(PostgresServer postgres)
     {
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
-        app.Time.Advance(TimeSpan.FromMinutes(1));
 
         // The login page offers it, also before the first passkey.
         var page = await (await app.Visitor("vault").GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
@@ -621,8 +620,8 @@ public class PasskeyTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-39")]
-    public async Task SITE39_another_user_cannot_add_a_passkey()
+    [Trait("Rule", "SITE-41")]
+    public async Task SITE41_another_user_cannot_add_a_passkey()
     {
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
@@ -637,8 +636,8 @@ public class PasskeyTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-39")]
-    public async Task SITE39_an_old_dalan_login_must_log_in_again()
+    [Trait("Rule", "SITE-41")]
+    public async Task SITE41_an_old_dalan_login_must_log_in_again()
     {
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);

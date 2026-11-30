@@ -1,12 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: SITE-39 Add this device with the Dalan login
-The passkey login page (SITE-29) SHALL have the button "Add this device", also when the owner has no passkey yet. It opens `/.dalan/passkey/add?r=<path>`, which SHALL start Dalan's login as SITE-26 does (state cookie, PKCE, `/.dalan/callback`), on a site in mode `passkey`. Dalan's authorize step (AUTH-41) SHALL take this return only for the site's owner, with no consent screen; any other user gets 403 `owner_only` on Dalan's page. It SHALL also need a fresh login: when this browser's Dalan session started more than `Sites:PasskeyAddLoginMinutes` (start 5) ago, the answer is 401 `fresh_login_required` and Dalan's page asks for the login again. Back on `/.dalan/callback`, the proxy SHALL check that the user is the owner, make a one-time link (SITE-31, audit `site.passkey.link`) and send the browser to `/.dalan/passkey/register?r=<path>#<token>`. No Dalan login cookie is set; a failed check shows `login_failed`.
+The passkey login page (SITE-29) SHALL have "Add this device": `/.dalan/passkey/add?r=<path>` starts Dalan's login as SITE-26 does. Back on `/.dalan/callback`, the proxy SHALL check that the user is the owner, make a one-time link (SITE-31) and send the browser to `/.dalan/passkey/register?r=<path>#<token>`, with no login cookie; a failed check shows `login_failed`.
 
 #### Scenario: The owner adds the iPhone
-- **GIVEN** `vault` is in mode `passkey` and its owner logged in on Dalan 1 minute ago in this browser
+- **GIVEN** `vault` is in mode `passkey` and its owner just logged in on Dalan in this browser
 - **WHEN** the owner taps "Add this device", is sent through Dalan's authorize step and back to `/.dalan/callback`
 - **THEN** the browser goes to `/.dalan/passkey/register?r=%2Fnotes#<token>`, the passkey made there is saved, and the next request reaches the site
+
+### Requirement: SITE-41 Dalan's login for "Add this device"
+Dalan's authorize step (AUTH-41) SHALL take the proxy's return of a site in mode `passkey` only for the site's owner, with no consent screen; any other user gets 403 `owner_only`. When this browser's Dalan session started more than `Sites:PasskeyAddLoginMinutes` (start 5) ago, the answer SHALL be 401 `fresh_login_required`, and Dalan's page asks for the login again.
 
 #### Scenario: Another user
 - **WHEN** a Dalan user who does not own `vault` goes through "Add this device"

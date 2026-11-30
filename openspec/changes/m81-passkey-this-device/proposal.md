@@ -8,7 +8,7 @@ on GitHub): log in once the normal way, the site offers a passkey, and the syste
 (iCloud Keychain on iPhone and Mac, Google on Android).
 
 ## What changes
-- SITE-39: the passkey login page has "Add this device". It sends the visitor through Dalan's login (SITE-26, AUTH-41). Only
+- SITE-39, SITE-41: the passkey login page has "Add this device". It sends the visitor through Dalan's login (SITE-26, AUTH-41). Only
   the site's owner, with a fresh Dalan login (`Sites:PasskeyAddLoginMinutes`, start 5), comes back with a one-time link
   made by the server, and the system window saves the passkey on this device. No terminal, no link to carry.
 - SITE-40: every new passkey puts a notice in the owner's inbox (pushed, else SMS: NTF-12, NTF-13), with the site, the
