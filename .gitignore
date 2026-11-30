@@ -435,3 +435,7 @@ src/Dalan.Host/files/
 src/Dalan.Host/backups/
 playwright-report/
 test-results/
+
+# Server backups hold every secret (docs/SERVER.md section 4): never in the repository.
+dalan-*.tar.gz
+*.tar.gz.gpg
