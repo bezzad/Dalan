@@ -4,6 +4,7 @@ import { api, type LoginClient, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { httpCommand } from "./appGuide.ts";
 import { builderStep } from "./builder.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
 import { docsMenu } from "./listPage.ts";
@@ -120,7 +121,7 @@ export function appPageScreen(app: App, name: string): Screen {
 
     function draw(): void {
       const newSecret = h("button", { type: "button", class: "small", onclick: async () => {
-        if (!confirm(t("newSecretConfirm").replace("{name}", site.name))) return;
+        if (!await ask(t, t("newSecretConfirm").replace("{name}", site.name), "newSecret")) return;
         try {
           const made = await api.newLoginSecret(site.name);
           secret = made.secret ?? "";
@@ -138,7 +139,7 @@ export function appPageScreen(app: App, name: string): Screen {
             if (made.secret) secret = made.secret;
             toast(t(made.secret ? "loginOnCopySecret" : "loginOn"));
           } else {
-            if (!confirm(t("loginOffConfirm").replace("{name}", site.name))) throw kept;
+            if (!await ask(t, t("loginOffConfirm").replace("{name}", site.name), "goOn", true)) throw kept;
             await api.turnOffLogin(site.name);
             on = false;
             secret = "";
@@ -193,7 +194,7 @@ export function appPageScreen(app: App, name: string): Screen {
   /** Delete: the name is free again, so ask first; then My apps. */
   function deleteCard(site: Site): HTMLElement {
     const remove = async () => {
-      if (!confirm(t("deleteSiteConfirm").replace("{name}", site.name))) return;
+      if (!await ask(t, t("deleteSiteConfirm").replace("{name}", site.name), "delete", true)) return;
       try {
         await api.deleteSite(site.id);
         toast(t("siteDeleted"));

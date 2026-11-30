@@ -40,7 +40,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - Inside a wide page a button is as wide as its words, never full width. Full width only on the login card.
 - One primary (green) button per card or row: the main action. Others are plain. A link button for Back and small inline actions.
 - Plain buttons have the `--control-line` border (3:1 against the page, WCAG 1.4.11); cards, rows and dividers keep the soft `--line` (CLI-71).
-- A step that cannot be undone (new token, delete) asks first.
+- A step that cannot be undone (new token, delete) asks first, in Dalan's own box (`ask()` in `client/src/ask.ts`, CLI-143): the text, then Cancel and the step's own word, red when it removes something. Never the browser's `confirm()` or `alert()`.
 
 ## List pages (CLI-110)
 The dashboard lists things; it never teaches setup. A bot or app in a list is already made, so its page shows only its own values. Setup steps, install lines and code samples live only on the public guides (`/guide/bot`, `/guide/site`, `/guide/login`) and `/llms.txt`. Reference: ngrok's dashboard, its principles only (owner, 2026-11-28).

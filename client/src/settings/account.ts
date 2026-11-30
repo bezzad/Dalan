@@ -3,6 +3,7 @@
 import { api, type AccountSession, type AllowedSite } from "../api.ts";
 import { errorText, type App } from "../app.ts";
 import { latinDigits } from "../digits.ts";
+import { ask } from "../ask.ts";
 import { h } from "../dom.ts";
 import { solve } from "../pow.ts";
 import { toast } from "../toast.ts";
@@ -42,8 +43,8 @@ export function sessionsCard(app: App): HTMLElement {
   const t = app.language.t.bind(app.language);
   const failed = (failure: unknown) => toast(t(errorText(failure)), "error");
   const list = h("ul", { class: "sessions" });
-  const others = h("button", { type: "button", hidden: true, onclick: () => {
-    if (!confirm(t("endOthersConfirm"))) return;
+  const others = h("button", { type: "button", hidden: true, onclick: async () => {
+    if (!await ask(t, t("endOthersConfirm"), "endOthers")) return;
     api.endOtherSessions().then(() => { toast(t("endOthersDone")); load(); }, failed);
   } }, t("endOthers"));
 
@@ -79,8 +80,8 @@ export function allowedSitesCard(app: App): HTMLElement {
       h("div", { class: "line" }, h("strong", { dir: "ltr" }, site.url ? new URL(site.url).host : site.client_id)),
       h("span", { class: "note" }, t(site.email ? "allowedWithEmail" : "allowedNoEmail"), " · ",
         t("allowedSince").replace("{n}", app.language.dateTime(site.created_at))),
-      h("button", { type: "button", class: "link", onclick: () => {
-        if (!confirm(t("allowedRemoveConfirm").replace("{name}", site.client_id))) return;
+      h("button", { type: "button", class: "link", onclick: async () => {
+        if (!await ask(t, t("allowedRemoveConfirm").replace("{name}", site.client_id), "allowedRemove", true)) return;
         api.removeAllowedSite(site.client_id).then(() => { toast(t("allowedRemoved")); load(); }, failed);
       } }, t("allowedRemove"))))));
   }
@@ -123,9 +124,9 @@ export function deleteCard(app: App): HTMLElement {
     } }, t("sendCode"));
     const form = h("form", {
       class: "column",
-      onsubmit: event => {
+      onsubmit: async event => {
         event.preventDefault();
-        if (!confirm(t("deleteAccountConfirm"))) return;
+        if (!await ask(t, t("deleteAccountConfirm"), "deleteAccount", true)) return;
         const value = proof === "password" ? secret.value : latinDigits(secret.value.trim());
         api.deleteAccount({ word: word.value.trim(), ...(proof === "password" ? { password: value } : { code: value }) })
           .then(() => { toast(t("accountDeleted")); app.logout(); }, failed);

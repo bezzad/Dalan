@@ -131,7 +131,7 @@ test("CLI-83 settings are grouped by service in a fixed order", () => {
 test("CLI-83 a row: range, Changed with Reset, Needs restart, a primary Save only when changed, a risky question", () => {
   const admin = source("../src/admin.ts");
   assert.match(admin, /save\.classList\.toggle\("primary", changed\)/);
-  assert.match(admin, /if \(setting\.risky && !confirm\(`\$\{t\("riskyConfirm"\)\}\\n\$\{setting\.value \|\| "—"\} → \$\{value\}`\)\) return;/);
+  assert.match(admin, /if \(setting\.risky && !await ask\(t, `\$\{t\("riskyConfirm"\)\}\\n\$\{setting\.value \|\| "—"\} → \$\{value\}`, "goOn", true\)\) return;/);
   assert.match(admin, /setting\.changed \? \[h\("span", \{ class: "badge off", title: setting\.start \}/);
   assert.match(admin, /setting\.restart \? \[h\("span", \{ class: "badge off" \}, t\("afterRestart"\)\)\]/);
   assert.match(admin, /api\.resetSetting\(setting\.key\)/);
@@ -172,7 +172,7 @@ test("CLI-92 AUTH-44 trust this device: a checkbox off at first sent as trust, a
   const card = source("../src/settings/totpCard.ts");
   assert.match(card, /\.\.\.\(on \? \[trustedList\(app, failed\)\] : \[\]\)/);
   assert.match(card, /api\.forgetTrustedDevice\(device\.id\)/);
-  assert.match(card, /if \(!confirm\(t\("trustedForgetAllConfirm"\)\)\) return;/);
+  assert.match(card, /if \(!await ask\(t, t\("trustedForgetAllConfirm"\), "trustedForgetAll"\)\) return;/);
   for (const key of ["totpTrust", "trustedTitle", "trustedHelp", "trustedNone", "trustedUntil", "trustedForget", "trustedForgetAll",
     "trustedForgetAllConfirm"] as TextKey[]) {
     assert.ok(texts.fa[key] && texts.en[key], key);

@@ -1143,6 +1143,10 @@ html[dir="rtl"] .login .secret input { padding-inline: 44px 12px; }
 dialog.modal { width: min(560px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
 dialog.modal::backdrop { background: rgb(0 0 0 / .5); }
 dialog.modal > h2 { margin-block-end: 12px; }
+/* CLI-143: Dalan's own question box in place of the browser's confirm() and alert(); a step with no way back is red. */
+dialog.modal.ask { width: min(420px, calc(100% - 32px)); }
+dialog.modal.ask p { margin: 0 0 20px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+dialog.modal.ask button.danger { border-color: var(--danger); background: var(--danger); color: var(--on-brand); font-weight: 600; }
 /* CLI-115: the bot's details, in the middle like a profile card: big icon, name, @username and status, QR, link. */
 dialog.modal.bot-info { width: min(360px, calc(100% - 32px)); text-align: center; }
 dialog.modal.bot-info[open] { display: flex; flex-direction: column; align-items: center; gap: 10px; }

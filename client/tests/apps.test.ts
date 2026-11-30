@@ -49,7 +49,7 @@ test("CLI-140 the app's page: the app with its command, Login with Dalan for thi
   assert.match(page, /function loginCard\(site: Site, siteUrl: string, clients: LoginClient\[\]\)/);
   assert.doesNotMatch(page, /mine\.sites\.map/);
   // Delete asks first, then opens My apps.
-  assert.match(page, /confirm\(t\("deleteSiteConfirm"\)/);
+  assert.match(page, /ask\(t, t\("deleteSiteConfirm"\)/);
   assert.match(page, /await api\.deleteSite\(site\.id\);\n\s*toast\(t\("siteDeleted"\)\);\n\s*app\.go\(appsPath\);/);
   // Online or offline follows the agent while the page is open.
   assert.match(page, /setInterval\(/);

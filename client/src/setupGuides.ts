@@ -3,6 +3,7 @@
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
 import { defaultSiteName, serviceCommands } from "./appGuide.ts";
+import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { codeBox, command, flow, picker, trafficTable, waiting, type FlowStep } from "./flow.ts";
 import { botServiceCode } from "./guide.ts";
@@ -175,7 +176,7 @@ export function botFlow(context: FlowContext): HTMLElement {
   }
 
   async function rotate(): Promise<void> {
-    if (!bot || !confirm(t("newTokenConfirm"))) return;
+    if (!bot || !await ask(t, t("newTokenConfirm"), "newToken")) return;
     try {
       token = (await api.rotateToken(bot.id)).token;
       toast(t("tokenMade"));

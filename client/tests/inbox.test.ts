@@ -90,7 +90,7 @@ test("CLI-127 the page: read and unread, delete, mark all read, clear all with a
   assert.match(page, /api\.markNotices\(\[notice\.id\], read\)/);
   assert.match(page, /api\.deleteNotice\(notice\.id\)/);
   assert.match(page, /api\.readInbox\(upTo\)/);
-  assert.match(page, /!confirm\(t\("clearInboxConfirm"\)\)[\s\S]*?api\.clearInbox\(upTo\)/);
+  assert.match(page, /!await ask\(t, t\("clearInboxConfirm"\), "clearInbox", true\)[\s\S]*?api\.clearInbox\(upTo\)/);
   assert.match(page, /"markUnread" : "markRead"/);
   assert.match(page, /dispatchEvent\(new Event\(inboxChanged\)\)/);
   assert.match(source("../src/inbox.ts"), /addEventListener\(inboxChanged/);

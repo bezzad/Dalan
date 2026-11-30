@@ -77,7 +77,7 @@ test("CLI-99 Restore needs the word RESTORE and asks first; it says everyone log
   assert.equal(restoreAllowed("restore"), false);
   assert.equal(restoreAllowed(""), false);
   const admin = source("admin.ts");
-  assert.match(admin, /!restoreAllowed\(word\.value\) \|\| !confirm\(t\("restoreConfirm"\)\)/);
+  assert.match(admin, /!restoreAllowed\(word\.value\) \|\| !await ask\(t, t\("restoreConfirm"\), "restore", true\)/);
   assert.match(admin, /class: "card danger column"/);
   const i18n = source("i18n.ts");
   assert.match(i18n, /restoreNote: ".*خود شما هم.*دوباره وارد شوند/);
@@ -97,7 +97,7 @@ test("CLI-141 Delete asks first and the row says Deleting; the Keep card says wh
   assert.equal(retentionValue("9999"), 9999);
   for (const bad of ["", "0", "10000", "2.5", "-1", "x"]) assert.equal(retentionValue(bad), null, bad);
   const admin = source("admin.ts");
-  assert.match(admin, /if \(!confirm\(t\("backupDeleteConfirm"\)\)\) return;/);
+  assert.match(admin, /if \(!await ask\(t, t\("backupDeleteConfirm"\), "delete", true\)\) return;/);
   assert.match(admin, /state\.deleting\.includes\(backup\.name\)\s*\? \[h\("span", \{ class: "note" \}, t\("backupDeleting"\)\)\]/);
   const api = source("api.ts");
   assert.match(api, /call<null>\("DELETE", `\/api\/admin\/backups\/\$\{encodeURIComponent\(name\)\}`\)/);
