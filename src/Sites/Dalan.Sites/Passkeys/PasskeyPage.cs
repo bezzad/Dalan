@@ -93,6 +93,8 @@ internal static class PasskeyPage
                 if (code === "link_used_or_expired") say("این پیوند استفاده شده یا منقضی شده است. پیوند تازه بگیرید.", "This link was used or is too old. Get a new one.");
                 else if (code === "too_many_attempts") say("تلاش‌ها زیاد بود. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
                 else if (code === "no_passkey") say("هنوز کلید عبوری ساخته نشده است. «افزودن این دستگاه» را بزنید.", "No passkey yet. Tap \"Add this device\".");
+                // SITE-42: the password manager already holds a passkey of the owner's (excludeCredentials).
+                else if (failure && failure.name === "InvalidStateError") say("این مدیر رمز از قبل یک کلید عبور شما را دارد. با همان وارد شوید، یا مدیر رمز دیگری انتخاب کنید.", "This password manager already has a passkey of yours. Log in with it, or pick another password manager.");
                 else if (failure && failure.name === "NotAllowedError") say("لغو شد یا زمان آن گذشت.", "Cancelled, or it took too long.");
                 else say("نشد. دوباره تلاش کنید.", "It did not work. Try again.");
               }

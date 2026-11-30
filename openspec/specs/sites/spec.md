@@ -488,3 +488,11 @@ The host SHALL take the scheme of a request from `X-Forwarded-Proto` only when i
 - **GIVEN** `Dalan:TrustedProxies` is `10.0.0.5`
 - **WHEN** a request for `shop` comes over http from `10.0.0.5` with `X-Forwarded-Proto: https`, and one from `5.6.7.9` with the same header
 - **THEN** the site gets `X-Forwarded-Proto: https` for the first and `http` for the second
+
+### Requirement: SITE-42 A passkey that is already there
+When the browser refuses a new passkey with `InvalidStateError` (the password manager already holds one of the owner's passkeys, listed in `excludeCredentials`), the add-passkey page SHALL say so in Persian and English: log in with that passkey, or pick another password manager.
+
+#### Scenario: Chrome already has the owner's passkey
+- **GIVEN** Chrome's password manager holds a passkey of the owner of `vault`
+- **WHEN** the owner adds a passkey on `vault` and picks Chrome
+- **THEN** the page says that this password manager already has a passkey, not "It did not work"
