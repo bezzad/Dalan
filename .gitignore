@@ -437,6 +437,7 @@ playwright-report/
 test-results/
 
 # Server backups hold every secret (docs/SERVER.md section 4): keep them in db-backups/, never in a commit.
-db-backups/
+db-backups/*
+!db-backups/pull.sh
 dalan-*.tar.gz
 *.tar.gz.gpg
