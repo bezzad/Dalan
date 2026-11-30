@@ -17,4 +17,7 @@ public interface IProxyLogin
     /// </summary>
     Task<ProxyLoginUser?> RedeemAsync(
         string site, string code, string verifier, string redirectUri, IPAddress? address, int port, CancellationToken cancellationToken);
+
+    /// <summary>SITE-37: the user's id for this site (AUTH-43 <c>sub</c>), the same one Dalan's login gives the site.</summary>
+    string SubjectOf(string site, long userId);
 }

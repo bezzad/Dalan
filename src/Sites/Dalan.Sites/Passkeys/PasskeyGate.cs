@@ -15,8 +15,8 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Sites.Passkeys;
 
-/// <summary>The owner's passkey session on one site (SITE-32). Times are Unix milliseconds.</summary>
-internal sealed record PasskeyTicket(string Site, long Passkey, long Owner, long CheckedAt, long Expires);
+/// <summary>The owner's passkey session on one site (SITE-32). Times are Unix milliseconds. <see cref="Name"/>: the owner's name (SITE-37).</summary>
+internal sealed record PasskeyTicket(string Site, long Passkey, long Owner, long CheckedAt, long Expires, string? Name = null);
 
 /// <summary>What waits in the state cookie between the challenge and the signed answer (SITE-30).</summary>
 internal sealed record CeremonyTicket(string Site, string Kind, string Challenge, long Expires);
@@ -27,7 +27,7 @@ internal sealed record CeremonyTicket(string Site, string Kind, string Challenge
 /// </summary>
 internal sealed partial class PasskeyGate(
     IDataProtectionProvider protection, PasskeyStore store, SiteLogins logins, PasskeyLimit limit, IUserDirectory users,
-    IAuditLog audit, IAccessLog access, IOptionsMonitor<SitesOptions> options, TimeProvider time, ILogger<PasskeyGate> logger)
+    IProxyLogin proxyLogin, IAuditLog audit, IAccessLog access, IOptionsMonitor<SitesOptions> options, TimeProvider time, ILogger<PasskeyGate> logger)
 {
     public const string Cookie = "__Host-dalan_passkey";
     public const string StateCookie = "__Host-dalan_passkey_state";
@@ -39,24 +39,24 @@ internal sealed partial class PasskeyGate(
     private readonly IDataProtector _state = protection.CreateProtector("Sites.PasskeyState");
 
     /// <summary>
-    /// SITE-29, SITE-35, SITE-36: true when the request may go to the site. Else the answer is written: 403 for another origin,
-    /// a redirect to the passkey page for a page load, 401 for anything else.
+    /// SITE-29, SITE-35, SITE-36: the owner's session when the request may go to the site. Else null, and the answer is written:
+    /// 403 for another origin, a redirect to the passkey page for a page load, 401 for anything else.
     /// </summary>
-    public async Task<bool> AllowAsync(HttpContext http, string site, SiteLogin login)
+    public async Task<PasskeyTicket?> AllowAsync(HttpContext http, string site, SiteLogin login)
     {
         var request = http.Request;
         var upgrade = request.Headers.Upgrade.Count > 0;
         if (ForeignOrigin(http, site, upgrade))
         {
             await PageAsync(http, StatusCodes.Status403Forbidden, "cross_origin");
-            return false;
+            return null;
         }
 
         var ticket = Read(http, site, login.OwnerUserId);
         var path = request.Path.Value ?? "/";
         var fresh = ticket is not null && IsFreshPath(path, login.FreshPaths);
         var stale = fresh && ticket!.CheckedAt <= time.GetUtcNow().AddMinutes(-options.CurrentValue.PasskeyFreshMinutes).ToUnixTimeMilliseconds();
-        if (ticket is not null && !stale) return true;
+        if (ticket is not null && !stale) return ticket;
 
         if ((HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) && !upgrade)
         {
@@ -65,12 +65,19 @@ internal sealed partial class PasskeyGate(
                 : path + request.QueryString;
             http.Response.Headers.CacheControl = "no-store";
             http.Response.Redirect($"{PagePath}?r={Uri.EscapeDataString(back)}{(stale ? "&fresh=1" : "")}");
-            return false;
+            return null;
         }
 
         await PageAsync(http, StatusCodes.Status401Unauthorized, stale ? "fresh_passkey_required" : "passkey_required");
-        return false;
+        return null;
     }
+
+    /// <summary>
+    /// SITE-37: who the site gets for a passkey visit: the owner's id for this site (the same as Dalan's login gives it), the
+    /// owner's name and the time of the passkey check.
+    /// </summary>
+    public LoginTicket Visitor(string site, PasskeyTicket ticket) =>
+        new(site, proxyLogin.SubjectOf(site, ticket.Owner), ticket.Name ?? "", ticket.Expires, ticket.CheckedAt);
 
     /// <summary>SITE-36: the path is one of the fresh paths or under one.</summary>
     public static bool IsFreshPath(string path, string[] freshPaths) => freshPaths.Any(fresh =>
@@ -189,7 +196,7 @@ internal sealed partial class PasskeyGate(
             return SitesJson.Error(StatusCodes.Status400BadRequest, "passkey_failed", "The passkey could not be checked. Try again.");
         }
 
-        SetSession(http, site, key!.Id, login.OwnerUserId);
+        await SetSessionAsync(http, site, key!.Id, login.OwnerUserId);
         Log.LoggedIn(logger, site, address, key.Id);
         await access.RecordAsync(AccessActor.User, login.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
         await audit.RecordAsync(login.OwnerUserId, "site.passkey.login", $"site {site}",
@@ -264,7 +271,7 @@ internal sealed partial class PasskeyGate(
             return LinkFailed();
         }
 
-        SetSession(http, site, id.Value, link.OwnerUserId);
+        await SetSessionAsync(http, site, id.Value, link.OwnerUserId);
         var address = Address(http);
         Log.Registered(logger, site, address, id.Value);
         await access.RecordAsync(AccessActor.User, link.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
@@ -305,11 +312,12 @@ internal sealed partial class PasskeyGate(
             : null;
     }
 
-    private void SetSession(HttpContext http, string site, long passkeyId, long ownerUserId)
+    private async Task SetSessionAsync(HttpContext http, string site, long passkeyId, long ownerUserId)
     {
+        var name = (await users.FindAsync(ownerUserId, http.RequestAborted))?.DisplayName ?? "";
         var now = time.GetUtcNow();
         var lifetime = TimeSpan.FromHours(options.CurrentValue.PasskeyLoginHours);
-        var ticket = new PasskeyTicket(site, passkeyId, ownerUserId, now.ToUnixTimeMilliseconds(), now.Add(lifetime).ToUnixTimeMilliseconds());
+        var ticket = new PasskeyTicket(site, passkeyId, ownerUserId, now.ToUnixTimeMilliseconds(), now.Add(lifetime).ToUnixTimeMilliseconds(), name);
         http.Response.Cookies.Append(Cookie, Protect(_session, ticket), CookieOptions(lifetime));
     }
 

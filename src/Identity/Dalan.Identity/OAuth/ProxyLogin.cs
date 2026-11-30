@@ -27,4 +27,6 @@ internal sealed class ProxyLogin(OAuthStore store, OAuthKey key, IAccessLog acce
         await accessLog.RecordAsync(AccessActor.User, user.Id, address, port, cancellationToken);
         return new ProxyLoginUser(key.Subject(site, user.Id), user.DisplayName);
     }
+
+    public string SubjectOf(string site, long userId) => key.Subject(site, userId);
 }
