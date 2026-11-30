@@ -2,6 +2,7 @@
 # Rules: OPS-16, OPS-17
 # Rule: DEL-08
 # Rule: OPS-23
+# Rule: OPS-27
 # deploy/pull-deploy.sh against a local git repository whose build and deploy scripts are fakes.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -53,6 +54,11 @@ bash "$script" > /dev/null || fail "first run failed"
 bash "$script" > /dev/null || fail "second run failed"
 [ "$(deploys)" = 1 ] || fail "the same commit was deployed twice"
 echo "PASS OPS-16 DEL-08 the server builds and deploys a new main once, with the running Windows and macOS agents"
+
+# Rule: OPS-27 a deploy stages its units and tools for dalan-units.path
+[ "$(cat "$DEPLOY_DIR/staged/stamp")" = "$version" ] || fail "no stamp of $version in staged/"
+cmp -s "$work/deploy/deploy.sh" "$DEPLOY_DIR/staged/deploy.sh" || fail "the commit's deploy/ scripts are not staged"
+echo "PASS OPS-27 a deploy stages the commit's units and tools, then writes the stamp"
 
 # Rule: OPS-23 the build starts no build server that stays in memory
 [ "$(cat "$DEPLOY_DIR/build.env")" = "$(printf 'DOTNET_CLI_USE_MSBUILD_SERVER=0\nMSBUILDDISABLENODEREUSE=1\nUseSharedCompilation=false')" ] \

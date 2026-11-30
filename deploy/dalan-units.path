@@ -1,0 +1,10 @@
+# OPS-27: after each deploy, pull-deploy.sh writes the stamp; units.sh then puts the new units and tools in place.
+[Unit]
+Description=Dalan units and tools from the deployed commit
+
+[Path]
+PathChanged=/opt/dalan/staged/stamp
+Unit=dalan-units.service
+
+[Install]
+WantedBy=paths.target
