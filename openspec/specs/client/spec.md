@@ -558,7 +558,7 @@ The login screen SHALL be one card that opens with the password form (CLI-62). U
 - **THEN** it has its own text, in Persian and in English
 
 ### Requirement: CLI-37 What you get
-The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. The first three SHALL list only built things. In the fourth, the first item (a local site at a fixed Dalan subdomain, CLI-39) is built; every other item SHALL be marked "soon". It SHALL NOT have a line about what Dalan does not offer (owner, 2026-11-30: not needed by end users). No text SHALL say "tunnel".
+The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. The first three SHALL list only built things. In the fourth, the first item (a local site at a fixed Dalan subdomain, CLI-39) is built; every other item SHALL be marked "soon". No text SHALL say what Dalan does not offer, or "tunnel".
 
 #### Scenario: Ready and soon
 - **WHEN** the groups are read in Persian or English
