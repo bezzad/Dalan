@@ -247,7 +247,7 @@ sudo sed -i "s|^Identity__SigningKey=.*|Identity__SigningKey=$NEW|" /etc/dalan/d
 
 The key of "Login with Dalan" (AUTH-42) is `Identity__OAuthSigningKey` in `dalan.env` (setup.sh makes it once). A server set up before milestone 39 makes it itself at the first start in `/var/lib/dalan/oauth-signing-key` (mode 600). Keep a copy of that file or line with `dalan.env`, and never change it: each site's user ids come from it.
 
-The cookie keys of passkey sessions, site logins and file links (OPS-26) are in `/var/lib/dalan/keys` (`Dalan__KeyFolder` in the unit; the service makes the folder, mode 700). A restart or deploy keeps them, so nobody is logged out; delete the folder and restart to log everyone out of the sites.
+The cookie keys of passkey sessions, site logins and file links (OPS-26) are in `/var/lib/dalan/keys` (the unit's `StateDirectory`, or `Dalan__KeyFolder`; the service makes the folder, mode 700; no unit change needed). A restart or deploy keeps them, so nobody is logged out; delete the folder and restart to log everyone out of the sites.
 
 ### The server builds main itself (OPS-16)
 

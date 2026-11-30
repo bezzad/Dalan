@@ -14,8 +14,7 @@ Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
 # Files sent in chats. systemd makes /var/lib/dalan, owned by the dalan user.
 StateDirectory=dalan
 Environment=Relay__FileFolder=/var/lib/dalan/files
-# OPS-26: the cookie keys (passkey sessions, site logins); without them every restart logs those out.
-Environment=Dalan__KeyFolder=/var/lib/dalan/keys
+# OPS-26: the cookie keys (passkey sessions, site logins) go to $STATE_DIRECTORY/keys, i.e. /var/lib/dalan/keys.
 # ADM-21, ADM-22, OPS-20: the backups. The server reads the archives and writes only the uploads and the requests.
 Environment=Admin__BackupFolder=/var/backups/dalan
 ReadWritePaths=-/var/backups/dalan/uploads -/var/backups/dalan/requests
