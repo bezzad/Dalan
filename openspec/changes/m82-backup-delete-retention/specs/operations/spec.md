@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: OPS-25 Delete and keep backups
-`deploy/prune.sh` SHALL run as root from `dalan-prune.service`, started by `dalan-prune.path` when a `requests/delete-*` file exists or `requests/retention` changes, and after each backup. It SHALL first remove each `requests/delete-<name>` and delete that archive from the folder or `uploads` only when the name is `dalan-<letters, digits, ->.tar.gz` and it is a plain file. Then it SHALL keep, in the folder and in `uploads` each, the newest N archives (`count N`) or those of the last D days (`days D`), from the first line of `requests/retention` when it is a plain file with such a line, else `days BACKUP_KEEP_DAYS` (start 14). It SHALL never delete the newest archive of the folder by the retention, and SHALL delete `.dump` files older than `BACKUP_KEEP_DAYS`.
+`deploy/prune.sh` SHALL run as root (`dalan-prune.path` and after each backup). It SHALL remove each `requests/delete-<name>` and delete that archive when the name is an archive name and it is a plain file. Then it SHALL keep, in the folder and in `uploads` each, the newest N archives or those of the last D days, as the first line of `requests/retention` says (`count N` or `days D`), else `days BACKUP_KEEP_DAYS` (start 14). The newest archive of the folder SHALL always stay.
 
 #### Scenario: Keep the newest 2
 - **GIVEN** three archives in the folder, two uploads, and `requests/retention` is `count 2`
