@@ -45,13 +45,13 @@ export function backupDetail(backup: Backup, t: (key: TextKey) => string, time: 
   return [time(backup.at), backupSize(backup.size), ...(backup.uploaded ? [t("backupUploaded")] : [])].join(" · ");
 }
 
-/** CLI-140: what the daily backup keeps now; null is the server's start value. */
+/** CLI-141: what the daily backup keeps now; null is the server's start value. */
 export function backupKept(retention: Retention | null, t: (key: TextKey) => string): string {
   if (!retention) return t("backupKeptDefault");
   return t(retention.keep === "count" ? "backupKeptCount" : "backupKeptDays").replace("{n}", String(retention.value));
 }
 
-/** CLI-140, ADM-29: a whole number from 1 to 9999, or null. */
+/** CLI-141, ADM-29: a whole number from 1 to 9999, or null. */
 export function retentionValue(typed: string): number | null {
   const value = Number(typed.trim());
   return Number.isInteger(value) && value >= 1 && value <= 9999 ? value : null;

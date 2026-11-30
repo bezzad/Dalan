@@ -87,7 +87,7 @@ test("CLI-99 Restore needs the word RESTORE and asks first; it says everyone log
   assert.match(api, /`\/api\/admin\/backups\/\$\{encodeURIComponent\(name\)\}\/restore`, \{ confirm \}/);
 });
 
-test("CLI-140 Delete asks first and the row says Deleting; the Keep card says what is kept", () => {
+test("CLI-141 Delete asks first and the row says Deleting; the Keep card says what is kept", () => {
   const words = (key: string) => ({
     backupKeptCount: "newest {n}", backupKeptDays: "last {n} days", backupKeptDefault: "start value" } as Record<string, string>)[key] ?? key;
   assert.equal(backupKept(null, words), "start value");

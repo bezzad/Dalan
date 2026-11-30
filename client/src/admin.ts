@@ -387,7 +387,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       ...(state.restore_waiting ? [h("p", { class: "error" }, t("restoreWaiting"))] : []),
       h("p", { class: "note" }, t("backupKeepSafe")));
 
-    // CLI-140, ADM-29: what the daily backup keeps; root's prune.sh applies a change at once.
+    // CLI-141, ADM-29: what the daily backup keeps; root's prune.sh applies a change at once.
     const keep = h("select", { id: "backup-keep" },
       h("option", { value: "count" }, t("backupKeepCount")), h("option", { value: "days" }, t("backupKeepDays")));
     keep.value = state.retention?.keep ?? "days";
@@ -439,7 +439,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     const download = (backup: Backup) => h("button", { type: "button", class: "small", onclick: () => {
       api.backups().then(() => { location.href = api.backupUrl(backup.name); }, failed);
     } }, t("download"));
-    // CLI-140: a step with no way back asks first (docs/UI.md); root deletes it, so the row says so until it is gone.
+    // CLI-141: a step with no way back asks first (docs/UI.md); root deletes it, so the row says so until it is gone.
     const remove = (backup: Backup) => {
       const button = h("button", { type: "button", class: "small danger" }, t("delete"));
       button.addEventListener("click", () => {

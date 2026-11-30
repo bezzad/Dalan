@@ -13,7 +13,7 @@ Delete button, and to choose on the page how many backups to keep: a count, or a
 - OPS-25: `deploy/prune.sh` (root, `dalan-prune.path`) deletes the asked archives, then keeps the archives by the
   retention: the newest N, or those of the last D days. The newest archive is never deleted by the retention.
 - OPS-11: `backup.sh` runs `prune.sh` after each backup instead of its own `find -mtime`.
-- CLI-140: the Backup page has Delete on each row (with a question) and a "Keep" card.
+- CLI-141: the Backup page has Delete on each row (with a question) and a "Keep" card.
 
 ## Decisions (owner reviewed 2026-11-30: option A, on the page)
 - The server still never deletes root's files: it only writes request files, as for backup and restore (OPS-20). A run
