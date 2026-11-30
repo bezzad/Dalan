@@ -247,6 +247,8 @@ sudo sed -i "s|^Identity__SigningKey=.*|Identity__SigningKey=$NEW|" /etc/dalan/d
 
 The key of "Login with Dalan" (AUTH-42) is `Identity__OAuthSigningKey` in `dalan.env` (setup.sh makes it once). A server set up before milestone 39 makes it itself at the first start in `/var/lib/dalan/oauth-signing-key` (mode 600). Keep a copy of that file or line with `dalan.env`, and never change it: each site's user ids come from it.
 
+The cookie keys of passkey sessions, site logins and file links (OPS-26) are in `/var/lib/dalan/keys` (`Dalan__KeyFolder` in the unit; the service makes the folder, mode 700). A restart or deploy keeps them, so nobody is logged out; delete the folder and restart to log everyone out of the sites.
+
 ### The server builds main itself (OPS-16)
 
 The main way a release reaches the server (DEL-06). The server needs GitHub, but nothing else from abroad after the first build (NuGet and npm packages stay in `/home/deploy`).
@@ -295,7 +297,7 @@ Check on the server: `sudo -iu deploy git ls-remote git@github.com:bezzad/Dalan.
 
 ## 4. Backups and moving the server
 
-`dalan-backup.timer` makes one archive every day: `/var/backups/dalan/dalan-<date>-<time>.tar.gz` (OPS-11). It holds the database, `dalan.env` (all secrets), `arvan.env`, `backup.env`, `/var/lib/dalan` (chat files and the "Login with Dalan" key), the DKIM key and the wildcard certificate. Not `domains.env`: setup writes it. After each backup `prune.sh` deletes the old ones (OPS-25), uploads too: by the admin's choice on the page (the newest N backups, or the last N days), else 14 days (`BACKUP_KEEP_DAYS` in `/etc/dalan/backup.env`). The newest archive always stays.
+`dalan-backup.timer` makes one archive every day: `/var/backups/dalan/dalan-<date>-<time>.tar.gz` (OPS-11). It holds the database, `dalan.env` (all secrets), `arvan.env`, `backup.env`, `/var/lib/dalan` (chat files, the "Login with Dalan" key and the cookie keys), the DKIM key and the wildcard certificate. Not `domains.env`: setup writes it. After each backup `prune.sh` deletes the old ones (OPS-25), uploads too: by the admin's choice on the page (the newest N backups, or the last N days), else 14 days (`BACKUP_KEEP_DAYS` in `/etc/dalan/backup.env`). The newest archive always stays.
 
 The admin does it in the dashboard, **Admin, Backup** (`/dashboard/admin/backup`): Back up now, Download, Upload a backup, Restore, Delete, and what the daily backup keeps. The page only writes a request file; `dalan-backup.path`, `dalan-restore.path` and `dalan-prune.path` run the scripts as root (OPS-20). The result of each run is in `backup-status` and `restore-status` (on the page) and in `journalctl -u dalan-backup -u dalan-restore -u dalan-prune`. A backup that stays "Deleting…" means `install.sh` has not run since m82: run it once more.
 
