@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: OPS-26 Cookie keys survive a restart
-The server SHALL keep its Data Protection key ring (passkey sessions, site login tickets, file view links) in the folder `Dalan:KeyFolder`, or when that is empty in `keys` under systemd's `STATE_DIRECTORY` (`/var/lib/dalan` on the server, from the unit's `StateDirectory`), made when missing and readable only by the service user, under the application name `Dalan`, so a restart or a new release reads the same keys with no change to the unit. When both are empty ASP.NET's default place SHALL be used (development and tests).
+The server SHALL keep its Data Protection key ring (passkey sessions, site logins, file view links) under the application name `Dalan` in `Dalan:KeyFolder`, or when that is empty in `$STATE_DIRECTORY/keys` (systemd's `StateDirectory`, `/var/lib/dalan`), made when missing and readable only by the service user, so a restart or a new release keeps the keys with no unit change. With neither, ASP.NET's default place SHALL be used.
 
 #### Scenario: A cookie after a restart
 - **GIVEN** a value protected by a server with `Dalan:KeyFolder` set
