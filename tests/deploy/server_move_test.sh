@@ -77,7 +77,7 @@ grep -q 'dalanet.ir points to .80.244.7.112., not 203.0.113.10' "$tmp/out" || fa
 echo 203.0.113.10 > "$tmp/dns"
 run finish || fail "finish failed: $(cat "$tmp/out")"
 grep -q '^root@203.0.113.10 systemctl restart caddy.service' "$tmp/ssh.log" || fail "Caddy did not restart"
-grep -q '^root@203.0.113.10 curl -fsS https://dalanet.ir/health' "$tmp/ssh.log" || fail "the site was not checked"
+grep -q '^root@203.0.113.10 curl -fsS -o /dev/null https://dalanet.ir/$' "$tmp/ssh.log" || fail "the front page was not checked (not /health: it is 404 from outside)"
 echo "PASS OPS-24 finish: only after the DNS points to the new server; Caddy restarts and the site answers"
 
 # ci-ssh.sh with both servers: one config for both, and a host key for each.

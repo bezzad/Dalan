@@ -391,4 +391,4 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 #### Scenario: Finish
 - **GIVEN** the site and API domains point to the new server
 - **WHEN** step `finish` runs
-- **THEN** Caddy restarts there and `https://<site>/health` answers
+- **THEN** Caddy restarts there and `https://<site>/` answers (not `/health`, which is 404 from outside, OPS-06)

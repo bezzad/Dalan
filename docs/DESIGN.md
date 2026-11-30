@@ -553,7 +553,7 @@ None of these is planned work. They are recorded so the design does not block th
 **Open questions:**
 
 - [x] SMS provider: SMS.ir (plan bought 2026-11-24; Kavenegar dropped, its licence steps were too hard). Template `dalan-otp` approved 2026-11-24, ID `743739` in the server's `Notification__SmsIr__TemplateId`.
-- [x] Which hosting provider, after comparing traffic cost, extra disk and DNS? webdade (80.244.7.112), DNS at ArvanCloud (2026-11-21). Moved to an ArvanCloud cloud server after a hardware fault at webdade (2026-11-29, docs/SERVER.md section 4).
+- [x] Which hosting provider, after comparing traffic cost, extra disk and DNS? webdade (80.244.7.112), DNS at ArvanCloud (2026-11-21). Moved to an ArvanCloud cloud server (95.38.185.233, Ubuntu 26.04, 2 vCPU, 4 GB) after a hardware fault at webdade (moved 2026-11-30, docs/SERVER.md section 4).
 - [x] Buy the separate sites domain before Layer 2 (decided 2026-11-20): `dalans.ir`, pointed at the server (2026-11-21). `Sites:Domain` is set by `SITES_DOMAIN=dalans.ir` in `install.sh`.
 - [ ] Buy a foreign backup domain (candidate: `dalanet.net`)?
 - [ ] Lawyer review of content responsibility, phone-number storage, and how long the access log must be kept.

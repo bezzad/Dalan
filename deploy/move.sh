@@ -12,7 +12,7 @@
 #   dns      without the old server: the A records that hold the old address move to the new one, then finish.
 #   status   the new server only: its release, /health and the end of its build log.
 #   finish   checks the site and API domains point to the new server, restarts Caddy there so it asks for the
-#            certificates at once, and checks https://<site>/health. Run it alone after moving DNS records by hand.
+#            certificates at once, and checks https://<site>/ answers (/health is 404 from outside, OPS-06). Run it alone after moving DNS records by hand.
 # Settings: as install.sh (SITES_DOMAIN, ARVAN_API_KEY, PULL_DEPLOY); BUILD_WAIT_SECONDS (default 2400),
 #   POLL_SECONDS (default 30), ARVAN_API (default https://napi.arvancloud.ir/cdn/4.0); INSTALL_SH for tests only.
 set -euo pipefail
@@ -79,7 +79,8 @@ finish() {
   done
   ssh "$new" 'systemctl restart caddy.service'
   tries=0
-  until ssh "$new" "curl -fsS https://$site/health"; do
+  # The front page: /health is 404 from outside (OPS-06).
+  until ssh "$new" "curl -fsS -o /dev/null https://$site/"; do
     tries=$((tries + 1)); [ "$tries" -lt 20 ] || fail "https://$site does not answer from $new: journalctl -u caddy there"
     sleep "$poll"
   done
