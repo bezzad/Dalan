@@ -12,7 +12,7 @@ async function open(page: Page, dir = "ltr"): Promise<void> {
 }
 
 const result = (page: Page) => page.evaluate(() => (window as { result?: unknown }).result);
-const offset = (page: Page) => page.locator(".crop-stage img").evaluate(img => new DOMMatrix(getComputedStyle(img).transform).m41);
+const offset = (page: Page) => page.locator(".crop-stage canvas").evaluate(img => new DOMMatrix(getComputedStyle(img).transform).m41);
 
 for (const dir of ["ltr", "rtl"]) {
   test(`CLI-50 ${dir}: the frame fits the screen, a drag moves the picture with the pointer`, async ({ page }) => {
@@ -48,7 +48,7 @@ test("CLI-50 zoomed all the way out, the icon is a PNG with a transparent edge",
     input.value = input.min;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const width = await page.locator(".crop-stage img").evaluate(img => img.getBoundingClientRect().width);
+  const width = await page.locator(".crop-stage canvas").evaluate(img => img.getBoundingClientRect().width);
   const side = await page.locator(".crop-stage").evaluate(stage => stage.clientWidth);
   expect(width).toBeCloseTo(side / 2, 0);
   await page.getByRole("button", { name: "Set icon" }).click();

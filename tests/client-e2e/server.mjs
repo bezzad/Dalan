@@ -87,7 +87,9 @@ createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
-  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  // SEC-04: the icon editor's page has the app's own CSP (with its inline test script), so a blob: or data: picture fails here too.
+  const csp = path === "/cropper.html" ? { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" } : {};
+  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", ...csp }).end(readFileSync(file));
 }).listen(appPort, "localhost");
 
 // SEC-16, word for word: the file's script runs in an opaque origin and reaches nothing.

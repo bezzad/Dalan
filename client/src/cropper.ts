@@ -9,16 +9,25 @@ import { layer } from "./viewer.ts";
 
 type T = (key: TextKey) => string;
 
-/** Loads a picked file as a picture; null when it is not one the browser can read. */
-async function load(file: Blob): Promise<{ picture: HTMLImageElement; url: string } | null> {
-  const url = URL.createObjectURL(file);
-  const picture = h("img", { src: url, alt: "", draggable: "false" });
+/** The longest side of the picture drawn in the editor; the icon itself is drawn from the full picture. */
+const shownSide = 1600;
+
+/**
+ * Loads a picked file as a picture, and a canvas that shows it. No `blob:` address: the page's CSP (SEC-04) allows images
+ * only from its own origin. Null when it is not a picture the browser can read.
+ */
+async function load(file: Blob): Promise<{ bitmap: ImageBitmap; canvas: HTMLCanvasElement } | null> {
+  let bitmap: ImageBitmap;
   try {
-    await picture.decode();
-    if (picture.naturalWidth > 0 && picture.naturalHeight > 0) return { picture, url };
-  } catch { /* not a picture */ }
-  URL.revokeObjectURL(url);
-  return null;
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return null;
+  }
+  if (bitmap.width === 0 || bitmap.height === 0) return null;
+  const scale = Math.min(1, shownSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = h("canvas", { width: String(Math.max(1, Math.round(bitmap.width * scale))), height: String(Math.max(1, Math.round(bitmap.height * scale))) });
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return { bitmap, canvas };
 }
 
 /**
@@ -28,15 +37,15 @@ async function load(file: Blob): Promise<{ picture: HTMLImageElement; url: strin
 export async function editIcon(t: T, file: Blob, maxKb: number): Promise<Blob | null | "bad"> {
   const loaded = await load(file);
   if (!loaded) return "bad";
-  const { picture, url } = loaded;
-  const size: Size = { width: picture.naturalWidth, height: picture.naturalHeight };
+  const { bitmap, canvas: picture } = loaded;
+  const size: Size = { width: bitmap.width, height: bitmap.height };
   let crop = startCrop(size);
 
   return new Promise(resolve => {
     let result: Blob | null | "bad" = null;
     const view = layer("crop", t("iconEdit"), () => {
       window.removeEventListener("resize", draw);
-      URL.revokeObjectURL(url);
+      bitmap.close();
       resolve(result);
     });
 
@@ -109,7 +118,7 @@ export async function editIcon(t: T, file: Blob, maxKb: number): Promise<Blob | 
 
     save.addEventListener("click", async () => {
       save.disabled = true;
-      result = await croppedIcon(picture, size, clampCrop(crop, size), maxKb) ?? "bad";
+      result = await croppedIcon(bitmap, size, clampCrop(crop, size), maxKb) ?? "bad";
       view.close();
     });
     draw();

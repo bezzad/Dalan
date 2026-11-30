@@ -488,7 +488,7 @@ body.viewing { overflow: hidden; }
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
   background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 20px 20px; }
 .crop-stage:active { cursor: grabbing; }
-.crop-stage img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; }
+.crop-stage canvas { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; }
 .crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .55); outline: 2px solid rgb(255 255 255 / .8); outline-offset: -1px; pointer-events: none; }
 .crop-zoom { display: flex; align-items: center; gap: 10px; width: 100%; }
 .crop-zoom input[type="range"] { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--brand); }
