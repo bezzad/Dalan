@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: REL-62 Chat action
-A bot SHALL be able to tell a user of an active chat what it is doing: `POST /v1/chats/{user id}/action` with `{"action": A}` (and the same through the gateway for every door). `A` SHALL be one of `typing`, `upload_photo`, `upload_video`, `upload_voice`, `upload_document`, `record_voice`, `record_video`. The answer SHALL be `true`, like pin (REL-25). The action SHALL NOT be stored and SHALL NOT change the chat's `version`; it reaches the user's open streams as an `action` event (LIVE-11). Another action is 400 `bad_action`. A chat that is not active is 403 `chat_not_active`, or `chat_moved` (REL-56). It counts in the bot's call limit (SEC-01) like every bot call.
+A bot MAY tell a user of an active chat what it is doing: `POST /v1/chats/{user id}/action` with `{"action": A}` (every door, through the gateway). `A` SHALL be one of `typing`, `upload_photo`, `upload_video`, `upload_voice`, `upload_document`, `record_voice`, `record_video`; another is 400 `bad_action`. The answer SHALL be `true`. It is not stored, keeps the `version`, and goes to the user's streams (LIVE-11). A chat that is not active is 403 `chat_not_active`, or `chat_moved` (REL-56).
 
 #### Scenario: Typing
 - **GIVEN** a user who started the bot

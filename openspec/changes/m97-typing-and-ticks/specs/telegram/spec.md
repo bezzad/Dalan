@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: TG-28 sendChatAction
-`sendChatAction` with `chat_id` and `action` SHALL send the action through the gateway (REL-62) and answer `true`. `typing`, `upload_photo`, `upload_video`, `upload_voice`, `upload_document`, `record_voice` and `record_video` SHALL pass as they are; `record_video_note` SHALL become `record_video`, `upload_video_note` SHALL become `upload_video`, and `choose_sticker` and `find_location` SHALL become `typing`. Another action SHALL get 400 "Bad Request: wrong parameter action in request". A chat that is not active SHALL get the same error as `sendMessage`.
+`sendChatAction` with `chat_id` and `action` SHALL send the action through the gateway (REL-62) and answer `true`. The actions of REL-62 pass as they are; `record_video_note` SHALL become `record_video`, `upload_video_note` SHALL become `upload_video`, `choose_sticker` and `find_location` SHALL become `typing`. Another action SHALL get 400 "Bad Request: wrong parameter action in request". A chat that is not active SHALL get the error of `sendMessage`.
 
 #### Scenario: Typing
 - **WHEN** a bot calls `sendChatAction` with the `chat_id` of a user who started it and `action` "typing"

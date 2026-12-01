@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-151 The bot is answering
-On an `action` event (LIVE-11) for the open chat, the chat header SHALL show a line under the bot's name with the action in words and three moving dots, in the user's language: `typing` "typing", `upload_photo` "sending a photo", `upload_video` "sending a video", `upload_voice` "sending a voice message", `upload_document` "sending a file", `record_voice` "recording a voice message", `record_video` "recording a video". The line SHALL go away after the event's `seconds`, or at once when a message of that bot arrives. A new action SHALL replace the line and start the time again. An action for another chat SHALL show nothing. With reduced motion the dots SHALL stand still.
+On an `action` event (LIVE-11) for the open chat, the chat header SHALL show the action in words under the bot's name, with three moving dots (still with reduced motion), in the user's language: "typing", "sending a photo", "sending a video", "sending a voice message", "sending a file", "recording a voice message", "recording a video". It SHALL go after the event's `seconds`, or at once when a message of that bot arrives. A new action SHALL replace it and start the time again.
 
 #### Scenario: Typing
 - **GIVEN** the chat of `@mofidbot` is open in English
