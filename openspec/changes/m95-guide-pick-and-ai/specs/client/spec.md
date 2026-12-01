@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-147 The guides pick or make a bot or a site
-Step 2 of the bot guide and step 3 of the site guide SHALL show a builder with bots (sites) one list of them (icon, name, `@username` or address, online light) with a last row "New bot" ("New app"), none chosen. A builder with none SHALL see the form at once (CLI-146 name for a site). "New bot" SHALL open the create form; the made bot joins the list, chosen. A chosen bot SHALL get "Replace token" (CLI-144). `?bot=<username>` or `?site=<name>` SHALL choose that bot or site when the page opens. A press in the guide SHALL never move the page: the step pressed in stays where it was on the screen, and no list has a "Choose…" item (owner, 2026-12-01).
+Step 2 of the bot guide and step 3 of the site guide SHALL list the builder's bots (sites) with icon, name, `@username` or address and online light, then "New bot" ("New app"), none chosen; with none, the form at once. "New bot" opens the form; the made bot joins the list, chosen. A chosen bot gets "Replace token" (CLI-144). `?bot=` or `?site=` SHALL choose one. A press SHALL never move the page, and no list has a "Choose…" item (owner, 2026-12-01).
 
 #### Scenario: The list first
 - **GIVEN** a builder with the bot `mofidbot`
@@ -36,7 +36,7 @@ Once the bot guide has a token, every later command that needs it SHALL hold it,
 - **THEN** `/guide/bot?bot=mofidbot` opens with `@mofidbot` chosen and its token in step 2, with no "Replace token"
 
 ### Requirement: CLI-149 Build with AI in the guides
-`/guide/bot` and `/guide/site` SHALL have a switch above the steps, "Step by step" and "With AI"; With AI SHALL be kept in the address as `?mode=ai`. With AI SHALL show three steps: pick or make the bot or site (CLI-147); the token line (the key line, `DALAN_KEY`, for a site) and a ready prompt for it with Copy; the waiting box. The prompt SHALL name the bot or the site's address, the site and Bot API addresses (ADM-15) and `/llms.txt`, and SHALL say the token is in `BOT_TOKEN` (the key in `DALAN_KEY`); it SHALL never hold a token or a key (CLI-30). The made token, key and choice SHALL stay when the switch changes.
+`/guide/bot` and `/guide/site` SHALL have a switch above the steps, "Step by step" and "With AI" (`?mode=ai`); the token, key and choice stay when it changes. With AI SHALL have three steps: pick or make (CLI-147); the token line (`DALAN_KEY` for a site) and a ready prompt with Copy; the waiting box. The prompt SHALL name the bot or site address, ADM-15 addresses and `/llms.txt`, say the secret is in `BOT_TOKEN` (`DALAN_KEY`), and never hold it (CLI-30).
 
 #### Scenario: The bot prompt
 - **GIVEN** a builder with the bot `mofidbot`
