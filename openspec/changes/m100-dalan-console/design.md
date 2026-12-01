@@ -117,7 +117,7 @@ On the PC (`dalan console set <name> <value>`): `session_idle_minutes` 30, `sess
 
 ## 10. Questions for the owner (one at a time)
 - Q1 (answered 2026-12-01): the Claude chat is in the console page, not in Dalan's chat with the bot.
-- Q2: Install is on `dalanet.ir/install.sh` today (AGT-10). Move it to `dalans.ir` only, or serve it on both?
+- Q2 (answered 2026-12-01): serve the install scripts on both `dalanet.ir` (AGT-10, stays) and `dalans.ir` (AGT-29).
 - Q3: "Updates only when there is internet": the agent downloads updates from Dalan's own server in Iran. Is that
   right, or should updates come from a foreign host when the international internet is up?
 - Q4: Claude Code's own login file sits in `CLAUDE_CONFIG_DIR` outside our sealed file (section 4). Accept it, or seal
