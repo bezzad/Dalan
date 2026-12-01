@@ -85,6 +85,7 @@ for name in build e2e; do
 done
 job checks | grep -qxF '    needs: scope' || fail "the checks do not know the scope"
 job checks | grep -qF "if: needs.scope.outputs.code != 'true'" || fail "a change of only docs does not run the client tests"
+job checks | grep -qF 'run: npm ci && npm run build && npm test' || fail "the client tests of a docs-only run have no built client"
 job cleanup | grep -qF 'select(.name == "tests")' || fail "the tests file is not deleted after the tests"
 job cleanup | grep -qF 'gh api -X DELETE' || fail "the tests file is not deleted after the tests"
 
