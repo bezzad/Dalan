@@ -182,3 +182,15 @@ own bash "$repo/deploy/move.sh" status root@198.51.100.1 root@203.0.113.10 dalan
 grep -qF 'curl -fsS http://127.0.0.1:5000/health' "$tmp/ssh.log" || fail "status did not ask /health"
 grep -q '^root@198.51.100.1' "$tmp/ssh.log" && fail "status logged in to the old server"
 echo "PASS OPS-24 status shows the new server's build and health, without the old server"
+
+# The workflow's first step after the move: DEPLOY_HOST is already the new server.
+guard="$tmp/guard"; mkdir -p "$guard/deploy"
+printf 'echo "ci-ssh $*"\n' > "$guard/deploy/ci-ssh.sh"
+awk '/name: SSH keys and the host keys/ {on=1} on && /run: \|/ {run=1; next} run && /^      - name:/ {exit} run {sub(/^          /, ""); print}' \
+  "$workflow" > "$guard/step.sh"
+guard_run() { (cd "$guard" && GITHUB_ENV="$guard/env" DEPLOY_HOST=deploy@203.0.113.10 NEW_SERVER=203.0.113.10 STEP="$1" bash step.sh) > "$tmp/out" 2>&1; }
+for step in status finish; do guard_run "$step" || fail "$step stopped after the move: $(cat "$tmp/out")"; done
+grep -qF 'ci-ssh root@203.0.113.10' "$tmp/out" || fail "status did not reach the new server"
+for step in prepare cutover install dns; do guard_run "$step" && fail "$step ran though the move is done"; done
+grep -qF 'the move is done' "$tmp/out" || fail "no reason for a refused step"
+echo "PASS OPS-24 after the move, status and finish still run and the other steps stop"

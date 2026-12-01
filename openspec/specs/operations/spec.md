@@ -391,6 +391,11 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 - **WHEN** step `finish` runs
 - **THEN** Caddy restarts there and `https://<site>/` answers (not `/health`, which is 404 from outside, OPS-06)
 
+#### Scenario: Status after the move
+- **GIVEN** `DEPLOY_HOST` is already the new server
+- **WHEN** the owner runs step `status` or `finish` with that address
+- **THEN** the step runs; `prepare`, `cutover`, `install` and `dns` stop and say the move is done
+
 ### Requirement: OPS-25 Delete and keep backups
 `deploy/prune.sh` SHALL run as root (`dalan-prune.path` and after each backup). It SHALL remove each `requests/delete-<name>` and delete that archive when the name is an archive name and it is a plain file. Then it SHALL keep, in the folder and in `uploads` each, the newest N archives or those of the last D days, as the first line of `requests/retention` says (`count N` or `days D`), else `days BACKUP_KEEP_DAYS` (start 14). The newest archive of the folder SHALL always stay.
 
