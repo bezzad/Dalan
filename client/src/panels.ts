@@ -57,6 +57,9 @@ export class TokenHandOver {
   }
 }
 
+/** CLI-148: a token a bot's page showed, for the bot guide opened from that page; kept in memory only. */
+export const guideToken = new TokenHandOver();
+
 /** CLI-49: the bot of a page address, by username, without regard to case. */
 export function botByUsername<T extends { username: string }>(bots: T[], username: string): T | null {
   const wanted = username.toLowerCase();

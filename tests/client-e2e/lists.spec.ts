@@ -1,4 +1,4 @@
-// Rules: CLI-110
+// Rules: CLI-110, CLI-140, CLI-148, CLI-150
 // In a real browser, in both languages: the dashboard's list pages show the empty state (icon, title, text, "New …" and
 // Documentation) with nothing in them, the two actions over the list with items, and a bot's page has no run guide.
 import { expect, test, type Page } from "@playwright/test";
@@ -70,6 +70,38 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#new-key-name")).toBeHidden();
     await page.locator(".list-actions button.primary.new").click();
     await expect(page.locator("#new-key-name")).toBeVisible();
+  });
+
+  test(`CLI-150 With AI on My bots and My apps, and Run it on a bot's and an app's page (${lang})`, async ({ page }) => {
+    const withAi = lang === "fa" ? "با هوش مصنوعی" : "With AI";
+    await open(page, "/dashboard/bots", lang, false);
+    await expect(page.locator(".empty-state button.ai")).toHaveText(withAi);
+    await open(page, "/dashboard/bots", lang, true);
+    await page.locator("main.wide header button.ai").click();
+    await expect(page).toHaveURL(/\/guide\/bot\?mode=ai$/);
+    await expect(page.locator(".mode-switch .mode-ai")).toHaveAttribute("aria-checked", "true");
+    await open(page, "/dashboard/apps", lang, true);
+    await page.locator("main.wide header button.ai").click();
+    await expect(page).toHaveURL(/\/guide\/site\?mode=ai$/);
+    // An app's page: Run it opens the guide with this app chosen; no prompt here.
+    await open(page, "/dashboard/apps/mysite", lang, true);
+    await expect(page.locator(".run-it")).toBeVisible();
+    await expect(page.locator(".code.prompt")).toHaveCount(0);
+    await page.locator(".run-it button.ai").click();
+    await expect(page).toHaveURL(/\/guide\/site\?site=mysite&mode=ai$/);
+    await expect(page.locator("ol.flow .chooser .choice[aria-checked=true]")).toContainText("mysite");
+    // A bot's page: a new token goes with "Step by step" to the guide, in memory, with no Replace token there (CLI-148).
+    await open(page, "/dashboard/bots/mofidbot", lang, true);
+    await page.locator(".bot-head button", { hasText: lang === "fa" ? "توکن جدید" : "New token" }).click();
+    await page.locator("dialog.modal.ask button[value=yes]").click();
+    await expect(page.locator(".card.token")).toBeVisible();
+    await page.locator(".run-it button.steps").click();
+    await expect(page).toHaveURL(/\/guide\/bot\?bot=mofidbot$/);
+    const step = page.locator("ol.flow > li.flow-step").nth(1);
+    await expect(step.locator(".chooser .choice[aria-checked=true]")).toContainText("@mofidbot");
+    await expect(step.locator(".pill-line")).toBeVisible();
+    await expect(step.locator("button.danger")).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("replacedtoken");
   });
 
   test(`CLI-110 a bot's page has no run guide, only Documentation (${lang})`, async ({ page }) => {

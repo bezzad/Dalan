@@ -51,6 +51,8 @@ export const authorizePath = "/oauth/authorize";
 
 /** CLI-63: where a finished login goes: the asked address, else the current one, and from `/` "My bots". */
 export function loginTarget(pathname: string, search: string, kept: string | null): string {
+  // A guide keeps its query too (CLI-149): the mode and the bot or site to choose.
   if (pathname === authorizePath) return pathname + search;
+  if (pathname.startsWith("/guide/") && !askedNext(search, kept)) return safeNext(pathname + search) ?? pathname;
   return askedNext(search, kept) ?? (pathname === "/" || pathname === "" ? "/bots" : pathname);
 }

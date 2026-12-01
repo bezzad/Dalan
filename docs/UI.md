@@ -51,6 +51,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - **Phone**: the title keeps its line; New and Documentation go under it.
 - **Menus inside the screen (CLI-125)**: every drop-down (`details.menu`: Documentation, bell, user menu) opens inside the screen with an 8px margin; `keepMenusInside` moves a panel back in and caps its width. Menu lines are short (two or three words), never a page title.
 - The small `.empty` (bell, admin tables) stays for small panels: a centred grey icon and one line.
+- **With AI** (CLI-150): My bots and My apps have `button.ai` (sparkle, brand colour) after "New …", also in the empty state. A bot's and an app's page have a "Run it" card: "Step by step" and "With AI" (primary), to the guide with that bot or app chosen. No prompt on a dashboard page.
 
 ## Addresses
 - Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77). A page never links to another page that the side menu already has (CLI-30, CLI-77).
@@ -129,6 +130,10 @@ The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered s
 - **Waiting** (`.waiting`, `waiting()`): a box with a turning ring and "Waiting for your app (bot) to come online…", asked again every 3 seconds while on the page. Online: the box turns `--brand-soft` with a `--brand` border, a tick in a green circle, and the name with its address or "Open the chat". Still and dashed with reduced motion.
 - **Traffic** (`.traffic`, `trafficTable()`): Time, Client IP, Method, Path, Status, Duration; newest on top; 4xx status in `--amber`, 5xx in `--danger`; empty: one grey line "Requests to your app show up here, live."
 - A step that needs something first (log in, become a builder, make a bot) shows one line and one primary button for it, in its place.
+- **Mode switch** (`.mode-switch`, `modeSwitch()`, CLI-149): above the steps, "Step by step" | "With AI" (sparkle), two halves of one rounded box, the chosen one raised on `--surface`; full width under 480px. With AI is `?mode=ai`; the made token, key and choice stay.
+- **Pick or make** (`.chooser`, `chooser()`, CLI-147): the builder's bots or sites as one bordered list, 60px rows (icon with its light, name, `@username` or address), "+ New …" last with a dashed circle; the chosen row `--brand-soft` with a tick. Nothing chosen at first; with none, the form at once. Never a `<select>` with a "Choose…" item.
+- **Prompt** (`.code.prompt`, `promptBox()`, CLI-149): the ready prompt in the dark block, in the language's font and direction, Copy at the top end. Never a token or key in it.
+- **Never move the page** (`keepPlace()`, owner 2026-12-01): a press redraws the flow, but the step pressed in stays at the same place on the screen and the focus goes back to the same control. A field that opens takes the focus without a scroll.
 
 ## Login guide as a stepper (CLI-64, CLI-66, CLI-102)
 - The login guide is a list of step cards (`ol.stepper`). The step to do now is open, with Back and Next. A step already done is green with a check and "Done", closed, and opens on a press.

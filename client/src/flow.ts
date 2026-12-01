@@ -12,6 +12,39 @@ type T = (key: TextKey) => string;
 
 export interface FlowStep { title: string; body: (Node | string)[] }
 
+/** What the person last pressed or typed in in each flow page, so a redraw keeps its place (keepPlace). */
+const touched = new WeakMap<HTMLElement, EventTarget | null>();
+const parts = ".mode-switch, .flow-step";
+
+/**
+ * CLI-147: redraws a flow page without moving it under the person (owner, 2026-12-01: a press must never scroll the
+ * page somewhere else). The part they pressed in (the switch or a step) stays at the same place on the screen, and the
+ * focus goes back to the same control when it is drawn again. Safari does not focus a pressed button, so the last
+ * pressed element is kept here too.
+ */
+export function keepPlace(element: HTMLElement, redraw: () => void): void {
+  if (!touched.has(element)) {
+    touched.set(element, null);
+    for (const kind of ["pointerdown", "click", "focusin", "input"]) element.addEventListener(kind, event => touched.set(element, event.target), true);
+  }
+  const last = touched.get(element);
+  const from = last instanceof Element && element.contains(last) ? last : null;
+  const anchor = from?.closest(parts) ?? null;
+  const index = anchor ? [...element.querySelectorAll(parts)].indexOf(anchor) : -1;
+  const top = anchor?.getBoundingClientRect().top ?? 0;
+  const key = from?.closest<HTMLElement>("[data-key]")?.dataset["key"] ?? null;
+  const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement);
+  redraw();
+  if (index < 0) return;
+  const now = element.querySelectorAll<HTMLElement>(parts)[index];
+  if (!now) return;
+  const moved = now.getBoundingClientRect().top - top;
+  if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: "instant" });
+  if (!focused || !key || (document.activeElement instanceof HTMLElement && element.contains(document.activeElement))) return;
+  const again = [...now.querySelectorAll<HTMLElement>("[data-key]")].find(each => each.dataset["key"] === key);
+  again?.focus({ preventScroll: true });
+}
+
 /** The steps, numbered, one under another, joined by a line. */
 export function flow(steps: FlowStep[], n: (value: number) => string): HTMLOListElement {
   return h("ol", { class: "flow" }, ...steps.map((step, i) => h("li", { class: "flow-step" },
@@ -28,7 +61,7 @@ export function picker<Id extends string>(label: string, groups: { title?: strin
   const draw = (current: Id) => element.replaceChildren(...groups.map(group => h("div", { class: "picker-group" },
     ...(group.title ? [h("span", { class: "picker-title" }, h("bdi", {}, group.title))] : []),
     ...group.items.map(item => h("button", {
-      type: "button", role: "radio", "aria-checked": String(item.id === current), class: "pick",
+      type: "button", role: "radio", "aria-checked": String(item.id === current), class: "pick", "data-key": `pick-${item.id}`,
       onclick: () => {
         draw(item.id);
         pick(item.id);
@@ -64,13 +97,73 @@ export function command(code: string, t: T, secret = ""): HTMLElement {
     }, glyph("copy"), h("span", {}, t("copy"))));
 }
 
-/** A longer piece of code (a sample program): the dark block with Copy inside. */
-export function codeBox(code: string, t: T): HTMLElement {
-  return h("div", { class: "code" }, h("pre", { dir: "ltr" }, h("code", {}, code)),
-    h("button", { type: "button", class: "copy", onclick: async () => {
-      await navigator.clipboard.writeText(code);
+/**
+ * A longer piece of code (a sample program): the dark block with Copy inside. With `secret` (CLI-148), the secret shows
+ * as dots until the eye beside Copy is pressed; Copy always takes the real one.
+ */
+export function codeBox(code: string, t: T, secret = ""): HTMLElement {
+  let shown = secret === "";
+  const text = h("code", {});
+  const eye = h("button", { type: "button", class: "eye" });
+  const draw = () => {
+    text.textContent = shown ? code : masked(code, secret);
+    eye.replaceChildren(glyph(shown ? "eyeOff" : "eye"));
+    eye.setAttribute("aria-label", t(shown ? "hideSecret" : "showSecret"));
+    eye.title = t(shown ? "hideSecret" : "showSecret");
+  };
+  eye.addEventListener("click", () => {
+    shown = !shown;
+    draw();
+  });
+  draw();
+  return h("div", { class: "code" }, h("pre", { dir: "ltr" }, text),
+    h("div", { class: "code-tools" }, ...(secret ? [eye] : []),
+      h("button", { type: "button", class: "copy", onclick: async () => {
+        await navigator.clipboard.writeText(code);
+        toast(t("copied"));
+      } }, t("copy"))));
+}
+
+/** CLI-149: a ready prompt for an AI assistant: plain text in the reading direction of its language, with Copy. */
+export function promptBox(text: string, t: T): HTMLElement {
+  return h("div", { class: "code prompt" }, h("pre", { dir: "auto" }, text),
+    h("div", { class: "code-tools" }, h("button", { type: "button", class: "copy", onclick: async () => {
+      await navigator.clipboard.writeText(text);
       toast(t("copied"));
-    } }, t("copy")));
+    } }, t("copy"))));
+}
+
+export type FlowMode = "steps" | "ai";
+
+/** CLI-149: the switch above a guide's steps: "Step by step" or "With AI". */
+export function modeSwitch(t: T, mode: FlowMode, pick: (mode: FlowMode) => void): HTMLElement {
+  const items: { id: FlowMode; text: TextKey; icon: GlyphName }[] = [
+    { id: "steps", text: "stepByStep", icon: "list" },
+    { id: "ai", text: "withAi", icon: "sparkle" },
+  ];
+  return h("div", { class: "mode-switch", role: "radiogroup", "aria-label": t("guideMode") }, ...items.map(item =>
+    h("button", {
+      type: "button", role: "radio", class: `mode-${item.id}`, "aria-checked": String(item.id === mode), "data-key": `mode-${item.id}`,
+      onclick: () => { if (item.id !== mode) pick(item.id); },
+    }, glyph(item.icon), h("span", {}, t(item.text)))));
+}
+
+/** CLI-147: one row of the list: the bot's icon or the site's globe with its light, the name and a second line. */
+export interface Choice { id: string; name: string; note: string; face: HTMLElement }
+
+/**
+ * CLI-147: the builder's bots or sites as one list, then "New …" as the last row. `chosen` is an id, "new", or null
+ * when nothing is chosen yet. Each press calls `pick`.
+ */
+export function chooser(label: string, items: Choice[], newText: string, chosen: string | null, pick: (id: string) => void): HTMLElement {
+  const row = (id: string, ...parts: Node[]) => h("button", {
+    type: "button", role: "radio", class: id === "new" ? "choice new" : "choice", "aria-checked": String(id === chosen), "data-key": `choice-${id}`,
+    onclick: () => { if (id !== chosen) pick(id); },
+  }, ...parts, ...(id === chosen ? [glyph("tick")] : []));
+  return h("div", { class: "chooser", role: "radiogroup", "aria-label": label },
+    ...items.map(item => row(item.id, item.face,
+      h("span", { class: "who" }, h("strong", { dir: "auto" }, item.name), h("span", { class: "note", dir: "ltr" }, item.note)))),
+    row("new", h("span", { class: "plus" }, glyph("plus")), h("span", { class: "who" }, h("strong", {}, newText))));
 }
 
 /**
