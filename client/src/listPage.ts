@@ -38,7 +38,7 @@ export function runItCard(t: (key: TextKey) => string, open: (mode: "steps" | "a
     h("h2", {}, t("runIt")),
     h("p", { class: "note" }, t("runItNote")),
     h("div", { class: "row wrap" },
-      h("button", { type: "button", class: "steps", onclick: () => open("steps") }, glyph("list"), h("span", {}, t("stepByStep"))),
+      h("button", { type: "button", class: "by-steps", onclick: () => open("steps") }, glyph("list"), h("span", {}, t("stepByStep"))),
       h("button", { type: "button", class: "primary ai", onclick: () => open("ai") }, glyph("sparkle"), h("span", {}, t("withAi")))));
 }
 

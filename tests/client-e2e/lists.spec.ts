@@ -95,7 +95,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator(".bot-head button", { hasText: lang === "fa" ? "توکن جدید" : "New token" }).click();
     await page.locator("dialog.modal.ask button[value=yes]").click();
     await expect(page.locator(".card.token")).toBeVisible();
-    await page.locator(".run-it button.steps").click();
+    await page.locator(".run-it button.by-steps").click();
     await expect(page).toHaveURL(/\/guide\/bot\?bot=mofidbot$/);
     const step = page.locator("ol.flow > li.flow-step").nth(1);
     await expect(step.locator(".chooser .choice[aria-checked=true]")).toContainText("@mofidbot");
