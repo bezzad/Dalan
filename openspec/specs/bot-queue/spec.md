@@ -30,12 +30,17 @@ An update SHALL be offered to the bot only until its expiry (setting `Relay:Upda
 - **THEN** its message is marked "not delivered" in the database
 
 ### Requirement: Q-03 Delivered only after confirm
-An update handed to the bot SHALL stay in the queue until the bot confirms it by calling get-updates with an offset greater than its id. Only then SHALL the message be marked "delivered". An offset SHALL confirm only updates that were already handed to the bot. Delivery is at least once.
+An update handed to the bot SHALL stay in the queue until the bot confirms it by calling get-updates with an offset greater than its id. Only then SHALL the message be marked "delivered". An offset SHALL confirm only updates that were already handed to the bot. Delivery is at least once. At its first hand-out a "pending" message SHALL become "received" (REL-63), which never turns "not delivered".
 
 #### Scenario: No confirm
 - **GIVEN** the bot got update 5
 - **WHEN** it calls get-updates again with offset 5 or lower before the expiry
 - **THEN** update 5 is returned again
+
+#### Scenario: Handed out
+- **GIVEN** update 5 is "pending"
+- **WHEN** a get-updates call returns it
+- **THEN** its message is marked "received"
 
 #### Scenario: Confirm
 - **GIVEN** the bot got update 5
@@ -55,7 +60,7 @@ An update handed to the bot SHALL stay in the queue until the bot confirms it by
 #### Scenario: Handed out, not confirmed, expired
 - **GIVEN** the bot got update 5 and did not confirm it
 - **WHEN** it calls get-updates with offset 5 after the expiry
-- **THEN** update 5 is not returned and its message is marked "not delivered"
+- **THEN** update 5 is not returned and its message stays "received"
 
 ### Requirement: Q-04 Latest command wins
 While the setting `Relay:LatestCommandWins` is on (the start value), a new message from a user SHALL replace that user's older updates in the same bot's queue that were not handed to the bot yet. A replaced message SHALL be marked "not delivered".
@@ -111,12 +116,17 @@ A get-updates call SHALL return at once when updates are waiting. With an empty 
 - **THEN** the default, or the maximum, is used
 
 ### Requirement: Q-07 Queue survives a restart
-On start the server SHALL put every "pending" user message that is not expired back in its bot's queue, and SHALL mark every expired "pending" message "not delivered".
+On start the server SHALL put every "pending" or "received" user message that is not expired back in its bot's queue, and SHALL mark every expired "pending" message "not delivered". An expired "received" message SHALL stay "received".
 
 #### Scenario: Restart with a waiting message
 - **GIVEN** a "pending" message younger than the expiry
 - **WHEN** the server restarts
 - **THEN** the bot's next get-updates call returns it with the same update id
+
+#### Scenario: Restart with a received, not confirmed message
+- **GIVEN** a "received" message younger than the expiry
+- **WHEN** the server restarts
+- **THEN** the bot's next get-updates call returns it again, and it stays "received"
 
 #### Scenario: Restart with an expired message
 - **GIVEN** a "pending" message older than the expiry
