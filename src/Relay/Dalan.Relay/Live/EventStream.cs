@@ -44,7 +44,7 @@ internal static class EventStream
         }
     }
 
-    /// <summary>LIVE-02, LIVE-09 and LIVE-10: one Server-Sent Event.</summary>
+    /// <summary>LIVE-02, LIVE-09, LIVE-10 and LIVE-11: one Server-Sent Event.</summary>
     private static string Format(LiveEvent liveEvent) => liveEvent switch
     {
         MessageChanged changed =>
@@ -54,6 +54,8 @@ internal static class EventStream
         ChatsReset => "event: reset\ndata: {}\n\n",
         ChatRead read =>
             $"event: read\ndata: {JsonSerializer.Serialize(new ReadEventJson(read.BotId, read.Unread), ApiJson.Options)}\n\n",
+        ChatActed acted =>
+            $"event: action\ndata: {JsonSerializer.Serialize(new ActionEventJson(acted.BotId, acted.Action, acted.Seconds), ApiJson.Options)}\n\n",
         _ => throw new ArgumentOutOfRangeException(nameof(liveEvent)),
     };
 

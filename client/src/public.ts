@@ -58,6 +58,9 @@ const icons = {
   terminal: ["M3 5h18v14H3z", "M7 10l3 2-3 2", "M12 15h5"],
   burger: ["M4 7h16", "M4 12h16", "M4 17h16"],
   close: ["M6 6l12 12", "M18 6L6 18"],
+  // CLI-152: one tick for a saved message, two for one the bot got.
+  sent: ["M5 12.5l4.5 4.5L19 7"],
+  received: ["M2 12.5l4.5 4.5L16 7", "M10.5 16l1 1L21 7"],
   mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
   search: ["M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z", "M16 16l5 5"],
   // CLI-87: two diagonal arrows. CLI-89 and CLI-90: download, open in a new tab.

@@ -268,6 +268,17 @@ public sealed class ChatService(
             return (ChatError.None, changed);
         }, cancellationToken);
 
+    /// <summary>REL-62: tells the user's open streams what the bot is doing (LIVE-11). Nothing is stored.</summary>
+    public async Task<ChatError> ActAsync(long botId, long userId, string action, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await db.Memberships.AnyAsync(m => m.BotId == botId && m.UserId == userId && m.State == MembershipState.Active, cancellationToken))
+            return ChatError.ChatNotActive;
+
+        notifier.Publish(new ChatActed(botId, userId, action, options.CurrentValue.ChatActionSeconds));
+        return ChatError.None;
+    }
+
     /// <summary>
     /// REL-32: moves the read position forward, never past the newest message, and tells the user's other devices (LIVE-10).
     /// Returns the unread count, or null when the user has no chat with this bot.

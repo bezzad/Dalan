@@ -67,6 +67,8 @@ internal sealed record PinRequest(long? MessageId);
 
 internal sealed record AnswerRequest(string? Text, bool? ShowAlert);
 
+internal sealed record ActionRequest(string? Action);
+
 internal sealed record CommandsRequest(List<CommandJson>? Commands);
 
 /// <summary>A message of a chat as the bot sees it (REL-08).</summary>

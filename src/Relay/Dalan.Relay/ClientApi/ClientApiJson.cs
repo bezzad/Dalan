@@ -29,6 +29,9 @@ internal sealed record AnswerEventJson(
 /// <summary>The data of a "read" event in the live stream (LIVE-10).</summary>
 internal sealed record ReadEventJson(long BotId, int Unread);
 
+/// <summary>LIVE-11.</summary>
+internal sealed record ActionEventJson(long BotId, string Action, int Seconds);
+
 internal sealed record ReadRequest(long? MessageId);
 
 internal sealed record UnreadJson(int Unread);

@@ -15,8 +15,8 @@ import { formatNodes, formatTree } from "./format.ts";
 import { botIconUrl } from "./icon.ts";
 import { toast } from "./toast.ts";
 import {
-  buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
-  ReadPosition, replyKeyboard, stamp,
+  BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
+  ReadPosition, replyKeyboard, stamp, ticks,
   longPressKept, longPressMs, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
 import { recorderType, voiceFile } from "./ogg.ts";
 import { icon } from "./public.ts";
@@ -34,6 +34,13 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const header = chatHeader({ username, t, tools, onSearch: words => { query = words; draw(); }, onInfo: showInfo });
   const read = new ReadPosition();
   const keys = new KeyboardState();
+  /** CLI-151: what the bot is doing, shown under its name. */
+  const botAction = new BotAction();
+  let actionTimer = 0;
+  const showAction = () => {
+    const key = botAction.current(Date.now());
+    header.showAction(key === null ? null : t(key));
+  };
   const pinBar = h("button", { type: "button", class: "pinned", dir: "auto", hidden: true });
   const older = h("button", { type: "button", class: "link", hidden: true }, t("older"));
   const list = h("ol", { class: "messages" });
@@ -175,6 +182,15 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       h("strong", {}, writer(reply.from)), h("span", {}, line));
   }
 
+  /** CLI-152: one tick for a saved user message, two for one the bot got, with a text for screen readers. */
+  function tickMark(message: Message): HTMLElement[] {
+    const count = ticks(message);
+    if (count === 0) return [];
+    const label = t(count === 2 ? "tickReceived" : "tickSent");
+    return [h("span", { class: count === 2 ? "ticks received" : "ticks", role: "img", "aria-label": label, title: label },
+      icon(count === 2 ? "received" : "sent"))];
+  }
+
   function bubble(message: Message): HTMLElement {
     const time = stamp(message, app.language.time(message.date), { edited: t("edited"), notDelivered: t("notDelivered") });
     const waiting = presses.pending(message, Date.now());
@@ -185,7 +201,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       ...(message.text ? [h("p", { dir: "auto" }, ...formatNodes(formatTree(message.text, message.entities)))] : []),
       ...(message.inline_keyboard ?? []).map(row => h("div", { class: "row inline" },
         ...row.map(button => inlineButton(message, button, index++, waiting)))),
-      h("time", { datetime: message.date }, time));
+      h("time", { datetime: message.date }, time, ...tickMark(message)));
     // CLI-52: Reply from the message's menu, a double-click, or a swipe to the left.
     item.addEventListener("contextmenu", event => {
       if ((event.target as Element).closest("a, button, input, audio, video")) return;
@@ -761,7 +777,22 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
   return {
     element,
-    onMessage: botId => { if (botId === bot?.id) draw(); },
+    onMessage: (botId, message) => {
+      if (botId !== bot?.id) return;
+      // CLI-151: the bot's answer ends its "typing" at once.
+      if (message?.from === "bot") {
+        botAction.clear();
+        showAction();
+      }
+      draw();
+    },
+    onAction(botId, action, seconds) {
+      if (botId !== bot?.id) return;
+      botAction.set(action, seconds, Date.now());
+      showAction();
+      window.clearTimeout(actionTimer);
+      actionTimer = window.setTimeout(showAction, seconds * 1000 + 50);
+    },
     // CLI-13 and CLI-53: the bot's answer to a press ends its wait, and its text is shown.
     onAnswer(botId, answer) {
       if (botId !== bot?.id) return;

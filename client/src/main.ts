@@ -245,10 +245,11 @@ async function enter(user: User): Promise<void> {
     },
     onMessage(botId, message) {
       app?.chats.receive(botId, message);
-      screen?.onMessage?.(botId);
+      screen?.onMessage?.(botId, message);
     },
     onAnswer: (botId, answer) => screen?.onAnswer?.(botId, answer),
     onRead: botId => screen?.onRead?.(botId),
+    onAction: (botId, action, seconds) => screen?.onAction?.(botId, action, seconds),
     onDown: () => connection.setDown(),
     onLoggedOut: showLogin,
   });

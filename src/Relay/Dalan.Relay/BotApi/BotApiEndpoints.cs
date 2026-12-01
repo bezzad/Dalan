@@ -22,6 +22,7 @@ internal static class BotApiEndpoints
         api.MapDelete("/messages/{userId:long}/{messageId:long}", DeleteMessageAsync);
         api.MapPut("/chats/{userId:long}/pin", PinAsync);
         api.MapDelete("/chats/{userId:long}/pin", UnpinAsync);
+        api.MapPost("/chats/{userId:long}/action", ActionAsync);
         api.MapPost("/callbacks/{id}/answer", AnswerAsync);
         api.MapPut("/commands", SetCommandsAsync);
         api.MapGet("/commands", GetCommandsAsync);
@@ -118,6 +119,15 @@ internal static class BotApiEndpoints
 
     private static async Task<IResult> UnpinAsync(long userId, HttpContext http, IBotGateway gateway, IOptionsMonitor<RelayOptions> options) =>
         await DoneAsync(await gateway.UnpinAsync(BotApiFilter.BotId(http), userId, http.RequestAborted), http, gateway, userId, options);
+
+    /// <summary>REL-62.</summary>
+    private static async Task<IResult> ActionAsync(long userId, HttpContext http, IBotGateway gateway, IOptionsMonitor<RelayOptions> options)
+    {
+        if (await ApiJson.ReadAsync<ActionRequest>(http) is not { Action: { } action })
+            return ApiJson.BadRequest("""Send JSON like {"action": "typing"}.""");
+
+        return await DoneAsync(await gateway.SendChatActionAsync(BotApiFilter.BotId(http), userId, action, http.RequestAborted), http, gateway, userId, options);
+    }
 
     /// <summary>REL-22. An empty body is fine: the answer then has no text.</summary>
     private static async Task<IResult> AnswerAsync(string id, HttpContext http, IBotGateway gateway, IOptionsMonitor<RelayOptions> options)
@@ -302,6 +312,8 @@ internal static class BotApiEndpoints
             "This bot has no file with this 'file_id', or it expired. Upload the file again."),
         BotError.CallbackNotFound => ApiJson.Error(StatusCodes.Status400BadRequest, "callback_not_found",
             $"There is no button press with this id for this bot, or it is older than {options.CallbackAnswerSeconds} seconds."),
+        BotError.BadAction => ApiJson.Error(StatusCodes.Status400BadRequest, "bad_action",
+            $"'action' must be one of {string.Join(", ", ChatActions.All)}."),
         BotError.BadCommands => ApiJson.Error(StatusCodes.Status400BadRequest, "bad_commands",
             $"At most {options.MaxCommands} commands; each 'command' is 1 to 32 of a-z, 0-9 and _, " +
             $"each 'description' 1 to {options.MaxCommandDescriptionLength} characters."),

@@ -1,4 +1,4 @@
-// Rules: CLI-45, CLI-80, CLI-91, CLI-115, CLI-128
+// Rules: CLI-45, CLI-80, CLI-91, CLI-115, CLI-128, CLI-151
 // The chat page is the bot's own page: its icon and name, then search, the bell, the user menu and the Dalan mark.
 // A press on the icon or the name opens the bot's details.
 import assert from "node:assert/strict";
@@ -66,6 +66,23 @@ test("CLI-115 a press on the bot's icon or name opens its details", () => {
   who.listeners.get("click")!();
 
   assert.equal(opened, 1);
+});
+
+test("CLI-151 the action shows under the name with three dots, and goes away", () => {
+  const header = chatHeader({ username: "mofid", t, onSearch: () => {}, onInfo: () => {}, tools: [] });
+  const action = all(header.element as unknown as FakeElement).find(child => child.className === "action")!;
+  assert.ok(action.hidden, "hidden at first");
+
+  header.showAction("typing");
+
+  assert.ok(!action.hidden);
+  assert.equal(action.textContent, "typing");
+  const dots = all(action).find(child => child.className === "dots")!;
+  assert.equal(dots.children.length, 3);
+
+  header.showAction(null);
+
+  assert.ok(action.hidden);
 });
 
 const infoText = (key: string) => ({ botInfo: "Bot details", close: "Close", copy: "Copy", copied: "Copied.", share: "Share", botLink: "Bot link", botQr: "QR code" })[key]!;

@@ -75,8 +75,9 @@ public static class TelegramAdapter
             "GETFILE" => await call.GetFileAsync(),
             "SETMYPROFILEPHOTO" => await call.SetProfilePhotoAsync(),
             "REMOVEMYPROFILEPHOTO" => await call.RemoveProfilePhotoAsync(),
-            // TG-09: Dalan has no webhook to delete, and shows no "typing" yet. Libraries call both and expect true.
-            "DELETEWEBHOOK" or "SENDCHATACTION" => TelegramJson.Ok(true),
+            // TG-09: Dalan has no webhook to delete. Libraries call it and expect true.
+            "DELETEWEBHOOK" => TelegramJson.Ok(true),
+            "SENDCHATACTION" => await call.ChatActionAsync(),
             "SETCHATMENUBUTTON" => call.SetMenuButton(),
             // TG-27: Dalan's own method; the link goes to the owner's chat, never to the bot.
             "SENDPASSKEYLINK" => await call.SendPasskeyLinkAsync(
@@ -268,6 +269,27 @@ public static class TelegramAdapter
             return error == BotError.None
                 ? TelegramJson.Ok(true)
                 : await FailAsync(error, userId, change == Change.Delete ? "delete" : "pin", withFile: false);
+        }
+
+        /// <summary>TG-28: Telegram's actions that Dalan shows another way become the nearest one.</summary>
+        public async Task<IResult> ChatActionAsync()
+        {
+            if (parameters.Number("chat_id") is not { } userId) return TelegramJson.BadRequest("chat not found");
+
+            var action = parameters.Text("action") switch
+            {
+                "record_video_note" => "record_video",
+                "upload_video_note" => "upload_video",
+                "choose_sticker" or "find_location" => "typing",
+                var other => other ?? "",
+            };
+            var error = await gateway.SendChatActionAsync(bot.Id, userId, action, cancellationToken);
+            return error switch
+            {
+                BotError.None => TelegramJson.Ok(true),
+                BotError.BadAction => TelegramJson.BadRequest("wrong parameter action in request"),
+                _ => await FailAsync(error, userId, "send", withFile: false),
+            };
         }
 
         /// <summary>TG-17: Telegram allows 1 to 100 ids and skips the ones it cannot find.</summary>

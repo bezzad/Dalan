@@ -53,6 +53,54 @@ public class RestartTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "Q-07")]
+    public async Task Q07_received_not_confirmed_message_is_offered_again_after_a_restart()
+    {
+        var database = await postgres.NewDatabaseAsync();
+        string token;
+        Message message;
+        await using (var before = RelayApp.Create(database))
+        {
+            await before.ReadyAsync();
+            (var botId, token) = await before.AddBotAsync();
+            message = await before.UserSaysAsync(botId, await before.AddUserAsync(), "hello");
+            Assert.Single(await before.BotClient(token).UpdatesAsync());
+            Assert.Equal(DeliveryState.Received, await before.DeliveryOfAsync(message));
+        }
+
+        await using var after = RelayApp.Create(database);
+        after.Time.Advance(TimeSpan.FromSeconds(30));
+        await after.ReadyAsync();
+
+        var update = Assert.Single(await after.BotClient(token).UpdatesAsync());
+        Assert.Equal(message.Id, update.Id());
+        Assert.Equal(DeliveryState.Received, await after.DeliveryOfAsync(message));
+    }
+
+    [Fact]
+    [Trait("Rule", "Q-07")]
+    public async Task Q07_expired_received_message_stays_received_after_a_restart()
+    {
+        var database = await postgres.NewDatabaseAsync();
+        string token;
+        Message message;
+        await using (var before = RelayApp.Create(database))
+        {
+            await before.ReadyAsync();
+            (var botId, token) = await before.AddBotAsync();
+            message = await before.UserSaysAsync(botId, await before.AddUserAsync(), "hello");
+            Assert.Single(await before.BotClient(token).UpdatesAsync());
+        }
+
+        await using var after = RelayApp.Create(database);
+        after.Time.Advance(TimeSpan.FromSeconds(60));
+        await after.ReadyAsync();
+
+        Assert.Equal(DeliveryState.Received, await after.DeliveryOfAsync(message));
+        Assert.Empty(await after.BotClient(token).UpdatesAsync());
+    }
+
+    [Fact]
+    [Trait("Rule", "Q-07")]
     public async Task Q07_delivered_message_is_not_sent_again_after_a_restart()
     {
         var database = await postgres.NewDatabaseAsync();

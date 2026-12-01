@@ -129,8 +129,18 @@ public enum BotError
     NotAnImage,
     ImageTooBig,
 
+    /// <summary>REL-62: not one of <see cref="ChatActions.All"/>.</summary>
+    BadAction,
+
     /// <summary>REL-56: the user was merged into another account; <see cref="IBotGateway.MovedToAsync"/> gives the new id.</summary>
     ChatMoved,
 }
 
 public sealed record BotResult<T>(BotError Error, T? Value);
+
+/// <summary>REL-62: what a bot may say it is doing.</summary>
+public static class ChatActions
+{
+    public static readonly IReadOnlyList<string> All =
+        ["typing", "upload_photo", "upload_video", "upload_voice", "upload_document", "record_voice", "record_video"];
+}

@@ -11,6 +11,8 @@ export interface LiveHandlers {
   onAnswer(botId: number, answer: { callback_id: string; text?: string; show_alert: boolean }): void;
   /** LIVE-10: the user read a chat on some device. */
   onRead(botId: number, unread: number): void;
+  /** LIVE-11: the bot is doing something ("typing") for `seconds`. */
+  onAction(botId: number, action: string, seconds: number): void;
   /** The stream is down and the client is waiting to try again. */
   onDown(): void;
   /** The session has ended. */
@@ -48,6 +50,10 @@ export class Live {
     source.addEventListener("read", event => {
       const data = JSON.parse(event.data) as { bot_id: number; unread: number };
       this.handlers.onRead(data.bot_id, data.unread);
+    });
+    source.addEventListener("action", event => {
+      const data = JSON.parse(event.data) as { bot_id: number; action: string; seconds: number };
+      this.handlers.onAction(data.bot_id, data.action, data.seconds);
     });
     source.onerror = () => {
       // The browser's own retry does not cover every case (for example a 401 or a 503), so we do it ourselves.

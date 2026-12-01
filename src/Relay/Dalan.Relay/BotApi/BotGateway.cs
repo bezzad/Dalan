@@ -72,6 +72,7 @@ internal sealed class BotGateway(
             var batch = queue.Take(botId, poll.Offset, poll.Limit);
             await marks.MarkDeliveredAsync(batch.Delivered);
             await marks.MarkNotDeliveredAsync(batch.NotDelivered);
+            await marks.MarkReceivedAsync(batch.Received);
             if (batch.Updates.Count > 0) return batch.Updates.Select(u => u.ToBot()).ToList();
 
             try
@@ -107,6 +108,11 @@ internal sealed class BotGateway(
 
     public async Task<BotError> UnpinAsync(long botId, long userId, CancellationToken cancellationToken) =>
         await MovedAsync(ToBot(await chats.UnpinAsync(botId, userId, cancellationToken)), botId, userId, cancellationToken);
+
+    public async Task<BotError> SendChatActionAsync(long botId, long userId, string action, CancellationToken cancellationToken) =>
+        ChatActions.All.Contains(action)
+            ? await MovedAsync(ToBot(await chats.ActAsync(botId, userId, action, cancellationToken)), botId, userId, cancellationToken)
+            : BotError.BadAction;
 
     public Task<long?> MovedToAsync(long botId, long userId, CancellationToken cancellationToken) =>
         merge.MovedToAsync(botId, userId, cancellationToken);
