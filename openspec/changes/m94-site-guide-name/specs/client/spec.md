@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-146 The site guide makes or picks a site
-Step 3 of `/guide/site` SHALL have an app name field. For a builder with no site it SHALL hold a name made from their username. For a builder with sites it SHALL start empty, with a list of their sites where none is chosen; choosing one SHALL put its name in the field. The run command, the waiting box and the traffic table SHALL follow only the name in the field; a name that breaks SITE-02 SHALL show as `<name>` in the command. A new name SHALL need no step on the page: the agent's first run claims it (SITE-03).
+Step 3 of `/guide/site` SHALL have an app name field: a name from the username for a builder with no site; empty, with a list of their sites and none chosen, for a builder with sites. The run command, the waiting box and the traffic table SHALL follow only the name in the field; a name that breaks SITE-02 SHALL show as `<name>`. A new name needs no step on the page: the agent's first run claims it (SITE-03).
 
 #### Scenario: No site yet
 - **GIVEN** a builder `test` with no site
