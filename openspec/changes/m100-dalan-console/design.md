@@ -32,8 +32,8 @@
   closes the shell.
 - Gates in order: Dalan's passkey gate (SITE-29, mode `passkey`, forced on for the PC site), then `X-Dalan-User` must be
   the saved owner, then the console's own passkey session (CON-08 to CON-11).
-- **Assumption, to confirm (section 10, Q1):** the chat with Claude Code is in the console page; the bot's chat carries
-  only short notices (done, waiting for a permission) and the icon. The agent does not act as the bot.
+- The chat with Claude Code is in the console page; the bot's chat carries only short notices (done, waiting for a
+  permission) and the icon. The agent does not act as the bot (owner, 2026-12-01, Q1).
 
 ## 3. Transport
 The tunnel carries no visitor WebSocket. The console page reads output by SSE (`text/event-stream`, already streamed,
@@ -116,7 +116,7 @@ On the PC (`dalan console set <name> <value>`): `session_idle_minutes` 30, `sess
 `shell_idle_minutes` 15, `sse_replay_kb` 256.
 
 ## 10. Questions for the owner (one at a time)
-- Q1: Is the Claude chat in the console page (assumed, section 2), or in Dalan's chat with the bot (the agent acts as the bot)?
+- Q1 (answered 2026-12-01): the Claude chat is in the console page, not in Dalan's chat with the bot.
 - Q2: Install is on `dalanet.ir/install.sh` today (AGT-10). Move it to `dalans.ir` only, or serve it on both?
 - Q3: "Updates only when there is internet": the agent downloads updates from Dalan's own server in Iran. Is that
   right, or should updates come from a foreign host when the international internet is up?
