@@ -242,6 +242,24 @@ test("CLI-104 each plan and each 'What you get' card has its own colour", () => 
   }
 });
 
+test("CLI-104 in each 'What you get' and 'Why Dalan' card the title sits next to the icon", () => {
+  for (const lang of ["fa", "en"] as const) {
+    const content = all(landing(lang)).find(element => hasClass(element, "content"))!;
+    for (const [id, count] of [["offers", 4], ["features", 3]] as const) {
+      const cards = byTag(all(content).find(element => element.getAttribute("id") === id)!, "article");
+      assert.equal(cards.length, count, id);
+      for (const card of cards) {
+        const head = card.children[0] as FakeElement;
+        assert.ok(hasClass(head, "card-head"), `${id}: the card starts with its head`);
+        const [badge, title] = head.children as FakeElement[];
+        assert.ok(hasClass(badge!, "badge-icon") || hasClass(badge!, "bubble"), `${id}: the icon first`);
+        assert.equal(title!.tag, "h3", `${id}: then the title`);
+      }
+    }
+  }
+  assert.match(readFileSync(new URL("../public/app.css", import.meta.url), "utf8"), /\.card-head \{ display: flex; align-items: center;/);
+});
+
 test("CLI-145 the Resources column of every public page's footer links the changelog", () => {
   for (const lang of ["fa", "en"] as const) {
     for (const page of ["landing", "about", "changelog"] as const) {
