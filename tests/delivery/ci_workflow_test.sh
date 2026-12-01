@@ -2,6 +2,7 @@
 # Rule: DEL-01
 # Rule: DEL-06
 # Rule: DEL-08
+# Rule: DEL-10
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps, only by hand.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -69,3 +70,36 @@ grep -qE '^    needs: \[.*agent.*\]' "$ci" || fail "the deploy does not wait for
 grep -qF 'mv agent-files/* out/agent/' "$ci" || fail "the deploy does not put the agent files in the release"
 grep -qF '"AgentFolder": "agent"' "$root/src/Dalan.Host/appsettings.json" || fail "Sites:AgentFolder is not the release's agent folder"
 echo "PASS DEL-08 the agent for every system is built and deployed"
+
+# DEL-10: a private repository pays for minutes. Mac, Windows and ARM machines, the Docker image and the release files
+# only in a release (deploy on); a normal run is Linux only.
+job() { awk -v name="  $1:" '$0 == name { on = 1; print; next } on && /^  [a-z]/ { exit } on' "$ci"; }
+for name in agent docker; do
+  job "$name" | grep -qxF '    if: inputs.deploy' || fail "job $name runs without a release"
+done
+other_jobs=$(awk '/^  agent:/ { skip = 1; next } /^  [a-z]/ { skip = 0 } !skip' "$ci")
+grep -qE 'macos|windows|-arm' <<< "$other_jobs" && fail "a job outside the release builds on Mac, Windows or ARM"
+[ "$(job build | grep -c -- '- if: inputs.deploy')" = 2 ] || fail "the build keeps the release files without a release"
+for name in build e2e; do
+  job "$name" | grep -qxF "    if: needs.scope.outputs.code == 'true'" || fail "job $name runs for a change of only docs"
+done
+job checks | grep -qxF '    needs: scope' || fail "the checks do not know the scope"
+job checks | grep -qF "if: needs.scope.outputs.code != 'true'" || fail "a change of only docs does not run the client tests"
+job cleanup | grep -qF 'select(.name == "tests")' || fail "the tests file is not deleted after the tests"
+job cleanup | grep -qF 'gh api -X DELETE' || fail "the tests file is not deleted after the tests"
+
+# The scope step itself, on a small repository: docs only, code, a release and main itself.
+scope=$(job scope | sed -n '/code=true/,/>> "$GITHUB_OUTPUT"/p' | sed 's/^          //')
+[ -n "$scope" ] || fail "the scope job has no scope step"
+repo="$tmp/repo"; git init -q -b main "$repo"
+(cd "$repo" && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m start && git update-ref refs/remotes/origin/main HEAD)
+run_scope() { (cd "$repo" && GITHUB_OUTPUT="$tmp/out" RELEASE="$1" bash -euo pipefail -c "$scope" > /dev/null && cat "$tmp/out"); }
+change() { (cd "$repo" && git checkout -q -B "b$RANDOM" origin/main && for f in "$@"; do mkdir -p "$(dirname "$f")"; echo x > "$f"; done &&
+  git add -A && git -c user.email=t@t -c user.name=t commit -q -m change); }
+rm -f "$tmp/out"; [ "$(run_scope false)" = code=true ] || fail "a run on main is not a full run"
+change docs/UI.md docs/images/a.png openspec/specs/a/spec.md README.md
+rm -f "$tmp/out"; [ "$(run_scope false)" = code=false ] || fail "a change of only docs is a full run"
+rm -f "$tmp/out"; [ "$(run_scope true)" = code=true ] || fail "a release of a docs change is not a full run"
+change docs/UI.md client/src/app.ts
+rm -f "$tmp/out"; [ "$(run_scope false)" = code=true ] || fail "a code change is not a full run"
+echo "PASS DEL-10 Mac, Windows and ARM only in a release; a change of only docs runs only the checks"
