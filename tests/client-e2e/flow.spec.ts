@@ -1,4 +1,4 @@
-// Rules: CLI-111, CLI-135
+// Rules: CLI-111, CLI-135, CLI-144, CLI-146
 // In a real browser, in both languages: the bot and site guides are setup flows. Every step is on the page, numbered;
 // the device or library picker changes the commands; the key shows as dots until the eye; the app's state is live.
 import { expect, test, type Page } from "@playwright/test";
@@ -49,11 +49,53 @@ for (const lang of ["en", "fa"] as const) {
   test(`CLI-111 the app comes online: the waiting box shows it, and its requests fill the table (${lang})`, async ({ page }) => {
     await open(page, "/guide/site", lang, true);
     const steps = page.locator("ol.flow > li.flow-step");
+    // CLI-146: the site is followed only once it is chosen.
+    await steps.nth(2).locator("select#flow-site").selectOption({ label: "mysite" });
     await expect(steps.nth(2).locator(".waiting.ready")).toContainText("mysite", { timeout: 8000 });
     await expect(steps.nth(2).locator(".waiting .spinner")).toHaveCount(0);
     const row = steps.nth(4).locator(".traffic tbody tr").first();
     await expect(row).toContainText("/hello", { timeout: 8000 });
     await expect(row).toContainText("5.6.7.8");
+  });
+
+  test(`CLI-146 the site guide: a new name for a builder with no site, an empty field and a list for one with a site (${lang})`, async ({ page }) => {
+    await open(page, "/guide/site", lang);
+    const steps = page.locator("ol.flow > li.flow-step");
+    const name = steps.nth(2).locator("input#flow-site-name");
+    const run = steps.nth(2).locator(".command-line pre");
+    // No site yet: the name comes from the username, and there is no list.
+    await expect(name).toHaveValue("test");
+    await expect(run).toHaveText("dalan http 3000 --name test");
+    await expect(steps.nth(2).locator("select#flow-site")).toHaveCount(0);
+    // A bad name (SITE-02) is never put in the command.
+    await name.fill("a_b");
+    await expect(run).toHaveText("dalan http 3000 --name <name>");
+    await name.fill("Shop");
+    await expect(run).toHaveText("dalan http 3000 --name shop");
+  });
+
+  test(`CLI-146 the site guide: a new app next to an old one, and an old site only by choice (${lang})`, async ({ page }) => {
+    await open(page, "/guide/site", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    const name = steps.nth(2).locator("input#flow-site-name");
+    const select = steps.nth(2).locator("select#flow-site");
+    const run = steps.nth(2).locator(".command-line pre");
+    await expect(select).toHaveValue("");
+    await expect(name).toHaveValue("");
+    await expect(run).toHaveText("dalan http 3000 --name <name>");
+    // A new name: the online mysite is not followed.
+    await name.fill("shop");
+    await name.press("Enter");
+    await expect(run).toHaveText("dalan http 3000 --name shop");
+    await expect(select).toHaveValue("");
+    await page.waitForTimeout(1000);
+    await expect(steps.nth(2).locator(".waiting .spinner")).toBeVisible();
+    await expect(steps.nth(4).locator(".traffic .empty-row")).toBeVisible();
+    // The old site by choice.
+    await select.selectOption({ label: "mysite" });
+    await expect(name).toHaveValue("mysite");
+    await expect(run).toHaveText("dalan http 3000 --name mysite");
+    await expect(steps.nth(2).locator(".waiting.ready")).toContainText("mysite", { timeout: 8000 });
   });
 
   test(`CLI-111 the bot flow: a library picker grouped by language, and the bot comes online (${lang})`, async ({ page }) => {

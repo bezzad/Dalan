@@ -1,6 +1,6 @@
 // CLI-111: the site guide (/guide/site) and the bot guide (/guide/bot) as setup flows: pick a device or a library, add
 // the key or the token, start it and watch it come online, then see its traffic or talk to it.
-import { api, type MySites, type Site } from "./api.ts";
+import { api, type MySites } from "./api.ts";
 import { errorText } from "./app.ts";
 import { defaultSiteName, serviceCommands } from "./appGuide.ts";
 import { ask } from "./ask.ts";
@@ -11,7 +11,7 @@ import type { Lang, TextKey } from "./i18n.ts";
 import { commandPill, osPicker } from "./osPicker.ts";
 import { builderView, type BuilderBot, type BuilderState } from "./panels.ts";
 import type { PublicNumbers } from "./pages.ts";
-import { devices, guessDevice, sdks, siteCommands, tokenCommands, type Device } from "./setupFlow.ts";
+import { devices, guessDevice, sdks, siteCommands, siteName, tokenCommands, type Device } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
 export interface FlowUser { name: string; username: string | null; builder: BuilderState; admin: boolean; has_phone: boolean }
@@ -39,28 +39,69 @@ export function siteFlow(context: FlowContext): HTMLElement {
   let device = guessDevice(typeof navigator === "object" ? navigator.userAgent : "");
   let key: string | null = null;
   let mine: MySites | null = null;
-  let online: Site | null = null;
+  // CLI-146: the site followed by the waiting box and the traffic table: only the name in the field.
+  let followed = "";
   const port = 3000;
 
-  const name = () => mine?.sites[0]?.name ?? defaultSiteName(context.user ?? { username: null, name: "" });
-  const commands = () => siteCommands(device, numbers.site_url, mine?.tunnel_url ?? "", key ?? "<KEY>", port, name());
+  // CLI-146: the app's name. Empty for a builder with sites (none is chosen for them); a new name needs no step here,
+  // the agent's first run claims it (SITE-03). Made once, so what the builder typed stays when the device changes.
+  const nameInput = h("input", { id: "flow-site-name", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", spellcheck: "false", placeholder: "myapp" });
+  const siteSelect = h("select", { id: "flow-site", dir: "ltr", "aria-label": t("chooseSite") });
+  const nameNote = note("");
+  const runBox = h("div", {});
+  const name = () => nameInput.value.trim().toLowerCase();
+  const commands = () => siteCommands(device, numbers.site_url, mine?.tunnel_url ?? "", key ?? "<KEY>", port, siteName(name()) ? name() : "<name>");
+  const siteOf = (found: MySites | null) => found?.sites.find(site => site.name === followed) ?? null;
 
-  // Kept across redraws, so their polling goes on when the device changes.
-  const live = waiting(t("waitingSite"), async () => {
+  const watch = (wanted: string) => waiting(t("waitingSite"), async () => {
+    if (!wanted) return null;
     mine = await api.mySites();
-    online = mine.sites.find(site => site.online) ?? null;
-    if (!online) return null;
-    const site = online;
+    const site = mine.sites.find(each => each.name === wanted && each.online);
+    if (!site) return null;
     return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, site.name), " ", t("isOnline"), " ",
       h("a", { href: site.url, target: "_blank", rel: "noopener", dir: "ltr" }, site.url));
   });
-  const traffic = trafficTable(t, context.time, n, async after => {
-    const site = online ?? mine?.sites[0];
+  const watchTraffic = () => trafficTable(t, context.time, n, async after => {
+    const site = siteOf(mine);
     return site ? api.siteRequests(site.id, after) : [];
   });
+  // Kept across redraws, so their polling goes on when the device changes; made again when the name changes.
+  let live = watch("");
+  let traffic = watchTraffic();
+
+  function drawRun(): void {
+    runBox.replaceChildren(command(commands().run, t));
+    nameNote.textContent = t("siteNameNote").replace("{url}", `${mine?.scheme ?? "https"}://${name() || "myapp"}.${mine?.domain || "…"}`);
+    siteSelect.value = mine?.sites.some(site => site.name === name()) ? name() : "";
+  }
+
+  function follow(): void {
+    const next = siteName(name()) ? name() : "";
+    if (next === followed) return;
+    followed = next;
+    live = watch(next);
+    traffic = watchTraffic();
+    draw();
+  }
+
+  nameInput.addEventListener("input", drawRun);
+  nameInput.addEventListener("change", follow);
+  siteSelect.addEventListener("change", () => {
+    if (!siteSelect.value) return;
+    nameInput.value = siteSelect.value;
+    drawRun();
+    follow();
+  });
+
+  function nameStep(): (Node | string)[] {
+    const sites = mine?.sites ?? [];
+    return [h("div", { class: "field" }, h("label", { for: "flow-site-name" }, t("siteName")), nameInput, nameNote),
+      ...(sites.length > 0 ? [siteSelect] : []), runBox, note(t("portNote")), live];
+  }
 
   function draw(): void {
     const c = commands();
+    drawRun();
     const steps: FlowStep[] = [
       { title: t("flowInstall"), body: [osPicker(t, devices, device, picked => {
         device = picked;
@@ -69,7 +110,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
       { title: t("flowKey"), body: key
         ? [command(c.login, t, key), note(t("keyOnce"))]
         : [h("p", {}, t("flowKeyText")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: makeKey }, t("makeKey")))] },
-      { title: t("flowStart"), body: [command(c.run, t), note(t("portNote")), live] },
+      { title: t("flowStart"), body: nameStep() },
       { title: t("flowKeep"), body: c.keep
         ? [command(c.keep, t), note(t("keepNote")), ...(device === "windows" ? [note(t("serviceWindowsNote"))] : []),
           command(serviceCommands.status, t)]
@@ -92,7 +133,12 @@ export function siteFlow(context: FlowContext): HTMLElement {
 
   api.mySites().then(found => {
     mine = found;
+    siteSelect.replaceChildren(h("option", { value: "" }, t("chooseSite")),
+      ...found.sites.map(site => h("option", { value: site.name }, site.name)));
+    // CLI-146: only a builder with no site gets a name of their own; nothing is chosen for one with sites.
+    if (found.sites.length === 0 && !nameInput.value) nameInput.value = defaultSiteName(context.user ?? { username: null, name: "" });
     draw();
+    follow();
   }, () => draw());
   draw();
   return element;

@@ -46,6 +46,11 @@ export function siteCommands(device: Device, site: string, tunnel: string, key: 
   };
 }
 
+/** CLI-146: a site name the server takes (SITE-02): a-z, 0-9 and -, at least 3, not starting or ending with -. */
+export function siteName(name: string): boolean {
+  return /^[a-z0-9][a-z0-9-]+[a-z0-9]$/.test(name);
+}
+
 /** A bot library: its language, the line that installs it, the code that points it at Dalan, and the line that runs it. */
 export interface Sdk { id: string; name: string; language: string; install: string; file: string; code: string; run: string }
 

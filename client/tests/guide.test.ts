@@ -1,8 +1,8 @@
-// Rules: CLI-38, CLI-65, CLI-111, CLI-135
+// Rules: CLI-38, CLI-65, CLI-111, CLI-135, CLI-146
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pageFor } from "../src/pages.ts";
-import { devices, guessDevice, masked, sdks, siteCommands, tokenCommands } from "../src/setupFlow.ts";
+import { devices, guessDevice, masked, sdks, siteCommands, siteName, tokenCommands } from "../src/setupFlow.ts";
 
 test("CLI-38 CLI-111 every library points at Dalan, never at Telegram, and reads the token from BOT_TOKEN", () => {
   const libraries = sdks("https://api.example.ir");
@@ -92,4 +92,9 @@ test("CLI-135 every system of the site guide and the install line has its own ma
   const { deviceMark } = await import("../src/osPicker.ts");
   for (const device of devices) assert.ok(deviceMark[device], `${device} has a mark`);
   assert.equal(deviceMark.kiri, "kiri");
+});
+
+test("CLI-146 a name goes in the run command only when the server takes it (SITE-02)", () => {
+  for (const good of ["shop", "my-app", "a1b", "levelwise"]) assert.ok(siteName(good), good);
+  for (const bad of ["", "ab", "-x", "x-", "a_b", "My", "a b"]) assert.ok(!siteName(bad), bad);
 });
