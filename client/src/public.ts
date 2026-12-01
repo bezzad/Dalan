@@ -345,6 +345,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     const offerTones = ["green", "amber", "violet", "blue"];
     /** CLI-103: a big section title in the display font. */
     const title = (text: string) => h("h2", { class: "landing-title" }, text);
+    // CLI-104: in the "What you get" and "Why Dalan" cards the icon and the title share one line (.card-head).
     /** CLI-105: the names twice in a row, so the loop has no seam; the second copy is for the eye only. */
     const names = (hidden: boolean) => h("ul", hidden ? { "aria-hidden": "true" } : {}, ...stripNames.map(name => h("li", {}, ...logo(name), wordmarkLogos.has(name) ? h("span", { class: "sr-only" }, name) : name)));
     const tryPart = h("section", { id: "try", class: "try-now tone-violet" },
@@ -368,14 +369,13 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         label(labels[lang].offers),
         title(labels[lang].offersTitle),
         h("div", { class: "groups" }, ...offers[lang].map((group, i) => h("article", { class: `tone-${offerTones[i]}` },
-          h("span", { class: "badge-icon" }, icon(offerIcons[i]!)),
-          h("h3", {}, group.title),
+          h("div", { class: "card-head" }, h("span", { class: "badge-icon" }, icon(offerIcons[i]!)), h("h3", {}, group.title)),
           h("p", {}, group.text),
           ticks(group.items.map(item => [h("span", {}, item.text), ...(item.soon ? [soon()] : [])])))))),
       h("section", { id: "features", class: "features" },
         label(labels[lang].why),
         h("div", { class: "cards" }, ...landing[lang].map((message, i) => h("article", {},
-          h("span", { class: "bubble" }, icon(featureIcons[i]!)), h("h3", {}, message.title), h("p", {}, message.text))))),
+          h("div", { class: "card-head" }, h("span", { class: "bubble" }, icon(featureIcons[i]!)), h("h3", {}, message.title)), h("p", {}, message.text))))),
       h("section", { class: "security" },
         title(labels[lang].security),
         ticks(security[lang].map(item => [h("span", {}, item)]))),
