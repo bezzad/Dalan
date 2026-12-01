@@ -90,6 +90,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
   const nameInput = h("input", { id: "flow-site-name", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", spellcheck: "false", placeholder: "myapp" });
   const nameNote = note("");
   const runBox = h("div", {});
+  const keyBox = h("div", { class: "column" });
   const promptPart = h("div", { class: "column" });
   const name = () => chosen === "new" ? nameInput.value.trim().toLowerCase() : chosen ?? "";
   const shownName = () => siteName(name()) ? name() : "<name>";
@@ -117,6 +118,8 @@ export function siteFlow(context: FlowContext): HTMLElement {
   function drawName(): void {
     runBox.replaceChildren(command(commands().run, t));
     nameNote.textContent = t("siteNameNote").replace("{url}", address());
+    // CLI-149: the key line and the prompt come with the first good name, as it is typed.
+    keyBox.replaceChildren(...(siteName(name()) ? keyPart() : []));
     promptPart.replaceChildren(...(siteName(name())
       ? [promptBox(sitePrompt(lang, numbers.site_url, mine?.tunnel_url ?? "", address(), name()), t), note(t("aiPromptNote"))]
       : [note(t("aiChooseSiteFirst"))]));
@@ -163,7 +166,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
     if (mode === "ai") {
       page(element, t, n, mode, switchTo, [
         { title: t("aiStepPickSite"), body: pickPart() },
-        { title: t("aiStepPrompt"), body: siteName(name()) ? [...keyPart(), promptPart] : [promptPart] },
+        { title: t("aiStepPrompt"), body: [keyBox, promptPart] },
         { title: t("aiStepWait"), body: [live] },
       ]);
       return;
