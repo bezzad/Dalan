@@ -68,7 +68,7 @@ export function osPicker(t: T, devices: readonly Device[], chosen: Device, pick:
     pick(device);
   };
   const button = (device: Device, current: Device) => h("button", {
-    type: "button", class: "os", role: "radio", "aria-checked": String(device === current),
+    type: "button", class: "os", role: "radio", "aria-checked": String(device === current), "data-key": `os-${device}`,
     title: t(deviceName[device]), "aria-label": t(deviceName[device]), onclick: () => choose(device),
   }, mark(deviceMark[device]!));
   const draw = (current: Device) => {

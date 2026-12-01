@@ -1437,6 +1437,15 @@ main.wide > header:has(> .new), main.wide > header:has(> .menu.docs) { flex-wrap
   main.wide > header .menu.docs .panel { inset-inline: 0 auto; }
 }
 
+/* CLI-150: "With AI" beside "New …": a plain button with a sparkle, in the brand colour; on a bot's or an app's page the
+   "Run it" card has "Step by step" and "With AI" (primary). */
+button.ai { white-space: nowrap; color: var(--brand); }
+button.ai:hover { border-color: var(--brand); }
+button.primary.ai { color: var(--on-brand); }
+button.ai .glyph, .run-it button .glyph { width: 18px; height: 18px; }
+main.wide > header:has(> .ai) { flex-wrap: wrap; }
+@media (max-width: 759px) { main.wide > header:has(> .ai) > h1 { flex: 1 1 auto; min-width: 55%; } }
+
 /* CLI-111: the setup flow of the bot and site guides (docs/UI.md "Setup flow"). Every step is on the page; a number in a
    circle at the start side, joined to the next by one line. */
 .page .intro { margin-block: -8px 8px; font-size: 16px; line-height: 1.7; }
@@ -1492,6 +1501,38 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 .traffic tr.warn td:nth-child(5) { color: var(--amber); }
 .traffic tr.bad td:nth-child(5) { color: var(--danger); }
 .traffic .empty-row td { padding: 40px 12px; color: var(--muted); text-align: center; white-space: normal; }
+/* CLI-149: the switch above the steps: two halves of one rounded box, the chosen one raised. Full width on a phone. */
+.mode-switch { display: inline-flex; align-self: flex-start; gap: 4px; margin-block-end: var(--space-l); padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.mode-switch button { gap: 8px; min-height: 40px; padding: 0 18px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--muted); font-weight: 600; }
+.mode-switch button:hover { color: var(--text); }
+.mode-switch button[aria-checked="true"] { border-color: var(--line); background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+.mode-switch button.mode-ai[aria-checked="true"] .glyph { color: var(--brand); }
+.mode-switch .glyph { width: 18px; height: 18px; }
+.flow-page { display: flex; flex-direction: column; }
+.flow-body > .column:empty { display: none; }
+@media (max-width: 479px) { .mode-switch { align-self: stretch; } .mode-switch button { flex: 1; padding: 0 10px; } }
+/* CLI-147: the builder's bots or sites as one list, "New …" last; the chosen row is soft brand with a tick. */
+.chooser { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); }
+.chooser .choice { justify-content: flex-start; gap: 12px; min-height: 60px; padding: 8px 14px; border: 0; border-block-end: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: start; }
+.chooser .choice:last-child { border-block-end: 0; }
+.chooser .choice:hover { background: var(--bg); }
+.chooser .choice[aria-checked="true"] { background: var(--brand-soft); }
+.chooser .choice:focus-visible { outline-offset: -2px; }
+.chooser .choice .avatar { width: 40px; height: 40px; font-size: 17px; }
+.chooser .choice .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chooser .choice .who strong, .chooser .choice .who .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chooser .choice > .glyph { flex: none; width: 20px; height: 20px; margin-inline-start: auto; color: var(--brand); }
+.chooser .choice .plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px dashed var(--control-line); border-radius: 50%; color: var(--brand); }
+.chooser .choice .plus .glyph { width: 20px; height: 20px; }
+.chooser .choice.new .who strong { color: var(--brand); }
+.avatar.site-face { background: var(--brand-soft); color: var(--brand); }
+.avatar.site-face .glyph { width: 22px; height: 22px; }
+/* CLI-148, CLI-149: Copy (and an eye for a secret) at the top end of a code block; a prompt is text in its language. */
+.code .code-tools { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; display: flex; gap: 4px; }
+.code .code-tools button.copy { position: static; }
+.code .code-tools .eye { min-height: 28px; width: 32px; padding: 0; border: 0; background: rgb(255 255 255 / .08); color: var(--code-text); }
+.code .code-tools .eye .glyph { width: 16px; height: 16px; }
+.code.prompt pre { font-family: inherit; font-size: 14px; line-height: 1.8; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A sample program keeps its lines; a long line scrolls sideways inside its box. */
 .flow .code pre { white-space: pre; overflow-wrap: normal; }
 

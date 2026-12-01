@@ -24,6 +24,24 @@ export function newButton(text: string, onclick: () => void): HTMLButtonElement 
   return h("button", { type: "button", class: "primary new", onclick }, glyph("plus"), h("span", {}, text));
 }
 
+/** CLI-150: "With AI" beside "New …": the guide in its AI mode (CLI-149). */
+export function aiButton(text: string, onclick: () => void): HTMLButtonElement {
+  return h("button", { type: "button", class: "ai", onclick }, glyph("sparkle"), h("span", {}, text));
+}
+
+/**
+ * CLI-150: the "Run it" card of a bot's page or an app's page: "Step by step" and "With AI" open the guide with this
+ * bot or app chosen. Only links: the steps and the prompt live in the public guide (CLI-110).
+ */
+export function runItCard(t: (key: TextKey) => string, open: (mode: "steps" | "ai") => void): HTMLElement {
+  return h("section", { class: "card column run-it" },
+    h("h2", {}, t("runIt")),
+    h("p", { class: "note" }, t("runItNote")),
+    h("div", { class: "row wrap" },
+      h("button", { type: "button", class: "by-steps", onclick: () => open("steps") }, glyph("list"), h("span", {}, t("stepByStep"))),
+      h("button", { type: "button", class: "primary ai", onclick: () => open("ai") }, glyph("sparkle"), h("span", {}, t("withAi")))));
+}
+
 /** The Documentation button: a small menu of public pages. A click outside or Escape closes it. */
 export function docsMenu(kind: DocsKind, t: (key: TextKey) => string, go: (path: string) => void): HTMLElement {
   const menu = h("details", { class: "menu docs" });

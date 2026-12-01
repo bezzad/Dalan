@@ -11,8 +11,8 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/` | Landing | what Dalan does, plans, "Try it" (CLI-26) |
 | `/showcase` | Showcase | listed bots (admin approved) |
 | `/guide` | Guide | pick a plan: bot or site; link to Login with Dalan |
-| `/guide/bot` | Bot setup flow | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
-| `/guide/site` | Site setup flow | needs login and a builder (CLI-66) |
+| `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
+| `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
 | `/changelog` | Changelog: every release of main, newest first, fixes tagged | `public.ts`; `changelog.json` made by `client/build.mjs` from the code history (CLI-145); footer, Resources |
@@ -28,8 +28,8 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Group | Address | Page | Who |
 |---|---|---|---|
 | Workspace | `/dashboard/chats` | Chats (`bots.ts`) | everyone |
-| Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`) | everyone; a non-builder sees the next step (CLI-23) |
-| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list; a row opens the app's page (`appPage.ts`: start command, Login with Dalan, Delete; CLI-140) | everyone; same next step |
+| Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`); With AI and a bot's "Run it" open the guide (CLI-150) | everyone; a non-builder sees the next step (CLI-23) |
+| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list; a row opens the app's page (`appPage.ts`: start command, Run it, Login with Dalan, Delete; CLI-140, CLI-150) | everyone; same next step |
 | Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
 | Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
 | Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |

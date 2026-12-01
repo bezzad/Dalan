@@ -7,9 +7,10 @@ import { h } from "./dom.ts";
 import { editIcon } from "./cropper.ts";
 import { botFace } from "./icon.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
-import { docsMenu, emptyState, newButton } from "./listPage.ts";
+import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
-import { botByUsername, builderView, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
+import { botByUsername, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
+import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-49: the token from the create form, for the new bot's page only. */
@@ -46,6 +47,8 @@ export function myBotsScreen(app: App): Screen {
   const element = h("main", { class: "wide" });
   const back = () => app.go("/chats");
   const create = () => newButton(t("newBot"), () => app.go("/bots/new"));
+  // CLI-150: the bot guide in its AI mode; the prompt is there, not here.
+  const withAi = () => aiButton(t("withAi"), () => app.go(guidePath("bot", { mode: "ai" })));
   const docs = () => docsMenu("bots", t, path => app.go(path));
 
   if (builderView(app.user) !== "bots") {
@@ -59,10 +62,10 @@ export function myBotsScreen(app: App): Screen {
   keepLightsLive(element, app.statusRefreshSeconds, () => api.builderBots(), () => lights);
   api.builderBots().then(bots => {
     if (bots.length === 0) {
-      body.replaceChildren(emptyState("bots", t("botsEmptyTitle"), t("botsEmptyText"), create(), docs()));
+      body.replaceChildren(emptyState("bots", t("botsEmptyTitle"), t("botsEmptyText"), create(), withAi(), docs()));
       return;
     }
-    element.replaceChildren(titleRow(back, t("back"), t("myBots"), create(), docs()), body);
+    element.replaceChildren(titleRow(back, t("back"), t("myBots"), create(), withAi(), docs()), body);
     const row = (bot: BuilderBot) => {
       const light = statusLight(t, bot);
       const seen = h("span", { class: "note" }, app.language.seen(bot, new Date()));
@@ -195,7 +198,9 @@ export function botPageScreen(app: App, username: string): Screen {
       return;
     }
     title.textContent = bot.name;
-    body.replaceChildren(headCard(bot), linkCard(bot, settings), ...(token ? [tokenCard(token)] : []), showcaseCard(bot));
+    const current = bot;
+    body.replaceChildren(headCard(current), linkCard(current, settings), ...(token ? [tokenCard(token)] : []),
+      runItCard(t, mode => openGuide(current, mode)), showcaseCard(current));
   }
 
   function headCard(current: BuilderBot): HTMLElement {
@@ -240,12 +245,22 @@ export function botPageScreen(app: App, username: string): Screen {
         }, t("copy"))));
   }
 
+  /** CLI-150: the guide with this bot chosen; a token shown here goes with it, in memory only (CLI-148). */
+  function openGuide(current: BuilderBot, mode: "steps" | "ai"): void {
+    if (token?.id === current.id) guideToken.give(token);
+    app.go(guidePath("bot", { name: current.username, mode }));
+  }
+
   // CLI-24: shown only right after create or New token, and gone on Close or when leaving the page.
   function tokenCard(shown: NewToken): HTMLElement {
+    const path = guidePath("bot", { name: shown.username });
     return h("section", { class: "card token" },
       h("p", {}, t("tokenOnce")),
       codeBlock(shown.token, t),
-      h("p", {}, t("tokenNext"), " ", h("a", { href: "/guide/bot", onclick: event => { event.preventDefault(); app.go("/guide/bot"); } }, t("guideTitle"))),
+      h("p", {}, t("tokenNext"), " ", h("a", { href: path, onclick: event => {
+        event.preventDefault();
+        if (bot) openGuide(bot, "steps");
+      } }, t("guideTitle"))),
       h("div", { class: "row" }, h("button", { type: "button", onclick: () => { token = null; draw(); } }, t("close"))));
   }
 

@@ -6,9 +6,10 @@ import { errorText, type App, type Screen } from "./app.ts";
 import { defaultSiteName, httpCommand } from "./appGuide.ts";
 import { appPath, codeBlock } from "./appPage.ts";
 import { h } from "./dom.ts";
-import { docsMenu, emptyState, newButton } from "./listPage.ts";
+import { aiButton, docsMenu, emptyState, newButton } from "./listPage.ts";
 import { builderStep } from "./builder.ts";
 import { builderView } from "./panels.ts";
+import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-39: how often the list asks again, so "online" follows the agent. */
@@ -50,6 +51,8 @@ export function appsScreen(app: App): Screen {
       render();
       creating.focus();
     });
+    // CLI-150: the site guide in its AI mode; the prompt is there, not here.
+    const withAi = () => aiButton(t("withAi"), () => app.go(guidePath("site", { mode: "ai" })));
     const docs = () => docsMenu("apps", t, path => app.go(path));
 
     function render(): void {
@@ -57,10 +60,10 @@ export function appsScreen(app: App): Screen {
       if (!open) creating.reset();
       if (mine.sites.length === 0 && !open) {
         element.replaceChildren(title(), body);
-        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), docs()));
+        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), withAi(), docs()));
         return;
       }
-      element.replaceChildren(title(create(), docs()), body);
+      element.replaceChildren(title(create(), withAi(), docs()), body);
       body.replaceChildren(...off, ...(open ? [creating.element] : []),
         ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list)] : []));
     }

@@ -1,5 +1,5 @@
 // CLI-140: one app's own page (`/dashboard/apps/<name>`): the app with its start command, Login with Dalan for this app
-// only (CLI-97, CLI-139), and Delete. My apps (CLI-39) is only the list of headers; a row opens this page.
+// only (CLI-97, CLI-139), and Delete; "Run it" opens the site guide (CLI-150). My apps (CLI-39) is only the list of headers; a row opens this page.
 import { api, type LoginClient, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { httpCommand } from "./appGuide.ts";
@@ -7,9 +7,10 @@ import { builderStep } from "./builder.ts";
 import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
-import { docsMenu } from "./listPage.ts";
+import { docsMenu, runItCard } from "./listPage.ts";
 import { discoveryUrl, loginSwitches, modeFor, passkeyCommands, passkeyLinkTarget } from "./loginGuide.ts";
 import { builderView } from "./panels.ts";
+import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-39: My apps. */
@@ -57,7 +58,9 @@ export function appPageScreen(app: App, name: string): Screen {
           h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => app.go(appsPath) }, t("backToApps")))));
         return;
       }
-      body.replaceChildren(headCard(site), loginCard(site, settings.site_url, clients), deleteCard(site));
+      // CLI-150: "Run it" opens the site guide with this app chosen.
+      body.replaceChildren(headCard(site), runItCard(t, mode => app.go(guidePath("site", { name: site.name, mode }))),
+        loginCard(site, settings.site_url, clients), deleteCard(site));
     }, failure => {
       failed(failure);
       body.replaceChildren(h("p", { class: "error" }, t(errorText(failure))));

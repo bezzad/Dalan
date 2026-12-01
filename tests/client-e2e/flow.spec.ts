@@ -1,4 +1,4 @@
-// Rules: CLI-111, CLI-135, CLI-144, CLI-146
+// Rules: CLI-111, CLI-135, CLI-144, CLI-146, CLI-147, CLI-148, CLI-149
 // In a real browser, in both languages: the bot and site guides are setup flows. Every step is on the page, numbered;
 // the device or library picker changes the commands; the key shows as dots until the eye; the app's state is live.
 import { expect, test, type Page } from "@playwright/test";
@@ -50,7 +50,7 @@ for (const lang of ["en", "fa"] as const) {
     await open(page, "/guide/site", lang, true);
     const steps = page.locator("ol.flow > li.flow-step");
     // CLI-146: the site is followed only once it is chosen.
-    await steps.nth(2).locator("select#flow-site").selectOption({ label: "mysite" });
+    await steps.nth(2).locator(".chooser .choice", { hasText: "mysite" }).click();
     await expect(steps.nth(2).locator(".waiting.ready")).toContainText("mysite", { timeout: 8000 });
     await expect(steps.nth(2).locator(".waiting .spinner")).toHaveCount(0);
     const row = steps.nth(4).locator(".traffic tbody tr").first();
@@ -66,7 +66,7 @@ for (const lang of ["en", "fa"] as const) {
     // No site yet: the name comes from the username, and there is no list.
     await expect(name).toHaveValue("test");
     await expect(run).toHaveText("dalan http 3000 --name test");
-    await expect(steps.nth(2).locator("select#flow-site")).toHaveCount(0);
+    await expect(steps.nth(2).locator(".chooser")).toHaveCount(0);
     // A bad name (SITE-02) is never put in the command.
     await name.fill("a_b");
     await expect(run).toHaveText("dalan http 3000 --name <name>");
@@ -78,22 +78,28 @@ for (const lang of ["en", "fa"] as const) {
     await open(page, "/guide/site", lang, true);
     const steps = page.locator("ol.flow > li.flow-step");
     const name = steps.nth(2).locator("input#flow-site-name");
-    const select = steps.nth(2).locator("select#flow-site");
+    const rows = steps.nth(2).locator(".chooser .choice");
     const run = steps.nth(2).locator(".command-line pre");
-    await expect(select).toHaveValue("");
-    await expect(name).toHaveValue("");
+    // CLI-147: the list first, "New app" last, nothing chosen, no field yet.
+    await expect(rows).toHaveCount(2);
+    await expect(rows.last()).toHaveClass(/new/);
+    await expect(steps.nth(2).locator(".chooser [aria-checked=true]")).toHaveCount(0);
+    await expect(name).toHaveCount(0);
     await expect(run).toHaveText("dalan http 3000 --name <name>");
     // A new name: the online mysite is not followed.
+    await rows.last().click();
+    await expect(name).toBeFocused();
     await name.fill("shop");
     await name.press("Enter");
     await expect(run).toHaveText("dalan http 3000 --name shop");
-    await expect(select).toHaveValue("");
+    await expect(rows.first()).toHaveAttribute("aria-checked", "false");
     await page.waitForTimeout(1000);
     await expect(steps.nth(2).locator(".waiting .spinner")).toBeVisible();
     await expect(steps.nth(4).locator(".traffic .empty-row")).toBeVisible();
     // The old site by choice.
-    await select.selectOption({ label: "mysite" });
-    await expect(name).toHaveValue("mysite");
+    await rows.first().click();
+    await expect(rows.first()).toHaveAttribute("aria-checked", "true");
+    await expect(name).toHaveCount(0);
     await expect(run).toHaveText("dalan http 3000 --name mysite");
     await expect(steps.nth(2).locator(".waiting.ready")).toContainText("mysite", { timeout: 8000 });
   });
@@ -108,8 +114,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(0).locator(".code pre")).toContainText("apiRoot: \"http://localhost:4173\"");
     await expect(steps.nth(2).locator(".command-line pre")).toHaveText("node bot.mjs");
     // CLI-144: the bot is followed only once it is chosen.
-    await steps.nth(1).locator("button.use-bot").click();
-    await steps.nth(1).locator("select#flow-bot").selectOption({ label: "@mofidbot" });
+    await steps.nth(1).locator(".chooser .choice", { hasText: "@mofidbot" }).click();
     await expect(steps.nth(2).locator(".waiting.ready")).toContainText("@mofidbot", { timeout: 8000 });
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@mofidbot");
   });
@@ -134,16 +139,15 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(1).locator(".loading-note")).toBeVisible();
     await expect(steps.nth(1).locator("button")).toHaveCount(0);
     release();
-    // No bot is chosen: the create form, no Replace token, and the link has no bot's name.
-    await expect(steps.nth(1).locator("input#flow-bot-username")).toBeVisible();
+    // CLI-147: no bot is chosen: the list with "New bot" last, no form, no Replace token, and the link has no bot's name.
+    const rows = steps.nth(1).locator(".chooser .choice");
+    await expect(rows).toHaveCount(2);
+    await expect(steps.nth(1).locator(".chooser [aria-checked=true]")).toHaveCount(0);
+    await expect(steps.nth(1).locator("input#flow-bot-username")).toHaveCount(0);
     await expect(steps.nth(1).locator("button.danger")).toHaveCount(0);
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@your_bot");
     // An old bot only by choice; its question names it, and No changes nothing.
-    await steps.nth(1).locator("button.use-bot").click();
-    const select = steps.nth(1).locator("select#flow-bot");
-    await expect(select).toHaveValue("");
-    await expect(steps.nth(1).locator("button.danger")).toHaveCount(0);
-    await select.selectOption({ label: "@mofidbot" });
+    await rows.first().click();
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@mofidbot");
     // CLI-143: Dalan's own box asks, names the bot, and Cancel sends nothing.
     const box = page.locator("dialog.modal.ask");
@@ -159,6 +163,7 @@ for (const lang of ["en", "fa"] as const) {
     // A new bot: made on the page, its token as dots, and no other bot's token replaced.
     posts.length = 0;
     await page.reload();
+    await steps.nth(1).locator(".chooser .choice.new").click();
     await steps.nth(1).locator("input#flow-bot-username").fill("weather_bot");
     await steps.nth(1).locator("input#flow-bot-name").fill("Weather");
     await steps.nth(1).locator("button.primary").click();
@@ -167,5 +172,88 @@ for (const lang of ["en", "fa"] as const) {
     await expect(pill).not.toContainText("7:newbottoken");
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@weather_bot");
     expect(posts).toEqual(["/api/builder/bots"]);
+    // CLI-147: the new bot joins the list, chosen.
+    await expect(steps.nth(1).locator(".chooser .choice[aria-checked=true]")).toContainText("@weather_bot");
+  });
+
+  test(`CLI-147 a press in the list never moves the page, and the address chooses a bot or a site (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await open(page, "/guide/bot", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    const row = steps.nth(1).locator(".chooser .choice").first();
+    await row.scrollIntoViewIfNeeded();
+    const before = (await row.boundingBox())!.y;
+    for (const target of [row, steps.nth(1).locator(".chooser .choice.new"), row]) {
+      await target.click();
+      expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThanOrEqual(1);
+    }
+    await open(page, "/guide/bot?bot=mofidbot", lang, true);
+    await expect(steps.nth(1).locator(".chooser .choice[aria-checked=true]")).toContainText("@mofidbot");
+    await expect(steps.nth(2).locator(".waiting.ready")).toContainText("@mofidbot", { timeout: 8000 });
+    await open(page, "/guide/site?site=mysite", lang, true);
+    await expect(steps.nth(2).locator(".chooser .choice[aria-checked=true]")).toContainText("mysite");
+    await expect(steps.nth(2).locator(".command-line pre")).toHaveText("dalan http 3000 --name mysite");
+  });
+
+  test(`CLI-148 the token fills the keep-running file, as dots until the eye, with the library's start line (${lang})`, async ({ page }) => {
+    await open(page, "/guide/bot", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    await page.locator(".picker .pick", { hasText: "grammY" }).click();
+    const file = steps.nth(4).locator(".code pre");
+    await expect(file).toContainText("BOT_TOKEN=<token>");
+    await expect(file).toContainText("ExecStart=/usr/bin/env node bot.mjs");
+    await steps.nth(1).locator(".chooser .choice.new").click();
+    await steps.nth(1).locator("input#flow-bot-username").fill("weather_bot");
+    await steps.nth(1).locator("input#flow-bot-name").fill("Weather");
+    await steps.nth(1).locator("button.primary").click();
+    await expect(file).toContainText("BOT_TOKEN=••••");
+    await expect(file).not.toContainText("7:newbottoken");
+    await steps.nth(4).locator(".code .eye").click();
+    await expect(file).toContainText("BOT_TOKEN=7:newbottoken");
+  });
+
+  test(`CLI-149 With AI: three steps, the token line and a prompt with no token; the switch keeps the work (${lang})`, async ({ page }) => {
+    await open(page, "/guide/bot", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    await steps.nth(1).locator(".chooser .choice.new").click();
+    await steps.nth(1).locator("input#flow-bot-username").fill("weather_bot");
+    await steps.nth(1).locator("input#flow-bot-name").fill("Weather");
+    await steps.nth(1).locator("button.primary").click();
+    await expect(steps.nth(1).locator(".pill-line")).toBeVisible();
+    await page.locator(".mode-switch .mode-ai").click();
+    await expect(page).toHaveURL(/\/guide\/bot\?mode=ai$/);
+    await expect(page.locator(".mode-switch .mode-ai")).toHaveAttribute("aria-checked", "true");
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(0).locator(".chooser .choice[aria-checked=true]")).toContainText("@weather_bot");
+    await expect(steps.nth(1).locator(".pill-line code")).toContainText("BOT_TOKEN");
+    await expect(steps.nth(1).locator(".pill-line code")).not.toContainText("7:newbottoken");
+    const prompt = steps.nth(1).locator(".code.prompt pre");
+    await expect(prompt).toContainText("@weather_bot");
+    await expect(prompt).toContainText("BOT_TOKEN");
+    await expect(prompt).toContainText("http://localhost:4173/llms.txt");
+    await expect(prompt).not.toContainText("7:newbottoken");
+    await expect(steps.nth(2).locator(".waiting")).toBeVisible();
+    // Back to the steps: the bot and its token are still there.
+    await page.locator(".mode-switch .mode-steps").click();
+    await expect(page).toHaveURL(/\/guide\/bot$/);
+    await expect(steps).toHaveCount(5);
+    await expect(steps.nth(1).locator(".pill-line")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  });
+
+  test(`CLI-149 With AI for a site: the key in DALAN_KEY and a prompt with the name, never the key (${lang})`, async ({ page }) => {
+    await open(page, "/guide/site?mode=ai", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(1).locator(".code.prompt")).toHaveCount(0);
+    await steps.nth(0).locator(".chooser .choice", { hasText: "mysite" }).click();
+    await steps.nth(1).locator("button.primary").click();
+    await expect(steps.nth(1).locator(".pill-line code")).toContainText("DALAN_KEY");
+    await expect(steps.nth(1).locator(".pill-line code")).not.toContainText("dalan_testkey123");
+    const prompt = steps.nth(1).locator(".code.prompt pre");
+    await expect(prompt).toContainText("--name mysite");
+    await expect(prompt).toContainText("DALAN_KEY");
+    await expect(prompt).not.toContainText("dalan_testkey123");
+    await expect(steps.nth(2).locator(".waiting.ready")).toContainText("mysite", { timeout: 8000 });
   });
 }
