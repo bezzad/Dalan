@@ -188,7 +188,7 @@ In a shutdown: lego cannot reach Let's Encrypt or ArvanCloud's API, so renewal f
 
 Only `install.sh`, `scripts/ci.sh` (the tests, docs/TESTING.md) and SSH need your own computer; the server builds main itself. On the new computer (Linux):
 
-1. `git clone https://github.com/bezzad/Dalan && cd Dalan`.
+1. The repository is private, so the clone needs your GitHub login: `gh auth login`, then `gh repo clone bezzad/Dalan && cd Dalan`. Or, with your SSH key in GitHub (Settings, SSH and GPG keys): `git clone git@github.com:bezzad/Dalan.git`.
 2. Your own SSH key: `ssh-keygen -t ed25519`, then put `~/.ssh/id_ed25519.pub` on the server. From the old computer: `ssh-copy-id -i <new key>.pub root@<server>`; with no old computer, paste it into `/root/.ssh/authorized_keys` from the provider's web console. Check: `ssh root@<server>` asks no password.
 3. The CI public key, which `install.sh` needs: `ssh root@<server> cat /home/deploy/.ssh/authorized_keys > ~/.ssh/dalan-deploy.pub`. The CI private key stays only in the GitHub secret; if it is lost or leaked, make a new pair (section 1, step 5), run `install.sh` with the new `.pub`, and put the new private key in `DEPLOY_SSH_KEY`.
 4. Run `install.sh` again with the same settings when needed. `dalan.env` on the server keeps every secret, so nothing else moves with you.
@@ -197,20 +197,20 @@ Only `install.sh`, `scripts/ci.sh` (the tests, docs/TESTING.md) and SSH need you
 
 Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer is not needed. It runs after each merge to main that changes `deploy/`, `global.json` or `ci.yml`, and by hand (Actions, `server-setup`, "Run workflow"). It sends `SITES_DOMAIN`, `ARVAN_API_KEY` and `PULL_DEPLOY=1` (a new .NET SDK or Node reaches the server by itself); the other settings stay as the server has them. It reads the deploy user's key from the server, so `DEPLOY_SSH_KEY` stays the same. It waits for a deploy by hand, and the other way round.
 
-| Secret (repository, or environment `production`) | Value |
+| Repository secret (Settings, Secrets and variables, Actions, tab Secrets; m99) | Value |
 |---|---|
 | `SERVER_ROOT_SSH_KEY` | a private key whose `.pub` is in `/root/.ssh/authorized_keys`; best a new pair only for this (`ssh-keygen -t ed25519 -f ~/.ssh/dalan-root -N ''`, then `ssh-copy-id -i ~/.ssh/dalan-root.pub root@<server>`) |
 | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | the same as for `ci`: root logs in to the server in `DEPLOY_HOST`. A new server: change these two |
 | `ARVAN_API_KEY` | `Apikey <key>` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional: "Log in with Google" (section "Log in with Google") |
 
-Variables (optional): `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
+Variables (optional): `SITE_DOMAIN`, `API_DOMAIN`, `SITES_DOMAIN`. In a private repository on GitHub Free the secrets and variables of an environment are ignored (only GitHub Pro has them), so keep every secret and variable at the repository level; the workflows read the repository ones when the environment has none. "GitHub cannot reach" in the log means the server or the border blocks foreign addresses on port 22: run `install.sh` from your computer.
 
 A bot you run at home (for example ArcaneBot) needs only its token and `https://api.<domain>`; the site page `/guide` has the steps.
 
 ## 3. Deploy
 
-The server builds `main` itself (OPS-16, next section): merge a pull request after `scripts/ci.sh` passed on your computer, and the new release runs a few minutes later. GitHub CI does not run by itself any more (its minutes ran out, 2026-11-21).
+The server builds `main` itself (OPS-16, next section): merge a pull request after CI passed, and the new release runs a few minutes later. GitHub CI runs only by hand; a normal run is Linux only (DEL-10, docs/TESTING.md).
 
 A deploy restarts Dalan. On a stop, live streams, long polls and site tunnels end at once (tunnels close with status 1001 and the agent reconnects), so the server exits within `Dalan:StopGraceSeconds` (5; OPS-03) and the gap is that plus the start, a few seconds. `Dalan:ShutdownTimeoutSeconds` (30) is only the limit for a normal request still running.
 
@@ -219,7 +219,7 @@ Visitors do not see that gap (OPS-22, m73): Caddy asks `/ready` on `127.0.0.1:50
 Fallbacks, both over SSH with `deploy/deploy.sh`: it sends the release with `rsync` to a new folder (only the parts that differ from the current release go over the network), checks `/ready` after the switch and rolls back by itself. It opens one SSH connection with up to 5 tries of 30 seconds (`SSH_TRIES`, `SSH_TIMEOUT`), because the link to Iran stalls now and then.
 
 - From your computer, when the server cannot reach GitHub: `bash scripts/build-release.sh out`, then `DEPLOY_HOST=root@<server> SYSTEMCTL=systemctl bash deploy/deploy.sh out manual-<name>` and `ssh root@<server> chown -R deploy:deploy /opt/dalan/releases`.
-- A CI run by hand: Actions, workflow `ci`, "Run workflow" on `main`, tick "Deploy". It is the only way to build the Windows and macOS agents (`dalan-windows-x64.exe`, `dalan-macos-arm64`, `dalan-macos-x64`, DEL-08): run it after a change in `agent/`, or `gh workflow run ci --repo bezzad/Dalan --ref main -f deploy=true`. The server's own builds keep those files. It needs these secrets in GitHub, repository Settings, Environments, `production`:
+- A release, a CI run by hand: Actions, workflow `ci`, "Run workflow" on `main`, tick "Release" (input `deploy`). It is the only way to build the Windows and macOS agents (`dalan-windows-x64.exe`, `dalan-macos-arm64`, `dalan-macos-x64`, DEL-08): run it after a change in `agent/`, or `gh workflow run ci --repo bezzad/Dalan --ref main -f deploy=true`. The server's own builds keep those files. It needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
 
 | Secret | Value |
 |---|---|
@@ -287,6 +287,8 @@ cat ~/.ssh/github.pub          # the key for GitHub
 ```
 
 Port 443, because port 22 to GitHub is often closed from Iran. If GitHub changes a host key, update the lines in `deploy/setup.sh` and run `install.sh` again.
+
+This key keeps working when the repository is private: a deploy key reads a private repository too, and it is the server's only way to GitHub. Keep it read-only (Deploy keys shows "Read-only"), and delete the keys of old servers.
 
 On GitHub, read-only: repository Settings, Deploy keys, **Add deploy key**, title `dalan-server`, paste the key, leave **Allow write access** off. Or from your computer, with the key copied there (`scp root@<server>:/home/deploy/.ssh/github.pub dalan-server.pub`):
 

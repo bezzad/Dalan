@@ -1,13 +1,15 @@
 name: ci
 
-# DEL-01: the gate is scripts/ci.sh on the owner's computer (GitHub minutes ran out, 2026-11-21); it runs these same steps.
-# DEL-06: the server builds main itself (OPS-16). This workflow runs only by hand: to build the Windows agent (DEL-08),
-# or to deploy when the server cannot reach GitHub. tests/delivery/ci_workflow_test.sh keeps it and scripts/ci.sh equal.
+# DEL-01: the gate. It runs only by hand, once for each pull request, and scripts/ci.sh runs the same steps.
+# DEL-10: the repository may be private, where minutes cost money (macOS 10 times Linux, Windows about 2 times).
+# A normal run is Linux only, and a change of only docs (openspec/, docs/, *.md; OPS-17) runs only the checks.
+# A run with deploy on is a release: also the agent for every system (DEL-08) and the Docker image, then the deploy.
+# DEL-06: the server builds main itself (OPS-16). tests/delivery/ci_workflow_test.sh keeps this and scripts/ci.sh equal.
 on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: Deploy to the server after all gates pass
+        description: Release - build the agent for every system and the Docker image, then deploy to the server
         type: boolean
         default: false
 
@@ -25,8 +27,31 @@ env:
   CADDY_VERSION: "2.11.9"
 
 jobs:
+  # DEL-10: does this run need the .NET and client build? Not for a change of only docs (the same rule as OPS-17).
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          RELEASE: ${{ inputs.deploy }}
+        # A release, a run on main itself (no change), or any file outside openspec/, docs/ and *.md: the full run.
+        run: |
+          code=true
+          files=$(git diff --name-only origin/main...HEAD)
+          if [ "$RELEASE" != true ] && [ -n "$files" ] && ! grep -qvE '^(openspec|docs)/|\.md$' <<< "$files"; then code=false; fi
+          echo "Changed files: $(wc -l <<< "$files"); full run: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   # Builds once. The tests and the deploy use these files; nothing builds again.
   build:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -68,16 +93,19 @@ jobs:
         run: |
           tar -cf release.tar -C out .
           tar -cf tests.tar tests/*/bin/Release src/Dalan.Host/bin/Release
-      - uses: actions/upload-artifact@v7
+      # DEL-10: only a release keeps the release files; the tests file is deleted when the tests are done (cleanup).
+      - if: inputs.deploy
+        uses: actions/upload-artifact@v7
         with:
           name: release
           path: release.tar
-          retention-days: 3
-      - uses: actions/upload-artifact@v7
+          retention-days: 1
+      - if: inputs.deploy
+        uses: actions/upload-artifact@v7
         with:
           name: agent-linux-x64
           path: agent-dist
-          retention-days: 3
+          retention-days: 1
       - uses: actions/upload-artifact@v7
         with:
           name: tests
@@ -114,8 +142,26 @@ jobs:
             dotnet "tests/$project/bin/Release/net11.0/$project.dll"
           done
 
+  # DEL-10: the tests file is about 200 MB; a private repository pays for each hour it is kept.
+  cleanup:
+    needs: test
+    if: always() && needs.test.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the tests file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "tests") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
+
   # The checks that need no .NET build run next to the build.
   checks:
+    needs: scope
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -123,6 +169,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      # Client tests read docs/UI.md and docs/PAGES.md, so a change of only docs runs them here (the build job does otherwise).
+      - name: Client tests (docs only)
+        if: needs.scope.outputs.code != 'true'
+        working-directory: client
+        run: npm ci && npm test
 
       - name: Specs are valid
         run: npx --yes @fission-ai/openspec@2.1.0 validate --all --strict
@@ -160,6 +214,8 @@ jobs:
 
   # CLI-90 and SEC-16: the viewers and the message box in real browsers, Chromium and WebKit as an iPhone (m32).
   e2e:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -173,8 +229,9 @@ jobs:
           (cd client && npm ci && npm run build)
           bash tests/client-e2e/e2e_test.sh
 
-  # The image for local runs and container platforms; production does not use it.
+  # The image for local runs and container platforms; production does not use it. Only in a release (DEL-10).
   docker:
+    if: inputs.deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -188,8 +245,10 @@ jobs:
 
   # DEL-08: the agent for Windows, built on Windows (Native AOT does not cross systems). Only here: the server's own
   # build keeps the running release's file, so run this workflow with deploy on after an agent change.
-  # macOS: each CPU on its own Mac, built and run there; ARM64 Linux on GitHub's ARM machine (the repository is public since 2026-11-21, so these machines run).
+  # macOS: each CPU on its own Mac, built and run there; ARM64 Linux on GitHub's ARM machine.
+  # DEL-10: only in a release; a Mac minute costs 10 Linux minutes in a private repository.
   agent:
+    if: inputs.deploy
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:

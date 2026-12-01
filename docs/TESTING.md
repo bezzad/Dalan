@@ -40,7 +40,11 @@ Areas: `OPS` operations, `ARC` architecture, `DEL` delivery, `Q` bot queue, `REL
 
 ## 5. Commands
 
-The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs every step of `.github/workflows/ci.yml`, prints PASS or FAIL for each, and stops at the first failure. GitHub CI runs only by hand. `tests/delivery/ci_workflow_test.sh` fails when the two differ, so a new test script or test project goes into both.
+The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs every step of `.github/workflows/ci.yml`, prints PASS or FAIL for each, and stops at the first failure. GitHub CI runs only by hand, once for each pull request (`gh api -X POST repos/bezzad/Dalan/actions/workflows/ci.yml/dispatches -f ref=<branch>`).
+
+CI in a private repository (DEL-10, m99): minutes cost money. GitHub Free gives $12 a month, which is 2,000 Linux minutes; a Mac minute costs about 10 Linux minutes, a Windows minute about 2, an ARM Linux minute a bit less than 1, and each job is rounded up to whole minutes. So a normal run is Linux only: about 30 minutes for a code change (build 3, tests 20 on three machines, browser tests 4, checks 2), about 3 for a change of only docs (`openspec/`, `docs/`, `*.md`: checks and client tests). A release (input `deploy`) also builds the agent on Mac, Windows and ARM (about 35 Linux minutes more) and deploys; run one after a change in `agent/`, or about once a week. At 2 to 3 pull requests a day, half of them docs only (archives), that is about 1,300 to 1,900 minutes a month with four releases; a CI run again after a fix adds to it. The tests artifact (about 200 MB) is deleted at the end of each run, and only a release keeps the release files (GitHub Free stores 500 MB).
+
+`tests/delivery/ci_workflow_test.sh` fails when the two differ, so a new test script or test project goes into both.
 
 Tools it needs (it fails by name when one is missing): the .NET SDK of `global.json`, Node of the major version in `ci.yml` with npm, `clang` and `zlib1g-dev` (`sudo apt install clang zlib1g-dev`), `caddy` (the version `CADDY_VERSION` in `ci.yml`), and Docker or `DALAN_TEST_POSTGRES`. Without Docker only the image test is skipped.
 
