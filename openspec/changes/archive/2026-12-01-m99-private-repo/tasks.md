@@ -6,4 +6,4 @@
 - [x] 2.1 SERVER.md (private clone, repository secrets, read-only deploy key), TESTING.md, CLAUDE.md rule 11, ARCHITECTURE.md decision 84
 
 ## 3. Gate
-- [ ] 3.1 CI green on GitHub; review the whole diff; merge; archive m99
+- [x] 3.1 CI green on GitHub; review the whole diff; merge; archive m99
