@@ -28,6 +28,10 @@ A method the adapter does not serve SHALL get 400 with `{"ok":false,"error_code"
 - **WHEN** a bot calls `deleteWebhook`
 - **THEN** the response is 200 with `"result":true`
 
+#### Scenario: Typing
+- **WHEN** a bot calls `sendChatAction` with `chat_id` and `action` "typing"
+- **THEN** the response is 200 with `"result":true`, and the user sees it (TG-28)
+
 #### Scenario: Commands menu button
 - **WHEN** a bot calls `setChatMenuButton` with `menu_button` `{"type":"commands"}`
 - **THEN** the response is 200 with `"result":true`

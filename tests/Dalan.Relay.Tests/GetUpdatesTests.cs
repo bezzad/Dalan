@@ -83,12 +83,13 @@ public class GetUpdatesTests(PostgresServer postgres)
         var bot = app.BotClient(token);
         var message = await app.UserSaysAsync(botId, await app.AddUserAsync(), "hello");
 
+        // The hand-out marks it "received" (REL-63); only the confirm makes it "delivered".
         var first = Assert.Single(await bot.UpdatesAsync());
-        Assert.Equal(DeliveryState.Pending, await app.DeliveryOfAsync(message));
+        Assert.Equal(DeliveryState.Received, await app.DeliveryOfAsync(message));
 
         var again = Assert.Single(await bot.UpdatesAsync($"timeout=0&offset={first.Id()}"));
         Assert.Equal(first.Id(), again.Id());
-        Assert.Equal(DeliveryState.Pending, await app.DeliveryOfAsync(message));
+        Assert.Equal(DeliveryState.Received, await app.DeliveryOfAsync(message));
 
         Assert.Empty(await bot.UpdatesAsync($"timeout=0&offset={first.Id() + 1}"));
         Assert.Equal(DeliveryState.Delivered, await app.DeliveryOfAsync(message));

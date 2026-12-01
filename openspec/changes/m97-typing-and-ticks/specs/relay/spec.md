@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: REL-62 Chat action
-A bot SHALL be able to tell a user of an active chat what it is doing: `POST /v1/chats/{user id}/action` with `{"action": A}` (and the same through the gateway for every door). `A` SHALL be one of `typing`, `upload_photo`, `upload_video`, `upload_voice`, `upload_document`, `record_voice`, `record_video`. The answer SHALL be `{"ok":true}`. The action SHALL NOT be stored and SHALL NOT change the chat's `version`; it reaches the user's open streams as an `action` event (LIVE-11). Another action is 400 `bad_action`. A chat that is not active is 403 `chat_not_active`, or `chat_moved` (REL-56). It counts in the bot's call limit (SEC-01) like every bot call.
+A bot SHALL be able to tell a user of an active chat what it is doing: `POST /v1/chats/{user id}/action` with `{"action": A}` (and the same through the gateway for every door). `A` SHALL be one of `typing`, `upload_photo`, `upload_video`, `upload_voice`, `upload_document`, `record_voice`, `record_video`. The answer SHALL be `true`, like pin (REL-25). The action SHALL NOT be stored and SHALL NOT change the chat's `version`; it reaches the user's open streams as an `action` event (LIVE-11). Another action is 400 `bad_action`. A chat that is not active is 403 `chat_not_active`, or `chat_moved` (REL-56). It counts in the bot's call limit (SEC-01) like every bot call.
 
 #### Scenario: Typing
 - **GIVEN** a user who started the bot
 - **WHEN** the bot posts action `typing` for that user
-- **THEN** the answer is `{"ok":true}` and the user's stream gets an `action` event with `action` "typing"
+- **THEN** the answer is `true` and the user's stream gets an `action` event with `action` "typing"
 
 #### Scenario: Not stored
 - **WHEN** the bot posts an action
@@ -80,7 +80,7 @@ A user message whose delivery state is "received" or "delivered" (Q-03) SHALL ha
 - **WHEN** the user calls it with `after=abc`
 - **THEN** the response is 400 with error code `bad_request`
 
-### Requirement: REL-31 "Not delivered" and "received" are shown
+### Requirement: REL-31 "Not delivered" is shown
 When a user message becomes "not delivered" (Q-02, Q-04, Q-07) or "received" (Q-03), it SHALL get the next `version` of its chat and a `MessageChanged` event, in the same transaction. The message then has `not_delivered` true, or `received` true (REL-63). A message that becomes "delivered" gets no new version.
 
 #### Scenario: Expired while the bot is away

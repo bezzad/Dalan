@@ -33,7 +33,7 @@ public class ChatActionTests(PostgresServer postgres)
         var response = await ActAsync(chat, new { action = "typing" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("ok").GetBoolean());
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetBoolean());
         var data = await NextActionAsync(stream);
         Assert.Equal(chat.BotId, data.GetProperty("bot_id").GetInt64());
         Assert.Equal("typing", data.GetProperty("action").GetString());

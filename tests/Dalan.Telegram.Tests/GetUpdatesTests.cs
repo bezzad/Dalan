@@ -44,7 +44,7 @@ public class GetUpdatesTests(PostgresServer postgres)
 
         var update = Assert.Single(await bot.UpdatesAsync());
         Assert.Equal(message.Id, update.GetProperty("update_id").GetInt64());
-        Assert.Equal(DeliveryState.Pending, await app.DeliveryOfAsync(message));
+        Assert.Equal(DeliveryState.Received, await app.DeliveryOfAsync(message));
 
         Assert.Empty(await bot.UpdatesAsync($"timeout=0&offset={message.Id + 1}"));
         Assert.Equal(DeliveryState.Delivered, await app.DeliveryOfAsync(message));
