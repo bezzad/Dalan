@@ -12,7 +12,7 @@ namespace Dalan.Relay.Chats;
 /// </summary>
 public sealed class DeliveryMarks(IDbContextFactory<RelayDb> dbFactory, OutboxWorker outbox)
 {
-    /// <summary>Q-03. A quiet update: no new version, no event (REL-31).</summary>
+    /// <summary>Q-03. A quiet update: no new version, no event (REL-31). A received message already shows its two ticks.</summary>
     public async Task MarkDeliveredAsync(IReadOnlyCollection<long> messageIds)
     {
         if (messageIds.Count == 0) return;
@@ -23,11 +23,21 @@ public sealed class DeliveryMarks(IDbContextFactory<RelayDb> dbFactory, OutboxWo
             .ExecuteUpdateAsync(set => set.SetProperty(m => m.Delivery, DeliveryState.Delivered));
     }
 
+    /// <summary>Q-03 and REL-63: the bot got these from get-updates. Each "pending" one becomes "received" with a new version and an event.</summary>
+    public Task MarkReceivedAsync(IReadOnlyCollection<long> messageIds) =>
+        MarkAsync(messageIds, DeliveryState.Received);
+
     /// <summary>
     /// Q-02, Q-04, Q-07. REL-31: each message gets the next version of its chat and an event, so the user sees the mark.
+    /// </summary>
+    public Task MarkNotDeliveredAsync(IReadOnlyCollection<long> messageIds) =>
+        MarkAsync(messageIds, DeliveryState.NotDelivered);
+
+    /// <summary>
+    /// REL-31: only a "pending" message changes, so a received one never becomes "not delivered" (Q-03) and each mark is made once.
     /// The chats are locked in id order, so two of these never wait for each other.
     /// </summary>
-    public async Task MarkNotDeliveredAsync(IReadOnlyCollection<long> messageIds)
+    private async Task MarkAsync(IReadOnlyCollection<long> messageIds, DeliveryState state)
     {
         if (messageIds.Count == 0) return;
 
@@ -41,13 +51,15 @@ public sealed class DeliveryMarks(IDbContextFactory<RelayDb> dbFactory, OutboxWo
 
         foreach (var message in messages)
         {
-            message.Delivery = DeliveryState.NotDelivered;
+            message.Delivery = state;
             message.Version = await ChatService.NextVersionAsync(db, message.BotId, message.UserId, CancellationToken.None);
             db.Outbox.Add(OutboxEvent.Of(new MessageChanged(message.BotId, message.UserId, ChatMessageJson.Of(message))));
         }
 
         // REL-30: the bot never saw these files, so nobody needs them.
-        var files = messages.Where(m => m.Content.File is not null).Select(m => m.Content.File!.Id).ToList();
+        var files = state == DeliveryState.NotDelivered
+            ? messages.Where(m => m.Content.File is not null).Select(m => m.Content.File!.Id).ToList()
+            : [];
         if (files.Count > 0)
             await db.Files.Where(f => files.Contains(f.Id)).ExecuteUpdateAsync(set => set.SetProperty(f => f.ExpiresAt, f => f.CreatedAt));
 

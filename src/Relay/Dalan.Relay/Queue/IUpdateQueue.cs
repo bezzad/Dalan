@@ -33,12 +33,14 @@ public sealed record QueuedUpdate(
 /// The answer to one read of a bot's queue.
 /// <paramref name="Delivered"/> and <paramref name="NotDelivered"/> are messages that left the queue in this read.
 /// <paramref name="Arrival"/> completes when the next update is put in this bot's queue.
+/// <paramref name="Received"/> are the updates handed out for the first time in this read (Q-03).
 /// </summary>
 public sealed record Batch(
     IReadOnlyList<QueuedUpdate> Updates,
     IReadOnlyList<long> Delivered,
     IReadOnlyList<long> NotDelivered,
-    Task Arrival);
+    Task Arrival,
+    IReadOnlyList<long> Received);
 
 /// <summary>
 /// The updates that wait for each bot. In memory in version 1; this interface is the seam

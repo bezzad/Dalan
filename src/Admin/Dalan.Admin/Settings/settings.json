@@ -1433,6 +1433,22 @@
     "risky": false,
     "restart": false
   },
+  "Relay:ChatActionSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "زمان نمایش «در حال نوشتن»",
+      "en": "Typing display time"
+    },
+    "help": {
+      "fa": "زمانی که «در حال نوشتن…» یا کار دیگر بات بالای چت دیده می‌شود.",
+      "en": "How long \"typing…\" or another bot action shows in the chat header."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 60,
+    "risky": false,
+    "restart": false
+  },
   "Relay:CallbackAnswerSeconds": {
     "group": "Relay",
     "name": {

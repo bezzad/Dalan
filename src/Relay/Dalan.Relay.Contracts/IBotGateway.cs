@@ -42,6 +42,9 @@ public interface IBotGateway
     /// <summary>REL-25.</summary>
     Task<BotError> UnpinAsync(long botId, long userId, CancellationToken cancellationToken);
 
+    /// <summary>REL-62: the user sees what the bot is doing ("typing") for a few seconds. Gives BadAction for an action not in <see cref="ChatActions.All"/>.</summary>
+    Task<BotError> SendChatActionAsync(long botId, long userId, string action, CancellationToken cancellationToken);
+
     /// <summary>REL-22.</summary>
     Task<BotError> AnswerCallbackAsync(
         long botId, string callbackId, string? text, bool showAlert, CancellationToken cancellationToken);

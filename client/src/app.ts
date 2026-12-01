@@ -1,7 +1,7 @@
 // What every screen can use.
 import { ApiError, type AuthSettings, type User } from "./api.ts";
 import type { Language, TextKey } from "./i18n.ts";
-import type { Chats } from "./messages.ts";
+import type { Chats, Message } from "./messages.ts";
 import type { Theme } from "./theme.ts";
 
 export interface App {
@@ -37,12 +37,14 @@ export interface PressAnswer {
 /** What the open screen does with live events. */
 export interface Screen {
   element: HTMLElement;
-  /** A redraw when a message of this chat arrived or changed. */
-  onMessage?(botId: number): void;
+  /** A redraw when a message of this chat arrived or changed; `message` is missing after a sync. */
+  onMessage?(botId: number, message?: Message): void;
   /** CLI-13 and CLI-53: the bot answered a press, maybe with a text. */
   onAnswer?(botId: number, answer: PressAnswer): void;
   /** LIVE-10: the user read a chat on some device. */
   onRead?(botId: number): void;
+  /** LIVE-11 and CLI-151: the bot is doing something ("typing"). */
+  onAction?(botId: number, action: string, seconds: number): void;
 }
 
 /** The text to show for a failed call. */

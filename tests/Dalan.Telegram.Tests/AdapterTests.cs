@@ -113,7 +113,6 @@ public class AdapterTests(PostgresServer postgres)
     [Theory]
     [Trait("Rule", "TG-09")]
     [InlineData("deleteWebhook", "drop_pending_updates=true")]
-    [InlineData("sendChatAction", "chat_id=1&action=typing")]
     public async Task TG09_calls_with_nothing_to_do_answer_true(string method, string query)
     {
         var (app, bot, _, _) = await TelegramBot.StartAsync(postgres);

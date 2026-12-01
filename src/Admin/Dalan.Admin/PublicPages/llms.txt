@@ -9,7 +9,7 @@ Dalan speaks the Telegram Bot API (snapshot 10.4). Change only two things in an 
 - Server address: {api} (calls go to {api}/bot<token>/<method>, like Telegram)
 - Token: the Dalan token of the bot (create it below)
 
-Served: getMe, getUpdates (long polling; webhooks are not served), sendMessage with reply and inline keyboards, editMessageText, editMessageCaption, editMessageReplyMarkup, deleteMessage, pinChatMessage, unpinChatMessage, unpinAllChatMessages, answerCallbackQuery, setMyCommands, getMyCommands, deleteMyCommands, sendPhoto, sendDocument, sendAudio, sendVideo, sendVoice, getFile, setMyProfilePhoto (a static picture, PNG, JPEG or WebP, becomes the bot's icon), removeMyProfilePhoto, sendChatAction, deleteWebhook. Any other method answers ok=false with a clear description.
+Served: getMe, getUpdates (long polling; webhooks are not served), sendMessage with reply and inline keyboards, editMessageText, editMessageCaption, editMessageReplyMarkup, deleteMessage, pinChatMessage, unpinChatMessage, unpinAllChatMessages, answerCallbackQuery, setMyCommands, getMyCommands, deleteMyCommands, sendPhoto, sendDocument, sendAudio, sendVideo, sendVoice, getFile, setMyProfilePhoto (a static picture, PNG, JPEG or WebP, becomes the bot's icon), removeMyProfilePhoto, sendChatAction (the user sees "typing", "sending a file" and so on for a few seconds), deleteWebhook. Any other method answers ok=false with a clear description.
 
 Formatting: `parse_mode` "HTML" works with Telegram's tags (b, i, u, s, tg-spoiler, a, code, pre, blockquote); `entities` and `caption_entities` work too. "MarkdownV2" and "Markdown" are not parsed: the text shows as sent.
 

@@ -69,6 +69,8 @@ export interface Message {
   deleted?: boolean;
   /** REL-31: a user message the bot never got. */
   not_delivered?: boolean;
+  /** REL-63: a user message the bot got from get-updates. */
+  received?: boolean;
   /** REL-53 */
   entities?: Entity[];
   /** REL-52 */
@@ -320,6 +322,46 @@ export function suggest<T extends { command: string }>(commands: readonly T[], i
 /** CLI-17 and CLI-20: the time under a message, with the "edited" and the "not delivered" marks. */
 export function stamp(message: Message, time: string, words: { edited: string; notDelivered: string }): string {
   return [time, ...(message.edited ? [words.edited] : []), ...(message.not_delivered ? [words.notDelivered] : [])].join(" · ");
+}
+
+/** CLI-152: 1 for a saved user message, 2 for one the bot got; 0 for a bot message or one that was not delivered. */
+export function ticks(message: Message): 0 | 1 | 2 {
+  if (message.from !== "user" || message.not_delivered) return 0;
+  return message.received ? 2 : 1;
+}
+
+/** CLI-151: the text key of each chat action (REL-62). */
+const actionKeys = {
+  typing: "actTyping",
+  upload_photo: "actPhoto",
+  upload_video: "actVideo",
+  upload_voice: "actVoice",
+  upload_document: "actFile",
+  record_voice: "actRecordVoice",
+  record_video: "actRecordVideo",
+} as const;
+
+export type ActionKey = (typeof actionKeys)[keyof typeof actionKeys];
+
+/** CLI-151: what the bot is doing, until its time is over or its next message arrives. `now` is in milliseconds. */
+export class BotAction {
+  private key: ActionKey | null = null;
+  private until = 0;
+
+  /** A new action replaces the old one and starts the time again. An action the client does not know shows nothing. */
+  set(action: string, seconds: number, now: number): void {
+    this.key = Object.hasOwn(actionKeys, action) ? actionKeys[action as keyof typeof actionKeys] : null;
+    this.until = now + seconds * 1000;
+  }
+
+  /** The bot's message arrived: the line goes at once. */
+  clear(): void {
+    this.key = null;
+  }
+
+  current(now: number): ActionKey | null {
+    return now < this.until ? this.key : null;
+  }
 }
 
 /** CLI-18: decides when the client tells the server how far the user has read. */

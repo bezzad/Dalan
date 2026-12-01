@@ -14,6 +14,9 @@ public enum DeliveryState
     Pending = 0,
     Delivered = 1,
     NotDelivered = 2,
+
+    /// <summary>Q-03: the bot got it from get-updates and has not confirmed it yet. Never becomes "not delivered".</summary>
+    Received = 3,
 }
 
 public sealed class Message

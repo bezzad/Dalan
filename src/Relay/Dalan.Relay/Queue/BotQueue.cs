@@ -52,9 +52,10 @@ public sealed class BotQueue
             var notDelivered = Remove(e => IsExpired(e, now, expiry));
 
             var updates = _entries.Take(limit).ToList();
+            var received = updates.Where(e => !e.HandedOut).Select(e => e.Update.Id).ToList();
             foreach (var entry in updates) entry.HandedOut = true;
 
-            return new Batch(updates.ConvertAll(e => e.Update), delivered, notDelivered, _arrival.Task);
+            return new Batch(updates.ConvertAll(e => e.Update), delivered, notDelivered, _arrival.Task, received);
         }
     }
 

@@ -38,6 +38,8 @@ export interface ChatHeader {
   showBot(name: string, iconUrl: string | null): void;
   /** CLI-128: the light on the icon, shown from the first status on. */
   showStatus(status: { online: boolean; slow?: boolean }): void;
+  /** CLI-151: what the bot is doing ("typing"), under its name with moving dots; null hides it. */
+  showAction(text: string | null): void;
   /** Closes the search and shows every message again (CLI-14: before going to the pinned message). */
   clearSearch(): void;
 }
@@ -58,9 +60,11 @@ export function chatHeader(options: {
   const light = statusLight(t);
   const face = h("span", { class: "face lit" }, h("span", { class: "avatar", "aria-hidden": "true" }, initial(username)), light.element);
   const name = h("span", { class: "name", dir: "auto" }, `@${username}`);
+  const action = h("span", { class: "action", hidden: true });
+  const title = h("span", { class: "title" }, name, action);
   const status = h("span", { role: "status" });
   const who = h("h1", { class: "who" },
-    h("button", { type: "button", class: "bot-info", title: t("botInfo"), onclick: options.onInfo }, face, name));
+    h("button", { type: "button", class: "bot-info", title: t("botInfo"), onclick: options.onInfo }, face, title));
 
   const input = h("input", { type: "search", dir: "auto", placeholder: t("search"), "aria-label": t("search") });
   const close = h("button", { type: "button", class: "round close", "aria-label": t("close"), title: t("close") }, icon("close"));
@@ -87,6 +91,10 @@ export function chatHeader(options: {
     status,
     clearSearch: () => { if (!box.hidden) closeSearch(); },
     showStatus: light.update,
+    showAction(text) {
+      action.hidden = text === null;
+      action.replaceChildren(...(text === null ? [] : [text, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i"))]));
+    },
     showBot(botName, iconUrl) {
       name.textContent = botName;
       const letter = () => h("span", { class: "avatar", "aria-hidden": "true" }, initial(botName));

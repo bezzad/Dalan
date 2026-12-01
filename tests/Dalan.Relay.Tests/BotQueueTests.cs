@@ -111,6 +111,22 @@ public class BotQueueTests
 
     [Fact]
     [Trait("Rule", "Q-03")]
+    [Trait("Rule", "REL-63")]
+    public void Q03_only_the_first_hand_out_is_received()
+    {
+        Add(5);
+
+        var first = Take();
+        Add(6);
+        var second = Take(offset: 5);
+
+        Assert.Equal([5], first.Received);
+        Assert.Equal([5, 6], Ids(second));
+        Assert.Equal([6], second.Received);
+    }
+
+    [Fact]
+    [Trait("Rule", "Q-03")]
     public void Q03_handed_out_but_not_confirmed_is_dropped_after_the_expiry()
     {
         Add(5);

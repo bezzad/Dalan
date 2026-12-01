@@ -20,7 +20,8 @@ public sealed record ChatMessageJson(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? NotDelivered = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyKeyboardOptionsJson? ReplyKeyboardOptions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyJson? ReplyTo = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyJson? ReplyTo = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Received = null)
 {
     public static ChatMessageJson Of(Message message) => new(
         message.Seq,
@@ -37,7 +38,9 @@ public sealed record ChatMessageJson(
         message.Delivery == DeliveryState.NotDelivered && !message.Deleted ? true : null,
         message.Content.ReplyKeyboard?.ToOptions() is { } options ? ReplyKeyboardOptionsJson.Of(options) : null,
         EntityJson.Of(MessageEntity.ToBot(message.Content.Entities)),
-        message.Content.ReplyTo?.ToBot(message.UserId) is { } reply ? ReplyJson.Of(reply) : null);
+        message.Content.ReplyTo?.ToBot(message.UserId) is { } reply ? ReplyJson.Of(reply) : null,
+        // REL-63: the bot got it; the client shows two ticks (CLI-152).
+        message.Delivery is DeliveryState.Received or DeliveryState.Delivered && !message.Deleted ? true : null);
 }
 
 /// <summary>REL-53: one formatted part of a text.</summary>

@@ -488,6 +488,7 @@ None of these is planned work. They are recorded so the design does not block th
 | Bot shown as online | Last poll under 60 seconds ago | Assumed |
 | Bot shown as slow (`Relay:BotSlowSeconds`) | No poll for 10 seconds, or 10 seconds between two polls | Assumed (m67) |
 | Bot status refresh in an open chat | Every 30 seconds | Assumed (milestone 7) |
+| "Typing" and other bot actions shown (`Relay:ChatActionSeconds`) | 5 seconds | Assumed (Telegram-like, m97) |
 | Push kept by the push service | 1 day | Assumed (milestone 7) |
 | Push subscriptions per user | 10 devices | Assumed (milestone 7) |
 | Push text | First 200 characters | Assumed (milestone 7) |

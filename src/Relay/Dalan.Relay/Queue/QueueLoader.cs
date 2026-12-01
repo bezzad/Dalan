@@ -21,11 +21,12 @@ public sealed class QueueLoader(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var waiting = await db.Messages.AsNoTracking()
-            .Where(m => m.Delivery == DeliveryState.Pending)
+            .Where(m => m.Delivery == DeliveryState.Pending || m.Delivery == DeliveryState.Received)
             .OrderBy(m => m.Id)
             .ToListAsync(cancellationToken);
 
         var senders = new Dictionary<long, UserProfile?>();
+        // An expired "received" message stays received (Q-07): MarkNotDeliveredAsync changes only "pending" ones.
         var dropped = waiting.Where(m => m.CreatedAt <= expired).Select(m => m.Id).ToList();
         foreach (var message in waiting.Where(m => m.CreatedAt > expired))
         {

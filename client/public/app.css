@@ -329,6 +329,10 @@ main > .scroller, main > .bots { margin-inline: calc(-1 * var(--gutter)); paddin
 /* CLI-58: each line takes its direction from its own first strong letter, like Telegram; no language guess. */
 .messages p { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
 .messages time { display: block; color: var(--muted); font-size: var(--message-time); line-height: 1.2; text-align: end; }
+/* CLI-152: one or two ticks after the time of a user message. */
+.messages time .ticks { display: inline-flex; vertical-align: -0.2em; margin-inline-start: 4px; }
+.messages time .ticks svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.messages time .ticks.received { color: var(--brand); }
 
 /* CLI-07: under the input, each row as sent; a row's buttons share its width, so a row of 3 has wider buttons than a row of 5. */
 .keyboard { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 40dvh; overflow-y: auto; }
@@ -522,6 +526,15 @@ header.bot .who button.bot-info { max-width: 100%; min-height: 44px; padding: 0;
   border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 700; color: var(--text); overflow: visible; }
 header.bot .who button.bot-info:hover { background: var(--bg); }
 header.bot .who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* CLI-151: the bot's name, and under it what the bot is doing, with three moving dots. */
+header.bot .who .title { display: flex; flex-direction: column; min-width: 0; text-align: start; }
+header.bot .who .action { font-size: 13px; font-weight: 400; color: var(--brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header.bot .who .action .dots { display: inline-flex; gap: 2px; margin-inline-start: 3px; }
+header.bot .who .action .dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: dalan-dot 1.2s infinite ease-in-out; }
+header.bot .who .action .dots i:nth-child(2) { animation-delay: 0.2s; }
+header.bot .who .action .dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dalan-dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { header.bot .who .action .dots i { animation: none; } }
 header.bot .avatar { width: 40px; height: 40px; font-size: 17px; }
 header.bot div.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 header.bot [hidden] { display: none; }

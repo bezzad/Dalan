@@ -33,6 +33,9 @@ public sealed class RelayOptions
     public int MaxCallbackDataBytes { get; set; }
     public int MaxButtonUrlLength { get; set; }
     public int CallbackAnswerSeconds { get; set; }
+
+    /// <summary>LIVE-11: how long the client shows a bot's chat action ("typing").</summary>
+    public int ChatActionSeconds { get; set; }
     public int MaxCallbackAnswerLength { get; set; }
     public int MaxCommands { get; set; }
     public int MaxCommandDescriptionLength { get; set; }

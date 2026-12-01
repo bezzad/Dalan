@@ -15,6 +15,9 @@ public class PresenceTests(PostgresServer postgres)
     private static bool NotDelivered(JsonElement message) =>
         message.TryGetProperty("not_delivered", out var value) && value.GetBoolean();
 
+    private static bool Received(JsonElement message) =>
+        message.TryGetProperty("received", out var value) && value.GetBoolean();
+
     private static Task<HttpResponseMessage> ReadAsync(Chat chat, object body) =>
         chat.Browser.PostAsJsonAsync($"/api/bots/{chat.BotId}/read", body, Cancel);
 
@@ -69,6 +72,7 @@ public class PresenceTests(PostgresServer postgres)
     [Fact]
     [Trait("Rule", "REL-31")]
     [Trait("Rule", "Q-03")]
+    [Trait("Rule", "REL-63")]
     public async Task REL31_delivered_message_keeps_its_version()
     {
         await using var app = await RelayApp.StartAsync(postgres);
@@ -77,8 +81,60 @@ public class PresenceTests(PostgresServer postgres)
         var update = Assert.Single(await chat.Bot.UpdatesAsync());
         await chat.Bot.UpdatesAsync($"offset={update.Id() + 1}&timeout=0");
 
+        // Version 2 is the "received" mark of the hand-out; the confirm adds none.
         var message = await chat.MessageAsync(1);
-        Assert.Equal(1, message.GetProperty("version").GetInt64());
+        Assert.Equal(2, message.GetProperty("version").GetInt64());
+        Assert.True(Received(message));
+        Assert.False(NotDelivered(message));
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-63")]
+    public async Task REL63_waiting_message_has_no_received_mark()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var chat = await Chat.StartAsync(app);
+
+        var message = await chat.MessageAsync(1);
+
+        Assert.False(Received(message));
+        Assert.False(NotDelivered(message));
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-63")]
+    [Trait("Rule", "REL-31")]
+    [Trait("Rule", "Q-03")]
+    public async Task REL63_hand_out_marks_received_with_a_new_version_and_an_event()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var chat = await Chat.StartAsync(app);
+        using var stream = await EventStreamReader.OpenAsync(chat.Browser);
+
+        Assert.Single(await chat.Bot.UpdatesAsync());
+
+        JsonElement marked;
+        do marked = await stream.NextMessageAsync("/start");
+        while (marked.GetProperty("version").GetInt64() < 2);
+        Assert.True(Received(marked));
+        var synced = Assert.Single(await chat.Browser.HistoryAsync(chat.BotId, "after=1"));
+        Assert.True(Received(synced));
+        Assert.Equal(2, synced.GetProperty("version").GetInt64());
+    }
+
+    [Fact]
+    [Trait("Rule", "Q-03")]
+    public async Task Q03_received_but_not_confirmed_stays_received_after_the_expiry()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var chat = await Chat.StartAsync(app);
+        var update = Assert.Single(await chat.Bot.UpdatesAsync());
+
+        app.Time.Advance(TimeSpan.FromSeconds(61));
+        Assert.Empty(await chat.Bot.UpdatesAsync($"offset={update.Id()}&timeout=0"));
+
+        var message = await chat.MessageAsync(1);
+        Assert.True(Received(message));
         Assert.False(NotDelivered(message));
     }
 
