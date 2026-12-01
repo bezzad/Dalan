@@ -46,7 +46,10 @@ jobs:
           [[ "$NEW_SERVER" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::new_server must be an IPv4 address"; exit 1; }
           [ -n "$DEPLOY_HOST" ] || { echo "::error::The secret DEPLOY_HOST (deploy@<old server>) is empty"; exit 1; }
           old="${DEPLOY_HOST#*@}"
-          [ "$old" != "$NEW_SERVER" ] || { echo "::error::DEPLOY_HOST is already the new server: the move is done"; exit 1; }
+          # status and finish touch only the new server, so they still run after the move.
+          case "$STEP" in status|finish) ;; *)
+            [ "$old" != "$NEW_SERVER" ] || { echo "::error::DEPLOY_HOST is already the new server: the move is done"; exit 1; } ;;
+          esac
           echo "OLD=root@$old" >> "$GITHUB_ENV"; echo "NEW=root@$NEW_SERVER" >> "$GITHUB_ENV"
           case "$STEP" in
             prepare|cutover) bash deploy/ci-ssh.sh "root@$old" "root@$NEW_SERVER" ;;
