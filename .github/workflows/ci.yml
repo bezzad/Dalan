@@ -166,6 +166,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The client build of a docs-only run makes the changelog from the whole history of main (CLI-145).
+          fetch-depth: ${{ needs.scope.outputs.code == 'true' && 1 || 0 }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -173,10 +176,11 @@ jobs:
           cache-dependency-path: client/package-lock.json
 
       # Client tests read docs/UI.md and docs/PAGES.md, so a change of only docs runs them here (the build job does otherwise).
+      # Some of them check the built client, so it is built first.
       - name: Client tests (docs only)
         if: needs.scope.outputs.code != 'true'
         working-directory: client
-        run: npm ci && npm test
+        run: npm ci && npm run build && npm test
 
       - name: Specs are valid
         run: npx --yes @fission-ai/openspec@2.1.0 validate --all --strict
