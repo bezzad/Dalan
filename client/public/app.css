@@ -1509,6 +1509,27 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 .waiting .ready-text { overflow-wrap: anywhere; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .waiting .spinner { animation: none; border-style: dashed; } }
+/* CLI-157, CLI-158: an own domain's records (SITE-47) and the live checks: one line per part, a tick when it is done. */
+.dns-records { gap: 16px; }
+.dns-record { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dns-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dns-head code { font-family: var(--code); overflow-wrap: anywhere; }
+.domain-field input { flex: 1; min-width: 0; max-width: 360px; }
+.rows > li.domain { gap: 12px; }
+.waiting.checks { flex-direction: column; align-items: stretch; gap: 12px; }
+.waiting.checks .check-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.waiting.checks .check-title { flex: 1; }
+.check-parts { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; color: var(--text); }
+.check-parts li { display: flex; align-items: flex-start; gap: 10px; }
+.check-parts .part-wait { flex: none; width: 24px; height: 24px; border: 2px dashed var(--line); border-radius: 50%; }
+.check-parts .part-text { display: flex; flex-direction: column; gap: 2px; padding-block-start: 2px; }
+.check-parts li.done .part-text > span:first-child { font-weight: 600; }
+.waiting.checks.ready { flex-direction: row; align-items: center; gap: 16px; }
+.waiting .ready-mark.big { width: 44px; height: 44px; }
+.waiting .ready-mark.big .glyph { width: 28px; height: 28px; }
+.waiting.ready .ready-text strong { font-size: 18px; }
+.flow-page > .chosen { margin: 0 0 var(--space-m); }
+.flow-page > .problems { margin-block-start: var(--space-l); }
 /* The live traffic table (SITE-27). */
 .traffic table { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
 .traffic th { padding: 10px 12px; border-block-end: 1px solid var(--line); color: var(--muted); font-weight: 600; text-align: start; white-space: nowrap; }
