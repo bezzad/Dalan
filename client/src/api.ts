@@ -431,6 +431,8 @@ export const api = {
   /** AUTH-49: keeps the address unproven and sends one link to it. */
   sendEmailLink: (email: string) => call<User>("POST", "/api/account/email", { email }),
   proveEmailLink: (token: string) => call<User>("POST", "/api/auth/email/link", { token }),
+  /** NTF-16, CLI-160: the link of a security alert ends every session of its user. */
+  revokeSessions: (token: string) => call<{ ended: number }>("POST", "/api/auth/revoke", { token }),
   /** AUTH-47 */
   saveProfile: (profile: { first_name: string; last_name: string; national_id: string }) =>
     call<User>("PUT", "/api/account/profile", profile),

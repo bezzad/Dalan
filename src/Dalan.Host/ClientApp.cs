@@ -29,6 +29,8 @@ public static class ClientApp
             "/oauth/authorize", "/@{username}",
             // CLI-119, AUTH-49: the page of the email proof link.
             "/verify-email",
+            // CLI-160, NTF-16: the page of a security alert's revoke link.
+            "/revoke",
             // CLI-81: the dashboard; the client decides what each address under it shows, and says "Not found" itself.
             "/dashboard", "/dashboard/{**rest}"])
             app.MapGet(path, Page).DisableRateLimiting();

@@ -26,7 +26,7 @@ export interface PublicNumbers {
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
 export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideLogin" | "login"
-  | "verifyEmail"
+  | "verifyEmail" | "revoke"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
 
@@ -49,6 +49,8 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   if (path === "/guide/login") return "guideLogin";
   // CLI-119: the email proof link (AUTH-49) works logged in or not.
   if (path === "/verify-email") return "verifyEmail";
+  // CLI-160, NTF-16: the revoke link of a security alert works logged in or not.
+  if (path === "/revoke") return "revoke";
   // CLI-132: the privacy preferences of the cookie pill.
   if (path === "/privacy-preferences") return "privacyPreferences";
   if (path === "/oauth/authorize") return loggedIn ? "authorize" : "login";
@@ -405,6 +407,7 @@ export const privacyPrefs: Record<Lang, {
       ] },
       { title: "امنیت", text: "حساب شما را در برابر ورود جعلی حفظ می‌کند.", keeps: [
         { name: "__Host-dalan_trusted", what: "فقط اگر «در این دستگاه دیگر کد نخواه» را انتخاب کنید." },
+        { name: "__Host-dalan_device", what: "این مرورگر را می‌شناسد تا ورود از دستگاهی تازه به شما هشدار داده شود." },
         { name: "__Host-dalan_github", what: "چند دقیقه، هنگام ورود با GitHub." },
         { name: "__Host-dalan_google", what: "چند دقیقه، هنگام ورود با Google." },
       ] },
@@ -447,6 +450,7 @@ export const privacyPrefs: Record<Lang, {
       ] },
       { title: "Security", text: "Keeps your account safe from forged logins.", keeps: [
         { name: "__Host-dalan_trusted", what: "Only if you choose \"Don't ask for the code on this device\"." },
+        { name: "__Host-dalan_device", what: "Knows this browser, so a login from a new device sends you an alert." },
         { name: "__Host-dalan_github", what: "A few minutes, while you log in with GitHub." },
         { name: "__Host-dalan_google", what: "A few minutes, while you log in with Google." },
       ] },

@@ -11,4 +11,7 @@ public interface IEmailSender
 
     /// <summary>AUTH-49: the link that proves an address. The only email an unproven address ever gets.</summary>
     Task<bool> SendVerifyLinkAsync(string email, string link, CancellationToken cancellationToken);
+
+    /// <summary>NTF-15: a security alert with its revoke link, when no push device took it.</summary>
+    Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken);
 }

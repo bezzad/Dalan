@@ -22,6 +22,9 @@ internal sealed partial class NoEmailSender(ILogger<NoEmailSender> logger) : IEm
         return Task.FromResult(false);
     }
 
+    public Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
+
     [LoggerMessage(LogLevel.Error, "A login email was asked for, but Notification:EmailProvider is not set. Nobody can log in by email.")]
     private static partial void LogNoProvider(ILogger logger);
 }
@@ -59,6 +62,19 @@ internal sealed partial class LogEmailSender(
         return Task.FromResult(true);
     }
 
+    /// <summary>NTF-15.</summary>
+    public Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken)
+    {
+        if (!environment.IsDevelopment() && !IsListed(email))
+        {
+            LogNotListed(logger, email);
+            return Task.FromResult(false);
+        }
+
+        LogAlert(logger, email, title);
+        return Task.FromResult(true);
+    }
+
     private bool IsListed(string email) =>
         (options.CurrentValue.LogEmailAddresses ?? "")
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -69,6 +85,9 @@ internal sealed partial class LogEmailSender(
 
     [LoggerMessage(LogLevel.Information, "Email (not sent, log sender): the link that proves {Email} is {Link}")]
     private static partial void LogLink(ILogger logger, string email, string link);
+
+    [LoggerMessage(LogLevel.Information, "Email (not sent, log sender): security alert for {Email}: {Title}")]
+    private static partial void LogAlert(ILogger logger, string email, string title);
 
     [LoggerMessage(LogLevel.Warning, "Email (not sent, log sender): {Email} is not in Notification:LogEmailAddresses")]
     private static partial void LogNotListed(ILogger logger, string email);

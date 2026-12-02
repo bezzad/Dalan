@@ -69,7 +69,8 @@ internal static class SecondFactorEndpoints
     }
 
     private static async Task<IResult> ConfirmAsync(
-        HttpContext http, SecondFactors factors, SessionTokens sessions, SecurityLog log, IAuditLog audit, IAccessLog accessLog)
+        HttpContext http, SecondFactors factors, SessionTokens sessions, SecurityLog log, IAuditLog audit, IAccessLog accessLog,
+        DalanAlerts alerts)
     {
         var userId = SessionTokens.UserId(http.User);
         await accessLog.RecordAsync(AccessActor.User, userId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
@@ -81,11 +82,13 @@ internal static class SecondFactorEndpoints
         await sessions.SignOutOtherDevicesAsync(http, userId);
         log.SecondFactor(userId, on: true);
         await audit.RecordAsync(userId, "totp.on", $"user {userId}", null, http.RequestAborted);
+        await alerts.SendAsync(userId, DalanAlerts.Kind.SecondFactorOn, "", http.RequestAborted);
         return AuthJson.Ok(new { RecoveryCodes = recoveryCodes });
     }
 
     private static async Task<IResult> OffAsync(
-        HttpContext http, SecondFactors factors, UserAdmin users, PasswordTries tries, SecurityLog log, IAuditLog audit, IAccessLog accessLog)
+        HttpContext http, SecondFactors factors, UserAdmin users, PasswordTries tries, SecurityLog log, IAuditLog audit, IAccessLog accessLog,
+        DalanAlerts alerts)
     {
         var userId = SessionTokens.UserId(http.User);
         await accessLog.RecordAsync(AccessActor.User, userId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
@@ -107,6 +110,7 @@ internal static class SecondFactorEndpoints
         await factors.OffAsync(userId, http.RequestAborted);
         log.SecondFactor(userId, on: false);
         await audit.RecordAsync(userId, "totp.off", $"user {userId}", null, http.RequestAborted);
+        await alerts.SendAsync(userId, DalanAlerts.Kind.SecondFactorOff, "", http.RequestAborted);
         return Results.NoContent();
     }
 

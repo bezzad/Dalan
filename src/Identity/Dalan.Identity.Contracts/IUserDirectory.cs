@@ -13,11 +13,14 @@ public interface IUserDirectory
 }
 
 /// <summary>
-/// NTF-13: one user's phone, for the SMS of a notice that push could not bring. It carries a phone number,
+/// NTF-13: one user's phone, for the SMS of a notice that push could not bring (and the email of an alert, NTF-15). It carries a phone number,
 /// so only the Notification service may use it (AUTH-02).
 /// </summary>
 public interface IUserPhones
 {
     /// <summary>The user's phone like +989121234567, or null for a user with no phone or no such user.</summary>
     Task<string?> PhoneAsync(long userId, CancellationToken cancellationToken);
+
+    /// <summary>NTF-15: the user's proven email, for a security alert that push could not bring; null when none.</summary>
+    Task<string?> EmailAsync(long userId, CancellationToken cancellationToken);
 }

@@ -16,6 +16,18 @@ internal static class SessionEndpoints
         endpoints.MapPost("/api/logout", LogoutAsync);
         endpoints.MapPost("/api/auth/refresh", RefreshAsync);
         endpoints.MapGet("/api/auth/settings", Settings);
+        endpoints.MapPost("/api/auth/revoke", RevokeAsync);
+    }
+
+    private sealed record RevokeRequest(string? Token);
+
+    /// <summary>NTF-16: the link of a security alert ends every session of its user; no session is needed.</summary>
+    private static async Task<IResult> RevokeAsync(HttpContext http, DalanAlerts alerts)
+    {
+        var token = (await AuthJson.ReadAsync<RevokeRequest>(http))?.Token;
+        return await alerts.RevokeAsync(token, http.RequestAborted) is { } ended
+            ? AuthJson.Ok(new { Ended = ended })
+            : AuthJson.BadRequest("bad_link", "This link is used, too old or wrong. End sessions in the account screen instead.");
     }
 
     /// <summary>AUTH-04: the profile of the logged-in user.</summary>

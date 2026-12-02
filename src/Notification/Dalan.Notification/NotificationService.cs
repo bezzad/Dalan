@@ -48,6 +48,7 @@ public static class NotificationService
         services.AddSingleton<IInbox>(provider => provider.GetRequiredService<InboxService>());
         services.AddSingleton<Dalan.Identity.Contracts.IUserMergeListener>(provider => provider.GetRequiredService<InboxService>());
         services.AddSingleton<InboxSweep>();
+        services.AddSingleton<ISecurityAlerts, Alerts.SecurityAlerts>();
         services.AddHostedService(provider => provider.GetRequiredService<InboxSweep>());
         return services;
     }

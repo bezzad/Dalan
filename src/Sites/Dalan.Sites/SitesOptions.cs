@@ -63,6 +63,9 @@ public sealed class SitesOptions
     /// <summary>ADM-31: over this share of failed tries (failure, rollback, blocked) the version is no longer offered.</summary>
     public int AgentHaltFailurePercent { get; set; }
 
+    /// <summary>NTF-18: the most security alerts the agent of one user may send in a day.</summary>
+    public int AgentAlertsPerDay { get; set; }
+
     /// <summary>SITE-18: the host of demo links, for example "dalans.ir". Empty: demos are off.</summary>
     public string DemoHost { get; set; } = "";
 
