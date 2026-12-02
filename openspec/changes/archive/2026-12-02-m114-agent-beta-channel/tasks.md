@@ -8,4 +8,4 @@
 
 ## 3. Gate
 - [x] 3.1 m100: ADM-32 out (now here), task 2.4 names m114
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m114
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m114
