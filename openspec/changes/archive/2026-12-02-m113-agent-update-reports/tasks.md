@@ -9,4 +9,4 @@
 
 ## 3. Gate
 - [x] 3.1 m100: AGT-27, AGT-28, ADM-30, ADM-31 out (now here), tasks 2.2b and 2.3 name m113
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m113
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m113
