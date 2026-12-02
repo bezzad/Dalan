@@ -12,7 +12,10 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Sites.Proxy;
 
-/// <summary>SITE-08 to SITE-12: a visitor request to "name.(sites domain)" goes through the site's session and back.</summary>
+/// <summary>
+/// SITE-08 to SITE-12: a visitor request to "name.(sites domain)", or to an active own domain of the site (SITE-49), goes through
+/// the site's session and back.
+/// </summary>
 internal sealed class SiteProxy(
     TunnelHub hub, SiteBook book, DemoBook demos, IOptionsMonitor<SitesOptions> options, TimeProvider time, IConfiguration configuration,
     SiteLogins logins, LoginGate gate, PasskeyGate passkeys, SiteTraffic traffic)
@@ -55,6 +58,15 @@ internal sealed class SiteProxy(
 
     public async Task HandleAsync(HttpContext http, string site)
     {
+        // SITE-52: a passkey belongs to the sites domain (SITE-30), so a passkey site on an own domain goes to its Dalan address.
+        if (site.Length > 0 && logins.Of(site) is { Mode: LoginMode.Passkey } && SiteOf(http.Request.Host, options.CurrentValue) is null)
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Redirect(options.CurrentValue.UrlOf(site) + http.Request.Path.ToUriComponent() + http.Request.QueryString.ToUriComponent(),
+                permanent: false, preserveMethod: true);
+            return;
+        }
+
         // SITE-26: the proxy's own paths, on every site host, never reach the site.
         if (site.Length > 0 && http.Request.Path.StartsWithSegments(LoginGate.Prefix, out var own))
         {

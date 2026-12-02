@@ -16,7 +16,12 @@ internal static class SitesApp
 
     public static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    public static async Task<DalanApp> StartAsync(PostgresServer postgres, params (string Key, string Value)[] settings)
+    public static Task<DalanApp> StartAsync(PostgresServer postgres, params (string Key, string Value)[] settings) =>
+        StartAsync(postgres, null, settings);
+
+    /// <summary>The same, with <paramref name="services"/> to put fakes in place of real services.</summary>
+    public static async Task<DalanApp> StartAsync(
+        PostgresServer postgres, Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? services, params (string Key, string Value)[] settings)
     {
         var all = new Dictionary<string, string>
         {
@@ -26,7 +31,8 @@ internal static class SitesApp
             ["Identity:AdminPhones"] = AdminPhone,
         };
         foreach (var (key, value) in settings) all[key] = value;
-        var app = new DalanApp(await postgres.NewDatabaseAsync(), all);
+        var app = new DalanApp(await postgres.NewDatabaseAsync(), all,
+            services is null ? null : builder => builder.ConfigureServices(services));
         await app.ReadyAsync();
         return app;
     }
@@ -58,11 +64,15 @@ internal static class SitesApp
     }
 
     /// <summary>A visitor of a site. <paramref name="endPoint"/> is the visitor's own address and port.</summary>
-    public static HttpClient Visitor(this DalanApp app, string site, string endPoint = "5.6.7.8:1234")
+    public static HttpClient Visitor(this DalanApp app, string site, string endPoint = "5.6.7.8:1234") =>
+        app.VisitorOf($"{site}.{Domain}", endPoint);
+
+    /// <summary>SITE-49: a visitor of any host, for example an own domain of a site.</summary>
+    public static HttpClient VisitorOf(this DalanApp app, string host, string endPoint = "5.6.7.8:1234")
     {
         var client = app.CreateClient(new WebApplicationFactoryClientOptions
         {
-            BaseAddress = new Uri($"https://{site}.{Domain}"),
+            BaseAddress = new Uri($"https://{host}"),
             AllowAutoRedirect = false,
         });
         return DalanApp.From(client, endPoint);

@@ -110,7 +110,7 @@ test("CLI-158 the overview lists each agent version with its tries and failure r
   assert.deepEqual(agentUpdateCells(row, word, String), ["1.130.0", "stable", "20", "18", "10%", "Halted"]);
   assert.equal(agentUpdateCells({ ...row, halted: false }, word, String)[5], "Public");
   const admin = source("admin.ts");
-  assert.match(admin, /agentUpdatesSection\(\)\);/);
+  assert.match(admin, /agentUpdatesSection\(\)[,)]/);
   assert.match(admin, /api\.resumeAgentVersion\(row\.version\)/);
   assert.match(source("api.ts"), /"\/api\/admin\/agent-updates"/);
 });

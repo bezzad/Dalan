@@ -73,7 +73,7 @@ internal sealed class LoginGate(
         {
             ["response_type"] = "code",
             ["client_id"] = site,
-            ["redirect_uri"] = settings.UrlOf(site) + CallbackPath,
+            ["redirect_uri"] = ReturnTo(http, settings),
             ["scope"] = "openid profile",
             ["state"] = state,
             ["code_challenge"] = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
@@ -113,10 +113,17 @@ internal sealed class LoginGate(
         }
 
         if (query["error"].ToString() == "access_denied") return (null, null, "login_denied");
-        var user = await proxyLogin.RedeemAsync(site, query["code"].ToString(), ticket.Verifier, settings.UrlOf(site) + CallbackPath,
+        var user = await proxyLogin.RedeemAsync(site, query["code"].ToString(), ticket.Verifier, ReturnTo(http, settings),
             http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
         return user is null ? (null, null, "login_failed") : (ticket, user, null);
     }
+
+    /// <summary>
+    /// SITE-52: the way back is on the host the visitor opened: "name.(sites domain)" or an active own domain (only those reach
+    /// the proxy), so the cookies stay on that host. Identity checks it again (AUTH-40, AUTH-55).
+    /// </summary>
+    private static string ReturnTo(HttpContext http, SitesOptions settings) =>
+        $"{settings.Scheme}://{(http.Request.Host.Value ?? "").ToLowerInvariant()}{CallbackPath}";
 
     /// <summary>Only a path of this host: one that does not start with "/", or "//host" or "/\host", becomes "/".</summary>
     public static string LocalPath(string? path) =>

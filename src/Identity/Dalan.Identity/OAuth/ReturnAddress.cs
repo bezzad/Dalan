@@ -18,6 +18,21 @@ internal static class ReturnAddress
     private const string Reserved = "/.dalan/";
     private const string Localhost = "http://localhost";
 
+    /// <summary>
+    /// AUTH-55: the same check against each address of the site (its own host first, then its active own domains). Returns the
+    /// kind and the address it matched (the first one when none did).
+    /// </summary>
+    public static (ReturnKind Kind, string Url) Check(string? redirect, IReadOnlyList<string> siteUrls)
+    {
+        foreach (var url in siteUrls)
+        {
+            var kind = Check(redirect, url);
+            if (kind != ReturnKind.Bad) return (kind, url);
+        }
+
+        return (ReturnKind.Bad, siteUrls[0]);
+    }
+
     /// <param name="siteUrl">The site's address with no slash at the end, from Sites (for example https://shop.dalans.ir).</param>
     public static ReturnKind Check(string? redirect, string siteUrl)
     {

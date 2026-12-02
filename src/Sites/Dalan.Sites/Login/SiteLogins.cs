@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Dalan.Sites.Contracts;
 using Dalan.Sites.Data;
+using Dalan.Sites.Domains;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -30,7 +31,8 @@ internal sealed record SiteLoginRow(string Name, string Mode, long OwnerUserId, 
 /// asks no database on each request. AUTH-40: Identity reads a site's owner, address and the Dalan login switch through
 /// <see cref="ISiteDirectory"/>.
 /// </summary>
-internal sealed class SiteLogins(IDbContextFactory<SitesDb> dbFactory, IOptionsMonitor<SitesOptions> options, TimeProvider time) : ISiteDirectory
+internal sealed class SiteLogins(
+    IDbContextFactory<SitesDb> dbFactory, IOptionsMonitor<SitesOptions> options, TimeProvider time, CustomDomains domains) : ISiteDirectory
 {
     private readonly ConcurrentDictionary<string, SiteLogin> _on = new(StringComparer.Ordinal);
 
@@ -104,6 +106,7 @@ internal sealed class SiteLogins(IDbContextFactory<SitesDb> dbFactory, IOptionsM
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var owner = await db.Sites.Where(s => s.Name == name).Select(s => (long?)s.OwnerUserId).FirstOrDefaultAsync(cancellationToken);
         return owner is null ? null : new SiteLoginInfo(owner.Value, settings.UrlOf(name), IsOn(name),
-            ModeOf(name) == LoginMode.Passkey ? settings.PasskeyAddLoginMinutes : null);
+            ModeOf(name) == LoginMode.Passkey ? settings.PasskeyAddLoginMinutes : null,
+            [.. domains.HostsOf(name).Select(host => $"{settings.Scheme}://{host}")]);
     }
 }

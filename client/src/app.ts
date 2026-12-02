@@ -119,6 +119,15 @@ export function errorText(error: unknown): TextKey {
     case "bad_name": return "badSiteName";
     case "site_limit": return "siteLimit";
     case "sites_off": return "sitesOff";
+    // SITE-46 to SITE-48 (CLI-157).
+    case "bad_domain": return "badDomain";
+    case "dalan_domain": return "dalanDomain";
+    case "apex_not_supported": return "apexNotSupported";
+    case "domain_taken": return "domainTaken";
+    case "domain_limit": return "domainLimit";
+    case "domains_off": return "domainsOff";
+    case "too_many_checks": return "tooManyChecks";
+    case "domain_not_found": return "domainNotFound";
     case "bad_value": return "badValue";
     case "bad_icon": return "badIcon";
     case "showcase_not_found": return "showcaseFirst";

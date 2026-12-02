@@ -2808,5 +2808,125 @@
     "unit": "",
     "risky": false,
     "restart": false
+  },
+  "Sites:CustomDomainsEnabled": {
+    "group": "Sites",
+    "name": {
+      "fa": "دامنه‌ی شخصی سایت‌ها",
+      "en": "Own domains for sites"
+    },
+    "help": {
+      "fa": "سازنده‌ها می‌توانند دامنه‌ی خودشان را به سایت‌شان وصل کنند. خاموش: هیچ دامنه‌ای افزوده، بررسی یا باز نمی‌شود.",
+      "en": "Builders may point their own domain at their site. Off: no own domain is added, checked or served."
+    },
+    "unit": "",
+    "risky": true,
+    "restart": false
+  },
+  "Sites:CustomDomainsPerSite": {
+    "group": "Sites",
+    "name": {
+      "fa": "دامنه‌ی شخصی برای هر سایت",
+      "en": "Own domains per site"
+    },
+    "help": {
+      "fa": "بیشترین تعداد دامنه‌ی شخصی که یک سایت می‌تواند داشته باشد.",
+      "en": "The most own domains one site may have."
+    },
+    "unit": "",
+    "min": 1,
+    "max": 50,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:CustomDomainRecheckHours": {
+    "group": "Sites",
+    "name": {
+      "fa": "بررسی دوباره‌ی دامنه‌ها",
+      "en": "Recheck own domains every"
+    },
+    "help": {
+      "fa": "هر دامنه‌ی فعال پس از این مدت دوباره بررسی می‌شود؛ اگر رکوردهایش رفته باشد، از کار می‌افتد و به صاحبش خبر داده می‌شود.",
+      "en": "Each active own domain is checked again after this time; if its records are gone it stops and its owner is told."
+    },
+    "unit": "hours",
+    "min": 1,
+    "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:CustomDomainChecksPerMinute": {
+    "group": "Sites",
+    "name": {
+      "fa": "بررسی دامنه در دقیقه",
+      "en": "Domain checks per minute"
+    },
+    "help": {
+      "fa": "بیشترین تعداد «بررسی» دامنه برای هر کاربر در یک دقیقه.",
+      "en": "The most domain checks one user may run in a minute."
+    },
+    "unit": "tries",
+    "min": 1,
+    "max": 120,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:CustomDomainLookupSeconds": {
+    "group": "Sites",
+    "name": {
+      "fa": "زمان پرسش DNS",
+      "en": "DNS lookup time"
+    },
+    "help": {
+      "fa": "بیشترین زمان یک پرسش DNS یا بررسی گواهی HTTPS برای دامنه‌ی شخصی.",
+      "en": "The longest one DNS lookup or HTTPS certificate check of an own domain may take."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 60,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:CustomDomainDnsServers": {
+    "group": "Sites",
+    "name": {
+      "fa": "سرورهای DNS بررسی",
+      "en": "DNS servers for checks"
+    },
+    "help": {
+      "fa": "نشانی سرورهای DNS برای بررسی دامنه‌ها، جدا شده با ویرگول (مانند 8.8.8.8,1.1.1.1). خالی: DNS خود سرور.",
+      "en": "DNS servers for the domain checks, comma separated (for example 8.8.8.8,1.1.1.1). Empty: the server's own."
+    },
+    "unit": "",
+    "risky": false,
+    "restart": false
+  },
+  "Sites:PublicIPv4": {
+    "group": "Sites",
+    "name": {
+      "fa": "نشانی IPv4 سرور",
+      "en": "Server IPv4 address"
+    },
+    "help": {
+      "fa": "نشانی عمومی این سرور برای رکورد A دامنه‌ی اصلی (مانند example.ir). خالی: فقط زیردامنه‌ها (مانند www) پذیرفته می‌شوند.",
+      "en": "This server's public address, for the A record of a main domain (like example.ir). Empty: only subdomains (like www) are taken."
+    },
+    "unit": "",
+    "risky": true,
+    "restart": false
+  },
+  "Sites:CertificateProbe": {
+    "group": "Sites",
+    "name": {
+      "fa": "بررسی گواهی HTTPS",
+      "en": "HTTPS certificate check"
+    },
+    "help": {
+      "fa": "نشانی و درگاه پراکسی جلویی (مانند 127.0.0.1:443) برای دیدن گواهی HTTPS دامنه‌ی شخصی. خالی: بررسی نمی‌شود.",
+      "en": "Address and port of the front proxy (like 127.0.0.1:443) to see an own domain's HTTPS certificate. Empty: not checked."
+    },
+    "unit": "",
+    "risky": false,
+    "restart": false
   }
 }

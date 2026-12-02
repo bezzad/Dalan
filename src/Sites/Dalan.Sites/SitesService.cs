@@ -2,6 +2,7 @@ using Dalan.Identity.Contracts;
 using Dalan.Sites.Contracts;
 using Dalan.Sites.Data;
 using Dalan.Sites.Demos;
+using Dalan.Sites.Domains;
 using Dalan.Sites.Downloads;
 using Dalan.Sites.Login;
 using Dalan.Sites.MySites;
@@ -10,6 +11,7 @@ using Dalan.Sites.Passkeys;
 using Dalan.Sites.Proxy;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -59,6 +61,13 @@ public static class SitesService
         services.AddSingleton<PasskeyGate>();
         services.AddSingleton<PasskeyLinks>();
         services.AddSingleton<IPasskeyLinks>(provider => provider.GetRequiredService<PasskeyLinks>());
+        // SITE-46 to SITE-51: own domains of sites.
+        services.AddSingleton<IDomainLookup, DnsLookup>();
+        services.AddSingleton<ICertificateProbe, CertificateProbe>();
+        services.AddSingleton<CustomDomains>();
+        services.AddSingleton<DomainCheckLimit>();
+        services.AddSingleton<DomainNotice>();
+        services.AddHostedService<DomainRecheck>();
         return services;
     }
 
@@ -69,16 +78,17 @@ public static class SitesService
     public static IApplicationBuilder UseSites(this IApplicationBuilder app, Action<IApplicationBuilder> branch)
     {
         var options = app.ApplicationServices.GetRequiredService<IOptionsMonitor<SitesOptions>>();
+        var domains = app.ApplicationServices.GetRequiredService<CustomDomains>();
+        // SITE-49: an active own domain is a site host too.
+        string? SiteOf(HttpContext http) => SiteProxy.SiteOf(http.Request.Host, options.CurrentValue) ?? domains.SiteOf(http.Request.Host.Host);
         return app.MapWhen(
-            http => SiteProxy.IsDemoHost(http.Request.Host, options.CurrentValue)
-                || SiteProxy.SiteOf(http.Request.Host, options.CurrentValue) is not null,
+            http => SiteProxy.IsDemoHost(http.Request.Host, options.CurrentValue) || SiteOf(http) is not null,
             site =>
             {
                 branch(site);
                 site.Run(http => SiteProxy.IsDemoHost(http.Request.Host, options.CurrentValue)
                     ? http.RequestServices.GetRequiredService<SiteProxy>().HandleDemoAsync(http)
-                    : http.RequestServices.GetRequiredService<SiteProxy>()
-                        .HandleAsync(http, SiteProxy.SiteOf(http.Request.Host, options.CurrentValue) ?? ""));
+                    : http.RequestServices.GetRequiredService<SiteProxy>().HandleAsync(http, SiteOf(http) ?? ""));
             });
     }
 
@@ -88,6 +98,7 @@ public static class SitesService
         endpoints.MapMySites();
         endpoints.MapPasskeys();
         endpoints.MapCertificateCheck();
+        endpoints.MapDomains();
         endpoints.MapAgentDownloads();
         return endpoints;
     }
@@ -99,6 +110,7 @@ public static class SitesService
         await db.Database.MigrateAsync(cancellationToken);
         await services.GetRequiredService<SiteLogins>().LoadAsync(cancellationToken);
         await services.GetRequiredService<PasskeyStore>().LoadAsync(cancellationToken);
+        await services.GetRequiredService<CustomDomains>().LoadAsync(cancellationToken);
     }
 
     /// <summary>SITE-13: true when the sites domain is Dalan's own host or a name under it.</summary>

@@ -68,7 +68,7 @@ function page(element: HTMLElement, t: FlowContext["t"], n: FlowContext["n"], mo
 }
 
 /** CLI-147: a site's row: a globe with its light (green online, red offline), its name and address. */
-function siteChoice(t: FlowContext["t"], site: Site): Choice {
+export function siteChoice(t: FlowContext["t"], site: Site): Choice {
   return { id: site.name, name: site.name, note: site.url, face: withLight(h("span", { class: "avatar site-face", "aria-hidden": "true" }, glyph("globe")), statusLight(t, site)) };
 }
 

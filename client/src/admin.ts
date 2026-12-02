@@ -6,6 +6,7 @@ import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { toast } from "./toast.ts";
 import { siteStatsSection } from "./siteStats.ts";
+import { adminDomainsSection } from "./domains.ts";
 import type { TextKey } from "./i18n.ts";
 import { categoryName, initial } from "./pages.ts";
 import { cleanValue, settingGroups, settingMatches, settingName, utc, type Setting } from "./panels.ts";
@@ -65,7 +66,9 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       card(counts.sites_online, "statSites", "", null)),
       // CLI-114: the site's numbers by day, under the cards (owner, 2026-11-28).
       siteStatsSection(app.language, failed, app.go),
-      agentUpdatesSection());
+      agentUpdatesSection(),
+      // ADM-33: every own domain of every site.
+      adminDomainsSection(t, local, app.go, id => adminDetailPath("users", id)));
   }
 
   // ---- agent updates (CLI-158, ADM-30, ADM-31) ----

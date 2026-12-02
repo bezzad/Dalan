@@ -7,6 +7,7 @@ import { gate } from "./logo.ts";
 import { loginGuideSteps } from "./loginGuide.ts";
 import type { BuilderState } from "./panels.ts";
 import { botFlow, siteFlow } from "./setupGuides.ts";
+import { domainFlow } from "./domains.ts";
 import { stepper } from "./stepper.ts";
 import type { Language } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
@@ -18,10 +19,10 @@ import { toast } from "./toast.ts";
 import { changelogHead, type ChangelogEntry } from "./changelog.ts";
 import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "notFound";
+export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -336,7 +337,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       withNumbers(values => body.append(stepper({ steps: loginGuideSteps(lang, values), done: [], t, n })));
       break;
     case "guideSite":
-      body.append(h("h2", { class: "title" }, t("guideSiteTitle")), h("p", { class: "note intro" }, t("siteFlowIntro")));
+    case "guideDomain":
+      body.append(h("h2", { class: "title" }, t(page === "guideSite" ? "guideSiteTitle" : "guideDomainTitle")),
+        h("p", { class: "note intro" }, t(page === "guideSite" ? "siteFlowIntro" : "guideDomainIntro")));
       // CLI-66: a visitor logs in first; the steps come after the login, at this same address (CLI-63).
       if (!context.user) {
         body.append(h("section", { class: "card" },
@@ -350,7 +353,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.go("/account/profile") }, t("verifyPhone")))));
         break;
       }
-      withNumbers(values => body.append(siteFlow(flowContext(values))));
+      // CLI-161: the domain guide needs no public numbers.
+      if (page === "guideDomain") body.append(domainFlow({ t, n, go: context.go }, location.search));
+      else withNumbers(values => body.append(siteFlow(flowContext(values))));
       break;
   }
 

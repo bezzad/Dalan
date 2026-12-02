@@ -51,7 +51,8 @@ internal static partial class AuthorizeEndpoints
         var passkeySite = site?.PasskeyAddLoginMinutes is not null;
         if (site is null || (!clientOn && !site.ProxyLogin && !passkeySite)) return BadClient();
 
-        var kind = ReturnAddress.Check(redirect, site.Url);
+        // AUTH-55: the site's own host or one of its active own domains.
+        var (kind, siteUrl) = ReturnAddress.Check(redirect, [site.Url, .. site.OtherUrls ?? []]);
         if (kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin && !passkeySite))
             return AuthJson.BadRequest("invalid_redirect_uri",
                 $"This login may return only to {site.Url}/... or http://localhost. The site must send another redirect_uri.");
@@ -96,7 +97,7 @@ internal static partial class AuthorizeEndpoints
                 case null:
                     var consent = await store.FindConsentAsync(userId, clientId!, http.RequestAborted);
                     if (consent is null || consent.OwnerUserId != site.OwnerUserId || !Scopes.Covers(consent.Scopes, granted))
-                        return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, site.Url, user.DisplayName, user.Username,
+                        return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, siteUrl, user.DisplayName, user.Username,
                             user.Email, granted, askEmail)));
                     email = consent.Email && askEmail;
                     break;

@@ -319,6 +319,48 @@ export interface Site {
   login_mode?: LoginMode;
 }
 
+/** SITE-48: one record to add in the DNS panel. `name` is as the panel wants it ("www", "@", "_dalan.www"). */
+export interface DomainRecord {
+  type: "CNAME" | "A" | "TXT";
+  name: string;
+  full_name: string;
+  value: string;
+}
+
+/** SITE-46, SITE-48: an own domain of a site. `error` is the last check's reason, or null. */
+export interface Domain {
+  id: number;
+  host: string;
+  site: string;
+  owner_user_id: number;
+  state: "waiting" | "active" | "failed";
+  error: string | null;
+  url: string;
+  created_at: string;
+  verified_at: string | null;
+  last_checked_at: string | null;
+  records: DomainRecord[];
+}
+
+/** SITE-46: a site's own domains, whether they are on, the limit, the CNAME target and whether a main domain may be added. */
+export interface SiteDomains {
+  enabled: boolean;
+  limit: number;
+  target: string;
+  main_domains: boolean;
+  domains: Domain[];
+}
+
+/** SITE-48: the answer of Check: each part on its own. */
+export interface DomainCheck {
+  domain: Domain;
+  txt: boolean;
+  points: boolean;
+  certificate: boolean;
+  txt_error: string | null;
+  points_error: string | null;
+}
+
 /** AUTH-40: a site with Login with Dalan on; `secret` only right after turn on or New secret. */
 export interface LoginClient {
   client_id: string;
@@ -521,6 +563,14 @@ export const api = {
   /** SITE-27: the site's last requests after the id `after`, oldest first. */
   siteRequests: (siteId: number, query: TrafficQuery) => call<TrafficPage>("GET", `/api/sites/${siteId}/requests?${
     new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([name, value]) => [name, String(value)]))}`),
+  /** SITE-46 to SITE-48: a site's own domains. */
+  siteDomains: (siteId: number) => call<SiteDomains>("GET", `/api/sites/${siteId}/domains`),
+  addDomain: (siteId: number, host: string) => call<Domain>("POST", `/api/sites/${siteId}/domains`, { host }),
+  checkDomain: (siteId: number, domainId: number) => call<DomainCheck>("POST", `/api/sites/${siteId}/domains/${domainId}/check`),
+  removeDomain: (siteId: number, domainId: number) => call<null>("DELETE", `/api/sites/${siteId}/domains/${domainId}`),
+  /** ADM-33 */
+  adminDomains: async () => (await call<{ domains: Domain[] }>("GET", "/api/admin/domains")).domains,
+  adminRemoveDomain: (domainId: number) => call<null>("DELETE", `/api/admin/domains/${domainId}`),
   /** SITE-26 */
   setProxyLogin: (siteId: number, on: boolean) => call<Site>("PUT", `/api/sites/${siteId}/login`, { on }),
   /** SITE-29: "off", "dalan" or "passkey" (CLI-139). */
