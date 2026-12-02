@@ -2,9 +2,7 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
-
 ## Requirements
-
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -2082,6 +2080,7 @@ The login card of each site in My apps SHALL have the switch "Only me, with my p
 #### Scenario: Not an app of theirs
 - **WHEN** a builder opens `/dashboard/apps/other`
 - **THEN** the page says the app is not in their apps, with a button back to My apps
+
 ### Requirement: CLI-141 Delete and keep on the Backup page
 Each row of the Backup page SHALL have Delete, which asks first; a row that waits for delete SHALL say "Deleting…" and have no buttons. A "Daily backup" card SHALL say that a backup is made every day and let the admin keep the newest N backups or the backups of the last D days, and save it; with no choice yet it SHALL say the server's start value (`BACKUP_KEEP_DAYS`, 14 days) is used.
 
@@ -2321,3 +2320,28 @@ The Access keys section SHALL have a switch "Receive beta versions of the agent"
 #### Scenario: Turn on beta
 - **WHEN** a builder turns the switch on
 - **THEN** it is saved, and their agent gets the next release before everyone else
+
+### Requirement: CLI-157 "My domain" on an app's page
+An app's page (CLI-140) SHALL have a "My domain" card: each host with its state (waiting, active, failed with the reason in plain words) and Remove (asks first); a waiting or failed host also shows its records with Copy, Check and a link to `/guide/domain?site=<name>&domain=<host>`; then the field to add one. It SHALL say that the passkey mode works only on the Dalan address. Persian and English.
+
+#### Scenario: Waiting host
+- **GIVEN** the app `shop` has the waiting host `www.example.ir`
+- **WHEN** the owner opens the app's page
+- **THEN** the card shows CNAME `www` to `shop.<sites domain>` and TXT `_dalan.www` with the token, each with Copy, and a link to the guide
+
+#### Scenario: Active host
+- **WHEN** the host is active
+- **THEN** its row shows "Active" and a link to `https://www.example.ir`, and no records
+
+### Requirement: CLI-161 The domain guide
+`/guide/domain?site=<name>&domain=<host>` SHALL be a setup flow (CLI-111) for a builder: open the DNS panel, the pointer record, the TXT record, the CDN off, then a live box. The box SHALL check by itself (5 seconds, slower up to 60, only while the tab is visible, plus "Check now") and show TXT, pointer and HTTPS each with its own state; all done shows "Your domain is active" and the link. Without a domain or app it asks for them first.
+
+#### Scenario: Live checks
+- **GIVEN** the TXT is in DNS but the pointer is not
+- **WHEN** the guide is open
+- **THEN** "TXT record found" has a tick and "Domain points to Dalan" still waits, with the reason
+
+#### Scenario: All done
+- **WHEN** the three parts pass
+- **THEN** the box turns green with "Your domain is active" and a link to `https://www.example.ir`
+

@@ -2,9 +2,7 @@
 
 ## Purpose
 What the platform keeps and offers its owner: the access log that answers legal complaints, the admin door, the settings the admin changes, the audit log, and the user and bot lists.
-
 ## Requirements
-
 ### Requirement: ADM-01 Access log
 The server SHALL record who called from where, so the owner can answer a legal complaint. For every Bot API call with a valid token and every Client API call with a valid session it SHALL keep the caller (bot or user, with its id), the real client address (SEC-10), the source port when the proxy reported it, and the UTC time. A call SHALL NOT be served when its row cannot be written. A call without a known caller writes no row.
 
@@ -486,3 +484,16 @@ A user who turned on beta SHALL be in channel `beta` and be offered every releas
 - **GIVEN** release 1.130.0 that is not public, and Sara with beta on
 - **WHEN** Sara's agent and Ali's agent open a session
 - **THEN** only Sara's gets `update`, and after an admin makes 1.130.0 public, Ali's gets it too
+
+### Requirement: ADM-33 Own domains for the admin
+The admin SHALL see every own domain of every site (host, site, owner id, state, last check) on the admin overview, and SHALL remove any of them (with the second factor, SEC-15). A removal SHALL leave the proxy at once and be in the audit log as `site.domain.remove` with detail `admin`. Others SHALL get 403.
+
+#### Scenario: Admin removes a host
+- **GIVEN** `www.example.ir` is active for a builder's site
+- **WHEN** the admin removes it
+- **THEN** it no longer reaches the site and the audit log has the removal
+
+#### Scenario: Not an admin
+- **WHEN** a builder asks for the admin list of own domains
+- **THEN** the answer is 403
+
