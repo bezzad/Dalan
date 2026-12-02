@@ -20,7 +20,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const user = { id: 1, name: "Test", username: "test", email: "test@example.com", has_password: true, has_phone: true, admin: false, builder: "approved", has_github: false };
 const answers = {
   "/api/me": user,
-  "/api/public/settings": { history_messages: 100, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60, site_url: appOrigin, bot_api_url: appOrigin, contact_max_length: 2000, version: "dev" },
+  "/api/public/settings": { history_messages: 100, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60, site_url: appOrigin, bot_api_url: appOrigin, contact_max_length: 2000, version: "v1.2.3" },
   "/api/account/keys": { keys: [] },
   "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [] },
   "/api/builder/bots": { bots: [] },
