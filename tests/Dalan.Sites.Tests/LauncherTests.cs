@@ -1,0 +1,157 @@
+using Dalan.Agent;
+using static Dalan.Sites.Tests.SitesApp;
+
+namespace Dalan.Sites.Tests;
+
+/// <summary>AGT-25: "dalan start" runs one version from the versions folder and starts it again after a crash.</summary>
+public sealed class LauncherTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("dalan-launcher").FullName;
+    private readonly List<(string File, string[] Arguments)> _runs = [];
+    private readonly List<TimeSpan> _waits = [];
+    private readonly StringWriter _output = new(System.Globalization.CultureInfo.InvariantCulture);
+
+    public void Dispose()
+    {
+        _output.Dispose();
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private string Versions => Path.Combine(_root, "versions");
+
+    private string Self(string text = "agent 1.4.0", string name = "dalan")
+    {
+        var path = Path.Combine(_root, "bin", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    /// <summary>The agent's exit codes, one per run; the clock moves by <paramref name="runFor"/> during each run.</summary>
+    private Launcher Make(string self, string version, int[] exits, ManualTime? time = null, TimeSpan[]? runFor = null)
+    {
+        var clock = time ?? new ManualTime();
+        return new Launcher(Versions, self, version, (file, arguments, _) =>
+        {
+            var index = _runs.Count;
+            _runs.Add((file, [.. arguments]));
+            clock.Advance(runFor is null ? TimeSpan.FromSeconds(1) : runFor[index]);
+            return Task.FromResult(exits[index]);
+        }, _output)
+        {
+            Delay = (wait, _) =>
+            {
+                _waits.Add(wait);
+                return Task.CompletedTask;
+            },
+            Time = clock,
+        };
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-25")]
+    public async Task AGT25_first_start_copies_itself_into_the_versions_folder_and_runs_that_copy()
+    {
+        var self = Self();
+
+        Assert.Equal(0, await Make(self, "1.4.0", [0]).RunAsync(["--config", "/c/dalan.json"], Cancel));
+
+        var copy = Path.Combine(Versions, "1.4.0", "dalan");
+        Assert.Equal("agent 1.4.0", await File.ReadAllTextAsync(copy, Cancel));
+        Assert.Equal("1.4.0", (await File.ReadAllTextAsync(Path.Combine(Versions, "current"), Cancel)).Trim());
+        Assert.Equal([(copy, ["run", "--config", "/c/dalan.json"])], _runs.Select(run => (run.File, run.Arguments)).ToArray(),
+            new RunComparer());
+        if (!OperatingSystem.IsWindows())
+            Assert.True(File.GetUnixFileMode(copy).HasFlag(UnixFileMode.UserExecute));
+        Assert.Empty(Directory.GetFiles(Versions, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-25")]
+    public async Task AGT25_a_newer_install_becomes_current_and_a_known_version_is_kept()
+    {
+        await Make(Self("agent 1.4.0"), "1.4.0", [0]).RunAsync([], Cancel);
+        await File.WriteAllTextAsync(Path.Combine(Versions, "current"), "1.5.0", Cancel);
+        Directory.CreateDirectory(Path.Combine(Versions, "1.5.0"));
+        await File.WriteAllTextAsync(Path.Combine(Versions, "1.5.0", "dalan"), "agent 1.5.0", Cancel);
+
+        // The same launcher again: 1.4.0 is known, so the current 1.5.0 (an update) runs.
+        await Make(Self("agent 1.4.0"), "1.4.0", [0, 0]).RunAsync([], Cancel);
+        // A new file on the PATH (install.sh again): its version is new, so it becomes current.
+        await Make(Self("agent 1.6.0"), "1.6.0", [0, 0, 0]).RunAsync([], Cancel);
+
+        Assert.Equal(Path.Combine(Versions, "1.5.0", "dalan"), _runs[1].File);
+        Assert.Equal(Path.Combine(Versions, "1.6.0", "dalan"), _runs[2].File);
+        Assert.Equal("1.6.0", (await File.ReadAllTextAsync(Path.Combine(Versions, "current"), Cancel)).Trim());
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-25")]
+    public async Task AGT25_a_crash_on_windows_starts_the_agent_again_after_1_then_2_then_4_seconds()
+    {
+        var self = Self(name: "dalan.exe");
+
+        Assert.Equal(0, await Make(self, "1.4.0", [-1073741819, 1, 255, 0]).RunAsync([], Cancel));
+
+        Assert.Equal(4, _runs.Count);
+        Assert.All(_runs, run => Assert.Equal(Path.Combine(Versions, "1.4.0", "dalan.exe"), run.File));
+        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)], _waits);
+        Assert.Contains("Starting it again in 1 s", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-25")]
+    public async Task AGT25_the_wait_stops_at_30_seconds_and_a_long_run_resets_it()
+    {
+        var exits = Enumerable.Repeat(1, 8).Append(0).ToArray();
+        var runFor = Enumerable.Repeat(TimeSpan.FromSeconds(1), 7).Append(TimeSpan.FromMinutes(5)).Append(TimeSpan.FromSeconds(1)).ToArray();
+
+        await Make(Self(), "1.4.0", exits, runFor: runFor).RunAsync([], Cancel);
+
+        int[] seconds = [1, 2, 4, 8, 16, 30, 30, 1];
+        Assert.Equal(seconds.Select(s => TimeSpan.FromSeconds(s)), _waits);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-25")]
+    public async Task AGT25_a_stop_ends_the_launcher_without_starting_the_agent_again()
+    {
+        using var stop = new CancellationTokenSource();
+        var launcher = new Launcher(Versions, Self(), "1.4.0", async (_, _, token) =>
+        {
+            _runs.Add(("", []));
+            await stop.CancelAsync(); // Ctrl+C or SIGTERM while the agent runs: the runner stops it and gives its code.
+            return token.IsCancellationRequested ? 143 : 0;
+        }, _output);
+
+        Assert.Equal(0, await launcher.RunAsync([], stop.Token));
+        Assert.Single(_runs);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-25")]
+    public void AGT25_run_is_the_agent_and_start_is_the_launcher()
+    {
+        Assert.Equal(CommandKind.Run, CommandLine.Parse(["run"]).Kind);
+        Assert.Equal("/c/dalan.json", CommandLine.Parse(["run", "--config", "/c/dalan.json"]).Config);
+        Assert.Equal(CommandKind.Start, CommandLine.Parse(["start"]).Kind);
+        Assert.Contains("dalan run", CommandLine.Help, StringComparison.Ordinal);
+    }
+
+    private sealed class RunComparer : IEqualityComparer<(string File, string[] Arguments)>
+    {
+        public bool Equals((string File, string[] Arguments) x, (string File, string[] Arguments) y) =>
+            x.File == y.File && x.Arguments.SequenceEqual(y.Arguments);
+
+        public int GetHashCode((string File, string[] Arguments) run) => run.File.GetHashCode(StringComparison.Ordinal);
+    }
+
+    private sealed class ManualTime : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 2, 8, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
+    }
+}

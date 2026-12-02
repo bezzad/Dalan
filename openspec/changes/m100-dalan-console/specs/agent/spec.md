@@ -1,16 +1,12 @@
 ## ADDED Requirements
 
-### Requirement: Launcher and versions (AGT-25)
-The installed `dalan` SHALL be a launcher that runs the version named by `current` in the versions folder, and starts it again after a crash with a wait from 1 to 30 seconds, on every system (also Windows, where AGT-14 alone does not restart it). After an update, a version that does not open its tunnel within `Agent:UpdateHealthSeconds` SHALL be replaced by the one before, and the launcher SHALL report `rollback`.
+### Requirement: Rollback after a bad update (AGT-30)
+After an update, a version that does not open its tunnel within `Agent:UpdateHealthSeconds` SHALL be replaced by the one before, and the launcher (AGT-25) SHALL report `rollback`.
 
 #### Scenario: Bad update
 - **GIVEN** version 2 exits at once after start
 - **WHEN** the launcher switches from version 1 to version 2
 - **THEN** it goes back to version 1, which opens its tunnel, and reports `rollback`
-
-#### Scenario: Crash on Windows
-- **WHEN** the running version crashes on Windows
-- **THEN** the launcher starts it again
 
 ### Requirement: Automatic update (AGT-26)
 On `update` from the server (SITE-43) the agent SHALL download the new file and the manifest in the background, check the manifest's signature with the public key inside the agent and the file's SHA-256, and switch only when idle (no console session, no shell, no request for `Agent:UpdateIdleSeconds`). A wrong signature or hash SHALL never be run. `dalan update` SHALL do the same at once and print each step.
