@@ -30,7 +30,7 @@ internal sealed class SiteTraffic(IOptionsMonitor<SitesOptions> options)
     }
 
     /// <summary>
-    /// SITE-27, SITE-44: one page of the site's requests: newer than <paramref name="after"/> and older than
+    /// SITE-27, SITE-45: one page of the site's requests: newer than <paramref name="after"/> and older than
     /// <paramref name="before"/>, at most <paramref name="limit"/> of the newest of those, oldest first; and whether an
     /// older kept request is left for the next page.
     /// </summary>

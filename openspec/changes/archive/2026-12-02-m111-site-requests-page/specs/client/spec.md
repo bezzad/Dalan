@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-156 A site's requests on its own page
-The live traffic table of the site guide (CLI-111, SITE-27) SHALL show only the newest 10 requests, newest on top, and, once the guide follows one of the builder's sites, an "All requests" button (not a text link) that opens that app's page. The app's page (CLI-140) SHALL have a "Requests" card with the same table a page of 20 at a time (SITE-44), with "Newer" and "Older" buttons; only the newest page is live. A request SHALL show once, however often the table asks again.
+The live traffic table of the site guide (CLI-111, SITE-27) SHALL show only the newest 10 requests, newest on top, and, once the guide follows one of the builder's sites, an "All requests" button (not a text link) that opens that app's page. The app's page (CLI-140) SHALL have a "Requests" card with the same table a page of 20 at a time (SITE-45), with "Newer" and "Older" buttons; only the newest page is live. A request SHALL show once, however often the table asks again.
 
 #### Scenario: The guide shows 10
 - **GIVEN** the builder's site `mysite` has 25 kept requests, the newest `/hello`

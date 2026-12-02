@@ -88,7 +88,7 @@ internal static class MySitesEndpoints
             return before.Any(s => s.Id == site.Id) ? SitesJson.Ok(json) : Results.Json(json, SitesJson.Options, statusCode: StatusCodes.Status201Created);
         });
 
-        // SITE-27, SITE-44: the owner's own site only, one page at a time: `after` is the newest id the page has (live),
+        // SITE-27, SITE-45: the owner's own site only, one page at a time: `after` is the newest id the page has (live),
         // `before` the oldest (the next page back); never more than Sites:TrafficPageSize.
         sites.MapGet("/{siteId:long}/requests", async (long siteId, long? after, long? before, int? limit, HttpContext http, SiteBook book,
             SiteTraffic traffic, IOptionsMonitor<SitesOptions> options) =>

@@ -510,7 +510,15 @@ The agent SHALL send its version when it opens a session. When the signed manife
 - **WHEN** an agent of 1.110.0 opens a session
 - **THEN** it gets 426 `update_required` and its sites stay offline
 
-### Requirement: SITE-44 A site's requests come a page at a time
+### Requirement: SITE-44 What the update needs from the server
+The server SHALL serve `manifest.json` and `manifest.sig` of its agent folder under `/downloads`, and the `update` answer (SITE-43) SHALL carry `idle_seconds` (`Sites:AgentUpdateIdleSeconds`) and `health_seconds` (`Sites:AgentUpdateHealthSeconds`); the 426 answer carries `health_seconds` too.
+
+#### Scenario: Update answer
+- **GIVEN** a newer signed release on the server
+- **WHEN** an older agent opens a session
+- **THEN** `update` has `idle_seconds` and `health_seconds`, and `/downloads/manifest.json` and `/downloads/manifest.sig` answer 200
+
+### Requirement: SITE-45 A site's requests come a page at a time
 `GET /api/sites/{id}/requests` SHALL take `after` (newer than this id), `before` (older than this id) and `limit`, and SHALL give at most `limit` of the newest matching requests, oldest first, never more than `Sites:TrafficPageSize` (default 20, 5 to 100), and `older`: whether a kept request is older than the first one given. Only the owner; another user gets 404 (SITE-27).
 
 #### Scenario: Pages

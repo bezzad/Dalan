@@ -2294,7 +2294,7 @@ When the found bot has `console_url` (REL-67), the chat header SHALL show a cons
 - **THEN** the header has no console icon
 
 ### Requirement: CLI-156 A site's requests on its own page
-The live traffic table of the site guide (CLI-111, SITE-27) SHALL show only the newest 10 requests, newest on top, and, once the guide follows one of the builder's sites, an "All requests" button (not a text link) that opens that app's page. The app's page (CLI-140) SHALL have a "Requests" card with the same table a page of 20 at a time (SITE-44), with "Newer" and "Older" buttons; only the newest page is live. A request SHALL show once, however often the table asks again.
+The live traffic table of the site guide (CLI-111, SITE-27) SHALL show only the newest 10 requests, newest on top, and, once the guide follows one of the builder's sites, an "All requests" button (not a text link) that opens that app's page. The app's page (CLI-140) SHALL have a "Requests" card with the same table a page of 20 at a time (SITE-45), with "Newer" and "Older" buttons; only the newest page is live. A request SHALL show once, however often the table asks again.
 
 #### Scenario: The guide shows 10
 - **GIVEN** the builder's site `mysite` has 25 kept requests, the newest `/hello`
@@ -2306,3 +2306,11 @@ The live traffic table of the site guide (CLI-111, SITE-27) SHALL show only the 
 - **THEN** `/dashboard/apps/mysite` opens and its Requests card shows the newest 20, each once, `/hello` on top
 - **WHEN** they press "Older", then "Newer"
 - **THEN** the card shows the oldest 5, then the newest 20 again
+
+### Requirement: CLI-158 Agent updates in the admin overview
+The admin overview SHALL list each agent version and channel with its tries, successes, failure rate and state (offered or halted), newest first, and a halted version SHALL have a Start again button (ADM-31).
+
+#### Scenario: A halted version
+- **GIVEN** 1.130.0 stable has 20 tries, 18 successes, and is halted
+- **WHEN** an admin opens the overview
+- **THEN** its row shows 20, 18, 10% and Halted, with Start again

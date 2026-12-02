@@ -190,7 +190,7 @@ export function waiting(text: string, check: () => Promise<HTMLElement | null>, 
 
 /**
  * CLI-111: the live table of a site's requests (SITE-27), newest on top; asked again every `everyMs` while on the page.
- * CLI-156, SITE-44: one page of at most `size` rows. The guide shows the newest page only; with `paged` (the app's page),
+ * CLI-156, SITE-45: one page of at most `size` rows. The guide shows the newest page only; with `paged` (the app's page),
  * "Older" and "Newer" move a page at a time, and only the newest page is live.
  */
 export function trafficTable(t: T, time: (date: string) => string, n: (value: number) => string,

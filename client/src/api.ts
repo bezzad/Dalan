@@ -154,6 +154,16 @@ export interface AdminOverview {
   sites_online: number;
 }
 
+/** ADM-30: one agent version and channel; ADM-31: a halted version is no longer offered. */
+export interface AgentUpdate {
+  version: string;
+  channel: string;
+  tries: number;
+  successes: number;
+  failure_percent: number;
+  halted: boolean;
+}
+
 /** AUTH-37: a login that needs the second factor answers this instead of the user; `totpLogin` finishes it. */
 export interface TotpStep {
   totp_required: true;
@@ -291,9 +301,9 @@ export interface Settings {
 /** SITE-27: one visitor request, for "Inspect traffic" (CLI-111). */
 export interface SiteRequest { id: number; at: string; address: string; method: string; path: string; status: number; ms: number }
 
-/** SITE-44: one page of a site's requests: newer than `after` (live) or older than `before` (the page back), at most `limit`. */
+/** SITE-45: one page of a site's requests: newer than `after` (live) or older than `before` (the page back), at most `limit`. */
 export interface TrafficQuery { after?: number; before?: number; limit: number }
-/** SITE-44: the requests oldest first, and whether older ones are kept. */
+/** SITE-45: the requests oldest first, and whether older ones are kept. */
 export interface TrafficPage { requests: SiteRequest[]; older: boolean }
 
 export interface Site {
@@ -534,6 +544,10 @@ export const api = {
   deleteBot: (botId: number) => call<{ id: number; deleted: boolean }>("DELETE", `/api/builder/bots/${botId}`),
   /** CLI-82 */
   adminOverview: () => call<AdminOverview>("GET", "/api/admin/overview"),
+  /** ADM-30 */
+  adminAgentUpdates: () => call<{ versions: AgentUpdate[] }>("GET", "/api/admin/agent-updates"),
+  /** ADM-31 */
+  resumeAgentVersion: (version: string) => call<{ version: string }>("POST", `/api/admin/agent-updates/${encodeURIComponent(version)}/resume`),
   /** ADM-25: the last `days` days, today last. */
   adminStats: (days: number) => call<SiteStats>("GET", `/api/admin/stats?days=${days}`),
   /** ADM-26, ADM-27: with a step, also the users stuck there. */

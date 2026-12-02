@@ -10,7 +10,7 @@ import type { TextKey } from "./i18n.ts";
 import { categoryName, initial } from "./pages.ts";
 import { cleanValue, settingGroups, settingMatches, settingName, utc, type Setting } from "./panels.ts";
 import { adminDetailPath, sectionPath, type SectionId } from "./settings/model.ts";
-import { backupDetail, backupKept, backupStatus, botCells, restoreAllowed, restoreWord, retentionValue, userCells } from "./adminTables.ts";
+import { agentUpdateCells, backupDetail, backupKept, backupStatus, botCells, restoreAllowed, restoreWord, retentionValue, userCells } from "./adminTables.ts";
 
 /** The admin sections of the dashboard (settings/model.ts). */
 export type AdminSection = Extract<SectionId, "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
@@ -64,7 +64,30 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       card(counts.unread_messages, "statMessages", "", "messages"),
       card(counts.sites_online, "statSites", "", null)),
       // CLI-114: the site's numbers by day, under the cards (owner, 2026-11-28).
-      siteStatsSection(app.language, failed, app.go));
+      siteStatsSection(app.language, failed, app.go),
+      agentUpdatesSection());
+  }
+
+  // ---- agent updates (CLI-158, ADM-30, ADM-31) ----
+  function agentUpdatesSection(): HTMLElement {
+    const section = h("section", { class: "card column" }, h("h2", {}, t("agentUpdates")));
+    const n = (value: number) => app.language.number(value);
+    async function load(): Promise<void> {
+      const { versions } = await api.adminAgentUpdates();
+      const heads: TextKey[] = ["agentVersion", "agentChannel", "agentTries", "agentSuccesses", "agentFailureRate", "agentState"];
+      section.replaceChildren(h("h2", {}, t("agentUpdates")), versions.length === 0
+        ? h("p", { class: "note" }, t("agentUpdatesNone"))
+        : h("div", { class: "table-wrap" }, h("table", { class: "admin-table" },
+          h("thead", {}, h("tr", {}, ...heads.map(head => h("th", {}, t(head))), h("th", {}))),
+          h("tbody", {}, ...versions.map(row => h("tr", {},
+            ...agentUpdateCells(row, t, n).map(cell => h("td", { dir: "auto" }, cell)),
+            h("td", {}, ...(row.halted ? [h("button", {
+              type: "button",
+              onclick: () => { api.resumeAgentVersion(row.version).then(() => { toast(t("saved")); return load(); }).catch(failed); },
+            }, t("agentResume"))] : []))))))));
+    }
+    load().catch(failed);
+    return section;
   }
 
   // ---- settings (CLI-83, ADM-19) ----

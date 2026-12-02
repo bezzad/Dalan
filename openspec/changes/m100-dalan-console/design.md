@@ -79,8 +79,8 @@ a small ring buffer, so a phone that sleeps does not lose output.
   channel (m109: every release restarts the server, so every agent opens a new session and hears of it; no push needed). The agent downloads `/downloads/<file>` and `manifest.json` + `manifest.sig` in the background.
 - Signature: ECDSA P-256 over `manifest.json` (version, file names, SHA-256 of each). The public key is in the agent; the
   private key is a CI secret and never on the server. No Authenticode or Apple signing (decision 6).
-- Install when idle: no open console session, no shell, no request for `Agent:UpdateIdleSeconds`. Switch `current`, the
-  launcher restarts; the new version must open its tunnel within `Agent:UpdateHealthSeconds`, else the launcher puts
+- Install when idle: no open console session, no shell, no request for `Sites:AgentUpdateIdleSeconds`. Switch `current`, the
+  launcher restarts; the new version must open its tunnel within `Sites:AgentUpdateHealthSeconds`, else the launcher puts
   `current` back and reports `rollback`.
 - Blocked: the file vanished or cannot be run (an antivirus): report `blocked`, keep the old one, print a warning in
   `dalan status`, and send the owner a notice (push, else email).
@@ -91,7 +91,7 @@ a small ring buffer, so a phone that sleeps does not lose output.
 - The agent posts `{agent_version, from_version, os, arch, channel, result}` after each try. No user, no PC name, no
   path. The server's access log still records the address (legal duty, rule 13), apart from the statistics.
 - Admin: per version and channel, tries and the failure rate (failure + rollback + blocked). When it passes
-  `Agent:HaltFailurePercent` after `Agent:HaltMinReports` reports, the rollout of that version stops by itself.
+  `Sites:AgentHaltFailurePercent` after `Sites:AgentHaltMinReports` reports, the rollout of that version stops by itself.
 - Channels: an admin puts a user on `beta`. A version goes to `stable` only by an admin press, allowed only when beta
   has at least `Agent:StableMinReports` successes and zero failures.
 
@@ -108,8 +108,8 @@ a small ring buffer, so a phone that sleeps does not lose output.
 
 ## 9. Settings
 Server (admin panel, rule 4), start values:
-- `Agent:UpdateIdleSeconds` 120, `Agent:UpdateHealthSeconds` 60, `Sites:AgentMinVersion` empty (none; m109 put it in the Sites section, which owns the tunnel).
-- `Agent:HaltFailurePercent` 5, `Agent:HaltMinReports` 20, `Agent:StableMinReports` 10.
+- `Sites:AgentUpdateIdleSeconds` 120, `Sites:AgentUpdateHealthSeconds` 60, `Sites:AgentMinVersion` empty (none); m109 and m110 put them in the Sites section, which owns the tunnel.
+- `Sites:AgentHaltFailurePercent` 5, `Sites:AgentHaltMinReports` 20 (m113), `Agent:StableMinReports` 10.
 - `Agent:BetaUsers` (user ids, start empty).
 - `Sites:ConsoleCodeMinutes` 10 (first passkey code life).
 On the PC (`dalan console set <name> <value>`): `session_idle_minutes` 30, `session_max_hours` 12,

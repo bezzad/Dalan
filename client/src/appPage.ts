@@ -25,7 +25,7 @@ export function appPath(name: string): string {
 /** CLI-140: how often the page asks again, so "online" follows the agent (the same as the list, CLI-39). */
 const refreshMs = 10_000;
 
-/** CLI-156: the rows of one page of the requests card; the server gives no more than `Sites:TrafficPageSize` (SITE-44). */
+/** CLI-156: the rows of one page of the requests card; the server gives no more than `Sites:TrafficPageSize` (SITE-45). */
 const requestsPage = 20;
 
 /** A command: monospace, dark in both themes, with Copy (docs/UI.md). */
@@ -99,7 +99,7 @@ export function appPageScreen(app: App, name: string): Screen {
       codeBlock(httpCommand([{ port: 3000, name: site.name }]), t));
   }
 
-  /** CLI-156: the app's requests, a page at a time; the newest page is live (SITE-27, SITE-44). */
+  /** CLI-156: the app's requests, a page at a time; the newest page is live (SITE-27, SITE-45). */
   function requestsCard(site: Site): HTMLElement {
     const n = (value: number) => app.language.number(value);
     return h("section", { class: "card column", id: "requests" },

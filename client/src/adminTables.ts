@@ -1,5 +1,5 @@
 // CLI-93: the cells of the admin tables and the address of a list page (ADM-11, ADM-12). Pure, so tests run without a browser.
-import type { AdminBot, AdminUser, Backup, Retention } from "./api.ts";
+import type { AdminBot, AdminUser, AgentUpdate, Backup, Retention } from "./api.ts";
 import type { TextKey } from "./i18n.ts";
 
 /** The query of a list page: the search when there is one, and `before` for the next page. Empty: everyone, newest first. */
@@ -20,6 +20,11 @@ export function userCells(user: AdminUser, t: (key: TextKey) => string, day: (is
     day(user.created_at),
     user.last_active_at ? day(user.last_active_at) : never,
   ];
+}
+
+/** CLI-158: an agent version's row: version, channel, tries, successes, failure rate, and halted or offered. */
+export function agentUpdateCells(row: AgentUpdate, t: (key: TextKey) => string, n: (value: number) => string): string[] {
+  return [row.version, row.channel, n(row.tries), n(row.successes), `${n(row.failure_percent)}%`, t(row.halted ? "agentHalted" : "agentOffered")];
 }
 
 /** Name and username, owner, chat users, last seen. */

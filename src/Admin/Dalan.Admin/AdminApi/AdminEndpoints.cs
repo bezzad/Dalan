@@ -68,6 +68,11 @@ internal sealed record OverviewJson(
 
 internal sealed record ShowcaseResponse(IEnumerable<ShowcaseRequest> Entries);
 
+/// <summary>ADM-30: one version and channel; the failure rate is failure, rollback and blocked over all tries, in whole percent.</summary>
+internal sealed record AgentUpdateJson(string Version, string Channel, int Tries, int Successes, int FailurePercent, bool Halted);
+
+internal sealed record AgentUpdatesResponse(IEnumerable<AgentUpdateJson> Versions);
+
 /// <summary>ADM-05 to ADM-13: the one admin door. Identity and Relay keep their data; Admin calls their contracts.</summary>
 internal static class AdminEndpoints
 {
@@ -87,6 +92,8 @@ internal static class AdminEndpoints
         admin.MapGet("/bots", BotsAsync);
         admin.MapGet("/bots/{botId:long}", BotAsync);
         admin.MapPost("/bots/{botId:long}/suspend", SuspendBotAsync);
+        admin.MapGet("/agent-updates", AgentUpdatesAsync);
+        admin.MapPost("/agent-updates/{version}/resume", ResumeAgentVersionAsync);
         admin.MapGet("/showcase", ShowcaseAsync);
         admin.MapPost("/showcase/{botId:long}", ReviewShowcaseAsync);
         admin.MapBackups();
@@ -286,6 +293,21 @@ internal static class AdminEndpoints
         await audit.RecordAsync(AdminFilter.UserId(http), suspended ? "bot.suspend" : "bot.unsuspend",
             string.Create(CultureInfo.InvariantCulture, $"bot {botId}"), null, http.RequestAborted);
         return AdminJson.Ok(bot);
+    }
+
+    /// <summary>ADM-30.</summary>
+    private static async Task<IResult> AgentUpdatesAsync(HttpContext http, ISiteAdmin sites) =>
+        AdminJson.Ok(new AgentUpdatesResponse((await sites.AgentUpdatesAsync(http.RequestAborted)).Select(v => new AgentUpdateJson(
+            v.Version, v.Channel, v.Tries, v.Successes,
+            v.Tries == 0 ? 0 : (int)Math.Round((v.Tries - v.Successes) * 100.0 / v.Tries), v.Halted))));
+
+    /// <summary>ADM-31: an admin offers a halted version again.</summary>
+    private static async Task<IResult> ResumeAgentVersionAsync(string version, HttpContext http, ISiteAdmin sites, IAuditLog audit)
+    {
+        if (!await sites.ResumeAgentVersionAsync(version, http.RequestAborted))
+            return AdminJson.NotFound("not_halted", "This agent version is not halted.");
+        await audit.RecordAsync(AdminFilter.UserId(http), "agent.resume", $"agent {version}", null, http.RequestAborted);
+        return AdminJson.Ok(new { version });
     }
 
     /// <summary>ADM-13.</summary>

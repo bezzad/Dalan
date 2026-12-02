@@ -75,8 +75,8 @@ public class TrafficTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-44")]
-    public async Task SITE44_requests_come_one_page_at_a_time_never_more_than_the_page_size()
+    [Trait("Rule", "SITE-45")]
+    public async Task SITE45_requests_come_one_page_at_a_time_never_more_than_the_page_size()
     {
         await using var app = await StartAsync(postgres, ("Sites:TrafficPageSize", "2"));
         var (browser, _, key) = await app.BuilderAsync();

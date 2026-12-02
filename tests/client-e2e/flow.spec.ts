@@ -1,4 +1,4 @@
-// Rules: CLI-111, CLI-135, CLI-144, CLI-146, CLI-147, CLI-148, CLI-149, CLI-156, SITE-44
+// Rules: CLI-111, CLI-135, CLI-144, CLI-146, CLI-147, CLI-148, CLI-149, CLI-156, SITE-45
 // In a real browser, in both languages: the bot and site guides are setup flows. Every step is on the page, numbered;
 // the device or library picker changes the commands; the key shows as dots until the eye; the app's state is live.
 import { expect, test, type Page } from "@playwright/test";
@@ -58,7 +58,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(row).toContainText("5.6.7.8");
   });
 
-  test(`CLI-156 SITE-44 the guide shows only the last 10 requests and has an "All requests" button to the app's page with all of them (${lang})`, async ({ page }) => {
+  test(`CLI-156 SITE-45 the guide shows only the last 10 requests and has an "All requests" button to the app's page with all of them (${lang})`, async ({ page }) => {
     await open(page, "/guide/site", lang, true);
     const steps = page.locator("ol.flow > li.flow-step");
     await steps.nth(2).locator(".chooser .choice", { hasText: "mysite" }).click();
@@ -68,7 +68,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(rows.last()).toContainText("/page16");
     await steps.nth(4).locator(".see-all button").click();
     await expect(page).toHaveURL(/\/dashboard\/apps\/mysite$/);
-    // SITE-44: a page of 20, the newest live on top; Older and Newer move a page.
+    // SITE-45: a page of 20, the newest live on top; Older and Newer move a page.
     const card = page.locator("#requests");
     const all = card.locator(".traffic tbody tr");
     await expect(all.first()).toContainText("/hello", { timeout: 8000 });
