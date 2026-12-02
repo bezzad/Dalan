@@ -102,6 +102,8 @@ public sealed class AgentUpdateNoticeTests(PostgresServer postgres) : IDisposabl
         agent.Version = "1.0.0";
         var run = agent.RunAsync([new("mysite", 3000)], stop.Token);
         await browser.WaitOnlineAsync("mysite");
+        // The site is online before the agent reads the answer; a visit it serves comes after its printed lines.
+        Assert.Equal("hi", await app.Visitor("mysite").GetStringAsync("/", Cancel));
         await stop.CancelAsync();
         await run;
 
