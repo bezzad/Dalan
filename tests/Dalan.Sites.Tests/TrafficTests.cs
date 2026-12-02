@@ -73,4 +73,38 @@ public class TrafficTests(PostgresServer postgres)
         var (other, _, _) = await app.BuilderAsync("Other");
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/sites/{siteId}/requests", Cancel)).StatusCode);
     }
+
+    [Fact]
+    [Trait("Rule", "SITE-44")]
+    public async Task SITE44_requests_come_one_page_at_a_time_never_more_than_the_page_size()
+    {
+        await using var app = await StartAsync(postgres, ("Sites:TrafficPageSize", "2"));
+        var (browser, _, key) = await app.BuilderAsync();
+        var agent = app.Agent(key);
+        var session = await agent.SessionAsync("mysite");
+        var siteId = await SiteIdAsync(browser, "mysite");
+
+        foreach (var path in new[] { "/a", "/b", "/c", "/d", "/e" }) await VisitAsync(app, agent, session, path, 200);
+
+        async Task<(string?[] Paths, long First, bool Older)> PageAsync(string query)
+        {
+            var answer = await browser.GetFromJsonAsync<JsonElement>($"/api/sites/{siteId}/requests?{query}", Cancel);
+            var requests = answer.GetProperty("requests").EnumerateArray().ToArray();
+            return ([.. requests.Select(r => r.GetProperty("path").GetString())],
+                requests.Length == 0 ? 0 : requests[0].GetProperty("id").GetInt64(), answer.GetProperty("older").GetBoolean());
+        }
+
+        // The first page: the newest two, oldest first, and more behind them; a bigger limit is cut to the page size.
+        var first = await PageAsync("limit=50");
+        Assert.Equal(["/d", "/e"], first.Paths);
+        Assert.True(first.Older);
+        var second = await PageAsync($"before={first.First}");
+        Assert.Equal(["/b", "/c"], second.Paths);
+        Assert.True(second.Older);
+        var last = await PageAsync($"before={second.First}");
+        Assert.Equal(["/a"], last.Paths);
+        Assert.False(last.Older);
+        // A smaller limit, as the guide asks.
+        Assert.Equal(["/e"], (await PageAsync("limit=1")).Paths);
+    }
 }

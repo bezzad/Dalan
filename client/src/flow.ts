@@ -1,7 +1,7 @@
 // CLI-111: the setup flow of the bot and site guides (after ngrok's "get started", its principles only): every step is on
 // the page at once, numbered on one line down the start side. A picker of devices or libraries, one-line commands with
 // Copy (a secret hidden until the eye is pressed), a live "waiting" box and a live traffic table.
-import type { SiteRequest } from "./api.ts";
+import type { SiteRequest, TrafficPage, TrafficQuery } from "./api.ts";
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
 import { glyph, type GlyphName } from "./icon.ts";
@@ -190,39 +190,82 @@ export function waiting(text: string, check: () => Promise<HTMLElement | null>, 
 
 /**
  * CLI-111: the live table of a site's requests (SITE-27), newest on top; asked again every `everyMs` while on the page.
- * CLI-156: it keeps only the newest `max` rows (the guide shows 10, the app's page all the server keeps).
+ * CLI-156, SITE-44: one page of at most `size` rows. The guide shows the newest page only; with `paged` (the app's page),
+ * "Older" and "Newer" move a page at a time, and only the newest page is live.
  */
 export function trafficTable(t: T, time: (date: string) => string, n: (value: number) => string,
-  load: (after: number) => Promise<SiteRequest[] | null>, max: number, everyMs = 3000): HTMLElement {
+  load: (query: TrafficQuery) => Promise<TrafficPage | null>, size: number, paged = false, everyMs = 3000): HTMLElement {
   const rows = h("tbody", {});
-  const empty = h("tr", { class: "empty-row" }, h("td", { colspan: "6" }, t("trafficEmpty")));
-  rows.append(empty);
+  const emptyRow = () => h("tr", { class: "empty-row" }, h("td", { colspan: "6" }, t("trafficEmpty")));
+  rows.append(emptyRow());
+  const older = h("button", { type: "button", class: "small", disabled: true, onclick: () => void back() }, t("trafficOlder"));
+  const newer = h("button", { type: "button", class: "small", disabled: true, onclick: () => void forward() }, t("trafficNewer"));
   const table = h("div", { class: "table-wrap traffic" }, h("table", {},
     h("thead", {}, h("tr", {}, ...(["trafficTime", "trafficAddress", "trafficMethod", "trafficPath", "trafficStatus", "trafficDuration"] as const)
       .map(key => h("th", {}, t(key))))),
-    rows));
+    rows), ...(paged ? [h("div", { class: "row pages" }, newer, older)] : []));
+  // The newest id the live page has; the oldest id shown, and the `before` of each page back (empty on the live page).
   let last = 0;
+  let oldest = 0;
+  const pages: number[] = [];
   let started = false;
+
+  const row = (request: SiteRequest) => h("tr", { class: request.status >= 500 ? "bad" : request.status >= 400 ? "warn" : "", "data-id": String(request.id) },
+    h("td", {}, time(request.at)),
+    h("td", { dir: "ltr" }, request.address),
+    h("td", { dir: "ltr" }, request.method),
+    h("td", { dir: "ltr", class: "path" }, request.path),
+    h("td", { dir: "ltr" }, String(request.status)),
+    h("td", {}, `${n(request.ms)} ${t("ms")}`));
+
+  /** A whole page in place of the rows: oldest first from the server, newest on top here. */
+  function show(page: TrafficPage): void {
+    rows.replaceChildren(...(page.requests.length === 0 ? [emptyRow()] : page.requests.map(row).reverse()));
+    oldest = page.requests[0]?.id ?? 0;
+    older.disabled = !page.older;
+    newer.disabled = pages.length === 0;
+  }
+
   const ask = async () => {
     if (started && !table.isConnected) return;
     started = true;
-    const fresh = await load(last).catch(() => null);
-    if (fresh && fresh.length > 0) {
-      empty.remove();
-      for (const request of fresh) {
-        last = Math.max(last, request.id);
-        rows.prepend(h("tr", { class: request.status >= 500 ? "bad" : request.status >= 400 ? "warn" : "" },
-          h("td", {}, time(request.at)),
-          h("td", { dir: "ltr" }, request.address),
-          h("td", { dir: "ltr" }, request.method),
-          h("td", { dir: "ltr", class: "path" }, request.path),
-          h("td", { dir: "ltr" }, String(request.status)),
-          h("td", {}, `${n(request.ms)} ${t("ms")}`)));
+    if (pages.length === 0) {
+      const fresh = await load({ after: last, limit: size }).catch(() => null);
+      // A page back was opened while this was asked: the live rows wait until the newest page is shown again.
+      if (fresh && fresh.requests.length > 0 && pages.length === 0) {
+        rows.querySelector(".empty-row")?.remove();
+        // The first answer knows if older ones are kept; later, a row pushed off the page is one.
+        if (last === 0) older.disabled = !fresh.older;
+        for (const request of fresh.requests) {
+          last = Math.max(last, request.id);
+          rows.prepend(row(request));
+        }
+        while (rows.children.length > size) {
+          rows.lastElementChild?.remove();
+          older.disabled = false;
+        }
+        oldest = Number(rows.lastElementChild?.getAttribute("data-id") ?? 0);
       }
-      while (rows.children.length > max) rows.lastElementChild?.remove();
     }
     setTimeout(() => void ask(), everyMs);
   };
+
+  async function back(): Promise<void> {
+    const page = await load({ before: oldest, limit: size }).catch(() => null);
+    if (!page || page.requests.length === 0) return;
+    pages.push(oldest);
+    show(page);
+  }
+
+  async function forward(): Promise<void> {
+    pages.pop();
+    // Back on the newest page: the newest rows again, then live.
+    const page = await load(pages.length === 0 ? { limit: size } : { before: pages.at(-1)!, limit: size }).catch(() => null);
+    if (!page) return;
+    if (pages.length === 0) last = page.requests.at(-1)?.id ?? last;
+    show(page);
+  }
+
   queueMicrotask(() => void ask());
   return table;
 }

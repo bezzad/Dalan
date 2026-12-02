@@ -109,9 +109,9 @@ export function siteFlow(context: FlowContext): HTMLElement {
     return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, online.name), " ", t("isOnline"), " ",
       h("a", { href: online.url, target: "_blank", rel: "noopener", dir: "ltr" }, online.url));
   });
-  const watchTraffic = () => trafficTable(t, context.time, n, async after => {
+  const watchTraffic = () => trafficTable(t, context.time, n, async query => {
     const site = siteOf(mine);
-    return site ? api.siteRequests(site.id, after) : [];
+    return site ? api.siteRequests(site.id, query) : { requests: [], older: false };
   }, guideRequests);
   // Kept across redraws, so their polling goes on when the device or the mode changes; made again when the site changes.
   let live = watch("");

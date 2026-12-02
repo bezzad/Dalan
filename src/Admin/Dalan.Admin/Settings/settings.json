@@ -2275,6 +2275,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:TrafficPageSize": {
+    "group": "Sites",
+    "name": {
+      "fa": "درخواست‌های هر صفحه",
+      "en": "Requests per page"
+    },
+    "help": {
+      "fa": "بیشترین تعداد درخواستی که سرور در یک پاسخ برای یک سایت می‌دهد؛ یک صفحه از کارت «درخواست‌ها» در صفحه‌ی برنامه.",
+      "en": "The most requests of a site the server gives in one answer; one page of the Requests card on the app's page."
+    },
+    "unit": "requests",
+    "min": 5,
+    "max": 100,
+    "risky": false,
+    "restart": false
+  },
   "Sites:PasskeyLinkMinutes": {
     "group": "Sites",
     "name": {
