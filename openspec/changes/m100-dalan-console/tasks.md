@@ -1,7 +1,7 @@
 Each stage is its own milestone and PR. A rule's ID moves to the front of its title in the PR that adds its test (proposal).
 
 ## 1. Prerequisites in the agent and the server
-- [ ] 1.1 Bot public or private (REL-64): setting, find and start only by the owner when private, `console_off` on change
+- [ ] 1.1 Bot public or private (REL-64): milestone m101 (`console_off` is in REL-65)
 - [ ] 1.2 Link a bot to a site of the same owner (REL-65); many bots, one site
 - [ ] 1.3 Owner-only console icon in the chat header of a linked bot (CLI-153)
 - [ ] 1.4 The agent serves a site in-process, with no local port (AGT-24)

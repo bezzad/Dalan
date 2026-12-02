@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ApiError } from "../src/caller.ts";
 import { errorText } from "../src/app.ts";
 import { texts } from "../src/i18n.ts";
-import { botByUsername, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
+import { asksBeforePrivate, botByUsername, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
 
 test("CLI-23 a verified phone builds with no request: the phone note, the refused note or the bots", () => {
   // AUTH-39: the server makes every verified phone a builder. A phone that is not one (the admin turned
@@ -49,6 +49,11 @@ test("CLI-49 one bot's token is never shown on another bot's page", () => {
   hand.give({ id: 9, username: "other_bot", name: "Other", token: "9:secret" });
   assert.equal(hand.take(4), null);
   assert.equal(hand.take(9), null, "dropped once another page was opened");
+});
+
+test("CLI-154 turning Private on asks first; turning it off does not", () => {
+  assert.equal(asksBeforePrivate(true), true);
+  assert.equal(asksBeforePrivate(false), false);
 });
 
 test("CLI-49 the page finds its bot by username, without regard to case", () => {

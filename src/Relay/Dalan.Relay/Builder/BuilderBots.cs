@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
 using Dalan.Relay.Bots;
+using Dalan.Relay.Chats;
 using Dalan.Relay.Data;
 using Dalan.Relay.Showcase;
 using Microsoft.AspNetCore.Http;
@@ -15,11 +16,13 @@ internal sealed record CreateBotRequest(string? Username, string? Name);
 
 internal sealed record RenameBotRequest(string? Name);
 
+internal sealed record VisibilityRequest(bool? Private);
+
 internal sealed record DeletedBotJson(long Id, bool Deleted);
 
 internal sealed record BuilderBotJson(
     long Id, string Username, string Name, DateTimeOffset CreatedAt, bool Online, bool Slow, DateTimeOffset? LastSeen, bool Suspended,
-    ShowcaseJson? Showcase, int IconVersion);
+    ShowcaseJson? Showcase, int IconVersion, bool Private);
 
 internal sealed record BuilderBotsResponse(IEnumerable<BuilderBotJson> Bots);
 
@@ -129,6 +132,37 @@ internal sealed partial class BuilderBots(
     }
 
     /// <summary>
+    /// REL-64: public or private. Made private, the other users' chats stop (as REL-58) and the bot leaves the showcase;
+    /// the builder's own chat stays.
+    /// </summary>
+    public async Task<BuilderAnswer> SetVisibilityAsync(long userId, long botId, VisibilityRequest? request, CancellationToken cancellationToken)
+    {
+        if (request?.Private is not { } isPrivate)
+            return BuilderAnswer.Error(StatusCodes.Status400BadRequest, "bad_request", """Send JSON like {"private": true}.""");
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await MayChangeAsync(db, userId, botId, cancellationToken)) return BotNotFound();
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await db.Bots.Where(b => b.Id == botId).ExecuteUpdateAsync(set => set.SetProperty(b => b.Private, isPrivate), cancellationToken);
+            if (isPrivate)
+            {
+                var ownerId = await db.Bots.Where(b => b.Id == botId).Select(b => b.OwnerUserId).FirstAsync(cancellationToken);
+                await db.Memberships.Where(m => m.BotId == botId && m.UserId != ownerId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(m => m.State, MembershipState.Stopped), cancellationToken);
+                await db.Showcase.Where(e => e.BotId == botId).ExecuteDeleteAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        await audit.RecordAsync(userId, "bot.visibility", BuilderEndpoints.BotTarget(botId), isPrivate ? "private" : "public", cancellationToken);
+        var found = await ReadAsync(db, db.Bots.Where(b => b.Id == botId), cancellationToken);
+        return new BuilderAnswer(StatusCodes.Status200OK, found[0]);
+    }
+
+    /// <summary>
     /// REL-49: the bot stops at once (a new secret token nobody has, and it counts as suspended), leaves every list and
     /// the showcase, and its username is free. Its row and chats stay for the admin until the normal history expiry.
     /// </summary>
@@ -194,7 +228,7 @@ internal sealed partial class BuilderBots(
             .OrderBy(b => b.Id)
             .Select(b => new
             {
-                b.Id, b.Username, b.Name, b.CreatedAt, b.LastSeenAt, Suspended = b.SuspendedAt != null,
+                b.Id, b.Username, b.Name, b.CreatedAt, b.LastSeenAt, Suspended = b.SuspendedAt != null, b.Private,
                 IconVersion = b.IconType != null ? b.IconVersion : 0,
             })
             .ToListAsync(cancellationToken);
@@ -207,7 +241,7 @@ internal sealed partial class BuilderBots(
         {
             var status = presence.Of(b.Id, b.LastSeenAt);
             return new BuilderBotJson(b.Id, b.Username, b.Name, b.CreatedAt, status.Online, status.Slow, status.LastSeen, b.Suspended,
-                entries.GetValueOrDefault(b.Id), b.IconVersion);
+                entries.GetValueOrDefault(b.Id), b.IconVersion, b.Private);
         });
     }
 

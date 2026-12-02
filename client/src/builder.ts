@@ -9,7 +9,7 @@ import { botFace } from "./icon.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
-import { botByUsername, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
+import { asksBeforePrivate, botByUsername, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
@@ -199,7 +199,7 @@ export function botPageScreen(app: App, username: string): Screen {
     }
     title.textContent = bot.name;
     const current = bot;
-    body.replaceChildren(headCard(current), linkCard(current, settings), ...(token ? [tokenCard(token)] : []),
+    body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current), ...(token ? [tokenCard(token)] : []),
       runItCard(t, mode => openGuide(current, mode)), showcaseCard(current));
   }
 
@@ -245,6 +245,35 @@ export function botPageScreen(app: App, username: string): Screen {
         }, t("copy"))));
   }
 
+  /** CLI-154: only the builder finds and chats with a private bot (REL-64). */
+  function privateCard(current: BuilderBot): HTMLElement {
+    const id = `private-${current.id}`;
+    const box = h("input", { id, type: "checkbox", checked: current.private });
+    box.addEventListener("change", async () => {
+      const next = box.checked;
+      box.disabled = true;
+      try {
+        if (asksBeforePrivate(next) && !await ask(t, t("privateConfirm"), "goOn")) {
+          box.checked = !next;
+          return;
+        }
+        const saved = await api.setBotPrivate(current.id, next);
+        current.private = saved.private;
+        current.showcase = saved.showcase;
+        toast(t(next ? "privateOn" : "privateOff"));
+        draw();
+      } catch (failure) {
+        box.checked = !next;
+        failed(failure);
+      } finally {
+        box.disabled = false;
+      }
+    });
+    return h("section", { class: "card column" },
+      h("label", { class: "check", for: id }, box, h("span", {}, t("privateSwitch"))),
+      h("p", { class: "note" }, t("privateNote")));
+  }
+
   /** CLI-150: the guide with this bot chosen; a token shown here goes with it, in memory only (CLI-148). */
   function openGuide(current: BuilderBot, mode: "steps" | "ai"): void {
     if (token?.id === current.id) guideToken.give(token);
@@ -266,6 +295,8 @@ export function botPageScreen(app: App, username: string): Screen {
 
   // CLI-29: ask to be listed, change the entry (each change waits for review), or leave.
   function showcaseCard(current: BuilderBot): HTMLElement {
+    // CLI-154: a private bot is not listed, and cannot ask.
+    if (current.private) return h("section", { class: "card" }, h("p", { class: "note" }, t("privateNotListed")));
     const entry = current.showcase;
     const changed = (next: BuilderBot["showcase"]) => {
       current.showcase = next;

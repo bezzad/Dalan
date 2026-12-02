@@ -88,7 +88,8 @@ internal static class ClientApiEndpoints
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
 #pragma warning disable CA1304, CA1311, CA1862 // This runs in PostgreSQL as lower(username), which the unique index covers.
         var bot = await db.Bots.AsNoTracking()
-            .Where(b => b.Username.ToLower() == username.ToLower() && b.DeletedAt == null)
+            // REL-64: a private bot is only its builder's.
+            .Where(b => b.Username.ToLower() == username.ToLower() && b.DeletedAt == null && (!b.Private || b.OwnerUserId == userId))
             .Select(b => new { b.Id, b.Username, b.Name, b.SuspendedAt, IconVersion = b.IconType != null ? b.IconVersion : 0 })
             .FirstOrDefaultAsync(http.RequestAborted);
 #pragma warning restore CA1304, CA1311, CA1862

@@ -12,7 +12,10 @@ internal static class BotQr
     public static async Task<IResult> GetAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory, IConfiguration configuration)
     {
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
-        var username = await db.Bots.Where(b => b.Id == botId && b.DeletedAt == null).Select(b => b.Username).FirstOrDefaultAsync(http.RequestAborted);
+        var userId = ClientApiFilter.UserId(http);
+        // REL-64: a private bot is only its builder's.
+        var username = await db.Bots.Where(b => b.Id == botId && b.DeletedAt == null && (!b.Private || b.OwnerUserId == userId))
+            .Select(b => b.Username).FirstOrDefaultAsync(http.RequestAborted);
         if (username is null) return ClientApiEndpoints.BotNotFound();
 
         http.Response.Headers.CacheControl = "private, max-age=3600";

@@ -27,6 +27,9 @@ public sealed class Bot
     /// </summary>
     public DateTimeOffset? DeletedAt { get; set; }
 
+    /// <summary>REL-64: only the builder finds, writes to and sees the QR code of a private bot.</summary>
+    public bool Private { get; set; }
+
     /// <summary>REL-51: PNG, JPEG or WebP; null when the bot has no icon.</summary>
     public byte[]? Icon { get; set; }
     public string? IconType { get; set; }
