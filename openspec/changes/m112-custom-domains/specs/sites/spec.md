@@ -23,7 +23,7 @@ A host SHALL be a public DNS name: Unicode names become punycode, at least two l
 
 #### Scenario: Good hosts
 - **WHEN** the owner adds `WWW.Example.IR.` or `فروشگاه.ir`
-- **THEN** `www.example.ir` and `xn--mgbai9azgqp6j.ir` are kept
+- **THEN** `www.example.ir` and `xn--mgbtj4c7ad63e.ir` are kept
 
 #### Scenario: Bad and Dalan hosts
 - **WHEN** the owner adds `1.2.3.4`, `localhost`, `example`, `-a.ir`, `dalanet.ir`, `x.dalans.ir` or `api.dalanet.ir`

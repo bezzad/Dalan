@@ -88,6 +88,30 @@ public sealed class SitesOptions
     /// <summary>SITE-30: the relying party id of the passkeys: the host of <see cref="Domain"/>.</summary>
     public string PasskeyRpId => HostOnly(Domain).ToLowerInvariant();
 
+    /// <summary>SITE-45: own domains (custom hosts) of sites; false: none is added, checked, routed or given a certificate.</summary>
+    public bool CustomDomainsEnabled { get; set; }
+
+    /// <summary>SITE-45: the most own domains one site may have.</summary>
+    public int CustomDomainsPerSite { get; set; }
+
+    /// <summary>SITE-50: how often an active own domain is checked again.</summary>
+    public int CustomDomainRecheckHours { get; set; }
+
+    /// <summary>SITE-47: checks of own domains per user per minute.</summary>
+    public int CustomDomainChecksPerMinute { get; set; }
+
+    /// <summary>SITE-47: the time one DNS lookup or certificate check may take.</summary>
+    public int CustomDomainLookupSeconds { get; set; }
+
+    /// <summary>SITE-47: comma separated DNS servers for the checks, for example "1.1.1.1,8.8.8.8". Empty: the server's own.</summary>
+    public string CustomDomainDnsServers { get; set; } = "";
+
+    /// <summary>SITE-47: the server's public IPv4 address, the A record of a main domain. Empty: main domains are refused.</summary>
+    public string PublicIPv4 { get; set; } = "";
+
+    /// <summary>SITE-47: "host:port" of the front proxy for the certificate check, for example "127.0.0.1:443". Empty: not checked.</summary>
+    public string CertificateProbe { get; set; } = "";
+
     public long MaxBodyBytes => MaxBodyMb * 1024L * 1024L;
 
     public long MaxAnswerBytes => MaxAnswerMb * 1024L * 1024L;

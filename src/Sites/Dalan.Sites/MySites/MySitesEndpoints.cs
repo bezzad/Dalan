@@ -1,5 +1,6 @@
 using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
+using Dalan.Sites.Domains;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
 using Dalan.Sites.Passkeys;
@@ -98,16 +99,22 @@ internal static class MySitesEndpoints
         });
 
         sites.MapDelete("/{siteId:long}", async (long siteId, HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IUserDirectory users,
-            SiteTraffic traffic) =>
+            SiteTraffic traffic, CustomDomains domains, DomainNotice notice) =>
         {
             var userId = TunnelEndpoints.UserId(http);
             var access = await users.GetAccessAsync(userId, http.RequestAborted);
+            // SITE-50: its own domains go with it (the database removes their rows).
+            var hosts = await domains.ListAsync(siteId, http.RequestAborted);
             // SEC-15: an admin deletes other users' sites only with the second factor on.
             if (await book.DeleteAsync(userId, access.ActsAsAdmin, siteId, http.RequestAborted) is not { } name)
                 return SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this id.");
             hub.Drop(name);
             logins.Forget(name);
             traffic.Forget(name);
+            domains.ForgetSite(name);
+            // The owner who deletes the site knows; when an admin did it, the owner hears of each domain.
+            foreach (var host in hosts.Where(row => row.OwnerUserId != userId))
+                await notice.SiteDeletedAsync(host, http.RequestAborted);
             return Results.NoContent();
         });
     }
