@@ -7,4 +7,4 @@
 
 ## 3. Docs and gate
 - [x] 3.1 m100 spec: REL-64 out of m100 (now here); ARCHITECTURE.md (decision 85)
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m101
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m101
