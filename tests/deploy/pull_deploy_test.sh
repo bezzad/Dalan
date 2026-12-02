@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rules: OPS-16, OPS-17
 # Rule: DEL-08
+# Rule: DEL-11
 # Rule: OPS-23
 # Rule: OPS-27
 # deploy/pull-deploy.sh against a local git repository whose build and deploy scripts are fakes.
@@ -158,3 +159,15 @@ grep -qx 'OnUnitInactiveSec=1min' "$root/deploy/dalan-pull.timer" || fail "the t
 grep -qF 'tests/delivery/release_smoke_test.sh' "$root/scripts/build-release.sh" || fail "no /health smoke test before the switch"
 grep -qF '/ready' "$root/deploy/deploy.sh" || fail "no /ready check after the switch"
 echo "PASS OPS-16 every minute; /health before the switch, /ready after it"
+
+# Rule: DEL-11 a running release with a signed manifest keeps its signed agent files; the server's own Linux build never replaces them.
+echo "signed linux" > "$DEPLOY_DIR/releases/old/agent/dalan-linux-x64"
+echo '{"version":"1"}' > "$DEPLOY_DIR/releases/old/agent/manifest.json"
+echo sig > "$DEPLOY_DIR/releases/old/agent/manifest.sig"
+cp "$script" "$work/deploy/pull-deploy.sh"
+commit "after a signed release"; git -C "$work" push -q "$DALAN_REPO" main
+sha=$(git -C "$work" rev-parse HEAD | cut -c1-12)
+bash "$script" > /dev/null || fail "the run after a signed release failed"
+[ "$(cat "$DEPLOY_DIR/releases/$sha/agent/dalan-linux-x64")" = "signed linux" ] || fail "the server's build replaced the signed Linux agent"
+cmp -s "$DEPLOY_DIR/releases/old/agent/manifest.sig" "$DEPLOY_DIR/releases/$sha/agent/manifest.sig" || fail "the signature was not kept"
+echo "PASS DEL-11 a server build keeps the signed agent files of the running release"

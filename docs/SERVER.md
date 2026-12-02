@@ -219,13 +219,14 @@ Visitors do not see that gap (OPS-22, m73): Caddy asks `/ready` on `127.0.0.1:50
 Fallbacks, both over SSH with `deploy/deploy.sh`: it sends the release with `rsync` to a new folder (only the parts that differ from the current release go over the network), checks `/ready` after the switch and rolls back by itself. It opens one SSH connection with up to 5 tries of 30 seconds (`SSH_TRIES`, `SSH_TIMEOUT`), because the link to Iran stalls now and then.
 
 - From your computer, when the server cannot reach GitHub: `bash scripts/build-release.sh out`, then `DEPLOY_HOST=root@<server> SYSTEMCTL=systemctl bash deploy/deploy.sh out manual-<name>` and `ssh root@<server> chown -R deploy:deploy /opt/dalan/releases`.
-- A release, a CI run by hand: Actions, workflow `ci`, "Run workflow" on `main`, tick "Release" (input `deploy`). It is the only way to build the Windows and macOS agents (`dalan-windows-x64.exe`, `dalan-windows-arm64.exe`, `dalan-macos-arm64`, `dalan-macos-x64`, DEL-08, DEL-12): run it after a change in `agent/`, or `gh workflow run ci --repo bezzad/Dalan --ref main -f deploy=true`. The server's own builds keep those files. It needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
+- A release, a CI run by hand: Actions, workflow `ci`, "Run workflow" on `main`, tick "Release" (input `deploy`). It is the only way to build the Windows and macOS agents (`dalan-windows-x64.exe`, `dalan-windows-arm64.exe`, `dalan-macos-arm64`, `dalan-macos-x64`, DEL-08, DEL-12): run it after a change in `agent/`, or `gh workflow run ci --repo bezzad/Dalan --ref main -f deploy=true`. The server's own builds keep those files; after a signed release (DEL-11) they keep every agent file and the manifest. It needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
 
 | Secret | Value |
 |---|---|
 | `DEPLOY_HOST` | `deploy@<server>` |
 | `DEPLOY_SSH_KEY` | the private key: the whole output of `cat ~/.ssh/dalan-deploy` |
 | `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan <server>` |
+| `AGENT_SIGNING_KEY` | DEL-11: the private key that signs `agent/manifest.json` (ECDSA P-256, PKCS#8 PEM). Its public key is in `agent/Dalan.Agent/ReleaseManifest.cs`. Made on 2026-12-02; a release with no key stops. A new key: `openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt -out key.pem`, the public part with `openssl ec -in key.pem -pubout`; installed agents trust only the old key until they are installed again. |
 
 "Connection closed by <server> port 22" or "No SSH connection" in a deploy log is a stall: run it again. On the server, `journalctl -u ssh | grep 'Timeout before authentication'` shows it. A server set up before 2026-11-19 may not have `rsync`: run `install.sh` again, or `sudo apt-get install rsync`. A change of `dalan.env` by hand needs `sudo systemctl restart dalan`.
 

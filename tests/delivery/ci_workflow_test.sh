@@ -76,6 +76,12 @@ grep -qF '{ os: windows-11-arm, rid: win-arm64, from: dalan.exe, file: dalan-win
 grep -qF '"dalan-windows-arm64.exe"' "$root/src/Sites/Dalan.Sites/Downloads/AgentDownloads.cs" || fail "the server does not offer dalan-windows-arm64.exe"
 echo "PASS DEL-12 the agent for Windows on ARM is built and offered"
 
+# DEL-11: the release signs the agent files with the repository secret, in a step of its own, before the deploy.
+grep -qF 'AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}' "$ci" || fail "the release does not get the signing key"
+grep -qF 'bash scripts/sign-agent.sh out/agent' "$ci" || fail "the release does not sign the agent files"
+[ "$(grep -c 'secrets.AGENT_SIGNING_KEY' "$ci")" = 1 ] || fail "the signing key reaches more than one step"
+echo "PASS DEL-11 the release signs the agent files"
+
 # DEL-10: a private repository pays for minutes. Mac, Windows and ARM machines, the Docker image and the release files
 # only in a release (deploy on); a normal run is Linux only.
 job() { awk -v name="  $1:" '$0 == name { on = 1; print; next } on && /^  [a-z]/ { exit } on' "$ci"; }
