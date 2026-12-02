@@ -6,4 +6,4 @@
 - [x] 1.4 Failing tests, then pages: the API with `before`, `limit`, `older` and `Sites:TrafficPageSize`; Newer and Older on the card (SITE-44)
 
 ## 2. Gate
-- [ ] 2.1 CI green on GitHub; review the whole diff; merge; archive m111; deploy
+- [x] 2.1 CI green on GitHub; review the whole diff; merge; archive m111; deploy
