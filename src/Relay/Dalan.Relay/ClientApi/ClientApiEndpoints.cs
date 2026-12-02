@@ -8,6 +8,7 @@ using Dalan.Relay.Files;
 using Dalan.Relay.Live;
 using Dalan.Relay.Mcp;
 using Dalan.Relay.Push;
+using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -82,7 +83,7 @@ internal static class ClientApiEndpoints
     }
 
     /// <summary>REL-13: this is how a person reaches a bot from its link (/@name).</summary>
-    private static async Task<IResult> FindBotAsync(string username, HttpContext http, IDbContextFactory<RelayDb> dbFactory)
+    private static async Task<IResult> FindBotAsync(string username, HttpContext http, IDbContextFactory<RelayDb> dbFactory, ISiteDirectory sites)
     {
         var userId = ClientApiFilter.UserId(http);
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
@@ -90,14 +91,20 @@ internal static class ClientApiEndpoints
         var bot = await db.Bots.AsNoTracking()
             // REL-64: a private bot is only its builder's.
             .Where(b => b.Username.ToLower() == username.ToLower() && b.DeletedAt == null && (!b.Private || b.OwnerUserId == userId))
-            .Select(b => new { b.Id, b.Username, b.Name, b.SuspendedAt, IconVersion = b.IconType != null ? b.IconVersion : 0 })
+            .Select(b => new { b.Id, b.Username, b.Name, b.SuspendedAt, IconVersion = b.IconType != null ? b.IconVersion : 0, b.Private, b.Site, b.OwnerUserId })
             .FirstOrDefaultAsync(http.RequestAborted);
 #pragma warning restore CA1304, CA1311, CA1862
         if (bot is null) return BotNotFound();
 
+        // REL-67: the console of a private bot, for its builder only, while the linked site is still theirs.
+        string? console = null;
+        if (bot is { Private: true, Site: { } site } && bot.OwnerUserId == userId
+            && await sites.FindAsync(site, http.RequestAborted) is { } found && found.OwnerUserId == userId)
+            console = found.Url;
+
         var started = await db.Memberships.AnyAsync(
             m => m.BotId == bot.Id && m.UserId == userId && m.State == MembershipState.Active, http.RequestAborted);
-        return ApiJson.Ok(new FoundBotJson(bot.Id, bot.Username, bot.Name, started, bot.SuspendedAt is not null, bot.IconVersion));
+        return ApiJson.Ok(new FoundBotJson(bot.Id, bot.Username, bot.Name, started, bot.SuspendedAt is not null, bot.IconVersion, console));
     }
 
     /// <summary>

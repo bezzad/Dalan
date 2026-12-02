@@ -1,4 +1,4 @@
-// Rules: CLI-45, CLI-80, CLI-91, CLI-115, CLI-128, CLI-151
+// Rules: CLI-45, CLI-80, CLI-91, CLI-115, CLI-128, CLI-151, CLI-153
 // The chat page is the bot's own page: its icon and name, then search, the bell, the user menu and the Dalan mark.
 // A press on the icon or the name opens the bot's details.
 import assert from "node:assert/strict";
@@ -34,10 +34,10 @@ Object.assign(globalThis, {
   },
 });
 
-const { botInfo, botLink, chatHeader, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
+const { botInfo, botLink, chatHeader, consoleLink, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
 
-const t = (key: "search" | "close" | "botInfo" | "lightOn" | "lightSlow" | "lightOff") =>
-  ({ search: "Search", close: "Close", botInfo: "Bot details", lightOn: "Online", lightSlow: "Slow", lightOff: "Offline" })[key];
+const t = (key: "search" | "close" | "botInfo" | "console" | "lightOn" | "lightSlow" | "lightOff") =>
+  ({ search: "Search", close: "Close", botInfo: "Bot details", console: "Console", lightOn: "Online", lightSlow: "Slow", lightOff: "Offline" })[key];
 const tool = (name: string) => { const element = new FakeElement("button"); element.setAttribute("class", name); return element as unknown as HTMLElement; };
 
 test("CLI-45 the chat header shows only the bot's icon and name, then search, the bell, the user menu and the Dalan mark", () => {
@@ -50,7 +50,7 @@ test("CLI-45 the chat header shows only the bot's icon and name, then search, th
   assert.equal(text, "AArcane");
   assert.doesNotMatch(text, /@mofid|online/);
   const buttons = all(element).filter(child => child.tag === "button").map(child => child.className);
-  assert.deepEqual(buttons.filter(name => name !== "round close"), ["bot-info", "round search", "menu bell", "menu user", "home"]);
+  assert.deepEqual(buttons.filter(name => name !== "round close"), ["bot-info", "round search", "round console", "menu bell", "menu user", "home"]);
   assert.ok(!all(element).some(child => child.className.includes("theme")), "no theme button");
   assert.doesNotMatch(text, /Back|بازگشت/);
   assert.ok(!all(element).some(child => child.className.includes("lang")), "no language button");
@@ -202,4 +202,19 @@ test("CLI-91 the offline bar hides when the bot comes back or is suspended", () 
 
   bar.update({ online: false, last_seen: null }, true);
   assert.ok(element.hidden, "a suspended bot shows its own error instead");
+});
+
+test("CLI-153 the console button shows only when the server gives a link, and opens only http(s)", () => {
+  const header = chatHeader({ username: "mofid", t, onSearch: () => {}, onInfo: () => {}, tools: [] });
+  const button = all(header.element as unknown as FakeElement).find(child => child.className === "round console")!;
+  assert.ok(button.hidden, "hidden at first");
+  header.showConsole("https://k3x9q2pc.dalans.ir/");
+  assert.ok(!button.hidden, "shown for the builder");
+  header.showConsole(null);
+  assert.ok(button.hidden, "hidden again");
+  header.showConsole("javascript:alert(1)");
+  assert.ok(button.hidden, "a bad link is never shown");
+  assert.equal(consoleLink("https://k3x9q2pc.dalans.ir/"), "https://k3x9q2pc.dalans.ir/");
+  assert.equal(consoleLink("data:text/html,x"), null);
+  assert.equal(consoleLink(undefined), null);
 });
