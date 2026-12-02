@@ -2179,6 +2179,38 @@
     "risky": true,
     "restart": false
   },
+  "Sites:AgentUpdateHealthSeconds": {
+    "group": "Sites",
+    "name": {
+      "fa": "مهلت سلامت نسخه تازه عامل",
+      "en": "New agent version health time"
+    },
+    "help": {
+      "fa": "نسخه تازه عامل باید در این مدت وصل شود، وگرنه به نسخه قبلی برمی‌گردد.",
+      "en": "A new agent version must connect within this time, or the agent goes back to the one before."
+    },
+    "unit": "seconds",
+    "min": 10,
+    "max": 3600,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:AgentUpdateIdleSeconds": {
+    "group": "Sites",
+    "name": {
+      "fa": "بیکاری پیش از به‌روزرسانی عامل",
+      "en": "Agent idle before update"
+    },
+    "help": {
+      "fa": "عامل نسخه تازه را وقتی نصب می‌کند که این مدت هیچ درخواستی به سایت نیامده باشد.",
+      "en": "The agent installs a new version only after no visitor request for this long."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 86400,
+    "risky": false,
+    "restart": false
+  },
   "Sites:CloseWaitSeconds": {
     "group": "Sites",
     "name": {

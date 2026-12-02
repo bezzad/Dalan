@@ -3,7 +3,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>AGT-25: "dalan start" runs one version from the versions folder and starts it again after a crash.</summary>
+/// <summary>AGT-25: "dalan start" runs one version from the versions folder and starts it again after a crash. AGT-30: the switch to an update.</summary>
 public sealed class LauncherTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("dalan-launcher").FullName;
@@ -136,6 +136,65 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal("/c/dalan.json", CommandLine.Parse(["run", "--config", "/c/dalan.json"]).Config);
         Assert.Equal(CommandKind.Start, CommandLine.Parse(["start"]).Kind);
         Assert.Contains("dalan run", CommandLine.Help, StringComparison.Ordinal);
+    }
+
+    /// <summary>AGT-30: version 1.4.0 downloads 1.5.0 and asks for the switch (AGT-26); <paramref name="second"/> is the run of 1.5.0.</summary>
+    private Launcher Switching(Func<string, int> second, params int[] more)
+    {
+        var index = 0;
+        return new Launcher(Versions, Self(), "1.4.0", (file, arguments, _) =>
+        {
+            _runs.Add((file, [.. arguments]));
+            var run = index++;
+            if (run == 0)
+            {
+                Directory.CreateDirectory(Path.Combine(Versions, "1.5.0"));
+                File.WriteAllText(Path.Combine(Versions, "1.5.0", "dalan"), "agent 1.5.0");
+                Launcher.WritePending(Versions, "1.5.0", TimeSpan.FromSeconds(60));
+                return Task.FromResult(Launcher.UpdateExitCode);
+            }
+
+            return Task.FromResult(run == 1 ? second(file) : more[run - 2]);
+        }, _output)
+        {
+            Delay = (wait, _) =>
+            {
+                _waits.Add(wait);
+                return Task.CompletedTask;
+            },
+        };
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-30")]
+    public async Task AGT30_the_launcher_switches_to_the_new_version_and_keeps_it_when_its_tunnel_opens()
+    {
+        var launcher = Switching(file =>
+        {
+            Launcher.MarkHealthy(file); // "dalan run" does this when its tunnel opens.
+            return 0;
+        });
+
+        Assert.Equal(0, await launcher.RunAsync([], Cancel));
+
+        Assert.Equal([Path.Combine(Versions, "1.4.0", "dalan"), Path.Combine(Versions, "1.5.0", "dalan")], _runs.Select(run => run.File));
+        Assert.Equal("1.5.0", (await File.ReadAllTextAsync(Path.Combine(Versions, "current"), Cancel)).Trim());
+        Assert.Null(Launcher.ReadPending(Versions));
+        Assert.Equal([TimeSpan.FromSeconds(60)], _waits);
+        Assert.DoesNotContain("Going back", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-30")]
+    public async Task AGT30_a_new_version_that_fails_is_replaced_by_the_one_before()
+    {
+        var launcher = Switching(_ => 1, 0);
+
+        Assert.Equal(0, await launcher.RunAsync([], Cancel));
+
+        Assert.Equal(["1.4.0", "1.5.0", "1.4.0"], _runs.Select(run => Path.GetFileName(Path.GetDirectoryName(run.File))));
+        Assert.Equal("1.4.0", (await File.ReadAllTextAsync(Path.Combine(Versions, "current"), Cancel)).Trim());
+        Assert.Contains("Going back to 1.4.0", _output.ToString(), StringComparison.Ordinal);
     }
 
     private sealed class RunComparer : IEqualityComparer<(string File, string[] Arguments)>

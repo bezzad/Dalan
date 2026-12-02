@@ -79,8 +79,8 @@ a small ring buffer, so a phone that sleeps does not lose output.
   channel (m109: every release restarts the server, so every agent opens a new session and hears of it; no push needed). The agent downloads `/downloads/<file>` and `manifest.json` + `manifest.sig` in the background.
 - Signature: ECDSA P-256 over `manifest.json` (version, file names, SHA-256 of each). The public key is in the agent; the
   private key is a CI secret and never on the server. No Authenticode or Apple signing (decision 6).
-- Install when idle: no open console session, no shell, no request for `Agent:UpdateIdleSeconds`. Switch `current`, the
-  launcher restarts; the new version must open its tunnel within `Agent:UpdateHealthSeconds`, else the launcher puts
+- Install when idle: no open console session, no shell, no request for `Sites:AgentUpdateIdleSeconds`. Switch `current`, the
+  launcher restarts; the new version must open its tunnel within `Sites:AgentUpdateHealthSeconds`, else the launcher puts
   `current` back and reports `rollback`.
 - Blocked: the file vanished or cannot be run (an antivirus): report `blocked`, keep the old one, print a warning in
   `dalan status`, and send the owner a notice (push, else email).
@@ -108,7 +108,7 @@ a small ring buffer, so a phone that sleeps does not lose output.
 
 ## 9. Settings
 Server (admin panel, rule 4), start values:
-- `Agent:UpdateIdleSeconds` 120, `Agent:UpdateHealthSeconds` 60, `Sites:AgentMinVersion` empty (none; m109 put it in the Sites section, which owns the tunnel).
+- `Sites:AgentUpdateIdleSeconds` 120, `Sites:AgentUpdateHealthSeconds` 60, `Sites:AgentMinVersion` empty (none); m109 and m110 put them in the Sites section, which owns the tunnel.
 - `Agent:HaltFailurePercent` 5, `Agent:HaltMinReports` 20, `Agent:StableMinReports` 10.
 - `Agent:BetaUsers` (user ids, start empty).
 - `Sites:ConsoleCodeMinutes` 10 (first passkey code life).

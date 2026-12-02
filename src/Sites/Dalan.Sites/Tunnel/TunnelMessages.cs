@@ -26,8 +26,14 @@ internal sealed record SiteAddress(string Name, string Url);
 
 internal sealed record DemoAddress(string Id, string Url, DateTimeOffset ExpiresAt);
 
-/// <summary>SITE-43: a newer agent is out; <see cref="MinVersion"/> is the oldest one the server still takes, if any.</summary>
-internal sealed record AgentUpdate(string Version, string? MinVersion);
+/// <summary>
+/// SITE-43: a newer agent is out; <see cref="MinVersion"/> is the oldest one the server still takes, if any.
+/// SITE-44: how the agent updates (AGT-26, AGT-30).
+/// </summary>
+internal sealed record AgentUpdate(string Version, string? MinVersion, int IdleSeconds, int HealthSeconds);
+
+/// <summary>SITE-43: the 426 answer; SITE-44: with the time the new version gets to open its tunnel.</summary>
+internal sealed record UpdateRequired(string Error, string Message, int HealthSeconds);
 
 internal sealed record OpenSessionAnswer(
     string Session, SiteAddress[] Sites, int MaxBodyMb, DemoAddress? Demo, int StreamChunkKb, int StreamWindow,
