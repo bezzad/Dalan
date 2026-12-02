@@ -30,7 +30,7 @@ A host SHALL be a public DNS name: Unicode names become punycode, at least two l
 - **THEN** each fails with `bad_domain` or `dalan_domain`, and nothing is kept
 
 ### Requirement: SITE-47 Add and check an own domain
-Adding a host SHALL answer its records: a CNAME to `<name>.<Sites:Domain>` (for a main domain an A record to `Sites:PublicIPv4`; `apex_not_supported` while it is empty) and TXT `_dalan.<host>` with the token. Check SHALL answer `txt`, `points` and `certificate` each on its own, with a reason when one fails (design decision 5). Only `txt` and `points` together SHALL make the host active. Checks per user SHALL be limited (`Sites:CustomDomainChecksPerMinute`); add, verify and remove are audited.
+Adding a host SHALL answer its records: a CNAME to `<name>.<Sites:Domain>` (for a main domain an A record to `Sites:PublicIPv4`; `apex_not_supported` while it is empty) and TXT `_dalan.<host>` with the token. Check SHALL answer `txt`, `points` and `certificate` each on its own, with a reason when one fails (design decision 5). Only `txt` and `points` together make it active. Checks per user are limited (`Sites:CustomDomainChecksPerMinute`); add, verify, remove are audited.
 
 #### Scenario: Records of a subdomain
 - **WHEN** the owner of `shop` adds `www.example.ir`
