@@ -65,6 +65,8 @@ internal static class ShowcaseEndpoints
 
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         if (!await BuilderEndpoints.MayChangeAsync(db, builderBots, http, botId)) return BuilderEndpoints.BotNotFound();
+        if (await db.Bots.AnyAsync(b => b.Id == botId && b.Private, http.RequestAborted))
+            return ApiJson.Error(StatusCodes.Status409Conflict, "bot_private", "A private bot is not listed. Make it public first.");
 
         var entry = await db.Showcase.FirstOrDefaultAsync(e => e.BotId == botId, http.RequestAborted);
         if (entry is null)

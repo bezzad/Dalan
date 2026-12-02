@@ -300,7 +300,7 @@ export function botFlow(context: FlowContext): HTMLElement {
         const made = await api.createBot(username.value.trim().replace(/^@/, ""), botName.value.trim());
         // CLI-147: the new bot joins the list, chosen.
         bots = [...(bots ?? []), { id: made.id, username: made.username, name: made.name, created_at: new Date().toISOString(),
-          online: false, slow: false, last_seen: null, suspended: false, icon_version: 0, showcase: null }];
+          online: false, slow: false, last_seen: null, suspended: false, icon_version: 0, showcase: null, private: false }];
         chosen = String(made.id);
         token = made.token;
         username.value = "";

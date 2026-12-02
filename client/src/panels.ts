@@ -34,6 +34,13 @@ export interface BuilderBot {
   icon_version: number;
   /** REL-40: null when the bot is not in the showcase. */
   showcase: ShowcaseEntry | null;
+  /** REL-64: only the builder finds and chats with a private bot. */
+  private: boolean;
+}
+
+/** CLI-154: turning "Private" on stops other people's chats, so it asks first; turning it off does not. */
+export function asksBeforePrivate(next: boolean): boolean {
+  return next;
 }
 
 export type NewToken = { id: number; username: string; name: string; token: string };

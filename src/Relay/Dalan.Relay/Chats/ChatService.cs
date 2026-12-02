@@ -66,6 +66,7 @@ public sealed class ChatService(
 
         var sender = await users.FindAsync(userId, cancellationToken);
         if (sender is null) return (ChatError.UnknownUser, null);
+        if (await IsPrivateToOthersAsync(botId, userId, cancellationToken)) return (ChatError.UnknownBot, null);
 
         MessageReply? reply = null;
         if (replyTo is { } targetSeq && (reply = await FindReplyAsync(botId, userId, targetSeq, cancellationToken)) is null)
@@ -476,6 +477,13 @@ public sealed class ChatService(
         await transaction.CommitAsync(cancellationToken);
         outbox.Wake();
         return ChatError.None;
+    }
+
+    /// <summary>REL-64: a private bot is only its builder's; to anyone else it does not exist.</summary>
+    private async Task<bool> IsPrivateToOthersAsync(long botId, long userId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Bots.AnyAsync(b => b.Id == botId && b.Private && b.OwnerUserId != userId, cancellationToken);
     }
 
     internal static async Task<long> NextVersionAsync(RelayDb db, long botId, long userId, CancellationToken cancellationToken) =>
