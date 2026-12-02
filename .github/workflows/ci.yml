@@ -311,6 +311,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # OPS-28: deploy/version.sh counts the commits of main for the shown version.
       - uses: actions/download-artifact@v8
         with:
           name: release
@@ -344,4 +346,5 @@ jobs:
       - name: Deploy
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-        run: bash deploy/deploy.sh out "${GITHUB_SHA::12}"
+        # OPS-28: the shown version (footer, CLI-72) is given, never left to the 12-character commit.
+        run: bash deploy/deploy.sh out "${GITHUB_SHA::12}" "$(bash deploy/version.sh . "$GITHUB_SHA")"

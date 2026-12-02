@@ -133,3 +133,10 @@ git -C "$src" checkout -q main
 bash "$src/deploy/deploy.sh" "$tmp/pkg" "${sha::11}" "2026.11.20-old" >/dev/null || fail "deploy from a checkout on a branch failed"
 grep -qx "Dalan__Version=2026.11.20-old" "$tmp/server/releases/${sha::11}/version.env" || fail "a checkout on a branch changed the given text"
 echo "PASS OPS-17 deploy.sh works out the shown version when an old installed pull-deploy.sh passes none"
+
+# Rule: OPS-28 the CI deploy step gives the shown version (and the full history to count it), so the footer is never empty
+ci="$(dirname "$deploy")/../.github/workflows/ci.yml"
+step=$(awk '/^  deploy:/{on=1} on' "$ci")
+echo "$step" | grep -q 'fetch-depth: 0' || fail "the deploy job does not fetch the full history"
+echo "$step" | grep -q 'deploy.sh out "${GITHUB_SHA::12}" "$(bash deploy/version.sh' || fail "the deploy step does not pass the shown version"
+echo "PASS OPS-28 the CI deploy passes the shown version"
