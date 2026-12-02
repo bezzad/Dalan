@@ -470,6 +470,9 @@ class FakeDalan(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        # Said plainly: an HTTP/1.0 answer with no Connection header let .NET reuse a socket this server had closed
+        # (now and then "premature EOF" on the next request).
+        self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
 
