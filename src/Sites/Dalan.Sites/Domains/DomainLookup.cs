@@ -9,10 +9,10 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Sites.Domains;
 
-/// <summary>SITE-47: what DNS says of a host: the CNAME chain of its A lookup and its IPv4 addresses.</summary>
+/// <summary>SITE-48: what DNS says of a host: the CNAME chain of its A lookup and its IPv4 addresses.</summary>
 public sealed record HostRecords(IReadOnlyList<string> Cnames, IReadOnlyList<IPAddress> Addresses);
 
-/// <summary>SITE-47: the DNS questions of the own domain check. Null means DNS did not answer (never a no).</summary>
+/// <summary>SITE-48: the DNS questions of the own domain check. Null means DNS did not answer (never a no).</summary>
 public interface IDomainLookup
 {
     /// <summary>The texts of the TXT records of <paramref name="name"/>; empty when there are none.</summary>
@@ -24,13 +24,13 @@ public interface IDomainLookup
     Task<string?> ZoneAsync(string host, CancellationToken cancellationToken);
 }
 
-/// <summary>SITE-47: true when the front proxy gives the host a valid HTTPS certificate.</summary>
+/// <summary>SITE-48: true when the front proxy gives the host a valid HTTPS certificate.</summary>
 public interface ICertificateProbe
 {
     Task<bool> ReadyAsync(string host, CancellationToken cancellationToken);
 }
 
-/// <summary>SITE-47: asks DNS with DnsClient, with no cache, so a new record is seen at once.</summary>
+/// <summary>SITE-48: asks DNS with DnsClient, with no cache, so a new record is seen at once.</summary>
 internal sealed class DnsLookup(IOptionsMonitor<SitesOptions> options) : IDomainLookup
 {
     public async Task<IReadOnlyList<string>?> TxtAsync(string name, CancellationToken cancellationToken)
@@ -90,7 +90,7 @@ internal sealed class DnsLookup(IOptionsMonitor<SitesOptions> options) : IDomain
 }
 
 /// <summary>
-/// SITE-47: a TLS handshake to the front proxy (<see cref="SitesOptions.CertificateProbe"/>) with the host as the server
+/// SITE-48: a TLS handshake to the front proxy (<see cref="SitesOptions.CertificateProbe"/>) with the host as the server
 /// name, checked as a browser would. It also makes the front proxy get the certificate on its first visit (OPS-15).
 /// </summary>
 internal sealed class CertificateProbe(IOptionsMonitor<SitesOptions> options) : ICertificateProbe

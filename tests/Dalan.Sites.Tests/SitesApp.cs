@@ -49,6 +49,10 @@ internal static class SitesApp
         return (browser, userId, made.GetProperty("key").GetString()!);
     }
 
+    /// <summary>ADM-32: the builder gets every agent release, not only public ones.</summary>
+    public static async Task BetaAsync(this HttpClient browser) =>
+        (await browser.PutAsJsonAsync("/api/sites/agent-channel", new { beta = true }, Cancel)).EnsureSuccessStatusCode();
+
     public static async Task<HttpClient> AdminAsync(this DalanApp app) => (await app.LoginAsync("Owner", AdminPhone)).Browser;
 
     /// <summary>A client that calls the tunnel doors with an access key.</summary>
@@ -63,7 +67,7 @@ internal static class SitesApp
     public static HttpClient Visitor(this DalanApp app, string site, string endPoint = "5.6.7.8:1234") =>
         app.VisitorOf($"{site}.{Domain}", endPoint);
 
-    /// <summary>SITE-48: a visitor of any host, for example an own domain of a site.</summary>
+    /// <summary>SITE-49: a visitor of any host, for example an own domain of a site.</summary>
     public static HttpClient VisitorOf(this DalanApp app, string host, string endPoint = "5.6.7.8:1234")
     {
         var client = app.CreateClient(new WebApplicationFactoryClientOptions

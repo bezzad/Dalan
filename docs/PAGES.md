@@ -13,7 +13,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide` | Guide | pick a plan: bot or site; link to Login with Dalan |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
-| `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-159) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
+| `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-161) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
 | `/changelog` | Changelog: every release of main, newest first, fixes tagged | `public.ts`; `changelog.json` made by `client/build.mjs` from the code history (CLI-145); footer, Resources |
@@ -36,7 +36,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |
 | Account | `/dashboard/notifications` | Web Push on this device | everyone |
 | Account | `/dashboard/preferences` | theme, language, calendar | everyone |
-| Building | `/dashboard/keys` | Access keys and the AI prompt (`agents.ts`) | builder or admin |
+| Building | `/dashboard/keys` | Access keys, the AI prompt (`agents.ts`) and the beta agent switch (CLI-159) | builder or admin |
 | Admin | `/dashboard/admin` | Overview: counts, site statistics, agent updates (CLI-158), own domains with Remove (ADM-33) | admin |
 | Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |

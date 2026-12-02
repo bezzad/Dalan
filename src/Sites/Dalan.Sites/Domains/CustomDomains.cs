@@ -9,12 +9,12 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Sites.Domains;
 
-/// <summary>SITE-45: one own domain, with its site and the site's owner.</summary>
+/// <summary>SITE-46: one own domain, with its site and the site's owner.</summary>
 internal sealed record DomainRow(
     long Id, long SiteId, string SiteName, long OwnerUserId, string Host, string Zone, string Token, DateTimeOffset CreatedAt,
     DateTimeOffset? VerifiedAt, DateTimeOffset? LastCheckedAt, string? LastError, DateTimeOffset? StoppedAt)
 {
-    /// <summary>SITE-47: "active" (routed), "failed" (the recheck stopped it) or "waiting" (never active yet).</summary>
+    /// <summary>SITE-48: "active" (routed), "failed" (the recheck stopped it) or "waiting" (never active yet).</summary>
     public string State => VerifiedAt is not null ? DomainState.Active : StoppedAt is not null ? DomainState.Failed : DomainState.Waiting;
 }
 
@@ -25,7 +25,7 @@ internal static class DomainState
     public const string Waiting = "waiting";
 }
 
-/// <summary>SITE-47: each part of a check. An error is null when its part passed.</summary>
+/// <summary>SITE-48: each part of a check. An error is null when its part passed.</summary>
 internal sealed record DomainCheck(bool Txt, bool Points, bool Certificate, string? TxtError, string? PointsError)
 {
     public bool Passed => Txt && Points;
@@ -41,8 +41,8 @@ internal sealed record DomainCheck(bool Txt, bool Points, bool Certificate, stri
 internal enum AddError { None, Off, SiteNotFound, BadDomain, DalanDomain, ApexNotSupported, Taken, Limit }
 
 /// <summary>
-/// SITE-45 to SITE-50: the own domains of sites, in the database and, for the active ones, in memory, so the proxy and the
-/// certificate check ask no database on each request (SITE-48).
+/// SITE-46 to SITE-51: the own domains of sites, in the database and, for the active ones, in memory, so the proxy and the
+/// certificate check ask no database on each request (SITE-49).
 /// </summary>
 internal sealed class CustomDomains(
     IDbContextFactory<SitesDb> dbFactory, IOptionsMonitor<SitesOptions> options, IConfiguration configuration, IFileViewHost view,
@@ -57,7 +57,7 @@ internal sealed class CustomDomains(
         FROM sites.domains d JOIN sites.sites s ON s.id = d.site_id
         """;
 
-    /// <summary>SITE-48: the site of an active own domain, or null (also when own domains are off).</summary>
+    /// <summary>SITE-49: the site of an active own domain, or null (also when own domains are off).</summary>
     public string? SiteOf(string host) =>
         options.CurrentValue.CustomDomainsEnabled && _active.TryGetValue(host.ToLowerInvariant(), out var site) ? site : null;
 
@@ -80,7 +80,7 @@ internal sealed class CustomDomains(
             if (name == site) _active.TryRemove(host, out _);
     }
 
-    /// <summary>SITE-45: the own domains of one site of the owner's, or of every site for the admin (ADM-33).</summary>
+    /// <summary>SITE-46: the own domains of one site of the owner's, or of every site for the admin (ADM-33).</summary>
     public async Task<List<DomainRow>> ListAsync(long? siteId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -96,7 +96,7 @@ internal sealed class CustomDomains(
         return await db.Database.SqlQueryRaw<DomainRow>(Select + " WHERE d.id = {0}", domainId).FirstOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>SITE-46: Dalan's own hosts; they and every name under them are refused.</summary>
+    /// <summary>SITE-47: Dalan's own hosts; they and every name under them are refused.</summary>
     public IEnumerable<string> DalanHosts()
     {
         var settings = options.CurrentValue;
@@ -109,7 +109,7 @@ internal sealed class CustomDomains(
     }
 
     /// <summary>
-    /// SITE-45 to SITE-47: adds a host to a site of the owner's and returns it with its token. The same host on the same site
+    /// SITE-46 to SITE-48: adds a host to a site of the owner's and returns it with its token. The same host on the same site
     /// again returns the row it has.
     /// </summary>
     public async Task<(AddError Error, DomainRow? Row, bool Made)> AddAsync(long ownerUserId, long siteId, string? text, CancellationToken cancellationToken)
@@ -143,7 +143,7 @@ internal sealed class CustomDomains(
     }
 
     /// <summary>
-    /// SITE-47, SITE-50: asks DNS and stores the answer. Both records right: active (and in the proxy); a definite no stops an
+    /// SITE-48, SITE-51: asks DNS and stores the answer. Both records right: active (and in the proxy); a definite no stops an
     /// active host; a DNS error stores nothing. The certificate is asked only when <paramref name="certificate"/> and the
     /// records are right. Returns the check, the row after it, and true when it became active now.
     /// </summary>
@@ -183,7 +183,7 @@ internal sealed class CustomDomains(
         return (check, after, verified, stopped);
     }
 
-    /// <summary>SITE-45, ADM-33: removes a host; it leaves the proxy at once.</summary>
+    /// <summary>SITE-46, ADM-33: removes a host; it leaves the proxy at once.</summary>
     public async Task RemoveAsync(DomainRow row, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -191,7 +191,7 @@ internal sealed class CustomDomains(
         _active.TryRemove(row.Host, out _);
     }
 
-    /// <summary>SITE-50: the active hosts not checked for <see cref="SitesOptions.CustomDomainRecheckHours"/>.</summary>
+    /// <summary>SITE-51: the active hosts not checked for <see cref="SitesOptions.CustomDomainRecheckHours"/>.</summary>
     public async Task<List<DomainRow>> DueAsync(CancellationToken cancellationToken)
     {
         var before = time.GetUtcNow().AddHours(-options.CurrentValue.CustomDomainRecheckHours);
@@ -201,7 +201,7 @@ internal sealed class CustomDomains(
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>SITE-47: the TXT, then the pointer: a CNAME to the site's own name, or only A records to our address.</summary>
+    /// <summary>SITE-48: the TXT, then the pointer: a CNAME to the site's own name, or only A records to our address.</summary>
     private async Task<DomainCheck> AskAsync(DomainRow row, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
@@ -250,7 +250,7 @@ internal sealed class CustomDomains(
     }
 }
 
-/// <summary>SITE-47: at most <see cref="SitesOptions.CustomDomainChecksPerMinute"/> checks per user in each minute, in memory.</summary>
+/// <summary>SITE-48: at most <see cref="SitesOptions.CustomDomainChecksPerMinute"/> checks per user in each minute, in memory.</summary>
 internal sealed class DomainCheckLimit(IOptionsMonitor<SitesOptions> options, TimeProvider time)
 {
     private readonly ConcurrentDictionary<long, (long Minute, int Calls)> _calls = new();

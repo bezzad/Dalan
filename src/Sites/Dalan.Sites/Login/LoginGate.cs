@@ -119,7 +119,7 @@ internal sealed class LoginGate(
     }
 
     /// <summary>
-    /// SITE-51: the way back is on the host the visitor opened: "name.(sites domain)" or an active own domain (only those reach
+    /// SITE-52: the way back is on the host the visitor opened: "name.(sites domain)" or an active own domain (only those reach
     /// the proxy), so the cookies stay on that host. Identity checks it again (AUTH-40, AUTH-55).
     /// </summary>
     private static string ReturnTo(HttpContext http, SitesOptions settings) =>

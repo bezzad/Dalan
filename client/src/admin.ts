@@ -84,10 +84,16 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
           h("thead", {}, h("tr", {}, ...heads.map(head => h("th", {}, t(head))), h("th", {}))),
           h("tbody", {}, ...versions.map(row => h("tr", {},
             ...agentUpdateCells(row, t, n).map(cell => h("td", { dir: "auto" }, cell)),
-            h("td", {}, ...(row.halted ? [h("button", {
-              type: "button",
-              onclick: () => { api.resumeAgentVersion(row.version).then(() => { toast(t("saved")); return load(); }).catch(failed); },
-            }, t("agentResume"))] : []))))))));
+            h("td", {},
+              ...(row.halted ? [h("button", {
+                type: "button",
+                onclick: () => { api.resumeAgentVersion(row.version).then(() => { toast(t("saved")); return load(); }).catch(failed); },
+              }, t("agentResume"))] : []),
+              // CLI-159: a release goes to beta users first; Make public offers it to everyone (ADM-32).
+              ...(row.public ? [] : [h("button", {
+                type: "button",
+                onclick: () => { api.makeAgentVersionPublic(row.version).then(() => { toast(t("saved")); return load(); }).catch(failed); },
+              }, t("agentMakePublic"))]))))))));
     }
     load().catch(failed);
     return section;

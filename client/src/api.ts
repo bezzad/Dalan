@@ -162,6 +162,8 @@ export interface AgentUpdate {
   successes: number;
   failure_percent: number;
   halted: boolean;
+  /** ADM-32: offered to everyone, not only to beta users. */
+  public: boolean;
 }
 
 /** AUTH-37: a login that needs the second factor answers this instead of the user; `totpLogin` finishes it. */
@@ -312,7 +314,7 @@ export interface Site {
   login_mode?: LoginMode;
 }
 
-/** SITE-47: one record to add in the DNS panel. `name` is as the panel wants it ("www", "@", "_dalan.www"). */
+/** SITE-48: one record to add in the DNS panel. `name` is as the panel wants it ("www", "@", "_dalan.www"). */
 export interface DomainRecord {
   type: "CNAME" | "A" | "TXT";
   name: string;
@@ -320,7 +322,7 @@ export interface DomainRecord {
   value: string;
 }
 
-/** SITE-45, SITE-47: an own domain of a site. `error` is the last check's reason, or null. */
+/** SITE-46, SITE-48: an own domain of a site. `error` is the last check's reason, or null. */
 export interface Domain {
   id: number;
   host: string;
@@ -335,7 +337,7 @@ export interface Domain {
   records: DomainRecord[];
 }
 
-/** SITE-45: a site's own domains, whether they are on, the limit, the CNAME target and whether a main domain may be added. */
+/** SITE-46: a site's own domains, whether they are on, the limit, the CNAME target and whether a main domain may be added. */
 export interface SiteDomains {
   enabled: boolean;
   limit: number;
@@ -344,7 +346,7 @@ export interface SiteDomains {
   domains: Domain[];
 }
 
-/** SITE-47: the answer of Check: each part on its own. */
+/** SITE-48: the answer of Check: each part on its own. */
 export interface DomainCheck {
   domain: Domain;
   txt: boolean;
@@ -554,7 +556,7 @@ export const api = {
   /** SITE-27: the site's last requests after the id `after`, oldest first. */
   siteRequests: async (siteId: number, after: number) =>
     (await call<{ requests: SiteRequest[] }>("GET", `/api/sites/${siteId}/requests?after=${after}`)).requests,
-  /** SITE-45 to SITE-47: a site's own domains. */
+  /** SITE-46 to SITE-48: a site's own domains. */
   siteDomains: (siteId: number) => call<SiteDomains>("GET", `/api/sites/${siteId}/domains`),
   addDomain: (siteId: number, host: string) => call<Domain>("POST", `/api/sites/${siteId}/domains`, { host }),
   checkDomain: (siteId: number, domainId: number) => call<DomainCheck>("POST", `/api/sites/${siteId}/domains/${domainId}/check`),
@@ -592,6 +594,11 @@ export const api = {
   /** ADM-30 */
   adminAgentUpdates: () => call<{ versions: AgentUpdate[] }>("GET", "/api/admin/agent-updates"),
   /** ADM-31 */
+  /** ADM-32 */
+  makeAgentVersionPublic: (version: string) => call<{ version: string }>("POST", `/api/admin/agent-updates/${encodeURIComponent(version)}/public`),
+  /** ADM-32, CLI-159 */
+  agentChannel: () => call<{ beta: boolean }>("GET", "/api/sites/agent-channel"),
+  setAgentChannel: (beta: boolean) => call<{ beta: boolean }>("PUT", "/api/sites/agent-channel", { beta }),
   resumeAgentVersion: (version: string) => call<{ version: string }>("POST", `/api/admin/agent-updates/${encodeURIComponent(version)}/resume`),
   /** ADM-25: the last `days` days, today last. */
   adminStats: (days: number) => call<SiteStats>("GET", `/api/admin/stats?days=${days}`),

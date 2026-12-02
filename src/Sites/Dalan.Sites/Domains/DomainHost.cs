@@ -3,7 +3,7 @@ using System.Net;
 
 namespace Dalan.Sites.Domains;
 
-/// <summary>SITE-46: what an own domain may be.</summary>
+/// <summary>SITE-47: what an own domain may be.</summary>
 public static class DomainHost
 {
     private const int MaxLength = 253;

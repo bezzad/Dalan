@@ -10,7 +10,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>SITE-47: DNS in the test: what each name has; <see cref="Down"/> plays a resolver that does not answer.</summary>
+/// <summary>SITE-48: DNS in the test: what each name has; <see cref="Down"/> plays a resolver that does not answer.</summary>
 internal sealed class FakeDns : IDomainLookup
 {
     public ConcurrentDictionary<string, string[]> Txt { get; } = new(StringComparer.Ordinal);
@@ -42,7 +42,7 @@ internal sealed class FakeProbe : ICertificateProbe
     public Task<bool> ReadyAsync(string host, CancellationToken cancellationToken) => Task.FromResult(Ready);
 }
 
-/// <summary>SITE-45 to SITE-51, AUTH-55, ADM-33: a site on the builder's own domain.</summary>
+/// <summary>SITE-46 to SITE-52, AUTH-55, ADM-33: a site on the builder's own domain.</summary>
 public class CustomDomainTests(PostgresServer postgres)
 {
     private const string Issuer = "https://dalanet.ir";
@@ -119,11 +119,11 @@ public class CustomDomainTests(PostgresServer postgres)
     private static HttpClient Server(DalanApp app) => DalanApp.From(app.CreateClient(), "127.0.0.1:40000");
 
     [Theory]
-    [Trait("Rule", "SITE-46")]
+    [Trait("Rule", "SITE-47")]
     [InlineData("WWW.Example.IR.", "www.example.ir")]
     [InlineData("  shop.example.co.ir ", "shop.example.co.ir")]
     [InlineData("فروشگاه.ir", "xn--mgbtj4c7ad63e.ir")]
-    public void SITE46_a_good_host_is_kept_in_lower_case(string text, string kept)
+    public void SITE47_a_good_host_is_kept_in_lower_case(string text, string kept)
     {
         var (host, error) = DomainHost.Normalize(text, ["dalanet.ir", "dalans.ir"]);
         Assert.Equal(kept, host);
@@ -131,7 +131,7 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Theory]
-    [Trait("Rule", "SITE-46")]
+    [Trait("Rule", "SITE-47")]
     [InlineData("1.2.3.4", "bad_domain")]
     [InlineData("[::1]", "bad_domain")]
     [InlineData("localhost", "bad_domain")]
@@ -146,7 +146,7 @@ public class CustomDomainTests(PostgresServer postgres)
     [InlineData("api.dalanet.ir", "dalan_domain")]
     [InlineData("x.dalans.ir", "dalan_domain")]
     [InlineData("DALANS.IR", "dalan_domain")]
-    public void SITE46_bad_and_dalan_hosts_are_refused(string text, string error)
+    public void SITE47_bad_and_dalan_hosts_are_refused(string text, string error)
     {
         var (host, refused) = DomainHost.Normalize(text, ["dalanet.ir", "dalans.ir", ""]);
         Assert.Null(host);
@@ -154,8 +154,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-46")]
-    public async Task SITE46_the_server_refuses_its_own_hosts_and_the_sites_domain()
+    [Trait("Rule", "SITE-47")]
+    public async Task SITE47_the_server_refuses_its_own_hosts_and_the_sites_domain()
     {
         await using var world = await StartWorldAsync(postgres, ("Sites:DemoHost", "demo.test"));
         foreach (var host in (string[])["dalanet.ir", "api.dalanet.ir", "tunnel.test", $"shop.{Domain}", $"a.b.{Domain}", "demo.test"])
@@ -165,9 +165,9 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-45")]
-    [Trait("Rule", "SITE-47")]
-    public async Task SITE47_adding_a_subdomain_shows_the_cname_and_txt_records()
+    [Trait("Rule", "SITE-46")]
+    [Trait("Rule", "SITE-48")]
+    public async Task SITE48_adding_a_subdomain_shows_the_cname_and_txt_records()
     {
         await using var world = await StartWorldAsync(postgres);
         world.Dns.Zones[Host] = "example.ir";
@@ -191,8 +191,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-47")]
-    public async Task SITE47_a_main_domain_needs_the_public_address()
+    [Trait("Rule", "SITE-48")]
+    public async Task SITE48_a_main_domain_needs_the_public_address()
     {
         await using var world = await StartWorldAsync(postgres);
         world.Dns.Zones["example.ir"] = "example.ir";
@@ -215,8 +215,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-45")]
-    public async Task SITE45_a_host_belongs_to_one_site_and_a_site_has_a_limit()
+    [Trait("Rule", "SITE-46")]
+    public async Task SITE46_a_host_belongs_to_one_site_and_a_site_has_a_limit()
     {
         await using var world = await StartWorldAsync(postgres, ("Sites:CustomDomainsPerSite", "2"));
         await AddedAsync(world, "a.example.ir");
@@ -234,8 +234,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-45")]
-    public async Task SITE45_turned_off_no_add_and_no_routing()
+    [Trait("Rule", "SITE-46")]
+    public async Task SITE46_turned_off_no_add_and_no_routing()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -250,8 +250,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-47")]
-    public async Task SITE47_both_records_right_make_it_active_and_audited()
+    [Trait("Rule", "SITE-48")]
+    public async Task SITE48_both_records_right_make_it_active_and_audited()
     {
         await using var world = await StartWorldAsync(postgres);
         var domain = await AddedAsync(world);
@@ -270,8 +270,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-47")]
-    public async Task SITE47_each_part_says_what_is_missing()
+    [Trait("Rule", "SITE-48")]
+    public async Task SITE48_each_part_says_what_is_missing()
     {
         await using var world = await StartWorldAsync(postgres);
         world.Probe.Ready = false;
@@ -308,8 +308,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-47")]
-    public async Task SITE47_checks_are_limited_per_user()
+    [Trait("Rule", "SITE-48")]
+    public async Task SITE48_checks_are_limited_per_user()
     {
         await using var world = await StartWorldAsync(postgres, ("Sites:CustomDomainChecksPerMinute", "2"));
         var id = (await AddedAsync(world)).GetProperty("id").GetInt64();
@@ -325,8 +325,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-48")]
-    public async Task SITE48_an_active_host_reaches_its_site_like_its_dalan_address()
+    [Trait("Rule", "SITE-49")]
+    public async Task SITE49_an_active_host_reaches_its_site_like_its_dalan_address()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -343,8 +343,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-48")]
-    public async Task SITE48_a_waiting_or_removed_host_reaches_no_site()
+    [Trait("Rule", "SITE-49")]
+    public async Task SITE49_a_waiting_or_removed_host_reaches_no_site()
     {
         await using var world = await StartWorldAsync(postgres);
         var domain = await AddedAsync(world);
@@ -362,9 +362,9 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-49")]
+    [Trait("Rule", "SITE-50")]
     [Trait("Rule", "SITE-17")]
-    public async Task SITE49_certificate_for_an_active_host_only_and_only_for_the_server()
+    public async Task SITE50_certificate_for_an_active_host_only_and_only_for_the_server()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -392,8 +392,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-50")]
-    public async Task SITE50_the_recheck_stops_a_host_whose_txt_is_gone_and_tells_the_owner()
+    [Trait("Rule", "SITE-51")]
+    public async Task SITE51_the_recheck_stops_a_host_whose_txt_is_gone_and_tells_the_owner()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -420,8 +420,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-50")]
-    public async Task SITE50_a_dns_error_changes_nothing()
+    [Trait("Rule", "SITE-51")]
+    public async Task SITE51_a_dns_error_changes_nothing()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -438,8 +438,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-50")]
-    public async Task SITE50_a_deleted_site_takes_its_hosts_with_it()
+    [Trait("Rule", "SITE-51")]
+    public async Task SITE51_a_deleted_site_takes_its_hosts_with_it()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -453,9 +453,9 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-51")]
+    [Trait("Rule", "SITE-52")]
     [Trait("Rule", "AUTH-55")]
-    public async Task SITE51_the_dalan_login_works_on_the_own_domain()
+    public async Task SITE52_the_dalan_login_works_on_the_own_domain()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);
@@ -522,8 +522,8 @@ public class CustomDomainTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-51")]
-    public async Task SITE51_a_passkey_site_sends_the_own_domain_to_its_dalan_address()
+    [Trait("Rule", "SITE-52")]
+    public async Task SITE52_a_passkey_site_sends_the_own_domain_to_its_dalan_address()
     {
         await using var world = await StartWorldAsync(postgres);
         await ActiveAsync(world);

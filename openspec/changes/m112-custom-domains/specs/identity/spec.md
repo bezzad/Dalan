@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: AUTH-55 An own domain is a return address too
-An active own domain of a site (SITE-47) SHALL be an allowed return address of the site's login, as `https://<host>/...` with the same checks as the site's own host (AUTH-40), also for the proxy's `/.dalan/callback` (SITE-51). A waiting or removed host SHALL not be.
+An active own domain of a site (SITE-48) SHALL be an allowed return address of the site's login, as `https://<host>/...` with the same checks as the site's own host (AUTH-40), also for the proxy's `/.dalan/callback` (SITE-52). A waiting or removed host SHALL not be.
 
 #### Scenario: Active own domain
 - **GIVEN** `www.example.ir` is active for `shop`, which has Login with Dalan on

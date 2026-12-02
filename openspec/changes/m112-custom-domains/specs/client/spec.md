@@ -12,7 +12,7 @@ An app's page (CLI-140) SHALL have a "My domain" card: each host with its state 
 - **WHEN** the host is active
 - **THEN** its row shows "Active" and a link to `https://www.example.ir`, and no records
 
-### Requirement: CLI-159 The domain guide
+### Requirement: CLI-161 The domain guide
 `/guide/domain?site=<name>&domain=<host>` SHALL be a setup flow (CLI-111) for a builder: open the DNS panel, the pointer record, the TXT record, the CDN off, then a live box. The box SHALL check by itself (5 seconds, slower up to 60, only while the tab is visible, plus "Check now") and show TXT, pointer and HTTPS each with its own state; all done shows "Your domain is active" and the link. Without a domain or app it asks for them first.
 
 #### Scenario: Live checks

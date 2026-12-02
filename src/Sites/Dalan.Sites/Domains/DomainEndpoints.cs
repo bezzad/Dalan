@@ -11,10 +11,10 @@ namespace Dalan.Sites.Domains;
 
 internal sealed record AddDomainRequest(string? Host);
 
-/// <summary>SITE-47: one record to add in the DNS panel: its type, its name there ("@", "www", "_dalan.www"), its full name and value.</summary>
+/// <summary>SITE-48: one record to add in the DNS panel: its type, its name there ("@", "www", "_dalan.www"), its full name and value.</summary>
 internal sealed record DomainRecordJson(string Type, string Name, string FullName, string Value);
 
-/// <summary>SITE-45, SITE-47: an own domain for its owner (and for the admin, ADM-33).</summary>
+/// <summary>SITE-46, SITE-48: an own domain for its owner (and for the admin, ADM-33).</summary>
 internal sealed record DomainJson(
     long Id, string Host, string Site, long OwnerUserId, string State, string? Error, string Url, DateTimeOffset CreatedAt,
     DateTimeOffset? VerifiedAt, DateTimeOffset? LastCheckedAt, DomainRecordJson[] Records)
@@ -32,18 +32,18 @@ internal sealed record DomainJson(
 }
 
 /// <summary>
-/// SITE-45: the own domains of one site, what "My domain" needs: on or off, the limit, the address a CNAME points to, and
+/// SITE-46: the own domains of one site, what "My domain" needs: on or off, the limit, the address a CNAME points to, and
 /// whether a main domain can be added (<see cref="SitesOptions.PublicIPv4"/> is set).
 /// </summary>
 internal sealed record DomainsJson(bool Enabled, int Limit, string Target, bool MainDomains, IEnumerable<DomainJson> Domains);
 
-/// <summary>SITE-47: the answer of Check: each part on its own.</summary>
+/// <summary>SITE-48: the answer of Check: each part on its own.</summary>
 internal sealed record CheckJson(DomainJson Domain, bool Txt, bool Points, bool Certificate, string? TxtError, string? PointsError);
 
 /// <summary>ADM-33: every own domain.</summary>
 internal sealed record AdminDomainsJson(IEnumerable<DomainJson> Domains);
 
-/// <summary>SITE-45 to SITE-47: "My domain" of a site (its owner only), and ADM-33 for the admin.</summary>
+/// <summary>SITE-46 to SITE-48: "My domain" of a site (its owner only), and ADM-33 for the admin.</summary>
 internal static class DomainEndpoints
 {
     public static void MapDomains(this IEndpointRouteBuilder endpoints)

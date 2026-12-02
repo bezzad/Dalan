@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: SITE-45 Own domains of a site
+### Requirement: SITE-46 Own domains of a site
 The Sites service SHALL keep the own domains (custom hosts) of sites in `sites.domains`: the site, the host in lower case, a verify token, and when it was made, verified, last checked and stopped. A host SHALL belong to at most one site. A site SHALL have at most `Sites:CustomDomainsPerSite` hosts. Only the site's owner adds and removes them. With `Sites:CustomDomainsEnabled` off, no host is added, checked, routed or given a certificate.
 
 #### Scenario: One host, one site
@@ -18,7 +18,7 @@ The Sites service SHALL keep the own domains (custom hosts) of sites in `sites.d
 - **WHEN** the owner adds a host
 - **THEN** the call fails with 503 `domains_off`, and a verified host gets no answer from the site
 
-### Requirement: SITE-46 A good host, never Dalan's own
+### Requirement: SITE-47 A good host, never Dalan's own
 A host SHALL be a public DNS name: Unicode names become punycode, at least two labels of `a-z`, `0-9` and `-` (1 to 63 each, not starting or ending with `-`), at most 253 characters, the last label not only digits. IP addresses, `localhost` and names under it SHALL be refused with `bad_domain`. The hosts of `Admin:SiteUrl`, `Admin:BotApiUrl` and `Sites:TunnelUrl`, `Sites:Domain`, `Sites:DemoHost`, the file view host, and every name under any of them SHALL be refused with `dalan_domain`.
 
 #### Scenario: Good hosts
@@ -29,7 +29,7 @@ A host SHALL be a public DNS name: Unicode names become punycode, at least two l
 - **WHEN** the owner adds `1.2.3.4`, `localhost`, `example`, `-a.ir`, `dalanet.ir`, `x.dalans.ir` or `api.dalanet.ir`
 - **THEN** each fails with `bad_domain` or `dalan_domain`, and nothing is kept
 
-### Requirement: SITE-47 Add and check an own domain
+### Requirement: SITE-48 Add and check an own domain
 Adding a host SHALL answer its records: a CNAME to `<name>.<Sites:Domain>` (for a main domain an A record to `Sites:PublicIPv4`; `apex_not_supported` while it is empty) and TXT `_dalan.<host>` with the token. Check SHALL answer `txt`, `points` and `certificate` each on its own, with a reason when one fails (design decision 5). Only `txt` and `points` together make it active. Checks per user are limited (`Sites:CustomDomainChecksPerMinute`); add, verify, remove are audited.
 
 #### Scenario: Records of a subdomain
@@ -51,7 +51,7 @@ Adding a host SHALL answer its records: a CNAME to `<name>.<Sites:Domain>` (for 
 - **WHEN** the owner presses Check three times in a minute
 - **THEN** the third answer is 429 `too_many_checks`
 
-### Requirement: SITE-48 An own domain goes to its site
+### Requirement: SITE-49 An own domain goes to its site
 A request whose host is an active own domain SHALL go to its site exactly as `<name>.<Sites:Domain>` does (SITE-08 to SITE-12): the same login gate, traffic list, per-address limits and pages. The proxy SHALL find the site in memory, with no database call per request. A host that is waiting, failed or removed SHALL not reach any site.
 
 #### Scenario: Active host
@@ -64,7 +64,7 @@ A request whose host is an active own domain SHALL go to its site exactly as `<n
 - **WHEN** a visitor asks for it
 - **THEN** it does not reach `shop`
 
-### Requirement: SITE-49 Certificate for an active own domain
+### Requirement: SITE-50 Certificate for an active own domain
 `GET /api/sites/tls?domain=<host>` (SITE-17) SHALL answer 200 for an active own domain of an existing site, only to a caller on the server itself; for a waiting, failed or unknown host 404.
 
 #### Scenario: Active and waiting
@@ -72,7 +72,7 @@ A request whose host is an active own domain SHALL go to its site exactly as `<n
 - **WHEN** the front proxy asks about both
 - **THEN** the answers are 200, then 404
 
-### Requirement: SITE-50 Own domains are checked again
+### Requirement: SITE-51 Own domains are checked again
 Every `Sites:CustomDomainRecheckHours` the server SHALL check each active host again (TXT and pointer). When one is gone the host SHALL stop (not active, state `failed` with the reason), leave the proxy, and the owner SHALL get an inbox notice with the host and the reason. A DNS error SHALL change nothing. When an admin deletes a site, its hosts go with it and the owner gets a notice for each.
 
 #### Scenario: TXT removed
@@ -90,7 +90,7 @@ Every `Sites:CustomDomainRecheckHours` the server SHALL check each active host a
 - **WHEN** `shop` is deleted
 - **THEN** the host is gone and does not reach any site
 
-### Requirement: SITE-51 Login modes on an own domain
+### Requirement: SITE-52 Login modes on an own domain
 On an own domain the Dalan login on the proxy (SITE-26) SHALL use the host the visitor opened for its return address and cookies. A site in mode passkey (SITE-29) SHALL answer every request on an own domain with 307 to the same path and query on `<name>.<Sites:Domain>`, because a passkey belongs to the sites domain.
 
 #### Scenario: Dalan login
@@ -106,7 +106,7 @@ On an own domain the Dalan login on the proxy (SITE-26) SHALL use the host the v
 ## MODIFIED Requirements
 
 ### Requirement: SITE-17 Certificate only for a real site
-`GET /api/sites/tls?domain=<host>` SHALL answer 200 only when the host is `name.<Sites:Domain>` and the name is claimed, the host is `Sites:DemoHost` and demos are on, or the host is an active own domain (SITE-49), and only to a caller on the server itself (the front proxy asks before it gets a certificate, OPS-15). Every other call SHALL answer 404.
+`GET /api/sites/tls?domain=<host>` SHALL answer 200 only when the host is `name.<Sites:Domain>` and the name is claimed, the host is `Sites:DemoHost` and demos are on, or the host is an active own domain (SITE-50), and only to a caller on the server itself (the front proxy asks before it gets a certificate, OPS-15). Every other call SHALL answer 404.
 
 #### Scenario: Claimed and unknown names
 - **GIVEN** the claimed site `mysite`

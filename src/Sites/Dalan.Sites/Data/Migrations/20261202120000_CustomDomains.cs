@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Dalan.Sites.Data.Migrations
 {
     /// <summary>
-    /// SITE-45: the own domains of sites. A row goes with its site. Only raw SQL reads it, so the model snapshot does not change.
+    /// SITE-46: the own domains of sites. A row goes with its site. Only raw SQL reads it, so the model snapshot does not change.
     /// </summary>
     [DbContext(typeof(SitesDb))]
     [Migration("20261202120000_CustomDomains")]

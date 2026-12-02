@@ -11,7 +11,7 @@ namespace Dalan.Sites.Proxy;
 /// <summary>
 /// SITE-17: the front proxy asks this before it gets a certificate for a host on its first visit (OPS-15).
 /// Yes only for a claimed site name, the demo host when demos are on, the file view host when the viewer is on (SEC-16), or an
-/// active own domain (SITE-49);
+/// active own domain (SITE-50);
 /// only the server itself may ask.
 /// </summary>
 internal static class CertificateCheck

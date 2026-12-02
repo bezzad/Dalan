@@ -1,4 +1,4 @@
-// Rules: CLI-157, CLI-159
+// Rules: CLI-157, CLI-161
 // An app on the builder's own domain: the guide's address, the states and reasons in plain words, the three live parts and
 // the slower and slower checks. The screens themselves are in tests/client-e2e/domain.spec.ts.
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const domain: Domain = {
   ],
 };
 
-test("CLI-159 the domain guide has its own address, with the app and the domain", () => {
+test("CLI-161 the domain guide has its own address, with the app and the domain", () => {
   assert.equal(pageFor("/guide/domain", true), "guideDomain");
   assert.equal(pageFor("/guide/domain", false), "guideDomain");
   assert.equal(domainGuidePath(), "/guide/domain");
@@ -58,7 +58,7 @@ test("CLI-157 the records: the pointer (CNAME or A) and the TXT with the real to
   assert.equal(pointerRecord(main)?.type, "A");
 });
 
-test("CLI-159 each live part has its own state and the reason while it waits", () => {
+test("CLI-161 each live part has its own state and the reason while it waits", () => {
   const txtOnly = checkParts({ txt: true, points: false, certificate: false, txt_error: null, points_error: "points_elsewhere" });
   assert.deepEqual(txtOnly.map(part => [part.key, part.done, part.problem]),
     [["txt", true, null], ["points", false, "problemPointsElsewhere"], ["certificate", false, null]]);
@@ -70,7 +70,7 @@ test("CLI-159 each live part has its own state and the reason while it waits", (
     .map(part => part.problem), ["problemTxtMissing", "problemPointsMissing", null]);
 });
 
-test("CLI-159 the guide checks slower and slower, from 5 seconds to at most a minute", () => {
+test("CLI-161 the guide checks slower and slower, from 5 seconds to at most a minute", () => {
   assert.equal(firstWaitMs, 5_000);
   const waits = [firstWaitMs];
   while (waits.length < 12) waits.push(slower(waits.at(-1)!));

@@ -52,7 +52,8 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
     {
         await ReleaseAsync("1.120.0", "agent 1.120.0");
         await using var app = await StartAsync(idleSeconds: "90");
-        var (_, _, key) = await app.BuilderAsync();
+        var (browser, _, key) = await app.BuilderAsync();
+        await browser.BetaAsync();
         string[] sites = ["mysite"];
 
         var answer = await (await app.Agent(key).PostAsJsonAsync("/api/tunnel/sessions", new { sites, version = "1.110.0" }, Cancel))
@@ -151,7 +152,8 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
     {
         await ReleaseAsync("1.120.0", "agent 1.120.0");
         await using var app = await StartAsync();
-        var (_, _, key) = await app.BuilderAsync();
+        var (browser, _, key) = await app.BuilderAsync();
+        await browser.BetaAsync();
         using var output = TextWriter.Synchronized(_printed);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
         var agent = app.RealAgent(key, FakeLocalApp.Text("hi"), output);
@@ -220,6 +222,29 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
         var body = JsonSerializer.Serialize(UpdateReports.Json("success", "1.110.0", "1.120.0"), AgentJson.Default.UpdateReportJson);
         Assert.Equal(["agent_version", "arch", "channel", "from_version", "os", "result"],
             JsonElement.Parse(body).EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Rule", "ADM-32")]
+    public async Task ADM32_the_agent_reports_with_the_channel_the_server_named()
+    {
+        await using var app = await StartAsync();
+        var (browser, _, key) = await app.BuilderAsync();
+        await browser.BetaAsync();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var agent = app.RealAgent(key, FakeLocalApp.Text("hi"), TextWriter.Null);
+        agent.OnOnline = session =>
+        {
+            UpdateReports.SetChannel(_versions, session.Channel);
+            stop.Cancel();
+        };
+        await agent.RunAsync([new("mysite", 3000)], stop.Token);
+        UpdateReports.Add(_versions, "rollback", "1.110.0", "1.120.0");
+
+        using var http = app.CreateClient();
+        await UpdateReports.SendAsync(http, key, _versions, "1.110.0", Cancel);
+
+        Assert.Equal("beta", Assert.Single(await UpdatesAsync(app)).GetProperty("channel").GetString());
     }
 
     private sealed class FakeTime : TimeProvider

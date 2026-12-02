@@ -15,7 +15,7 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [x] 2.2 Background download, signature check, install when idle, rollback, `dalan update` (AGT-26, AGT-30): milestone m110, PR #253
 - [x] 2.2b Blocked warning and update reports (AGT-27, AGT-28): milestone m113, PR #255
 - [x] 2.3 Update reports, failure rate per version in the admin panel, automatic halt (ADM-30, ADM-31): milestone m113, PR #255
-- [ ] 2.4 Beta and stable channels; promote only with zero beta failures (ADM-32)
+- [x] 2.4 Beta versions: the user turns them on; an admin makes a version public (ADM-32): milestone m114, PR #256
 - [ ] 2.5 Security alert door for the agent and Dalan's own alerts; revoke link (NTF-15)
 
 ## 3. Console core (zero packages)

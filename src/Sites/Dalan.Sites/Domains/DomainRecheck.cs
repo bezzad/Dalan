@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Dalan.Sites.Domains;
 
 /// <summary>
-/// SITE-50: the owner hears in the inbox (NTF-12) when an own domain stops. Persian text, as the app is Persian first, with
+/// SITE-51: the owner hears in the inbox (NTF-12) when an own domain stops. Persian text, as the app is Persian first, with
 /// a link to the app's page.
 /// </summary>
 internal sealed partial class DomainNotice(IInbox inbox, ILogger<DomainNotice> logger)
@@ -43,7 +43,7 @@ internal sealed partial class DomainNotice(IInbox inbox, ILogger<DomainNotice> l
 }
 
 /// <summary>
-/// SITE-50: every 10 minutes, the active hosts not checked for <see cref="SitesOptions.CustomDomainRecheckHours"/> are checked
+/// SITE-51: every 10 minutes, the active hosts not checked for <see cref="SitesOptions.CustomDomainRecheckHours"/> are checked
 /// again (TXT and pointer). A definite no stops the host and tells its owner; a DNS error waits for the next round.
 /// </summary>
 internal sealed partial class DomainRecheck(

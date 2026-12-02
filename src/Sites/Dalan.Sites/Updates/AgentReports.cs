@@ -11,7 +11,7 @@ namespace Dalan.Sites.Updates;
 
 internal sealed record AgentReportCounts(int Tries, int Failures);
 
-internal sealed record AgentStatsRow(string Version, string Channel, int Tries, int Successes, bool Halted);
+internal sealed record AgentStatsRow(string Version, string Channel, int Tries, int Successes, bool Halted, bool Public);
 
 /// <summary>AGT-28: one update try, as the agent posts it. Only these six fields are kept (ADM-30).</summary>
 internal sealed record AgentReport(string? AgentVersion, string? FromVersion, string? Os, string? Arch, string? Channel, string? Result);
@@ -94,12 +94,13 @@ internal sealed partial class AgentReports(
         var rows = await db.Database.SqlQuery<AgentStatsRow>($"""
             SELECT r.agent_version AS version, r.channel, count(*)::int AS tries,
                    count(*) FILTER (WHERE r.result = 'success')::int AS successes,
-                   EXISTS (SELECT 1 FROM sites.agent_halts h WHERE h.version = r.agent_version) AS halted
+                   EXISTS (SELECT 1 FROM sites.agent_halts h WHERE h.version = r.agent_version) AS halted,
+                   EXISTS (SELECT 1 FROM sites.agent_public p WHERE p.version = r.agent_version) AS public
             FROM sites.agent_reports r GROUP BY r.agent_version, r.channel
             """).ToListAsync(cancellationToken);
         return [.. rows
             .OrderByDescending(r => Version.Parse(r.Version)).ThenBy(r => r.Channel, StringComparer.Ordinal)
-            .Select(r => new AgentUpdateStats(r.Version, r.Channel, r.Tries, r.Successes, r.Halted))];
+            .Select(r => new AgentUpdateStats(r.Version, r.Channel, r.Tries, r.Successes, r.Halted, r.Public))];
     }
 
     /// <summary>ADM-31: an admin starts a halted version again. False when it was not halted.</summary>
@@ -107,5 +108,41 @@ internal sealed partial class AgentReports(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.ExecuteSqlAsync($"DELETE FROM sites.agent_halts WHERE version = {version}", cancellationToken) > 0;
+    }
+
+    /// <summary>ADM-32: the user turned on beta versions of the agent.</summary>
+    public async Task<bool> IsBetaAsync(long userId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.SqlQuery<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM sites.agent_beta WHERE user_id = {userId}) AS \"Value\"").FirstAsync(cancellationToken);
+    }
+
+    public async Task SetBetaAsync(long userId, bool beta, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (beta)
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO sites.agent_beta (user_id, created_at) VALUES ({userId}, {time.GetUtcNow()}) ON CONFLICT DO NOTHING", cancellationToken);
+        else
+            await db.Database.ExecuteSqlAsync($"DELETE FROM sites.agent_beta WHERE user_id = {userId}", cancellationToken);
+    }
+
+    /// <summary>ADM-32: an admin made this version public: every agent is offered it.</summary>
+    public async Task<bool> IsPublicAsync(string version, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.SqlQuery<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM sites.agent_public WHERE version = {version}) AS \"Value\"").FirstAsync(cancellationToken);
+    }
+
+    /// <summary>False when <paramref name="version"/> is not like 1.130.0.</summary>
+    public async Task<bool> MakePublicAsync(string version, CancellationToken cancellationToken)
+    {
+        if (!Release().IsMatch(version)) return false;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO sites.agent_public (version, made_public_at) VALUES ({version}, {time.GetUtcNow()}) ON CONFLICT DO NOTHING", cancellationToken);
+        return true;
     }
 }

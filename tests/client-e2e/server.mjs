@@ -1,4 +1,4 @@
-// The test server of the browser tests (CLI-87, CLI-89, CLI-90, SEC-16, CLI-157, CLI-159). Two origins, like Dalan in production:
+// The test server of the browser tests (CLI-87, CLI-89, CLI-90, SEC-16, CLI-157, CLI-161). Two origins, like Dalan in production:
 // - the app (http://localhost:APP_PORT): client/dist (and index.html for a few app pages) and harness.html, which sets a cookie and localStorage like a logged-in page;
 // - the view host (http://127.0.0.1:VIEW_PORT): only GET /v/report, the sample report with the SEC-16 headers.
 // Plain Node, no packages.
@@ -57,7 +57,7 @@ const guest = {
   "/api/auth/settings": { dev_login: true, email_login: true, github_login: true, password_min_length: 8, name_max_length: 64 },
 };
 
-// CLI-157, CLI-159: the own domains of "mysite". The cookie `dom` picks what the server has: none, waiting, active or failed;
+// CLI-157, CLI-161: the own domains of "mysite". The cookie `dom` picks what the server has: none, waiting, active or failed;
 // `check` picks what Check answers: nothing found, only the TXT, or all three parts.
 const token = "dalan-k7q2m4xw9ztn3bva5hrc6ed8yfgs2jpu";
 const records = [

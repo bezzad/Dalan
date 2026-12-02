@@ -60,7 +60,7 @@ public static class SitesService
         services.AddSingleton<PasskeyGate>();
         services.AddSingleton<PasskeyLinks>();
         services.AddSingleton<IPasskeyLinks>(provider => provider.GetRequiredService<PasskeyLinks>());
-        // SITE-45 to SITE-50: own domains of sites.
+        // SITE-46 to SITE-51: own domains of sites.
         services.AddSingleton<IDomainLookup, DnsLookup>();
         services.AddSingleton<ICertificateProbe, CertificateProbe>();
         services.AddSingleton<CustomDomains>();
@@ -78,7 +78,7 @@ public static class SitesService
     {
         var options = app.ApplicationServices.GetRequiredService<IOptionsMonitor<SitesOptions>>();
         var domains = app.ApplicationServices.GetRequiredService<CustomDomains>();
-        // SITE-48: an active own domain is a site host too.
+        // SITE-49: an active own domain is a site host too.
         string? SiteOf(HttpContext http) => SiteProxy.SiteOf(http.Request.Host, options.CurrentValue) ?? domains.SiteOf(http.Request.Host.Host);
         return app.MapWhen(
             http => SiteProxy.IsDemoHost(http.Request.Host, options.CurrentValue) || SiteOf(http) is not null,

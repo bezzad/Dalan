@@ -8,7 +8,7 @@ SITE-17). So nothing changes on the server set-up: Dalan learns which extra host
 1. **One table, raw SQL**, like `proxy_logins` and the passkey tables: `sites.domains` (id, site_id with ON DELETE
    CASCADE, host unique, token, apex, created_at, verified_at, last_checked_at, last_error, stopped_at). The model
    snapshot does not change.
-2. **Host check (SITE-46)**: trim, lower case, drop a last dot, IDN to punycode (`IdnMapping`). At least two labels,
+2. **Host check (SITE-47)**: trim, lower case, drop a last dot, IDN to punycode (`IdnMapping`). At least two labels,
    each 1 to 63 of `a-z 0-9 -` (not starting or ending with `-`), at most 253 in all, the last label not only digits,
    not an IP address, not `localhost` or `*.localhost`. Refused: the host of `Admin:SiteUrl`, of `Admin:BotApiUrl`, of
    `Sites:TunnelUrl`, `Sites:Domain`, `Sites:DemoHost`, the file view host, and every name under them.
@@ -17,7 +17,7 @@ SITE-17). So nothing changes on the server set-up: Dalan learns which extra host
    is a main domain. With `Sites:PublicIPv4` empty a main domain is refused with `apex_not_supported` (use `www.`).
 4. **Token**: 20 random bytes, base32 lower case, prefixed `dalan-`. Public (it is in DNS), so kept as it is. A host
    removed and added again gets a new token.
-5. **Check (SITE-47)**, in this order, every part reported on its own:
+5. **Check (SITE-48)**, in this order, every part reported on its own:
    - TXT `_dalan.<host>` holds the token (`txt`). Records but no match: `txt_wrong`; none: `txt_missing`.
    - Pointer (`points`): the A lookup of the host shows a CNAME to `<name>.<sites domain>`, or, with
      `Sites:PublicIPv4` set, only A records equal to it and no CNAME to another site. A CNAME to another site's name:
@@ -33,16 +33,16 @@ SITE-17). So nothing changes on the server set-up: Dalan learns which extra host
 7. **Rate limit**: checks per user per minute (`Sites:CustomDomainChecksPerMinute`, 10), in memory, a fixed one-minute
    window. Over it: 429 `too_many_checks`. The guide starts at 5 seconds and slows down to 60, so one open guide stays
    under the limit.
-8. **Routing (SITE-48)**: `CustomDomains` keeps host to site name in memory, loaded at start and changed with every
+8. **Routing (SITE-49)**: `CustomDomains` keeps host to site name in memory, loaded at start and changed with every
    verify, stop and remove (and reloaded by the recheck job, so a site removed by an account delete or merge is seen).
    `UseSites` asks it after `SiteOf`. `Sites:CustomDomainsEnabled` false: no add, no check, no routing, no certificate.
-9. **Recheck (SITE-50)**: a hosted job wakes every 10 minutes and checks the verified hosts whose `last_checked_at` is
+9. **Recheck (SITE-51)**: a hosted job wakes every 10 minutes and checks the verified hosts whose `last_checked_at` is
    older than `Sites:CustomDomainRecheckHours`, TXT and pointer only. A definite no stops the host (verified_at null,
    stopped_at now, last_error) and tells the owner in the inbox (NTF-12) with a link to the app's page. A DNS error
    changes nothing; the next round tries again.
 10. **Site delete**: the rows go with the site (cascade); the hosts leave the map and the owner gets one notice per
    host only when an admin deleted the site (the owner who deletes it knows).
-11. **Login (SITE-51)**: the proxy login uses `Sites:Scheme://<request host>` as the return address, so the cookie and
+11. **Login (SITE-52)**: the proxy login uses `Sites:Scheme://<request host>` as the return address, so the cookie and
    the callback stay on the host the visitor opened. Identity accepts it because `ISiteDirectory` now gives the
    verified hosts too (AUTH-55, `SiteLoginInfo.OtherUrls`). Passkeys are bound to the sites domain (relying party id,
    SITE-30), so on an own host a passkey site answers 307 to the same path on `<name>.<sites domain>`; the UI says so.
@@ -51,7 +51,7 @@ SITE-17). So nothing changes on the server set-up: Dalan learns which extra host
 13. **Admin (ADM-33)**: a card on the admin overview after the site statistics: host, site, owner id, state, Remove
    (asks first). It needs the second factor like other admin removals (SEC-15).
 14. **Client**: one module `domains.ts` draws the records, the states and the live checks; the app page card
-   (CLI-157) and the guide page (CLI-159) both use it. The guide reuses `flow()`, `command()` and the `.waiting` look.
+   (CLI-157) and the guide page (CLI-161) both use it. The guide reuses `flow()`, `command()` and the `.waiting` look.
 
 ## Not done, on purpose
 - No wildcard own domains (`*.example.ir`) and no IPv6 (`AAAA`) check: few need them, and both add risk.
