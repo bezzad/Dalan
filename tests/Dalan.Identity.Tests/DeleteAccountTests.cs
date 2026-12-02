@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Dalan.Identity.Codes;
 using Dalan.Relay.Bots;
 using Dalan.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,10 +132,13 @@ public class DeleteAccountTests(PostgresServer postgres)
     {
         await using var app = await StartAsync();
         var browser = await app.LoginBySmsAsync(Phone);
-        var challenge = (await JsonAsync(await browser.PostAsync("/api/account/delete/challenge", null, Cancel)))
-            .GetProperty("challenge").GetString();
+        var asked = await JsonAsync(await browser.PostAsync("/api/account/delete/challenge", null, Cancel));
+        var challenge = asked.GetProperty("challenge").GetString()!;
+        // A nonce that surely does not solve it: with the tests' low difficulty a fixed one solves it 1 time in 16.
+        var difficulty = asked.GetProperty("difficulty").GetInt32();
+        var nonce = Enumerable.Range(0, 1000).Select(i => $"x{i}").First(n => !Proof.IsSolved(challenge, n, difficulty));
 
-        var unsolved = await browser.PostAsJsonAsync("/api/account/delete/code", new { challenge, nonce = "x" }, Cancel);
+        var unsolved = await browser.PostAsJsonAsync("/api/account/delete/code", new { challenge, nonce }, Cancel);
         var wrong = await DeleteAsync(browser, new { code = "000000x", word = "DELETE" });
 
         Assert.Equal(HttpStatusCode.BadRequest, unsolved.StatusCode);

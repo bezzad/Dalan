@@ -6,4 +6,4 @@
 - [x] 2.1 Console button in My apps and the `/guide/console` flow (CLI-162)
 
 ## 3. Gate
-- [ ] 3.1 Docs (CONSOLE, PAGES, UI); m100 task 3.4; CI green; review; merge; archive m117
+- [x] 3.1 Docs (CONSOLE, PAGES, UI); m100 task 3.5; CI green; review; merge (PR #262); archive m117
