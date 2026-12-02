@@ -1,5 +1,13 @@
 # m100 design: Dalan console
 
+## 0. The tested console wins (owner, 2026-12-02, m116)
+The console itself is the owner's tested C# console, brought in as `dalan console` as it is: its own loopback
+listener reached through the PC site, the gateway secret or Dalan's passkey (`auth proxy|dalan`, CON-25, CON-26), its
+page with markdown, Codex and Ollama, one token per Claude (CON-27). So CON-08 to CON-12 (the console's own passkey,
+code, session, recent logins), CON-15 (text only) and CON-18 (`CLAUDE_CONFIG_DIR` per account) are dropped. Where this
+document says otherwise about the console itself, the tested console is right. Dalan's own parts stay (signing,
+update, beta, alerts, private bots, the icon), and the rules left in this change are later steps on top of it.
+
 ## 1. Audit: what the agent and the server have today (main at `4efef0c`, 2026-12-01)
 
 | Need of the console | Today | Gap (task) |

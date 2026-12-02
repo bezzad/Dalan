@@ -87,11 +87,13 @@ jobs:
         run: version=$(bash deploy/version.sh . HEAD) && echo "version=${version#v}" >> "$GITHUB_OUTPUT"
 
       # AGT-01: the agent is one native file. The files for Windows and macOS are built by the agent job before a deploy.
+      # CON-01: the black-box tests of `dalan console` run against that same native file.
       - name: Agent with Native AOT (linux-x64)
         env:
           DALAN_AGENT_VERSION: ${{ inputs.deploy && steps.version.outputs.version || '' }}
         run: |
           bash tests/delivery/agent_smoke_test.sh agent-out linux-x64
+          DALAN_BIN="$PWD/agent-out/dalan" tests/console/run
           mkdir agent-dist && mv agent-out/dalan agent-dist/dalan-linux-x64
 
       # tar keeps the file modes (the release must stay executable). ProcessTests run the host build.
@@ -228,7 +230,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The browsers' system packages come from Ubuntu's mirror, which is slow now and then (138 MB took 12 minutes on
+    # 2026-12-02); the tests themselves take about 5 minutes.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
