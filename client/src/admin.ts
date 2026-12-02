@@ -68,7 +68,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       agentUpdatesSection());
   }
 
-  // ---- agent updates (CLI-156, ADM-30, ADM-31) ----
+  // ---- agent updates (CLI-158, ADM-30, ADM-31) ----
   function agentUpdatesSection(): HTMLElement {
     const section = h("section", { class: "card column" }, h("h2", {}, t("agentUpdates")));
     const n = (value: number) => app.language.number(value);

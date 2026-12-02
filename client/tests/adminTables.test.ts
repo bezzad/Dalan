@@ -1,4 +1,4 @@
-// Rules: CLI-93, ADM-11, ADM-12, ADM-20, CLI-99, CLI-156
+// Rules: CLI-93, ADM-11, ADM-12, ADM-20, CLI-99, CLI-158
 // The admin tables: everyone with no search, a page at a time; a row opens the user's or the bot's page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -104,7 +104,7 @@ test("CLI-141 Delete asks first and the row says Deleting; the Keep card says wh
   assert.match(api, /call<null>\("PUT", "\/api\/admin\/backups\/retention", retention\)/);
 });
 
-test("CLI-156 the overview lists each agent version with its tries and failure rate; a halted one has Start again", () => {
+test("CLI-158 the overview lists each agent version with its tries and failure rate; a halted one has Start again", () => {
   const row = { version: "1.130.0", channel: "stable", tries: 20, successes: 18, failure_percent: 10, halted: true };
   const word = (key: string) => ({ agentHalted: "Halted", agentOffered: "Offered" } as Record<string, string>)[key] ?? key;
   assert.deepEqual(agentUpdateCells(row, word, String), ["1.130.0", "stable", "20", "18", "10%", "Halted"]);

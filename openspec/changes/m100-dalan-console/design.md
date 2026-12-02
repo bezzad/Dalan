@@ -109,7 +109,7 @@ a small ring buffer, so a phone that sleeps does not lose output.
 ## 9. Settings
 Server (admin panel, rule 4), start values:
 - `Sites:AgentUpdateIdleSeconds` 120, `Sites:AgentUpdateHealthSeconds` 60, `Sites:AgentMinVersion` empty (none); m109 and m110 put them in the Sites section, which owns the tunnel.
-- `Sites:AgentHaltFailurePercent` 5, `Sites:AgentHaltMinReports` 20 (m111), `Agent:StableMinReports` 10.
+- `Sites:AgentHaltFailurePercent` 5, `Sites:AgentHaltMinReports` 20 (m113), `Agent:StableMinReports` 10.
 - `Agent:BetaUsers` (user ids, start empty).
 - `Sites:ConsoleCodeMinutes` 10 (first passkey code life).
 On the PC (`dalan console set <name> <value>`): `session_idle_minutes` 30, `session_max_hours` 12,

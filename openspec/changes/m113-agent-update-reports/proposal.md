@@ -1,4 +1,4 @@
-# m111: update reports, the failure rate and the automatic halt (console stage 2, tasks 2.2b and 2.3)
+# m113: update reports, the failure rate and the automatic halt (console stage 2, tasks 2.2b and 2.3)
 
 ## Why
 Decision 7 of m100: a bad release must stop by itself before it reaches every agent, and the admin must see how updates go.

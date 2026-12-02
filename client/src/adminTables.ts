@@ -22,7 +22,7 @@ export function userCells(user: AdminUser, t: (key: TextKey) => string, day: (is
   ];
 }
 
-/** CLI-156: an agent version's row: version, channel, tries, successes, failure rate, and halted or offered. */
+/** CLI-158: an agent version's row: version, channel, tries, successes, failure rate, and halted or offered. */
 export function agentUpdateCells(row: AgentUpdate, t: (key: TextKey) => string, n: (value: number) => string): string[] {
   return [row.version, row.channel, n(row.tries), n(row.successes), `${n(row.failure_percent)}%`, t(row.halted ? "agentHalted" : "agentOffered")];
 }
