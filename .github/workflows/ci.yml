@@ -82,8 +82,14 @@ jobs:
       - name: Release smoke test
         run: bash tests/delivery/release_smoke_test.sh out
 
+      # DEL-13: in a release the agent has the release commit's version (OPS-17), so an older agent can tell it is older.
+      - id: version
+        run: echo "version=$(bash deploy/version.sh . HEAD | sed s/^v//)" >> "$GITHUB_OUTPUT"
+
       # AGT-01: the agent is one native file. The files for Windows and macOS are built by the agent job before a deploy.
       - name: Agent with Native AOT (linux-x64)
+        env:
+          DALAN_AGENT_VERSION: ${{ inputs.deploy && steps.version.outputs.version || '' }}
         run: |
           bash tests/delivery/agent_smoke_test.sh agent-out linux-x64
           mkdir agent-dist && mv agent-out/dalan agent-dist/dalan-linux-x64
@@ -269,11 +275,18 @@ jobs:
     name: agent (${{ matrix.rid }})
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # DEL-13: deploy/version.sh counts the commits of main.
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - id: version
+        shell: bash
+        run: echo "version=$(bash deploy/version.sh . HEAD | sed s/^v//)" >> "$GITHUB_OUTPUT"
       - name: Agent with Native AOT
         shell: bash
+        env:
+          DALAN_AGENT_VERSION: ${{ inputs.deploy && steps.version.outputs.version || '' }}
         run: |
           bash tests/delivery/agent_smoke_test.sh agent-out ${{ matrix.rid }} ${{ matrix.run }}
           mkdir agent-dist && mv agent-out/${{ matrix.from }} agent-dist/${{ matrix.file }}

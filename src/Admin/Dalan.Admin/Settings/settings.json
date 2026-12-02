@@ -2165,6 +2165,20 @@
     "risky": false,
     "restart": false
   },
+  "Sites:AgentMinVersion": {
+    "group": "Sites",
+    "name": {
+      "fa": "کمترین نسخه عامل",
+      "en": "Oldest agent version"
+    },
+    "help": {
+      "fa": "عامل قدیمی‌تر از این نسخه (مثلا 1.40.0) وصل نمی‌شود و باید نسخه تازه را نصب کند. خالی: هر نسخه‌ای.",
+      "en": "An agent older than this version (for example 1.40.0) cannot connect and must install the new one. Empty: any version."
+    },
+    "unit": "",
+    "risky": true,
+    "restart": false
+  },
   "Sites:CloseWaitSeconds": {
     "group": "Sites",
     "name": {
