@@ -77,6 +77,10 @@ namespace Dalan.Relay.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("private");
 
+                    b.Property<string>("Site")
+                        .HasColumnType("text")
+                        .HasColumnName("site");
+
                     b.Property<DateTimeOffset?>("SuspendedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("suspended_at");

@@ -36,6 +36,15 @@ export interface BuilderBot {
   showcase: ShowcaseEntry | null;
   /** REL-64: only the builder finds and chats with a private bot. */
   private: boolean;
+  /** REL-65: the builder's site this bot is linked to, or null. */
+  site: string | null;
+}
+
+/** CLI-155: "" (none) first, then each site name; the linked one is chosen, also when it is no longer in the list. */
+export function siteChoices(sites: readonly { name: string }[], linked: string | null): { value: string; chosen: boolean }[] {
+  const names = sites.map(site => site.name);
+  if (linked && !names.includes(linked)) names.push(linked);
+  return [{ value: "", chosen: !linked }, ...names.map(name => ({ value: name, chosen: name === linked }))];
 }
 
 /** CLI-154: turning "Private" on stops other people's chats, so it asks first; turning it off does not. */
