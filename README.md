@@ -28,7 +28,7 @@ Then open <http://localhost:5000/@demo> in Chrome or Firefox, log in with any Ir
 
 The `dalan` agent shows an app from your computer at `https://<name>.dalans.ir`. A site can be open only to you, with a passkey (Face ID, Touch ID or a device lock; it syncs with iCloud Keychain):
 
-```bash
+curl -fsSL https://dalanet.ir/install.sh | sh      # or https://dalans.ir/install.sh (AGT-29)
 curl -fsSL https://dalanet.ir/install.sh | sh
 dalan login <access key>
 dalan http 3000 --name mysite

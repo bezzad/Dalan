@@ -19,7 +19,7 @@ public class BotSiteLinkTests(PostgresServer postgres)
 
     private async Task<World> StartAsync()
     {
-        var app = await RelayApp.StartAsync(postgres, ("Identity:AdminPhones", AdminPhone), ("Sites:Domain", "sites.test"));
+        var app = await RelayApp.StartAsync(postgres, ("Identity:AdminPhones", AdminPhone), ("Sites:Domain", "sites.test"), ("Sites:Scheme", "https"));
         var (admin, _) = await app.LoginAsync("Owner", AdminPhone);
         var builder = await BuilderAsync(app, admin, "Builder");
         return new World(app, admin, builder);
@@ -127,5 +127,43 @@ public class BotSiteLinkTests(PostgresServer postgres)
         await SiteAsync(other, "homepc");
 
         Assert.Null(await SiteOfAsync(world.Builder, bot));
+    }
+
+    private static async Task<JsonElement> FoundAsync(HttpClient client, string username) =>
+        await client.JsonAsync($"/api/bots/by-username/{username}");
+
+    private static bool HasConsole(JsonElement bot) => bot.TryGetProperty("console_url", out _);
+
+    [Fact]
+    [Trait("Rule", "REL-67")]
+    public async Task REL67_only_the_builder_of_a_private_linked_bot_gets_the_console_address()
+    {
+        await using var world = await StartAsync();
+        await SiteAsync(world.Builder, "homepc");
+        var bot = await BotAsync(world.Builder, "mypcbot");
+        (await LinkAsync(world.Builder, bot, "homepc")).EnsureSuccessStatusCode();
+        var (stranger, _) = await world.App.LoginAsync("Stranger");
+
+        Assert.False(HasConsole(await FoundAsync(world.Builder, "mypcbot")), "a public bot has no console");
+        Assert.False(HasConsole(await FoundAsync(stranger, "mypcbot")));
+
+        (await world.Builder.PutAsJsonAsync($"/api/builder/bots/{bot}/visibility", new { @private = true }, Cancel)).EnsureSuccessStatusCode();
+
+        Assert.Equal("https://homepc.sites.test", (await FoundAsync(world.Builder, "mypcbot")).GetProperty("console_url").GetString());
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-67")]
+    public async Task REL67_no_console_address_when_the_site_is_gone()
+    {
+        await using var world = await StartAsync();
+        var siteId = await SiteAsync(world.Builder, "homepc");
+        var bot = await BotAsync(world.Builder, "mypcbot");
+        (await LinkAsync(world.Builder, bot, "homepc")).EnsureSuccessStatusCode();
+        (await world.Builder.PutAsJsonAsync($"/api/builder/bots/{bot}/visibility", new { @private = true }, Cancel)).EnsureSuccessStatusCode();
+
+        (await world.Builder.DeleteAsync($"/api/sites/{siteId}", Cancel)).EnsureSuccessStatusCode();
+
+        Assert.False(HasConsole(await FoundAsync(world.Builder, "mypcbot")));
     }
 }

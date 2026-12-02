@@ -453,7 +453,7 @@ export const api = {
   settings: () => call<Settings>("GET", "/api/settings"),
   bots: async () => (await call<{ bots: ListedBot[] }>("GET", "/api/bots")).bots,
   findBot: (username: string) =>
-    call<Bot & { started: boolean; suspended: boolean }>("GET", `/api/bots/by-username/${encodeURIComponent(username)}`),
+    call<Bot & { started: boolean; suspended: boolean; console_url?: string }>("GET", `/api/bots/by-username/${encodeURIComponent(username)}`),
   /** REL-15; `replyTo` (REL-52) is the message it replies to. */
   send: (botId: number, text: string, replyTo?: number) =>
     call<Message>("POST", `/api/bots/${botId}/messages`, replyTo === undefined ? { text } : { text, reply_to: replyTo }),

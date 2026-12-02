@@ -142,6 +142,12 @@ internal sealed class SiteProxy(
     {
         var settings = options.CurrentValue;
         var path = http.Request.Path;
+        if (Downloads.AgentDownloads.OnSitesRoot(path, settings) is { } download)
+        {
+            await download.ExecuteAsync(http); // AGT-29: the install, before any demo.
+            return;
+        }
+
         var (id, rest) = SplitDemoPath(path, settings.DemoIdLength);
         var fromAddress = id is not null && await demos.FindAsync(id, http.RequestAborted) is not null;
         if (!fromAddress)

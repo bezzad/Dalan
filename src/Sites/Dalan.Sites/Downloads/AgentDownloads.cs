@@ -21,30 +21,50 @@ internal static class AgentDownloads
     /// <summary>AGT-18: Docker names the CPU "amd64"; the agent in a container takes the same file.</summary>
     private static readonly Dictionary<string, string> Aliases = new(StringComparer.Ordinal) { ["dalan-linux-amd64"] = "dalan-linux-x64" };
 
+    /// <summary>The scripts by path, with their content types.</summary>
+    private static readonly Dictionary<string, (string Name, string ContentType)> Scripts = new(StringComparer.Ordinal)
+    {
+        ["/install.sh"] = ("install.sh", "text/x-shellscript"),
+        ["/install.ps1"] = ("install.ps1", "text/plain"),
+        // AGT-18: the agent in a container: docker build -t dalan <site>/agent.Dockerfile
+        ["/agent.Dockerfile"] = ("agent.Dockerfile", "text/plain"),
+    };
+
     public static void MapAgentDownloads(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/install.sh", (IConfiguration configuration) => Script("install.sh", configuration, "text/x-shellscript"));
-        endpoints.MapGet("/install.ps1", (IConfiguration configuration) => Script("install.ps1", configuration, "text/plain"));
-        // AGT-18: the agent in a container: docker build -t dalan <site>/agent.Dockerfile
-        endpoints.MapGet("/agent.Dockerfile", (IConfiguration configuration) => Script("agent.Dockerfile", configuration, "text/plain"));
-
-        endpoints.MapGet("/downloads/{file}", (string file, IOptionsMonitor<SitesOptions> options) =>
-        {
-            file = Aliases.GetValueOrDefault(file, file);
-            var path = Path.Combine(AppContext.BaseDirectory, options.CurrentValue.AgentFolder, file);
-            return Files.Contains(file) && File.Exists(path)
-                ? Results.File(path, "application/octet-stream", file)
-                : SitesJson.Error(StatusCodes.Status404NotFound, "file_not_found", "There is no such agent file on this server.");
-        });
+        foreach (var (path, (name, contentType)) in Scripts)
+            endpoints.MapGet(path, (IConfiguration configuration) => Script(name, configuration["Admin:SiteUrl"] ?? "", contentType));
+        endpoints.MapGet("/downloads/{file}", (string file, IOptionsMonitor<SitesOptions> options) => Download(file, options.CurrentValue));
     }
 
-    /// <summary>The script with this server's own address in it.</summary>
-    private static IResult Script(string name, IConfiguration configuration, string contentType)
+    /// <summary>
+    /// AGT-29: the same files on the root host of the sites domain (the demo host), with its own address in the scripts,
+    /// so the first install needs only the sites domain. Null when the path is not one of them.
+    /// </summary>
+    internal static IResult? OnSitesRoot(PathString path, SitesOptions options)
+    {
+        if (path.Value is { } value && Scripts.TryGetValue(value, out var script))
+            return Script(script.Name, $"{options.Scheme}://{options.DemoHost}", script.ContentType);
+        return path.StartsWithSegments("/downloads", out var rest) && rest.Value is ['/', .. var file] && !file.Contains('/', StringComparison.Ordinal)
+            ? Download(file, options)
+            : null;
+    }
+
+    private static IResult Download(string file, SitesOptions options)
+    {
+        file = Aliases.GetValueOrDefault(file, file);
+        var path = Path.Combine(AppContext.BaseDirectory, options.AgentFolder, file);
+        return Files.Contains(file) && File.Exists(path)
+            ? Results.File(path, "application/octet-stream", file)
+            : SitesJson.Error(StatusCodes.Status404NotFound, "file_not_found", "There is no such agent file on this server.");
+    }
+
+    /// <summary>The script with the address it downloads from.</summary>
+    private static IResult Script(string name, string url, string contentType)
     {
         using var stream = typeof(AgentDownloads).Assembly.GetManifestResourceStream($"Dalan.Sites.Downloads.{name}")
             ?? throw new InvalidOperationException($"{name} is not embedded");
         using var reader = new StreamReader(stream);
-        var siteUrl = (configuration["Admin:SiteUrl"] ?? "").TrimEnd('/');
-        return Results.Text(reader.ReadToEnd().Replace("__DALAN_URL__", siteUrl, StringComparison.Ordinal), contentType + "; charset=utf-8");
+        return Results.Text(reader.ReadToEnd().Replace("__DALAN_URL__", url.TrimEnd('/'), StringComparison.Ordinal), contentType + "; charset=utf-8");
     }
 }

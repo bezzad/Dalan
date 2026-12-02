@@ -33,10 +33,3 @@ After each update try the agent SHALL post `agent_version`, `from_version`, `os`
 #### Scenario: Success
 - **WHEN** an update succeeds
 - **THEN** one report with `result` `success` is posted, and its body has only those six fields
-
-### Requirement: Install from the sites domain (AGT-29)
-`https://<Sites:Domain>/install.sh` and `/install.ps1` SHALL serve the same scripts as AGT-10, downloading from the sites domain, so a first install needs no international internet (DEL-09).
-
-#### Scenario: Install
-- **WHEN** a user runs `curl -fsSL https://dalans.ir/install.sh | sh`
-- **THEN** the agent is downloaded from `https://dalans.ir/downloads/` and `dalan version` works

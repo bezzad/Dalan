@@ -4,4 +4,4 @@
 
 ## 2. Gate
 - [x] 2.1 m100: AGT-24 out (now here), task 1.4 names m104
-- [ ] 2.2 CI green on GitHub; review the whole diff; merge; archive m104
+- [x] 2.2 CI green on GitHub; review the whole diff; merge; archive m104

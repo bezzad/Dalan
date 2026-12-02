@@ -265,3 +265,17 @@ The config file MAY have `proxy` (`http`, `https`, `socks4`, `socks4a` or `socks
 - **GIVEN** the builder has `mysite`, served by this computer, and `shop`, made in My apps
 - **WHEN** they run `dalan status`
 - **THEN** the line of `shop` ends with `(not on this computer: dalan http <port> --name shop)` and the line of `mysite` does not
+
+### Requirement: AGT-24 A site served inside the agent
+The agent SHALL be able to serve a site with a handler in its own process (the console, CON-02), with no local port and nothing listening on the PC. The tunnel, streaming (AGT-12) and the request line (AGT-17) SHALL work as for a forwarded site.
+
+#### Scenario: No port
+- **WHEN** the console's site is online
+- **THEN** no new listening port is open on the PC, and `GET /` of the site answers from the agent
+
+### Requirement: AGT-29 Install from the sites domain
+`/install.sh`, `/install.ps1`, `/agent.Dockerfile` and `/downloads/<file>` on the root host of the sites domain (`Sites:DemoHost`, which is the sites domain itself in production) SHALL serve the same files as AGT-10, with that host's address in the scripts, so a first install needs no international internet (DEL-09) and no second domain. Dalan's own address (AGT-10) keeps them too.
+
+#### Scenario: Install
+- **WHEN** a user runs `curl -fsSL https://dalans.ir/install.sh | sh`
+- **THEN** the script downloads the agent from `https://dalans.ir/downloads/`, and that address serves the file
