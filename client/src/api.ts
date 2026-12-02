@@ -303,6 +303,11 @@ export interface Settings {
 /** SITE-27: one visitor request, for "Inspect traffic" (CLI-111). */
 export interface SiteRequest { id: number; at: string; address: string; method: string; path: string; status: number; ms: number }
 
+/** SITE-45: one page of a site's requests: newer than `after` (live) or older than `before` (the page back), at most `limit`. */
+export interface TrafficQuery { after?: number; before?: number; limit: number }
+/** SITE-45: the requests oldest first, and whether older ones are kept. */
+export interface TrafficPage { requests: SiteRequest[]; older: boolean }
+
 export interface Site {
   id: number;
   name: string;
@@ -514,8 +519,8 @@ export const api = {
   deleteSite: (siteId: number) => call<null>("DELETE", `/api/sites/${siteId}`),
   reserveSite: (name: string) => call<Site>("POST", "/api/sites", { name }),
   /** SITE-27: the site's last requests after the id `after`, oldest first. */
-  siteRequests: async (siteId: number, after: number) =>
-    (await call<{ requests: SiteRequest[] }>("GET", `/api/sites/${siteId}/requests?after=${after}`)).requests,
+  siteRequests: (siteId: number, query: TrafficQuery) => call<TrafficPage>("GET", `/api/sites/${siteId}/requests?${
+    new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([name, value]) => [name, String(value)]))}`),
   /** SITE-26 */
   setProxyLogin: (siteId: number, on: boolean) => call<Site>("PUT", `/api/sites/${siteId}/login`, { on }),
   /** SITE-29: "off", "dalan" or "passkey" (CLI-139). */

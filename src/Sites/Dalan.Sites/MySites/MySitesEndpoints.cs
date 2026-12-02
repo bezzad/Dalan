@@ -30,7 +30,7 @@ internal sealed record SiteJson(
 }
 
 /// <summary>SITE-27: the last requests of one site, oldest first.</summary>
-internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests);
+internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests, bool Older);
 
 /// <summary>The sites, and what the guide in "My apps" needs: the sites domain (empty: sites are off) and the agent's server.</summary>
 internal sealed record MySitesJson(string Domain, string Scheme, string TunnelUrl, IEnumerable<SiteJson> Sites);
@@ -102,13 +102,16 @@ internal static class MySitesEndpoints
             return before.Any(s => s.Id == site.Id) ? SitesJson.Ok(json) : Results.Json(json, SitesJson.Options, statusCode: StatusCodes.Status201Created);
         });
 
-        // SITE-27: "Inspect traffic": the owner's own site only; `after` is the last id the page has.
-        sites.MapGet("/{siteId:long}/requests", async (long siteId, long? after, HttpContext http, SiteBook book, SiteTraffic traffic) =>
+        // SITE-27, SITE-45: the owner's own site only, one page at a time: `after` is the newest id the page has (live),
+        // `before` the oldest (the next page back); never more than Sites:TrafficPageSize.
+        sites.MapGet("/{siteId:long}/requests", async (long siteId, long? after, long? before, int? limit, HttpContext http, SiteBook book,
+            SiteTraffic traffic, IOptionsMonitor<SitesOptions> options) =>
         {
             var site = (await book.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted)).FirstOrDefault(s => s.Id == siteId);
-            return site is null
-                ? SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this id.")
-                : SitesJson.Ok(new TrafficJson(traffic.After(site.Name, after ?? 0)));
+            if (site is null) return SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this id.");
+            var pageSize = Math.Max(1, options.CurrentValue.TrafficPageSize);
+            var (requests, older) = traffic.Page(site.Name, after ?? 0, before, Math.Clamp(limit ?? pageSize, 1, pageSize));
+            return SitesJson.Ok(new TrafficJson(requests, older));
         });
 
         sites.MapDelete("/{siteId:long}", async (long siteId, HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IUserDirectory users,

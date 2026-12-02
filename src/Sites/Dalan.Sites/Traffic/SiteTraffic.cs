@@ -29,11 +29,21 @@ internal sealed class SiteTraffic(IOptionsMonitor<SitesOptions> options)
         }
     }
 
-    /// <summary>The site's requests newer than <paramref name="after"/>, oldest first.</summary>
-    public IReadOnlyList<TrafficEntry> After(string site, long after)
+    /// <summary>
+    /// SITE-27, SITE-45: one page of the site's requests: newer than <paramref name="after"/> and older than
+    /// <paramref name="before"/>, at most <paramref name="limit"/> of the newest of those, oldest first; and whether an
+    /// older kept request is left for the next page.
+    /// </summary>
+    public (IReadOnlyList<TrafficEntry> Requests, bool Older) Page(string site, long after, long? before, int limit)
     {
-        if (!sites.TryGetValue(site, out var queue)) return [];
-        lock (queue) return [.. queue.Where(entry => entry.Id > after)];
+        if (!sites.TryGetValue(site, out var queue)) return ([], false);
+        lock (queue)
+        {
+            var matching = queue.Where(entry => entry.Id > after && (before is null || entry.Id < before)).ToList();
+            var page = matching.Skip(Math.Max(0, matching.Count - limit)).ToList();
+            var older = page.Count > 0 && queue.Peek().Id < page[0].Id;
+            return (page, older);
+        }
     }
 
     public void Forget(string site) => sites.TryRemove(site, out _);

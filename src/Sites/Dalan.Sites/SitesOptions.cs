@@ -82,6 +82,9 @@ public sealed class SitesOptions
     /// <summary>SITE-27: how many of the last requests of each site its owner can see in "Inspect traffic"; 1 to 500 (0 keeps none).</summary>
     public int TrafficRequests { get; set; }
 
+    /// <summary>SITE-45: the most requests one answer of a site's requests gives (a page of the app's Requests card).</summary>
+    public int TrafficPageSize { get; set; }
+
     /// <summary>SITE-31: life of a one-time link to add a passkey.</summary>
     public int PasskeyLinkMinutes { get; set; }
 
