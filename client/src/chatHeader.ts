@@ -42,6 +42,19 @@ export interface ChatHeader {
   showAction(text: string | null): void;
   /** Closes the search and shows every message again (CLI-14: before going to the pinned message). */
   clearSearch(): void;
+  /** CLI-153: the console icon, for the bot's builder only (REL-67); null hides it. */
+  showConsole(url: string | null): void;
+}
+
+/** CLI-153: only a web address opens; anything else (a javascript: link) gives no icon. */
+export function consoleLink(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -50,7 +63,7 @@ export interface ChatHeader {
  */
 export function chatHeader(options: {
   username: string;
-  t: (key: "search" | "close" | "botInfo" | LightKey) => string;
+  t: (key: "search" | "close" | "botInfo" | "console" | LightKey) => string;
   onSearch: (query: string) => void;
   onInfo: () => void;
   /** The bell, the user menu and the Dalan mark, in this order. */
@@ -70,6 +83,11 @@ export function chatHeader(options: {
   const close = h("button", { type: "button", class: "round close", "aria-label": t("close"), title: t("close") }, icon("close"));
   const box = h("div", { class: "search", hidden: true }, input, close);
   const open = h("button", { type: "button", class: "round search", "aria-label": t("search"), title: t("search") }, icon("search"));
+  let consoleUrl: string | null = null;
+  const consoleButton = h("button", {
+    type: "button", class: "round console", hidden: true, "aria-label": t("console"), title: t("console"),
+    onclick: () => { if (consoleUrl) window.open(consoleUrl, "_blank", "noopener"); },
+  }, icon("terminal"));
 
   const closeSearch = () => {
     box.hidden = true;
@@ -87,10 +105,14 @@ export function chatHeader(options: {
   close.addEventListener("click", closeSearch);
 
   return {
-    element: h("header", { class: "bot" }, who, box, open, ...options.tools),
+    element: h("header", { class: "bot" }, who, box, open, consoleButton, ...options.tools),
     status,
     clearSearch: () => { if (!box.hidden) closeSearch(); },
     showStatus: light.update,
+    showConsole(url) {
+      consoleUrl = consoleLink(url);
+      consoleButton.hidden = consoleUrl === null;
+    },
     showAction(text) {
       action.hidden = text === null;
       action.replaceChildren(...(text === null ? [] : [text, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i"))]));
