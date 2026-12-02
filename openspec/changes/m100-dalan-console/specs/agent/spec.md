@@ -1,12 +1,5 @@
 ## ADDED Requirements
 
-### Requirement: A site served inside the agent (AGT-24)
-The agent SHALL be able to serve a site with a handler in its own process (the console, CON-02), with no local port and nothing listening on the PC. The tunnel, streaming (AGT-12) and the request line (AGT-17) SHALL work as for a forwarded site.
-
-#### Scenario: No port
-- **WHEN** the console's site is online
-- **THEN** no new listening port is open on the PC, and `GET /` of the site answers from the agent
-
 ### Requirement: Launcher and versions (AGT-25)
 The installed `dalan` SHALL be a launcher that runs the version named by `current` in the versions folder, and starts it again after a crash with a wait from 1 to 30 seconds, on every system (also Windows, where AGT-14 alone does not restart it). After an update, a version that does not open its tunnel within `Agent:UpdateHealthSeconds` SHALL be replaced by the one before, and the launcher SHALL report `rollback`.
 
