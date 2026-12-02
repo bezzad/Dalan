@@ -35,8 +35,9 @@ internal sealed record AgentUpdate(string Version, string? MinVersion, int IdleS
 /// <summary>SITE-43: the 426 answer; SITE-44: with the time the new version gets to open its tunnel.</summary>
 internal sealed record UpdateRequired(string Error, string Message, int HealthSeconds);
 
+/// <summary>ADM-32: <see cref="Channel"/> is "beta" or "stable"; the agent reports with it (AGT-28).</summary>
 internal sealed record OpenSessionAnswer(
     string Session, SiteAddress[] Sites, int MaxBodyMb, DemoAddress? Demo, int StreamChunkKb, int StreamWindow,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentUpdate? Update = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentUpdate? Update = null, string Channel = "stable");
 
 internal sealed record PollAnswer(TunnelRequest[] Requests);

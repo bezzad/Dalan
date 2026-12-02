@@ -1,4 +1,4 @@
-// Rules: CLI-93, ADM-11, ADM-12, ADM-20, CLI-99, CLI-158
+// Rules: CLI-93, ADM-11, ADM-12, ADM-20, CLI-99, CLI-158, CLI-159
 // The admin tables: everyone with no search, a page at a time; a row opens the user's or the bot's page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -105,12 +105,23 @@ test("CLI-141 Delete asks first and the row says Deleting; the Keep card says wh
 });
 
 test("CLI-158 the overview lists each agent version with its tries and failure rate; a halted one has Start again", () => {
-  const row = { version: "1.130.0", channel: "stable", tries: 20, successes: 18, failure_percent: 10, halted: true };
-  const word = (key: string) => ({ agentHalted: "Halted", agentOffered: "Offered" } as Record<string, string>)[key] ?? key;
+  const row = { version: "1.130.0", channel: "stable", tries: 20, successes: 18, failure_percent: 10, halted: true, public: true };
+  const word = (key: string) => ({ agentHalted: "Halted", agentPublic: "Public", agentBetaOnly: "Beta only" } as Record<string, string>)[key] ?? key;
   assert.deepEqual(agentUpdateCells(row, word, String), ["1.130.0", "stable", "20", "18", "10%", "Halted"]);
-  assert.equal(agentUpdateCells({ ...row, halted: false }, word, String)[5], "Offered");
+  assert.equal(agentUpdateCells({ ...row, halted: false }, word, String)[5], "Public");
   const admin = source("admin.ts");
   assert.match(admin, /agentUpdatesSection\(\)\);/);
   assert.match(admin, /api\.resumeAgentVersion\(row\.version\)/);
   assert.match(source("api.ts"), /"\/api\/admin\/agent-updates"/);
+});
+
+test("CLI-159 a version that is not public says Beta only and has Make public; the Access keys section has the beta switch", () => {
+  const row = { version: "1.131.0", channel: "beta", tries: 2, successes: 2, failure_percent: 0, halted: false, public: false };
+  assert.equal(agentUpdateCells(row, (key: string) => key, String)[5], "agentBetaOnly");
+  assert.match(source("admin.ts"), /row\.public \? \[\] : \[h\("button"/);
+  assert.match(source("admin.ts"), /api\.makeAgentVersionPublic\(row\.version\)/);
+  const building = source("settings/building.ts");
+  assert.match(building, /api\.agentChannel\(\)/);
+  assert.match(building, /api\.setAgentChannel\(box\.checked\)/);
+  assert.match(source("api.ts"), /"\/api\/sites\/agent-channel"/);
 });

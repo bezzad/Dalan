@@ -111,8 +111,10 @@ internal static class TunnelEndpoints
         }
 
         var latest = build || body.Version is null ? null : AgentReleases.Latest(settings);
-        // ADM-31: a halted version is not offered.
-        if (latest is not null && await reports.IsHaltedAsync(latest, http.RequestAborted)) latest = null;
+        // ADM-31: a halted version is not offered. ADM-32: a beta user gets every release; anyone else only a public one.
+        var beta = await reports.IsBetaAsync(UserId(http), http.RequestAborted);
+        if (latest is not null && (await reports.IsHaltedAsync(latest, http.RequestAborted)
+            || (!beta && !await reports.IsPublicAsync(latest, http.RequestAborted)))) latest = null;
         var update = latest is not null && AgentReleases.IsOlder(body.Version, latest)
             ? new AgentUpdate(latest, settings.AgentMinVersion.Length > 0 ? settings.AgentMinVersion : null,
                 settings.AgentUpdateIdleSeconds, settings.AgentUpdateHealthSeconds)
@@ -149,7 +151,7 @@ internal static class TunnelEndpoints
         var session = hub.Open(userId, keys);
         return SitesJson.Ok(new OpenSessionAnswer(session.Id,
             [.. clean.Select(site => new SiteAddress(site, settings.UrlOf(site)))], settings.MaxBodyMb, address,
-            settings.StreamChunkKb, settings.StreamWindow, update));
+            settings.StreamChunkKb, settings.StreamWindow, update, beta ? "beta" : "stable"));
     }
 
     internal static IResult ClaimFailed(ClaimError error, string? name, SitesOptions settings) => error switch
