@@ -162,6 +162,8 @@ export interface AgentUpdate {
   successes: number;
   failure_percent: number;
   halted: boolean;
+  /** ADM-32: offered to everyone, not only to beta users. */
+  public: boolean;
 }
 
 /** AUTH-37: a login that needs the second factor answers this instead of the user; `totpLogin` finishes it. */
@@ -542,6 +544,11 @@ export const api = {
   /** ADM-30 */
   adminAgentUpdates: () => call<{ versions: AgentUpdate[] }>("GET", "/api/admin/agent-updates"),
   /** ADM-31 */
+  /** ADM-32 */
+  makeAgentVersionPublic: (version: string) => call<{ version: string }>("POST", `/api/admin/agent-updates/${encodeURIComponent(version)}/public`),
+  /** ADM-32, CLI-159 */
+  agentChannel: () => call<{ beta: boolean }>("GET", "/api/sites/agent-channel"),
+  setAgentChannel: (beta: boolean) => call<{ beta: boolean }>("PUT", "/api/sites/agent-channel", { beta }),
   resumeAgentVersion: (version: string) => call<{ version: string }>("POST", `/api/admin/agent-updates/${encodeURIComponent(version)}/resume`),
   /** ADM-25: the last `days` days, today last. */
   adminStats: (days: number) => call<SiteStats>("GET", `/api/admin/stats?days=${days}`),
