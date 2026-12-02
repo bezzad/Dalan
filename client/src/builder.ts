@@ -9,7 +9,7 @@ import { botFace } from "./icon.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
-import { asksBeforePrivate, botByUsername, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
+import { asksBeforePrivate, botByUsername, siteChoices, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
@@ -178,8 +178,10 @@ export function botPageScreen(app: App, username: string): Screen {
   let token: NewToken | null = null;
   let settings: PublicNumbers | null = null;
   let categories: string[] = [];
+  let sites: { name: string }[] = [];
 
-  Promise.all([api.builderBots(), api.publicSettings(), api.showcase("")]).then(([bots, numbers, showcase]) => {
+  Promise.all([api.builderBots(), api.publicSettings(), api.showcase(""), api.mySites().catch(() => null)]).then(([bots, numbers, showcase, mine]) => {
+    sites = mine?.sites ?? [];
     bot = botByUsername(bots, username);
     token = bot ? handOver.take(bot.id) : null;
     settings = numbers;
@@ -199,7 +201,7 @@ export function botPageScreen(app: App, username: string): Screen {
     }
     title.textContent = bot.name;
     const current = bot;
-    body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current), ...(token ? [tokenCard(token)] : []),
+    body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current), siteCard(current), ...(token ? [tokenCard(token)] : []),
       runItCard(t, mode => openGuide(current, mode)), showcaseCard(current));
   }
 
@@ -272,6 +274,35 @@ export function botPageScreen(app: App, username: string): Screen {
     return h("section", { class: "card column" },
       h("label", { class: "check", for: id }, box, h("span", {}, t("privateSwitch"))),
       h("p", { class: "note" }, t("privateNote")));
+  }
+
+  /** CLI-155: the builder's site this bot is linked to (the PC of the Dalan console, REL-65). */
+  function siteCard(current: BuilderBot): HTMLElement {
+    const head = h("label", { for: `site-${current.id}` }, t("linkedApp"));
+    if (sites.length === 0 && !current.site) {
+      return h("section", { class: "card column" }, h("strong", {}, t("linkedApp")),
+        h("p", { class: "note" }, t("linkedAppNone"), " ", h("a", { href: "/apps", onclick: event => {
+          event.preventDefault();
+          app.go("/apps");
+        } }, t("myApps"))));
+    }
+    const select = h("select", { id: `site-${current.id}` },
+      ...siteChoices(sites, current.site).map(choice =>
+        h("option", { value: choice.value, selected: choice.chosen }, choice.value || t("linkedAppEmpty"))));
+    select.addEventListener("change", async () => {
+      select.disabled = true;
+      try {
+        const saved = await api.setBotSite(current.id, select.value || null);
+        current.site = saved.site;
+        toast(t("saved"));
+      } catch (failure) {
+        failed(failure);
+        draw();
+      } finally {
+        select.disabled = false;
+      }
+    });
+    return h("section", { class: "card column" }, head, select, h("p", { class: "note" }, t("linkedAppNote")));
   }
 
   /** CLI-150: the guide with this bot chosen; a token shown here goes with it, in memory only (CLI-148). */

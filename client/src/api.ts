@@ -573,6 +573,8 @@ export const api = {
     call<BuilderBot["showcase"]>("PUT", `/api/builder/bots/${botId}/showcase`, { description, category }),
   ownIconUrl: (botId: number) => `/api/builder/bots/${botId}/showcase/icon`,
   leaveShowcase: (botId: number) => call<null>("DELETE", `/api/builder/bots/${botId}/showcase`),
+  /** REL-65: null unlinks. */
+  setBotSite: (botId: number, site: string | null) => call<BuilderBot>("PUT", `/api/builder/bots/${botId}/site`, { site }),
   /** REL-64 */
   setBotPrivate: (botId: number, isPrivate: boolean) =>
     call<BuilderBot>("PUT", `/api/builder/bots/${botId}/visibility`, { private: isPrivate }),

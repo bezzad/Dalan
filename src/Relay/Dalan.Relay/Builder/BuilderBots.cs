@@ -5,6 +5,7 @@ using Dalan.Relay.Bots;
 using Dalan.Relay.Chats;
 using Dalan.Relay.Data;
 using Dalan.Relay.Showcase;
+using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -18,11 +19,30 @@ internal sealed record RenameBotRequest(string? Name);
 
 internal sealed record VisibilityRequest(bool? Private);
 
+/// <summary>REL-65: <see cref="HasSite"/> tells {"site": null} (unlink) from a body with no "site" at all.</summary>
+internal sealed class SiteLinkRequest
+{
+    private string? _site;
+
+    public string? Site
+    {
+        get => _site;
+        set
+        {
+            _site = value;
+            HasSite = true;
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasSite { get; private set; }
+}
+
 internal sealed record DeletedBotJson(long Id, bool Deleted);
 
 internal sealed record BuilderBotJson(
     long Id, string Username, string Name, DateTimeOffset CreatedAt, bool Online, bool Slow, DateTimeOffset? LastSeen, bool Suspended,
-    ShowcaseJson? Showcase, int IconVersion, bool Private);
+    ShowcaseJson? Showcase, int IconVersion, bool Private, string? Site);
 
 internal sealed record BuilderBotsResponse(IEnumerable<BuilderBotJson> Bots);
 
@@ -45,6 +65,7 @@ internal sealed partial class BuilderBots(
     BotIcons icons,
     IAuditLog audit,
     IUserDirectory users,
+    ISiteDirectory sites,
     SuspendedBots suspendedBots,
     NewBotNotice notice,
     TimeProvider time,
@@ -162,6 +183,31 @@ internal sealed partial class BuilderBots(
         return new BuilderAnswer(StatusCodes.Status200OK, found[0]);
     }
 
+    /// <summary>REL-65: link the bot to a site of its builder, or unlink it with null.</summary>
+    public async Task<BuilderAnswer> SetSiteAsync(long userId, long botId, SiteLinkRequest? request, CancellationToken cancellationToken)
+    {
+        if (request is not { HasSite: true })
+            return BuilderAnswer.Error(StatusCodes.Status400BadRequest, "bad_request", """Send JSON like {"site": "homepc"}, or {"site": null} to unlink.""");
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await MayChangeAsync(db, userId, botId, cancellationToken)) return BotNotFound();
+
+#pragma warning disable CA1308 // Site names are kept in lower case (SITE-02).
+        var name = request.Site?.Trim().ToLowerInvariant();
+#pragma warning restore CA1308
+        if (name is not null)
+        {
+            var ownerId = await db.Bots.Where(b => b.Id == botId).Select(b => b.OwnerUserId).FirstAsync(cancellationToken);
+            if (name.Length == 0 || await sites.FindAsync(name, cancellationToken) is not { } site || site.OwnerUserId != ownerId)
+                return BuilderAnswer.Error(StatusCodes.Status404NotFound, "site_not_found", "The bot's builder has no site with this name.");
+        }
+
+        await db.Bots.Where(b => b.Id == botId).ExecuteUpdateAsync(set => set.SetProperty(b => b.Site, name), cancellationToken);
+        await audit.RecordAsync(userId, "bot.site", BuilderEndpoints.BotTarget(botId), name ?? "none", cancellationToken);
+        var found = await ReadAsync(db, db.Bots.Where(b => b.Id == botId), cancellationToken);
+        return new BuilderAnswer(StatusCodes.Status200OK, found[0]);
+    }
+
     /// <summary>
     /// REL-49: the bot stops at once (a new secret token nobody has, and it counts as suspended), leaves every list and
     /// the showcase, and its username is free. Its row and chats stay for the admin until the normal history expiry.
@@ -228,7 +274,7 @@ internal sealed partial class BuilderBots(
             .OrderBy(b => b.Id)
             .Select(b => new
             {
-                b.Id, b.Username, b.Name, b.CreatedAt, b.LastSeenAt, Suspended = b.SuspendedAt != null, b.Private,
+                b.Id, b.Username, b.Name, b.CreatedAt, b.LastSeenAt, Suspended = b.SuspendedAt != null, b.Private, b.Site, b.OwnerUserId,
                 IconVersion = b.IconType != null ? b.IconVersion : 0,
             })
             .ToListAsync(cancellationToken);
@@ -237,11 +283,21 @@ internal sealed partial class BuilderBots(
         var entries = await db.Showcase.AsNoTracking().Where(e => ids.Contains(e.BotId))
             .Select(e => new { e.BotId, e.State, e.Description, e.Category })
             .ToDictionaryAsync(e => e.BotId, e => ShowcaseJson.Of(e.State, e.Description, e.Category, icon: found.Find(b => b.Id == e.BotId)!.IconVersion > 0), cancellationToken);
+        // REL-65: a link counts only while its site is still the bot builder's.
+        var ownSites = new Dictionary<string, bool>();
+        foreach (var bot in found.Where(b => b.Site is not null))
+        {
+            var key = $"{bot.OwnerUserId}/{bot.Site}";
+            if (!ownSites.ContainsKey(key))
+                ownSites[key] = await sites.FindAsync(bot.Site!, cancellationToken) is { } site && site.OwnerUserId == bot.OwnerUserId;
+        }
+
         return found.ConvertAll(b =>
         {
             var status = presence.Of(b.Id, b.LastSeenAt);
+            var site = b.Site is not null && ownSites[$"{b.OwnerUserId}/{b.Site}"] ? b.Site : null;
             return new BuilderBotJson(b.Id, b.Username, b.Name, b.CreatedAt, status.Online, status.Slow, status.LastSeen, b.Suspended,
-                entries.GetValueOrDefault(b.Id), b.IconVersion, b.Private);
+                entries.GetValueOrDefault(b.Id), b.IconVersion, b.Private, site);
         });
     }
 

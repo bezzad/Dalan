@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ApiError } from "../src/caller.ts";
 import { errorText } from "../src/app.ts";
 import { texts } from "../src/i18n.ts";
-import { asksBeforePrivate, botByUsername, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
+import { asksBeforePrivate, botByUsername, siteChoices, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
 
 test("CLI-23 a verified phone builds with no request: the phone note, the refused note or the bots", () => {
   // AUTH-39: the server makes every verified phone a builder. A phone that is not one (the admin turned
@@ -54,6 +54,14 @@ test("CLI-49 one bot's token is never shown on another bot's page", () => {
 test("CLI-154 turning Private on asks first; turning it off does not", () => {
   assert.equal(asksBeforePrivate(true), true);
   assert.equal(asksBeforePrivate(false), false);
+});
+
+test("CLI-155 the linked app choice: none first, then each site, the linked one chosen", () => {
+  const sites = [{ name: "homepc" }, { name: "shop" }];
+  assert.deepEqual(siteChoices(sites, "shop"),
+    [{ value: "", chosen: false }, { value: "homepc", chosen: false }, { value: "shop", chosen: true }]);
+  assert.deepEqual(siteChoices(sites, null)[0], { value: "", chosen: true });
+  assert.equal(siteChoices([], "oldpc").at(-1)?.chosen, true, "a linked name not in the list stays chosen");
 });
 
 test("CLI-49 the page finds its bot by username, without regard to case", () => {

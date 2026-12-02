@@ -30,6 +30,12 @@ public sealed class Bot
     /// <summary>REL-64: only the builder finds, writes to and sees the QR code of a private bot.</summary>
     public bool Private { get; set; }
 
+    /// <summary>
+    /// REL-65: the name of the builder's site this bot is linked to (the PC of the Dalan console). Shown only while that
+    /// site is still the builder's, since a deleted name can be taken by someone else.
+    /// </summary>
+    public string? Site { get; set; }
+
     /// <summary>REL-51: PNG, JPEG or WebP; null when the bot has no icon.</summary>
     public byte[]? Icon { get; set; }
     public string? IconType { get; set; }

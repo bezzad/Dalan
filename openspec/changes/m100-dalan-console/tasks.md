@@ -1,8 +1,8 @@
 Each stage is its own milestone and PR. A rule's ID moves to the front of its title in the PR that adds its test (proposal).
 
 ## 1. Prerequisites in the agent and the server
-- [x] 1.1 Bot public or private (REL-64): milestone m101, PR #242 (`console_off` is in REL-65)
-- [ ] 1.2 Link a bot to a site of the same owner (REL-65); many bots, one site
+- [x] 1.1 Bot public or private (REL-64): milestone m101, PR #242 (`console_off` is in REL-66)
+- [ ] 1.2 Link a bot to a site of the same owner (REL-65): milestone m102
 - [ ] 1.3 Owner-only console icon in the chat header of a linked bot (CLI-153)
 - [ ] 1.4 The agent serves a site in-process, with no local port (AGT-24)
 - [ ] 1.5 Launcher and versions folder; restart after a crash on every system, Windows too (AGT-25)
@@ -27,7 +27,7 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [ ] 4.1 Outer gates: SITE-29 forced on, `X-Dalan-User` is the saved owner (CON-09)
 - [ ] 4.2 Console passkey: one-time code, WebAuthn register and login, ES256 and RS256, no package (CON-08, CON-10)
 - [ ] 4.3 Console session and recent logins (CON-11, CON-12)
-- [ ] 4.4 Only a private bot with a passkey; cut at once on `console_off` (CON-13)
+- [ ] 4.4 Only a private bot with a passkey; the server sends `console_off`, the agent cuts at once (REL-66, CON-13)
 - [ ] 4.5 Alerts for passkey change and new PC, revoke link (CON-14)
 
 ## 5. Console features
