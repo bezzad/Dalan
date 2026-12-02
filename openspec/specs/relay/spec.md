@@ -1022,3 +1022,42 @@ A bot SHALL be public (start) or private, set by its builder or an admin with `P
 #### Scenario: Showcase
 - **WHEN** the builder of a private bot asks for the showcase
 - **THEN** the answer is 409 `bot_private`
+
+### Requirement: REL-65 A bot linked to a site
+A bot's builder (or an admin) MAY link it to one of the builder's sites with `PUT /api/builder/bots/{id}/site` and `{"site": "<name>"}`, or unlink it with `{"site": null}`; another site or no site SHALL get 404 `site_not_found`, another body 400 `bad_request`. Many bots MAY link to one site. The builder JSON (REL-45) SHALL have `site` only while that site is still the builder's. Changes are audited (`bot.site`); other users and the Bot API never see the link.
+
+#### Scenario: Two bots, one PC
+- **GIVEN** the builder owns the site `homepc`
+- **WHEN** they link `workbot` and `homebot` to `homepc`
+- **THEN** the builder JSON of each has `site` "homepc"
+
+#### Scenario: Another builder's site
+- **WHEN** the builder links a bot to a site of another user, or to a name with no site
+- **THEN** the answer is 404 `site_not_found` and nothing changes
+
+#### Scenario: Unlink
+- **GIVEN** a bot linked to `homepc`
+- **WHEN** the builder sends `{"site": null}`
+- **THEN** its `site` is null
+
+#### Scenario: The site is gone
+- **GIVEN** a bot linked to `homepc`
+- **WHEN** the builder deletes `homepc`
+- **THEN** the bot's `site` is null
+
+### Requirement: REL-67 The console address, only for the builder
+The answer of `GET /api/bots/by-username/{username}` (REL-13) SHALL have `console_url` (the address of the linked site, REL-65) only when the caller is the bot's builder, the bot is private (REL-64) and the site is still the builder's. In every other case the field SHALL be missing.
+
+#### Scenario: The builder
+- **GIVEN** the private `mypcbot` is linked to the builder's site `homepc`
+- **WHEN** the builder looks it up
+- **THEN** `console_url` is `https://homepc.<sites domain>`
+
+#### Scenario: Public, or another user
+- **WHEN** the builder looks up a public linked bot, or another user looks up a public linked bot
+- **THEN** there is no `console_url`
+
+#### Scenario: The site is gone
+- **GIVEN** the private `mypcbot` linked to `homepc`
+- **WHEN** the builder deletes `homepc` and looks the bot up
+- **THEN** there is no `console_url`

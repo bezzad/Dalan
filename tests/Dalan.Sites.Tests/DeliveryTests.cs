@@ -63,6 +63,50 @@ public class DeliveryTests(PostgresServer postgres)
         Assert.DoesNotContain("__DALAN_URL__", dockerfile, StringComparison.Ordinal);
     }
 
+    /// <summary>AGT-29: the root of the sites domain, as the demo host is in production.</summary>
+    private static HttpClient SitesRoot(DalanApp app) => app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri($"https://{Domain}"),
+        AllowAutoRedirect = false,
+    });
+
+    [Theory]
+    [Trait("Rule", "AGT-29")]
+    [InlineData("/install.sh", "/downloads/$file")]
+    [InlineData("/install.ps1", "/downloads/dalan-windows-x64.exe")]
+    [InlineData("/agent.Dockerfile", "/downloads/dalan-linux-${TARGETARCH}")]
+    public async Task AGT29_install_script_on_the_sites_domain_downloads_from_it(string script, string download)
+    {
+        await using var app = await StartAsync(postgres, ("Admin:SiteUrl", "https://dalan.test/"), ("Sites:DemoHost", Domain));
+
+        var response = await SitesRoot(app).GetAsync(script, Cancel);
+        var text = await response.Content.ReadAsStringAsync(Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains($"https://{Domain}{download}", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("dalan.test", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-29")]
+    public async Task AGT29_agent_file_downloads_from_the_sites_domain()
+    {
+        var folder = Directory.CreateTempSubdirectory("dalan-agent").FullName;
+        await File.WriteAllTextAsync(Path.Combine(folder, "dalan-linux-x64"), "native agent", Cancel);
+        await File.WriteAllTextAsync(Path.Combine(folder, "secret.txt"), "not for download", Cancel);
+        await using var app = await StartAsync(postgres, ("Sites:AgentFolder", folder), ("Sites:DemoHost", Domain));
+        var root = SitesRoot(app);
+
+        var file = await root.GetAsync("/downloads/dalan-linux-x64", Cancel);
+        var amd64 = await root.GetAsync("/downloads/dalan-linux-amd64", Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal("native agent", await file.Content.ReadAsStringAsync(Cancel));
+        Assert.Equal("native agent", await amd64.Content.ReadAsStringAsync(Cancel));
+        Assert.Equal(HttpStatusCode.NotFound, (await root.GetAsync("/downloads/secret.txt", Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await root.GetAsync("/downloads/../secret.txt", Cancel)).StatusCode);
+    }
+
     [Fact]
     [Trait("Rule", "DEL-12")]
     public async Task DEL12_install_ps1_takes_the_arm64_file_on_an_arm64_windows()

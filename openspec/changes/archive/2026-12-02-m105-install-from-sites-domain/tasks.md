@@ -4,4 +4,4 @@
 
 ## 2. Docs and gate
 - [x] 2.1 m100: AGT-29 out (now here), task 1.8 names m105; README says both addresses
-- [ ] 2.2 CI green on GitHub; review the whole diff; merge; archive m105
+- [x] 2.2 CI green on GitHub; review the whole diff; merge; archive m105

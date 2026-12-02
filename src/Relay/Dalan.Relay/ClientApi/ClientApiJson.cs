@@ -7,7 +7,11 @@ internal sealed record BotJson(long Id, string Username, string Name, int Unread
 
 internal sealed record BotsResponse(IEnumerable<BotJson> Bots);
 
-internal sealed record FoundBotJson(long Id, string Username, string Name, bool Started, bool Suspended, int IconVersion);
+/// <summary>REL-67: <see cref="ConsoleUrl"/> only for the builder of a private bot linked to their own site; else left out.</summary>
+internal sealed record FoundBotJson(
+    long Id, string Username, string Name, bool Started, bool Suspended, int IconVersion,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? ConsoleUrl = null);
 
 /// <summary>REL-58: the answer to deleting a chat.</summary>
 internal sealed record DeletedChatJson(bool Deleted);

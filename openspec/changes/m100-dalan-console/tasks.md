@@ -2,13 +2,13 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 
 ## 1. Prerequisites in the agent and the server
 - [x] 1.1 Bot public or private (REL-64): milestone m101, PR #242 (`console_off` is in REL-66)
-- [ ] 1.2 Link a bot to a site of the same owner (REL-65): milestone m102
-- [ ] 1.3 Owner-only console icon in the chat header of a linked bot (CLI-153)
-- [ ] 1.4 The agent serves a site in-process, with no local port (AGT-24)
+- [x] 1.2 Link a bot to a site of the same owner (REL-65): milestone m102, PR #244
+- [x] 1.3 Owner-only console icon in the chat header of a linked bot (REL-67, CLI-153): milestone m103, PR #245
+- [x] 1.4 The agent serves a site in-process, with no local port (AGT-24): milestone m104, PR #246
 - [ ] 1.5 Launcher and versions folder; restart after a crash on every system, Windows too (AGT-25)
 - [ ] 1.6 Build `dalan-windows-arm64.exe` in a release (DEL-12): milestone m106
 - [ ] 1.7 Signed release manifest; the private key only in CI (DEL-11)
-- [ ] 1.8 `install.sh` / `install.ps1` on the sites domain root too, with no foreign host (AGT-29; `dalanet.ir` keeps it too): milestone m105
+- [x] 1.8 `install.sh` / `install.ps1` on the sites domain root too, with no foreign host (AGT-29; `dalanet.ir` keeps it too): milestone m105, PR #247
 
 ## 2. Update and rollout
 - [ ] 2.1 `update` and `update_required` on the tunnel; `Agent:MinVersion` (SITE-43)
