@@ -45,7 +45,7 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   // CLI-38: the guide of each plan.
   if (path === "/guide/bot") return "guideBot";
   if (path === "/guide/site") return "guideSite";
-  // CLI-158: an app on the builder's own domain.
+  // CLI-159: an app on the builder's own domain.
   if (path === "/guide/domain") return "guideDomain";
   // CLI-97: the guide of Login with Dalan; AUTH-41: its consent screen, after Dalan's own login.
   if (path === "/guide/login") return "guideLogin";

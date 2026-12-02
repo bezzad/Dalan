@@ -22,7 +22,7 @@ other host. The Caddyfile already takes every host with on-demand TLS, so only D
   the visitor to its `<name>.<sites domain>` address (the passkey belongs to the sites domain).
 - AUTH-55 (new): a verified host of a site is also an allowed return address of its Login with Dalan.
 - ADM-33 (new): the admin sees every own domain on the overview and removes any, audited.
-- CLI-157 (new): "My domain" card on an app's page. CLI-158 (new): the domain guide `/guide/domain` with the live
+- CLI-157 (new): "My domain" card on an app's page. CLI-159 (new): the domain guide `/guide/domain` with the live
   checks, like the site guide's waiting box.
 - New settings: `Sites:CustomDomainsEnabled` (true), `Sites:CustomDomainsPerSite` (3), `Sites:CustomDomainRecheckHours`
   (24), `Sites:PublicIPv4` (empty: no main domains), `Sites:CustomDomainChecksPerMinute` (10),

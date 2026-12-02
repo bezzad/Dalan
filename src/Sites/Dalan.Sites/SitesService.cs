@@ -45,6 +45,7 @@ public static class SitesService
         services.AddSingleton<IUserMergeListener>(provider => provider.GetRequiredService<SiteHoldings>());
         services.AddSingleton<DemoBook>();
         services.AddSingleton<TunnelHub>();
+        services.AddSingleton<Updates.AgentReports>();
         services.AddSingleton<ISiteAdmin, SiteAdmin>();
         services.AddSingleton<SiteProxy>();
         services.AddSingleton<Traffic.SiteTraffic>();

@@ -1,4 +1,4 @@
-// Rules: CLI-157, CLI-158
+// Rules: CLI-157, CLI-159
 // In a real browser, in both languages: "My domain" on an app's page and the domain guide with its live checks.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -43,7 +43,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("section.domains #domain-host")).toBeVisible();
   });
 
-  test(`CLI-158 the guide: five steps, the records, and each live part on its own (${lang})`, async ({ page }) => {
+  test(`CLI-159 the guide: five steps, the records, and each live part on its own (${lang})`, async ({ page }) => {
     await open(page, "/guide/domain?site=mysite&domain=www.example.ir", lang, "waiting", "txt");
     const steps = page.locator("ol.flow > li.flow-step");
     await expect(steps).toHaveCount(5);
@@ -59,7 +59,7 @@ for (const lang of ["en", "fa"] as const) {
     expect(await noSideScroll(page)).toBe(true);
   });
 
-  test(`CLI-158 when all three parts pass the box turns green with the domain's link (${lang})`, async ({ page }) => {
+  test(`CLI-159 when all three parts pass the box turns green with the domain's link (${lang})`, async ({ page }) => {
     await open(page, "/guide/domain?site=mysite&domain=www.example.ir", lang, "waiting", "done");
     const box = page.locator(".waiting.checks.ready");
     await expect(box).toBeVisible({ timeout: 8000 });

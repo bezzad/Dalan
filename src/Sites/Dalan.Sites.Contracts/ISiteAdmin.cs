@@ -9,7 +9,10 @@ public sealed record SitesPerDay(IReadOnlyDictionary<DateOnly, int> Sites, IRead
 /// <summary>ADM-26: of the users asked about, who owns a site or demo, and whose agent ever opened one (SITE-28).</summary>
 public sealed record SiteProgress(IReadOnlySet<long> Made, IReadOnlySet<long> Connected);
 
-/// <summary>What the admin door asks of Sites (ADM-19, ADM-25).</summary>
+/// <summary>ADM-30: the update tries of one agent version in one channel; ADM-31: halted is no longer offered.</summary>
+public sealed record AgentUpdateStats(string Version, string Channel, int Tries, int Successes, bool Halted);
+
+/// <summary>What the admin door asks of Sites (ADM-19, ADM-25, ADM-30, ADM-31).</summary>
 public interface ISiteAdmin
 {
     /// <summary>Sites with a live agent session now.</summary>
@@ -22,4 +25,10 @@ public interface ISiteAdmin
 
     /// <summary>ADM-26: how far these users got with sites. A demo is made by an agent, so it counts as connected too.</summary>
     Task<SiteProgress> ProgressAsync(IReadOnlyCollection<long> userIds, CancellationToken cancellationToken);
+
+    /// <summary>ADM-30: newest version first.</summary>
+    Task<IReadOnlyList<AgentUpdateStats>> AgentUpdatesAsync(CancellationToken cancellationToken);
+
+    /// <summary>ADM-31: offers a halted version again; false when it was not halted.</summary>
+    Task<bool> ResumeAgentVersionAsync(string version, CancellationToken cancellationToken);
 }

@@ -43,10 +43,15 @@ try
 
         case CommandKind.Status:
             Console.WriteLine(Installer(file).Status());
+            // AGT-27: an update an antivirus may have removed.
+            if (UpdateReports.BlockedWarning(Launcher.DefaultFolder) is { } blocked) Console.WriteLine(blocked);
             return await StatusAsync(command, config);
 
         case CommandKind.Passkey:
             return await PasskeyAsync(command, config);
+
+        case CommandKind.Update:
+            return await UpdateAsync(command, config);
 
         case CommandKind.Demo:
             // AGT-11: a demo is not saved in the config file.
@@ -88,6 +93,20 @@ static async Task<int> LaunchAsync(string configFile, string? server)
     var version = typeof(CommandLine).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
     var launcher = new Launcher(Launcher.DefaultFolder, Environment.ProcessPath!, version, Launcher.Real, Console.Out);
     return await launcher.RunAsync(server is null ? ["--config", configFile] : ["--config", configFile, "--server", server], stop.Token);
+}
+
+// AGT-26: "dalan update": the newest checked version becomes current for the launcher.
+static async Task<int> UpdateAsync(Command command, AgentConfig config)
+{
+    var server = CommandLine.ServerOf(command, config, Environment.GetEnvironmentVariable("DALAN_SERVER"));
+    using var http = Client(server, TimeSpan.FromMinutes(10), config);
+    var folder = Launcher.DefaultFolder;
+    if (await new Updater(http, folder, Path.GetFileName(Environment.ProcessPath!), Console.Out).DownloadAsync(AgentVersion.Current, default)
+        is not { } version)
+        return 0;
+    Launcher.MakeCurrent(folder, version);
+    Console.WriteLine($"Version {version} is ready. \"dalan start\" and the service run it from their next start; to use it now, restart the service or your computer.");
+    return 0;
 }
 
 // AGT-14: the service runs this same file with "start" and the same config file.
@@ -151,7 +170,40 @@ static async Task<int> RunAsync(Command command, AgentConfig config, IReadOnlyLi
         Login = command.Login,
         AddedHeaders = LocalHeaders.Of(sites, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
     };
+    // AGT-26 and AGT-30: only "dalan run" under the launcher updates itself and tells the launcher it is healthy.
+    var launched = Environment.GetEnvironmentVariable(Launcher.LaunchedVariable) == "1";
+    var folder = Path.GetDirectoryName(Path.GetDirectoryName(Environment.ProcessPath!))!;
+    var updater = new Updater(http, folder, Path.GetFileName(Environment.ProcessPath!), Console.Out);
+    AutoUpdate? auto = null;
+    if (launched)
+    {
+        var key = config.Key;
+        auto = new AutoUpdate(updater, folder, client.Version, () => client.LastRequestAt, stop.Cancel, Console.Out)
+        {
+            Report = report => UpdateReports.PostAsync(http, key, report, stop.Token),
+        };
+        client.OnUpdate = update => auto.OnUpdateAsync(update, stop.Token);
+        var self = Path.GetFileName(Path.GetDirectoryName(Environment.ProcessPath!))!;
+        client.OnOnline = () =>
+        {
+            Launcher.MarkHealthy(Environment.ProcessPath!);
+            // AGT-28: this version's success, and the launcher's notes.
+            _ = Task.Run(() => UpdateReports.SendAsync(http, key, folder, self, stop.Token), stop.Token);
+        };
+    }
+
     Console.WriteLine($"Connecting to {server} ...");
-    await client.RunAsync(sites, stop.Token, demoPort);
-    return 0;
+    try
+    {
+        await client.RunAsync(sites, stop.Token, demoPort);
+    }
+    catch (UpdateRequiredException required) when (launched)
+    {
+        Console.WriteLine(required.Message);
+        if (await updater.DownloadAsync(client.Version, stop.Token) is not { } version) return 1;
+        Launcher.WritePending(folder, version, required.Health > TimeSpan.Zero ? required.Health : TimeSpan.FromSeconds(60));
+        return Launcher.UpdateExitCode;
+    }
+
+    return auto?.Ready == true ? Launcher.UpdateExitCode : 0;
 }

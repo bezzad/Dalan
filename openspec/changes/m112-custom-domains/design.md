@@ -51,7 +51,7 @@ SITE-17). So nothing changes on the server set-up: Dalan learns which extra host
 13. **Admin (ADM-33)**: a card on the admin overview after the site statistics: host, site, owner id, state, Remove
    (asks first). It needs the second factor like other admin removals (SEC-15).
 14. **Client**: one module `domains.ts` draws the records, the states and the live checks; the app page card
-   (CLI-157) and the guide page (CLI-158) both use it. The guide reuses `flow()`, `command()` and the `.waiting` look.
+   (CLI-157) and the guide page (CLI-159) both use it. The guide reuses `flow()`, `command()` and the `.waiting` look.
 
 ## Not done, on purpose
 - No wildcard own domains (`*.example.ir`) and no IPv6 (`AAAA`) check: few need them, and both add risk.

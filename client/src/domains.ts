@@ -1,4 +1,4 @@
-// CLI-157, CLI-158: an app on the builder's own domain (SITE-45 to SITE-51). The records to add, the states, the live
+// CLI-157, CLI-159: an app on the builder's own domain (SITE-45 to SITE-51). The records to add, the states, the live
 // checks and the guide's steps live here once: the "My domain" card of an app's page and the guide /guide/domain both use
 // them. ADM-33: the admin's card of every own domain.
 import { api, type Domain, type DomainCheck, type DomainRecord, type Site, type SiteDomains } from "./api.ts";
@@ -13,7 +13,7 @@ import { toast } from "./toast.ts";
 
 type T = (key: TextKey) => string;
 
-/** CLI-158: the address of the domain guide, for one app and, when known, one domain. */
+/** CLI-159: the address of the domain guide, for one app and, when known, one domain. */
 export function domainGuidePath(site?: string | null, host?: string | null): string {
   const query = new URLSearchParams();
   if (site) query.set("site", site);
@@ -22,7 +22,7 @@ export function domainGuidePath(site?: string | null, host?: string | null): str
   return `/guide/domain${text ? `?${text}` : ""}`;
 }
 
-/** CLI-158: what the guide's address asks for. */
+/** CLI-159: what the guide's address asks for. */
 export function domainGuideQuery(search: string): { site: string | null; host: string | null } {
   const query = new URLSearchParams(search);
   return {
@@ -36,7 +36,7 @@ export function stateText(state: Domain["state"]): TextKey {
   return state === "active" ? "domainStateActive" : state === "failed" ? "domainStateFailed" : "domainStateWaiting";
 }
 
-/** CLI-157, CLI-158: a check's reason in plain words (SITE-47). */
+/** CLI-157, CLI-159: a check's reason in plain words (SITE-47). */
 export function problemText(code: string | null | undefined): TextKey | null {
   switch (code) {
     case "txt_missing": return "problemTxtMissing";
@@ -49,19 +49,19 @@ export function problemText(code: string | null | undefined): TextKey | null {
   }
 }
 
-/** CLI-158: the wait before the next check: 1.5 times the last one, at most `max` (it starts at 5 seconds). */
+/** CLI-159: the wait before the next check: 1.5 times the last one, at most `max` (it starts at 5 seconds). */
 export function slower(ms: number, max = maxWaitMs): number {
   return Math.min(Math.round(ms * 1.5), max);
 }
 
-/** CLI-158: the first and the longest wait between two checks of the guide. */
+/** CLI-159: the first and the longest wait between two checks of the guide. */
 export const firstWaitMs = 5_000;
 export const maxWaitMs = 60_000;
 
 /** One part of the live box. */
 export interface CheckPart { key: "txt" | "points" | "certificate"; text: TextKey; done: boolean; problem: TextKey | null }
 
-/** CLI-158: the three parts of a check, each with its own state and, when it waits, why. */
+/** CLI-159: the three parts of a check, each with its own state and, when it waits, why. */
 export function checkParts(check: Pick<DomainCheck, "txt" | "points" | "certificate" | "txt_error" | "points_error">): CheckPart[] {
   const ready = check.txt && check.points;
   return [
@@ -98,7 +98,7 @@ export function recordView(record: DomainRecord, t: T): HTMLElement {
 }
 
 /**
- * CLI-158: a waiting box that checks by itself: first after `firstWaitMs`, then slower up to `maxWaitMs`, only while the
+ * CLI-159: a waiting box that checks by itself: first after `firstWaitMs`, then slower up to `maxWaitMs`, only while the
  * tab is visible; "Check now" asks at once. Each part shows its own state. When `check` says all is done, `ready` takes
  * the box's place for good.
  */
@@ -167,7 +167,7 @@ export function liveChecks(t: T, check: () => Promise<DomainCheck | null>, ready
   return box;
 }
 
-/** CLI-158: what takes the live box's place when all is done: "Your domain is active" and its link. */
+/** CLI-159: what takes the live box's place when all is done: "Your domain is active" and its link. */
 export function activeView(t: T, url: string): HTMLElement {
   return h("div", { class: "ready-text column" },
     h("strong", {}, t("domainActiveTitle")),
@@ -175,7 +175,7 @@ export function activeView(t: T, url: string): HTMLElement {
     h("span", { class: "note" }, t("domainFirstVisit")));
 }
 
-/** CLI-158: the guide's steps for one domain of one app, with its real records. */
+/** CLI-159: the guide's steps for one domain of one app, with its real records. */
 export function domainSteps(t: T, siteId: number, domain: Domain): FlowStep[] {
   const pointer = pointerRecord(domain);
   const txt = txtRecord(domain);
@@ -201,7 +201,7 @@ export function domainSteps(t: T, siteId: number, domain: Domain): FlowStep[] {
   ];
 }
 
-/** CLI-158: common problems in plain words, under the steps. */
+/** CLI-159: common problems in plain words, under the steps. */
 export function problemsView(t: T): HTMLElement {
   const items: TextKey[] = ["problemTxtMissing", "problemPointsOtherSite", "problemPointsElsewhere", "domainPasskeyNote"];
   return h("section", { class: "card column problems" }, h("h3", {}, t("domainProblems")),
@@ -215,7 +215,7 @@ export interface DomainFlowContext {
 }
 
 /**
- * CLI-158: the guide for a logged-in builder. With no app chosen, the builder's apps; with an app and no domain, its
+ * CLI-159: the guide for a logged-in builder. With no app chosen, the builder's apps; with an app and no domain, its
  * domains and the field to add one; with both, the steps for that domain.
  */
 export function domainFlow(context: DomainFlowContext, search: string): HTMLElement {

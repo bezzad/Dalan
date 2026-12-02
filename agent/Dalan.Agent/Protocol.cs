@@ -25,7 +25,8 @@ public sealed record SessionOpened(
     string Session, SiteAddress[] Sites, int MaxBodyMb, DemoAddress? Demo = null, int StreamChunkKb = 0, int StreamWindow = 0,
     AgentUpdate? Update = null);
 
-public sealed record AgentUpdate(string Version, string? MinVersion);
+/// <summary>SITE-43, SITE-44: a newer agent is out, and how the update goes (AGT-26, AGT-30).</summary>
+public sealed record AgentUpdate(string Version, string? MinVersion, int IdleSeconds = 120, int HealthSeconds = 60);
 
 /// <summary>A visitor request; or, over WebSocket, "ack" or "cancel" for a streamed answer (AGT-12), with only the id.</summary>
 public sealed record TunnelRequest(
@@ -56,7 +57,8 @@ public sealed record LinkAsk([property: JsonIgnore(Condition = JsonIgnoreConditi
 
 public sealed record PollAnswer(TunnelRequest[] Requests);
 
-public sealed record ServerError(string Error, string Message);
+/// <summary>SITE-44: a 426 also has <see cref="HealthSeconds"/>.</summary>
+public sealed record ServerError(string Error, string Message, int HealthSeconds = 0);
 
 /// <summary>
 /// One site of the agent: its name and the local port of the app. AGT-20: <see cref="Headers"/> are added to every visitor
@@ -71,6 +73,9 @@ public sealed record AgentConfig(
 {
     public static AgentConfig Empty => new(null, null, []);
 }
+
+/// <summary>AGT-28: one update try, and nothing else: no user, no PC name, no path.</summary>
+public sealed record UpdateReportJson(string AgentVersion, string FromVersion, string Os, string Arch, string Channel, string Result);
 
 /// <summary>AGT-01: JSON by source generation, so Native AOT needs no reflection.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, WriteIndented = false)]
@@ -87,5 +92,6 @@ public sealed record AgentConfig(
 [JsonSerializable(typeof(LoginChange))]
 [JsonSerializable(typeof(LinkAsk))]
 [JsonSerializable(typeof(AgentConfig))]
+[JsonSerializable(typeof(UpdateReportJson))]
 [JsonSerializable(typeof(ReleaseManifestJson))]
 public sealed partial class AgentJson : JsonSerializerContext;

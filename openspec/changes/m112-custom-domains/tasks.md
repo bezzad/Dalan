@@ -1,5 +1,5 @@
 ## 1. Spec
-- [x] 1.1 Proposal, design and delta specs (SITE-45 to SITE-51, AUTH-55, ADM-33, CLI-157, CLI-158)
+- [x] 1.1 Proposal, design and delta specs (SITE-45 to SITE-51, AUTH-55, ADM-33, CLI-157, CLI-159)
 
 ## 2. Server
 - [x] 2.1 Failing tests: host check and refused names, SiteOf with an own host, tls yes and no (unit)

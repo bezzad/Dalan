@@ -331,7 +331,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.go("/account/profile") }, t("verifyPhone")))));
         break;
       }
-      // CLI-158: the domain guide needs no public numbers.
+      // CLI-159: the domain guide needs no public numbers.
       if (page === "guideDomain") body.append(domainFlow({ t, n, go: context.go }, location.search));
       else withNumbers(values => body.append(siteFlow(flowContext(values))));
       break;
