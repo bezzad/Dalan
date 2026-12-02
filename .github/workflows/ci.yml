@@ -197,6 +197,7 @@ jobs:
           bash tests/scripts/check_rules_test.sh
           bash tests/delivery/ci_workflow_test.sh
           bash tests/delivery/install_script_test.sh
+          bash tests/delivery/sign_agent_test.sh
 
       - name: Deploy script tests
         run: |
@@ -325,12 +326,18 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519
 
-      # The same files the tests passed with; rsync sends only what changed.
-      - name: Deploy
+      # DEL-11: the agent files with their signed manifest. The private key is in this step only and never on the server.
+      - name: Agent files, signed
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}
         run: |
           mkdir out && tar -xf release.tar -C out
           # AGT-10: the server serves these files to the one-line install. Artifacts lose the file mode.
           mkdir out/agent && mv agent-files/* out/agent/ && chmod 755 out/agent/*
-          bash deploy/deploy.sh out "${GITHUB_SHA::12}"
+          bash scripts/sign-agent.sh out/agent "$(out/agent/dalan-linux-x64 version | cut -d' ' -f2)"
+
+      # The same files the tests passed with; rsync sends only what changed.
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: bash deploy/deploy.sh out "${GITHUB_SHA::12}"

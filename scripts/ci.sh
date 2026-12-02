@@ -47,7 +47,8 @@ step release 'bash scripts/publish.sh "$work/out" && bash tests/delivery/release
 step agent 'bash tests/delivery/agent_smoke_test.sh "$work/agent" linux-x64'
 step specs 'npx --yes @fission-ai/openspec@2.1.0 validate --all --strict'
 step rules 'bash scripts/check-rules.sh && bash tests/scripts/check_rules_test.sh && bash tests/delivery/ci_workflow_test.sh &&
-  bash tests/delivery/install_script_test.sh'
+  bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh'
+# A release (GitHub only, with the secret) also signs the agent files with scripts/sign-agent.sh (DEL-11).
 step deploy-scripts 'bash tests/deploy/deploy_test.sh && bash tests/deploy/setup_test.sh && bash tests/deploy/backup_test.sh &&
   bash tests/deploy/drill_test.sh && bash tests/deploy/pull_deploy_test.sh && bash tests/deploy/units_test.sh && bash tests/deploy/wildcard_cert_test.sh &&
   bash tests/deploy/server_setup_test.sh && bash tests/deploy/server_move_test.sh'

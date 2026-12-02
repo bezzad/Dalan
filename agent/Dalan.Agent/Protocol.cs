@@ -87,4 +87,5 @@ public sealed record AgentConfig(
 [JsonSerializable(typeof(LoginChange))]
 [JsonSerializable(typeof(LinkAsk))]
 [JsonSerializable(typeof(AgentConfig))]
+[JsonSerializable(typeof(ReleaseManifestJson))]
 public sealed partial class AgentJson : JsonSerializerContext;

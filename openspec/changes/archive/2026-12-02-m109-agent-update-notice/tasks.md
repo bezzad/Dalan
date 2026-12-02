@@ -8,4 +8,4 @@
 
 ## 3. Gate
 - [x] 3.1 m100: SITE-43 out (now here), task 2.1 names m109; settings list
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m109
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m109
