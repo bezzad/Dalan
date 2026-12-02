@@ -22,6 +22,7 @@ dotnet run --project src/Dalan.Host         # run the server; open http://localh
 node scripts/demo-bot.mjs 1                 # a small bot to chat with; see the top of the file
 bash tests/delivery/agent_smoke_test.sh out # the site agent as one Native AOT file (needs clang); then:
 out/dalan login <key> --server http://localhost:5000 && out/dalan http 3000 --name mysite   # open http://mysite.localhost:5000
+tests/console/run                           # black-box tests of `dalan console` (as a normal user, not root)
 node client/public/dalan.mjs                # the builder CLI (needs DALAN_URL and DALAN_KEY); /llms.txt explains it
 bash scripts/ci.sh                          # the gate (DEL-01) = ci.yml; run it on GitHub (rule 11), not on the owner's PC
 bash scripts/check-rules.sh                 # every spec rule ID has a test

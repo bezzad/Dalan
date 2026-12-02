@@ -1,0 +1,460 @@
+"""Black-box tests of `dalan console` in the built agent (the behaviour checklist in CHECKLIST.md): a fake `claude`,
+temp folders, a temp HOME; nothing real is touched. Run: tests/run (it builds the binary first)."""
+import base64
+import http.client
+import json
+import os
+import socket
+import stat
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BIN = os.environ.get("DALAN_BIN") or str(HERE.parent.parent / "out/dalan")
+CMD = [BIN, "console"]
+TMP = Path(tempfile.mkdtemp())
+HOME = TMP / "home"
+CONSOLE = HOME / ".config/dalan/console"
+WORK, OUTSIDE = TMP / "work", TMP / "outside"
+SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+SID_OUT = "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee"
+TOKEN = "sk-ant-oat01-" + "x" * 40
+OTHER = "sk-ant-oat01-" + "o" * 40  # another tool's token: in ~/.claude/settings.json and the inherited env
+USER_SETTINGS = HOME / ".claude/settings.json"
+ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"),
+       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
+ENV.pop("DALAN_CONSOLE_HOME", None)
+ENV.pop("DALAN_CONSOLE_UPLOADS", None)
+
+
+def cli(*args, stdin=""):
+    r = subprocess.run([*CMD, *args], input=stdin, capture_output=True, text=True, env=ENV, timeout=30)
+    return r.returncode, r.stdout + r.stderr
+
+
+def transcript(sid, cwd, text):
+    d = TMP / "projects" / str(cwd).replace("/", "-")
+    d.mkdir(parents=True, exist_ok=True)
+    rows = [{"type": "user", "cwd": str(cwd), "sessionId": sid, "message": {"role": "user", "content": text}},
+            {"type": "assistant", "cwd": str(cwd), "message": {"content": [
+                {"type": "text", "text": "باشه"}, {"type": "tool_use", "id": "x1", "name": "Bash", "input": {"command": "ls"}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "x1", "content": "a.txt"}]}},
+            {"type": "last-prompt", "lastPrompt": text}]
+    (d / f"{sid}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+
+
+def fake_log():
+    try:
+        return [json.loads(x) for x in (TMP / "fake.log").read_text().splitlines()]
+    except OSError:
+        return []
+
+
+class SSE:
+    """The page's event stream: GET /sse/... (one JSON event per data line), messages up by POST /api/stream."""
+
+    def __init__(self, port, path, headers, csrf):
+        self.port, self.headers, self.csrf, self.id = port, headers, csrf, None
+        self.c = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+        self.c.request("GET", path, headers=headers)
+        self.r = self.c.getresponse()
+        self.status = self.r.status
+
+    def recv(self):
+        while True:
+            line = self.r.fp.readline()
+            if not line:
+                raise EOFError
+            if line.startswith(b"data: "):
+                ev = json.loads(line[6:])
+                if ev.get("t") == "stream":
+                    self.id = ev["id"]
+                return base64.b64decode(ev["b"]) if ev.get("t") == "o" else ev
+
+    def send(self, *msgs):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("POST", "/api/stream", body=json.dumps({"id": self.id, "msgs": list(msgs)}),
+                  headers={**self.headers, "X-CSRF": self.csrf, "Content-Type": "application/json"})
+        r = c.getresponse()
+        r.read()
+        return r.status
+
+    def until(self, pred, timeout=15):
+        end, seen = time.time() + timeout, []
+        while time.time() < end:
+            ev = self.recv()
+            seen.append(ev)
+            if pred(ev):
+                return ev, seen
+        raise AssertionError(f"not seen; got {seen}")
+
+    def close(self):
+        self.c.close()
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+class Console(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        for d in (WORK, OUTSIDE, HOME / ".claude"):
+            d.mkdir(parents=True, exist_ok=True)
+        USER_SETTINGS.write_text(json.dumps({"env": {"CLAUDE_CODE_OAUTH_TOKEN": OTHER, "KEEP": "1"}}))
+        cls.settings_before = USER_SETTINGS.read_bytes()
+        transcript(SID, WORK, "سلام، این سشن داخل پوشه است")
+        transcript(SID_OUT, OUTSIDE, "outside")
+        cls.port = free_port()
+        for args in (["init"], ["enable"], ["port", str(cls.port)], ["projects", "add", "work", str(WORK)]):
+            code, out = cli(*args)
+            assert code == 0, out
+        cls.secret = cli("init")[1].rsplit(": ", 1)[1].strip()
+        cfg = TMP / "fake-claude"
+        cfg.write_text((HERE / "fake-claude").read_text())
+        cfg.chmod(0o755)
+        cls.set_claude(str(cfg))
+        cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", cls.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+
+    @classmethod
+    def set_claude(cls, path):
+        # "claude" is not a CLI setting: the tests put the fake on PATH instead
+        b = TMP / "bin"
+        b.mkdir(exist_ok=True)
+        link = b / "claude"
+        if link.exists() or link.is_symlink():
+            link.unlink()
+        link.symlink_to(path)
+        ENV["PATH"] = f"{b}:{os.environ['PATH']}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.terminate()
+        cls.srv.wait(10)
+
+    # -- helpers ---------------------------------------------------------------------------------------------------
+    def req(self, method, path, headers=None, body=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+        c.request(method, path, body=json.dumps(body) if isinstance(body, (dict, list)) else body, headers=headers or {})
+        r = c.getresponse()
+        return r.status, r, r.read()
+
+    def gw(self):
+        return {"X-Console-Auth": self.secret}
+
+    def login(self):
+        status, r, _ = self.req("GET", "/", self.gw())
+        self.assertEqual(status, 200)
+        h = {**self.gw(), "Cookie": r.getheader("Set-Cookie").split(";")[0]}
+        _, _, data = self.req("GET", "/api/state", h)
+        return h, json.loads(data)["csrf"]
+
+    def post(self, path, body, h=None, csrf=None):
+        if h is None:
+            h, csrf = self.login()
+        status, _, data = self.req("POST", path, {**h, "X-CSRF": csrf, "Content-Type": "application/json"}, body)
+        return status, json.loads(data or b"{}")
+
+    def chat(self, **q):
+        h, csrf = self.login()
+        from urllib.parse import urlencode
+        s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
+        return s, h, csrf
+
+    # -- auth and page ---------------------------------------------------------------------------------------------
+    # Rule: CON-25
+    def test_needs_the_gateway_secret_cookie_and_csrf(self):
+        self.assertEqual(self.req("GET", "/")[0], 401)
+        self.assertEqual(self.req("GET", "/", {"X-Console-Auth": "wrong"})[0], 401)
+        self.assertEqual(self.req("GET", "/api/state", self.gw())[0], 401)  # no cookie
+        h, csrf = self.login()
+        self.assertEqual(self.req("POST", "/api/settings", h, {})[0], 403)  # no csrf
+        self.assertEqual(self.post("/api/settings", {}, h, csrf)[0], 200)
+        self.assertEqual(self.req("GET", "/api/state", {**h, "Origin": "https://evil.example"})[0], 403)
+
+    # Rule: CON-25
+    def test_headers_csp_and_one_request_per_connection(self):
+        _, r, body = self.req("GET", "/", self.gw())
+        self.assertIn("script-src 'self'", r.getheader("Content-Security-Policy"))
+        self.assertEqual(r.getheader("Connection"), "close")
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertIn("HttpOnly; SameSite=Strict", r.getheader("Set-Cookie"))
+        self.assertIn(b'<link rel="manifest" href="data:application/manifest+json,', body)
+        self.assertNotIn(b"{{", body)
+
+    # Rule: CON-25
+    def test_static_files_and_traversal(self):
+        self.assertEqual(self.req("GET", "/static/app.js", self.gw())[0], 200)
+        for bad in ("/static/../store", "/static/%2e%2e/key", "/static/../../etc/passwd", "/static/index.html", "/static/nope.js"):
+            self.assertEqual(self.req("GET", bad, self.gw())[0], 404, bad)
+
+    def test_build_matches_the_page(self):
+        h, _ = self.login()
+        _, _, page = self.req("GET", "/", self.gw())
+        build = json.loads(self.req("GET", "/api/build", h)[2])["build"]
+        self.assertIn(f'<meta name="build" content="{build}">'.encode(), page)
+
+    # Rule: CON-19
+    def test_page_cannot_turn_on_the_shell_or_set_the_url(self):
+        self.assertEqual(self.post("/api/settings", {"shell_enabled": True})[0], 403)
+        self.assertEqual(self.post("/api/settings", {"public_url": "https://x.example"})[0], 403)
+
+    # -- storage ----------------------------------------------------------------------------------------------------
+    # Rule: CON-03 CON-04
+    def test_one_folder_sealed_and_private(self):
+        self.post("/api/accounts/add", {"name": "work2", "token": TOKEN})
+        self.assertEqual(stat.S_IMODE(CONSOLE.stat().st_mode), 0o700)
+        for f in ("store", "key", "audit.sealed"):
+            self.assertEqual(stat.S_IMODE((CONSOLE / f).stat().st_mode), 0o600, f)
+        for f in CONSOLE.rglob("*"):
+            if f.is_file():
+                raw = f.read_bytes()
+                self.assertNotIn(TOKEN[-20:].encode(), raw, f)
+                self.assertNotIn(self.secret.encode(), raw, f)
+                self.assertNotIn(b'"event"', raw, f)  # the audit log is sealed too
+        self.assertFalse(list(CONSOLE.glob("*.tmp")))
+
+    # Rule: CON-04
+    def test_store_opens_only_with_its_key(self):
+        alt = TMP / "alt"
+        env = {**ENV, "DALAN_CONSOLE_HOME": str(alt)}
+        subprocess.run([*CMD, "init"], env=env, capture_output=True, check=True)
+        (alt / "key").unlink()
+        r = subprocess.run([*CMD, "info"], env=env, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("key is gone", r.stderr)
+
+    # Rule: CON-07
+    def test_audit_is_readable_by_the_cli_and_scrubbed(self):
+        self.post("/api/accounts/add", {"name": "audited", "token": TOKEN})
+        out = cli("audit", "200")[1]
+        self.assertIn('"account_added"', out)
+        self.assertNotIn(TOKEN, out)
+
+    # -- accounts and settings ------------------------------------------------------------------------------------------
+    def test_accounts_never_show_a_token(self):
+        _, st = self.post("/api/accounts/add", {"name": "personal", "token": TOKEN + "\n"})
+        self.assertIn("personal", [a["name"] for a in st["accounts"]])
+        self.assertNotIn(TOKEN, json.dumps(st))
+        self.assertEqual(self.post("/api/accounts/add", {"name": "bad", "token": "nope"})[0], 400)
+        self.assertIn("personal", cli("accounts", "list")[1])
+        _, st = self.post("/api/accounts/remove", {"name": "personal"})
+        self.assertNotIn("personal", [a["name"] for a in st["accounts"]])
+
+    def test_default_account_never_writes_claude_settings(self):
+        self.post("/api/accounts/add", {"name": "acct", "token": TOKEN})
+        status, st = self.post("/api/settings", {"default_account": "acct"})
+        self.assertEqual((status, st["default_account"]), (200, "acct"))
+        self.assertEqual(USER_SETTINGS.read_bytes(), self.settings_before)
+        self.assertFalse(list((HOME / ".claude").glob("*bak*")))
+        self.post("/api/settings", {"default_account": "pc"})
+        self.assertEqual(self.post("/api/settings", {"default_account": "ghost"})[0], 400)
+
+    # Rule: CON-17
+    def test_projects(self):
+        status, st = self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}, {"name": "out", "folders": [str(OUTSIDE)]}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([p["name"] for p in st["projects"]], ["work", "out"])
+        self.assertEqual(self.post("/api/settings", {"projects": [{"name": "x", "folders": ["/nope"]}]})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"projects": [{"name": "w", "folders": ["/"]}]})[0], 400)
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})
+
+    # Rule: CON-01
+    def test_cli(self):
+        self.assertEqual(set(json.loads(cli("info", "--json")[1])), {"enabled", "url", "shell", "local", "secret_set"})
+        self.assertNotEqual(cli("accounts", "import")[0], 0)
+        self.assertIn("work:", cli("projects", "list")[1])
+
+    # -- sessions ---------------------------------------------------------------------------------------------------
+    def test_sessions_and_history(self):
+        h, _ = self.login()
+        all_ = {s["id"]: s for s in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertTrue(all_[SID]["allowed"])
+        self.assertFalse(all_[SID_OUT]["allowed"])
+        self.assertEqual(all_[SID]["project"], "work")
+        hist = json.loads(self.req("GET", f"/api/history?sid={SID}", h)[2])["items"]
+        self.assertEqual([i["kind"] for i in hist], ["user", "assistant", "tool", "result"])
+        self.assertEqual(self.req("GET", f"/api/history?sid={SID_OUT}", h)[0], 403)
+
+    def test_archive_and_remove(self):
+        sid = "abababab-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "to remove")
+        self.assertEqual(self.post("/api/sessions/archive", {"sid": sid, "archived": True})[0], 200)
+        h, csrf = self.login()
+        s = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertTrue(s[sid]["archived"])
+        self.assertEqual(self.post("/api/sessions/remove", {"sid": sid}, h, csrf)[0], 200)
+        self.assertFalse(list((TMP / "projects").rglob(f"{sid}.jsonl")))
+        self.assertEqual(self.post("/api/sessions/remove", {"sid": SID_OUT}, h, csrf)[0], 409)
+
+    def test_upload_goes_to_the_uploads_folder(self):
+        h, csrf = self.login()
+        status, _, data = self.req("POST", "/api/upload?name=../x%20y.png", {**h, "X-CSRF": csrf}, b"PNGDATA")
+        self.assertEqual(status, 200)
+        p = Path(json.loads(data)["path"])
+        self.assertEqual(p.parent, HOME / ".cache/dalan/console-uploads")
+        self.assertTrue(p.name.endswith("-x_y.png"))
+        self.assertEqual((p.read_bytes(), stat.S_IMODE(p.stat().st_mode)), (b"PNGDATA", 0o600))
+
+    # -- chat ---------------------------------------------------------------------------------------------------------
+    def run_turn(self, s):
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "hi"})
+        ev, seen = s.until(lambda e: e.get("t") == "permission")
+        self.assertEqual(ev["tool"], "Bash")  # the Read of /etc/passwd was denied by the policy, without asking
+        self.assertTrue(any(e.get("t") == "policy_denied" for e in seen))
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        _, seen = s.until(lambda e: e.get("t") == "done")
+        kinds = [e.get("t") for e in seen]
+        for k in ("permission_done", "result", "delta", "assistant"):
+            self.assertIn(k, kinds)
+        self.assertEqual(next(e for e in seen if e.get("t") == "result" and e.get("id") == "t2")["text"], "hi")
+
+    # Rule: CON-27
+    def test_chat_turn_with_permissions(self):
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="pc")
+        self.assertEqual(s.status, 200)
+        self.run_turn(s)
+        started = [x for x in fake_log() if "argv" in x][-1]
+        self.assertIn("--resume", started["argv"])
+        self.assertEqual(started["token"], "")  # pc: "" even with another token in the user settings and the env
+        self.assertEqual(started["env_token"], "")
+        self.assertEqual(started["settings_mode"], "0o600")
+        settings = started["argv"][started["argv"].index("--settings") + 1]
+        self.assertTrue(settings.startswith(str(CONSOLE / "runtime")))
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.5)
+        self.assertFalse(Path(settings).exists())
+
+    # Rule: CON-27
+    def test_token_account_and_switch_resume_same_session(self):
+        self.post("/api/accounts/add", {"name": "tok", "token": TOKEN})
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="tok")
+        self.run_turn(s)
+        first = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual((first["token"], first["env_token"]), (TOKEN, TOKEN))
+        s.send({"t": "account", "name": "pc"})
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc")
+        end = time.time() + 10
+        while len([x for x in fake_log() if "argv" in x]) < 2 and time.time() < end:  # the new process logs itself
+            time.sleep(0.05)
+        last = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual(last["argv"][last["argv"].index("--resume") + 1], SID)
+        self.assertEqual(last["token"], "")
+        s.send({"t": "close"})
+        s.close()
+
+    # Rule: CON-17
+    def test_session_outside_is_refused(self):
+        s, _, _ = self.chat(sid=SID_OUT)
+        ev = s.until(lambda e: e.get("t") == "error")[0]
+        self.assertTrue(ev["fatal"])
+        self.assertIn("outside", ev["text"])
+        s.close()
+
+    def test_new_session_starts_in_the_project(self):
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(project="work", account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "new"})
+        s.until(lambda e: e.get("t") == "permission")
+        started = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual(Path(started["cwd"]).resolve(), WORK.resolve())
+        self.assertNotIn("--resume", started["argv"])
+        s.send({"t": "close"})
+        s.close()
+
+    def test_end_and_archive_from_the_chat_bar(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "end", "archive": True})
+        ev = s.until(lambda e: e.get("t") == "ended")[0]
+        self.assertTrue(ev["archived"])
+        s.close()
+        h, _ = self.login()
+        self.assertTrue({x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[SID]["archived"])
+        cli("sessions", "archive", SID, "off")
+
+    # -- terminal ------------------------------------------------------------------------------------------------------
+    # Rule: CON-19
+    def test_shell_off_then_on(self):
+        cli("shell", "off")
+        h, csrf = self.login()
+        s = SSE(self.port, "/sse/term?kind=shell&name=t1&cols=80&rows=24", h, csrf)
+        self.assertIn("shell is off", s.until(lambda e: isinstance(e, dict) and e.get("t") == "error")[0]["text"])
+        s.close()
+        cli("shell", "on")
+        try:
+            h, csrf = self.login()
+            s = SSE(self.port, "/sse/term?kind=shell&name=t2&cols=80&rows=24", h, csrf)
+            s.until(lambda e: isinstance(e, dict) and e.get("t") == "stream")
+            s.send({"t": "in", "d": "echo $((6*7)); tty; echo $CLAUDE_CODE_OAUTH_TOKEN-x\n"})
+            out = b""
+            end = time.time() + 10
+            while b"42" not in out or b"/dev/pts" not in out or b"-x" not in out.split(b"42", 1)[-1]:
+                ev = s.recv()
+                if isinstance(ev, bytes):
+                    out += ev
+                self.assertLess(time.time(), end, out)
+            self.assertNotIn(OTHER.encode(), out)  # no Claude token in the shell
+            s.send({"t": "in", "d": "exit\n"})
+            ev = s.until(lambda e: isinstance(e, dict) and e.get("t") == "exit")[0]
+            self.assertEqual(ev["code"], 0)
+            s.close()
+        finally:
+            cli("shell", "off")
+
+
+class DalanPasskey(unittest.TestCase):
+    """auth dalan: no header from the gateway; the forwarded host must be public_url's and the site must still send a
+    visitor to the passkey page. An address that does not answer, with no pass before, refuses everything."""
+
+    # Rule: CON-26
+    def test_refuses_without_a_passkey_site(self):
+        env = {**ENV, "DALAN_CONSOLE_HOME": str(TMP / "dalan")}
+        port = free_port()
+        for args in (["auth", "dalan"], ["enable"], ["port", str(port)], ["url", "https://console.invalid"]):
+            subprocess.run([*CMD, *args], env=env, capture_output=True, check=True)
+        srv = subprocess.Popen([*CMD, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                try:
+                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.05)
+
+            def get(host):
+                c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+                c.request("GET", "/", headers={"X-Forwarded-Host": host, "X-Forwarded-Proto": "http"})
+                r = c.getresponse()
+                return r.status, json.loads(r.read())["error"]
+            status, why = get("evil.example")
+            self.assertEqual(status, 401)
+            self.assertIn("not forwarded by Dalan", why)
+            status, why = get("console.invalid")
+            self.assertEqual(status, 401)
+            self.assertIn("not behind Dalan's passkey", why)
+        finally:
+            srv.terminate()
+            srv.wait(10)
+
+
+if __name__ == "__main__":
+    unittest.main()

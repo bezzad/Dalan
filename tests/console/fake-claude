@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""A fake `claude` for the C# console tests (from console/tests): --version, agents --json, and -p stream-json with two permission prompts."""
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+if "--version" in args:
+    print(os.environ.get("FAKE_VERSION", "2.1.332 (Claude Code)"))
+    sys.exit(0)
+if args[:1] == ["agents"]:
+    print(json.dumps(json.loads(os.environ.get("FAKE_AGENTS", "[]"))))
+    sys.exit(0)
+
+
+def settings_env(path):
+    try:
+        return json.load(open(path)).get("env") or {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+# Claude Code's env, as it builds it: the process env, then the user settings' env (~/.claude/settings.json; here
+# FAKE_USER_SETTINGS), then the --settings file's env; a later one wins key by key. "token" is the one it would use.
+env = {**os.environ, **settings_env(os.environ.get("FAKE_USER_SETTINGS", "")),
+       **(settings_env(args[args.index("--settings") + 1]) if "--settings" in args else {})}
+log = open(os.environ["FAKE_LOG"], "a")
+log.write(json.dumps({"argv": args, "token": env.get("CLAUDE_CODE_OAUTH_TOKEN", ""), "env_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
+                      "settings_mode": oct(os.stat(args[args.index("--settings") + 1]).st_mode & 0o777) if "--settings" in args else None,
+                      "cwd": os.getcwd()}) + "\n")
+log.flush()
+sid = args[args.index("--resume") + 1] if "--resume" in args else "11111111-2222-3333-4444-555555555555"
+
+
+def out(o):
+    print(json.dumps(o, ensure_ascii=False), flush=True)
+
+
+def ask(rid, tool, inp, blocked=None):
+    out({"type": "control_request", "request_id": rid, "request": {"subtype": "can_use_tool", "tool_name": tool,
+                                                                    "input": inp, "blocked_path": blocked}})
+    while True:
+        o = json.loads(sys.stdin.readline())
+        log.write(json.dumps(o) + "\n")
+        log.flush()
+        if o.get("type") == "control_response" and o["response"]["request_id"] == rid:
+            return o["response"]["response"]
+
+
+for line in sys.stdin:
+    o = json.loads(line)
+    log.write(json.dumps(o) + "\n")
+    log.flush()
+    if o.get("type") == "control_request":
+        out({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"], "response": {}}})
+        continue
+    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
+    out({"type": "brand_new_type"})
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/etc/passwd"}}]}})
+    r1 = ask("r1", "Read", {"file_path": "/etc/passwd"}, "/etc/passwd")
+    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": r1.get("message", ""), "is_error": True}]}})
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "echo hi"}}]}})
+    r2 = ask("r2", "Bash", {"command": "echo hi"})
+    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2", "content": "hi" if r2["behavior"] == "allow" else "denied"}]}})
+    out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "سلام "}}})
+    out({"type": "assistant", "message": {"content": [{"type": "text", "text": "سلام، `echo hi` اجرا شد."}]}})
+    out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok", "total_cost_usd": 0.01, "duration_ms": 5})

@@ -19,21 +19,22 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [x] 2.5 Security alert door for the agent and Dalan's own alerts; revoke link (NTF-15 to NTF-18): milestone m115, PR #258
 
 ## 3. Console core (zero packages)
+- [x] 3.0 The owner's tested C# console as `dalan console` (CON-01, CON-03, CON-04, CON-07, CON-17, CON-19, CON-25 to CON-27): milestone m116; it replaces CON-08 to CON-12, CON-15 and CON-18 (design section 0)
 - [ ] 3.1 Console folder, owner-only modes, README, no leftover temporary file (CON-03, CON-06)
 - [ ] 3.2 Sealed store: AES-GCM, key from DPAPI / Keychain / key file, atomic write, schema and migration (CON-04, CON-05)
 - [ ] 3.3 Audit log in the folder, sealed lines (CON-07)
 - [ ] 3.4 `dalan console`: name the PC site once, link the PC's bots, `uninstall` removes everything (CON-01, CON-02, CON-06)
 
 ## 4. Console access
-- [ ] 4.1 Outer gates: SITE-29 forced on, `X-Dalan-User` is the saved owner (CON-09)
-- [ ] 4.2 Console passkey: one-time code, WebAuthn register and login, ES256 and RS256, no package (CON-08, CON-10)
-- [ ] 4.3 Console session and recent logins (CON-11, CON-12)
+- [x] 4.1 Outer gates: dropped, the tested console's `auth proxy|dalan` instead (CON-25, CON-26, m116)
+- [x] 4.2 Console passkey: dropped (design section 0)
+- [x] 4.3 Console session and recent logins: dropped, the tested console's cookie instead (CON-25)
 - [ ] 4.4 Only a private bot with a passkey; the server sends `console_off`, the agent cuts at once (REL-66, CON-13)
 - [ ] 4.5 Alerts for passkey change and new PC, revoke link (CON-14)
 
 ## 5. Console features
-- [ ] 5.1 Page: plain text output only, strict CSP, SSE with replay, POST input (CON-15, CON-16)
-- [ ] 5.2 Claude Code chat, headless, per folder; `CLAUDE_CONFIG_DIR` per account (CON-17, CON-18)
+- [ ] 5.1 SSE with replay of chat events (CON-16); the page and its CSP are the tested console's (CON-25)
+- [x] 5.2 Claude Code chat per project, one token per Claude (CON-17, CON-27): m116
 - [ ] 5.3 Shell: off by default, CLI only, never root, idle close; ConPTY and forkpty by P/Invoke (CON-19 to CON-22)
 - [ ] 5.4 Bot notices: done, waiting for a permission (CON-23)
 
@@ -41,3 +42,6 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [ ] 6.1 Security review: path traversal, XSS in chat output, auth bypass, CSP, cookie flags, replay (CON-24)
 - [ ] 6.2 Package check: zero packages in the agent; AOT and trim with no warning on every system (CON-01)
 - [ ] 6.3 Beta to about 10 people; stable after zero failures; docs (DESIGN, ARCHITECTURE, PAGES, llms.txt); archive m100
+
+## 7. Clean up ArcaneBot
+- [ ] 7.1 Once the owner says `dalan console` works on their PC: remove the Python console (`console/`) and `dalan-console/` from bezzad/ArcaneBot (owner, 2026-12-02)

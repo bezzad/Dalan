@@ -2,7 +2,9 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
+
 ## Requirements
+
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -2345,3 +2347,9 @@ An app's page (CLI-140) SHALL have a "My domain" card: each host with its state 
 - **WHEN** the three parts pass
 - **THEN** the box turns green with "Your domain is active" and a link to `https://www.example.ir`
 
+### Requirement: CLI-160 The revoke page
+`/revoke` SHALL be a page for everyone, logged in or not. It SHALL read the token from the address after `#` (never sent in a request line or a log), ask once with a button "End all sessions", post it to `POST /api/auth/revoke`, and say how many sessions ended. A bad link says so.
+
+#### Scenario: Revoke
+- **WHEN** the owner opens `/revoke#<token>` and presses the button
+- **THEN** the page posts the token and shows how many sessions ended
