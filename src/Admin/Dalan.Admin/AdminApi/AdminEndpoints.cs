@@ -69,7 +69,7 @@ internal sealed record OverviewJson(
 internal sealed record ShowcaseResponse(IEnumerable<ShowcaseRequest> Entries);
 
 /// <summary>ADM-30: one version and channel; the failure rate is failure, rollback and blocked over all tries, in whole percent.</summary>
-internal sealed record AgentUpdateJson(string Version, string Channel, int Tries, int Successes, int FailurePercent, bool Halted);
+internal sealed record AgentUpdateJson(string Version, string Channel, int Tries, int Successes, int FailurePercent, bool Halted, bool Public);
 
 internal sealed record AgentUpdatesResponse(IEnumerable<AgentUpdateJson> Versions);
 
@@ -94,6 +94,7 @@ internal static class AdminEndpoints
         admin.MapPost("/bots/{botId:long}/suspend", SuspendBotAsync);
         admin.MapGet("/agent-updates", AgentUpdatesAsync);
         admin.MapPost("/agent-updates/{version}/resume", ResumeAgentVersionAsync);
+        admin.MapPost("/agent-updates/{version}/public", MakeAgentVersionPublicAsync);
         admin.MapGet("/showcase", ShowcaseAsync);
         admin.MapPost("/showcase/{botId:long}", ReviewShowcaseAsync);
         admin.MapBackups();
@@ -299,7 +300,7 @@ internal static class AdminEndpoints
     private static async Task<IResult> AgentUpdatesAsync(HttpContext http, ISiteAdmin sites) =>
         AdminJson.Ok(new AgentUpdatesResponse((await sites.AgentUpdatesAsync(http.RequestAborted)).Select(v => new AgentUpdateJson(
             v.Version, v.Channel, v.Tries, v.Successes,
-            v.Tries == 0 ? 0 : (int)Math.Round((v.Tries - v.Successes) * 100.0 / v.Tries), v.Halted))));
+            v.Tries == 0 ? 0 : (int)Math.Round((v.Tries - v.Successes) * 100.0 / v.Tries), v.Halted, v.Public))));
 
     /// <summary>ADM-31: an admin offers a halted version again.</summary>
     private static async Task<IResult> ResumeAgentVersionAsync(string version, HttpContext http, ISiteAdmin sites, IAuditLog audit)
@@ -307,6 +308,15 @@ internal static class AdminEndpoints
         if (!await sites.ResumeAgentVersionAsync(version, http.RequestAborted))
             return AdminJson.NotFound("not_halted", "This agent version is not halted.");
         await audit.RecordAsync(AdminFilter.UserId(http), "agent.resume", $"agent {version}", null, http.RequestAborted);
+        return AdminJson.Ok(new { version });
+    }
+
+    /// <summary>ADM-32: an admin makes a version public: every agent is offered it, not only beta users.</summary>
+    private static async Task<IResult> MakeAgentVersionPublicAsync(string version, HttpContext http, ISiteAdmin sites, IAuditLog audit)
+    {
+        if (!await sites.MakeAgentVersionPublicAsync(version, http.RequestAborted))
+            return AdminJson.BadRequest("The version must be like 1.130.0.");
+        await audit.RecordAsync(AdminFilter.UserId(http), "agent.public", $"agent {version}", null, http.RequestAborted);
         return AdminJson.Ok(new { version });
     }
 

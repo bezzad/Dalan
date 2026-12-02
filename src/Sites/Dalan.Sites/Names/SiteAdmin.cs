@@ -13,6 +13,8 @@ internal sealed class SiteAdmin(TunnelHub hub, IDbContextFactory<SitesDb> dbFact
 
     public Task<bool> ResumeAgentVersionAsync(string version, CancellationToken cancellationToken) => reports.ResumeAsync(version, cancellationToken);
 
+    public Task<bool> MakeAgentVersionPublicAsync(string version, CancellationToken cancellationToken) => reports.MakePublicAsync(version, cancellationToken);
+
     public int CountOnline() => hub.CountOnline();
 
     public async Task<SiteCounts> CountAsync(CancellationToken cancellationToken)

@@ -43,6 +43,10 @@ internal static class SitesApp
         return (browser, userId, made.GetProperty("key").GetString()!);
     }
 
+    /// <summary>ADM-32: the builder gets every agent release, not only public ones.</summary>
+    public static async Task BetaAsync(this HttpClient browser) =>
+        (await browser.PutAsJsonAsync("/api/sites/agent-channel", new { beta = true }, Cancel)).EnsureSuccessStatusCode();
+
     public static async Task<HttpClient> AdminAsync(this DalanApp app) => (await app.LoginAsync("Owner", AdminPhone)).Browser;
 
     /// <summary>A client that calls the tunnel doors with an access key.</summary>

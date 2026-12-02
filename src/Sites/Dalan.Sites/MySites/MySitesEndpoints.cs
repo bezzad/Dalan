@@ -35,6 +35,9 @@ internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests, bool Olde
 /// <summary>The sites, and what the guide in "My apps" needs: the sites domain (empty: sites are off) and the agent's server.</summary>
 internal sealed record MySitesJson(string Domain, string Scheme, string TunnelUrl, IEnumerable<SiteJson> Sites);
 
+/// <summary>ADM-32: the user gets beta versions of the agent.</summary>
+internal sealed record AgentChannelJson(bool Beta);
+
 /// <summary>SITE-16: a builder's own sites, for "My apps".</summary>
 internal static class MySitesEndpoints
 {
@@ -49,6 +52,17 @@ internal static class MySitesEndpoints
             var mine = await book.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted);
             return SitesJson.Ok(new MySitesJson(settings.Domain, settings.Scheme, settings.TunnelUrl,
                 mine.Select(s => SiteJson.Of(s, settings, hub, logins))));
+        });
+
+        // ADM-32: "Receive beta versions of the agent" (CLI-159).
+        sites.MapGet("/agent-channel", async (HttpContext http, Updates.AgentReports reports) =>
+            SitesJson.Ok(new AgentChannelJson(await reports.IsBetaAsync(TunnelEndpoints.UserId(http), http.RequestAborted))));
+        sites.MapPut("/agent-channel", async (HttpContext http, Updates.AgentReports reports) =>
+        {
+            if (await SitesJson.ReadAsync<AgentChannelJson>(http) is not { } asked)
+                return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_request", "Send {\"beta\": true} or {\"beta\": false}.");
+            await reports.SetBetaAsync(TunnelEndpoints.UserId(http), asked.Beta, http.RequestAborted);
+            return SitesJson.Ok(asked);
         });
 
         // SITE-26: the switch "Require login on the proxy"; SITE-29: or only the owner, with a passkey.

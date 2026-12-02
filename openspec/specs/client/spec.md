@@ -2314,3 +2314,10 @@ The admin overview SHALL list each agent version and channel with its tries, suc
 - **GIVEN** 1.130.0 stable has 20 tries, 18 successes, and is halted
 - **WHEN** an admin opens the overview
 - **THEN** its row shows 20, 18, 10% and Halted, with Start again
+
+### Requirement: CLI-159 The beta switch and Make public
+The Access keys section SHALL have a switch "Receive beta versions of the agent" that saves at once. On the admin overview, a version that is not public SHALL have a "Make public" button (ADM-32).
+
+#### Scenario: Turn on beta
+- **WHEN** a builder turns the switch on
+- **THEN** it is saved, and their agent gets the next release before everyone else

@@ -113,7 +113,8 @@ public sealed class AgentReportsTests(PostgresServer postgres) : IDisposable
     public async Task ADM31_a_bad_rate_stops_the_rollout_until_an_admin_starts_it_again()
     {
         await using var app = await StartAsync(release: "1.130.0");
-        var (_, _, key) = await app.BuilderAsync();
+        var (browser, _, key) = await app.BuilderAsync();
+        await browser.BetaAsync();
         var agent = app.Agent(key);
         var admin = await app.AdminAsync();
 

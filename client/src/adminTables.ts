@@ -22,9 +22,10 @@ export function userCells(user: AdminUser, t: (key: TextKey) => string, day: (is
   ];
 }
 
-/** CLI-158: an agent version's row: version, channel, tries, successes, failure rate, and halted or offered. */
+/** CLI-158: an agent version's row: version, channel, tries, successes, failure rate, and its state (CLI-159: public or beta only). */
 export function agentUpdateCells(row: AgentUpdate, t: (key: TextKey) => string, n: (value: number) => string): string[] {
-  return [row.version, row.channel, n(row.tries), n(row.successes), `${n(row.failure_percent)}%`, t(row.halted ? "agentHalted" : "agentOffered")];
+  return [row.version, row.channel, n(row.tries), n(row.successes), `${n(row.failure_percent)}%`,
+    t(row.halted ? "agentHalted" : row.public ? "agentPublic" : "agentBetaOnly")];
 }
 
 /** Name and username, owner, chat users, last seen. */

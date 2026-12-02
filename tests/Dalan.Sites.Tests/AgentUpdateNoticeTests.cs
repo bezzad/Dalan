@@ -33,7 +33,8 @@ public sealed class AgentUpdateNoticeTests(PostgresServer postgres) : IDisposabl
     public async Task SITE43_an_older_agent_hears_of_the_newer_version()
     {
         await using var app = await StartAsync("1.120.0", minVersion: "1.100.0");
-        var (_, _, key) = await app.BuilderAsync();
+        var (browser, _, key) = await app.BuilderAsync();
+        await browser.BetaAsync(); // ADM-32: a release that is not public yet goes to beta users.
         var agent = app.Agent(key);
 
         var answer = await (await OpenAsync(agent, "1.110.0")).Content.ReadFromJsonAsync<JsonElement>(Cancel);
@@ -95,6 +96,7 @@ public sealed class AgentUpdateNoticeTests(PostgresServer postgres) : IDisposabl
     {
         await using var app = await StartAsync("999.0.0");
         var (browser, _, key) = await app.BuilderAsync();
+        await browser.BetaAsync();
         using var printed = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
         using var output = TextWriter.Synchronized(printed);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
