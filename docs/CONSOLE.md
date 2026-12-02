@@ -28,6 +28,8 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 Claude Code works with the console.
 
+In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
+
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work` and pick it in ⚙︎ Settings.
 

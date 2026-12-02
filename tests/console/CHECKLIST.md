@@ -38,6 +38,7 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ pc account: token "" in env and settings, even with another token in user settings and env; settings file 0600 in `runtime/`, gone after close [`test_chat_turn_with_permissions`]
 - ✅ Token account: its token in env and settings; account switch restarts with `--resume` the same session on the new account [`test_token_account_and_switch_resume_same_session`]
 - ✅ Session outside the projects: fatal error event [`test_session_outside_is_refused`]
+- ✅ Copy button on every code block; the project badge on the chat title (browser test, `tests/client-e2e/console.spec.ts`: CON-30, CON-31)
 - ✅ New session starts in the project's first folder [`test_new_session_starts_in_the_project`]
 - ✅ ⏻/🗄 from the chat bar: `ended`, archived [`test_end_and_archive_from_the_chat_bar`]
 - ☑️ `[[console:end]]`/`[[console:archive]]` markers hidden and acted on after the turn; message mid-answer goes to Claude; config switch refused while answering; interrupt; limited turn resumes after a switch; context ring; rate events update usage; Codex turns with the other engine's missed context; Ollama models; chats nobody watches closed after 30 min
