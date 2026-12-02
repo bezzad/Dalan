@@ -188,9 +188,12 @@ export function waiting(text: string, check: () => Promise<HTMLElement | null>, 
   return box;
 }
 
-/** CLI-111: the live table of a site's requests (SITE-27), newest on top; asked again every `everyMs` while on the page. */
+/**
+ * CLI-111: the live table of a site's requests (SITE-27), newest on top; asked again every `everyMs` while on the page.
+ * CLI-156: it keeps only the newest `max` rows (the guide shows 10, the app's page all the server keeps).
+ */
 export function trafficTable(t: T, time: (date: string) => string, n: (value: number) => string,
-  load: (after: number) => Promise<SiteRequest[] | null>, everyMs = 3000): HTMLElement {
+  load: (after: number) => Promise<SiteRequest[] | null>, max: number, everyMs = 3000): HTMLElement {
   const rows = h("tbody", {});
   const empty = h("tr", { class: "empty-row" }, h("td", { colspan: "6" }, t("trafficEmpty")));
   rows.append(empty);
@@ -216,7 +219,7 @@ export function trafficTable(t: T, time: (date: string) => string, n: (value: nu
           h("td", { dir: "ltr" }, String(request.status)),
           h("td", {}, `${n(request.ms)} ${t("ms")}`)));
       }
-      while (rows.children.length > 50) rows.lastElementChild?.remove();
+      while (rows.children.length > max) rows.lastElementChild?.remove();
     }
     setTimeout(() => void ask(), everyMs);
   };

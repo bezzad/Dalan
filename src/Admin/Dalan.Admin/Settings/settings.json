@@ -2266,8 +2266,8 @@
       "en": "Requests shown per site"
     },
     "help": {
-      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در بخش «دیدن ترافیک» راهنما می‌بیند. فقط در حافظه نگه داشته می‌شود.",
-      "en": "How many of the last requests of each site its owner sees in the guide's \"Inspect traffic\". Kept in memory only."
+      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در صفحه‌ی همان برنامه می‌بیند (راهنما فقط ۱۰ تای آخر را نشان می‌دهد). فقط در حافظه نگه داشته می‌شود.",
+      "en": "How many of the last requests of each site its owner sees on the app's page (the guide shows only the last 10). Kept in memory only."
     },
     "unit": "requests",
     "min": 1,

@@ -35,6 +35,9 @@ export interface FlowContext {
 
 const deviceNote: Partial<Record<Device, TextKey>> = { pi: "piNote", windows: "windowsNote", docker: "dockerNote", kiri: "kiriNote" };
 
+/** CLI-156: the guide shows only the newest requests; the app's page shows all the server keeps. */
+export const guideRequests = 10;
+
 const note = (text: string) => h("p", { class: "note" }, text);
 const fail = (t: FlowContext["t"]) => (failure: unknown) => toast(t(errorText(failure)), "error");
 
@@ -109,7 +112,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
   const watchTraffic = () => trafficTable(t, context.time, n, async after => {
     const site = siteOf(mine);
     return site ? api.siteRequests(site.id, after) : [];
-  });
+  }, guideRequests);
   // Kept across redraws, so their polling goes on when the device or the mode changes; made again when the site changes.
   let live = watch("");
   let traffic = watchTraffic();
@@ -185,8 +188,19 @@ export function siteFlow(context: FlowContext): HTMLElement {
         ? [command(c.keep, t), note(t("keepNote")), ...(device === "windows" ? [note(t("serviceWindowsNote"))] : []),
           command(serviceCommands.status, t)]
         : [note(t(device === "kiri" ? "kiriKeepNote" : "dockerKeepNote"))] },
-      { title: t("flowTraffic"), body: [traffic] },
+      { title: t("flowTraffic"), body: [traffic, ...seeAll()] },
     ]);
+  }
+
+  /** CLI-156: the followed app's own page has all its kept requests. */
+  function seeAll(): Node[] {
+    const site = siteOf(mine);
+    if (!site) return [];
+    const path = `/dashboard/apps/${site.name}`;
+    return [h("p", { class: "see-all" }, h("a", { href: path, onclick: (event: Event) => {
+      event.preventDefault();
+      context.go(path);
+    } }, t("trafficSeeAll")))];
   }
 
   function switchTo(next: FlowMode): void {
