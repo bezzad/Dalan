@@ -85,7 +85,7 @@ echo "PASS DEL-11 the release signs the agent files"
 # DEL-13: in a release every agent file has the release commit's version (deploy/version.sh, OPS-17).
 [ "$(grep -c 'DALAN_AGENT_VERSION: ${{ inputs.deploy && steps.version.outputs.version || '"''"' }}' "$ci")" = 2 ] \
   || fail "the release does not give both agent builds its version"
-[ "$(grep -c 'run: echo "version=$(bash deploy/version.sh . HEAD | sed s/^v//)" >> "$GITHUB_OUTPUT"' "$ci")" = 2 ] \
+[ "$(grep -c 'run: version=$(bash deploy/version.sh . HEAD) \&\& echo "version=${version#v}" >> "$GITHUB_OUTPUT"' "$ci")" = 2 ] \
   || fail "the agent builds do not compute the release version"
 grep -qF 'DALAN_AGENT_VERSION' "$root/tests/delivery/agent_smoke_test.sh" || fail "the agent smoke test does not take DALAN_AGENT_VERSION"
 echo "PASS DEL-13 a release builds the agent with its version"
