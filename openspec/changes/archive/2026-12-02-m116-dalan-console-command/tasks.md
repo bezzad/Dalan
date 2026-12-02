@@ -5,4 +5,5 @@
 
 ## 2. Gate
 - [x] 2.1 m100: the moved rules out, tasks 3.1 to 3.3 name m116
-- [ ] 2.2 CI green on GitHub; review the whole diff; merge; archive m116
+- [x] 2.2 CI green on GitHub; review the whole diff; merge (PR #260); archive m116
+- [x] 2.3 User guide `docs/CONSOLE.md`

@@ -1,0 +1,157 @@
+# Dalan console
+
+`dalan console` is a web page for the real Claude Code CLI on your own computer: chat with Claude (and Codex or a
+local Ollama model) per project, see and resume your sessions, and a terminal. It is part of the agent file (no
+package, no extra download). Dalan carries the page to your phone over the agent's outbound tunnel; the computer
+needs no public IP. Rules: `openspec/specs/console/spec.md`; the next stages: `openspec/changes/m100-dalan-console`.
+Code: `agent/Dalan.Agent/Console/` (its `README.md` has the file and data details). Tests: `tests/console/run`.
+
+## 1. Quick start (Linux)
+
+Run these as your own user, never as root (the console refuses root).
+
+```sh
+curl -fsSL https://dalans.ir/install.sh | sh          # or: dalan update
+dalan login <key>                                      # once; the key is from "My apps" on Dalan
+dalan console projects add work ~/src/app              # what Claude may touch (at least one project)
+dalan console auth dalan                               # who gets in: only you, with your Dalan passkey
+dalan console url https://mypc.dalans.ir               # the console's public address
+dalan console enable                                   # off by default
+dalan console serve                                    # listens on http://127.0.0.1:8792
+```
+
+In a second terminal, show it on Dalan and lock it to your passkey:
+
+```sh
+dalan http 8792 --name mypc
+dalan passkey on mypc            # prints a one-time link to add your passkey if you have none
+```
+
+Open `https://mypc.dalans.ir`: Dalan asks for your passkey, then the console opens. Install it as an app from the
+browser menu. `dalan console health --live` checks that your Claude Code works with the console.
+
+Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
+`claude setup-token | dalan console accounts add work` and pick it in ⚙︎ Settings.
+
+## 2. Commands
+
+| Command | What it does |
+|---|---|
+| `serve` | Run the console's web server (loopback only; refuses root) |
+| `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
+| `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
+| `info [--json]` | On or off, the local address and the public URL |
+| `health [--live] [--json]` | Your Claude Code version against the tested one; `--live` also runs a real short chat |
+| `accounts list` / `add NAME` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin |
+| `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
+| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
+| `auth proxy` / `dalan` | Who gets in (section 4) |
+| `url https://HOST` | The public address. Only here, never from the page |
+| `name [TEXT]` | The installed app's name (default "Console") |
+| `port N` | The loopback port (default 8792) |
+| `audit [N]` | The last N audit lines (default 50) |
+| `sessions SID... [--json]` | How the Sessions page shows these sessions |
+| `sessions archive SID on\|off` | Archive or unarchive a session |
+| `wipe` | Delete the console's whole folder (settings, accounts, key, log) |
+
+## 3. Settings
+
+Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
+never the shell or the public URL. Defaults:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enabled` | false | Off until `enable` |
+| `bind`, `port` | 127.0.0.1, 8792 | Loopback only; 8792 so it runs beside an older console on 8790 or 8791 |
+| `public_url` | "" | The Dalan address; `auth dalan` needs it |
+| `auth.provider` | proxy | `proxy` or `dalan` |
+| `cookie_ttl` | 43200 s | Life of the console's login cookie |
+| `default_account` | PC | The Claude account new chats use |
+| `shell_enabled` | false | The 🐚 Shell |
+| `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
+| `shell_idle` | 900 s | A shell no page watches is closed after this |
+| `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
+| `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
+| `codex_sandbox` | workspace-write | Codex's sandbox |
+| `ollama` | "" | A local Ollama address for local models |
+
+## 4. Who gets in
+
+The console listens on loopback only, so the only way in from outside is the Dalan agent on the same computer.
+
+- **`auth dalan`** (for Dalan users): the site is locked with `dalan passkey on <site>` ("Only me, with my
+  passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks three things:
+  the connection comes from the agent of this same OS user (Linux: from `/proc/net/tcp`), it was forwarded for
+  `public_url`'s host, and `public_url` still sends a visitor to the passkey page (it asks Dalan, cached briefly).
+  If someone turns the passkey off, the console stops letting anyone in.
+- **`auth proxy`** (for another gateway): the gateway sends the secret of `dalan console init` in `X-Console-Auth`
+  and the user in `X-Console-User`, optionally the passkey time in `X-Console-Auth-Time`.
+
+After that check the page gets a signed cookie `ac_session` (HttpOnly, SameSite=Strict, Secure on https) and every
+POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line).
+
+Limit today: `auth dalan` works on Linux only (macOS and Windows have no `/proc` check yet); use `auth proxy` there.
+
+## 5. Security
+
+- **Data**: one folder, `~/.config/dalan/console/` (macOS `~/Library/Application Support/dalan/console`, Windows
+  `%APPDATA%\dalan\console`), mode 0700, files 0600. Settings, accounts and their tokens are in one sealed file
+  (AES-GCM, key in a separate 0600 `key` file of this computer). A copied store opens nowhere else.
+- **Audit**: every login, setting change, account change, session action and shell start is a sealed line in
+  `audit.sealed`; `dalan console audit` reads it.
+- **Token isolation**: each Claude gets its account's token only in its own environment and its own 0600
+  `--settings` file, deleted when it ends. The console never writes `~/.claude/settings.json`.
+- **Folders**: Claude works only in the project's folders; file tool requests outside them are refused, and
+  permission requests come to the page (✅/❌).
+- **Shell**: off by default, only `dalan console shell on` turns it on, never as root, needs a fresh passkey login,
+  closes when idle.
+- **No foreign host**: the page, fonts and terminal library are embedded in the agent file.
+- **Turn off fast**: `dalan console disable`, or `dalan passkey reset <site>` (everyone logged out), or stop the agent.
+
+## 6. Architecture
+
+```
+phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent ──http──> 127.0.0.1:8792 dalan console ──> claude / codex / shell
+```
+
+- A small HTTP/1.1 server of its own (`Http.cs`). The page reads by SSE and writes by POST, because the tunnel
+  carries no WebSocket.
+- Claude Code runs as `claude -p --input-format stream-json --output-format stream-json`; the console passes the
+  stream to the page and answers permission requests. Codex runs as `codex exec --json`.
+- Sessions are Claude Code's own transcripts (`~/.claude/projects`), so a session started on the computer can be
+  resumed on the phone and back. A lock keeps one session driven from one place.
+- The terminal is a real pty (`posix_openpt` + `posix_spawn`); Windows ConPTY comes later.
+
+### Endpoints
+
+All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
+
+| Method and path | What |
+|---|---|
+| GET `/`, `/reauth` | The page (sets the cookie); `/reauth` refreshes the login for the shell |
+| GET `/static/*`, `/manifest.webmanifest`, `/sw.js` | Embedded files |
+| GET `/api/state` | Settings, accounts, projects, shell on or off |
+| GET `/api/build` | The build id (the page reloads on a new build) |
+| GET `/api/sessions` | Recent sessions |
+| GET `/api/history` | A session's visible conversation |
+| GET `/api/usage` | Account limits and usage |
+| GET `/api/health` | Claude Code version check (`?live=1` for a live test) |
+| GET `/api/audit` | The last audit lines |
+| GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |
+| POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
+| POST `/api/upload` | Upload a file for Claude to read |
+| POST `/api/settings` | Projects and default account |
+| POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
+| POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
+| POST `/api/close` | Close a chat or a terminal |
+
+## 7. Troubleshooting
+
+| Message | Fix |
+|---|---|
+| 503 "the web console is off" | `dalan console enable` |
+| "not from the local Dalan agent" | `auth dalan` on macOS or Windows, or another user's agent: use the same user, or `auth proxy` |
+| "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |
+| "public_url … passkey" | `dalan passkey on <site>` |
+| "refusing to run as root" | Run as your own user |
+| Claude version warning | `dalan console health --live`; if it passes, it is fine |
