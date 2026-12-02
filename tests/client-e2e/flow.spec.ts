@@ -58,7 +58,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(row).toContainText("5.6.7.8");
   });
 
-  test(`CLI-156 the guide shows only the last 10 requests and links to the app's page with all of them (${lang})`, async ({ page }) => {
+  test(`CLI-156 the guide shows only the last 10 requests and has an "All requests" button to the app's page with all of them (${lang})`, async ({ page }) => {
     await open(page, "/guide/site", lang, true);
     const steps = page.locator("ol.flow > li.flow-step");
     await steps.nth(2).locator(".chooser .choice", { hasText: "mysite" }).click();
@@ -66,7 +66,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(rows.first()).toContainText("/hello", { timeout: 8000 });
     await expect(rows).toHaveCount(10);
     await expect(rows.last()).toContainText("/page3");
-    await steps.nth(4).locator(".see-all a").click();
+    await steps.nth(4).locator(".see-all button").click();
     await expect(page).toHaveURL(/\/dashboard\/apps\/mysite$/);
     const all = page.locator("#requests .traffic tbody tr");
     await expect(all.first()).toContainText("/hello", { timeout: 8000 });

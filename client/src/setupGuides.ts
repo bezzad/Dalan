@@ -196,11 +196,8 @@ export function siteFlow(context: FlowContext): HTMLElement {
   function seeAll(): Node[] {
     const site = siteOf(mine);
     if (!site) return [];
-    const path = `/dashboard/apps/${site.name}`;
-    return [h("p", { class: "see-all" }, h("a", { href: path, onclick: (event: Event) => {
-      event.preventDefault();
-      context.go(path);
-    } }, t("trafficSeeAll")))];
+    // docs/UI.md: a button, never a bare text link.
+    return [h("div", { class: "row see-all" }, h("button", { type: "button", onclick: () => context.go(`/dashboard/apps/${site.name}`) }, t("trafficSeeAll")))];
   }
 
   function switchTo(next: FlowMode): void {

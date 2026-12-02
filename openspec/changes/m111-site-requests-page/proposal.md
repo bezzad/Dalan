@@ -6,7 +6,7 @@ Step 5 of the site guide ("See the visits", CLI-111) shows every request the ser
 Overview statistics (ADM-25) are for all of Dalan, not one site.
 
 ## What changes
-- CLI-156 (new): the guide's traffic table keeps only the newest 10 rows and, once a site is followed, links to the
+- CLI-156 (new): the guide's traffic table keeps only the newest 10 rows and, once a site is followed, shows an "All requests" button to the
   app's page. The app's page (`/dashboard/apps/<name>`, CLI-140) gets a "Requests" card with the same live table and
   every request the server keeps (`Sites:TrafficRequests`, SITE-27).
 - CLI-140: five cards (Requests after the app).
