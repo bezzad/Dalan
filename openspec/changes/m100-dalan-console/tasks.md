@@ -6,7 +6,7 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [ ] 1.3 Owner-only console icon in the chat header of a linked bot (CLI-153)
 - [ ] 1.4 The agent serves a site in-process, with no local port (AGT-24)
 - [ ] 1.5 Launcher and versions folder; restart after a crash on every system, Windows too (AGT-25)
-- [ ] 1.6 Build `dalan-windows-arm64.exe` in a release (DEL-12)
+- [ ] 1.6 Build `dalan-windows-arm64.exe` in a release (DEL-12): milestone m106
 - [ ] 1.7 Signed release manifest; the private key only in CI (DEL-11)
 - [ ] 1.8 `install.sh` / `install.ps1` on the sites domain root too, with no foreign host (AGT-29; `dalanet.ir` keeps it too): milestone m105
 

@@ -259,6 +259,8 @@ jobs:
       matrix:
         include:
           - { os: windows-2025, rid: win-x64, from: dalan.exe, file: dalan-windows-x64.exe }
+          # DEL-12: Windows on ARM (Surface, Snapdragon laptops), built and run on an ARM64 Windows machine.
+          - { os: windows-11-arm, rid: win-arm64, from: dalan.exe, file: dalan-windows-arm64.exe }
           - { os: macos-26, rid: osx-arm64, from: dalan, file: dalan-macos-arm64 }
           - { os: macos-26-intel, rid: osx-x64, from: dalan, file: dalan-macos-x64 }
           # AGT-18: Raspberry Pi (64-bit OS) and other ARM64 Linux boards, built and run on an ARM machine.

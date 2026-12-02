@@ -6,9 +6,11 @@ if (-not [Environment]::Is64BitOperatingSystem) { throw 'Sorry, the Dalan agent 
 $dir = Join-Path $env:LOCALAPPDATA 'dalan'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $exe = Join-Path $dir 'dalan.exe'
-Write-Host 'Downloading dalan-windows-x64.exe'
+# DEL-12: the native file for an ARM64 PC; a 32-bit shell there names the real CPU in PROCESSOR_ARCHITEW6432.
+$file = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'dalan-windows-arm64.exe' } else { 'dalan-windows-x64.exe' }
+Write-Host "Downloading $file"
 $ProgressPreference = 'SilentlyContinue'
-Invoke-WebRequest -UseBasicParsing -Uri '__DALAN_URL__/downloads/dalan-windows-x64.exe' -OutFile "$exe.new"
+Invoke-WebRequest -UseBasicParsing -Uri "__DALAN_URL__/downloads/$file" -OutFile "$exe.new"
 Move-Item -Force "$exe.new" $exe
 Write-Host "Installed: $exe ($(& $exe version))"
 
