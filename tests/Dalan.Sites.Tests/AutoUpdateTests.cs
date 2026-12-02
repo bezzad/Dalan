@@ -1,0 +1,188 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Dalan.Agent;
+using Dalan.Testing;
+using static Dalan.Sites.Tests.SitesApp;
+
+namespace Dalan.Sites.Tests;
+
+/// <summary>AGT-26 and SITE-44: under the launcher the agent downloads a signed release from its Dalan server and switches when idle.</summary>
+public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
+{
+    private const string File = "dalan-linux-x64";
+    private readonly string _server = Directory.CreateTempSubdirectory("dalan-agent-files").FullName;
+    private readonly string _versions = Directory.CreateTempSubdirectory("dalan-versions").FullName;
+    private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private readonly StringWriter _printed = new(System.Globalization.CultureInfo.InvariantCulture);
+
+    public void Dispose()
+    {
+        _key.Dispose();
+        _printed.Dispose();
+        Directory.Delete(_server, recursive: true);
+        Directory.Delete(_versions, recursive: true);
+    }
+
+    private string PublicKey => _key.ExportSubjectPublicKeyInfoPem();
+
+    /// <summary>A release on the server, as the release run writes it (DEL-11), signed with a test key.</summary>
+    private async Task ReleaseAsync(string version, string content, string? hashOf = null, ECDsa? signer = null)
+    {
+        await System.IO.File.WriteAllTextAsync(Path.Combine(_server, File), content, Cancel);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(hashOf ?? content)));
+        var manifest = Encoding.UTF8.GetBytes($$$"""{"version":"{{{version}}}","files":{"{{{File}}}":"{{{hash}}}"}}""");
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(_server, "manifest.json"), manifest, Cancel);
+        var signature = (signer ?? _key).SignData(manifest, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(_server, "manifest.sig"), signature, Cancel);
+    }
+
+    private Task<DalanApp> StartAsync(string idleSeconds = "0") => SitesApp.StartAsync(postgres, ("Sites:AgentFolder", _server),
+        ("Sites:AgentUpdateIdleSeconds", idleSeconds), ("Sites:AgentUpdateHealthSeconds", "45"));
+
+    private Updater Updater(DalanApp app) => new(app.CreateClient(), _versions, "dalan", _printed) { PublicKey = PublicKey, FileName = File };
+
+    private string Installed(string version) => Path.Combine(_versions, version, "dalan");
+
+    [Fact]
+    [Trait("Rule", "SITE-44")]
+    public async Task SITE44_the_server_serves_the_manifest_and_tells_how_to_update()
+    {
+        await ReleaseAsync("1.120.0", "agent 1.120.0");
+        await using var app = await StartAsync(idleSeconds: "90");
+        var (_, _, key) = await app.BuilderAsync();
+        string[] sites = ["mysite"];
+
+        var answer = await (await app.Agent(key).PostAsJsonAsync("/api/tunnel/sessions", new { sites, version = "1.110.0" }, Cancel))
+            .Content.ReadFromJsonAsync<JsonElement>(Cancel);
+
+        var update = answer.GetProperty("update");
+        Assert.Equal(90, update.GetProperty("idle_seconds").GetInt32());
+        Assert.Equal(45, update.GetProperty("health_seconds").GetInt32());
+        using var visitor = app.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/downloads/manifest.json", Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/downloads/manifest.sig", Cancel)).StatusCode);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public async Task AGT26_a_signed_release_is_downloaded_and_checked()
+    {
+        await ReleaseAsync("1.120.0", "agent 1.120.0");
+        await using var app = await StartAsync();
+
+        Assert.Equal("1.120.0", await Updater(app).DownloadAsync("1.110.0", Cancel));
+
+        Assert.Equal("agent 1.120.0", await System.IO.File.ReadAllTextAsync(Installed("1.120.0"), Cancel));
+        Assert.Contains("Checked the signature", _printed.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public async Task AGT26_a_wrong_signature_is_never_kept()
+    {
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await ReleaseAsync("1.120.0", "agent 1.120.0", signer: other);
+        await using var app = await StartAsync();
+
+        Assert.Null(await Updater(app).DownloadAsync("1.110.0", Cancel));
+
+        Assert.False(Directory.Exists(Path.Combine(_versions, "1.120.0")));
+        Assert.Contains("signature", _printed.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public async Task AGT26_a_file_that_does_not_match_the_manifest_is_deleted()
+    {
+        await ReleaseAsync("1.120.0", "a changed file", hashOf: "agent 1.120.0");
+        await using var app = await StartAsync();
+
+        Assert.Null(await Updater(app).DownloadAsync("1.110.0", Cancel));
+
+        Assert.Empty(Directory.EnumerateFiles(_versions, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public async Task AGT26_no_download_when_this_version_is_the_newest()
+    {
+        await ReleaseAsync("1.120.0", "agent 1.120.0");
+        await using var app = await StartAsync();
+
+        Assert.Null(await Updater(app).DownloadAsync("1.120.0", Cancel));
+
+        Assert.False(Directory.Exists(Path.Combine(_versions, "1.120.0")));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public async Task AGT26_the_agent_switches_only_after_no_request_for_idle_seconds()
+    {
+        await ReleaseAsync("1.120.0", "agent 1.120.0");
+        await using var app = await StartAsync();
+        var time = new FakeTime();
+        var last = time.GetUtcNow();
+        var waits = new List<TimeSpan>();
+        var restarted = false;
+        var auto = new AutoUpdate(Updater(app), _versions, "1.110.0", () => last, () => restarted = true, _printed)
+        {
+            Time = time,
+            Delay = (wait, _) =>
+            {
+                waits.Add(wait);
+                time.Advance(wait);
+                return Task.CompletedTask;
+            },
+        };
+
+        await auto.OnUpdateAsync(new AgentUpdate("1.120.0", null, 120, 45), Cancel);
+
+        Assert.Equal([TimeSpan.FromSeconds(120)], waits);
+        Assert.True(restarted && auto.Ready);
+        Assert.Equal(("1.120.0", TimeSpan.FromSeconds(45)), Launcher.ReadPending(_versions));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public async Task AGT26_the_running_agent_downloads_and_stops_for_the_launcher()
+    {
+        await ReleaseAsync("1.120.0", "agent 1.120.0");
+        await using var app = await StartAsync();
+        var (_, _, key) = await app.BuilderAsync();
+        using var output = TextWriter.Synchronized(_printed);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var agent = app.RealAgent(key, FakeLocalApp.Text("hi"), output);
+        agent.Version = "1.110.0";
+        var auto = new AutoUpdate(Updater(app), _versions, agent.Version, () => agent.LastRequestAt, stop.Cancel, output);
+        agent.OnUpdate = update => auto.OnUpdateAsync(update, stop.Token);
+
+        await agent.RunAsync([new("mysite", 3000)], stop.Token);
+
+        Assert.True(auto.Ready, _printed.ToString());
+        Assert.Equal("1.120.0", Launcher.ReadPending(_versions)?.Version);
+        Assert.Equal(Launcher.UpdateExitCode, 75);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-26")]
+    public void AGT26_dalan_update_is_a_command()
+    {
+        Assert.Equal(CommandKind.Update, CommandLine.Parse(["update"]).Kind);
+        Assert.Contains("dalan update", CommandLine.Help, StringComparison.Ordinal);
+        Assert.Equal("dalan-linux-x64", Dalan.Agent.Updater.FileFor("linux", System.Runtime.InteropServices.Architecture.X64));
+        Assert.Equal("dalan-windows-arm64.exe", Dalan.Agent.Updater.FileFor("windows", System.Runtime.InteropServices.Architecture.Arm64));
+        Assert.Equal("dalan-macos-arm64", Dalan.Agent.Updater.FileFor("macos", System.Runtime.InteropServices.Architecture.Arm64));
+    }
+
+    private sealed class FakeTime : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 2, 8, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
+    }
+}

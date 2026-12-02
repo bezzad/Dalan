@@ -12,7 +12,8 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 
 ## 2. Update and rollout
 - [x] 2.1 `update` and `update_required` when a session opens; `Sites:AgentMinVersion`; the release's version in the agent (SITE-43, DEL-13): milestone m109, PR #251
-- [ ] 2.2 Background download, signature check, install when idle, rollback, blocked warning, `dalan update` (AGT-26, AGT-27, AGT-28, AGT-30)
+- [ ] 2.2 Background download, signature check, install when idle, rollback, `dalan update` (AGT-26, AGT-30): milestone m110
+- [ ] 2.2b Blocked warning and update reports (AGT-27, AGT-28): with 2.3
 - [ ] 2.3 Update reports, failure rate per version in the admin panel, automatic halt (ADM-30, ADM-31)
 - [ ] 2.4 Beta and stable channels; promote only with zero beta failures (ADM-32)
 - [ ] 2.5 Security alert door for the agent and Dalan's own alerts; revoke link (NTF-15)

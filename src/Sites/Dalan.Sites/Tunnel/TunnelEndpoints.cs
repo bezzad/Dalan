@@ -76,13 +76,16 @@ internal static class TunnelEndpoints
         if (settings.AgentMinVersion.Length > 0 && !build && AgentReleases.IsOlder(body.Version, settings.AgentMinVersion))
         {
             var site = configuration["Admin:SiteUrl"]?.TrimEnd('/');
-            return SitesJson.Error(StatusCodes.Status426UpgradeRequired, "update_required",
-                $"This agent is too old for Dalan; {settings.AgentMinVersion} or newer is needed. Install the new one: curl -fsSL {site}/install.sh | sh  (Windows: irm {site}/install.ps1 | iex)");
+            // AGT-26: an agent under the launcher updates at once and gets health_seconds to open its tunnel.
+            return Results.Json(new UpdateRequired("update_required",
+                $"This agent is too old for Dalan; {settings.AgentMinVersion} or newer is needed. Install the new one: curl -fsSL {site}/install.sh | sh  (Windows: irm {site}/install.ps1 | iex)",
+                settings.AgentUpdateHealthSeconds), SitesJson.Options, statusCode: StatusCodes.Status426UpgradeRequired);
         }
 
         var latest = build || body.Version is null ? null : AgentReleases.Latest(settings);
         var update = latest is not null && AgentReleases.IsOlder(body.Version, latest)
-            ? new AgentUpdate(latest, settings.AgentMinVersion.Length > 0 ? settings.AgentMinVersion : null)
+            ? new AgentUpdate(latest, settings.AgentMinVersion.Length > 0 ? settings.AgentMinVersion : null,
+                settings.AgentUpdateIdleSeconds, settings.AgentUpdateHealthSeconds)
             : null;
 
         var userId = UserId(http);
