@@ -70,6 +70,18 @@ public sealed class FakeEmailSender : IEmailSender
         _links.Enqueue((email, link));
         return Task.FromResult(true);
     }
+
+    private readonly ConcurrentQueue<(string Email, string Title, string Link)> _alerts = new();
+
+    /// <summary>NTF-15: the security alerts sent by email, oldest first.</summary>
+    public IReadOnlyList<(string Email, string Title, string Link)> Alerts => [.. _alerts];
+
+    public Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken)
+    {
+        if (Fails) return Task.FromResult(false);
+        _alerts.Enqueue((email, title, link));
+        return Task.FromResult(true);
+    }
 }
 
 /// <summary>Keeps every log line of the server, so a test can read them.</summary>

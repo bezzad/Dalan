@@ -100,6 +100,12 @@ public sealed class IdentityOptions
     /// <summary>AUTH-49: hours an email proof link works.</summary>
     public int EmailLinkHours { get; set; }
 
+    /// <summary>NTF-16: hours the revoke link of a security alert works.</summary>
+    public int RevokeLinkHours { get; set; }
+
+    /// <summary>NTF-17: how many browsers of a user are known, so a login on them sends no alert.</summary>
+    public int KnownDevicesPerUser { get; set; }
+
     /// <summary>AUTH-50: a site needs a national id that the check (IIdentityCheck) matches with the phone.</summary>
     public bool NationalIdCheck { get; set; }
 

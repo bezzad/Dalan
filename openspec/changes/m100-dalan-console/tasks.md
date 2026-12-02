@@ -16,7 +16,7 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [x] 2.2b Blocked warning and update reports (AGT-27, AGT-28): milestone m113, PR #255
 - [x] 2.3 Update reports, failure rate per version in the admin panel, automatic halt (ADM-30, ADM-31): milestone m113, PR #255
 - [ ] 2.4 Beta and stable channels; promote only with zero beta failures (ADM-32)
-- [ ] 2.5 Security alert door for the agent and Dalan's own alerts; revoke link (NTF-15)
+- [x] 2.5 Security alert door for the agent and Dalan's own alerts; revoke link (NTF-15 to NTF-18): milestone m115, PR #TBD
 
 ## 3. Console core (zero packages)
 - [ ] 3.1 Console folder, owner-only modes, README, no leftover temporary file (CON-03, CON-06)

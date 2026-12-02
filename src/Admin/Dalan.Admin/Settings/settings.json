@@ -2181,6 +2181,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:AgentAlertsPerDay": {
+    "group": "Sites",
+    "name": {
+      "fa": "هشدارهای امنیتی عامل در روز",
+      "en": "Agent alerts a day"
+    },
+    "help": {
+      "fa": "بیشترین هشدار امنیتی که عامل یک کاربر در یک روز می‌تواند بفرستد.",
+      "en": "The most security alerts the agent of one user can send in a day."
+    },
+    "unit": "alerts",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
   "Sites:AgentHaltMinReports": {
     "group": "Sites",
     "name": {
@@ -2698,6 +2714,38 @@
     "unit": "hours",
     "min": 1,
     "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:RevokeLinkHours": {
+    "group": "Identity",
+    "name": {
+      "fa": "عمر لینک بستن نشست‌ها",
+      "en": "Revoke link life"
+    },
+    "help": {
+      "fa": "مدتی که لینک هشدار امنیتی برای بستن همه‌ی نشست‌ها کار می‌کند. هر لینک فقط یک بار کار می‌کند.",
+      "en": "Time the link of a security alert can end every session. Each link works only once."
+    },
+    "unit": "hours",
+    "min": 1,
+    "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:KnownDevicesPerUser": {
+    "group": "Identity",
+    "name": {
+      "fa": "دستگاه‌های شناخته‌ی هر کاربر",
+      "en": "Known devices per user"
+    },
+    "help": {
+      "fa": "ورود از این تعداد مرورگر آخرِ کاربر هشدار ندارد؛ ورود از مرورگری دیگر هشدار امنیتی می‌فرستد.",
+      "en": "A login from one of the user's newest browsers sends no alert; a login from another browser sends a security alert."
+    },
+    "unit": "devices",
+    "min": 1,
+    "max": 1000,
     "risky": false,
     "restart": false
   },

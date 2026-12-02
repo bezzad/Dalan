@@ -18,10 +18,10 @@ import { toast } from "./toast.ts";
 import { changelogHead, type ChangelogEntry } from "./changelog.ts";
 import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "notFound";
+export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "changelog", "verifyEmail", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -266,6 +266,28 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           }
           failed(failure);
         });
+      break;
+    }
+    case "revoke": {
+      // CLI-160, NTF-16: the token is after "#", so it is in no request line and no log until the owner presses the button.
+      const token = location.hash.slice(1);
+      const result = h("p", { role: "status" }, t("revokeText"));
+      const end: HTMLButtonElement = h("button", { type: "button", class: "danger" }, t("revokeButton"));
+      end.onclick = () => {
+        end.disabled = true;
+        api.revokeSessions(token).then(
+          answer => {
+            end.remove();
+            result.textContent = t("revokeDone").replace("{n}", String(answer.ended));
+            card.append(enterButton(t("login")));
+          },
+          failure => {
+            end.disabled = false;
+            failed(failure);
+          });
+      };
+      const card = h("section", { class: "card column" }, h("h2", {}, t("revokeTitle")), result, end, error);
+      body.append(card);
       break;
     }
     case "changelog": {
