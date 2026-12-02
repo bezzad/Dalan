@@ -19,7 +19,7 @@ for (const lang of ["en", "fa"] as const) {
     await open(page, "/dashboard/apps/mysite", lang, "waiting");
     const card = page.locator("section.domains");
     await expect(card.locator("li.domain")).toContainText("www.example.ir");
-    await expect(card.locator(".badge.off")).toBeVisible();
+    await expect(card.locator("li.domain .line .badge.off")).toBeVisible();
     const records = card.locator(".dns-record");
     await expect(records).toHaveCount(2);
     await expect(records.nth(0).locator(".dns-head")).toContainText("CNAME");
