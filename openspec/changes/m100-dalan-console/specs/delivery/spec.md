@@ -6,10 +6,3 @@ Every release SHALL have `agent/manifest.json` (version, and the name and SHA-25
 #### Scenario: Release
 - **WHEN** a release is built
 - **THEN** the signature of `manifest.json` checks with the agent's public key, and each hash matches its file
-
-### Requirement: The agent for Windows on ARM (DEL-12)
-A release run (DEL-10) SHALL also build `dalan-windows-arm64.exe` on a Windows ARM64 runner, and `install.ps1` SHALL take it on an ARM64 Windows.
-
-#### Scenario: Windows ARM
-- **WHEN** a release is built
-- **THEN** its `agent` folder has `dalan-windows-arm64.exe`
