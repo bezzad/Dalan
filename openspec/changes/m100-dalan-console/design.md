@@ -60,8 +60,8 @@ a small ring buffer, so a phone that sleeps does not lose output.
 - Key: Windows DPAPI (`CryptProtectData`, user scope, by P/Invoke: the `ProtectedData` class is a NuGet package),
   macOS Keychain (`SecItemAdd` / `SecItemCopyMatching` by P/Invoke on Security.framework), Linux the `key` file.
 - `dalan console uninstall` deletes the folder, the Keychain item and the PC site's link; nothing is left.
-- **Conflict (Q4):** Claude Code keeps its own login in its config folder (`.credentials.json` on Linux and Windows, the
-  Keychain on macOS). That token is outside our sealed file, against decision 11.
+- Claude Code keeps its own login in its config folder (`.credentials.json` on Linux and Windows, the Keychain on
+  macOS). It is Claude's file, outside our sealed store, owner-only and deleted by `uninstall` (Q4).
 
 ## 5. Passkey of the console
 - RP id = the PC site's host (`<pc>.<Sites:Domain>`), different from Dalan's (`Sites:Domain`), so the two never mix.
@@ -115,14 +115,13 @@ Server (admin panel, rule 4), start values:
 On the PC (`dalan console set <name> <value>`): `session_idle_minutes` 30, `session_max_hours` 12,
 `shell_idle_minutes` 15, `sse_replay_kb` 256.
 
-## 10. Questions for the owner (one at a time)
+## 10. Questions for the owner
 - Q1 (answered 2026-12-01): the Claude chat is in the console page, not in Dalan's chat with the bot.
 - Q2 (answered 2026-12-01): serve the install scripts on both `dalanet.ir` (AGT-10, stays) and `dalans.ir` (AGT-29).
-- Q3: "Updates only when there is internet": the agent downloads updates from Dalan's own server in Iran. Is that
-  right, or should updates come from a foreign host when the international internet is up?
-- Q4: Claude Code's own login file sits in `CLAUDE_CONFIG_DIR` outside our sealed file (section 4). Accept it, or seal
-  that folder while Claude is not running?
-- Q5: Is "a new PC" (decision 15) a new `dalan console` registration on the same Dalan account?
+- Q3 (2026-12-02): updates come from Dalan's own server (`/downloads`), never a foreign host.
+- Q4 (2026-12-02, owner said "continue" with the default): accept Claude Code's own login file in `CLAUDE_CONFIG_DIR`;
+  it is Claude's file, not ours. The folder stays 0700 and `uninstall` deletes it. Our own tokens stay sealed.
+- Q5 (2026-12-02, default): "a new PC" is the first `dalan console` on a machine for that Dalan account.
 - Open (decision 16 and the end of the list): a second passkey to unlock the shell; Codex, Ollama and account switching in the public version.
 
 ## 11. Quality (decisions 12 and 13)
