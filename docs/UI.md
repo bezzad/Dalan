@@ -54,6 +54,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - **Menus inside the screen (CLI-125)**: every drop-down (`details.menu`: Documentation, bell, user menu) opens inside the screen with an 8px margin; `keepMenusInside` moves a panel back in and caps its width. Menu lines are short (two or three words), never a page title.
 - The small `.empty` (bell, admin tables) stays for small panels: a centred grey icon and one line.
 - **With AI** (CLI-150): My bots and My apps have `button.ai` (sparkle, brand colour) after "New …", also in the empty state. A bot's and an app's page have a "Run it" card: "Step by step" and "With AI" (primary), to the guide with that bot or app chosen. No prompt on a dashboard page.
+- **Console** (CLI-162): My apps has `button.console-open` (terminal glyph, plain) after With AI, also in the empty state; it opens `/guide/console`. Its last step shows **Open console** as a primary button, never a text link.
 
 ## Addresses
 - Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77). A page never links to another page that the side menu already has (CLI-30, CLI-77).

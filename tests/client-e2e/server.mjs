@@ -142,7 +142,7 @@ createServer((request, response) => {
   }
   const harness = ["/harness.html", "/dashboard.html", "/cropper.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
-  const app = ["/", "/guide/site", "/guide/domain", "/guide/bot", "/guide/login", "/faq", "/@mofidbot"].includes(path) || path.startsWith("/dashboard/");
+  const app = ["/", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login", "/faq", "/@mofidbot"].includes(path) || path.startsWith("/dashboard/");
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
   if (!file.startsWith(dist) && !harness || !existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();

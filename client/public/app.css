@@ -1463,6 +1463,10 @@ button.ai .glyph, .run-it button .glyph { width: 18px; height: 18px; }
 main.wide > header:has(> .ai) { flex-wrap: wrap; }
 @media (max-width: 759px) { main.wide > header:has(> .ai) > h1 { flex: 1 1 auto; min-width: 55%; } }
 
+/* CLI-162: "Console" in My apps: a plain button with the terminal glyph; it opens the console guide. */
+button.console-open { white-space: nowrap; }
+button.console-open .glyph { width: 18px; height: 18px; }
+
 /* CLI-111: the setup flow of the bot and site guides (docs/UI.md "Setup flow"). Every step is on the page; a number in a
    circle at the start side, joined to the next by one line. */
 .page .intro { margin-block: -8px 8px; font-size: 16px; line-height: 1.7; }

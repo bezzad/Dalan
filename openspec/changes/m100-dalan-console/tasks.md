@@ -23,7 +23,8 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [ ] 3.1 Console folder, owner-only modes, README, no leftover temporary file (CON-03, CON-06)
 - [ ] 3.2 Sealed store: AES-GCM, key from DPAPI / Keychain / key file, atomic write, schema and migration (CON-04, CON-05)
 - [ ] 3.3 Audit log in the folder, sealed lines (CON-07)
-- [ ] 3.4 `dalan console`: name the PC site once, link the PC's bots, `uninstall` removes everything (CON-01, CON-02, CON-06)
+- [ ] 3.4 `dalan console`: name the PC site once (done by `dalan console setup`, m117, CON-28), link the PC's bots, `uninstall` removes everything (CON-02, CON-06)
+- [x] 3.5 Turn it on from Dalan: the Console guide and one command; the agent serves the console (CON-28, CON-29, CLI-162): milestone m117
 
 ## 4. Console access
 - [x] 4.1 Outer gates: dropped, the tested console's `auth proxy|dalan` instead (CON-25, CON-26, m116)

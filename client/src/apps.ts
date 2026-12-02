@@ -8,6 +8,8 @@ import { appPath, codeBlock } from "./appPage.ts";
 import { h } from "./dom.ts";
 import { aiButton, docsMenu, emptyState, newButton } from "./listPage.ts";
 import { builderStep } from "./builder.ts";
+import { consoleGuidePath } from "./consoleGuide.ts";
+import { glyph } from "./icon.ts";
 import { builderView } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -54,16 +56,19 @@ export function appsScreen(app: App): Screen {
     // CLI-150: the site guide in its AI mode; the prompt is there, not here.
     const withAi = () => aiButton(t("withAi"), () => app.go(guidePath("site", { mode: "ai" })));
     const docs = () => docsMenu("apps", t, path => app.go(path));
+    // CLI-162: the console of this PC, from its guide (one ready command).
+    const consoleButton = () => h("button", { type: "button", class: "console-open", onclick: () => app.go(consoleGuidePath) },
+      glyph("terminal"), h("span", {}, t("consoleButton")));
 
     function render(): void {
       const off = mine.domain === "" ? [h("p", { class: "note", role: "status" }, t("sitesOff"))] : [];
       if (!open) creating.reset();
       if (mine.sites.length === 0 && !open) {
         element.replaceChildren(title(), body);
-        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), withAi(), docs()));
+        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), withAi(), consoleButton(), docs()));
         return;
       }
-      element.replaceChildren(title(create(), withAi(), docs()), body);
+      element.replaceChildren(title(create(), withAi(), consoleButton(), docs()), body);
       body.replaceChildren(...off, ...(open ? [creating.element] : []),
         ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list)] : []));
     }

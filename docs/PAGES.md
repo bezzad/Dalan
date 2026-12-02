@@ -14,6 +14,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
 | `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-161) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
+| `/guide/console` | Console guide: install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, then a live box with Open console (CLI-162) | `consoleGuide.ts`; needs login and a builder; the Console button and the Documentation menu of My apps |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
 | `/changelog` | Changelog: every release of main, newest first, fixes tagged | `public.ts`; `changelog.json` made by `client/build.mjs` from the code history (CLI-145); footer, Resources |
@@ -30,7 +31,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 |---|---|---|---|
 | Workspace | `/dashboard/chats` | Chats (`bots.ts`) | everyone |
 | Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`); With AI and a bot's "Run it" open the guide (CLI-150) | everyone; a non-builder sees the next step (CLI-23) |
-| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list; a row opens the app's page (`appPage.ts`: start command, its requests (CLI-156), Run it, My domain (CLI-157), Login with Dalan, Delete; CLI-140, CLI-150) | everyone; same next step |
+| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list and the Console button (CLI-162); a row opens the app's page (`appPage.ts`: start command, its requests (CLI-156), Run it, My domain (CLI-157), Login with Dalan, Delete; CLI-140, CLI-150) | everyone; same next step |
 | Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
 | Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
 | Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |
