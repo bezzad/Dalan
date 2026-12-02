@@ -84,7 +84,7 @@ jobs:
 
       # DEL-13: in a release the agent has the release commit's version (OPS-17), so an older agent can tell it is older.
       - id: version
-        run: echo "version=$(bash deploy/version.sh . HEAD | sed s/^v//)" >> "$GITHUB_OUTPUT"
+        run: version=$(bash deploy/version.sh . HEAD) && echo "version=${version#v}" >> "$GITHUB_OUTPUT"
 
       # AGT-01: the agent is one native file. The files for Windows and macOS are built by the agent job before a deploy.
       - name: Agent with Native AOT (linux-x64)
@@ -282,7 +282,7 @@ jobs:
           global-json-file: global.json
       - id: version
         shell: bash
-        run: echo "version=$(bash deploy/version.sh . HEAD | sed s/^v//)" >> "$GITHUB_OUTPUT"
+        run: version=$(bash deploy/version.sh . HEAD) && echo "version=${version#v}" >> "$GITHUB_OUTPUT"
       - name: Agent with Native AOT
         shell: bash
         env:

@@ -11,12 +11,13 @@ out="${1:?output folder is required}"
 rid="${2:-linux-x64}"
 fail() { echo "FAIL: $*"; exit 1; }
 
+# ${versioned[@]+...}: macOS bash 3.2 calls an empty array unbound under set -u.
 versioned=()
 if [ -n "${DALAN_AGENT_VERSION:-}" ]; then
   [[ "$DALAN_AGENT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "DALAN_AGENT_VERSION is not like 1.250.0: $DALAN_AGENT_VERSION"
   versioned=(-p:Version="$DALAN_AGENT_VERSION" -p:IncludeSourceRevisionInInformationalVersion=false)
 fi
-dotnet publish "$root/agent/Dalan.Agent/Dalan.Agent.csproj" -c Release -r "$rid" -o "$out" -p:CopyOutputSymbolsToPublishDirectory=false "${versioned[@]}"
+dotnet publish "$root/agent/Dalan.Agent/Dalan.Agent.csproj" -c Release -r "$rid" -o "$out" -p:CopyOutputSymbolsToPublishDirectory=false ${versioned[@]+"${versioned[@]}"}
 
 file=dalan; case "$rid" in win-*) file=dalan.exe ;; esac
 [ -f "$out/$file" ] || fail "no agent file"

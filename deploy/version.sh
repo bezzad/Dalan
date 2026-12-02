@@ -5,6 +5,7 @@
 #   revision  +1 for each commit that changes only docs: openspec/, docs/ and *.md files
 # client/src/changelog.ts counts the same way for the changelog (CLI-145); a client test keeps them equal.
 # Usage: deploy/version.sh <git checkout> <commit>
+# The commit list goes to awk in the environment: macOS awk refuses a newline in a -v value.
 set -euo pipefail
 src="$1"
 sha="$2"
@@ -13,8 +14,8 @@ mains=$(git -C "$src" log --first-parent --format=%H "$sha" -- VERSION | while r
   text=$(git -C "$src" show "$commit:VERSION" 2>/dev/null | tr -d ' \n' || true)
   echo "$commit ${text%%.*}"
 done)
-git -C "$src" log --reverse --first-parent --diff-merges=first-parent --name-only --format='@@@%H' "$sha" | awk -v mains="$mains" '
-  BEGIN { n = split(mains, lines, "\n"); for (i = 1; i <= n; i++) { split(lines[i], part, " "); if (part[2] != "") newMain[part[1]] = part[2] } main = 0 }
+git -C "$src" log --reverse --first-parent --diff-merges=first-parent --name-only --format='@@@%H' "$sha" | MAINS="$mains" awk '
+  BEGIN { n = split(ENVIRON["MAINS"], lines, "\n"); for (i = 1; i <= n; i++) { split(lines[i], part, " "); if (part[2] != "") newMain[part[1]] = part[2] } main = 0 }
   function count() {
     if (commit == "") return
     if ((commit in newMain) && newMain[commit] != main) { main = newMain[commit]; major = 0; revision = 0 }
