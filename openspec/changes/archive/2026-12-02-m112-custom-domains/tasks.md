@@ -15,4 +15,4 @@
 
 ## 4. Docs and gate
 - [x] 4.1 DESIGN.md, ARCHITECTURE.md, PAGES.md, UI.md, llms.txt
-- [ ] 4.2 CI green on GitHub; review the whole diff; merge; archive m112; deploy; `Sites:PublicIPv4` on the server
+- [x] 4.2 CI green on GitHub; review the whole diff; merge; archive m112; deploy; `Sites:PublicIPv4` on the server
