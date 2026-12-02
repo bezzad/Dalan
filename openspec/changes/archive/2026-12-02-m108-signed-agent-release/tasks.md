@@ -4,5 +4,5 @@
 
 ## 2. Docs and gate
 - [x] 2.1 m100: DEL-11 out (now here), task 1.7 names m108; docs/SERVER.md secret list
-- [ ] 2.2 CI green on GitHub; review the whole diff; merge; archive m108
-- [ ] 2.3 A release run signs the files (the owner added the secret on 2026-12-02)
+- [x] 2.2 CI green on GitHub; review the whole diff; merge; archive m108
+- [ ] 2.3 After the merge, a release run signs the files (the owner added the secret on 2026-12-02)
