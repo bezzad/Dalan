@@ -8,27 +8,25 @@ Code: `agent/Dalan.Agent/Console/` (its `README.md` has the file and data detail
 
 ## 1. Quick start (Linux)
 
-Run these as your own user, never as root (the console refuses root).
+The easy way: on Dalan, **My apps → Console** (`/guide/console`) gives the commands with your key and name filled in.
+On the computer, as your own user (never root), in your project's folder:
 
 ```sh
 curl -fsSL https://dalans.ir/install.sh | sh          # or: dalan update
-dalan login <key>                                      # once; the key is from "My apps" on Dalan
-dalan console projects add work ~/src/app              # what Claude may touch (at least one project)
-dalan console auth dalan                               # who gets in: only you, with your Dalan passkey
-dalan console url https://mypc.dalans.ir               # the console's public address
-dalan console enable                                   # off by default
-dalan console serve                                    # listens on http://127.0.0.1:8792
+dalan login <key>                                      # once; Dalan makes the key in the guide
+dalan console setup --name mypc                        # once (CON-28)
 ```
 
-In a second terminal, show it on Dalan and lock it to your passkey:
+`setup` keeps the site `mypc`, sets it to "only me, with my passkey", turns the console on with `auth dalan` and the
+site's address, adds the current folder as a project when there is none, saves `mypc` as the console site and
+installs the Dalan service. The service runs the console inside the agent (CON-29): no `dalan console serve`, no
+second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link: open it on
+your phone. Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
+any time (the site stays); `--no-service` skips the service (then `dalan start`).
 
-```sh
-dalan http 8792 --name mypc
-dalan passkey on mypc            # prints a one-time link to add your passkey if you have none
-```
-
-Open `https://mypc.dalans.ir`: Dalan asks for your passkey, then the console opens. Install it as an app from the
-browser menu. `dalan console health --live` checks that your Claude Code works with the console.
+By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second
+terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
+Claude Code works with the console.
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work` and pick it in ⚙︎ Settings.
@@ -37,6 +35,7 @@ Your normal Claude login on this computer is used ("PC" account). To use another
 
 | Command | What it does |
 |---|---|
+| `setup [--name NAME] [--no-service]` | Everything of section 1 in one step (Linux) |
 | `serve` | Run the console's web server (loopback only; refuses root) |
 | `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |

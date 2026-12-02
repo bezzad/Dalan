@@ -2,12 +2,14 @@
 temp folders, a temp HOME; nothing real is touched. Run: tests/run (it builds the binary first)."""
 import base64
 import http.client
+import http.server
 import json
 import os
 import socket
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -454,6 +456,127 @@ class DalanPasskey(unittest.TestCase):
         finally:
             srv.terminate()
             srv.wait(10)
+
+
+class FakeDalan(http.server.BaseHTTPRequestHandler):
+    """The few Dalan routes `dalan console setup` calls (SITE-24, SITE-29, SITE-31); anything else (the tunnel) hangs."""
+    names = []
+
+    def log_message(self, *a):
+        pass
+
+    def answer(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        if self.headers.get("Transfer-Encoding") == "chunked":  # .NET's JsonContent has no length
+            data = b""
+            while (size := int(self.rfile.readline().strip(), 16)) > 0:
+                data += self.rfile.read(size)
+                self.rfile.readline()
+            self.rfile.readline()
+        else:
+            data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        return json.loads(data or b"{}")
+
+    def site(self, mode):
+        name = FakeDalan.names[-1]
+        return {"id": 7, "name": name, "url": f"https://{name}.sites.test", "online": False, "login_mode": mode}
+
+    def do_POST(self):
+        body = self.body()
+        if self.path == "/api/sites":
+            FakeDalan.names.append(body["name"])
+            return self.answer(200, self.site("off"))
+        if self.path == "/api/sites/passkeys/links":
+            return self.answer(201, {"site": body["site"], "url": f"https://{body['site']}.sites.test/.dalan/passkey/register#t0k",
+                                     "expires_at": "2030-01-01T00:00:00Z"})
+        self.hang()
+
+    def do_PUT(self):
+        self.body()
+        if self.path == "/api/sites/7/login":
+            return self.answer(200, self.site("passkey"))
+        self.hang()
+
+    def do_GET(self):
+        if self.path == "/api/sites/passkeys":
+            return self.answer(200, {"passkeys": []})
+        self.hang()
+
+    def hang(self):
+        time.sleep(20)
+        self.answer(503, {"error": "busy", "message": "busy"})
+
+
+class Setup(unittest.TestCase):
+    """`dalan console setup` against a fake Dalan, then `dalan run` serving the console (CON-28, CON-29)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dalan = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDalan)
+        threading.Thread(target=cls.dalan.serve_forever, daemon=True).start()
+        cls.project = TMP / "setup" / "myapp"
+        cls.project.mkdir(parents=True)
+        cls.config = TMP / "setup" / "dalan.json"
+        cls.config.write_text(json.dumps({"server": None, "key": "dalan_test", "sites": [{"name": "shop", "port": 3000}]}))
+        cls.port = free_port()
+        cls.env = {**ENV, "DALAN_CONSOLE_HOME": str(TMP / "setup-console"), "DALAN_CONFIG": str(cls.config),
+                   "DALAN_SERVER": f"http://127.0.0.1:{cls.dalan.server_port}", "NO_PROXY": "127.0.0.1,localhost",
+                   "no_proxy": "127.0.0.1,localhost"}
+        subprocess.run([*CMD, "port", str(cls.port)], env=cls.env, capture_output=True, check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dalan.shutdown()
+
+    def run_cli(self, *args):
+        r = subprocess.run([BIN, *args], env=self.env, cwd=self.project, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout + r.stderr
+
+    # Rule: CON-28
+    def test_1_setup_sets_up_once_and_keeps_the_site(self):
+        code, out = self.run_cli("console", "setup")
+        self.assertEqual(code, 1)
+        self.assertIn("--name", out)
+        code, out = self.run_cli("console", "setup", "--name", "MyPC", "--no-service")
+        self.assertEqual(code, 0, out)
+        self.assertIn("https://mypc.sites.test", out)
+        self.assertIn("https://mypc.sites.test/.dalan/passkey/register#t0k", out)
+        self.assertIn('Project "myapp"', out)
+        info = json.loads(self.run_cli("console", "info", "--json")[1])
+        self.assertEqual((info["enabled"], info["url"]), (True, "https://mypc.sites.test"))
+        self.assertIn(f"myapp: {self.project}", self.run_cli("console", "projects")[1])
+        sites = json.loads(self.config.read_text())["sites"]
+        self.assertEqual([(s["name"], s["port"], s.get("console")) for s in sites], [("shop", 3000, None), ("mypc", self.port, True)])
+        code, out = self.run_cli("console", "setup", "--no-service")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(FakeDalan.names, ["mypc", "mypc"])
+        self.assertNotIn('Project "', out)
+
+    # Rule: CON-29
+    def test_2_the_agent_serves_the_console_site(self):
+        agent = subprocess.Popen([BIN, "run"], env=self.env, cwd=self.project, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                try:
+                    socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+            c.request("GET", "/", headers={"X-Forwarded-Host": "evil.example"})
+            r = c.getresponse()
+            self.assertEqual(r.status, 401)
+            self.assertIn("not forwarded by Dalan", json.loads(r.read())["error"])
+        finally:
+            agent.terminate()
+            agent.wait(10)
 
 
 if __name__ == "__main__":

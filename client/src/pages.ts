@@ -25,7 +25,7 @@ export interface PublicNumbers {
 }
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
-export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideLogin" | "login"
+export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "login"
   | "verifyEmail" | "revoke"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
@@ -47,6 +47,7 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   if (path === "/guide/site") return "guideSite";
   // CLI-161: an app on the builder's own domain.
   if (path === "/guide/domain") return "guideDomain";
+  if (path === "/guide/console") return "guideConsole";
   // CLI-97: the guide of Login with Dalan; AUTH-41: its consent screen, after Dalan's own login.
   if (path === "/guide/login") return "guideLogin";
   // CLI-119: the email proof link (AUTH-49) works logged in or not.

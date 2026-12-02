@@ -1,4 +1,4 @@
-// Rules: CLI-110, CLI-140, CLI-148, CLI-150
+// Rules: CLI-110, CLI-140, CLI-148, CLI-150, CLI-162
 // In a real browser, in both languages: the dashboard's list pages show the empty state (icon, title, text, "New …" and
 // Documentation) with nothing in them, the two actions over the list with items, and a bot's page has no run guide.
 import { expect, test, type Page } from "@playwright/test";
@@ -102,6 +102,20 @@ for (const lang of ["en", "fa"] as const) {
     await expect(step.locator(".pill-line")).toBeVisible();
     await expect(step.locator("button.danger")).toHaveCount(0);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("replacedtoken");
+  });
+
+  test(`CLI-162 Console in My apps opens the console guide with the one ready command (${lang})`, async ({ page }) => {
+    await open(page, "/dashboard/apps", lang, false);
+    await expect(page.locator(".empty-state button.console-open")).toHaveText(lang === "fa" ? "کنسول" : "Console");
+    await open(page, "/dashboard/apps", lang, true);
+    await page.locator("main.wide header button.console-open").click();
+    await expect(page).toHaveURL(/\/guide\/console$/);
+    const steps = page.locator("ol.flow > li.flow-step");
+    await expect(steps).toHaveCount(5);
+    await page.locator("#console-name").fill("mypc");
+    await expect(steps.nth(2).locator("code")).toHaveText("dalan console setup --name mypc");
+    await expect(steps.nth(4).locator(".waiting")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 
   test(`CLI-110 a bot's page has no run guide, only Documentation (${lang})`, async ({ page }) => {
