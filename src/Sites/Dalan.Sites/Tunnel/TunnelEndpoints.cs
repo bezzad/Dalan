@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -57,7 +58,7 @@ internal static class TunnelEndpoints
 
     private static async Task<IResult> OpenAsync(
         HttpContext http, SiteBook book, DemoBook demos, TunnelHub hub, SiteLogins logins, IAuditLog audit, IUserDirectory users,
-        IOptionsMonitor<SitesOptions> options)
+        IOptionsMonitor<SitesOptions> options, IConfiguration configuration)
     {
         var settings = options.CurrentValue;
         if (settings.Domain.Length == 0)
@@ -69,6 +70,20 @@ internal static class TunnelEndpoints
             return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_request", "Send {\"sites\":[\"name\"]} with one name or more, or {\"demo\":\"new\"}.");
         if (!string.IsNullOrEmpty(body.Demo) && settings.DemoHost.Length == 0)
             return SitesJson.Error(StatusCodes.Status503ServiceUnavailable, "demos_off", "Demos are not turned on in this server yet.");
+
+        // SITE-43: before anything goes online.
+        var build = AgentReleases.IsBuild(body.Version);
+        if (settings.AgentMinVersion.Length > 0 && !build && AgentReleases.IsOlder(body.Version, settings.AgentMinVersion))
+        {
+            var site = configuration["Admin:SiteUrl"]?.TrimEnd('/');
+            return SitesJson.Error(StatusCodes.Status426UpgradeRequired, "update_required",
+                $"This agent is too old for Dalan; {settings.AgentMinVersion} or newer is needed. Install the new one: curl -fsSL {site}/install.sh | sh  (Windows: irm {site}/install.ps1 | iex)");
+        }
+
+        var latest = build || body.Version is null ? null : AgentReleases.Latest(settings);
+        var update = latest is not null && AgentReleases.IsOlder(body.Version, latest)
+            ? new AgentUpdate(latest, settings.AgentMinVersion.Length > 0 ? settings.AgentMinVersion : null)
+            : null;
 
         var userId = UserId(http);
         var clean = Array.Empty<string>();
@@ -101,7 +116,7 @@ internal static class TunnelEndpoints
         var session = hub.Open(userId, keys);
         return SitesJson.Ok(new OpenSessionAnswer(session.Id,
             [.. clean.Select(site => new SiteAddress(site, settings.UrlOf(site)))], settings.MaxBodyMb, address,
-            settings.StreamChunkKb, settings.StreamWindow));
+            settings.StreamChunkKb, settings.StreamWindow, update));
     }
 
     internal static IResult ClaimFailed(ClaimError error, string? name, SitesOptions settings) => error switch

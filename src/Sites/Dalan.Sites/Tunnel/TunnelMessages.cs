@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Dalan.Sites.Tunnel;
 
 /// <summary>A visitor request on its way to the agent. The body is base64, null when empty.</summary>
@@ -16,14 +18,19 @@ public sealed record TunnelControl(long Id, bool? Ack = null, bool? Cancel = nul
 /// <summary>
 /// Sites to serve, and optionally a demo: "new" or the id of a demo of the caller (SITE-18).
 /// <see cref="Login"/> true (SITE-26, "dalan http --login") turns the proxy login on for these sites; null leaves it as it is.
+/// <see cref="Version"/>: the agent's version (SITE-43).
 /// </summary>
-internal sealed record OpenSessionRequest(string[]? Sites, string? Demo = null, bool? Login = null);
+internal sealed record OpenSessionRequest(string[]? Sites, string? Demo = null, bool? Login = null, string? Version = null);
 
 internal sealed record SiteAddress(string Name, string Url);
 
 internal sealed record DemoAddress(string Id, string Url, DateTimeOffset ExpiresAt);
 
+/// <summary>SITE-43: a newer agent is out; <see cref="MinVersion"/> is the oldest one the server still takes, if any.</summary>
+internal sealed record AgentUpdate(string Version, string? MinVersion);
+
 internal sealed record OpenSessionAnswer(
-    string Session, SiteAddress[] Sites, int MaxBodyMb, DemoAddress? Demo, int StreamChunkKb, int StreamWindow);
+    string Session, SiteAddress[] Sites, int MaxBodyMb, DemoAddress? Demo, int StreamChunkKb, int StreamWindow,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentUpdate? Update = null);
 
 internal sealed record PollAnswer(TunnelRequest[] Requests);

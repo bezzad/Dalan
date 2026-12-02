@@ -11,7 +11,7 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [x] 1.8 `install.sh` / `install.ps1` on the sites domain root too, with no foreign host (AGT-29; `dalanet.ir` keeps it too): milestone m105, PR #247
 
 ## 2. Update and rollout
-- [ ] 2.1 `update` and `update_required` on the tunnel; `Agent:MinVersion` (SITE-43)
+- [ ] 2.1 `update` and `update_required` when a session opens; `Sites:AgentMinVersion`; the release's version in the agent (SITE-43, DEL-13): milestone m109
 - [ ] 2.2 Background download, signature check, install when idle, rollback, blocked warning, `dalan update` (AGT-26, AGT-27, AGT-28)
 - [ ] 2.3 Update reports, failure rate per version in the admin panel, automatic halt (ADM-30, ADM-31)
 - [ ] 2.4 Beta and stable channels; promote only with zero beta failures (ADM-32)

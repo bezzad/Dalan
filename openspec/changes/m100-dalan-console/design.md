@@ -75,8 +75,8 @@ a small ring buffer, so a phone that sleeps does not lose output.
 ## 6. Update
 - Layout: `<bin>/dalan` is the launcher; versions live in `<data>/dalan/versions/<version>/dalan`, and `current` names one.
   The launcher is the same file run as `dalan` (no subcommand needed by the service): it starts `current` and watches it.
-- The server sends `{"type":"update","version","channel","min_version"}` on the tunnel when a new version is out for
-  the agent's channel. The agent downloads `/downloads/<file>` and `manifest.json` + `manifest.sig` in the background.
+- The server answers the session open with `update: {version, min_version}` when a newer version is out for the agent's
+  channel (m109: every release restarts the server, so every agent opens a new session and hears of it; no push needed). The agent downloads `/downloads/<file>` and `manifest.json` + `manifest.sig` in the background.
 - Signature: ECDSA P-256 over `manifest.json` (version, file names, SHA-256 of each). The public key is in the agent; the
   private key is a CI secret and never on the server. No Authenticode or Apple signing (decision 6).
 - Install when idle: no open console session, no shell, no request for `Agent:UpdateIdleSeconds`. Switch `current`, the
@@ -84,7 +84,7 @@ a small ring buffer, so a phone that sleeps does not lose output.
   `current` back and reports `rollback`.
 - Blocked: the file vanished or cannot be run (an antivirus): report `blocked`, keep the old one, print a warning in
   `dalan status`, and send the owner a notice (push, else email).
-- Minimum version: the server answers an older agent's session with `update_required`; the agent updates at once.
+- Minimum version: the server answers an older agent's session with 426 `update_required`; the agent updates at once.
 - `dalan update` does the same by hand and prints each step.
 
 ## 7. Reports and rollout
@@ -108,7 +108,7 @@ a small ring buffer, so a phone that sleeps does not lose output.
 
 ## 9. Settings
 Server (admin panel, rule 4), start values:
-- `Agent:UpdateIdleSeconds` 120, `Agent:UpdateHealthSeconds` 60, `Agent:MinVersion` empty (none).
+- `Agent:UpdateIdleSeconds` 120, `Agent:UpdateHealthSeconds` 60, `Sites:AgentMinVersion` empty (none; m109 put it in the Sites section, which owns the tunnel).
 - `Agent:HaltFailurePercent` 5, `Agent:HaltMinReports` 20, `Agent:StableMinReports` 10.
 - `Agent:BetaUsers` (user ids, start empty).
 - `Sites:ConsoleCodeMinutes` 10 (first passkey code life).

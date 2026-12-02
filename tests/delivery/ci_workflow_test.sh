@@ -76,6 +76,14 @@ grep -qF '{ os: windows-11-arm, rid: win-arm64, from: dalan.exe, file: dalan-win
 grep -qF '"dalan-windows-arm64.exe"' "$root/src/Sites/Dalan.Sites/Downloads/AgentDownloads.cs" || fail "the server does not offer dalan-windows-arm64.exe"
 echo "PASS DEL-12 the agent for Windows on ARM is built and offered"
 
+# DEL-13: in a release every agent file has the release commit's version (deploy/version.sh, OPS-17).
+[ "$(grep -c 'DALAN_AGENT_VERSION: ${{ inputs.deploy && steps.version.outputs.version || '"''"' }}' "$ci")" = 2 ] \
+  || fail "the release does not give both agent builds its version"
+[ "$(grep -c 'run: echo "version=$(bash deploy/version.sh . HEAD | sed s/^v//)" >> "$GITHUB_OUTPUT"' "$ci")" = 2 ] \
+  || fail "the agent builds do not compute the release version"
+grep -qF 'DALAN_AGENT_VERSION' "$root/tests/delivery/agent_smoke_test.sh" || fail "the agent smoke test does not take DALAN_AGENT_VERSION"
+echo "PASS DEL-13 a release builds the agent with its version"
+
 # DEL-10: a private repository pays for minutes. Mac, Windows and ARM machines, the Docker image and the release files
 # only in a release (deploy on); a normal run is Linux only.
 job() { awk -v name="  $1:" '$0 == name { on = 1; print; next } on && /^  [a-z]/ { exit } on' "$ci"; }

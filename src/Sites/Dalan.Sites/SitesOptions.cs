@@ -48,6 +48,9 @@ public sealed class SitesOptions
     /// <summary>AGT-10: the folder of the agent files, next to the server file unless rooted. The deploy fills it.</summary>
     public string AgentFolder { get; set; } = "";
 
+    /// <summary>SITE-43: the oldest agent that may open a session, for example "1.40.0". Empty: any.</summary>
+    public string AgentMinVersion { get; set; } = "";
+
     /// <summary>SITE-18: the host of demo links, for example "dalans.ir". Empty: demos are off.</summary>
     public string DemoHost { get; set; } = "";
 
