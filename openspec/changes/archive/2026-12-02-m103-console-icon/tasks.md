@@ -7,4 +7,4 @@
 
 ## 3. Docs and gate
 - [x] 3.1 m100: CLI-153 out (now here); docs/UI.md
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m103
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m103

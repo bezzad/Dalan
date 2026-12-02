@@ -357,6 +357,60 @@ public class AgentServiceTests(PostgresServer postgres)
         await run;
     }
 
+    /// <summary>AGT-24: no app on the PC: a request to it would fail the test.</summary>
+    private static FakeLocalApp NoLocalApp() => new(request => throw new InvalidOperationException($"the local app got {request.RequestUri}"));
+
+    [Theory]
+    [Trait("Rule", "AGT-24")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AGT24_a_site_inside_the_agent_answers_with_no_local_app_and_prints_its_line(bool webSocket)
+    {
+        await using var app = await StartAsync(postgres);
+        var (browser, _, key) = await app.BuilderAsync();
+        var inside = FakeLocalApp.Text("from the agent");
+        using var printed = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        using var output = TextWriter.Synchronized(printed);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var agent = app.RealAgent(key, NoLocalApp(), output, webSocket, inProcess: new Dictionary<string, HttpMessageHandler> { ["mypc"] = inside });
+        var run = agent.RunAsync([new("mypc", 0)], stop.Token);
+        await browser.WaitOnlineAsync("mypc");
+
+        Assert.Equal("from the agent", await app.Visitor("mypc").GetStringAsync("/", Cancel));
+        Assert.Equal("/", inside.Got.Single().Request.RequestUri!.AbsolutePath);
+        Assert.Contains(printed.ToString().Split('\n', StringSplitOptions.TrimEntries),
+            line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^\[\d\d:\d\d:\d\d\] GET / 200$"));
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-24")]
+    public async Task AGT24_a_site_inside_the_agent_streams_its_events()
+    {
+        await using var app = await StartAsync(postgres);
+        var (browser, _, key) = await app.BuilderAsync();
+        var events = new EventStream();
+        var inside = new FakeLocalApp(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(events) }));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var run = app.RealAgent(key, NoLocalApp(), inProcess: new Dictionary<string, HttpMessageHandler> { ["mypc"] = inside })
+            .RunAsync([new("mypc", 0), new("mysite", 3000)], stop.Token);
+        await browser.WaitOnlineAsync("mypc");
+
+        events.Write("data: 1\n\n");
+        var response = await app.Visitor("mypc").GetAsync("/events", HttpCompletionOption.ResponseHeadersRead, Cancel);
+        var stream = await response.Content.ReadAsStreamAsync(Cancel);
+        var first = await stream.ReadSomeAsync();
+        events.Write("data: 2\n\n");
+        var second = await stream.ReadSomeAsync();
+        events.End();
+
+        Assert.Equal("data: 1\n\n", first);
+        Assert.Equal("data: 2\n\n", second);
+        await stop.CancelAsync();
+        await run;
+    }
+
     private static readonly AgentConfig Saved = new("https://tunnel.test", "dalan_key", [new SiteEntry("mysite", 3000)]);
 
     /// <summary>A home folder of its own and a recorded system: no real systemctl, launchctl, reg or process runs.</summary>
