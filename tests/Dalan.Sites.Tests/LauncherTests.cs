@@ -3,7 +3,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>AGT-25: "dalan start" runs one version from the versions folder and starts it again after a crash. AGT-30: the switch to an update.</summary>
+/// <summary>AGT-25: "dalan start" runs one version from the versions folder and starts it again after a crash. AGT-30: the switch to an update. AGT-27, AGT-28: its notes.</summary>
 public sealed class LauncherTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("dalan-launcher").FullName;
@@ -195,6 +195,37 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal(["1.4.0", "1.5.0", "1.4.0"], _runs.Select(run => Path.GetFileName(Path.GetDirectoryName(run.File))));
         Assert.Equal("1.4.0", (await File.ReadAllTextAsync(Path.Combine(Versions, "current"), Cancel)).Trim());
         Assert.Contains("Going back to 1.4.0", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-28")]
+    public async Task AGT28_the_launcher_leaves_a_trial_for_the_new_version_and_a_rollback_note()
+    {
+        await Switching(_ => 1, 0).RunAsync([], Cancel);
+
+        var note = Assert.Single(UpdateReports.Read(Versions));
+        Assert.Equal(("rollback", "1.4.0", "1.5.0"), (note.Result, note.FromVersion, note.AgentVersion));
+        Assert.False(File.Exists(Path.Combine(Versions, "trial")));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-27")]
+    public async Task AGT27_a_download_that_is_gone_keeps_the_old_version_and_warns()
+    {
+        var index = 0;
+        var launcher = new Launcher(Versions, Self(), "1.4.0", (file, arguments, _) =>
+        {
+            _runs.Add((file, [.. arguments]));
+            if (index++ > 0) return Task.FromResult(0);
+            Launcher.WritePending(Versions, "1.5.0", TimeSpan.FromSeconds(60)); // the file was checked, then an antivirus took it
+            return Task.FromResult(Launcher.UpdateExitCode);
+        }, _output) { Delay = (_, _) => Task.CompletedTask };
+
+        await launcher.RunAsync([], Cancel);
+
+        Assert.All(_runs, run => Assert.Equal(Path.Combine(Versions, "1.4.0", "dalan"), run.File));
+        Assert.Equal("blocked", Assert.Single(UpdateReports.Read(Versions)).Result);
+        Assert.Contains("antivirus", UpdateReports.BlockedWarning(Versions), StringComparison.Ordinal);
     }
 
     private sealed class RunComparer : IEqualityComparer<(string File, string[] Arguments)>

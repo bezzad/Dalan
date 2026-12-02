@@ -1,13 +1,18 @@
 using Dalan.Sites.Contracts;
 using Dalan.Sites.Data;
 using Dalan.Sites.Tunnel;
+using Dalan.Sites.Updates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dalan.Sites.Names;
 
-/// <summary>What the admin door asks of Sites (ADM-19, ADM-25).</summary>
-internal sealed class SiteAdmin(TunnelHub hub, IDbContextFactory<SitesDb> dbFactory) : ISiteAdmin
+/// <summary>What the admin door asks of Sites (ADM-19, ADM-25, ADM-30, ADM-31).</summary>
+internal sealed class SiteAdmin(TunnelHub hub, IDbContextFactory<SitesDb> dbFactory, AgentReports reports) : ISiteAdmin
 {
+    public Task<IReadOnlyList<AgentUpdateStats>> AgentUpdatesAsync(CancellationToken cancellationToken) => reports.StatsAsync(cancellationToken);
+
+    public Task<bool> ResumeAgentVersionAsync(string version, CancellationToken cancellationToken) => reports.ResumeAsync(version, cancellationToken);
+
     public int CountOnline() => hub.CountOnline();
 
     public async Task<SiteCounts> CountAsync(CancellationToken cancellationToken)

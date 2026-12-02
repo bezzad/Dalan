@@ -9,7 +9,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>AGT-26 and SITE-44: under the launcher the agent downloads a signed release from its Dalan server and switches when idle.</summary>
+/// <summary>AGT-26, AGT-28 and SITE-44: under the launcher the agent downloads a signed release from its Dalan server and switches when idle.</summary>
 public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
 {
     private const string File = "dalan-linux-x64";
@@ -175,6 +175,51 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
         Assert.Equal("dalan-linux-x64", Dalan.Agent.Updater.FileFor("linux", System.Runtime.InteropServices.Architecture.X64));
         Assert.Equal("dalan-windows-arm64.exe", Dalan.Agent.Updater.FileFor("windows", System.Runtime.InteropServices.Architecture.Arm64));
         Assert.Equal("dalan-macos-arm64", Dalan.Agent.Updater.FileFor("macos", System.Runtime.InteropServices.Architecture.Arm64));
+    }
+
+    private static async Task<JsonElement[]> UpdatesAsync(DalanApp app) =>
+        [.. (await (await app.AdminAsync()).GetFromJsonAsync<JsonElement>("/api/admin/agent-updates", Cancel)).GetProperty("versions").EnumerateArray()];
+
+    [Fact]
+    [Trait("Rule", "AGT-28")]
+    public async Task AGT28_a_bad_download_posts_a_failure()
+    {
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await ReleaseAsync("1.120.0", "agent 1.120.0", signer: other);
+        await using var app = await StartAsync();
+        var (_, _, key) = await app.BuilderAsync();
+        using var http = app.CreateClient();
+        var auto = new AutoUpdate(Updater(app), _versions, "1.110.0", () => default, () => { }, _printed)
+        {
+            Report = report => UpdateReports.PostAsync(http, key, report, Cancel),
+        };
+
+        await auto.OnUpdateAsync(new AgentUpdate("1.120.0", null, 0, 45), Cancel);
+
+        var row = Assert.Single(await UpdatesAsync(app));
+        Assert.Equal(("1.120.0", 1, 0), (row.GetProperty("version").GetString(), row.GetProperty("tries").GetInt32(), row.GetProperty("successes").GetInt32()));
+        Assert.False(auto.Ready);
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-28")]
+    public async Task AGT28_the_new_version_reports_its_success_and_the_notes_with_six_fields_only()
+    {
+        await using var app = await StartAsync();
+        var (_, _, key) = await app.BuilderAsync();
+        using var http = app.CreateClient();
+        UpdateReports.Add(_versions, "blocked", "1.100.0", "1.110.0");
+        UpdateReports.StartTrial(_versions, "1.110.0", "1.120.0");
+
+        await UpdateReports.SendAsync(http, key, _versions, "1.120.0", Cancel);
+
+        var rows = await UpdatesAsync(app);
+        Assert.Equal(["1.120.0 1/1", "1.110.0 1/0"], rows.Select(r =>
+            $"{r.GetProperty("version").GetString()} {r.GetProperty("tries").GetInt32()}/{r.GetProperty("successes").GetInt32()}"));
+        Assert.Empty(UpdateReports.Read(_versions));
+        var body = JsonSerializer.Serialize(UpdateReports.Json("success", "1.110.0", "1.120.0"), AgentJson.Default.UpdateReportJson);
+        Assert.Equal(["agent_version", "arch", "channel", "from_version", "os", "result"],
+            JsonElement.Parse(body).EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
     }
 
     private sealed class FakeTime : TimeProvider

@@ -36,7 +36,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Account | `/dashboard/notifications` | Web Push on this device | everyone |
 | Account | `/dashboard/preferences` | theme, language, calendar | everyone |
 | Building | `/dashboard/keys` | Access keys and the AI prompt (`agents.ts`) | builder or admin |
-| Admin | `/dashboard/admin` | Overview: counts, site statistics | admin |
+| Admin | `/dashboard/admin` | Overview: counts, site statistics, agent updates (CLI-156) | admin |
 | Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
