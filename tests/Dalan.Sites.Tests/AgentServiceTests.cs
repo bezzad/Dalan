@@ -165,7 +165,7 @@ public class AgentServiceTests(PostgresServer postgres)
         Assert.Equal(1, setup.Checks); // Is the started agent still running after a few seconds?
         Assert.Contains(@"Log: C:\Users\Sara Ahmadi\AppData\Roaming\dalan\dalan.log", output, StringComparison.Ordinal);
         Assert.Contains("when you log on to Windows (not at boot)", output, StringComparison.Ordinal);
-        Assert.Contains("not started again after a crash", output, StringComparison.Ordinal);
+        Assert.Contains("start again after a crash", output, StringComparison.Ordinal);
         Assert.Contains("dalan service uninstall", output, StringComparison.Ordinal);
         Assert.Contains("dalan status", output, StringComparison.Ordinal);
     }
@@ -214,9 +214,9 @@ public class AgentServiceTests(PostgresServer postgres)
 
         setup.Installer.Install(Saved);
 
-        Assert.Equal(["taskkill /PID 11 /F"], setup.Calls.Where(call => call.StartsWith("taskkill", StringComparison.Ordinal)));
+        Assert.Equal(["taskkill /PID 11 /T /F"], setup.Calls.Where(call => call.StartsWith("taskkill", StringComparison.Ordinal)));
         Assert.Contains("\"dalan http\"", setup.Output.ToString(), StringComparison.Ordinal);
-        Assert.Equal(["warning", "taskkill /PID 11 /F"], setup.Log.Where(line => line is "warning" || line.StartsWith("taskkill", StringComparison.Ordinal)));
+        Assert.Equal(["warning", "taskkill /PID 11 /T /F"], setup.Log.Where(line => line is "warning" || line.StartsWith("taskkill", StringComparison.Ordinal)));
     }
 
     [Fact]

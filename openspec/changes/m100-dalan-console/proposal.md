@@ -46,7 +46,7 @@ This change is a plan: docs and spec only. Each stage of `tasks.md` becomes its 
     closes after idle time.
 
 ## What changes
-- New capability `console` (rules CON-01 to CON-24) and new rules REL-64, REL-65, CLI-153, AGT-24 to AGT-29, SITE-43, ADM-30 to ADM-32, DEL-11, DEL-12 and NTF-15 in
+- New capability `console` (rules CON-01 to CON-24) and new rules REL-64, REL-65, CLI-153, AGT-24 to AGT-30, SITE-43, ADM-30 to ADM-32, DEL-11, DEL-12 and NTF-15 in
   their capabilities for the prerequisites. No current rule is changed. See `specs/`.
 - Rule IDs are written after the title, like `### Requirement: One file per system (CON-01)`, so `check-rules.sh`
   (DEL-02) does not ask for tests of rules no milestone has started. A milestone moves an ID to the front

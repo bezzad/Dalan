@@ -4,5 +4,5 @@
 
 ## 2. Docs and gate
 - [x] 2.1 m100: DEL-12 out (now here), task 1.6 names m106; docs/SERVER.md lists it
-- [ ] 2.2 CI green on GitHub; review the whole diff; merge; archive m106
+- [x] 2.2 CI green on GitHub; review the whole diff; merge; archive m106
 - [ ] 2.3 A release run builds the file on GitHub (owner's ARM PC not needed)
