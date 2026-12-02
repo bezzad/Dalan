@@ -200,10 +200,12 @@ export function trafficTable(t: T, time: (date: string) => string, n: (value: nu
   rows.append(emptyRow());
   const older = h("button", { type: "button", class: "small", disabled: true, onclick: () => void back() }, t("trafficOlder"));
   const newer = h("button", { type: "button", class: "small", disabled: true, onclick: () => void forward() }, t("trafficNewer"));
-  const table = h("div", { class: "table-wrap traffic" }, h("table", {},
+  const wrap = h("div", { class: "table-wrap traffic" }, h("table", {},
     h("thead", {}, h("tr", {}, ...(["trafficTime", "trafficAddress", "trafficMethod", "trafficPath", "trafficStatus", "trafficDuration"] as const)
       .map(key => h("th", {}, t(key))))),
-    rows), ...(paged ? [h("div", { class: "row pages" }, newer, older)] : []));
+    rows));
+  // The page buttons sit under the table's box, not in it.
+  const table = paged ? h("div", { class: "column" }, wrap, h("div", { class: "row pages" }, newer, older)) : wrap;
   // The newest id the live page has; the oldest id shown, and the `before` of each page back (empty on the live page).
   let last = 0;
   let oldest = 0;
