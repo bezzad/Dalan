@@ -87,7 +87,10 @@ public class NewBotNoticeTests(PostgresServer postgres)
         var created = await CreateAsync(builder, "weather_bot");
 
         var botId = (await created.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("id").GetInt64();
+        // m115: the admin's own security notice (the second factor turned on) may come first; the bot's notice follows.
         var payload = JsonElement.Parse(device.Decrypt((await service.NextAsync()).Body));
+        for (var i = 0; i < 3 && !payload.GetProperty("title").GetString()!.Contains("@weather_bot", StringComparison.Ordinal); i++)
+            payload = JsonElement.Parse(device.Decrypt((await service.NextAsync()).Body));
         Assert.Contains("@weather_bot", payload.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.Equal($"/dashboard/admin/bots/{botId}", payload.GetProperty("url").GetString());
     }
