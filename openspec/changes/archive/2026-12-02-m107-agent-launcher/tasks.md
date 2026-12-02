@@ -4,5 +4,5 @@
 
 ## 2. Docs and gate
 - [x] 2.1 m100: AGT-25 out (now here), rollback as AGT-30 in task 2.2; help text; docs/ARCHITECTURE decision
-- [ ] 2.2 CI green on GitHub; review the whole diff; merge; archive m107
+- [x] 2.2 CI green on GitHub; review the whole diff; merge; archive m107
 - [ ] 2.3 A release run builds the agent for every system (DEL-10)

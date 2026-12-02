@@ -10,7 +10,7 @@ public class DeliveryTests(PostgresServer postgres)
     [Theory]
     [Trait("Rule", "AGT-10")]
     [InlineData("/install.sh", "/downloads/$file")]
-    [InlineData("/install.ps1", "/downloads/dalan-windows-x64.exe")]
+    [InlineData("/install.ps1", "/downloads/$file")]
     public async Task AGT10_install_script_downloads_from_this_server(string script, string download)
     {
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", "https://dalan.test/"));
@@ -63,6 +63,23 @@ public class DeliveryTests(PostgresServer postgres)
         Assert.DoesNotContain("__DALAN_URL__", dockerfile, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("Rule", "DEL-12")]
+    public async Task DEL12_install_ps1_takes_the_arm64_file_on_an_arm64_windows()
+    {
+        var folder = Directory.CreateTempSubdirectory("dalan-agent").FullName;
+        await File.WriteAllTextAsync(Path.Combine(folder, "dalan-windows-arm64.exe"), "arm agent", Cancel);
+        await using var app = await StartAsync(postgres, ("Sites:AgentFolder", folder));
+        var client = app.CreateClient();
+
+        var script = await client.GetStringAsync("/install.ps1", Cancel);
+        var file = await client.GetStringAsync("/downloads/dalan-windows-arm64.exe", Cancel);
+
+        Assert.Matches(@"PROCESSOR_ARCHITE(CTURE|W6432)[^\n]*'ARM64'[^\n]*'dalan-windows-arm64\.exe'", script);
+        Assert.Contains("'dalan-windows-x64.exe'", script, StringComparison.Ordinal);
+        Assert.Equal("arm agent", file);
+    }
+
     /// <summary>AGT-29: the root of the sites domain, as the demo host is in production.</summary>
     private static HttpClient SitesRoot(DalanApp app) => app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
     {
@@ -73,7 +90,7 @@ public class DeliveryTests(PostgresServer postgres)
     [Theory]
     [Trait("Rule", "AGT-29")]
     [InlineData("/install.sh", "/downloads/$file")]
-    [InlineData("/install.ps1", "/downloads/dalan-windows-x64.exe")]
+    [InlineData("/install.ps1", "/downloads/$file")]
     [InlineData("/agent.Dockerfile", "/downloads/dalan-linux-${TARGETARCH}")]
     public async Task AGT29_install_script_on_the_sites_domain_downloads_from_it(string script, string download)
     {

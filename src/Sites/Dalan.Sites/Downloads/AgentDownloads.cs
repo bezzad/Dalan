@@ -14,9 +14,10 @@ internal static class AgentDownloads
 {
     /// <summary>
     /// The only files served. Each build makes the Linux x64 one; a CI run by hand makes the others (DEL-08), ARM64 Linux
-    /// (Raspberry Pi, AGT-18) too.
+    /// (Raspberry Pi, AGT-18) and Windows on ARM (DEL-12) too.
     /// </summary>
-    internal static readonly string[] Files = ["dalan-linux-x64", "dalan-linux-arm64", "dalan-macos-arm64", "dalan-macos-x64", "dalan-windows-x64.exe"];
+    internal static readonly string[] Files = ["dalan-linux-x64", "dalan-linux-arm64", "dalan-macos-arm64", "dalan-macos-x64", "dalan-windows-x64.exe",
+        "dalan-windows-arm64.exe"];
 
     /// <summary>AGT-18: Docker names the CPU "amd64"; the agent in a container takes the same file.</summary>
     private static readonly Dictionary<string, string> Aliases = new(StringComparer.Ordinal) { ["dalan-linux-amd64"] = "dalan-linux-x64" };

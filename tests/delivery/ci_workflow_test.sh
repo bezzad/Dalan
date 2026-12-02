@@ -71,6 +71,11 @@ grep -qF 'mv agent-files/* out/agent/' "$ci" || fail "the deploy does not put th
 grep -qF '"AgentFolder": "agent"' "$root/src/Dalan.Host/appsettings.json" || fail "Sites:AgentFolder is not the release's agent folder"
 echo "PASS DEL-08 the agent for every system is built and deployed"
 
+# DEL-12: Windows on ARM, built and run on GitHub's ARM64 Windows machine, offered by the server.
+grep -qF '{ os: windows-11-arm, rid: win-arm64, from: dalan.exe, file: dalan-windows-arm64.exe }' "$ci" || fail "CI does not build dalan-windows-arm64.exe on ARM64 Windows"
+grep -qF '"dalan-windows-arm64.exe"' "$root/src/Sites/Dalan.Sites/Downloads/AgentDownloads.cs" || fail "the server does not offer dalan-windows-arm64.exe"
+echo "PASS DEL-12 the agent for Windows on ARM is built and offered"
+
 # DEL-10: a private repository pays for minutes. Mac, Windows and ARM machines, the Docker image and the release files
 # only in a release (deploy on); a normal run is Linux only.
 job() { awk -v name="  $1:" '$0 == name { on = 1; print; next } on && /^  [a-z]/ { exit } on' "$ci"; }
