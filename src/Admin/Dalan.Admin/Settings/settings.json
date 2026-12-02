@@ -2181,6 +2181,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:AgentAlertsPerDay": {
+    "group": "Sites",
+    "name": {
+      "fa": "هشدارهای امنیتی عامل در روز",
+      "en": "Agent alerts a day"
+    },
+    "help": {
+      "fa": "بیشترین هشدار امنیتی که عامل یک کاربر در یک روز می‌تواند بفرستد.",
+      "en": "The most security alerts the agent of one user can send in a day."
+    },
+    "unit": "alerts",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
   "Sites:AgentHaltMinReports": {
     "group": "Sites",
     "name": {
@@ -2330,12 +2346,28 @@
       "en": "Requests shown per site"
     },
     "help": {
-      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در بخش «دیدن ترافیک» راهنما می‌بیند. فقط در حافظه نگه داشته می‌شود.",
-      "en": "How many of the last requests of each site its owner sees in the guide's \"Inspect traffic\". Kept in memory only."
+      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در صفحه‌ی همان برنامه می‌بیند (راهنما فقط ۱۰ تای آخر را نشان می‌دهد). فقط در حافظه نگه داشته می‌شود.",
+      "en": "How many of the last requests of each site its owner sees on the app's page (the guide shows only the last 10). Kept in memory only."
     },
     "unit": "requests",
     "min": 1,
     "max": 500,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:TrafficPageSize": {
+    "group": "Sites",
+    "name": {
+      "fa": "درخواست‌های هر صفحه",
+      "en": "Requests per page"
+    },
+    "help": {
+      "fa": "بیشترین تعداد درخواستی که سرور در یک پاسخ برای یک سایت می‌دهد؛ یک صفحه از کارت «درخواست‌ها» در صفحه‌ی برنامه.",
+      "en": "The most requests of a site the server gives in one answer; one page of the Requests card on the app's page."
+    },
+    "unit": "requests",
+    "min": 5,
+    "max": 100,
     "risky": false,
     "restart": false
   },
@@ -2698,6 +2730,38 @@
     "unit": "hours",
     "min": 1,
     "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:RevokeLinkHours": {
+    "group": "Identity",
+    "name": {
+      "fa": "عمر لینک بستن نشست‌ها",
+      "en": "Revoke link life"
+    },
+    "help": {
+      "fa": "مدتی که لینک هشدار امنیتی برای بستن همه‌ی نشست‌ها کار می‌کند. هر لینک فقط یک بار کار می‌کند.",
+      "en": "Time the link of a security alert can end every session. Each link works only once."
+    },
+    "unit": "hours",
+    "min": 1,
+    "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:KnownDevicesPerUser": {
+    "group": "Identity",
+    "name": {
+      "fa": "دستگاه‌های شناخته‌ی هر کاربر",
+      "en": "Known devices per user"
+    },
+    "help": {
+      "fa": "ورود از این تعداد مرورگر آخرِ کاربر هشدار ندارد؛ ورود از مرورگری دیگر هشدار امنیتی می‌فرستد.",
+      "en": "A login from one of the user's newest browsers sends no alert; a login from another browser sends a security alert."
+    },
+    "unit": "devices",
+    "min": 1,
+    "max": 1000,
     "risky": false,
     "restart": false
   },

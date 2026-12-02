@@ -8,6 +8,7 @@ import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
 import { domainCard } from "./domains.ts";
+import { trafficTable } from "./flow.ts";
 import { docsMenu, runItCard } from "./listPage.ts";
 import { discoveryUrl, loginSwitches, modeFor, passkeyCommands, passkeyLinkTarget } from "./loginGuide.ts";
 import { builderView } from "./panels.ts";
@@ -24,6 +25,9 @@ export function appPath(name: string): string {
 
 /** CLI-140: how often the page asks again, so "online" follows the agent (the same as the list, CLI-39). */
 const refreshMs = 10_000;
+
+/** CLI-156: the rows of one page of the requests card; the server gives no more than `Sites:TrafficPageSize` (SITE-45). */
+const requestsPage = 20;
 
 /** A command: monospace, dark in both themes, with Copy (docs/UI.md). */
 export function codeBlock(code: string, t: (key: TextKey) => string): HTMLElement {
@@ -60,7 +64,7 @@ export function appPageScreen(app: App, name: string): Screen {
         return;
       }
       // CLI-150: "Run it" opens the site guide with this app chosen.
-      body.replaceChildren(headCard(site), runItCard(t, mode => app.go(guidePath("site", { name: site.name, mode }))),
+      body.replaceChildren(headCard(site), requestsCard(site), runItCard(t, mode => app.go(guidePath("site", { name: site.name, mode }))),
         // CLI-157: the app on the builder's own domain.
         domainCard(t, site, app.go), loginCard(site, settings.site_url, clients), deleteCard(site));
     }, failure => {
@@ -95,6 +99,15 @@ export function appPageScreen(app: App, name: string): Screen {
         state),
       h("p", { class: "note" }, t("appStartCommand")),
       codeBlock(httpCommand([{ port: 3000, name: site.name }]), t));
+  }
+
+  /** CLI-156: the app's requests, a page at a time; the newest page is live (SITE-27, SITE-45). */
+  function requestsCard(site: Site): HTMLElement {
+    const n = (value: number) => app.language.number(value);
+    return h("section", { class: "card column", id: "requests" },
+      h("h2", {}, t("trafficTitle")),
+      h("p", { class: "note" }, t("trafficKeptNote")),
+      trafficTable(t, date => app.language.time(date), n, query => api.siteRequests(site.id, query), requestsPage, true));
   }
 
   /**

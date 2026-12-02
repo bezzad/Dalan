@@ -23,7 +23,8 @@ internal sealed class SessionTokens(
     TimeProvider time,
     IDbContextFactory<IdentityDb> dbFactory,
     SuspendedUsers suspendedUsers,
-    SecurityLog log)
+    SecurityLog log,
+    DalanAlerts alerts)
 {
     /// <summary>The "__Host-" prefix makes the browser refuse the cookie without Secure or with a Domain.</summary>
     public const string CookieName = "__Host-dalan_session";
@@ -72,6 +73,12 @@ internal sealed class SessionTokens(
 
         SetCookies(http, userId, method, refreshToken);
         log.Login(userId, method);
+        // NTF-17: a login from a browser this user never used sends an alert; a normal login sends nothing.
+        if (await alerts.LearnDeviceAsync(http, userId))
+        {
+            var device = string.Join(", ", new[] { browser, os, Address(http)?.ToString() ?? "" }.Where(part => part.Length > 0));
+            await alerts.SendAsync(userId, DalanAlerts.Kind.NewDevice, device, http.RequestAborted);
+        }
     }
 
     /// <summary>AUTH-09: swaps the refresh token for a new one and gives a new session token. False: log in again.</summary>

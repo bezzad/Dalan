@@ -55,6 +55,7 @@ public static class IdentityService
         services.AddSingleton<PasswordTries>();
         services.AddSingleton<SecondFactors>();
         services.AddSingleton<TrustedDevices>();
+        services.AddSingleton<DalanAlerts>();
         services.AddSingleton<AccountMerger>();
         services.AddSingleton<EmailLogin.EmailLinks>();
         services.AddSingleton<Signup.SignupFields>();

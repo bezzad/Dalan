@@ -63,6 +63,9 @@ public sealed class SitesOptions
     /// <summary>ADM-31: over this share of failed tries (failure, rollback, blocked) the version is no longer offered.</summary>
     public int AgentHaltFailurePercent { get; set; }
 
+    /// <summary>NTF-18: the most security alerts the agent of one user may send in a day.</summary>
+    public int AgentAlertsPerDay { get; set; }
+
     /// <summary>SITE-18: the host of demo links, for example "dalans.ir". Empty: demos are off.</summary>
     public string DemoHost { get; set; } = "";
 
@@ -78,6 +81,9 @@ public sealed class SitesOptions
 
     /// <summary>SITE-27: how many of the last requests of each site its owner can see in "Inspect traffic"; 1 to 500 (0 keeps none).</summary>
     public int TrafficRequests { get; set; }
+
+    /// <summary>SITE-45: the most requests one answer of a site's requests gives (a page of the app's Requests card).</summary>
+    public int TrafficPageSize { get; set; }
 
     /// <summary>SITE-31: life of a one-time link to add a passkey.</summary>
     public int PasskeyLinkMinutes { get; set; }

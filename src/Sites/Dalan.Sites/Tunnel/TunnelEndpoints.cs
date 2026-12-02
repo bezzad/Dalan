@@ -37,9 +37,23 @@ internal static class TunnelEndpoints
         tunnel.MapGet("/sessions/{session}/requests", PollAsync);
         tunnel.MapPost("/sessions/{session}/responses", AnswerAsync);
 
-        // ADM-30: the agent's update reports (AGT-28), with the same key or session and the same access log.
-        endpoints.MapGroup("/api/agent").RequireAuthorization(AccessKeys.SessionOrKeyPolicy).AddEndpointFilter<BuilderOnly>()
-            .MapPost("/reports", ReportAsync);
+        // ADM-30: the agent's update reports (AGT-28), with the same key or session and the same access log; NTF-18: its alerts.
+        var agent = endpoints.MapGroup("/api/agent").RequireAuthorization(AccessKeys.SessionOrKeyPolicy).AddEndpointFilter<BuilderOnly>();
+        agent.MapPost("/reports", ReportAsync);
+        agent.MapPost("/alerts", AlertAsync);
+    }
+
+    private static async Task<IResult> AlertAsync(HttpContext http, AgentAlerts alerts)
+    {
+        var alert = await SitesJson.ReadAsync<AgentAlert>(http) ?? new AgentAlert(null, null, null);
+        return await alerts.SendAsync(alert, UserId(http), http.RequestAborted) switch
+        {
+            AgentAlerts.Result.Sent => Results.NoContent(),
+            AgentAlerts.Result.TooMany => SitesJson.Error(StatusCodes.Status429TooManyRequests, "too_many_alerts",
+                "Too many alerts today (Sites:AgentAlertsPerDay). Try again tomorrow."),
+            _ => SitesJson.Error(StatusCodes.Status400BadRequest, "bad_alert",
+                "Send kind (console_passkey or new_pc), site (a site of yours) and token (43 to 100 base64url characters)."),
+        };
     }
 
     private static async Task<IResult> ReportAsync(HttpContext http, AgentReports reports)

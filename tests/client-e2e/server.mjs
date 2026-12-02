@@ -46,8 +46,9 @@ const full = {
   "/api/account/keys": { keys: [{ id: 1, name: "laptop", created_at: "2026-11-01T00:00:00Z", expires_at: "2027-11-01T00:00:00Z", addresses: [] }] },
   "/api/showcase": { categories: ["tools"], bots: [] },
   "/api/oauth/clients": { clients: [] },
-  // SITE-27: one request, so the traffic table has a row.
-  "/api/sites/1/requests": { requests: [{ id: 1, at: "2026-11-28T16:00:00Z", address: "5.6.7.8", method: "GET", path: "/hello", status: 200, ms: 12 }] },
+  // SITE-27: 25 requests, oldest first, the newest `/hello`, so the guide shows 10 and the app's page pages of 20 (CLI-156, SITE-45).
+  "/api/sites/1/requests": { requests: [...Array.from({ length: 24 }, (_, index) => ({ id: index + 1, at: "2026-11-28T15:00:00Z", address: "1.2.3.4", method: "GET", path: `/page${index + 1}`, status: 200, ms: 5 })),
+    { id: 25, at: "2026-11-28T16:00:00Z", address: "5.6.7.8", method: "GET", path: "/hello", status: 200, ms: 12 }] },
 };
 answers["/api/showcase"] = full["/api/showcase"];
 answers["/api/oauth/clients"] = full["/api/oauth/clients"];
@@ -126,7 +127,16 @@ createServer((request, response) => {
     return;
   }
   if (path.startsWith("/api/")) {
-    const body = (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
+    let body = (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
+    // SITE-27, SITE-45: one page, like the server: newer than `after`, older than `before`, the newest `limit` of them.
+    if (body?.requests) {
+      const query = new URL(request.url, appOrigin).searchParams;
+      const after = Number(query.get("after") ?? 0);
+      const before = Number(query.get("before") ?? Infinity);
+      const matching = body.requests.filter(each => each.id > after && each.id < before);
+      const page = matching.slice(Math.max(0, matching.length - Number(query.get("limit") ?? 20)));
+      body = { requests: page, older: page.length > 0 && body.requests[0].id < page[0].id };
+    }
     response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? {}));
     return;
   }

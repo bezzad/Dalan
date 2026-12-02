@@ -41,7 +41,8 @@ internal static partial class AccountEndpoints
         PasswordHasher hasher,
         SessionTokens sessions,
         SecurityLog log,
-        IOptionsMonitor<IdentityOptions> options)
+        IOptionsMonitor<IdentityOptions> options,
+        DalanAlerts alerts)
     {
         var settings = options.CurrentValue;
         var request = await AuthJson.ReadAsync<PasswordRequest>(http);
@@ -73,6 +74,8 @@ internal static partial class AccountEndpoints
         await db.SaveChangesAsync(http.RequestAborted);
         await sessions.SignOutOtherDevicesAsync(http, userId);
         log.PasswordSet(userId);
+        // NTF-15: the one who changed it may not be the owner.
+        await alerts.SendAsync(userId, DalanAlerts.Kind.Password, "", http.RequestAborted);
         return Results.NoContent();
     }
 

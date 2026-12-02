@@ -2068,12 +2068,12 @@ The login card of each site in My apps SHALL have the switch "Only me, with my p
 - **THEN** the page calls `PUT /api/sites/{id}/login` with mode `passkey`, and the Dalan login switch shows off
 
 ### Requirement: CLI-140 An app's own page
-`/dashboard/apps/<name>` SHALL be the page of the builder's app `<name>`, with Back to My apps and four cards: the app (address link, online or offline refreshed every 10 seconds, `dalan http 3000 --name <name>` with Copy), "Run it" (CLI-150), Login with Dalan for this app only (CLI-97, CLI-139), and Delete. A name that is not the builder's app SHALL say so, with a way back. A non-builder sees My apps (CLI-23).
+`/dashboard/apps/<name>` SHALL be the page of the builder's app `<name>`, with Back to My apps and five cards: the app (address link, online or offline refreshed every 10 seconds, `dalan http 3000 --name <name>` with Copy), its requests (CLI-156), "Run it" (CLI-150), Login with Dalan for this app only (CLI-97, CLI-139), and Delete. A name that is not the builder's app SHALL say so, with a way back. A non-builder sees My apps (CLI-23).
 
 #### Scenario: Open an app
 - **GIVEN** the builder's app `shop` is online
 - **WHEN** they open `/dashboard/apps/shop`
-- **THEN** the page shows `shop`, its address, "Online", the start command with Copy, "Run it", and the Login with Dalan switches of `shop` only
+- **THEN** the page shows `shop`, its address, "Online", the start command with Copy, its requests, "Run it", and the Login with Dalan switches of `shop` only
 
 #### Scenario: Delete
 - **WHEN** the builder presses Delete on `shop` and confirms
@@ -2082,7 +2082,6 @@ The login card of each site in My apps SHALL have the switch "Only me, with my p
 #### Scenario: Not an app of theirs
 - **WHEN** a builder opens `/dashboard/apps/other`
 - **THEN** the page says the app is not in their apps, with a button back to My apps
-
 ### Requirement: CLI-141 Delete and keep on the Backup page
 Each row of the Backup page SHALL have Delete, which asks first; a row that waits for delete SHALL say "Deleting…" and have no buttons. A "Daily backup" card SHALL say that a backup is made every day and let the admin keep the newest N backups or the backups of the last D days, and save it; with no choice yet it SHALL say the server's start value (`BACKUP_KEEP_DAYS`, 14 days) is used.
 
@@ -2293,6 +2292,20 @@ When the found bot has `console_url` (REL-67), the chat header SHALL show a cons
 #### Scenario: Anyone else
 - **WHEN** the found bot has no `console_url`
 - **THEN** the header has no console icon
+
+### Requirement: CLI-156 A site's requests on its own page
+The live traffic table of the site guide (CLI-111, SITE-27) SHALL show only the newest 10 requests, newest on top, and, once the guide follows one of the builder's sites, an "All requests" button (not a text link) that opens that app's page. The app's page (CLI-140) SHALL have a "Requests" card with the same table a page of 20 at a time (SITE-45), with "Newer" and "Older" buttons; only the newest page is live. A request SHALL show once, however often the table asks again.
+
+#### Scenario: The guide shows 10
+- **GIVEN** the builder's site `mysite` has 25 kept requests, the newest `/hello`
+- **WHEN** they choose `mysite` in the site guide
+- **THEN** step 5 shows 10 rows, `/hello` on top, and an "All requests" button
+
+#### Scenario: All on the app's page
+- **WHEN** they press "All requests"
+- **THEN** `/dashboard/apps/mysite` opens and its Requests card shows the newest 20, each once, `/hello` on top
+- **WHEN** they press "Older", then "Newer"
+- **THEN** the card shows the oldest 5, then the newest 20 again
 
 ### Requirement: CLI-158 Agent updates in the admin overview
 The admin overview SHALL list each agent version and channel with its tries, successes, failure rate and state (offered or halted), newest first, and a halted version SHALL have a Start again button (ADM-31).

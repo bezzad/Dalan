@@ -303,6 +303,11 @@ export interface Settings {
 /** SITE-27: one visitor request, for "Inspect traffic" (CLI-111). */
 export interface SiteRequest { id: number; at: string; address: string; method: string; path: string; status: number; ms: number }
 
+/** SITE-45: one page of a site's requests: newer than `after` (live) or older than `before` (the page back), at most `limit`. */
+export interface TrafficQuery { after?: number; before?: number; limit: number }
+/** SITE-45: the requests oldest first, and whether older ones are kept. */
+export interface TrafficPage { requests: SiteRequest[]; older: boolean }
+
 export interface Site {
   id: number;
   name: string;
@@ -473,6 +478,8 @@ export const api = {
   /** AUTH-49: keeps the address unproven and sends one link to it. */
   sendEmailLink: (email: string) => call<User>("POST", "/api/account/email", { email }),
   proveEmailLink: (token: string) => call<User>("POST", "/api/auth/email/link", { token }),
+  /** NTF-16, CLI-160: the link of a security alert ends every session of its user. */
+  revokeSessions: (token: string) => call<{ ended: number }>("POST", "/api/auth/revoke", { token }),
   /** AUTH-47 */
   saveProfile: (profile: { first_name: string; last_name: string; national_id: string }) =>
     call<User>("PUT", "/api/account/profile", profile),
@@ -554,8 +561,8 @@ export const api = {
   deleteSite: (siteId: number) => call<null>("DELETE", `/api/sites/${siteId}`),
   reserveSite: (name: string) => call<Site>("POST", "/api/sites", { name }),
   /** SITE-27: the site's last requests after the id `after`, oldest first. */
-  siteRequests: async (siteId: number, after: number) =>
-    (await call<{ requests: SiteRequest[] }>("GET", `/api/sites/${siteId}/requests?after=${after}`)).requests,
+  siteRequests: (siteId: number, query: TrafficQuery) => call<TrafficPage>("GET", `/api/sites/${siteId}/requests?${
+    new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([name, value]) => [name, String(value)]))}`),
   /** SITE-46 to SITE-48: a site's own domains. */
   siteDomains: (siteId: number) => call<SiteDomains>("GET", `/api/sites/${siteId}/domains`),
   addDomain: (siteId: number, host: string) => call<Domain>("POST", `/api/sites/${siteId}/domains`, { host }),

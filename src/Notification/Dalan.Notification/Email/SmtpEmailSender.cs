@@ -32,6 +32,19 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
             If you did not ask for this, ignore this email.
             """, cancellationToken);
 
+    /// <summary>NTF-15: the link ends the sessions the alert is about.</summary>
+    public Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken) =>
+        SendAsync(email, $"{title} | Dalan security alert", $"""
+            {title}
+            {text}
+
+            اگر این کار شما نبود، این لینک را باز کنید تا همه‌ی نشست‌ها بسته شوند:
+            {link}
+
+            If this was not you, open this link to end every session:
+            {link}
+            """, cancellationToken);
+
     private async Task<bool> SendAsync(string email, string subject, string body, CancellationToken cancellationToken)
     {
         var smtp = options.CurrentValue.Smtp;

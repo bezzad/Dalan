@@ -46,6 +46,7 @@ public static class SitesService
         services.AddSingleton<DemoBook>();
         services.AddSingleton<TunnelHub>();
         services.AddSingleton<Updates.AgentReports>();
+        services.AddSingleton<Updates.AgentAlerts>();
         services.AddSingleton<ISiteAdmin, SiteAdmin>();
         services.AddSingleton<SiteProxy>();
         services.AddSingleton<Traffic.SiteTraffic>();
