@@ -125,7 +125,9 @@ public class CustomDomainTests(PostgresServer postgres)
     [InlineData("فروشگاه.ir", "xn--mgbtj4c7ad63e.ir")]
     public void SITE46_a_good_host_is_kept_in_lower_case(string text, string kept)
     {
-        Assert.Equal((kept, (string?)null), DomainHost.Normalize(text, ["dalanet.ir", "dalans.ir"]));
+        var (host, error) = DomainHost.Normalize(text, ["dalanet.ir", "dalans.ir"]);
+        Assert.Equal(kept, host);
+        Assert.Null(error);
     }
 
     [Theory]
@@ -146,7 +148,9 @@ public class CustomDomainTests(PostgresServer postgres)
     [InlineData("DALANS.IR", "dalan_domain")]
     public void SITE46_bad_and_dalan_hosts_are_refused(string text, string error)
     {
-        Assert.Equal(((string?)null, error), DomainHost.Normalize(text, ["dalanet.ir", "dalans.ir", ""]));
+        var (host, refused) = DomainHost.Normalize(text, ["dalanet.ir", "dalans.ir", ""]);
+        Assert.Null(host);
+        Assert.Equal(error, refused);
     }
 
     [Fact]

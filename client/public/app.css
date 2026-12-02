@@ -1510,12 +1510,20 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .waiting .spinner { animation: none; border-style: dashed; } }
 /* CLI-157, CLI-158: an own domain's records (SITE-47) and the live checks: one line per part, a tick when it is done. */
-.dns-records { gap: 16px; }
+.dns-records { display: flex; flex-direction: column; gap: 16px; }
 .dns-record { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dns-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dns-head code { font-family: var(--code); overflow-wrap: anywhere; }
 .domain-field input { flex: 1; min-width: 0; max-width: 360px; }
-.rows > li.domain { gap: 12px; }
+.domain-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.domain-list > li { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); }
+.domain-list .line { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.domain-list .who { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 200px; }
+.domain-list .who strong { overflow-wrap: anywhere; }
+button.small.guide .glyph { width: 16px; height: 16px; }
+.domain-list .actions { flex-wrap: wrap; justify-content: flex-start; }
+.dns-records, .dns-record { align-items: stretch; text-align: start; }
+.badge.failed { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: var(--text-small); font-weight: 600; background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .waiting.checks { flex-direction: column; align-items: stretch; gap: 12px; }
 .waiting.checks .check-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .waiting.checks .check-title { flex: 1; }
@@ -1529,7 +1537,7 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 .waiting .ready-mark.big .glyph { width: 28px; height: 28px; }
 .waiting.ready .ready-text strong { font-size: 18px; }
 .flow-page > .chosen { margin: 0 0 var(--space-m); }
-.flow-page > .problems { margin-block-start: var(--space-l); }
+.flow-page > .problems { margin-block-start: var(--space-l); max-width: none; }
 /* The live traffic table (SITE-27). */
 .traffic table { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
 .traffic th { padding: 10px 12px; border-block-end: 1px solid var(--line); color: var(--muted); font-weight: 600; text-align: start; white-space: nowrap; }

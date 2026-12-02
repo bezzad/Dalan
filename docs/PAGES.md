@@ -13,6 +13,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide` | Guide | pick a plan: bot or site; link to Login with Dalan |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
+| `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-158) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
 | `/changelog` | Changelog: every release of main, newest first, fixes tagged | `public.ts`; `changelog.json` made by `client/build.mjs` from the code history (CLI-145); footer, Resources |
@@ -29,14 +30,14 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 |---|---|---|---|
 | Workspace | `/dashboard/chats` | Chats (`bots.ts`) | everyone |
 | Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`); With AI and a bot's "Run it" open the guide (CLI-150) | everyone; a non-builder sees the next step (CLI-23) |
-| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list; a row opens the app's page (`appPage.ts`: start command, Run it, Login with Dalan, Delete; CLI-140, CLI-150) | everyone; same next step |
+| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list; a row opens the app's page (`appPage.ts`: start command, Run it, My domain (CLI-157), Login with Dalan, Delete; CLI-140, CLI-150) | everyone; same next step |
 | Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
 | Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
 | Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |
 | Account | `/dashboard/notifications` | Web Push on this device | everyone |
 | Account | `/dashboard/preferences` | theme, language, calendar | everyone |
 | Building | `/dashboard/keys` | Access keys and the AI prompt (`agents.ts`) | builder or admin |
-| Admin | `/dashboard/admin` | Overview: counts, site statistics | admin |
+| Admin | `/dashboard/admin` | Overview: counts, site statistics, own domains with Remove (ADM-33) | admin |
 | Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |

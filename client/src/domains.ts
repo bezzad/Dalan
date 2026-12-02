@@ -106,8 +106,8 @@ export function liveChecks(t: T, check: () => Promise<DomainCheck | null>, ready
   const list = h("ul", { class: "check-parts" });
   const now = h("button", { type: "button", class: "small" }, t("domainCheckNow"));
   const box = h("div", { class: "waiting checks", role: "status" },
-    h("div", { class: "check-head" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", { class: "check-title" }, t("domainWaiting")), now),
-    list);
+    h("div", { class: "check-head" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", { class: "check-title" }, t("domainWaiting"))),
+    list, h("div", { class: "row" }, now));
   let wait = firstWaitMs;
   let timer = 0;
   let busy = false;
@@ -340,7 +340,7 @@ export function domainCard(t: T, site: Site, go: (path: string) => void): HTMLEl
   function draw(domains: SiteDomains): void {
     const rows = domains.domains.map(domain => row(domain));
     inner.replaceChildren(
-      rows.length > 0 ? h("ul", { class: "rows" }, ...rows) : h("p", { class: "note empty-line" }, t("myDomainEmpty")),
+      rows.length > 0 ? h("ul", { class: "domain-list" }, ...rows) : h("p", { class: "note empty-line" }, t("myDomainEmpty")),
       ...(domains.domains.length < domains.limit ? [addForm(t, domains, async host => {
         const made = await api.addDomain(site.id, host);
         toast(t("domainAdded"));
@@ -351,7 +351,7 @@ export function domainCard(t: T, site: Site, go: (path: string) => void): HTMLEl
   }
 
   function row(domain: Domain): HTMLElement {
-    const badge = h("span", { class: domain.state === "active" ? "badge ok" : domain.state === "failed" ? "badge danger" : "badge off" },
+    const badge = h("span", { class: domain.state === "active" ? "badge ok" : domain.state === "failed" ? "badge failed" : "badge off" },
       t(stateText(domain.state)));
     const check = h("button", {
       type: "button", class: "small", onclick: async () => {
@@ -380,10 +380,8 @@ export function domainCard(t: T, site: Site, go: (path: string) => void): HTMLEl
         }
       },
     }, t("delete"));
-    const guide = h("a", {
-      class: "button small", href: domainGuidePath(site.name, domain.host),
-      onclick: (event: Event) => { event.preventDefault(); go(domainGuidePath(site.name, domain.host)); },
-    }, glyph("book"), h("span", {}, t("domainGuideLink")));
+    const guide = h("button", { type: "button", class: "small guide", onclick: () => go(domainGuidePath(site.name, domain.host)) },
+      glyph("book"), h("span", {}, t("domainGuideLink")));
     const problem = problemText(domain.error);
     const waiting = domain.state !== "active";
     return h("li", { class: `domain ${domain.state}` },
@@ -393,9 +391,9 @@ export function domainCard(t: T, site: Site, go: (path: string) => void): HTMLEl
           domain.state === "active"
             ? h("a", { class: "note", dir: "ltr", href: domain.url, target: "_blank", rel: "noopener" }, domain.url)
             : h("span", { class: "note" }, t(problem ?? "domainRecordsHint"))),
-        badge,
-        ...(waiting ? [check, guide] : []), remove),
-      ...(waiting ? [h("div", { class: "column dns-records" }, ...domain.records.map(record => recordView(record, t)))] : []));
+        badge),
+      ...(waiting ? [h("div", { class: "dns-records" }, ...domain.records.map(record => recordView(record, t)))] : []),
+      h("div", { class: "row actions" }, ...(waiting ? [check, guide] : []), remove));
   }
 
   void load();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -99,7 +100,8 @@ internal sealed class CertificateProbe(IOptionsMonitor<SitesOptions> options) : 
         var settings = options.CurrentValue;
         if (settings.CertificateProbe.Length == 0) return true;
         var colon = settings.CertificateProbe.LastIndexOf(':');
-        if (colon <= 0 || !int.TryParse(settings.CertificateProbe.AsSpan(colon + 1), out var port)) return false;
+        if (colon <= 0 || !int.TryParse(settings.CertificateProbe.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+            return false;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, settings.CustomDomainLookupSeconds)));
         try
@@ -110,10 +112,21 @@ internal sealed class CertificateProbe(IOptionsMonitor<SitesOptions> options) : 
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, limit.Token);
             return true;
         }
-        catch (Exception exception) when (exception is AuthenticationException or IOException or SocketException
-            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (AuthenticationException)
         {
             return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false; // Over the time limit.
         }
     }
 }

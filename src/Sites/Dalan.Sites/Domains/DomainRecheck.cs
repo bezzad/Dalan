@@ -1,5 +1,4 @@
 using Dalan.Admin.Contracts;
-using Dalan.Identity.Contracts;
 using Dalan.Notification.Contracts;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

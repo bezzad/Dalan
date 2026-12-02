@@ -1,4 +1,4 @@
-// The test server of the browser tests (CLI-87, CLI-89, CLI-90, SEC-16). Two origins, like Dalan in production:
+// The test server of the browser tests (CLI-87, CLI-89, CLI-90, SEC-16, CLI-157, CLI-158). Two origins, like Dalan in production:
 // - the app (http://localhost:APP_PORT): client/dist (and index.html for a few app pages) and harness.html, which sets a cookie and localStorage like a logged-in page;
 // - the view host (http://127.0.0.1:VIEW_PORT): only GET /v/report, the sample report with the SEC-16 headers.
 // Plain Node, no packages.
@@ -57,8 +57,45 @@ const guest = {
   "/api/auth/settings": { dev_login: true, email_login: true, github_login: true, password_min_length: 8, name_max_length: 64 },
 };
 
+// CLI-157, CLI-158: the own domains of "mysite". The cookie `dom` picks what the server has: none, waiting, active or failed;
+// `check` picks what Check answers: nothing found, only the TXT, or all three parts.
+const token = "dalan-k7q2m4xw9ztn3bva5hrc6ed8yfgs2jpu";
+const records = [
+  { type: "CNAME", name: "www", full_name: "www.example.ir", value: "mysite.dalans.ir" },
+  { type: "TXT", name: "_dalan.www", full_name: "_dalan.www.example.ir", value: token },
+];
+const domainOf = state => ({
+  id: 7, host: "www.example.ir", site: "mysite", owner_user_id: 1, state, error: state === "active" ? null : "txt_missing",
+  url: "https://www.example.ir", created_at: "2026-12-02T10:00:00Z", verified_at: state === "active" ? "2026-12-02T10:05:00Z" : null,
+  last_checked_at: "2026-12-02T10:05:00Z", records,
+});
+const checks = {
+  none: { txt: false, points: false, certificate: false, txt_error: "txt_missing", points_error: "points_missing" },
+  txt: { txt: true, points: false, certificate: false, txt_error: null, points_error: "points_elsewhere" },
+  done: { txt: true, points: true, certificate: true, txt_error: null, points_error: null },
+};
+function domainAnswer(request, path) {
+  const cookie = request.headers.cookie ?? "";
+  const state = /(?:^|; )dom=(\w+)/.exec(cookie)?.[1] ?? "none";
+  const check = /(?:^|; )check=(\w+)/.exec(cookie)?.[1] ?? "none";
+  if (path === "/api/sites/1/domains" && request.method === "GET")
+    return { enabled: true, limit: 3, target: "mysite.dalans.ir", main_domains: true, domains: state === "none" ? [] : [domainOf(state)] };
+  if (path === "/api/sites/1/domains" && request.method === "POST") return domainOf("waiting");
+  if (path === "/api/sites/1/domains/7/check") {
+    const answer = checks[check] ?? checks.none;
+    return { domain: domainOf(answer.txt && answer.points ? "active" : "waiting"), ...answer };
+  }
+  if (path === "/api/admin/domains") return { domains: state === "none" ? [] : [domainOf(state)] };
+  return undefined;
+}
+
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
+  const domain = domainAnswer(request, path);
+  if (domain) {
+    response.writeHead(request.method === "POST" && path.endsWith("/domains") ? 201 : 200, { "Content-Type": "application/json" }).end(JSON.stringify(domain));
+    return;
+  }
   if (path.startsWith("/api/") && /(^|; )guest=1/.test(request.headers.cookie ?? "")) {
     const body = guest[path] ?? (path === "/api/me" ? undefined : answers[path]);
     response.writeHead(body ? 200 : 401, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? { error: "unauthorized" }));

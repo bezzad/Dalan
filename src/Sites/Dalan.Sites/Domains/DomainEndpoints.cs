@@ -67,9 +67,10 @@ internal static class DomainEndpoints
             var asked = (await SitesJson.ReadAsync<AddDomainRequest>(http))?.Host;
             var (error, row, made) = await store.AddAsync(userId, siteId, asked, http.RequestAborted);
             if (error != AddError.None) return AddFailed(error, settings);
-            if (!made) return SitesJson.Ok(DomainJson.Of(row!, settings));
-            await audit.RecordAsync(userId, "site.domain.add", $"site {row!.SiteName}", row.Host, http.RequestAborted);
-            return Results.Json(DomainJson.Of(row, settings), SitesJson.Options, statusCode: StatusCodes.Status201Created);
+            var domain = row!;
+            if (!made) return SitesJson.Ok(DomainJson.Of(domain, settings));
+            await audit.RecordAsync(userId, "site.domain.add", $"site {domain.SiteName}", domain.Host, http.RequestAborted);
+            return Results.Json(DomainJson.Of(domain, settings), SitesJson.Options, statusCode: StatusCodes.Status201Created);
         });
 
         domains.MapPost("/{domainId:long}/check", async (
