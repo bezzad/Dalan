@@ -10,6 +10,7 @@ using Dalan.Sites.Demos;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
 using Dalan.Sites.Proxy;
+using Dalan.Sites.Updates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -35,6 +36,19 @@ internal static class TunnelEndpoints
         tunnel.MapGet("/sessions/{session}/ws", WebSocketAsync);
         tunnel.MapGet("/sessions/{session}/requests", PollAsync);
         tunnel.MapPost("/sessions/{session}/responses", AnswerAsync);
+
+        // ADM-30: the agent's update reports (AGT-28), with the same key or session and the same access log.
+        endpoints.MapGroup("/api/agent").RequireAuthorization(AccessKeys.SessionOrKeyPolicy).AddEndpointFilter<BuilderOnly>()
+            .MapPost("/reports", ReportAsync);
+    }
+
+    private static async Task<IResult> ReportAsync(HttpContext http, AgentReports reports)
+    {
+        if (await SitesJson.ReadAsync<AgentReport>(http) is not { } report || !AgentReports.IsValid(report))
+            return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_report",
+                "Send agent_version and from_version (like 1.130.0), os (linux, macos, windows), arch (x64, arm64), channel (stable, beta) and result (success, failure, rollback, blocked).");
+        await reports.SaveAsync(report, UserId(http), http.RequestAborted);
+        return Results.NoContent();
     }
 
     /// <summary>The user of the session or key. "sub" is the standard JWT claim; Identity puts the user id there.</summary>
@@ -58,7 +72,7 @@ internal static class TunnelEndpoints
 
     private static async Task<IResult> OpenAsync(
         HttpContext http, SiteBook book, DemoBook demos, TunnelHub hub, SiteLogins logins, IAuditLog audit, IUserDirectory users,
-        IOptionsMonitor<SitesOptions> options, IConfiguration configuration)
+        IOptionsMonitor<SitesOptions> options, IConfiguration configuration, AgentReports reports)
     {
         var settings = options.CurrentValue;
         if (settings.Domain.Length == 0)
@@ -83,6 +97,8 @@ internal static class TunnelEndpoints
         }
 
         var latest = build || body.Version is null ? null : AgentReleases.Latest(settings);
+        // ADM-31: a halted version is not offered.
+        if (latest is not null && await reports.IsHaltedAsync(latest, http.RequestAborted)) latest = null;
         var update = latest is not null && AgentReleases.IsOlder(body.Version, latest)
             ? new AgentUpdate(latest, settings.AgentMinVersion.Length > 0 ? settings.AgentMinVersion : null,
                 settings.AgentUpdateIdleSeconds, settings.AgentUpdateHealthSeconds)

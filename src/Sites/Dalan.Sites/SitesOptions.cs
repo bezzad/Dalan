@@ -57,6 +57,12 @@ public sealed class SitesOptions
     /// <summary>SITE-44 (AGT-30): a new agent version must open its tunnel within this time, or the launcher goes back.</summary>
     public int AgentUpdateHealthSeconds { get; set; }
 
+    /// <summary>ADM-31: a version is judged only after this many update reports.</summary>
+    public int AgentHaltMinReports { get; set; }
+
+    /// <summary>ADM-31: over this share of failed tries (failure, rollback, blocked) the version is no longer offered.</summary>
+    public int AgentHaltFailurePercent { get; set; }
+
     /// <summary>SITE-18: the host of demo links, for example "dalans.ir". Empty: demos are off.</summary>
     public string DemoHost { get; set; } = "";
 

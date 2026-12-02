@@ -2165,6 +2165,38 @@
     "risky": false,
     "restart": false
   },
+  "Sites:AgentHaltFailurePercent": {
+    "group": "Sites",
+    "name": {
+      "fa": "درصد شکست برای توقف انتشار عامل",
+      "en": "Agent rollout halt failure rate"
+    },
+    "help": {
+      "fa": "اگر بیش از این درصد از به‌روزرسانی‌های یک نسخه عامل شکست بخورد، آن نسخه دیگر پیشنهاد نمی‌شود.",
+      "en": "When more than this share of a version's updates fail, the version is no longer offered."
+    },
+    "unit": "percent",
+    "min": 1,
+    "max": 100,
+    "risky": false,
+    "restart": false
+  },
+  "Sites:AgentHaltMinReports": {
+    "group": "Sites",
+    "name": {
+      "fa": "کمترین گزارش برای داوری نسخه عامل",
+      "en": "Agent reports before a halt"
+    },
+    "help": {
+      "fa": "انتشار یک نسخه عامل فقط پس از این تعداد گزارش به‌روزرسانی می‌تواند خودکار متوقف شود.",
+      "en": "A version's rollout can stop by itself only after this many update reports."
+    },
+    "unit": "reports",
+    "min": 1,
+    "max": 100000,
+    "risky": false,
+    "restart": false
+  },
   "Sites:AgentMinVersion": {
     "group": "Sites",
     "name": {

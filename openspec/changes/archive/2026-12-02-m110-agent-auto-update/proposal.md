@@ -17,4 +17,4 @@ manifest, m109 the `update` notice. This milestone downloads, checks and switche
 - New settings: `Sites:AgentUpdateIdleSeconds` (120) and `Sites:AgentUpdateHealthSeconds` (60), in Sites as m109 did
   for `Sites:AgentMinVersion` (m100 named them `Agent:...`).
 - Not here: the `failure` / `rollback` / `blocked` reports and the antivirus warning (AGT-27, AGT-28) go with the admin
-  statistics in m111 (task 2.3). The console session and shell do not exist yet; when they do, they count as not idle.
+  statistics in m113 (task 2.3). The console session and shell do not exist yet; when they do, they count as not idle.

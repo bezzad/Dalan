@@ -8,5 +8,5 @@
 - [x] 2.3 `Updater`, `AutoUpdate`, the launcher's switch and health check, `dalan update`
 
 ## 3. Gate
-- [x] 3.1 m100: AGT-26 and AGT-30 out (now here), task 2.2 names m110 and leaves AGT-27 and AGT-28 for m111
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m110
+- [x] 3.1 m100: AGT-26 and AGT-30 out (now here), task 2.2 names m110 and leaves AGT-27 and AGT-28 for m113
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m110

@@ -1,9 +1,9 @@
-// Rules: CLI-93, ADM-11, ADM-12, ADM-20, CLI-99
+// Rules: CLI-93, ADM-11, ADM-12, ADM-20, CLI-99, CLI-158
 // The admin tables: everyone with no search, a page at a time; a row opens the user's or the bot's page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { adminListQuery, backupDetail, backupKept, backupSize, backupStatus, retentionValue, botCells, restoreAllowed, userCells } from "../src/adminTables.ts";
+import { adminListQuery, agentUpdateCells, backupDetail, backupKept, backupSize, backupStatus, retentionValue, botCells, restoreAllowed, userCells } from "../src/adminTables.ts";
 import { dashboardMenu, dashboardTarget, sectionPath, type SettingsUser } from "../src/settings/model.ts";
 
 const t = (key: string) => ({ approved: "Approved", requested: "Requested", refused: "Refused", none: "None" } as Record<string, string>)[key] ?? key;
@@ -102,4 +102,15 @@ test("CLI-141 Delete asks first and the row says Deleting; the Keep card says wh
   const api = source("api.ts");
   assert.match(api, /call<null>\("DELETE", `\/api\/admin\/backups\/\$\{encodeURIComponent\(name\)\}`\)/);
   assert.match(api, /call<null>\("PUT", "\/api\/admin\/backups\/retention", retention\)/);
+});
+
+test("CLI-158 the overview lists each agent version with its tries and failure rate; a halted one has Start again", () => {
+  const row = { version: "1.130.0", channel: "stable", tries: 20, successes: 18, failure_percent: 10, halted: true };
+  const word = (key: string) => ({ agentHalted: "Halted", agentOffered: "Offered" } as Record<string, string>)[key] ?? key;
+  assert.deepEqual(agentUpdateCells(row, word, String), ["1.130.0", "stable", "20", "18", "10%", "Halted"]);
+  assert.equal(agentUpdateCells({ ...row, halted: false }, word, String)[5], "Offered");
+  const admin = source("admin.ts");
+  assert.match(admin, /agentUpdatesSection\(\)\);/);
+  assert.match(admin, /api\.resumeAgentVersion\(row\.version\)/);
+  assert.match(source("api.ts"), /"\/api\/admin\/agent-updates"/);
 });
