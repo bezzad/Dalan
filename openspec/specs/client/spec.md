@@ -2,7 +2,9 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
+
 ## Requirements
+
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -2257,3 +2259,13 @@ My bots and My apps SHALL have "With AI" beside "New …" in the title row and i
 - **WHEN** a builder presses "With AI" on `/dashboard/apps/mysite`
 - **THEN** `/guide/site?site=mysite&mode=ai` opens with `mysite` chosen
 
+### Requirement: CLI-154 The private switch
+A bot's page (CLI-49) SHALL have a "Private" switch (REL-64) with one line under it: "Only you can find and chat with this bot." Turning it on SHALL ask first, saying that other people's chats with the bot stop and it leaves the showcase; turning it off SHALL not ask. While it is on, the showcase part SHALL say a private bot is not listed and SHALL have no ask button.
+
+#### Scenario: Turn on
+- **WHEN** the builder turns on "Private" and confirms
+- **THEN** the switch is on and the showcase part says a private bot is not listed
+
+#### Scenario: Cancel
+- **WHEN** the builder turns on "Private" and cancels
+- **THEN** nothing is sent and the switch stays off
