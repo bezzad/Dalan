@@ -136,6 +136,15 @@ export function keyCommands(key: string): { unix: string; windows: string } {
   return { unix: `export DALAN_KEY=${key}`, windows: `$env:DALAN_KEY="${key}"` };
 }
 
+/** CLI-147: the part made for one choice; a new choice makes it again, the same choice gives the same part back. */
+export function follower<T>(make: (key: string) => T): (key: string) => T {
+  let last: { key: string; made: T } | null = null;
+  return key => {
+    if (last?.key !== key) last = { key, made: make(key) };
+    return last.made;
+  };
+}
+
 export type GuideKind = "bot" | "site";
 export type GuideMode = "steps" | "ai";
 

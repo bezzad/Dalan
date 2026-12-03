@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts } from "../src/i18n.ts";
 import { loginTarget } from "../src/next.ts";
-import { botPrompt, botService, guidePath, guideQuery, keyCommands, sdks, sitePrompt } from "../src/setupFlow.ts";
+import { botPrompt, botService, follower, guidePath, guideQuery, keyCommands, sdks, sitePrompt } from "../src/setupFlow.ts";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -67,4 +67,20 @@ test("CLI-150 the dashboard links to the AI guide and shows no prompt or steps",
       assert.ok(texts[lang][key].length > 0, `${lang} ${key}`);
     }
   }
+});
+
+test("CLI-147 the waiting box follows the chosen bot: another bot gets a new box", () => {
+  const made: string[] = [];
+  const live = follower(id => {
+    made.push(id);
+    return { id };
+  });
+  const first = live("1");
+  assert.equal(live("1"), first, "a redraw keeps the same box, so its polling goes on");
+  const second = live("2");
+  assert.notEqual(second, first, "another bot never keeps the old bot's online box");
+  assert.equal(second.id, "2");
+  assert.notEqual(live("1"), first, "back to the first bot, it is asked again");
+  assert.deepEqual(made, ["1", "2", "1"]);
+  assert.match(source("../src/setupGuides.ts"), /const live = follower\(id => waiting\(t\("waitingBot"\)/);
 });

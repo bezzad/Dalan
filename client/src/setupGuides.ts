@@ -16,7 +16,7 @@ import { commandPill, osPicker } from "./osPicker.ts";
 import { builderView, guideToken, type BuilderBot, type BuilderState } from "./panels.ts";
 import type { PublicNumbers } from "./pages.ts";
 import {
-  botPrompt, botService, devices, guessDevice, guideQuery, keyCommands, sdks, siteCommands, siteName, sitePrompt, tokenCommands,
+  botPrompt, botService, devices, follower, guessDevice, guideQuery, keyCommands, sdks, siteCommands, siteName, sitePrompt, tokenCommands,
   type Device, type GuideKind,
 } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -253,14 +253,14 @@ export function botFlow(context: FlowContext): HTMLElement {
   const builder = user !== null && builderView(user) === "bots";
   const bot = () => bots?.find(each => String(each.id) === chosen) ?? null;
 
-  const live = waiting(t("waitingBot"), async () => {
-    const current = bot();
-    if (!current) return null;
-    const found = (await api.builderBots()).find(each => each.id === current.id);
+  // CLI-147: the waiting box follows the chosen bot; another bot gets a new box, so an old "online" never stays.
+  const live = follower(id => waiting(t("waitingBot"), async () => {
+    if (chosen !== id) return null;
+    const found = (await api.builderBots()).find(each => String(each.id) === id);
     if (!found?.online) return null;
     return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, `@${found.username}`), " ", t("isOnline"), " ",
       linkButton(`/@${found.username}`, t("openChat"), { go: context.go, small: true, glyph: "chats" }));
-  });
+  }));
 
   /** CLI-147: log in, become a builder, or the list of bots and "New bot", then the form or "Replace token". */
   function pickPart(): (Node | string)[] {
@@ -338,7 +338,7 @@ export function botFlow(context: FlowContext): HTMLElement {
           ? [...(token ? tokenLines(token, "aiTokenNote") : []),
             promptBox(botPrompt(lang, numbers.site_url, numbers.bot_api_url, current.username), t), note(t("aiPromptNote"))]
           : [note(t("aiChooseFirst"))] },
-        { title: t("aiStepWait"), body: current ? [live] : [note(t("aiChooseFirst"))] },
+        { title: t("aiStepWait"), body: current ? [live(String(current.id))] : [note(t("aiChooseFirst"))] },
       ]);
       return;
     }
@@ -356,7 +356,7 @@ export function botFlow(context: FlowContext): HTMLElement {
         h("div", { class: "pick-pane" }, command(sdk.install, t), note(t("sdkSave").replace("{file}", sdk.file)),
           codeBox(sdk.code, t)))] },
       { title: t("botFlowToken"), body: [...pickPart(), ...(token ? tokenLines(token, "tokenOnce") : [])] },
-      { title: t("botFlowStart"), body: [command(sdk.run, t), ...(current ? [live] : [])] },
+      { title: t("botFlowStart"), body: [command(sdk.run, t), ...(current ? [live(String(current.id))] : [])] },
       { title: t("botFlowTalk"), body: [command(link, t),
         note(t("talkNote").replace("{n}", n(numbers.update_expiry_seconds)))] },
       // CLI-148: the token made above goes in here too, and the start line follows the library.
