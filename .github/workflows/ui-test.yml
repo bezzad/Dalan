@@ -1,0 +1,49 @@
+name: ui-test
+
+# Independent, advisory UI check. No deployment or dependency on the release gate.
+on:
+  push:
+    branches:
+      - codex/design-system-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            tests/client-e2e/package-lock.json
+      - name: Build and test client
+        working-directory: client
+        run: npm ci && npm run check && npm run build && npm test
+      - name: Playwright browser tests
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
+        run: |
+          cd tests/client-e2e
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium webkit
+          npx playwright test --reporter=list,html
+      - name: Upload browser report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-report
+          path: |
+            tests/client-e2e/playwright-report
+            tests/client-e2e/test-results
+          if-no-files-found: warn
+          retention-days: 7
