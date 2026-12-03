@@ -383,6 +383,24 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-45
+    def test_add_and_edit_an_account_name_and_note(self):
+        _, st = self.post("/api/accounts/add", {"name": "ed", "label": "  Work   Max ", "note": "main sub", "token": TOKEN})
+        a = {x["name"]: x for x in st["accounts"]}["ed"]
+        self.assertEqual((a["label"], a["note"]), ("Work Max", "main sub"))
+        _, st = self.post("/api/accounts/edit", {"name": "ed", "label": "Home", "note": "second"})
+        a = {x["name"]: x for x in st["accounts"]}["ed"]
+        self.assertEqual((a["label"], a["note"]), ("Home", "second"))
+        self.assertNotIn(TOKEN, json.dumps(st))
+        self.assertEqual(self.post("/api/accounts/edit", {"name": "pc", "label": "x"})[0], 400)
+        self.assertEqual(self.post("/api/accounts/edit", {"name": "ghost", "label": "x"})[0], 400)
+        self.assertEqual(cli("accounts", "edit", "ed", "--label", "Cli", "--note", "n2")[0], 0)
+        _, st = self.post("/api/accounts/edit", {"name": "ed"})  # no fields: nothing changes
+        a = {x["name"]: x for x in st["accounts"]}["ed"]
+        self.assertEqual((a["label"], a["note"]), ("Cli", "n2"))
+        self.assertIn('"account_edited"', cli("audit", "200")[1])
+        self.post("/api/accounts/remove", {"name": "ed"})
+
     # Rule: CON-32
     def test_one_session_one_account(self):
         a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"
@@ -403,11 +421,12 @@ class Console(unittest.TestCase):
         started = [x for x in fake_log() if "argv" in x and x["token"] == TOKEN][-1]
         self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], a)  # only a moved, the same session
         self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
-        # the default account is for new sessions only: the open one keeps its own
-        self.assertEqual(self.post("/api/settings", {"default_account": "work"})[0], 200)
-        time.sleep(0.5)
+        # CON-32: the pick in the chat is also the default of new sessions; the other open chat keeps its own
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "work")
         self.assertEqual(chats()[b], "pc")
+        # the default set in Settings changes no open chat
         self.post("/api/settings", {"default_account": "pc"})
+        self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
         # closed and reopened, a session runs on the account it last ran on
         for s in (sa, sb):
             s.send({"t": "close"})
