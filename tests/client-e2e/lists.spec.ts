@@ -1,4 +1,4 @@
-// Rules: CLI-110, CLI-140, CLI-148, CLI-150, CLI-162
+// Rules: CLI-164, CLI-110, CLI-140, CLI-148, CLI-150, CLI-162
 // In a real browser, in both languages: the dashboard's list pages show the empty state (icon, title, text, "New …" and
 // Documentation) with nothing in them, the two actions over the list with items, and a bot's page has no run guide.
 import { expect, test, type Page } from "@playwright/test";
@@ -117,6 +117,31 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(4).locator(".waiting")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
+
+  test(`CLI-164 the console name is a free shell word, never the user's name (${lang})`, async ({ page }) => {
+    await open(page, "/guide/console", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    // `console` is taken by another builder, so the first free one is suggested.
+    await expect(page.locator("#console-name")).toHaveValue("shell");
+    await expect(steps.nth(2).locator("code")).toHaveText("dalan console setup --name shell");
+    await expect(page.locator(".console-have")).toHaveCount(0);
+    expect(await page.locator("#console-name").inputValue()).not.toMatch(/test|pc/);
+  });
+
+  for (const state of ["on", "off"] as const) {
+    test(`CLI-164 a builder who has a console is told so, with Open console when it is on: ${state} (${lang})`, async ({ page }) => {
+      await page.context().addCookies([{ name: "console", value: state, url: "http://localhost:4173" }]);
+      await open(page, "/guide/console", lang, true);
+      const have = page.locator(".console-have");
+      await expect(have).toContainText("terminal");
+      await expect(page.locator("#console-name")).toHaveValue("terminal");
+      await expect(page.locator("ol.flow > li.flow-step").nth(2).locator("code")).toHaveText("dalan console setup --name terminal");
+      await expect(have.locator("button.primary")).toHaveCount(state === "on" ? 1 : 0);
+      await expect(have.locator("a")).toHaveCount(0);
+      if (state === "on") await expect(page.locator("ol.flow > li.flow-step").nth(4).locator(".waiting.ready")).toContainText("terminal", { timeout: 8000 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    });
+  }
 
   test(`CLI-110 a bot's page has no run guide, only Documentation (${lang})`, async ({ page }) => {
     await open(page, "/dashboard/bots/mofidbot", lang, true);

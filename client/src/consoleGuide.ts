@@ -1,8 +1,8 @@
 // CLI-162: the console guide (/guide/console): install the agent, a key, a name and the one command
 // `dalan console setup` (CON-28), the passkey, then a live box with "Open console" when the console site is online.
-import { api, type MySites } from "./api.ts";
+import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
-import { defaultSiteName, installCommands, loginCommand } from "./appGuide.ts";
+import { installCommands, loginCommand } from "./appGuide.ts";
 import { h } from "./dom.ts";
 import { command, flow, keepPlace, waiting } from "./flow.ts";
 import type { TextKey } from "./i18n.ts";
@@ -16,9 +16,14 @@ type T = (key: TextKey) => string;
 /** CLI-162: the console guide's address. */
 export const consoleGuidePath = "/guide/console";
 
-/** CLI-162: a console site name for this user: their site name with "pc" (SITE-02: at most 20). */
-export function consoleSiteName(user: { username: string | null; name: string }): string {
-  return `${defaultSiteName(user).slice(0, 18)}pc`;
+/** CLI-164: the names suggested for a console, in order: what it is, never the user's own name. */
+export function consoleNameCandidates(count = 12): string[] {
+  return ["console", "shell", "terminal", ...Array.from({ length: count - 3 }, (_, index) => `console${index + 2}`)];
+}
+
+/** CLI-164: a site with login mode passkey is the user's console (CON-28 makes it so). */
+export function consoleSiteOf(mine: MySites | null): Site | null {
+  return mine?.sites.find(site => site.login_mode === "passkey") ?? null;
 }
 
 /** CON-28: the one command, run in the project's folder on the PC. */
@@ -41,10 +46,11 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   let key: string | null = null;
   const nameInput = h("input", {
     id: "console-name", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", spellcheck: "false",
-    value: consoleSiteName(context.user),
+    value: "console",
   });
   const nameNote = h("p", { class: "note" });
   const setupBox = h("div", {});
+  const haveBox = h("div", {});
   const name = () => nameInput.value.trim().toLowerCase();
   const shownName = () => siteName(name()) ? name() : "<name>";
   const drawName = () => {
@@ -78,7 +84,7 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   function draw(): void {
     drawName();
     const note = (text: TextKey) => h("p", { class: "note" }, t(text));
-    keepPlace(element, () => element.replaceChildren(flow([
+    keepPlace(element, () => element.replaceChildren(haveBox, flow([
       { title: t("flowInstall"), body: [note("consoleLinuxNote"), commandPill(installCommands(context.siteUrl).unix, t)] },
       { title: t("flowKey"), body: key
         ? [command(mine?.tunnel_url ? loginCommand(key, mine.tunnel_url) : `dalan login ${key}`, t, key), note("keyOnce")]
@@ -91,10 +97,23 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
     ], n)));
   }
 
-  api.mySites().then(found => {
+  // CLI-164: the console the user has, else the first free name; the field is theirs to change after.
+  async function start(found: MySites): Promise<void> {
     mine = found;
-    draw();
-  }, () => draw());
+    const have = consoleSiteOf(found);
+    if (have) {
+      nameInput.value = have.name;
+      haveBox.replaceChildren(h("div", { class: have.online ? "waiting ready console-have" : "waiting console-have", role: "status" },
+        h("span", { class: "ready-text" }, t("consoleHave").replace("{name}", have.name), " ", have.online ? t("isOnline") : t("consoleHaveOffline"), " ",
+          have.online ? h("button", { type: "button", class: "primary", onclick: () => window.open(have.url, "_blank", "noopener") },
+            glyph("terminal"), h("span", {}, t("consoleOpen"))) : "")));
+      return;
+    }
+    const free = await api.freeSiteNames(consoleNameCandidates()).catch(() => null);
+    if (free && free[0] && nameInput.value === "console") nameInput.value = free[0];
+  }
+
+  api.mySites().then(found => start(found).then(draw, draw), () => draw());
   draw();
   return element;
 }

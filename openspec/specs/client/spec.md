@@ -2363,8 +2363,8 @@ first (CLI-66).
 #### Scenario: Ready command
 - **GIVEN** a builder named `sara` on the console guide
 - **WHEN** they make a key
-- **THEN** step 3 shows `dalan console setup --name sarapc` with Copy
+- **THEN** step 3 shows `dalan console setup --name <name>` with the suggested name (CLI-164) and Copy
 
 #### Scenario: Online
 - **WHEN** the console site comes online
-- **THEN** the live box shows **Open console**, which opens `https://sarapc.<sites domain>`
+- **THEN** the live box shows **Open console**, which opens the console site's address

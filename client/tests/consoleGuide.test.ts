@@ -1,8 +1,8 @@
-// Rules: CLI-162
+// Rules: CLI-162, CLI-164
 // The console guide: its address, the console site's name and the one ready command (CON-28).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { consoleGuidePath, consoleSetupCommand, consoleSiteName } from "../src/consoleGuide.ts";
+import { consoleGuidePath, consoleNameCandidates, consoleSetupCommand, consoleSiteOf } from "../src/consoleGuide.ts";
 import { texts } from "../src/i18n.ts";
 import { docLinks } from "../src/listPage.ts";
 import { pageFor } from "../src/pages.ts";
@@ -14,15 +14,22 @@ test("CLI-162: the console guide is a public page linked from My apps", () => {
   assert.ok(docLinks("apps").some(link => link.href === consoleGuidePath));
 });
 
-test("CLI-162: the name is the user's site name with pc, and the command names it", () => {
-  assert.equal(consoleSiteName({ username: "sara", name: "Sara" }), "sarapc");
-  assert.equal(consoleSiteName({ username: null, name: "" }), "mysitepc");
-  assert.equal(consoleSiteName({ username: "abcdefghijklmnopqrstuvwxyz", name: "" }), "abcdefghijklmnopqrpc");
-  assert.equal(consoleSetupCommand("sarapc"), "dalan console setup --name sarapc");
+test("CLI-164: the suggested names say what it is, never the user's name", () => {
+  const names = consoleNameCandidates();
+  assert.deepEqual(names.slice(0, 4), ["console", "shell", "terminal", "console2"]);
+  for (const name of names) assert.match(name, /^[a-z][a-z0-9]{2,19}$/, name);
+  assert.equal(consoleSetupCommand("shell"), "dalan console setup --name shell");
+});
+
+test("CLI-164: a site with the passkey login is the user's console", () => {
+  const site = (name: string, login_mode: "off" | "passkey") => ({ id: 1, name, url: `https://${name}.x`, online: true, login_mode });
+  assert.equal(consoleSiteOf(null), null);
+  assert.equal(consoleSiteOf({ domain: "x", scheme: "https", tunnel_url: "", sites: [site("blog", "off")] }), null);
+  assert.equal(consoleSiteOf({ domain: "x", scheme: "https", tunnel_url: "", sites: [site("blog", "off"), site("terminal", "passkey")] })?.name, "terminal");
 });
 
 test("CLI-162: every text of the guide is in both languages", () => {
-  for (const key of ["consoleButton", "guideConsoleTitle", "consoleStepSetup", "consolePasskeyNote", "consoleOpen"] as const) {
+  for (const key of ["consoleButton", "guideConsoleTitle", "consoleStepSetup", "consolePasskeyNote", "consoleOpen", "consoleHave", "consoleHaveOffline"] as const) {
     assert.ok(texts.fa[key].length > 0 && texts.en[key].length > 0, key);
   }
 });
