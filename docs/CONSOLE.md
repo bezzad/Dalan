@@ -1,6 +1,6 @@
 # Dalan console
 
-`dalan console` is a web page for the real Claude Code CLI on your own computer: chat with Claude (and Codex or a
+`dalan console` is a web page for AI chat and a terminal on your own computer: chat with Claude (and Codex or a
 local Ollama model) per project, see and resume your sessions, and a terminal. It is part of the agent file (no
 package, no extra download). Dalan carries the page to your phone over the agent's outbound tunnel; the computer
 needs no public IP. Rules: `openspec/specs/console/spec.md`; the next stages: `openspec/changes/m100-dalan-console`.
@@ -26,7 +26,7 @@ any time (the site stays); `--no-service` skips the service (then `dalan start`)
 
 By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
-Claude Code works with the console.
+the AI works with the console.
 
 On the Sessions page every card has a checkbox. Tick some, or "Select all", and a bar shows Archive and Delete for all of them; Delete asks once (CON-36, CON-37). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
@@ -55,7 +55,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
 | `info [--json]` | On or off, the local address and the public URL |
-| `health [--live] [--json]` | Your Claude Code version against the tested one; `--live` also runs a real short chat |
+| `health [--live] [--json]` | Your Claude version against the tested one; `--live` also runs a real short chat |
 | `accounts list` / `add NAME` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
@@ -132,9 +132,9 @@ phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent �
 
 - A small HTTP/1.1 server of its own (`Http.cs`). The page reads by SSE and writes by POST, because the tunnel
   carries no WebSocket.
-- Claude Code runs as `claude -p --input-format stream-json --output-format stream-json`; the console passes the
+- Claude runs as `claude -p --input-format stream-json --output-format stream-json`; the console passes the
   stream to the page and answers permission requests. Codex runs as `codex exec --json`.
-- Sessions are Claude Code's own transcripts (`~/.claude/projects`), so a session started on the computer can be
+- Sessions are Claude's own transcripts (`~/.claude/projects`), so a session started on the computer can be
   resumed on the phone and back. A lock keeps one session driven from one place.
 - The terminal is a real pty (`posix_openpt` + `posix_spawn`); Windows ConPTY comes later.
 
@@ -151,7 +151,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/sessions` | Recent sessions |
 | GET `/api/history` | A session's visible conversation |
 | GET `/api/usage` | Account limits and usage |
-| GET `/api/health` | Claude Code version check (`?live=1` for a live test) |
+| GET `/api/health` | Claude version check (`?live=1` for a live test) |
 | GET `/api/audit` | The last audit lines |
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |

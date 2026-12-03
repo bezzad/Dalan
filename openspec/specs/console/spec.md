@@ -1,7 +1,7 @@
 # console Specification
 
 ## Purpose
-Defines `dalan console`: the web console for the Claude Code CLI on the user's own computer, inside the agent file, reached only through Dalan; its data, access, token isolation and shell. User guide: `docs/CONSOLE.md`.
+Defines `dalan console`: the web console (AI chat and terminal) on the user's own computer, inside the agent file, reached only through Dalan; its data, access, token isolation and shell. User guide: `docs/CONSOLE.md`.
 
 ## Requirements
 
@@ -34,8 +34,8 @@ Each setting change, account change, session change, shell start and stop and re
 - **WHEN** an account is added
 - **THEN** `dalan console audit` prints that event and no token
 
-### Requirement: CON-17 Claude Code chat in a project
-The console SHALL run Claude Code by its stream-json protocol only in the folders of a project the owner names with `dalan console projects add`; a session outside them SHALL be refused, and a missing folder or `/` SHALL not be a project folder.
+### Requirement: CON-17 AI chat in a project
+The console SHALL run Claude by its stream-json protocol only in the folders of a project the owner names with `dalan console projects add`; a session outside them SHALL be refused, and a missing folder or `/` SHALL not be a project folder.
 
 #### Scenario: Outside
 - **WHEN** the page opens a session whose folder is in no project
@@ -205,3 +205,10 @@ The console SHALL archive, unarchive or delete many sessions in one call. Archiv
 - **GIVEN** two sessions in a project and one outside the allowed folders
 - **WHEN** the page deletes all three in one call
 - **THEN** the two are gone and the answer names the third with its reason
+
+### Requirement: CON-38 No product name in the console's guide
+The console guide page and its texts SHALL NOT name a coding product ("Claude Code"). The console is described as AI chat and a terminal on the user's own computer; the guide only explains how to install and turn it on.
+
+#### Scenario: Guide wording
+- **WHEN** the guide texts are read in Persian and English
+- **THEN** none of them contains "Claude Code"
