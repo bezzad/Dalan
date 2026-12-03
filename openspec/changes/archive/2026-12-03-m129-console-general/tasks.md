@@ -7,4 +7,4 @@
 - [x] 3.2 Settings → General: language, theme, tab names, outside sessions; Display and Sessions cards removed
 - [x] 3.3 docs/CONSOLE.md
 ## 4. CI, merge, archive
-- [ ] 4.1 CI green, merge, archive
+- [x] 4.1 CI green, merge, archive
