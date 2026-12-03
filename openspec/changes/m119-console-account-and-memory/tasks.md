@@ -2,6 +2,10 @@
 - [x] 1.1 The account chip beside the session's state; a pick switches only this session (CON-30)
 - [x] 1.2 The default account no longer switches open sessions; each session's account is remembered (CON-30)
 
+## 1b. Restart and paste (PR 1b)
+- [x] 1b.1 ⚙︎ Console card: version, data folder, Restart; CLI prints the folder (CON-33)
+- [x] 1b.2 Terminal Paste key pastes at once
+
 ## 2. Memory (PR 2)
 - [ ] 2.1 Memory in the sealed store, `memory_chars`, CLI `memory list|add|remove`, audit (CON-31)
 - [ ] 2.2 Claude gets it in `--append-system-prompt`, Codex before its first turn and after a change (CON-31)

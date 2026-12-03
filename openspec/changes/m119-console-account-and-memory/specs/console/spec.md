@@ -63,3 +63,19 @@ plant a rule. The marker SHALL NOT be shown in the reply.
 #### Scenario: Owner says no
 - **WHEN** the owner answers no
 - **THEN** the memory is unchanged
+
+### Requirement: CON-33 Restart from the page
+⚙︎ Settings SHALL show the console's version and data folder, and a Restart button. Restart SHALL read everything
+again from the store (settings, accounts) and SHALL tell the page; when the agent's launcher runs the console (the
+service, `dalan start`), the process SHALL also exit so the launcher starts it again. `dalan console accounts add`
+and `list` SHALL print the data folder, so a store of another user or folder is easy to see.
+
+#### Scenario: An account added from the command line
+- **GIVEN** a running console
+- **WHEN** `dalan console accounts add work` runs on the same folder
+- **THEN** the next `/api/state` lists `work`
+
+#### Scenario: Restart by hand
+- **GIVEN** a console run with `dalan console serve`
+- **WHEN** the page posts Restart
+- **THEN** it answers with `restarting: false` and the state read again, and the console keeps running

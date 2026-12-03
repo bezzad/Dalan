@@ -145,6 +145,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/close` | Close a chat or a terminal |
+| POST `/api/restart` | ⚙︎ Restart (CON-33): read the store again; under the service the console restarts |
 
 ## 7. Troubleshooting
 
@@ -155,4 +156,5 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |
 | "public_url … passkey" | `dalan passkey on <site>` |
 | "refusing to run as root" | Run as your own user |
+| An account added with the CLI is not on the page | ⚙︎ Settings → Console shows the data folder; `dalan console accounts list` prints its own. Run the CLI as the same user on the same folder, then ⚙︎ Restart |
 | Claude version warning | `dalan console health --live`; if it passes, it is fine |

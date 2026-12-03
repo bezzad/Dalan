@@ -379,3 +379,8 @@ body.icon-tabs .tabs .icon { width: 24px; height: 24px; }
 /* phones: 16px fields, or iOS zooms in when one is focused */
 @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* CON-33: the Console card's facts (version, data folder) */
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

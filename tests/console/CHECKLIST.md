@@ -46,3 +46,4 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Shell off: error; on (CLI only): a real pty (`tty` is /dev/pts), no Claude token in its env, exit code [`test_shell_off_then_on`]
 - ✅ Upload: uploads folder, safe name, 0600 [`test_upload_goes_to_the_uploads_folder`]
 - ☑️ Fresh login needed for a new shell; screen replayed on reconnect; resize; idle shell closed; refused as root
+- ✅ Restart: an account added by the CLI shows on the page; Restart under `serve` reloads and keeps running; the CLI prints the folder [`test_cli_account_shows_and_restart_reloads`] (CON-33)

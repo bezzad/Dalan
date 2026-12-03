@@ -207,6 +207,12 @@ static class Store
         }
     }
 
+    /// <summary>CON-33: forget what was read (the document and the key); the next read loads them again from disk.</summary>
+    public static void Reset()
+    {
+        lock (Gate) (doc, key, stamp) = (null, null, default);
+    }
+
     public static void Update(Action<JsonObject> change) => Update(d => { change(d); return 0; });
 
     /// <summary>A random secret kept in the document ("gateway", "cookie"); made on first use unless create is false.</summary>

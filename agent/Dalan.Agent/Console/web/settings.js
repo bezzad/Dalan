@@ -177,6 +177,32 @@ function renderDisplayCard() {
     h("label", { class: "check" }, box, h("span", {}, t("tabLabels"))), h("p", { class: "note" }, t("tabLabelsNote")));
 }
 
+/* ---- CON-33: the console itself: its version, its data folder, and Restart (reads everything again from the store) ---- */
+function renderConsoleCard() {
+  $("#card-console").replaceChildren(foldHead(t("consoleCard")),
+    h("dl", { class: "facts" },
+      h("dt", {}, t("version")), h("dd", { dir: "ltr" }, "v" + (S.st.server_version || "")),
+      h("dt", {}, t("dataFolder")), h("dd", { dir: "ltr", class: "mono" }, S.st.home || "")),
+    h("p", { class: "note" }, t("dataFolderNote")),
+    h("div", { class: "actions start" }, h("button", { type: "button", "data-icon": "refresh", onclick: restartConsole }, t("restart"))),
+    h("p", { class: "note" }, t(S.st.inside_agent ? "restartNote" : "restartReloadNote")));
+  drawIcons($("#card-console"));
+}
+async function restartConsole() {
+  if (!await ask(t(S.st.inside_agent ? "restartAsk" : "reloadAsk"), t("restart"))) return;
+  let r;
+  try { r = await api("/api/restart", {}); } catch (e) { toast(e.message, "error"); return; }
+  if (!r.restarting) { S.st = { ...S.st, ...r.state }; toast(t("reloaded")); renderPicks(); renderSettings(); loadUsage(true); return; }
+  toast(t("restarting"), "info");
+  const until = Date.now() + 90000;
+  await new Promise((ok) => setTimeout(ok, 1500));
+  while (Date.now() < until) {  // the launcher starts it again in a few seconds; then the page loads fresh
+    try { if ((await fetch(rel("/api/build"), { cache: "no-store" })).ok) { location.reload(); return; } } catch {}
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  toast(t("restartSlow"), "error");
+}
+
 /** The always-visible head of a folding card: its title, extra buttons, the arrow. */
 function foldHead(title, id, ...extra) {
   return h("summary", {}, h("h2", { class: "card-title", id }, title), h("span", { class: "fold-end" }, ...extra, icon("down", 18)));
@@ -186,11 +212,11 @@ function renderSettings() {
   if (!S.st) return;
   // every card folds; open/closed is kept per browser, Projects and the log start closed
   const closed = ["folders", "log"];
-  $("#settings").replaceChildren(...["chat", "display", "sessions", "accounts", "folders", "log"].map((k) => {
+  $("#settings").replaceChildren(...["chat", "display", "sessions", "accounts", "folders", "console", "log"].map((k) => {
     const d = h("details", { class: "card fold", id: "card-" + k });
     d.open = store.get("fold." + k, !closed.includes(k));
     d.addEventListener("toggle", () => store.set("fold." + k, d.open));
     return d;
   }));
-  renderChatCard(); renderDisplayCard(); renderSessionsCard(); renderAccounts(); renderFolders(); renderLog();
+  renderChatCard(); renderDisplayCard(); renderSessionsCard(); renderAccounts(); renderFolders(); renderConsoleCard(); renderLog();
 }

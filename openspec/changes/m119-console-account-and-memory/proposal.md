@@ -20,6 +20,10 @@ Owner (2026-12-02):
 - CON-32 (new): "remember this". When the owner asks, the engine ends its reply with `[[console:remember]] <text>`;
   the console shows a card (save for this project, save for all, no). Only the owner's tap saves it, so text Claude
   read in a file or a web page cannot plant a rule.
+- CON-33 (new, owner 2026-12-03): accounts added with `dalan console accounts add` did not show on the page. ⚙︎ Settings
+  gets a Console card: version, data folder, and Restart (reads the store again; under the agent's launcher the
+  process restarts). The CLI prints the data folder. The terminal's Paste key pastes at once (one clipboard read, no
+  box unless the browser refuses).
 - `docs/CONSOLE.md` and the console `README.md` follow.
 
 ## New setting

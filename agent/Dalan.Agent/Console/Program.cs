@@ -5,6 +5,10 @@ namespace Dalan.WebConsole;
 /// <summary>`dalan console ...`: the web console's commands.</summary>
 public static class ConsoleCommand
 {
+    /// <summary>CON-33: true when the agent runs the console (CON-29) under its launcher (`dalan start`, the service): an
+    /// exit is then started again, so the page's Restart really restarts. By hand (`serve`, `dalan run`) it only reloads.</summary>
+    public static bool InsideAgent { get; set; }
+
     const string Help = """
         dalan console: a web page for the real Claude Code CLI on this PC (chat + terminal), behind the Dalan gateway.
 
@@ -136,11 +140,12 @@ public static class ConsoleCommand
                 {
                     case "list":
                         foreach (var a in Accounts.List()) Say($"{a.Str("name")} {a.Str("added")} {a.Str("note")}".TrimEnd());
+                        Say($"(store: {Paths.Home})");
                         return 0;
                     case "add" when args.Length > 1:
                         Accounts.Add(args[1], System.Console.In.ReadToEnd());
                         Audit.Write("account_added", ("name", args[1]), ("via", "cli"));
-                        Say($"{args[1]} added");
+                        Say($"{args[1]} added to {Paths.Home}");
                         return 0;
                     case "remove" when args.Length > 1:
                         Say(Accounts.Remove(args[1]) ? "removed" : "no such account");

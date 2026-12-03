@@ -398,6 +398,24 @@ class Console(unittest.TestCase):
         sa.send({"t": "close"})
         sa.close()
 
+    # Rule: CON-33
+    def test_cli_account_shows_and_restart_reloads(self):
+        h, csrf = self.login()
+        names = lambda st: [a["name"] for a in st["accounts"]]
+        code, out = cli("accounts", "add", "fromcli", stdin=TOKEN)
+        self.assertEqual(code, 0, out)
+        self.assertIn(str(CONSOLE), out)  # the folder it wrote to
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertIn("fromcli", names(st))
+        self.assertEqual(Path(st["home"]), CONSOLE)
+        status, r = self.post("/api/restart", {}, h, csrf)
+        self.assertEqual(status, 200)
+        self.assertFalse(r["restarting"])  # `serve` by hand: it reloads and keeps running
+        self.assertIn("fromcli", names(r["state"]))
+        self.assertEqual(self.req("GET", "/api/build", h)[0], 200)
+        cli("accounts", "remove", "fromcli")
+        self.assertTrue(any(e.get("event") == "restart" for e in map(json.loads, cli("audit", "20")[1].splitlines())))
+
     # Rule: CON-17
     def test_session_outside_is_refused(self):
         s, _, _ = self.chat(sid=SID_OUT)
