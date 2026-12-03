@@ -64,7 +64,7 @@ openspec/                          specs and changes
 11. Never build or test on the owner's PC: it overloads it (owner, 2026-11-24). Push the branch, open a PR, run CI on GitHub Actions (`gh workflow run ci --repo bezzad/Dalan --ref <branch>`) and wait for it. The repo may be private, so minutes cost money: run CI once per PR, never as a check-in loop; a normal run is Linux only, and the agent for every system is built only in a release (`-f deploy=true`, DEL-10, docs/TESTING.md). When CI is green, do a final code review of the whole diff and merge it yourself; if not, fix, push and run CI again. Never merge with a red or skipped CI.
 12. Keep docs short and current.
 13. Legal duty: the real IP address, port and time of every user and bot are recorded (`admin.access_log`) to answer cyber police (FATA) complaints. Never read `X-Forwarded-For` yourself: use `HttpContext.Connection` (the host makes it real, only from `Dalan:TrustedProxies`). Every door that knows its caller calls `IAccessLog`; every sent SMS or email code is recorded with its phone number or email. A new proxy or load balancer goes into `Dalan:TrustedProxies`. Rules `SEC-10`, `SEC-11`, `ADM-01` to `ADM-04`, `ADM-16`; `docs/ARCHITECTURE.md` section 11.
-14. Use the link and button variants in `docs/UI.md` (CLI-170, CLI-171, CON-47). Reuse the client or embedded console helper for the surface. The client link tests cover the website, console and gate pages.
+14. No bare text links in product UI. Use the link and button variants in `docs/UI.md` (CLI-170, CLI-171, CON-47). Reuse the client or embedded console helper for the surface. The client link tests cover the website, console and gate pages.
 
 ## Working with the owner
 

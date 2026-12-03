@@ -253,6 +253,10 @@ createServer((request, response) => {
     return;
   }
   const persona = /(?:^|; )persona=(member|admin|admin-no-totp)(?:;|$)/.exec(request.headers.cookie ?? "")?.[1];
+  if (path === "/api/bots/4/status" && /(?:^|; )bot=offline(?:;|$)/.test(request.headers.cookie ?? "")) {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ online: false, slow: false, last_seen: "2026-12-02T18:00:00Z" }));
+    return;
+  }
   if (path === "/api/me" && persona) {
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
       ...user, admin: persona !== "member", totp: persona === "admin", builder: persona === "member" ? "none" : "approved",

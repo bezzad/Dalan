@@ -81,6 +81,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 360, height: 740 }
         await page.goto(path!);
         const area = page.locator(ready!).first();
         await expect(area).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
         const layout = await page.evaluate(() => ({
           viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth,
           page: document.querySelector("main")?.scrollWidth,

@@ -146,8 +146,8 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 After ngrok's login card, its principles only (owner, 2026-11-28).
 - **Corner**: the round language and theme buttons (36px) in the top corner at the end side, so a visitor picks them before the login.
 - **Head**: the Dalan gate (56px) and the name (26px, 700) in the middle, a link home; then one card.
-- **Card** (`.login .card`, 400px): 1px `--line`, 12px corners, `--shadow`, 28px inside (20px on a phone).
-- **Fields** (`.field`): a label (14px, 500) over its box, 6px between them, 16px between fields. Boxes are 44px, 8px corners, `--control-line` border; on focus `--brand` with a soft ring.
+- **Card** (`.login .card`, 400px): 1px `--line`, 12px corners, `--shadow`, 24px inside (20px inline on a phone).
+- **Fields** (`.field`): a label (14px, 500) over its box, 6px between them, 16px between fields. Boxes are 44px, 8px corners, `--control-line` border; on focus `--brand` with a visible focus ring.
 - **Password**: an eye button inside the box at the end side (shows or hides it; its name says which); "Forgot password?" small and grey at the end of the label's line. There is no reset by email: it opens the SMS login, and the password is set again in Login and security.
 - **Buttons**: one solid primary (44px, full width). "or" on a thin line. The other ways (SMS with a phone, email with an envelope, GitHub with its mark, in the order of CLI-36) are equal full-width outline buttons, 44px, 12px apart, weight 500. Back, Send again and the like are small buttons under the primary button, in the middle.
 - **Footer row** (`.card-foot`, first card only): on `--bg` under a line, "No account yet?" and a small "Sign up with your mobile number" button (opens the SMS login). The development login is a small button in the card; "Home" a small Back button under it.
