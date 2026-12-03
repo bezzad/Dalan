@@ -34,16 +34,37 @@ internal static class SitePages
 
     private static readonly string[] WithTunnel = ["site_not_found", "demo_not_found"];
 
-    public static string Render(string code)
+    /// <summary>The same title as the not-found page of the client (CLI-40).</summary>
+    private const string TitleFa = "این دالان بسته است";
+    private const string TitleEn = "This passage is closed";
+
+    /// <summary>SITE-57: Persian when the first language the browser asks for is Persian, else English.</summary>
+    internal static bool PersianFirst(string? acceptLanguage) =>
+        (acceptLanguage ?? "").Split(',')[0].Trim().StartsWith("fa", StringComparison.OrdinalIgnoreCase);
+
+    public static string Render(string code, string? acceptLanguage = null)
     {
         var (fa, en) = Texts[code];
-        var picture = WithTunnel.Contains(code) ? Tunnel : "";
+        const string style = "body{font-family:system-ui,sans-serif;background:#0b0d10;color:#e6e8eb;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;text-align:center}p{max-width:32rem;line-height:1.8}small{color:#8a9099}";
+        if (WithTunnel.Contains(code))
+        {
+            // SITE-57: the look of the not-found page of the client: the tunnel, a title and one sentence, in one language.
+            var persian = PersianFirst(acceptLanguage);
+            var picture = Tunnel.Replace("۴۰۴", persian ? "۴۰۴" : "404", StringComparison.Ordinal);
+            return $$"""
+                <!doctype html>
+                <html lang="{{(persian ? "fa" : "en")}}" dir="{{(persian ? "rtl" : "ltr")}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <title>Dalan</title>
+                <style>{{style}}.tunnel{width:min(320px,80vw);height:auto;color:#e6e8eb}h1{font-size:1.6rem;margin:1rem 0 .25rem}p{color:#8a9099}</style>
+                </head><body><main>{{picture}}<h1>{{(persian ? TitleFa : TitleEn)}}</h1><p>{{WebUtility.HtmlEncode(persian ? fa : en)}}</p></main></body></html>
+                """;
+        }
         return $$"""
             <!doctype html>
             <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Dalan</title>
-            <style>body{font-family:system-ui,sans-serif;background:#0b0d10;color:#e6e8eb;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;text-align:center}p{max-width:32rem;line-height:1.8}.tunnel{width:min(320px,80vw);height:auto;color:#e6e8eb}small{color:#8a9099}</style>
-            </head><body><main>{{picture}}<p>{{WebUtility.HtmlEncode(fa)}}</p><p dir="ltr">{{WebUtility.HtmlEncode(en)}}</p><small dir="ltr">{{code}} · Dalan</small></main></body></html>
+            <style>{{style}}</style>
+            </head><body><main><p>{{WebUtility.HtmlEncode(fa)}}</p><p dir="ltr">{{WebUtility.HtmlEncode(en)}}</p><small dir="ltr">{{code}} · Dalan</small></main></body></html>
             """;
     }
 }

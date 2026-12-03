@@ -13,7 +13,8 @@ function stop(offset: string, color: string, opacity?: string): SVGElement {
   return node("stop", opacity ? { offset, "stop-color": color, "stop-opacity": opacity } : { offset, "stop-color": color });
 }
 
-export function tunnel(): SVGSVGElement {
+/** `code`: 404 in the digits of the page language (CLI-40). */
+export function tunnel(code: string): SVGSVGElement {
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 240 220");
   svg.setAttribute("aria-hidden", "true");
@@ -40,6 +41,6 @@ export function tunnel(): SVGSVGElement {
   }
   svg.append(
     node("path", { d: "M103.8 139.2V114.6a16.2 16.2 0 0 1 32.4 0V139.2z", fill: "url(#tunnel-light)" }),
-    node("text", { x: "120", y: "130.6", "text-anchor": "middle", "font-family": "Vazirmatn,Tahoma,sans-serif", "font-weight": "800", "font-size": "13", fill: "#06352a" }, "۴۰۴"));
+    node("text", { x: "120", y: "130.6", "text-anchor": "middle", "font-family": "Vazirmatn,Tahoma,sans-serif", "font-weight": "800", "font-size": "13", fill: "#06352a" }, code));
   return svg;
 }

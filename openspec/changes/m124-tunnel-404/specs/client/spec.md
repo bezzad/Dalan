@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-40 Tunnel for an unknown address
-An address the site does not know SHALL show a "not found" page instead of the landing page: the site header, a picture of a tunnel of Dalan arches with a light and ۴۰۴ at its end, one short sentence and a button to the home page. The picture SHALL be drawn in the page (rule 7) and follow the text colour of the theme.
+An address the site does not know SHALL show a "not found" page instead of the landing page: the site header, a picture of a tunnel of Dalan arches with a light and 404 at its end (۴۰۴ in Persian, 404 in English), one short sentence and a button to the home page. The picture SHALL be drawn in the page (rule 7) and follow the text colour of the theme.
 
 #### Scenario: Unknown address
 - **WHEN** a visitor or a logged-in user opens `/no-such-page`
