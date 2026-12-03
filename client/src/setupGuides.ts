@@ -8,7 +8,7 @@ import { errorText } from "./app.ts";
 import { defaultSiteName, serviceCommands } from "./appGuide.ts";
 import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
-import { chooser, codeBox, command, flow, keepPlace, modeSwitch, picker, promptBox, trafficTable, waiting, type Choice, type FlowMode, type FlowStep } from "./flow.ts";
+import { chooser, codeBox, command, flow, keepPlace, modeSwitch, picker, promptBox, readyView, trafficTable, waiting, type Choice, type FlowMode, type FlowStep } from "./flow.ts";
 import type { Lang, TextKey } from "./i18n.ts";
 import { botFace, glyph } from "./icon.ts";
 import { statusLight, withLight } from "./light.ts";
@@ -107,8 +107,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
     mine = await api.mySites();
     const online = mine.sites.find(each => each.name === site && each.online);
     if (!online) return null;
-    return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, online.name), " ", t("isOnline"), " ",
-      linkButton(online.url, online.url, { external: true, small: true }));
+    return readyView([h("strong", { dir: "ltr" }, online.name), " ", t("isOnline")], linkButton(online.url, online.url, { external: true, small: true }));
   });
   const watchTraffic = () => trafficTable(t, context.time, n, async query => {
     const site = siteOf(mine);
@@ -258,7 +257,7 @@ export function botFlow(context: FlowContext): HTMLElement {
     if (chosen !== id) return null;
     const found = (await api.builderBots()).find(each => String(each.id) === id);
     if (!found?.online) return null;
-    return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, `@${found.username}`), " ", t("isOnline"), " ",
+    return readyView([h("strong", { dir: "ltr" }, `@${found.username}`), " ", t("isOnline")],
       linkButton(`/@${found.username}`, t("openChat"), { go: context.go, small: true, glyph: "chats" }));
   }));
 

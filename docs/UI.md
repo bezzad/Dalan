@@ -50,7 +50,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 | Other site | `a.button.out` | `linkButton(url, url, { external: true })` | Opens another site in a new tab (`noopener noreferrer`): an app's address, a domain. The address left to right, then the ↗ glyph |
 | With AI | `button.ai` | `h("button", { class: "ai" })` | "With AI" (sparkle), beside New … |
 
-- Sizes: 40px normal, 32px `small`, 36px in the header, 44px on the login card and the home page's big calls. The words sit in the middle on both axes (`inline-flex`). Buttons in one row line up with the text beside them; never push one button down with a margin.
+- Sizes: 40px normal, 32px `small` (always inside a note or status box, CLI-174), 36px in the header, 44px on the login card and the home page's big calls. The words sit in the middle on both axes (`inline-flex`). Buttons in one row line up with the text beside them; never push one button down with a margin.
 - Inside a wide page a button is as wide as its words, never full width. Full width only on the login card.
 - One primary (green) button per card or row. All others are plain.
 - An in-app link keeps the app's own navigation: `linkButton(path, label, { go })` (no page load).
@@ -60,6 +60,12 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - Only the text of a bot's own message (`.messages`, CLI-54) and of the console AI's answer keeps the look of a link: it is their content, not our page.
 - Plain buttons have the `--control-line` border (3:1 against the page, WCAG 1.4.11); cards, rows and dividers keep the soft `--line` (CLI-71).
 - A step that cannot be undone (new token, delete) asks first, in Dalan's own box (`ask()` in `client/src/ask.ts`, CLI-143): the text, then Cancel and the step's own word, red when it removes something. Never the browser's `confirm()` or `alert()`.
+
+## Note and status boxes (CLI-174)
+A box that warns, explains or shows a live status (`.waiting`, `.console-have`, `.card.problems`) is one block of its own (owner, 2026-12-03).
+- **Room**: at least 5px from everything around it, never touching a step number, a title or another box. In a page it has `--space-l` (32px) above the next part; inside a step the step's 12px gap. `tests/client-e2e/boxes.spec.ts` measures every box on the guides, on a computer and an iPhone; a new kind of box goes into its list.
+- **Text, then one action**: the sentence is whole, then its one button after it, never inside the sentence. Made with `readyView(text, action)` (`client/src/flow.ts`): the button at the end side on a computer, under the text on a phone.
+- **Small button**: a button in a box is always `small` (32px). Green (`primary`) only for the box's main action (Open console); a link to another site stays `out`.
 
 ## List pages (CLI-110)
 The dashboard lists things; it never teaches setup. A bot or app in a list is already made, so its page shows only its own values. Setup steps, install lines and code samples live only on the public guides (`/guide/bot`, `/guide/site`, `/guide/login`) and `/llms.txt`. Reference: ngrok's dashboard, its principles only (owner, 2026-11-28).
