@@ -362,6 +362,42 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-30
+    def test_one_session_one_account(self):
+        a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(a, WORK, "first")
+        transcript(b, WORK, "second")
+        self.post("/api/accounts/add", {"name": "work", "token": TOKEN})
+        (TMP / "fake.log").write_text("")
+        sa, h, _ = self.chat(sid=a, account="pc")
+        sa.until(lambda e: e.get("t") == "state")
+        sb, _, _ = self.chat(sid=b, account="pc")
+        sb.until(lambda e: e.get("t") == "state")
+        chats = lambda: {c["sid"]: c["account"] for c in json.loads(self.req("GET", "/api/state", h)[2])["chats"]}
+        sa.send({"t": "account", "name": "work"})
+        sa.until(lambda e: e.get("t") == "state" and e.get("account") == "work")
+        end = time.time() + 10
+        while not [x for x in fake_log() if "argv" in x and x["token"] == TOKEN] and time.time() < end:
+            time.sleep(0.05)
+        started = [x for x in fake_log() if "argv" in x and x["token"] == TOKEN][-1]
+        self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], a)  # only a moved, the same session
+        self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
+        # the default account is for new sessions only: the open one keeps its own
+        self.assertEqual(self.post("/api/settings", {"default_account": "work"})[0], 200)
+        time.sleep(0.5)
+        self.assertEqual(chats()[b], "pc")
+        self.post("/api/settings", {"default_account": "pc"})
+        # closed and reopened, a session runs on the account it last ran on
+        for s in (sa, sb):
+            s.send({"t": "close"})
+            s.close()
+        time.sleep(0.3)
+        self.assertEqual({x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[a]["account"], "work")
+        sa, _, _ = self.chat(sid=a, account="pc")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["account"], "work")
+        sa.send({"t": "close"})
+        sa.close()
+
     # Rule: CON-17
     def test_session_outside_is_refused(self):
         s, _, _ = self.chat(sid=SID_OUT)

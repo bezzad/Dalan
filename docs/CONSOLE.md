@@ -31,7 +31,9 @@ Claude Code works with the console.
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
-`claude setup-token | dalan console accounts add work` and pick it in ⚙︎ Settings.
+`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-30): tap the
+account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
+same conversation. ⚙︎ Settings' default account is only for new sessions.
 
 ## 2. Commands
 
@@ -67,7 +69,7 @@ never the shell or the public URL. Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new chats use |
+| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-30) |
 | `shell_enabled` | false | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
