@@ -45,4 +45,4 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 - [ ] 6.3 Beta to about 10 people; stable after zero failures; docs (DESIGN, ARCHITECTURE, PAGES, llms.txt); archive m100
 
 ## 7. Clean up ArcaneBot
-- [ ] 7.1 Once the owner says `dalan console` works on their PC: remove the Python console (`console/`) and `dalan-console/` from bezzad/ArcaneBot (owner, 2026-12-02)
+- [x] 7.1 Removed (2026-12-03, ArcaneBot 94d4d6e; its install.sh also stops the old units and deletes their folders): the Python console (`console/`) and `dalan-console/` from bezzad/ArcaneBot (owner, 2026-12-02)
