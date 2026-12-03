@@ -1104,7 +1104,7 @@ main.login {
 .login .field { display: flex; flex-direction: column; gap: 6px; }
 .login .field label { font-size: 14px; font-weight: 500; line-height: 1.4; }
 .login .field-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); }
-.login .field-head button.small.forgot { min-height: 28px; padding: 0 10px; font-size: 13px; }
+.login .field-head button.small.forgot { min-height: 28px; margin-block: -4px; padding: 0 10px; font-size: 13px; }
 .login input:not([type="checkbox"]) { height: 44px; padding-inline: 12px; border-color: var(--control-line); border-radius: 8px; }
 .login input:not([type="checkbox"]):focus { border-color: var(--brand); outline: 2px solid var(--brand-soft); outline-offset: 0; }
 .login .secret { position: relative; display: flex; }

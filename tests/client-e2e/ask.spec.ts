@@ -13,7 +13,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.context().addCookies([{ name: "full", value: "1", url: "http://localhost:4173" }]);
     await page.goto("/dashboard/keys");
 
-    const remove = page.locator("button.link", { hasText: lang === "en" ? "Delete" : "حذف" }).first();
+    const remove = page.locator("button.small", { hasText: lang === "en" ? "Delete" : "حذف" }).first();
     const box = page.locator("dialog.modal.ask");
     await remove.click();
     await expect(box).toBeVisible();

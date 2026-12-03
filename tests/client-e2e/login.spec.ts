@@ -86,11 +86,11 @@ for (const lang of ["en", "fa"] as const) {
 
   test(`CLI-112 "Forgot password?" and "Sign up" open the SMS login; Back returns with the footer (${lang})`, async ({ page }) => {
     await open(page, lang);
-    for (const link of [page.locator("button.forgot"), page.locator(".card-foot button.link")]) {
+    for (const link of [page.locator("button.forgot"), page.locator(".card-foot button.small")]) {
       await link.click();
       await expect(page.locator("#phone")).toBeVisible();
       await expect(page.locator(".card-foot")).toBeHidden();
-      await page.locator(".card form button.link").filter({ hasText: lang === "en" ? "Back" : "بازگشت" }).click();
+      await page.locator(".card form button.back").filter({ hasText: lang === "en" ? "Back" : "بازگشت" }).click();
       await expect(page.locator("#password")).toBeVisible();
       await expect(page.locator(".card-foot")).toBeVisible();
     }

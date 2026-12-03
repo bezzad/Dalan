@@ -35,7 +35,7 @@ for (const lang of ["en", "fa"] as const) {
     await open(page, "/dashboard/apps/mysite", lang, "active");
     const card = page.locator("section.domains");
     await expect(card.locator(".badge.ok")).toBeVisible();
-    await expect(card.locator("li.domain a.note")).toHaveAttribute("href", "https://www.example.ir");
+    await expect(card.locator("li.domain a.button.out")).toHaveAttribute("href", "https://www.example.ir");
     await expect(card.locator(".dns-record")).toHaveCount(0);
     await page.context().addCookies([{ name: "dom", value: "none", url: origin }]);
     await page.reload();
