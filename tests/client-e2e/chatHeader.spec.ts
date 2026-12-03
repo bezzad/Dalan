@@ -76,3 +76,14 @@ for (const lang of ["fa", "en"] as const) {
     await expect(page.locator("header.bot button.console:visible")).toHaveCount(0);
   });
 }
+
+// CLI-153: the builder's own bot with no site link still gets the console of their PC (a passkey site); another user's does not.
+for (const lang of ["fa", "en"] as const) {
+  test(`CLI-153 an unlinked bot of the builder shows the console icon when a console is installed (${lang})`, async ({ page, context }) => {
+    await context.addCookies([{ name: "console", value: "1", url: "http://localhost:4173" }]);
+    await page.addInitScript(language => localStorage.setItem("dalan.lang", language), lang);
+    await page.goto("/@mofidbot");
+    await expect(page.locator("header.bot .name")).toHaveText("Mofid");
+    await expect(page.locator("header.bot button.console:visible")).toBeVisible();
+  });
+}

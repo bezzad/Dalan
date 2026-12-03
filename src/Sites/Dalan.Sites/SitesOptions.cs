@@ -106,6 +106,9 @@ public sealed class SitesOptions
     /// <summary>SITE-39: how old the owner's Dalan login may be to add a passkey with "Add this device".</summary>
     public int PasskeyAddLoginMinutes { get; set; }
 
+    /// <summary>SITE-54: life of the device mark of a browser that used a passkey on a site host.</summary>
+    public int PasskeyDeviceDays { get; set; }
+
     /// <summary>SITE-30: the relying party id of the passkeys: the host of <see cref="Domain"/>.</summary>
     public string PasskeyRpId => HostOnly(Domain).ToLowerInvariant();
 

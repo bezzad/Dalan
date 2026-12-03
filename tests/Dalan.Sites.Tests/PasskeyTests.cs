@@ -8,7 +8,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>SITE-29 to SITE-37, AGT-19: a site only its owner opens, with a passkey.</summary>
+/// <summary>SITE-29 to SITE-37, SITE-39 to SITE-42, SITE-54 to SITE-56, AGT-19: a site only its owner opens, with a passkey.</summary>
 public class PasskeyTests(PostgresServer postgres)
 {
     private const string Vault = $"https://vault.{Domain}";
@@ -107,22 +107,82 @@ public class PasskeyTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "SITE-29")]
+    [Trait("Rule", "SITE-55")]
     public async Task SITE29_stranger_is_sent_to_the_passkey_page_and_the_site_gets_nothing()
     {
-        await using var app = await StartAsync(postgres);
+        await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
+        var stranger = app.Visitor("vault");
 
-        var response = await app.Visitor("vault").GetAsync("/notes?id=1", Cancel);
+        var response = await stranger.GetAsync("/notes?id=1", Cancel);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/.dalan/passkey?r=%2Fnotes%3Fid%3D1", response.Headers.Location!.OriginalString);
         await AgentGotNothingAsync(owner);
-        // The page is Dalan's, with a strict policy: only its own script, never in a frame.
-        var page = await app.Visitor("vault").GetAsync(response.Headers.Location.OriginalString, Cancel);
+        // SITE-55, no mark: no page and no "Add this device", straight to Dalan's login, which lets only the owner through.
+        var page = await stranger.GetAsync(response.Headers.Location.OriginalString, Cancel);
+        Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
+        Assert.StartsWith(Issuer + "/oauth/authorize?", page.Headers.Location!.ToString());
+        Assert.Contains("redirect_uri=" + Uri.EscapeDataString($"{Vault}/.dalan/callback"), page.Headers.Location.Query);
+        await AgentGotNothingAsync(owner);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-55")]
+    public async Task SITE55_a_browser_that_has_a_passkey_is_asked_at_once_with_no_add_this_device()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+        // The session's hours pass; the device mark stays.
+        app.Time.Advance(TimeSpan.FromHours(13));
+
+        var page = await visitor.GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel);
+
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        // The page is Dalan's, with a strict policy: only its own script, never in a frame.
         var policy = page.Headers.GetValues("Content-Security-Policy").Single();
         Assert.Contains("frame-ancestors 'none'", policy);
         Assert.Contains("script-src 'nonce-", policy);
+        var html = await page.Content.ReadAsStringAsync(Cancel);
+        // It asks the browser as soon as it loads; Dalan's login shows only after a failed try.
+        Assert.Contains("run(kind, publicKey, true)", html);
+        Assert.Contains("navigator.credentials.get", html);
+        Assert.Contains("""<a id="add" class="second" href="/.dalan/passkey/add" hidden>""", html);
+        Assert.DoesNotContain("Add this device", html);
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-54")]
+    public async Task SITE54_a_passkey_login_sets_the_device_mark_and_the_mark_alone_opens_nothing()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (_, passkey) = await RegisteredAsync(app, owner);
+
+        var login = await LoginAsync(app.Visitor("vault"), passkey);
+
+        var mark = Assert.Single(login.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-dalan_passkey_device=", StringComparison.Ordinal));
+        Assert.Contains("httponly", mark, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", mark, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=lax", mark, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/", mark, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"max-age={400 * 86400}", mark, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("domain=", mark, StringComparison.OrdinalIgnoreCase);
+
+        // The mark alone, with no session: the site gets nothing, the browser gets the login page.
+        var bare = app.CreateClient(new() { BaseAddress = new Uri(Vault), AllowAutoRedirect = false, HandleCookies = false });
+        using var notes = new HttpRequestMessage(HttpMethod.Get, "/notes");
+        notes.Headers.Add("Cookie", mark.Split(';')[0]);
+        var response = await bare.SendAsync(notes, Cancel);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/.dalan/passkey?r=%2Fnotes", response.Headers.Location!.OriginalString);
+        await AgentGotNothingAsync(owner);
+        using var gate = new HttpRequestMessage(HttpMethod.Get, "/.dalan/passkey?r=%2Fnotes");
+        gate.Headers.Add("Cookie", mark.Split(';')[0]);
+        Assert.Equal(HttpStatusCode.OK, (await bare.SendAsync(gate, Cancel)).StatusCode);
+        passkey.Dispose();
     }
 
     [Fact]
@@ -593,9 +653,10 @@ public class PasskeyTests(PostgresServer postgres)
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
 
-        // The login page offers it, also before the first passkey.
-        var page = await (await app.Visitor("vault").GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
-        Assert.Contains("/.dalan/passkey/add", page);
+        // A new device goes there with no tap: the passkey page itself starts Dalan's login.
+        var start = await app.Visitor("vault").GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        Assert.StartsWith(Issuer + "/oauth/authorize?", start.Headers.Location!.ToString());
 
         var (answer, visitor, _) = await AddThisDeviceAsync(app, owner.Builder);
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
@@ -612,11 +673,38 @@ public class PasskeyTests(PostgresServer postgres)
             c => c.StartsWith("__Host-dalan_login=", StringComparison.Ordinal));
         Assert.Equal(1, await AuditCountAsync(app, "site.passkey.link"));
 
+        // SITE-56: the add page opens the system window at once, and also takes a passkey of another device.
+        var html = await (await visitor.GetAsync("/.dalan/passkey/register?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("Add a passkey for this device", html);
+        Assert.Contains("run(kind, publicKey, true)", html);
+        Assert.Contains("I have a passkey on another device", html);
+
         using var passkey = new SoftAuthenticator();
         var done = await RegisterAsync(visitor, passkey, register[(register.IndexOf('#') + 1)..]);
         Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        // SITE-54: next time this browser is asked for the passkey at once.
+        Assert.Contains(done.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-dalan_passkey_device=1", StringComparison.Ordinal));
         var reached = await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel), "secret notes");
         Assert.Equal("secret notes", await reached.Content.ReadAsStringAsync(Cancel));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-56")]
+    public async Task SITE56_on_the_add_page_the_owner_uses_a_passkey_of_another_device()
+    {
+        await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
+        var owner = await OwnerAsync(app);
+        var (_, phone) = await RegisteredAsync(app, owner);
+
+        var (_, visitor, _) = await AddThisDeviceAsync(app, owner.Builder);
+        // "I have a passkey on another device" is the passkey login of SITE-30 (the phone over QR).
+        var login = await LoginAsync(visitor, phone);
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Contains(login.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-dalan_passkey_device=1", StringComparison.Ordinal));
+        var reached = await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel), "secret notes");
+        Assert.Equal("secret notes", await reached.Content.ReadAsStringAsync(Cancel));
+        phone.Dispose();
     }
 
     [Fact]
