@@ -2531,6 +2531,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:MaxFreeNameChecks": {
+    "group": "Sites",
+    "name": {
+      "fa": "نام‌های بررسی‌شده در یک پرسش",
+      "en": "Site names checked in one question"
+    },
+    "help": {
+      "fa": "بیشترین نام سایتی که صفحه‌ی کنسول در یک بار می‌پرسد آزاد است یا نه.",
+      "en": "The most site names the console guide asks about at once, to find one that is free."
+    },
+    "unit": "sites",
+    "min": 1,
+    "max": 50,
+    "risky": false,
+    "restart": false
+  },
   "Sites:MaxPendingPerAddress": {
     "group": "Sites",
     "name": {

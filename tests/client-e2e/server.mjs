@@ -58,6 +58,12 @@ const full = {
 answers["/api/showcase"] = full["/api/showcase"];
 answers["/api/oauth/clients"] = full["/api/oauth/clients"];
 
+// CLI-164: `console` is taken by another builder; with the cookie `console=on` or `console=off` the builder already has the
+// console site "terminal" (login mode passkey), online or not.
+answers["/api/sites/free"] = { free: ["shell", "terminal"] };
+const consoleSite = online => ({ domain: "localhost", scheme: "http", tunnel_url: "",
+  sites: [{ id: 3, name: "terminal", url: "http://terminal.localhost", online, login_mode: "passkey" }] });
+
 // CLI-112: with the cookie `guest=1` nobody is logged in, so an app page shows the login screen with every way on.
 const guest = {
   "/api/auth/settings": { dev_login: true, email_login: true, github_login: true, password_min_length: 8, name_max_length: 64 },
@@ -166,6 +172,11 @@ createServer((request, response) => {
   // REL-60: a QR-like picture for the bot's details.
   if (path === "/api/bots/4/qr") {
     response.writeHead(200, { "Content-Type": "image/svg+xml" }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#fff"/><rect width="2" height="2" fill="#000"/><rect x="2" y="2" width="2" height="2" fill="#000"/></svg>');
+    return;
+  }
+  const haveConsole = /(?:^|; )console=(on|off)/.exec(request.headers.cookie ?? "")?.[1];
+  if (path === "/api/sites" && haveConsole) {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(consoleSite(haveConsole === "on")));
     return;
   }
   if (path.startsWith("/api/")) {

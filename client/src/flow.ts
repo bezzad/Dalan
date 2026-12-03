@@ -169,12 +169,22 @@ export function chooser(label: string, items: Choice[], newText: string, chosen:
 /**
  * A box that says "Waiting…" with a turning ring and asks `check` again every `everyMs` while it is on the page. When
  * `check` gives an element, that element takes the box's place for good (the device or bot is online).
+ * CLI-163: a box that is not on the page (a step that shows it only once a bot is chosen) waits, and asks at once when it
+ * comes back, so a bot that is already online is never left turning.
  */
 export function waiting(text: string, check: () => Promise<HTMLElement | null>, everyMs = 3000): HTMLElement {
   const box = h("div", { class: "waiting", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", {}, text));
   let started = false;
   const ask = async () => {
-    if (started && !box.isConnected) return;
+    if (started && !box.isConnected) {
+      const back = new MutationObserver(() => {
+        if (!box.isConnected) return;
+        back.disconnect();
+        void ask();
+      });
+      back.observe(document.documentElement, { childList: true, subtree: true });
+      return;
+    }
     started = true;
     const ready = await check().catch(() => null);
     if (ready) {

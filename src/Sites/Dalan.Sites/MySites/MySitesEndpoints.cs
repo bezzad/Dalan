@@ -36,6 +36,9 @@ internal sealed record TrafficJson(IEnumerable<TrafficEntry> Requests, bool Olde
 /// <summary>The sites, and what the guide in "My apps" needs: the sites domain (empty: sites are off) and the agent's server.</summary>
 internal sealed record MySitesJson(string Domain, string Scheme, string TunnelUrl, IEnumerable<SiteJson> Sites);
 
+/// <summary>SITE-53: the asked names a site could take, in the order asked.</summary>
+internal sealed record FreeNamesJson(string[] Free);
+
 /// <summary>ADM-32: the user gets beta versions of the agent.</summary>
 internal sealed record AgentChannelJson(bool Beta);
 
@@ -53,6 +56,15 @@ internal static class MySitesEndpoints
             var mine = await book.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted);
             return SitesJson.Ok(new MySitesJson(settings.Domain, settings.Scheme, settings.TunnelUrl,
                 mine.Select(s => SiteJson.Of(s, settings, hub, logins))));
+        });
+
+        // SITE-53: which of these names the user could take (the console guide suggests the first free one).
+        sites.MapGet("/free", async (HttpContext http, SiteBook book, IOptionsMonitor<SitesOptions> options) =>
+        {
+            var asked = http.Request.Query["names"].ToString().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (asked.Length > options.CurrentValue.MaxFreeNameChecks)
+                return SitesJson.Error(StatusCodes.Status400BadRequest, "too_many_names", "Ask for fewer names at once.");
+            return SitesJson.Ok(new FreeNamesJson(await book.FreeAsync(TunnelEndpoints.UserId(http), asked, http.RequestAborted)));
         });
 
         // ADM-32: "Receive beta versions of the agent" (CLI-159).

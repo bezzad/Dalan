@@ -21,6 +21,9 @@ public sealed class SitesOptions
     public int MaxSitesPerBuilder { get; set; }
     public int MaxNameLength { get; set; }
 
+    /// <summary>SITE-53: how many names one "which are free" question may ask about.</summary>
+    public int MaxFreeNameChecks { get; set; }
+
     /// <summary>Comma separated names nobody may take.</summary>
     public string ReservedNames { get; set; } = "";
 

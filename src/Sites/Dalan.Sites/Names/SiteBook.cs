@@ -68,6 +68,16 @@ public sealed class SiteBook(
         return await db.Sites.Where(s => s.OwnerUserId == userId).OrderBy(s => s.Name).ToListAsync(cancellationToken);
     }
 
+    /// <summary>SITE-53: of these names, the good ones that nobody but this user owns (free, or already theirs), as asked.</summary>
+    public async Task<string[]> FreeAsync(long userId, IEnumerable<string?> names, CancellationToken cancellationToken)
+    {
+        var settings = options.CurrentValue;
+        var good = names.Select(name => SiteName.Normalize(name, settings)).OfType<string>().Distinct().ToList();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var taken = await db.Sites.Where(s => good.Contains(s.Name) && s.OwnerUserId != userId).Select(s => s.Name).ToListAsync(cancellationToken);
+        return [.. good.Where(name => !taken.Contains(name))];
+    }
+
     public async Task<bool> ExistsAsync(string name, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

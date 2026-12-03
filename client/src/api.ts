@@ -550,6 +550,8 @@ export const api = {
   builderBots: async () => (await call<{ bots: BuilderBot[] }>("GET", "/api/builder/bots")).bots,
   createBot: (username: string, name: string) => call<NewToken>("POST", "/api/builder/bots", { username, name }),
   mySites: () => call<MySites>("GET", "/api/sites"),
+  /** SITE-53: which of these names this user could take, in the order asked. */
+  freeSiteNames: async (names: string[]) => (await call<{ free: string[] }>("GET", `/api/sites/free?names=${encodeURIComponent(names.join(","))}`)).free,
   /** NTF-12: `before` is the oldest id shown; `unread` lists only the unread ones (the bell, CLI-96). */
   inbox: (before?: number, unread = false) => call<InboxPage>("GET", `/api/inbox${inboxQuery(before, unread)}`),
   readInbox: (upTo: number) => call<null>("POST", "/api/inbox/read", { up_to: upTo }),

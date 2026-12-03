@@ -1,4 +1,4 @@
-// Rules: CLI-111, CLI-135, CLI-144, CLI-146, CLI-147, CLI-148, CLI-149, CLI-156, SITE-45
+// Rules: CLI-163, CLI-111, CLI-135, CLI-144, CLI-146, CLI-147, CLI-148, CLI-149, CLI-156, SITE-45
 // In a real browser, in both languages: the bot and site guides are setup flows. Every step is on the page, numbered;
 // the device or library picker changes the commands; the key shows as dots until the eye; the app's state is live.
 import { expect, test, type Page } from "@playwright/test";
@@ -149,6 +149,16 @@ for (const lang of ["en", "fa"] as const) {
     await steps.nth(1).locator(".chooser .choice", { hasText: "@mofidbot" }).click();
     await expect(steps.nth(2).locator(".waiting.ready")).toContainText("@mofidbot", { timeout: 8000 });
     await expect(steps.nth(3).locator(".command-line pre")).toHaveText("http://localhost:4173/@mofidbot");
+  });
+
+  test(`CLI-163 a bot chosen long after the page opened still gets its tick (${lang})`, async ({ page }) => {
+    await open(page, "/guide/bot", lang, true);
+    const steps = page.locator("ol.flow > li.flow-step");
+    // The box is not on the page while no bot is chosen; its first asking is over before the builder chooses.
+    await page.waitForTimeout(7000);
+    await steps.nth(1).locator(".chooser .choice", { hasText: "@mofidbot" }).click();
+    await expect(steps.nth(2).locator(".waiting.ready")).toContainText("@mofidbot", { timeout: 5000 });
+    await expect(steps.nth(2).locator(".waiting .spinner")).toHaveCount(0);
   });
 
   test(`CLI-144 the bot guide: no button while the list loads, a new bot on the page, an old bot only by choice (${lang})`, async ({ page }) => {
