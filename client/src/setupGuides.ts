@@ -264,7 +264,7 @@ export function botFlow(context: FlowContext): HTMLElement {
 
   /** CLI-147: log in, become a builder, or the list of bots and "New bot", then the form or "Replace token". */
   function pickPart(): (Node | string)[] {
-    if (!user) return [h("p", {}, t("tokenLogin")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: context.enter }, t("login")))];
+    if (!user) return [h("p", {}, t("tokenLogin")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => context.enter() }, t("login")))];
     if (!builder) return [h("p", {}, t("phoneRequired")), h("div", { class: "row" },
       h("button", { type: "button", class: "primary", onclick: () => context.go("/account/profile") }, t("verifyPhone")))];
     if (bots === null) return [h("p", { class: "note loading-note" }, t("loading"))];

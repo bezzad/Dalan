@@ -156,7 +156,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   const failed = (failure: unknown) => { error.textContent = t(errorText(failure)); };
 
   /** Opens the login screen (or the bot list). */
-  const enterButton = (label: string) => h("button", { type: "button", class: "primary", onclick: context.enter }, context.loggedIn ? t("chats") : label);
+  const enterButton = (label: string) => h("button", { type: "button", class: "primary", onclick: () => context.enter() }, context.loggedIn ? t("chats") : label);
 
   /** A link inside the site, without a page load. "/#plans" goes to the landing page, then to its plans. */
   function go(event: Event, href: string): void {

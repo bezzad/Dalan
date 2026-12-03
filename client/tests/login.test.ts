@@ -1,10 +1,10 @@
-// Rules: CLI-36, CLI-62, CLI-95
+// Rules: CLI-36, CLI-62, CLI-95, CLI-172
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loginErrorText } from "../src/app.ts";
 import { texts } from "../src/i18n.ts";
-import { clock, isReturning, loginLayout, loginOrder, markReturning } from "../src/login.ts";
+import { clock, isReturning, loginErrorKey, loginLayout, loginOrder, markReturning } from "../src/login.ts";
 
 const settings = { dev_login: false, email_login: true, github_login: true, password_min_length: 8, name_max_length: 64 };
 
@@ -130,5 +130,18 @@ test("CLI-123 the Google button opens the server's start address and every Googl
     const key = loginErrorText(`?login_error=${code}`);
     assert.ok(key && key !== "failed", code);
     assert.notEqual(texts.fa[key], texts.en[key]);
+  }
+});
+
+test("CLI-172 a click event is no login error, a real text key is", () => {
+  assert.equal(loginErrorKey({ type: "click" }), null);
+  assert.equal(loginErrorKey(undefined), null);
+  assert.equal(loginErrorKey("not a key"), null);
+  assert.equal(loginErrorKey("login"), "login");
+});
+
+test("CLI-172 no button hands its click event to the login screen", () => {
+  for (const file of ["public.ts", "setupGuides.ts"]) {
+    assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), /onclick: context\.enter\b(?!\()/, file);
   }
 });
