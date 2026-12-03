@@ -4,13 +4,14 @@ import { errorText } from "./app.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
 import { gate } from "./logo.ts";
+import { tunnel } from "./tunnel.ts";
 import { loginGuideSteps } from "./loginGuide.ts";
 import type { BuilderState } from "./panels.ts";
 import { botFlow, siteFlow } from "./setupGuides.ts";
 import { consoleFlow } from "./consoleGuide.ts";
 import { domainFlow } from "./domains.ts";
 import { stepper } from "./stepper.ts";
-import type { Language } from "./i18n.ts";
+import type { Language, TextKey } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { evenOddLogos, stripLogos, wordmarkLogos } from "./logos.ts";
 import { about, categoryName, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
@@ -74,6 +75,15 @@ const icons = {
   copy: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
   arrow: ["M4 12h16", "M14 6l6 6-6 6"],
 };
+
+/** CLI-40: the not-found page body: the tunnel, one short sentence and a button to the home page. `text`: another sentence than the address one. */
+export function notFoundSection(t: (key: TextKey) => string, go: (path: string) => void, text: TextKey = "notFoundText"): HTMLElement {
+  return h("section", { class: "not-found" },
+    tunnel(),
+    h("h2", {}, t("notFoundTitle")),
+    h("p", {}, t(text)),
+    h("button", { type: "button", class: "primary", onclick: () => go("/") }, t("home")));
+}
 
 /** CLI-45: the Dalan mark alone, a link to the home page, at the end of the chat header. */
 export function homeMark(name: string, go: (path: string) => void): HTMLElement {
@@ -311,11 +321,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       showcase(body);
       break;
     case "notFound":
-      body.append(h("section", { class: "not-found" },
-        gate(true),
-        h("h2", {}, t("notFoundTitle")),
-        h("p", {}, t("notFoundText")),
-        h("button", { type: "button", class: "primary", onclick: () => context.go("/") }, t("home"))));
+      body.append(notFoundSection(t, context.go));
       break;
     case "guide":
       // CLI-38: the install steps wait until the person picks a plan.

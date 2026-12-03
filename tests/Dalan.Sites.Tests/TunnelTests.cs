@@ -303,6 +303,24 @@ public class TunnelTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "SITE-57")]
+    public async Task SITE57_unknown_site_page_shows_the_tunnel_and_the_offline_page_does_not()
+    {
+        await using var app = await StartAsync(postgres);
+        var (_, _, key) = await app.BuilderAsync();
+        await app.Agent(key).SessionAsync("mysite");
+        app.Time.Advance(TimeSpan.FromSeconds(61));
+
+        var unknown = await (await app.Visitor("nothing").GetAsync("/", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var offline = await (await app.Visitor("mysite").GetAsync("/", Cancel)).Content.ReadAsStringAsync(Cancel);
+
+        Assert.Contains("class=\"tunnel\"", unknown, StringComparison.Ordinal);
+        Assert.Contains("۴۰۴", unknown, StringComparison.Ordinal);
+        Assert.DoesNotContain("http://", unknown.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", offline, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("Rule", "SITE-10")]
     public async Task SITE10_request_with_no_answer_in_time_gets_504()
     {
