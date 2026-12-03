@@ -4,6 +4,7 @@ import { backButton, linkButton } from "./buttons.ts";
 import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ContactMessage, type ShowcaseRequest } from "./api.ts";
 import { errorText, type App } from "./app.ts";
 import { ask } from "./ask.ts";
+import { dataTable } from "./table.ts";
 import { h } from "./dom.ts";
 import { toast } from "./toast.ts";
 import { siteStatsSection } from "./siteStats.ts";
@@ -81,8 +82,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       const heads: TextKey[] = ["agentVersion", "agentChannel", "agentTries", "agentSuccesses", "agentFailureRate", "agentState"];
       section.replaceChildren(h("h2", {}, t("agentUpdates")), versions.length === 0
         ? h("p", { class: "note" }, t("agentUpdatesNone"))
-        : h("div", { class: "table-wrap" }, h("table", { class: "admin-table" },
-          h("thead", {}, h("tr", {}, ...heads.map(head => h("th", {}, t(head))), h("th", {}))),
+        : dataTable(t("agentUpdates"), [...heads.map(t), t("colActions")],
           h("tbody", {}, ...versions.map(row => h("tr", {},
             ...agentUpdateCells(row, t, n).map(cell => h("td", { dir: "auto" }, cell)),
             h("td", {},
@@ -94,7 +94,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
               ...(row.public ? [] : [h("button", {
                 type: "button",
                 onclick: () => { api.makeAgentVersionPublic(row.version).then(() => { toast(t("saved")); return load(); }).catch(failed); },
-              }, t("agentMakePublic"))]))))))));
+              }, t("agentMakePublic"))])))))));
     }
     load().catch(failed);
     return section;
@@ -165,7 +165,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   const go = (path: string) => (event: Event) => { event.preventDefault(); app.go(path); };
 
   /** A table whose rows open `path(row)`. */
-  function table<T>(heads: TextKey[], rows: T[], cells: (row: T) => string[], path: (row: T) => string, suspended: (row: T) => boolean): HTMLElement {
+  function table<T>(title: TextKey, heads: TextKey[], rows: T[], cells: (row: T) => string[], path: (row: T) => string, suspended: (row: T) => boolean): HTMLElement {
     const body = h("tbody", {}, ...rows.map(row => {
       const [first, ...rest] = cells(row);
       return h("tr", { class: suspended(row) ? "suspended" : "", onclick: go(path(row)) },
@@ -173,8 +173,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
           ...(suspended(row) ? [" ", h("span", { class: "badge off" }, t("suspended"))] : [])),
         ...rest.map(cell => h("td", { dir: "auto" }, cell)));
     }));
-    return h("div", { class: "table-wrap" }, h("table", { class: "admin-table" },
-      h("thead", {}, h("tr", {}, ...heads.map(head => h("th", {}, t(head))))), body));
+    return dataTable(t(title), heads.map(t), body);
   }
 
   /** A list page: the search, the table and More. With no search it is everyone, newest first. */
@@ -202,9 +201,9 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     page(true).catch(failed);
   }
 
-  const userTable = (users: AdminUser[]) => table(["colName", "colContact", "builderState", "tabBots", "colJoined", "colLastActive"], users,
+  const userTable = (users: AdminUser[]) => table("tabUsers", ["colName", "colContact", "builderState", "tabBots", "colJoined", "colLastActive"], users,
     user => userCells(user, t, day), user => adminDetailPath("users", user.id), user => user.suspended);
-  const botTable = (bots: AdminBot[]) => table(["colName", "owner", "colUsers", "colLastSeen"], bots,
+  const botTable = (bots: AdminBot[]) => table("tabBots", ["colName", "owner", "colUsers", "colLastSeen"], bots,
     bot => botCells(bot, day), bot => adminDetailPath("adminBots", bot.id), bot => bot.suspended);
 
   /** A page's details as a list of names and values. */

@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   testMatch: "*.spec.ts",
+  testIgnore: "ui-baseline.spec.ts",
   timeout: 30_000,
   forbidOnly: true,
   reporter: "list",

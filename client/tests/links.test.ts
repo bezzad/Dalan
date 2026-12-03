@@ -1,4 +1,4 @@
-// Rules: CLI-170, CLI-171, CON-42
+// Rules: CLI-170, CLI-171, CON-47
 // The guard of docs/UI.md "Buttons and links": no bare, underlined text link anywhere on the site or in the console.
 // Every <a> is a link button or one of the listed parts (a menu item, a whole row, a whole card, the logo).
 import assert from "node:assert/strict";
@@ -105,7 +105,7 @@ test("CLI-171 the rule is written down where every session reads it", () => {
   assert.match(claude, /no bare text link/i);
 });
 
-test("CON-42 the console has no bare text link either", () => {
+test("CON-47 the console has no bare text link either", () => {
   const dir = new URL("../../agent/Dalan.Agent/Console/web/", import.meta.url);
   const files = readdirSync(dir).filter(name => /\.(js|html)$/.test(name));
   for (const name of files) {
@@ -128,7 +128,8 @@ test("CON-42 the console has no bare text link either", () => {
 test("CLI-170 the passkey gate page has no bare text link either", () => {
   const page = readFileSync(new URL("../../src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs", import.meta.url), "utf8");
   // Its one <a> ("Log in with Dalan") has the look of its second button: a border, round corners, no underline.
-  for (const anchor of page.matchAll(/<a\s[^>]*>/g)) assert.match(anchor[0], /class="second"/, anchor[0]);
-  assert.match(page, /\.second\{[^}]*border:1px solid[^}]*border-radius:12px[^}]*text-decoration:none/);
+  for (const anchor of page.matchAll(/<a\s[^>]*>/g)) assert.match(anchor[0], /class="button second"/, anchor[0]);
+  assert.match(page, /UiStyles.Controls/);
+  assert.match(page, /\.second\{[^}]*text-decoration:none/);
   assert.doesNotMatch(page, /text-decoration:underline/);
 });

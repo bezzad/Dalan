@@ -7,7 +7,7 @@ Read first:
 - `docs/ARCHITECTURE.md`: services, communication, data, scale, decisions log.
 - `docs/TESTING.md`: rule IDs, test-first workflow, test kinds.
 - `docs/SERVER.md`: Iran server setup, deploy, backup, shutdown drill.
-- `docs/UI.md`: the UI design system (page frame, cards, buttons, toasts). Every screen follows it. Buttons and links: no bare text link anywhere (site, guides, console, gate pages); every link is a variant from its table, made with `client/src/buttons.ts`; `client/tests/links.test.ts` guards it.
+- `docs/UI.md`: the canonical design system. Reuse `ui/tokens.css`, `ui/controls.css` and the production factories listed there. Check variants in the Development gallery and review the advisory Playwright evidence.
 - `docs/CONSOLE.md`: `dalan console` (the web console for Claude Code): user guide, commands, security, endpoints.
 - `docs/PAGES.md`: every page of the web app, its address, its file and who sees it. Read it before touching a screen.
 - `openspec/specs/`: current rules. `openspec/changes/`: work in progress, one change per milestone.
@@ -64,7 +64,7 @@ openspec/                          specs and changes
 11. Never build or test on the owner's PC: it overloads it (owner, 2026-11-24). Push the branch, open a PR, run CI on GitHub Actions (`gh workflow run ci --repo bezzad/Dalan --ref <branch>`) and wait for it. The repo may be private, so minutes cost money: run CI once per PR, never as a check-in loop; a normal run is Linux only, and the agent for every system is built only in a release (`-f deploy=true`, DEL-10, docs/TESTING.md). When CI is green, do a final code review of the whole diff and merge it yourself; if not, fix, push and run CI again. Never merge with a red or skipped CI.
 12. Keep docs short and current.
 13. Legal duty: the real IP address, port and time of every user and bot are recorded (`admin.access_log`) to answer cyber police (FATA) complaints. Never read `X-Forwarded-For` yourself: use `HttpContext.Connection` (the host makes it real, only from `Dalan:TrustedProxies`). Every door that knows its caller calls `IAccessLog`; every sent SMS or email code is recorded with its phone number or email. A new proxy or load balancer goes into `Dalan:TrustedProxies`. Rules `SEC-10`, `SEC-11`, `ADM-01` to `ADM-04`, `ADM-16`; `docs/ARCHITECTURE.md` section 11.
-14. No bare text link anywhere (site, guides, console, gate pages): every link or action is a button variant from `docs/UI.md` "Buttons and links" (CLI-170, CLI-171, CON-42), made with `client/src/buttons.ts`. `client/tests/links.test.ts` fails CI otherwise (owner, 2026-12-03).
+14. Use the link and button variants in `docs/UI.md` (CLI-170, CLI-171, CON-47). Reuse the client or embedded console helper for the surface. The client link tests cover the website, console and gate pages.
 
 ## Working with the owner
 

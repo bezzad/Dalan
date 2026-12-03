@@ -81,3 +81,15 @@ This draft makes no production changes and must not be used to approve or update
 
 ## Owner clarification (2026-12-03)
 The consolidated design system SHALL supersede the previous design system, not coexist with it. Update docs/UI.md in place as the single normative visual reference; reconcile existing OpenSpec requirements and agent instructions with it. Migrate all consumers incrementally, then remove obsolete duplicate tokens, component implementations and conflicting rules only after equivalent behavior and visual regression checks. Preserve approved visual values, semantic variants and isolated runtime packaging. The /design-system gallery must consume the same production primitives, never a parallel theme. This clarification does not authorize a redesign or bypass the browser baseline gate.
+
+## PR #300 implementation log
+
+- [x] Verified the original PR head `13aa0239900685b1260c073a98dc13ca0d79aed4` and successful fixture CI run 47196979506.
+- [x] Integrated main at `f60c2d46aa3d26de1842b9d4ec8ad807eb5cdf6e`. The pre-style baseline is `4e1b6771e77fcd6d9d52a7ce9daa208206152ac5`.
+- [x] Inspected the live Persian landing page at desktop and mobile widths, and mobile sign-in, in Chromium. Inspected ngrok's live landing and sign-in. Its authenticated dashboard redirected to sign-in.
+- [x] Inspected fixture baselines for the dashboard app list, admin users, dark login, dark console and 404. The weak borders on dark login and console controls are visible in the baseline. This change uses a separate accessible control-border token rather than darkening the decorative dividers.
+- [x] Consolidated shared tokens and control styles, migrated standalone gates and added the development gallery and canonical documentation.
+- [ ] Verify the final full capture matrix, review comparisons and publish results in the PR.
+- [ ] Verify advisory UI workflow and full CI on the PR head.
+
+The approved implementation plan supersedes this audit's early owner-review checkpoints. The original CI artifact metadata is accessible, but its storage endpoint could not be reached from Cloud. The advisory workflow recreates the before images from the integrated baseline and uses identical test fixtures for both revisions.

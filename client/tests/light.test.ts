@@ -87,6 +87,7 @@ test("CLI-128 the words in both languages", () => {
 
 test("CLI-128 the light is at the icon's bottom right in both directions, with a colour for each state in both themes", () => {
   const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  const tokens = readFileSync(new URL("../../ui/tokens.css", import.meta.url), "utf8");
   const rule = css.match(/\n\.light \{([^}]*)\}/)?.[1] ?? "";
 
   assert.match(rule, /position: absolute/);
@@ -95,6 +96,6 @@ test("CLI-128 the light is at the icon's bottom right in both directions, with a
   assert.doesNotMatch(rule, /inset-inline|left:/);
   for (const state of ["on", "slow", "off"]) {
     assert.match(css, new RegExp(`\\.light\\.${state} \\{ background: var\\(--light-${state}\\); \\}`));
-    assert.equal(css.match(new RegExp(`--light-${state}: #`, "g"))?.length, 3, `--light-${state} in light and both dark blocks`);
+    assert.match(tokens, new RegExp(`--light-${state}: light-dark\\(#[a-f0-9]+, #[a-f0-9]+\\)`));
   }
 });

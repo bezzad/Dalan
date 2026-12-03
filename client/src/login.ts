@@ -6,6 +6,7 @@ import { ApiError, api, type AuthSettings, type LoginAnswer, type User } from ".
 import { errorText } from "./app.ts";
 import { latinDigits, phoneNumber } from "./digits.ts";
 import { h } from "./dom.ts";
+import { field as controlField } from "./field.ts";
 import { type Language, type LangStorage, type TextKey, texts } from "./i18n.ts";
 import { glyph } from "./icon.ts";
 import { gate } from "./logo.ts";
@@ -132,8 +133,7 @@ export function loginScreen(
 
   /** CLI-112: a label above its box, always the same space between them; `extra` sits at the label's end. */
   function field(id: string, label: TextKey, input: Node, extra: Node | null = null): HTMLElement {
-    const name = h("label", { for: id }, t(label));
-    return h("div", { class: "field" }, extra ? h("div", { class: "field-head" }, name, extra) : name, input);
+    return controlField(id, t(label), input, extra);
   }
 
   const backToChoices = () => backButton(t("back"), () => choices());

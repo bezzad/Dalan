@@ -2,6 +2,7 @@
 // the page at once, numbered on one line down the start side. A picker of devices or libraries, one-line commands with
 // Copy (a secret hidden until the eye is pressed), a live "waiting" box and a live traffic table.
 import type { SiteRequest, TrafficPage, TrafficQuery } from "./api.ts";
+import { dataTable } from "./table.ts";
 import { h } from "./dom.ts";
 import type { TextKey } from "./i18n.ts";
 import { glyph, type GlyphName } from "./icon.ts";
@@ -218,10 +219,8 @@ export function trafficTable(t: T, time: (date: string) => string, n: (value: nu
   rows.append(emptyRow());
   const older = h("button", { type: "button", class: "small", disabled: true, onclick: () => void back() }, t("trafficOlder"));
   const newer = h("button", { type: "button", class: "small", disabled: true, onclick: () => void forward() }, t("trafficNewer"));
-  const wrap = h("div", { class: "table-wrap traffic" }, h("table", {},
-    h("thead", {}, h("tr", {}, ...(["trafficTime", "trafficAddress", "trafficMethod", "trafficPath", "trafficStatus", "trafficDuration"] as const)
-      .map(key => h("th", {}, t(key))))),
-    rows));
+  const headings = ["trafficTime", "trafficAddress", "trafficMethod", "trafficPath", "trafficStatus", "trafficDuration"] as const;
+  const wrap = dataTable(t("trafficTitle"), headings.map(t), rows, "traffic");
   // The page buttons sit under the table's box, not in it.
   const table = paged ? h("div", { class: "column" }, wrap, h("div", { class: "row pages" }, newer, older)) : wrap;
   // The newest id the live page has; the oldest id shown, and the `before` of each page back (empty on the live page).

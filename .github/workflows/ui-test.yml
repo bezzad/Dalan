@@ -30,7 +30,6 @@ jobs:
         run: npm ci && npm run check && npm run build && npm test
       - name: Playwright browser tests
         env:
-          DALAN_CAPTURE_UI: '1'
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
         run: |
@@ -46,5 +45,73 @@ jobs:
           path: |
             tests/client-e2e/playwright-report
             tests/client-e2e/test-results
+          if-no-files-found: warn
+          retention-days: 30
+
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, chromium-tablet, chromium-mobile, webkit-desktop, webkit-tablet, webkit-mobile]
+    env:
+      DALAN_BASELINE_REVISION: 4e1b6771e77fcd6d9d52a7ce9daa208206152ac5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            tests/client-e2e/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build both revisions and render standalone fixtures
+        run: |
+          baseline="$RUNNER_TEMP/dalan-before"
+          git worktree add --detach "$baseline" "$DALAN_BASELINE_REVISION"
+          (cd "$baseline/client" && npm ci && npm run build)
+          (cd client && npm ci && npm run build)
+          dotnet run --project tests/client-e2e/gate-fixtures -p:UiSource="$baseline" -- "$RUNNER_TEMP/gates-before"
+          dotnet run --project tests/client-e2e/gate-fixtures -- "$RUNNER_TEMP/gates-after"
+      - name: Install browser and comparison tools
+        env:
+          DALAN_PROJECT: ${{ matrix.project }}
+        run: |
+          npm --prefix tests/client-e2e ci --no-audit --no-fund
+          (cd tests/client-e2e && npx playwright install --with-deps "${DALAN_PROJECT%%-*}")
+          python3 -m venv "$RUNNER_TEMP/dalan-visual"
+          "$RUNNER_TEMP/dalan-visual/bin/pip" install 'Pillow==13.0.0'
+      - name: Capture before
+        working-directory: tests/client-e2e
+        env:
+          DALAN_PROJECT: ${{ matrix.project }}
+        run: |
+          DALAN_UI_SOURCE="$RUNNER_TEMP/dalan-before" DALAN_UI_REVISION="$DALAN_BASELINE_REVISION" \
+          DALAN_UI_GATES="$RUNNER_TEMP/gates-before" DALAN_UI_CAPTURE=ui-evidence/before DALAN_UI_OUTPUT=ui-evidence/before-results \
+            npx playwright test -c playwright.visual.config.ts --project "$DALAN_PROJECT" --workers 2
+      - name: Capture after
+        if: success() || failure()
+        working-directory: tests/client-e2e
+        env:
+          DALAN_PROJECT: ${{ matrix.project }}
+        run: |
+          DALAN_UI_REVISION="$GITHUB_SHA" DALAN_UI_GATES="$RUNNER_TEMP/gates-after" \
+          DALAN_UI_CAPTURE=ui-evidence/after DALAN_UI_OUTPUT=ui-evidence/after-results \
+            npx playwright test -c playwright.visual.config.ts --project "$DALAN_PROJECT" --workers 2
+      - name: Compare captures
+        if: success() || failure()
+        run: '"$RUNNER_TEMP/dalan-visual/bin/python" tests/client-e2e/compare-ui.py tests/client-e2e/ui-evidence'
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-visual-${{ matrix.project }}
+          path: tests/client-e2e/ui-evidence
           if-no-files-found: warn
           retention-days: 30

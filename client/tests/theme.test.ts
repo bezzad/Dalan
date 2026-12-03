@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { Theme } from "../src/theme.ts";
+import { Theme, barColors } from "../src/theme.ts";
 
 function fakes() {
   const store = new Map<string, string>();
@@ -42,12 +42,12 @@ test("CLI-35 an old kept \"system\" choice follows the device", () => {
   assert.equal(new Theme(root, storage, true).current, "dark");
 });
 
-test("CLI-35 the style sheet has dark colours for the device and for the choice, and code stays dark", () => {
-  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\)/);
-  assert.match(css, /:root\[data-theme="dark"\] \{/);
-  // The light code background is as dark as the dark one: code blocks look the same in both themes.
-  const lightCode = /:root \{[^}]*--code-bg: #([0-9a-f]{6})/.exec(css)![1]!;
-  assert.ok(parseInt(lightCode.slice(0, 2), 16) < 0x30, `light --code-bg #${lightCode} must be dark`);
-  assert.doesNotMatch(css, /main\.public\.dark/);
+test("CLI-35 theme selection resolves the canonical light and dark colors", () => {
+  const css = readFileSync(new URL("../../ui/tokens.css", import.meta.url), "utf8");
+  assert.match(css, /:root \{\s*color-scheme: light dark;/);
+  assert.match(css, /:root\[data-theme="light"\] \{ color-scheme: light; \}/);
+  assert.match(css, /:root\[data-theme="dark"\] \{ color-scheme: dark; \}/);
+  const codeColors = /--code-bg: light-dark\(#([0-9a-f]{6}), #([0-9a-f]{6})\)/.exec(css)!;
+  for (const codeColor of codeColors.slice(1)) assert.ok(parseInt(codeColor.slice(0, 2), 16) < 0x30);
+  assert.ok(css.includes(`--bg: light-dark(${barColors.light}, ${barColors.dark})`));
 });

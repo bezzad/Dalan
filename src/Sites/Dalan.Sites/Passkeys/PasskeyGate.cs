@@ -447,7 +447,7 @@ internal sealed partial class PasskeyGate(
         response.Headers.XContentTypeOptions = "nosniff";
         if (HttpMethods.IsHead(http.Request.Method)) return;
         await response.WriteAsync(PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1",
-            http.Request.Cookies[DeviceCookie] == "1", passkeySite), http.RequestAborted);
+            http.Request.Cookies[DeviceCookie] == "1", passkeySite, http.Request.Headers.AcceptLanguage.ToString()), http.RequestAborted);
     }
 
     private static Task PageAsync(HttpContext http, int status, string code)
