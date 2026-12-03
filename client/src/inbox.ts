@@ -1,5 +1,6 @@
 // CLI-96: the bell in the header. The unread count, a panel with only the unread notices, "More", and a tap opens a notice's link.
 // What the panel shows is marked read, so it never shows there again; the inbox page (CLI-127) keeps it, as read.
+import { linkButton } from "./buttons.ts";
 import { api, type Notice } from "./api.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
@@ -40,11 +41,7 @@ export function bellMenu(language: Language, go: (path: string) => void): HTMLEl
   const summary = h("summary", { class: "round", title: t("inbox"), "aria-label": t("inbox") }, glyph("bell"), count);
   const list = h("ul", { class: "notices" });
   const more = h("button", { type: "button", class: "small", hidden: true }, t("more"));
-  const all = h("a", { class: "all", href: inboxPath, onclick: (event: Event) => {
-    event.preventDefault();
-    menu.open = false;
-    go(inboxPath);
-  } }, t("inboxAll"));
+  const all = linkButton(inboxPath, t("inboxAll"), { go, small: true, before: () => { menu.open = false; } });
   const panel = h("div", { class: "panel" }, h("strong", { class: "head" }, t("inbox")), list, more, all);
   const menu = h("details", { class: "menu bell" }, summary, panel);
   let shown: Notice[] = [];

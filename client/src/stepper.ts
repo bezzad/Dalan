@@ -1,5 +1,6 @@
 // CLI-64: the login guide as a stepper. The step to do now is open; a step already done is green and closed.
 // The bot and site guides are setup flows instead (CLI-111, flow.ts).
+import { backButton } from "./buttons.ts";
 import { codeBlock, tabbed } from "./codeView.ts";
 import { h } from "./dom.ts";
 import type { GuideStep } from "./guide.ts";
@@ -48,7 +49,7 @@ export function stepper(options: StepperOptions): HTMLElement {
       ...(step.code ? [codeBlock(step.code, t)] : []),
       ...(step.samples ? tabbed(step.samples, t) : []),
       h("div", { class: "row" },
-        ...(i > 0 ? [h("button", { type: "button", class: "link", onclick: () => { open = i - 1; draw(); } }, t("stepBack"))] : []),
+        ...(i > 0 ? [backButton(t("stepBack"), () => { open = i - 1; draw(); }, false)] : []),
         ...(i < steps.length - 1 ? [h("button", { type: "button", class: "primary", onclick: () => { pressed[i] = true; open = i + 1; draw(); } }, t("stepNext"))] : [])));
   }
 

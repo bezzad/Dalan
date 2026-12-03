@@ -92,6 +92,7 @@ export function homeMark(name: string, go: (path: string) => void): HTMLElement 
 /** The logo and the name, a link to the home page. Every page has it at the top (owner, 2026-11-20). */
 export function siteBrand(name: string, go: (path: string) => void): HTMLElement {
   return h("h1", {}, h("a", {
+    class: "home",
     href: "/",
     onclick: event => {
       event.preventDefault();
@@ -166,7 +167,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     if (page !== "landing") context.go(href);
     document.getElementById(hash)?.scrollIntoView({ behavior: "smooth" });
   }
-  const link = (href: string, label: string, kind = "") => h("a", { href, class: kind, onclick: event => go(event, href) }, label);
+  // CLI-170: a header, menu or footer item ("nav"), never a bare text link.
+  const link = (href: string, label: string, kind = "nav") => h("a", { href, class: kind, onclick: event => go(event, href) }, label);
   /** CLI-136: the big call of the landing page, for everyone: to the plans, where each plan opens its guide (owner, 2026-11-29). */
   const startButton = () => h("button", { type: "button", class: "primary", onclick: event => go(event, "/#plans") }, labels[lang].start);
 
@@ -234,7 +236,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         h("ol", {}, ...privacyPoints(language.current, values, n).map(point => h("li", {}, point))))));
       break;
     case "privacyPreferences":
-      body.append(...privacyPreferences(context.consent, lang, label => link("/privacy", label)));
+      body.append(...privacyPreferences(context.consent, lang, label => link("/privacy", label, "button")));
       break;
     case "faq":
       body.append(h("h2", { class: "title" }, t("faq")));
@@ -325,7 +327,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("p", {}, product.text),
           link(product.guide, labels[lang].getStarted, "button primary")))),
         // CLI-97: a site's visitors can log in with Dalan.
-        h("p", { class: "note" }, t("guideLoginAsk"), " ", link("/guide/login", t("guideLoginLink"))));
+        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), link("/guide/login", t("guideLoginLink"), "button")));
       break;
     case "guideBot":
       // CLI-111: the setup flow; a visitor sees every step, and the token step asks them to log in.
@@ -419,7 +421,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         h("div", { class: "row wrap" }, startButton(), link("/showcase", t("showcase"), "button"))));
     // The install line needs the site address from the public settings; the links come right away.
     const links = h("div", { class: "row wrap more" },
-      link("/guide/site", tryNow[lang].site, "arrow"), link("/guide/bot", tryNow[lang].bot, "arrow"));
+      link("/guide/site", tryNow[lang].site, "button arrow"), link("/guide/bot", tryNow[lang].bot, "button arrow"));
     for (const a of links.children) a.append(icon("arrow"));
     tryPart.append(links);
     (numbers ??= api.publicSettings()).then(values => links.before(installLine(values.site_url), demo(values)), () => numbers = null);
@@ -589,6 +591,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
 
     const card = (bot: ShowcaseBot) => h("li", {},
       h("a", {
+        class: "row-open",
         href: `/@${bot.username}`,
         onclick: event => {
           event.preventDefault();
@@ -644,7 +647,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       column(labels[lang].product, ...products[lang].map(product => link(product.guide, product.label)), link("/showcase", t("showcase"))),
       column(labels[lang].resources, link("/guide", t("guide")), link("/faq", t("faq")), link("/privacy", t("privacy")),
         link(preferencesPath, privacyPrefs[lang].settings), link("/changelog", t("changelog")),
-        h("a", { href: "/llms.txt" }, "llms.txt"), h("a", { href: "/dalan.mjs" }, "dalan.mjs")),
+        h("a", { class: "nav", href: "/llms.txt" }, "llms.txt"), h("a", { class: "nav", href: "/dalan.mjs" }, "dalan.mjs")),
       column(t("appName"), link("/about", t("about")), link("/contact", t("contact")))),
     copyright,
     h("div", { class: "wordmark", "aria-hidden": "true" }, t("appName")));

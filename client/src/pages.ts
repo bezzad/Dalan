@@ -379,7 +379,7 @@ export interface CookieItem {
 /** CLI-131, CLI-132: the words of the cookie pill and of `/privacy-preferences`. The audit is in openspec change m70. */
 export const privacyPrefs: Record<Lang, {
   notice: string; settings: string; reject: string; accept: string;
-  title: string; intro: [string, string, string]; cardTitle: string; cardText: string;
+  title: string; intro: string; privacyButton: string; cardTitle: string; cardText: string;
   choices: string; rejectAll: string; acceptAll: string; required: string; alwaysOn: string; optional: string;
   noneTitle: string; noneText: string; cookie: string; storage: string; saved: string; items: CookieItem[];
 }> = {
@@ -389,7 +389,8 @@ export const privacyPrefs: Record<Lang, {
     reject: "رد",
     accept: "پذیرش",
     title: "تنظیمات حریم خصوصی",
-    intro: ["تعیین کنید دالان چه چیزی را در مرورگر شما نگه دارد. برای اینکه بدانید چه چیزی را و چرا نگه می‌داریم، ", "صفحه‌ی حریم خصوصی", " را بخوانید."],
+    intro: "تعیین کنید دالان چه چیزی را در مرورگر شما نگه دارد. برای اینکه بدانید چه چیزی را و چرا نگه می‌داریم، صفحه‌ی حریم خصوصی را بخوانید.",
+    privacyButton: "حریم خصوصی",
     cardTitle: "انتخاب کنید داده‌هایتان چگونه استفاده شود",
     cardText: "هر چیزی که نگه می‌داریم در یکی از دو گروه است. گروه ضروری همیشه روشن است و گروه اختیاری به انتخاب شماست. هر مورد را باز کنید تا ببینید چه چیزی را نگه می‌دارد.",
     choices: "انتخاب شما",
@@ -432,7 +433,8 @@ export const privacyPrefs: Record<Lang, {
     reject: "Reject",
     accept: "Accept",
     title: "Privacy preferences",
-    intro: ["Decide what Dalan keeps in your browser. For what we collect and why, read our ", "privacy page", "."],
+    intro: "Decide what Dalan keeps in your browser. For what we collect and why, read our privacy page.",
+    privacyButton: "Privacy",
     cardTitle: "Choose how we use your data",
     cardText: "Everything we keep falls under one of two groups. Required stays on. Optional is your call. Open an item to see what it keeps.",
     choices: "Your choices",

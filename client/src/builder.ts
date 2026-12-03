@@ -1,4 +1,5 @@
 // "My bots" (CLI-24, CLI-49): /bots is the list, /bots/new the create form, /bots/<username> one bot's own page.
+import { backButton, linkButton } from "./buttons.ts";
 import { ApiError, api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { codeBlock } from "./codeView.ts";
@@ -25,7 +26,7 @@ function failedWith(app: App) {
 
 /** The page title row (docs/UI.md): Back, the title, then the main action. */
 function titleRow(back: () => void, backText: string, title: string, ...action: HTMLElement[]): HTMLElement {
-  return h("header", {}, h("button", { type: "button", class: "link", onclick: back }, backText), h("h1", {}, title), ...action);
+  return h("header", {}, backButton(backText, back), h("h1", {}, title), ...action);
 }
 
 /** CLI-23: for a user who is not a builder yet, the next step, right here (My bots and My apps). */
@@ -171,7 +172,7 @@ export function botPageScreen(app: App, username: string): Screen {
   const title = h("h1", { dir: "auto" }, `@${username}`);
   // CLI-110: no run guide on the page; Documentation points to the public one.
   const element = h("main", { class: "wide" },
-    h("header", {}, h("button", { type: "button", class: "link", onclick: () => app.go("/bots") }, t("back")), title,
+    h("header", {}, backButton(t("back"), () => app.go("/bots")), title,
       docsMenu("bots", t, path => app.go(path))), body);
 
   let bot: BuilderBot | null = null;
@@ -281,10 +282,7 @@ export function botPageScreen(app: App, username: string): Screen {
     const head = h("label", { for: `site-${current.id}` }, t("linkedApp"));
     if (sites.length === 0 && !current.site) {
       return h("section", { class: "card column" }, h("strong", {}, t("linkedApp")),
-        h("p", { class: "note" }, t("linkedAppNone"), " ", h("a", { href: "/apps", onclick: event => {
-          event.preventDefault();
-          app.go("/apps");
-        } }, t("myApps"))));
+        h("p", { class: "note" }, t("linkedAppNone")), linkButton("/apps", t("myApps"), { go: app.go, small: true, glyph: "apps" }));
     }
     const select = h("select", { id: `site-${current.id}` },
       ...siteChoices(sites, current.site).map(choice =>
@@ -317,11 +315,10 @@ export function botPageScreen(app: App, username: string): Screen {
     return h("section", { class: "card token" },
       h("p", {}, t("tokenOnce")),
       codeBlock(shown.token, t),
-      h("p", {}, t("tokenNext"), " ", h("a", { href: path, onclick: event => {
-        event.preventDefault();
-        if (bot) openGuide(bot, "steps");
-      } }, t("guideTitle"))),
-      h("div", { class: "row" }, h("button", { type: "button", onclick: () => { token = null; draw(); } }, t("close"))));
+      h("p", {}, t("tokenNext")),
+      h("div", { class: "row" },
+        linkButton(path, t("guideTitle"), { variant: "primary", glyph: "book", go: () => { if (bot) openGuide(bot, "steps"); } }),
+        h("button", { type: "button", onclick: () => { token = null; draw(); } }, t("close"))));
   }
 
   // CLI-29: ask to be listed, change the entry (each change waits for review), or leave.

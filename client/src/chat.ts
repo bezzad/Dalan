@@ -43,7 +43,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     header.showAction(key === null ? null : t(key));
   };
   const pinBar = h("button", { type: "button", class: "pinned", dir: "auto", hidden: true });
-  const older = h("button", { type: "button", class: "link", hidden: true }, t("older"));
+  const older = h("button", { type: "button", class: "small", hidden: true }, t("older"));
   const list = h("ol", { class: "messages" });
   const scroller = h("div", { class: "scroller" }, older, list);
   const keyboard = h("div", { class: "keyboard" });
@@ -125,7 +125,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       case "html": return htmlCard(file, src);
       case "player": return player(src, file);
       case "video": return h("video", { src, controls: true, preload: "metadata", onloadedmetadata: () => { if (following) toEnd(); } });
-      default: return h("a", { href: src, download: file.name, dir: "auto" }, `📄 ${file.name} (${size(file.size)})`);
+      // CLI-170: any other file is a Download button with its name and size.
+      default: return h("a", { class: "button small file", href: src, download: file.name, dir: "auto" }, `📄 ${file.name} (${size(file.size)})`);
     }
   }
 

@@ -1,6 +1,7 @@
 // CLI-39: "My apps": the builder's sites (SITE-16), one row each (name, address, online), kept fresh while the screen is
 // open, "New app" and Documentation (CLI-110). A row opens the app's own page (CLI-140, appPage.ts), where it is changed.
 // The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
+import { backButton } from "./buttons.ts";
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { defaultSiteName, httpCommand } from "./appGuide.ts";
@@ -23,7 +24,7 @@ export function appsScreen(app: App): Screen {
   const body = h("div", { class: "scroller" });
   const element = h("main", { class: "wide" });
   const title = (...actions: HTMLElement[]) => h("header", {},
-    h("button", { type: "button", class: "link", onclick: () => app.go("/") }, t("back")),
+    backButton(t("back"), () => app.go("/")),
     h("h1", {}, t("myApps")), ...actions);
   element.replaceChildren(title(), body);
 

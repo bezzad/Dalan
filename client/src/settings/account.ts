@@ -56,7 +56,7 @@ export function sessionsCard(app: App): HTMLElement {
         ...(session.current ? [h("span", { class: "badge ok" }, t("thisDevice"))] : [])),
       h("span", { class: "note" }, ...(session.address ? [h("bdi", { dir: "ltr" }, session.address), " · "] : []),
         t("lastUsed").replace("{n}", app.language.dateTime(session.last_used_at))),
-      ...(session.current ? [] : [h("button", { type: "button", class: "link", onclick: () => {
+      ...(session.current ? [] : [h("button", { type: "button", class: "small", onclick: () => {
         api.endSession(session.id).then(load, failed);
       } }, t("endSession"))]))));
   }
@@ -80,7 +80,7 @@ export function allowedSitesCard(app: App): HTMLElement {
       h("div", { class: "line" }, h("strong", { dir: "ltr" }, site.url ? new URL(site.url).host : site.client_id)),
       h("span", { class: "note" }, t(site.email ? "allowedWithEmail" : "allowedNoEmail"), " · ",
         t("allowedSince").replace("{n}", app.language.dateTime(site.created_at))),
-      h("button", { type: "button", class: "link", onclick: async () => {
+      h("button", { type: "button", class: "small", onclick: async () => {
         if (!await ask(t, t("allowedRemoveConfirm").replace("{name}", site.client_id), "allowedRemove", true)) return;
         api.removeAllowedSite(site.client_id).then(() => { toast(t("allowedRemoved")); load(); }, failed);
       } }, t("allowedRemove"))))));

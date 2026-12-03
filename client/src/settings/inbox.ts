@@ -1,5 +1,6 @@
 // CLI-127: the inbox page. Every notice, newest first, with "More": unread ones bold, read ones grey. Each one has "Mark read"
 // or "Mark unread" and "Delete"; the page has "Mark all read" and "Clear all" (asks first). The bell (CLI-96) shows only unread ones.
+import { smallButton } from "../buttons.ts";
 import { api, type Notice } from "../api.ts";
 import { errorText, type App } from "../app.ts";
 import { ask } from "../ask.ts";
@@ -48,21 +49,21 @@ export function inboxSection(app: App): HTMLElement {
 
   const row = (notice: Notice) => {
     const link = noticeLink(notice.link);
-    const title = link
-      ? h("a", { class: "title", dir: "auto", href: link, onclick: async (event: Event) => {
-        event.preventDefault();
-        if (!notice.read) await setRead(notice, true);
-        app.go(link);
-      } }, notice.title)
-      : h("strong", { class: "title", dir: "auto" }, notice.title);
+    const title = h("strong", { class: "title", dir: "auto" }, notice.title);
+    // CLI-170: a notice with a page has Open, a button like the others in its row.
+    const open = link ? [smallButton(t("open"), () => void (async () => {
+      if (!notice.read) await setRead(notice, true);
+      app.go(link);
+    })())] : [];
     return h("li", { class: notice.read ? "notice" : "notice unread" },
       h("div", { class: "line" },
         h("div", { class: "who" }, title,
           ...(notice.text ? [h("span", { class: "note", dir: "auto" }, notice.text)] : []),
           h("span", { class: "note when" }, app.language.dateTime(notice.at))),
-        h("button", { type: "button", class: "link", onclick: () => void setRead(notice, !notice.read) },
+        ...open,
+        h("button", { type: "button", class: "small", onclick: () => void setRead(notice, !notice.read) },
           t(notice.read ? "markUnread" : "markRead")),
-        h("button", { type: "button", class: "link", onclick: () => void remove(notice) }, t("delete"))));
+        h("button", { type: "button", class: "small", onclick: () => void remove(notice) }, t("delete"))));
   };
 
   function draw(): void {

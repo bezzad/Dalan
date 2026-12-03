@@ -1,4 +1,5 @@
 // The list of the user's bots, and a field to open a bot by its username.
+import { linkButton } from "./buttons.ts";
 import { api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { ask } from "./ask.ts";
@@ -43,6 +44,7 @@ export function botsScreen(app: App): Screen {
       list.replaceChildren(...(bots.length === 0 ? [h("li", { class: "note" }, t("noBots"))] : []), ...bots.map(bot =>
         h("li", {},
           h("a", {
+            class: "row-open",
             href: `/@${bot.username}`,
             onclick: event => {
               event.preventDefault();
@@ -94,13 +96,8 @@ export function botsScreen(app: App): Screen {
     error,
     list,
     // CLI-26: the public pages, from inside the app too.
-    h("nav", { class: "links" }, ...([["", "home"], ["showcase", "showcase"], ["faq", "faq"], ["privacy", "privacy"]] as const).map(([path, label]) => h("a", {
-      href: `/${path}`,
-      onclick: event => {
-        event.preventDefault();
-        app.go(`/${path}`);
-      },
-    }, t(label)))));
+    h("nav", { class: "links" }, ...([["", "home"], ["showcase", "showcase"], ["faq", "faq"], ["privacy", "privacy"]] as const).map(([path, label]) =>
+      linkButton(`/${path}`, t(label), { go: app.go, small: true }))));
 
   keepLightsLive(element, app.statusRefreshSeconds, () => api.bots(), () => lights);
 

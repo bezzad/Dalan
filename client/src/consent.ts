@@ -87,7 +87,8 @@ export function privacyPreferences(consent: Consent, lang: Lang, privacyLink: (l
   ])));
   return [
     h("h2", { class: "title" }, words.title),
-    h("p", { class: "prefs-lead" }, words.intro[0], privacyLink(words.intro[1]), words.intro[2]),
+    h("p", { class: "prefs-lead" }, words.intro),
+    h("div", { class: "row" }, privacyLink(words.privacyButton)),
     h("section", { class: "card prefs" },
       h("h2", {}, words.cardTitle),
       h("p", { class: "note" }, words.cardText),

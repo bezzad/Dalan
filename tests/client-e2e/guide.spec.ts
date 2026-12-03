@@ -44,7 +44,7 @@ test("CLI-102 on a computer the step names are at the start side and the open st
     expect(Math.max(name.right, body.right) - Math.min(name.left, body.left), lang).toBeGreaterThan(column.right - column.left - 4);
     // Back and Next line up: the same height and the same middle (docs/UI.md).
     await page.locator(".step-body > .row:last-child button.primary").click();
-    const back = await page.locator(".step-body > .row:last-child button.link").boundingBox();
+    const back = await page.locator(".step-body > .row:last-child button.back").boundingBox();
     const next = await page.locator(".step-body > .row:last-child button.primary").boundingBox();
     expect(Math.abs(back!.y + back!.height / 2 - (next!.y + next!.height / 2)), lang).toBeLessThanOrEqual(1);
     expect(back!.height, lang).toBe(next!.height);
