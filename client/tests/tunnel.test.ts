@@ -21,5 +21,5 @@ test("CLI-40 the not-found page of an address shows the tunnel and a home button
 
 test("CLI-173 a bot name that is not found is the same page, not an error line", () => {
   const chat = source("chat.ts");
-  assert.match(chat, /code === "bot_not_found"\) element\.replaceChildren\(header\.element, notFoundSection\(t, app\.go, "botNotFound"\)\)/);
+  assert.match(chat, /code === "bot_not_found"\) header\.element\.parentElement\?\.replaceChildren\(header\.element, notFoundSection\(t, app\.go, "botNotFound"\)\)/);
 });

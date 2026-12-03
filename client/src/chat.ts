@@ -750,7 +750,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       allCommands = commands;
     } catch (failure) {
       // CLI-173: no bot with this name is the not-found page, not a red line under an empty chat.
-      if (failure instanceof ApiError && failure.code === "bot_not_found") element.replaceChildren(header.element, notFoundSection(t, app.go, "botNotFound"));
+      if (failure instanceof ApiError && failure.code === "bot_not_found") header.element.parentElement?.replaceChildren(header.element, notFoundSection(t, app.go, "botNotFound"));
       else error.textContent = t(errorText(failure));
     }
   })();
