@@ -122,9 +122,12 @@ $$(".keys button").forEach((b) => {
     if (k !== "paste") mods(false);
     if (k === "photo") { $("#term-file").click(); return; }
     if (k === "paste") {
-      const imgs = await clipImages(); if (imgs.length) { termFiles(imgs); return; }
-      try { d = await navigator.clipboard.readText(); } catch { d = await askText(t("paste")); }
-      if (!d) { $("#term-file").click(); return; }  // an image the browser would not hand over: pick it instead
+      // The text on the clipboard goes in at once; a box to paste into opens only when the browser refuses to hand it over.
+      let ok = true;
+      try { d = await navigator.clipboard.readText(); } catch { ok = false; }
+      if (!d) { const imgs = await clipImages(); if (imgs.length) { termFiles(imgs); return; } }
+      if (!ok) d = await askText(t("paste"));
+      else if (!d) { toast(t("clipboardEmpty"), "info"); return; }
     }
     termType(d);
   };

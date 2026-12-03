@@ -49,3 +49,28 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(await page.evaluate(() => (window as any).copied)).toContain("ls -la");
   });
 }
+
+// CON-32: the terminal's paste key types the clipboard at once; a box to paste into opens only when the browser refuses.
+test("CON-32 the paste key of the terminal pastes the clipboard at once", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).sent = [];
+    Object.defineProperty(navigator, "clipboard", { value: { readText: async () => "npm test" }, configurable: true });
+  });
+  await page.goto("/console/");
+  await expect(page.locator("#home")).toBeVisible();
+  await page.evaluate(`show("term"); S.tws = { readyState: 1, send: (m) => window.sent.push(JSON.parse(m)) };`);
+  await page.locator('.keys button[data-k="paste"]').dispatchEvent("click");  // the key row shows on a touch screen only
+  await expect.poll(() => page.evaluate(() => (window as any).sent)).toEqual([{ t: "in", d: "npm test" }]);
+  await expect(page.locator("dialog.modal")).toHaveCount(0);
+});
+
+test("CON-32 a refused clipboard opens the box to paste into", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { readText: async () => { throw new Error("denied"); } }, configurable: true });
+  });
+  await page.goto("/console/");
+  await expect(page.locator("#home")).toBeVisible();
+  await page.evaluate(`show("term"); S.tws = { readyState: 1, send: () => {} };`);
+  await page.locator('.keys button[data-k="paste"]').dispatchEvent("click");  // the key row shows on a touch screen only
+  await expect(page.locator("dialog.modal textarea")).toBeVisible();
+});
