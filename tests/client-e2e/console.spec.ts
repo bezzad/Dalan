@@ -181,6 +181,11 @@ test("CON-42 without speech recognition there is no microphone button", async ({
 });
 
 test("CON-44 CON-46 a refused microphone explains what to do, step by step, and the button is not active", async ({ page }) => {
+  await page.addInitScript(() => {  // a desktop browser, also under the iPhone project
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36", configurable: true });
+    Object.defineProperty(navigator, "platform", { value: "Linux x86_64", configurable: true });
+    Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
+  });
   await openWithSpeech(page, "en");
   await page.locator("#btn-mic").click();
   await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "true");
