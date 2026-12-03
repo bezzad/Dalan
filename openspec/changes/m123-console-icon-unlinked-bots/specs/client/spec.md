@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-153 The console icon only for the owner
-When the found bot has `console_url` (REL-67), or, with none, the bot is one of the signed-in builder's bots and the builder has a console site (a site with login mode passkey, CLI-164), the chat header SHALL show the Console app's own icon as a round button labelled "Console", before the bell and after search, on a phone and a computer; a press SHALL open that address in a new top-level page (`noopener`). `console_url` wins over the builder's console site. With neither there SHALL be no icon and no trace of the link.
+The chat header SHALL show the Console app's own icon (a round button labelled "Console", after search and before the bell) for the builder's own bot: the `console_url` of REL-67, else the builder's console site (login mode passkey, CLI-164). A press SHALL open it in a new page (`noopener`). Otherwise there SHALL be no icon.
 
 #### Scenario: Owner
 - **GIVEN** the found bot has `console_url` `https://homepc.dalans.ir`
