@@ -6,9 +6,12 @@ import { test } from "node:test";
 
 const source = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8");
 
-test("CLI-40 the picture is a tunnel with 404 in Persian digits and no image file", () => {
+test("CLI-40 the picture is a tunnel with 404 in the digits of the page language and no image file", () => {
   const tunnel = source("tunnel.ts");
-  assert.match(tunnel, /۴۰۴/);
+  assert.match(tunnel, /code\)\);/);
+  const texts = source("i18n.ts");
+  assert.match(texts, /notFoundCode: "۴۰۴"/);
+  assert.match(texts, /notFoundCode: "404"/);
   assert.match(tunnel, /createElementNS/);
   assert.doesNotMatch(tunnel, /<img|\.png|\.jpg|https?:\/\/(?!www\.w3\.org)/);
 });

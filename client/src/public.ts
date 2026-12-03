@@ -79,7 +79,7 @@ const icons = {
 /** CLI-40: the not-found page body: the tunnel, one short sentence and a button to the home page. `text`: another sentence than the address one. */
 export function notFoundSection(t: (key: TextKey) => string, go: (path: string) => void, text: TextKey = "notFoundText"): HTMLElement {
   return h("section", { class: "not-found" },
-    tunnel(),
+    tunnel(t("notFoundCode")),
     h("h2", {}, t("notFoundTitle")),
     h("p", {}, t(text)),
     h("button", { type: "button", class: "primary", onclick: () => go("/") }, t("home")));
