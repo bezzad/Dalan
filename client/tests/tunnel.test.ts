@@ -26,3 +26,15 @@ test("CLI-173 a bot name that is not found is the same page, not an error line",
   const chat = source("chat.ts");
   assert.match(chat, /code === "bot_not_found"\) header\.element\.parentElement\?\.replaceChildren\(header\.element, notFoundSection\(t, app\.go, "botNotFound"\)\)/);
 });
+
+test("CLI-40 the closed tunnel has shaded arches, a door and a reflected mint light", () => {
+  const tunnel = source("tunnel.ts");
+  assert.match(tunnel, /linearGradient/);
+  assert.match(tunnel, /arch-surface/);
+  assert.match(tunnel, /floor-reflection/);
+  assert.match(tunnel, /closed-door/);
+  assert.match(tunnel, /currentColor/);
+  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  assert.match(css, /\.not-found\s*\{[^}]*radial-gradient/);
+  assert.match(css, /\.not-found\s+button\.primary\s*\{[^}]*border-radius/);
+});
