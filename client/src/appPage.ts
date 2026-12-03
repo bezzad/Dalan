@@ -1,5 +1,6 @@
 // CLI-140: one app's own page (`/dashboard/apps/<name>`): the app with its start command, Login with Dalan for this app
 // only (CLI-97, CLI-139), "My domain" (CLI-157), and Delete; "Run it" opens the site guide (CLI-150). My apps (CLI-39) is only the list of headers; a row opens this page.
+import { backButton, linkButton } from "./buttons.ts";
 import { api, type LoginClient, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { httpCommand } from "./appGuide.ts";
@@ -47,7 +48,7 @@ export function appPageScreen(app: App, name: string): Screen {
   const body = h("div", { class: "scroller" });
   const title = h("h1", { dir: "ltr" }, name);
   const element = h("main", { class: "wide" },
-    h("header", {}, h("button", { type: "button", class: "link", onclick: () => app.go(appsPath) }, t("back")), title,
+    h("header", {}, backButton(t("back"), () => app.go(appsPath)), title,
       docsMenu("apps", t, path => app.go(path))), body);
 
   if (builderView(app.user) !== "bots") {
@@ -95,7 +96,7 @@ export function appPageScreen(app: App, name: string): Screen {
       h("div", { class: "line" },
         h("div", { class: "who" },
           h("strong", { dir: "ltr" }, site.name),
-          h("a", { class: "note", dir: "ltr", href: site.url, target: "_blank", rel: "noopener" }, site.url)),
+          linkButton(site.url, site.url, { external: true, small: true })),
         state),
       h("p", { class: "note" }, t("appStartCommand")),
       codeBlock(httpCommand([{ port: 3000, name: site.name }]), t));

@@ -1,6 +1,7 @@
 // The login screen: the Dalan gate, then one card: the password form first (CLI-62), under it one button per other way
 // (CLI-36). GitHub (AUTH-27), email code (AUTH-24, AUTH-25), SMS code (AUTH-11, AUTH-12), password (AUTH-14) and the
 // development login (AUTH-06). Send again with a countdown (CLI-61). The look (CLI-112): ngrok's login card, its principles only.
+import { backButton } from "./buttons.ts";
 import { ApiError, api, type AuthSettings, type LoginAnswer, type User } from "./api.ts";
 import { errorText } from "./app.ts";
 import { latinDigits, phoneNumber } from "./digits.ts";
@@ -130,7 +131,7 @@ export function loginScreen(
     return h("div", { class: "field" }, extra ? h("div", { class: "field-head" }, name, extra) : name, input);
   }
 
-  const backButton = () => h("button", { type: "button", class: "link", onclick: () => choices() }, t("back"));
+  const backToChoices = () => backButton(t("back"), () => choices());
 
   /** CLI-92: a login that needs the second factor asks for the code here; any other answer is the user. */
   function loggedIn(answer: LoginAnswer): void {
@@ -147,7 +148,7 @@ export function loginScreen(
     return form("totpTitle", "totpNote", "login", [
       field("totp", "totpCode", code),
       h("label", { class: "check", for: "totp-trust" }, trust, h("span", {}, t("totpTrust"))),
-      backButton(),
+      backToChoices(),
     ], async () => onLogin(await api.totpLogin(ticket, latinDigits(code.value.trim()), trust.checked)));
   }
 
@@ -210,7 +211,7 @@ export function loginScreen(
     const way = channels[channel];
     const target = way.input();
     const working = h("p", { class: "note", role: "status" });
-    return form(way.title, way.note, "sendCode", [field(target.id, way.label, target), working, backButton()], async () => {
+    return form(way.title, way.note, "sendCode", [field(target.id, way.label, target), working, backToChoices()], async () => {
       const to = way.clean(target.value);
       working.textContent = t("preparing");
       try {
@@ -248,7 +249,7 @@ export function loginScreen(
       ...(channel === "sms" ? { email: other.value.trim() } : { phone: phoneNumber(other.value) }) };
 
     // CLI-61: "Send again" is off while the server would refuse it, with the time left on it.
-    const again = h("button", { type: "button", class: "link" });
+    const again = h("button", { type: "button", class: "small" });
     let timer: ReturnType<typeof setInterval> | undefined;
     function countdown(seconds: number): void {
       clearInterval(timer);
@@ -281,7 +282,7 @@ export function loginScreen(
       field("code", "code", code),
       newAccount, nameField, signupFields,
       again,
-      h("button", { type: "button", class: "link", onclick: () => open(channel) }, t(way.change)),
+      h("button", { type: "button", class: "small", onclick: () => open(channel) }, t(way.change)),
     ], async () => {
       reading.abort();
       try {
@@ -330,7 +331,7 @@ export function loginScreen(
     });
     drawEye();
     // CLI-112: there is no reset by email; a code by SMS logs in, and the password is set again in Login and security.
-    const forgot = h("button", { type: "button", class: "link forgot", onclick: () => open("sms") }, t("forgotPassword"));
+    const forgot = h("button", { type: "button", class: "small forgot", onclick: () => open("sms") }, t("forgotPassword"));
     return form(null, null, "login", [
       field("login", "loginName", login),
       field("password", "password", h("div", { class: "secret" }, secret, eye), forgot),
@@ -343,7 +344,7 @@ export function loginScreen(
     return form("devLoginTitle", "devLoginNote", "login", [
       field("phone", "phone", phone),
       field("name", "name", name),
-      backButton(),
+      backToChoices(),
     ], async () => loggedIn(await api.devLogin(phoneNumber(phone.value), name.value)));
   }
 
@@ -361,7 +362,7 @@ export function loginScreen(
   /** The development login stays a small link at the bottom. */
   function bottomLinks(mode: Mode | null): void {
     links.replaceChildren(
-      ...(mode === "dev" || !settings.dev_login ? [] : [h("button", { type: "button", class: "link", onclick: () => open("dev") }, t("byDevLogin"))]));
+      ...(mode === "dev" || !settings.dev_login ? [] : [h("button", { type: "button", class: "small", onclick: () => open("dev") }, t("byDevLogin"))]));
   }
 
   function open(mode: Mode): void {
@@ -370,7 +371,7 @@ export function loginScreen(
     foot.hidden = true;
   }
 
-  foot.append(t("noAccount"), " ", h("button", { type: "button", class: "link", onclick: () => open("sms") }, t("signUp")));
+  foot.append(t("noAccount"), " ", h("button", { type: "button", class: "small", onclick: () => open("sms") }, t("signUp")));
 
   // CLI-92: back from a GitHub login that needs the code (`/?totp=<ticket>`).
   const ticket = totpTicketIn(location.search);
@@ -387,6 +388,7 @@ export function loginScreen(
       themeButton(theme, t)),
     // CLI-62: the Dalan gate above the card; with the name it is a link home.
     h("h1", { class: "login-head" }, h("a", {
+      class: "home",
       href: "/",
       onclick: (event: Event) => {
         event.preventDefault();
@@ -395,5 +397,5 @@ export function loginScreen(
     }, h("span", { class: "login-logo" }, gate()), h("span", { class: "brand" }, t("appName")))),
     h("section", { class: "card" }, body, links, foot),
     h("p", { class: "links after" },
-      h("button", { type: "button", class: "link", onclick: onBack }, t("home"))));
+      backButton(t("home"), onBack)));
 }

@@ -2,6 +2,7 @@
 // the key or the token, start it and watch it come online, then see its traffic or talk to it.
 // CLI-147: both pick one of the builder's bots or sites from one list, or make a new one. CLI-148: a token or key fills
 // every command after it. CLI-149: "With AI" gives the same bot or site to an AI assistant, with a ready prompt.
+import { linkButton } from "./buttons.ts";
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
 import { defaultSiteName, serviceCommands } from "./appGuide.ts";
@@ -107,7 +108,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
     const online = mine.sites.find(each => each.name === site && each.online);
     if (!online) return null;
     return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, online.name), " ", t("isOnline"), " ",
-      h("a", { href: online.url, target: "_blank", rel: "noopener", dir: "ltr" }, online.url));
+      linkButton(online.url, online.url, { external: true, small: true }));
   });
   const watchTraffic = () => trafficTable(t, context.time, n, async query => {
     const site = siteOf(mine);
@@ -258,10 +259,7 @@ export function botFlow(context: FlowContext): HTMLElement {
     const found = (await api.builderBots()).find(each => each.id === current.id);
     if (!found?.online) return null;
     return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, `@${found.username}`), " ", t("isOnline"), " ",
-      h("a", { href: `/@${found.username}`, onclick: (event: Event) => {
-        event.preventDefault();
-        context.go(`/@${found.username}`);
-      } }, t("openChat")));
+      linkButton(`/@${found.username}`, t("openChat"), { go: context.go, small: true, glyph: "chats" }));
   });
 
   /** CLI-147: log in, become a builder, or the list of bots and "New bot", then the form or "Replace token". */

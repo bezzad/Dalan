@@ -53,8 +53,8 @@ export function agentsPart(app: App): HTMLElement {
         h("div", { class: "line" },
           h("strong", { dir: "auto" }, key.name),
           h("span", { class: "note" }, t("keyExpires").replace("{n}", app.language.day(key.expires_at))),
-          h("button", { type: "button", class: "link", onclick: () => editAddresses(key) }, t("keyAddresses")),
-          h("button", { type: "button", class: "link", onclick: () => void remove(key.id) }, t("deleteKey"))),
+          h("button", { type: "button", class: "small", onclick: () => editAddresses(key) }, t("keyAddresses")),
+          h("button", { type: "button", class: "small", onclick: () => void remove(key.id) }, t("deleteKey"))),
         h("span", { class: "note", dir: "auto" }, (key.addresses ?? []).length === 0 ? t("keyAnyAddress") : (key.addresses ?? []).join("، ")),
         ...(editing === key.id ? [addressForm(key)] : []))));
   }

@@ -131,7 +131,7 @@ export function siteStatsSection(language: Language, failed: (error: unknown) =>
   function userLine(user: AdminUser): HTMLElement {
     const path = adminDetailPath("users", user.id);
     return h("li", {}, h("div", { class: "line" },
-      h("a", { href: path, dir: "auto", onclick: (event: Event) => { event.preventDefault(); go(path); } }, user.name),
+      h("a", { class: "row-open", href: path, dir: "auto", onclick: (event: Event) => { event.preventDefault(); go(path); } }, user.name),
       h("span", { class: "note", dir: "ltr" }, user.phone ?? user.email ?? ""),
       h("span", { class: "note" }, language.day(user.created_at))));
   }

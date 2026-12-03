@@ -257,7 +257,24 @@ button, a.button {
 
 button:disabled { opacity: .6; cursor: default; }
 button.primary { border-color: var(--brand); background: var(--brand); color: var(--on-brand); font-weight: 600; }
-button.link { min-height: 0; padding: 4px 6px; border: 0; background: none; color: var(--brand); }
+/* CLI-170 (docs/UI.md "Buttons and links"): there is no bare text link. Every link to a page, a file or another site is an
+   a.button with the same box as a button; an anchor that is a whole row, card or menu item has the text colour and no line.
+   Only the text of a bot's own message keeps the look of a link (.messages, CLI-54). */
+a { color: inherit; text-decoration: none; }
+button.small, a.button.small { min-height: 32px; padding: 0 12px; font-size: 14px; }
+button.danger, a.button.danger { color: var(--danger); }
+button .glyph, a.button .glyph { width: 18px; height: 18px; }
+button.small .glyph, a.button.small .glyph { width: 16px; height: 16px; }
+/* Back: a small plain button whose arrow points to the start side; Persian mirrors it. */
+button.back { gap: 4px; padding-inline-start: 8px; }
+:lang(fa) button.back .glyph { transform: scaleX(-1); }
+/* A link to another site: its address left to right, and the out arrow after it. */
+a.button.out .glyph:last-child { width: 14px; height: 14px; color: var(--muted); }
+a.button.out { max-width: 100%; }
+/* A whole row or table cell that opens its page: the row's own text; the brand colour under the mouse. */
+a.row-open:hover, a.row-open:focus-visible { color: var(--brand); }
+.card > .row:has(> a.button), .note + a.button { align-self: flex-start; }
+a.button.out > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
@@ -277,9 +294,7 @@ button.link { min-height: 0; padding: 4px 6px; border: 0; background: none; colo
   background: var(--surface);
 }
 .card > button, .card > form > button { margin-block-start: 8px; }
-.card button.link { align-self: flex-start; margin: 0; }
-/* docs/UI.md: buttons in one row line up. A link button in a row (Back beside Next) has the same box as the others. */
-.card .row > button.link { align-self: center; min-height: 40px; padding-inline: 12px; }
+.card > button.small, .card > a.button { align-self: flex-start; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
 .scroller > .card { max-width: none; flex: none; }
 
@@ -364,7 +379,7 @@ button.pinned[hidden] { display: none; }
 .messages li { display: flex; flex-direction: column; gap: 6px; transition: outline-color .3s; }
 .messages img, .messages video { max-width: 100%; max-height: 50dvh; border-radius: 10px; }
 .messages audio { max-width: 100%; }
-.messages a { color: var(--brand); overflow-wrap: anywhere; }
+.messages a:not(.button) { color: var(--brand); text-decoration: underline; overflow-wrap: anywhere; }
 .row.inline > button, .row.inline > a.button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 8px; overflow-wrap: anywhere; }
 /* CLI-13: Telegram's small ↗ at the top end corner of a link button. */
 .row.inline > a.button { position: relative; }
@@ -499,7 +514,6 @@ body.viewing { overflow: hidden; }
 .crop-box .note { margin: 0; color: rgb(255 255 255 / .7); text-align: center; font-size: 13px; }
 .crop-actions { display: flex; justify-content: flex-end; gap: 10px; width: 100%; }
 .crop-actions button:not(.primary) { border-color: rgb(255 255 255 / .3); background: transparent; color: #fff; }
-a.button { text-decoration: none; }
 form.row > button:not(.primary) { padding: 8px 10px; }
 
 /* Presence and push (CLI-18 to CLI-21) */
@@ -590,8 +604,8 @@ header.site .links a {
 header.site .links a:hover { background: var(--surface); }
 /* CLI-103: in English the header links are small monospace capitals, like the hero button. */
 :lang(en) header.site .links a { font: 500 var(--text-small)/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-.links a, .links button.link { color: var(--muted); text-decoration: none; font-size: 14px; }
-.links a:hover, .links button.link:hover { color: var(--text); }
+.links a { color: var(--muted); font-size: 14px; }
+.links a:hover { color: var(--text); }
 button.burger { display: none; }
 /* The phone menu: a panel under the header, one big row per link. Never on a wide screen. */
 header.site .sheet {
@@ -652,13 +666,11 @@ header.site .sheet a:hover { background: var(--bg); }
 /* Account on a wide screen: a wider page and cards in two columns, buttons as wide as their words (like ngrok). */
 /* docs/UI.md: inner pages are wide on a desktop. Buttons are as wide as their words; "cols" puts cards in two columns. */
 main.wide { --gutter: max(16px, calc((100vw - 960px) / 2)); }
-main.wide .card > button:not(.link), main.wide .card > form > button:not(.link) { align-self: flex-start; }
+main.wide .card > button, main.wide .card > form > button { align-self: flex-start; }
 main.wide .card .row { flex-wrap: wrap; }
 @media (min-width: 900px) {
   main.cols > .scroller { display: grid; grid-template-columns: 1fr 1fr; align-items: start; align-content: start; }
 }
-button.small { min-height: 32px; padding: 0 12px; font-size: 14px; }
-button.danger { color: var(--danger); }
 .row.grow { flex: 1; }
 /* A list of rows inside one card, like ngrok's tables. */
 .rows { display: flex; flex-direction: column; margin: -8px 0; padding: 0; list-style: none; }
@@ -728,8 +740,9 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 .page ol { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; }
 .page p { color: var(--muted); }
 .page h3 { margin: 0; font-size: 18px; }
-a.button { padding: 0 18px; border-radius: 999px; color: var(--text); background: transparent; }
 a.button.primary { border-color: var(--brand); background: var(--brand); color: var(--on-brand); font-weight: 600; }
+/* Public pages: round pill buttons, like ngrok's. */
+.public a.button { padding: 0 18px; border-radius: 999px; background: transparent; }
 .hero button, .hero a.button, .cta button, .cta a.button { min-height: 44px; }
 .public button.primary { border-radius: 999px; }
 a.button:hover, .public button:hover { border-color: var(--brand); }
@@ -935,7 +948,7 @@ ul.ticks li .soon { margin-inline-start: auto; flex: none; }
 .browser strong { font: 500 24px/1.4 var(--display); }
 .browser nav { display: flex; gap: 2px; }
 .browser nav button { min-height: 32px; padding: 0 8px; border: 0; background: none; color: #3b4240; font-size: 15px; }
-.browser nav button[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
+.browser nav button[aria-current="page"] { background: #eef0ef; font-weight: 600; }
 .browser nav button:hover { color: #000; border: 0; }
 /* The page: grey shapes that change with the link, so a click shows a new page. */
 .browser .view { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; padding-block-start: 16px; min-height: 150px; }
@@ -969,9 +982,8 @@ ul.ticks li .soon { margin-inline-start: auto; flex: none; }
   .demo .terminal pre { min-height: 0; font-size: 13px; }
 }
 .try-now .more { justify-content: center; gap: var(--space-l); }
-.try-now a.arrow { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; font-size: 15px; }
-:lang(en) .try-now a.arrow { font: 500 var(--text-small)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-.try-now a.arrow:hover { color: var(--text); }
+.try-now a.button.arrow { gap: 8px; }
+:lang(en) .try-now a.button.arrow { font: 500 var(--text-small)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .try-now a.arrow .icon { width: 18px; height: 18px; }
 [dir="rtl"] .try-now a.arrow .icon { transform: scaleX(-1); }
 .os-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -1002,8 +1014,9 @@ footer.site .columns { display: grid; grid-template-columns: repeat(auto-fit, mi
 footer.site .column { gap: 6px; font: 14px/1.8 var(--mono); color: var(--muted); }
 footer.site .column .label { color: var(--text); margin-block-end: 4px; }
 footer.site .copyright { margin: 0; font: var(--text-small)/1.6 var(--mono); color: var(--muted); }
-footer.site a { color: var(--muted); text-decoration: none; }
-footer.site a:hover { color: var(--text); }
+/* CLI-170: a footer item has the box of a header item: padding and a soft background under the mouse. */
+footer.site a.nav { align-self: flex-start; margin-inline: -8px; padding: 0 8px; border-radius: var(--radius-s); color: var(--muted); }
+footer.site a.nav:hover { color: var(--text); background: var(--surface); }
 .wordmark { margin-block-end: -.32em; font-size: clamp(90px, 22vw, 240px); font-weight: 900; line-height: 1; color: color-mix(in srgb, var(--text) 6%, var(--bg)); text-align: end; user-select: none; }
 .avatar {
   flex: none;
@@ -1091,8 +1104,7 @@ main.login {
 .login .field { display: flex; flex-direction: column; gap: 6px; }
 .login .field label { font-size: 14px; font-weight: 500; line-height: 1.4; }
 .login .field-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); }
-.login .field-head button.link.forgot { padding: 0; line-height: 1.4; color: var(--muted); font-size: 13px; }
-.login .field-head button.link.forgot:hover { color: var(--text); }
+.login .field-head button.small.forgot { min-height: 28px; padding: 0 10px; font-size: 13px; }
 .login input:not([type="checkbox"]) { height: 44px; padding-inline: 12px; border-color: var(--control-line); border-radius: 8px; }
 .login input:not([type="checkbox"]):focus { border-color: var(--brand); outline: 2px solid var(--brand-soft); outline-offset: 0; }
 .login .secret { position: relative; display: flex; }
@@ -1107,7 +1119,7 @@ html[dir="rtl"] .login .secret input { padding-inline: 44px 12px; }
 .login button.eye .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .login .card form > button.primary { min-height: 44px; margin-block-start: 4px; border-radius: 8px; }
 /* Back, Send again and Change number come after the primary button, in the middle, like the footer links. */
-.login .card form > button.link { order: 1; align-self: center; margin-block-start: -4px; font-size: 15px; }
+.login .card form > button.small { order: 1; align-self: center; }
 .login .ways { display: flex; flex-direction: column; gap: 12px; }
 .login .or { display: flex; align-items: center; gap: 12px; margin-block: 4px; color: var(--muted); font-size: 14px; }
 .login .or::before, .login .or::after { content: ""; flex: 1; border-block-start: 1px solid var(--line); }
@@ -1120,8 +1132,7 @@ html[dir="rtl"] .login .secret input { padding-inline: 44px 12px; }
 .login .card > .links:not(:empty) { padding: 0 28px 20px; margin-block-start: -8px; }
 .login .card > .links:empty { display: none; }
 .login .card-foot { padding: 18px 28px; border-block-start: 1px solid var(--line); background: var(--bg); font-size: 14px; text-align: center; }
-.login .card-foot button.link { display: inline; padding: 0; font-weight: 500; }
-.login .links.after button.link { color: var(--muted); font-size: 14px; }
+.login .card-foot button.small { margin-inline-start: 8px; font-weight: 500; }
 @media (max-width: 440px) {
   .login .card-body { padding: 24px 20px 20px; }
   .login .card > .links:not(:empty) { padding-inline: 20px; }
@@ -1199,11 +1210,8 @@ nav.side a .glyph { width: 18px; height: 18px; }
 nav.side a .name { flex: 1; }
 nav.side a > .glyph:last-child { display: none; }
 :lang(fa) nav.side a > .glyph:last-child { transform: scaleX(-1); }
-.to-menu { color: var(--brand); text-decoration: none; font-weight: 600; }
 .settings .page { display: flex; flex-direction: column; gap: var(--space-s); max-width: 720px; min-width: 0; }
 .settings .crumbs { color: var(--muted); font-size: 14px; }
-.settings .crumbs a { color: var(--muted); text-decoration: none; }
-.settings .crumbs a:hover { color: var(--text); }
 .settings .page > .head { margin: 0; font-size: var(--text-title); }
 .settings .rows { display: flex; flex-direction: column; margin-block-start: var(--space-m); }
 .setting-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: var(--space-m) var(--space-l); padding-block: 16px; border-block-start: 1px solid var(--line); }
@@ -1239,7 +1247,7 @@ nav.side a > .glyph:last-child { display: none; }
 ul.sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 ul.sessions li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
 ul.sessions li .line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-ul.sessions li button.link { align-self: flex-start; }
+ul.sessions li button.small { align-self: flex-start; }
 .settings .empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-l); color: var(--muted); text-align: center; }
 .settings .empty .glyph { width: 32px; height: 32px; }
 .settings .empty strong { color: var(--text); }
@@ -1356,7 +1364,7 @@ table.admin-table tr.suspended td { color: var(--muted); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0; }
 dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; overflow-wrap: anywhere; }
-a.back { align-self: flex-start; color: var(--muted); text-decoration: none; }
+.admin > button.back { align-self: flex-start; }
 /* CLI-96: the bell before the user menu: a round 36px button, a small count, a panel of notices (docs/UI.md, "Bell"). */
 .menu.bell { position: relative; }
 .menu.bell summary { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--control-line); border-radius: 999px; color: var(--muted); }
@@ -1377,11 +1385,11 @@ a.back { align-self: flex-start; color: var(--muted); text-decoration: none; }
 .menu.bell .notices .empty .glyph { width: 32px; height: 32px; }
 .menu.bell .notices .empty strong { color: var(--text); }
 .menu.bell .panel > button.small { align-self: center; margin: 4px; }
-.menu.bell .panel > .all { align-self: center; padding: 8px 10px; font-size: 14px; }
+.menu.bell .panel > a.button { align-self: center; margin: 4px; }
 /* CLI-127: the inbox page: unread notices bold, read ones grey. */
 .inbox .notices .title { font-weight: 400; overflow-wrap: anywhere; }
 .inbox .notices .unread .title { font-weight: 700; }
-.inbox .notices .notice:not(.unread) .title, .inbox .notices .notice:not(.unread) a.title { color: var(--muted); }
+.inbox .notices .notice:not(.unread) .title { color: var(--muted); }
 .inbox .notices .note { overflow-wrap: anywhere; }
 .inbox .notices .empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 10px; color: var(--muted); text-align: center; }
 .inbox .notices .empty .glyph { width: 32px; height: 32px; }
@@ -1609,7 +1617,6 @@ input.unverified { border-color: var(--danger); color: var(--danger); }
 
 /* CLI-132: the privacy preferences page. */
 .prefs-lead { margin: 0; color: var(--muted); }
-.prefs-lead a { color: var(--brand); }
 .card.prefs { gap: 0; }
 .card.prefs > h2 { margin: 0 0 8px; }
 .card.prefs > .note { margin: 0; }

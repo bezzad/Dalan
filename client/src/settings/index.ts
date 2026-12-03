@@ -1,7 +1,8 @@
 // CLI-81: the dashboard: every signed-in page but a bot's chat, in one frame with a side menu in groups (CLI-77's frame).
 // Workspace: Chats, My bots, My apps. Account and Building (the access keys): the settings sections. Admin: only for an admin, and only once the
 // admin has the second factor (SEC-15). Each page is at its own address under /dashboard (CLI-51). Below 760px there is no
-// side menu: "/dashboard" is the menu as a list and a page starts with "‹ Dashboard". docs/UI.md, part "Dashboard".
+// side menu: "/dashboard" is the menu as a list and a page starts with the Back button "Dashboard". docs/UI.md, part "Dashboard".
+import { backButton } from "../buttons.ts";
 import { adminPage, type AdminSection } from "../admin.ts";
 import { appPageScreen } from "../appPage.ts";
 import { appsScreen } from "../apps.ts";
@@ -51,6 +52,7 @@ export function dashboardScreen(app: App): Screen {
   const current = sections.find(section => section.id === target.section) ?? null;
 
   const link = (path: string, ...children: (Node | string)[]) => h("a", {
+    class: "nav",
     href: path,
     ...(current && path === sectionPath(current.id) ? { "aria-current": "page" } : {}),
     onclick: (event: Event) => {
@@ -79,7 +81,7 @@ export function dashboardScreen(app: App): Screen {
     ? h("section", { class: "page" }, h("h2", { class: "head" }, t("notFoundTitle")), h("p", { class: "note" }, t("notFoundText")))
     : inner ? h("section", { class: "page workspace" }, inner.element)
     : current && h("section", { class: "page" },
-      h("nav", { class: "crumbs", "aria-label": "breadcrumb" }, link(dashboardPath, t("dashboard")), h("span", { "aria-hidden": "true" }, " › "), t(current.title)),
+      h("nav", { class: "crumbs", "aria-label": "breadcrumb" }, t("dashboard"), h("span", { "aria-hidden": "true" }, " › "), t(current.title)),
       h("h2", { class: "head" }, t(current.title)),
       ...(current.help ? [h("p", { class: "note" }, t(current.help))] : []),
       pageBody(current.id));
@@ -87,10 +89,7 @@ export function dashboardScreen(app: App): Screen {
   const open = page !== null;
   const element = h("main", { class: open ? "wide settings dashboard" : "wide settings dashboard menu-only" },
     h("header", {},
-      ...(open ? [h("a", { class: "to-menu", href: dashboardPath, onclick: (event: Event) => {
-        event.preventDefault();
-        app.go(dashboardPath);
-      } }, "‹ ", t("dashboard"))] : []),
+      ...(open ? [backButton(t("dashboard"), () => app.go(dashboardPath), true, "to-menu")] : []),
       h("h1", {}, t("dashboard"))),
     h("div", { class: "scroller" }, h("div", { class: "settings-body" }, menu, ...(page ? [page] : []))));
   return { ...inner, element };

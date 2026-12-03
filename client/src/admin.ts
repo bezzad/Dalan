@@ -1,5 +1,6 @@
 // The admin pages of the dashboard (CLI-81): overview (CLI-82), requests (showcase and builder, CLI-118), users, bots, contact
 // messages (ADM-18), settings (CLI-83), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
+import { backButton, linkButton } from "./buttons.ts";
 import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ContactMessage, type ShowcaseRequest } from "./api.ts";
 import { errorText, type App } from "./app.ts";
 import { ask } from "./ask.ts";
@@ -168,7 +169,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     const body = h("tbody", {}, ...rows.map(row => {
       const [first, ...rest] = cells(row);
       return h("tr", { class: suspended(row) ? "suspended" : "", onclick: go(path(row)) },
-        h("td", {}, h("a", { href: path(row), dir: "auto", onclick: go(path(row)) }, first ?? ""),
+        h("td", {}, h("a", { class: "row-open", href: path(row), dir: "auto", onclick: go(path(row)) }, first ?? ""),
           ...(suspended(row) ? [" ", h("span", { class: "badge off" }, t("suspended"))] : [])),
         ...rest.map(cell => h("td", { dir: "auto" }, cell)));
     }));
@@ -209,8 +210,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   /** A page's details as a list of names and values. */
   const facts = (...pairs: [TextKey, Node | string][]) => h("dl", { class: "facts" },
     ...pairs.flatMap(([name, value]) => [h("dt", {}, t(name)), h("dd", { dir: "auto" }, value)]));
-  const back = (section: "users" | "adminBots") => h("a", { class: "back", href: sectionPath(section), onclick: go(sectionPath(section)) },
-    "‹ ", t(section === "users" ? "tabUsers" : "tabBots"));
+  const back = (section: "users" | "adminBots") => backButton(t(section === "users" ? "tabUsers" : "tabBots"), () => app.go(sectionPath(section)));
 
   function userActions(user: AdminUser, redraw: (next: AdminUser) => void): HTMLElement {
     return h("div", { class: "row wrap" },
@@ -230,7 +230,8 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   function userCard(user: AdminUser): HTMLElement {
     const card = h("div", { class: "card" });
     card.append(
-      h("strong", {}, h("a", { href: adminDetailPath("users", user.id), dir: "auto", onclick: go(adminDetailPath("users", user.id)) }, `${user.name} (#${user.id})`)),
+      h("div", { class: "row wrap" }, h("strong", { dir: "auto" }, `${user.name} (#${user.id})`),
+        linkButton(adminDetailPath("users", user.id), t("open"), { go: app.go, small: true })),
       h("span", { dir: "ltr" }, [user.phone, user.email, user.username ? `@${user.username}` : ""].filter(Boolean).join(" · ")),
       userActions(user, next => card.replaceWith(userCard(next))));
     return card;
@@ -275,9 +276,9 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     const draw = (shown: AdminBot) => body.replaceChildren(back("adminBots"),
       h("section", { class: "card column" },
         h("h2", { dir: "auto" }, shown.name, ...(shown.suspended ? [" ", h("span", { class: "badge off" }, t("suspended"))] : [])),
-        facts(["colId", `#${shown.id}`], ["username", h("a", { href: `/@${shown.username}`, dir: "ltr" }, `@${shown.username}`)],
-          ["owner", owner ? h("a", { href: adminDetailPath("users", owner.id), dir: "auto", onclick: go(adminDetailPath("users", owner.id)) },
-            `${owner.name} (#${owner.id})`) : `#${shown.owner_user_id}`],
+        facts(["colId", `#${shown.id}`], ["username", linkButton(`/@${shown.username}`, `@${shown.username}`, { go: app.go, small: true, glyph: "chats" })],
+          ["owner", owner ? linkButton(adminDetailPath("users", owner.id), `${owner.name} (#${owner.id})`, { go: app.go, small: true, glyph: "profile" })
+            : `#${shown.owner_user_id}`],
           ["colUsers", String(shown.users ?? 0)], ["colJoined", local(shown.created_at)],
           ["colLastSeen", shown.last_seen_at ? local(shown.last_seen_at) : "—"]),
         h("div", { class: "row wrap" },
@@ -312,7 +313,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   function messageCard(message: ContactMessage): HTMLElement {
     const card = h("div", { class: message.read ? "card" : "card unread" });
     card.append(
-      h("strong", { dir: "ltr" }, h("a", { href: `mailto:${message.email}` }, message.email)),
+      h("div", { class: "row wrap" }, h("strong", { dir: "ltr" }, message.email), linkButton(`mailto:${message.email}`, t("reply"), { small: true, glyph: "mail" })),
       h("span", { class: "note", dir: "ltr" }, [
         message.user_id ? `${t("userWord")} #${message.user_id}` : "",
         message.port ? `${message.address}:${message.port}` : message.address,

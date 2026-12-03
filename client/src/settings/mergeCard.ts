@@ -45,7 +45,7 @@ export function mergeCard(app: App): { element: HTMLElement; show(): Promise<voi
       },
     }, t("merge"));
     const cancelButton = h("button", {
-      type: "button", class: "link", onclick: async () => {
+      type: "button", onclick: async () => {
         await api.dropMerge().catch(() => {});
         element.hidden = true;
       },

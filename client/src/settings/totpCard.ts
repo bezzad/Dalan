@@ -36,7 +36,7 @@ function trustedList(app: App, failed: (failure: unknown) => void): HTMLElement 
         ...(device.current ? [h("span", { class: "badge ok" }, t("thisDevice"))] : [])),
       h("span", { class: "note" }, ...(device.address ? [h("bdi", { dir: "ltr" }, device.address), " · "] : []),
         t("trustedUntil").replace("{n}", app.language.dateTime(device.expires_at))),
-      h("button", { type: "button", class: "link", onclick: () => { api.forgetTrustedDevice(device.id).then(load, failed); } },
+      h("button", { type: "button", class: "small", onclick: () => { api.forgetTrustedDevice(device.id).then(load, failed); } },
         t("trustedForget"))))));
   }
 

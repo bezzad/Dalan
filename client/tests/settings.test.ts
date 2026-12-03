@@ -61,7 +61,8 @@ test("CLI-77 /dashboard on a phone is the menu, with the section's own address f
   assert.match(css, /@media \(max-width: 759px\) \{[^@]*\.settings:not\(\.menu-only\) nav\.side/);
   assert.match(css, /nav\.side a \{ min-height: 48px; \}/);
   assert.match(css, /\.setting-row \{ grid-template-columns: 1fr; \}/);
-  assert.match(source("../src/settings/index.ts"), /"‹ ", t\("dashboard"\)/);
+  // CLI-171: the way back is the Back button with its arrow.
+  assert.match(source("../src/settings/index.ts"), /backButton\(t\("dashboard"\), \(\) => app.go\(dashboardPath\), true, "to-menu"\)/);
 });
 
 test("CLI-77 the way back from GitHub, which names /account (now /dashboard), opens Login and security", () => {

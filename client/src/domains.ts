@@ -1,6 +1,7 @@
 // CLI-157, CLI-161: an app on the builder's own domain (SITE-46 to SITE-52). The records to add, the states, the live
 // checks and the guide's steps live here once: the "My domain" card of an app's page and the guide /guide/domain both use
 // them. ADM-33: the admin's card of every own domain.
+import { linkButton } from "./buttons.ts";
 import { api, type Domain, type DomainCheck, type DomainRecord, type Site, type SiteDomains } from "./api.ts";
 import { errorText } from "./app.ts";
 import { ask } from "./ask.ts";
@@ -88,7 +89,7 @@ export function recordView(record: DomainRecord, t: T): HTMLElement {
       h("span", { class: "note" }, t("domainRecordName")),
       h("code", { dir: "ltr" }, record.name),
       h("button", {
-        type: "button", class: "link small", "aria-label": `${t("copy")} ${record.name}`, onclick: async () => {
+        type: "button", class: "small", "aria-label": `${t("copy")} ${record.name}`, onclick: async () => {
           await navigator.clipboard.writeText(record.name);
           toast(t("copied"));
         },
@@ -171,7 +172,7 @@ export function liveChecks(t: T, check: () => Promise<DomainCheck | null>, ready
 export function activeView(t: T, url: string): HTMLElement {
   return h("div", { class: "ready-text column" },
     h("strong", {}, t("domainActiveTitle")),
-    h("a", { href: url, target: "_blank", rel: "noopener", dir: "ltr" }, url),
+    linkButton(url, url, { external: true }),
     h("span", { class: "note" }, t("domainFirstVisit")));
 }
 
@@ -245,13 +246,13 @@ export function domainFlow(context: DomainFlowContext, search: string): HTMLElem
       const domains = await api.siteDomains(site.id);
       const domain = domains.domains.find(each => each.host === host) ?? null;
       const head = h("p", { class: "note chosen" }, h("bdi", { dir: "ltr" }, site.name), " · ",
-        h("button", { type: "button", class: "link", onclick: () => pick(null, null) }, t("domainChange")));
+        h("button", { type: "button", class: "small", onclick: () => pick(null, null) }, t("domainChange")));
       if (!domain) {
         element.replaceChildren(flow([{ title: t("domainAddTitle"), body: [head, domainPicker(site, domains, chosen => pick(site.name, chosen))] }], n));
         return;
       }
       const top = h("p", { class: "note chosen" }, h("bdi", { dir: "ltr" }, `${site.name} → ${domain.host}`), " · ",
-        h("button", { type: "button", class: "link", onclick: () => pick(site.name, null) }, t("domainChange")));
+        h("button", { type: "button", class: "small", onclick: () => pick(site.name, null) }, t("domainChange")));
       element.replaceChildren(top, flow(domainSteps(t, site.id, domain), n), problemsView(t));
     } catch (failure) {
       failed(failure);
@@ -389,7 +390,7 @@ export function domainCard(t: T, site: Site, go: (path: string) => void): HTMLEl
         h("div", { class: "who" },
           h("strong", { dir: "ltr" }, domain.host),
           domain.state === "active"
-            ? h("a", { class: "note", dir: "ltr", href: domain.url, target: "_blank", rel: "noopener" }, domain.url)
+            ? linkButton(domain.url, domain.url, { external: true, small: true })
             : h("span", { class: "note" }, t(problem ?? "domainRecordsHint"))),
         badge),
       ...(waiting ? [h("div", { class: "dns-records" }, ...domain.records.map(record => recordView(record, t)))] : []),
@@ -419,10 +420,7 @@ export function adminDomainsSection(t: T, when: (iso: string | null) => string, 
         h("tbody", {}, ...domains.map(domain => h("tr", {},
           h("td", { dir: "ltr" }, domain.host),
           h("td", { dir: "ltr" }, domain.site),
-          h("td", {}, h("a", {
-            href: userPath(domain.owner_user_id),
-            onclick: (event: Event) => { event.preventDefault(); go(userPath(domain.owner_user_id)); },
-          }, String(domain.owner_user_id))),
+          h("td", {}, linkButton(userPath(domain.owner_user_id), `#${domain.owner_user_id}`, { go, small: true })),
           h("td", {}, t(stateText(domain.state))),
           h("td", {}, when(domain.last_checked_at)),
           h("td", {}, h("button", {
