@@ -21,7 +21,7 @@ public class FreeNamesTests(PostgresServer postgres)
         var answer = await browser.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/sites/free?names=console,shell,www,terminal", Cancel);
 
         // `console` is another builder's, `www` is reserved; `terminal` is already theirs, so it is free for them.
-        Assert.Equal(new[] { "shell", "terminal" }, answer.GetProperty("free").EnumerateArray().Select(name => name.GetString()!).ToArray());
+        Assert.Equal("shell,terminal", string.Join(',', answer.GetProperty("free").EnumerateArray().Select(name => name.GetString())));
         Assert.Equal(2, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM sites.sites"));
 
         var many = await browser.GetAsync("/api/sites/free?names=aaa,bbb,ccc,ddd,eee", Cancel);
