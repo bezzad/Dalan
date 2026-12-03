@@ -8,7 +8,7 @@ The answer of `GET /api/bots/by-username/{username}` (REL-13) SHALL have `consol
 - **WHEN** the builder looks it up
 - **THEN** `console_url` is `https://homepc.<sites domain>`
 
-#### Scenario: Another user
+#### Scenario: Public, or another user
 - **WHEN** another user looks up a public linked bot
 - **THEN** there is no `console_url`
 
