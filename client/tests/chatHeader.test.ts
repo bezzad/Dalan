@@ -34,7 +34,7 @@ Object.assign(globalThis, {
   },
 });
 
-const { botInfo, botLink, chatHeader, consoleLink, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
+const { botInfo, botLink, chatHeader, consoleAddress, consoleLink, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
 
 const t = (key: "search" | "close" | "botInfo" | "console" | "lightOn" | "lightSlow" | "lightOff") =>
   ({ search: "Search", close: "Close", botInfo: "Bot details", console: "Console", lightOn: "Online", lightSlow: "Slow", lightOff: "Offline" })[key];
@@ -217,4 +217,13 @@ test("CLI-153 the console button shows only when the server gives a link, and op
   assert.equal(consoleLink("https://k3x9q2pc.dalans.ir/"), "https://k3x9q2pc.dalans.ir/");
   assert.equal(consoleLink("data:text/html,x"), null);
   assert.equal(consoleLink(undefined), null);
+});
+
+test("CLI-153 a bot of the builder with no link gets the builder's console; anyone else's bot does not", () => {
+  const own = [{ username: "Mofidbot" }];
+  assert.equal(consoleAddress("https://linked.dalans.ir/", "mofidbot", own, "https://pc.dalans.ir/"), "https://linked.dalans.ir/", "a linked site wins");
+  assert.equal(consoleAddress(null, "mofidbot", own, "https://pc.dalans.ir/"), "https://pc.dalans.ir/", "no link: the console of the builder, any case");
+  assert.equal(consoleAddress(null, "otherbot", own, "https://pc.dalans.ir/"), null, "not the builder's bot");
+  assert.equal(consoleAddress(null, "mofidbot", own, null), null, "no console installed");
+  assert.equal(consoleAddress(null, "mofidbot", null, "https://pc.dalans.ir/"), null, "not a builder");
 });

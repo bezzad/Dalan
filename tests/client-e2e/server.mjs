@@ -55,6 +55,11 @@ const full = {
   "/api/sites/1/requests": { requests: [...Array.from({ length: 24 }, (_, index) => ({ id: index + 1, at: "2026-11-28T15:00:00Z", address: "1.2.3.4", method: "GET", path: `/page${index + 1}`, status: 200, ms: 5 })),
     { id: 25, at: "2026-11-28T16:00:00Z", address: "5.6.7.8", method: "GET", path: "/hello", status: 200, ms: 12 }] },
 };
+// CLI-153: with the cookie `console=1` the builder owns @mofidbot (not linked to a site) and has a console site (login mode passkey).
+const consoleOwner = {
+  "/api/builder/bots": full["/api/builder/bots"],
+  "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 2, name: "console", url: `${appOrigin}/console/`, online: true, login_mode: "passkey" }] },
+};
 answers["/api/showcase"] = full["/api/showcase"];
 answers["/api/oauth/clients"] = full["/api/oauth/clients"];
 
@@ -180,7 +185,8 @@ createServer((request, response) => {
     return;
   }
   if (path.startsWith("/api/")) {
-    let body = (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
+    let body = (/(^|; )console=1/.test(request.headers.cookie ?? "") ? consoleOwner[path] : undefined)
+      ?? (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
     // SITE-27, SITE-45: one page, like the server: newer than `after`, older than `before`, the newest `limit` of them.
     if (body?.requests) {
       const query = new URL(request.url, appOrigin).searchParams;
