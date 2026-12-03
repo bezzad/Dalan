@@ -629,8 +629,6 @@ header.site .sheet a:hover { background: var(--bg); }
 /* The Dalan gate (logo.ts): an arch line around a softer door; a closed door is solid. */
 .gate .arch { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; }
 .gate .door { fill: currentColor; opacity: .55; }
-.gate.closed .door { opacity: 1; }
-.gate .handle { fill: var(--brand); }
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The user menu at the end of the header: a small list under the name. */
 .menu summary { cursor: pointer; list-style: none; }
@@ -1066,8 +1064,7 @@ section.guide .code pre { max-height: none; }
 
 /* CLI-40: not found. The Dalan gate, drawn closed, big and quiet. */
 .not-found { grid-column: 1 / -1; width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-m); padding-block: var(--space-xl); text-align: center; }
-.not-found .gate { width: 160px; height: 160px; color: var(--muted); }
-.not-found .gate .handle { fill: var(--bg); }
+.not-found .tunnel { width: min(320px, 80vw); height: auto; color: var(--text); }
 .not-found h2 { font-size: var(--text-title); }
 .not-found p { max-width: 420px; color: var(--muted); }
 

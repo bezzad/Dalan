@@ -4,7 +4,7 @@
 // presses in progress (CLI-53), formatted text (CLI-54), command suggestions (CLI-74), the offline bar (CLI-91) and the input:
 // Enter like Telegram (CLI-85), the growing box (CLI-86), the big editor (CLI-87), a draft per chat (CLI-88),
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
-import { api, type Bot, type Command } from "./api.ts";
+import { api, ApiError, type Bot, type Command } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { tell } from "./ask.ts";
 import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
@@ -20,7 +20,7 @@ import {
   ReadPosition, replyKeyboard, stamp, ticks,
   longPressKept, longPressMs, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
 import { recorderType, voiceFile } from "./ogg.ts";
-import { icon } from "./public.ts";
+import { icon, notFoundSection } from "./public.ts";
 import { track } from "./overlays.ts";
 import { openHtml, openPicture } from "./viewer.ts";
 
@@ -749,7 +749,9 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       menuButton.hidden = commands.length === 0;
       allCommands = commands;
     } catch (failure) {
-      error.textContent = t(errorText(failure));
+      // CLI-173: no bot with this name is the not-found page, not a red line under an empty chat.
+      if (failure instanceof ApiError && failure.code === "bot_not_found") element.replaceChildren(header.element, notFoundSection(t, app.go, "botNotFound"));
+      else error.textContent = t(errorText(failure));
     }
   })();
 
