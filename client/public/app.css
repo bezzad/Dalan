@@ -521,6 +521,10 @@ form.row > button:not(.primary) { padding: 8px 10px; }
 /* CLI-45: the chat header is the bot's own: its icon and name only (like Telegram), then search, the bell, the user menu
    and the Dalan mark. CLI-115: the icon and the name are one button that opens the bot's details. */
 header.bot { gap: var(--space-s); }
+/* CLI-153: the Console app's own icon, round-cornered, in the round button's place. */
+header.bot button.console { border: 0; }
+header.bot button.console svg.console-app { width: 26px; height: 26px; border-radius: 6px; }
+header.bot button.console:hover, header.bot button.console:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 header.bot .who { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.2; }
 header.bot .who button.bot-info { max-width: 100%; min-height: 44px; padding: 0; padding-inline-end: 10px; gap: 10px; justify-content: flex-start;
   border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 700; color: var(--text); overflow: visible; }

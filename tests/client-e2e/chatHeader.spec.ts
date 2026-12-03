@@ -1,4 +1,4 @@
-// Rules: CLI-45, CLI-115, CLI-116
+// Rules: CLI-45, CLI-115, CLI-116, CLI-153
 // In a real browser: the chat header shows only the bot's icon and name; a press on them opens the bot's details. The
 // buttons beside the message box sit in its middle, on a phone and on a computer, in both languages.
 import { expect, test, type Page } from "@playwright/test";
@@ -42,5 +42,37 @@ for (const lang of ["fa", "en"] as const) {
     for (const selector of ["form.compose > button:visible >> nth=0", "form.compose > button:visible >> nth=-1"]) {
       expect(Math.abs((await middle(selector)) - center), selector).toBeLessThanOrEqual(1);
     }
+  });
+}
+
+// CLI-153: a bot linked to the PC with the console shows the Console app's icon before the bell; another bot shows none.
+for (const lang of ["fa", "en"] as const) {
+  test(`CLI-153 the Console app's icon is in the header of a linked bot, and opens the console (${lang})`, async ({ page, context }) => {
+    await page.addInitScript(language => localStorage.setItem("dalan.lang", language), lang);
+    await page.goto("/@pcbot");
+    await expect(page.locator("header.bot .name")).toHaveText("PC bot");
+    const button = page.locator("header.bot button.console");
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute("aria-label", lang === "fa" ? "کنسول" : "Console");
+    // The Console app's own icon: the orange frame and the green dot, not a plain glyph.
+    await expect(button.locator("svg [fill='#d97757'], svg [stroke='#d97757']").first()).toBeAttached();
+    await expect(button.locator("svg circle[fill='#3fb950']")).toBeAttached();
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(32);
+    const header = (await page.locator("header.bot").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(header.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(header.x + header.width);
+    const search = (await page.locator("header.bot button.search").boundingBox())!;
+    expect(Math.abs(box.y + box.height / 2 - (search.y + search.height / 2))).toBeLessThanOrEqual(2);
+    const popup = context.waitForEvent("page");
+    await button.click();
+    expect((await popup).url()).toContain("/console/");
+  });
+
+  test(`CLI-153 a bot with no console link has no console icon (${lang})`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem("dalan.lang", language), lang);
+    await page.goto("/@mofidbot");
+    await expect(page.locator("header.bot .name")).toHaveText("Mofid");
+    await expect(page.locator("header.bot button.console:visible")).toHaveCount(0);
   });
 }

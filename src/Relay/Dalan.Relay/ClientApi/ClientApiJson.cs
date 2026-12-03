@@ -7,7 +7,7 @@ internal sealed record BotJson(long Id, string Username, string Name, int Unread
 
 internal sealed record BotsResponse(IEnumerable<BotJson> Bots);
 
-/// <summary>REL-67: <see cref="ConsoleUrl"/> only for the builder of a private bot linked to their own site; else left out.</summary>
+/// <summary>REL-67: <see cref="ConsoleUrl"/> only for the builder of a bot linked to their own site; else left out.</summary>
 internal sealed record FoundBotJson(
     long Id, string Username, string Name, bool Started, bool Suspended, int IconVersion,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

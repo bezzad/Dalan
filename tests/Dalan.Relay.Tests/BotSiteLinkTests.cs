@@ -136,16 +136,19 @@ public class BotSiteLinkTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "REL-67")]
-    public async Task REL67_only_the_builder_of_a_private_linked_bot_gets_the_console_address()
+    public async Task REL67_the_builder_of_a_linked_bot_gets_the_console_address_public_or_private()
     {
         await using var world = await StartAsync();
         await SiteAsync(world.Builder, "homepc");
         var bot = await BotAsync(world.Builder, "mypcbot");
+        var unlinked = await BotAsync(world.Builder, "otherbot");
         (await LinkAsync(world.Builder, bot, "homepc")).EnsureSuccessStatusCode();
         var (stranger, _) = await world.App.LoginAsync("Stranger");
 
-        Assert.False(HasConsole(await FoundAsync(world.Builder, "mypcbot")), "a public bot has no console");
-        Assert.False(HasConsole(await FoundAsync(stranger, "mypcbot")));
+        Assert.Equal("https://homepc.sites.test", (await FoundAsync(world.Builder, "mypcbot")).GetProperty("console_url").GetString());
+        Assert.False(HasConsole(await FoundAsync(stranger, "mypcbot")), "another user never gets it");
+        Assert.False(HasConsole(await FoundAsync(world.Builder, "otherbot")), "a bot with no site has none");
+        _ = unlinked;
 
         (await world.Builder.PutAsJsonAsync($"/api/builder/bots/{bot}/visibility", new { @private = true }, Cancel)).EnsureSuccessStatusCode();
 

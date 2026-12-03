@@ -30,6 +30,11 @@ const answers = {
   "/api/inbox": { notices: [], unread: 0 },
   // CLI-115, CLI-116: the chat of @mofidbot, with a reply keyboard, so the header, the box and its buttons are drawn.
   "/api/bots/by-username/mofidbot": { id: 4, username: "mofidbot", name: "Mofid", icon_version: 0, started: true, suspended: false },
+  // CLI-153: a bot of the builder that is linked to the PC with the console: the server gives console_url.
+  "/api/bots/by-username/pcbot": { id: 5, username: "pcbot", name: "PC bot", icon_version: 0, started: true, suspended: false, console_url: `${appOrigin}/console/` },
+  "/api/bots/5/messages": { pinned: null, messages: [{ id: 1, version: 1, from: "user", text: "/start", date: "2026-11-28T20:00:00Z" }] },
+  "/api/bots/5/status": { online: true, slow: false, last_seen: null },
+  "/api/bots/5/commands": { commands: [] },
   "/api/bots/4/messages": { pinned: null, messages: [
     { id: 1, version: 1, from: "user", text: "/start", date: "2026-11-28T20:00:00Z" },
     { id: 2, version: 2, from: "bot", text: "Tehran · 7°C, Mostly clear\nTomorrow 5° / 17°", date: "2026-11-28T20:00:01Z",
@@ -179,7 +184,7 @@ createServer((request, response) => {
   }
   const harness = ["/harness.html", "/dashboard.html", "/cropper.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
-  const app = ["/", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login", "/faq", "/@mofidbot"].includes(path) || path.startsWith("/dashboard/");
+  const app = ["/", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login", "/faq", "/@mofidbot", "/@pcbot"].includes(path) || path.startsWith("/dashboard/");
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
   if (!file.startsWith(dist) && !harness || !existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();
