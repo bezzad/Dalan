@@ -305,6 +305,24 @@ class Console(unittest.TestCase):
         self.assertFalse(list((TMP / "projects").rglob(f"{sid}.jsonl")))
         self.assertEqual(self.post("/api/sessions/remove", {"sid": SID_OUT}, h, csrf)[0], 409)
 
+    # Rule: CON-37
+    def test_bulk_archive_and_remove(self):
+        ids = [f"cdcdcdc{i}-bbbb-cccc-dddd-eeeeeeeeeeee" for i in range(3)]
+        for i in ids: transcript(i, WORK, "bulk")
+        h, csrf = self.login()
+        status, r = self.post("/api/sessions/bulk", {"sids": ids, "action": "archive"}, h, csrf)
+        self.assertEqual((status, r["done"]), (200, 3))
+        listed = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertTrue(all(listed()[i]["archived"] for i in ids))
+        self.post("/api/sessions/bulk", {"sids": ids[:1], "action": "unarchive"}, h, csrf)
+        self.assertFalse(listed()[ids[0]]["archived"])
+        # delete: the two in the project go, the one outside the folders stays and is named
+        status, r = self.post("/api/sessions/bulk", {"sids": ids[:2] + [SID_OUT], "action": "remove"}, h, csrf)
+        self.assertEqual((status, r["done"], [f["sid"] for f in r["failed"]]), (200, 2, [SID_OUT]))
+        self.assertFalse(list((TMP / "projects").rglob(f"{ids[0]}.jsonl")))
+        self.assertTrue(list((TMP / "projects").rglob(f"{ids[2]}.jsonl")))
+        self.assertEqual(self.post("/api/sessions/bulk", {"sids": ids, "action": "nope"}, h, csrf)[0], 400)
+
     def test_upload_goes_to_the_uploads_folder(self):
         h, csrf = self.login()
         status, _, data = self.req("POST", "/api/upload?name=../x%20y.png", {**h, "X-CSRF": csrf}, b"PNGDATA")

@@ -97,7 +97,10 @@ const consoleAnswers = {
   "/console/api/state": { user: "test", csrf: "x", accounts: [{ name: "pc", label: "pc", added: "", note: "" }], workspaces: [], projects: [{ name: "ArcaneBot", folders: ["/work/arcane"] }],
     shell_enabled: false, default_account: "pc", version: { status: "ok", installed: "2.1.0", message: "" }, chats: [], terms: [],
     models: { claude: ["default"], codex: ["gpt-5"], efforts: { claude: ["default"], codex: ["medium"] }, codex_installed: false } },
-  "/console/api/usage": [], "/console/api/sessions": [], "/console/api/build": { build: "test" },
+  "/console/api/usage": [], "/console/api/sessions": [
+    ...["one", "two", "three"].map((name, index) => ({ id: `aaaaaaa${index}-bbbb-cccc-dddd-eeeeeeeeeeee`, cwd: "/work/arcane", title: `Session ${name}`, named: true, first: "", last: "", created: 1, last_activity: 1764700000 - index, allowed: true, archived: false, project: "ArcaneBot" })),
+    { id: "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee", cwd: "/elsewhere", title: "Outside", named: true, first: "", last: "", created: 1, last_activity: 1764600000, allowed: false, archived: false, project: null },
+  ], "/console/api/build": { build: "test" },
 };
 function consoleAnswer(request, response, path) {
   if (!path.startsWith("/console/")) return false;
@@ -108,6 +111,12 @@ function consoleAnswer(request, response, path) {
   }
   const answer = consoleAnswers[path];
   if (answer) { response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(answer)); return true; }
+  if (path === "/console/api/sessions/bulk") {  // CON-37: answers as if all went well
+    let text = "";
+    request.on("data", part => { text += part; });
+    request.on("end", () => response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ done: JSON.parse(text).sids.length, failed: [] })));
+    return true;
+  }
   if (path.startsWith("/console/api/")) { response.writeHead(200, { "Content-Type": "application/json" }).end("{}"); return true; }
   const name = path === "/console/" ? "index.html" : path.replace("/console/static/", "");
   const file = normalize(join(consoleWeb, name));

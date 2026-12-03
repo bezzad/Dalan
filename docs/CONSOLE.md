@@ -28,6 +28,8 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 Claude Code works with the console.
 
+On the Sessions page every card has a checkbox. Tick some, or "Select all", and a bar shows Archive and Delete for all of them; Delete asks once (CON-36, CON-37). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
+
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
@@ -157,6 +159,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/settings` | Projects and default account |
 | POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
+| POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
