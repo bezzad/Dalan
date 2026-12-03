@@ -1,4 +1,4 @@
-// Rules: CON-30, CON-31
+// Rules: CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -50,26 +50,35 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   });
 }
 
-// CON-36: select sessions one by one or all, and delete or archive them together, with one question for all.
+// CON-36, CON-39: select mode. A Select button, a long press, a tap that ticks (never opens), a big checkbox of its own; then one question for all.
+async function openSessions(page: Page, language: "en" | "fa", theme: "light" | "dark") {
+  await page.addInitScript(([lang, th]) => {
+    localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th);
+    (window as any).bulkBodies = [];
+    const real = window.fetch.bind(window);
+    window.fetch = (input: any, init?: any) => { if (String(input).includes("sessions/bulk")) (window as any).bulkBodies.push(JSON.parse(init.body)); return real(input, init); };
+  }, [language, theme]);
+  await page.goto("/console/#sessions");
+  await expect(page.locator("#sessions .sess")).toHaveCount(4);
+}
+
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-36 select sessions, select all, and delete them with one question (${language}, ${theme})`, async ({ page }) => {
-    await page.addInitScript(([lang, th]) => {
-      localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th);
-      (window as any).bulkBodies = [];
-      const real = window.fetch.bind(window);
-      window.fetch = (input: any, init?: any) => { if (String(input).includes("sessions/bulk")) (window as any).bulkBodies.push(JSON.parse(init.body)); return real(input, init); };
-    }, [language, theme]);
-    await page.goto("/console/#sessions");
-    const cards = page.locator("#sessions .sess"), boxes = page.locator("#sessions .sess-check");
-    await expect(cards).toHaveCount(4);
-    await expect(boxes).toHaveCount(3);                 // the one outside the folders can not be picked
+  test(`CON-36 CON-39 select mode: tap ticks and never opens, select all, delete with one question (${language}, ${theme})`, async ({ page }) => {
+    await openSessions(page, language, theme);
+    const boxes = page.locator("#sessions .sess-check");
+    await expect(boxes).toHaveCount(0);                 // no checkbox until select mode is on
     await expect(page.locator("#sel-bar")).toBeHidden();
-    await boxes.first().check();
+    await page.locator("#btn-select").click();
     await expect(page.locator("#sel-bar")).toBeVisible();
+    await expect(boxes).toHaveCount(3);                 // the one outside the folders can not be picked
+    const box = await page.locator("#sessions .sess-pick").first().boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(40); expect(box!.height).toBeGreaterThanOrEqual(40);
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();   // a tap on the card itself
+    await expect(page.locator("#view-sessions")).toBeVisible();                       // it did not open the session
+    await expect(boxes.first()).toBeChecked();
     await expect(page.locator("#sel-bar .sel-count")).toContainText(language === "en" ? "1 selected" : "۱");
     await page.locator("#sel-all").check();
-    await expect(boxes.nth(2)).toBeChecked();
-    expect(await boxes.evaluateAll(list => list.every(box => (box as HTMLInputElement).checked))).toBe(true);
+    expect(await boxes.evaluateAll(list => list.every(b => (b as HTMLInputElement).checked))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.locator("#sel-delete").click();
     await expect(page.locator("dialog.modal")).toBeVisible();
@@ -80,4 +89,53 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(body.sids).toHaveLength(3);
     expect(body.sids).not.toContain("ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee");
   });
+
+  test(`CON-39 a long press on a card turns select mode on and ticks it (${language}, ${theme})`, async ({ page }) => {
+    await openSessions(page, language, theme);
+    const card = page.locator("#sessions .sess").first();
+    const at = (await card.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+    await expect(page.locator("#sel-bar")).toBeVisible();
+    await expect(page.locator("#sessions .sess-check").first()).toBeChecked();
+    await expect(page.locator("#view-sessions")).toBeVisible();     // the release is not a tap that opens it
+  });
 }
+
+// CON-38: another build while a draft is typed: no reload (the draft stays), a banner with a Reload button.
+test("CON-38 a new build with a typed draft shows a Reload banner", async ({ page }) => {
+  await page.route("**/console/api/build", route => route.fulfill({ json: { build: "newer" } }));
+  await page.goto("/console/");
+  await expect(page.locator("#home")).toBeVisible();
+  await page.locator("#input").fill("my draft");
+  await page.evaluate(() => { (window as any).checkPage(); });
+  await expect(page.locator("#banner-reload")).toBeVisible();
+  await expect(page.locator("#input")).toHaveValue("my draft");
+});
+
+// CON-41: every account of the store is listed; with only This PC the card names the folder. CON-40: Hard refresh reloads the page.
+test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, and hard refresh reloads", async ({ page }) => {
+  const state = async (accounts: string[]) => {
+    await page.route("**/console/api/state", async route => {
+      const real = await route.fetch(); const body = await real.json();
+      body.accounts = ["pc", ...accounts].map(name => ({ name, label: name, added: "2026-12-01", note: "" })); body.home = "/home/me/.config/dalan/console";
+      await route.fulfill({ json: body });
+    });
+  };
+  await state(["work", "personal"]);
+  await page.goto("/console/#settings");
+  await expect(page.locator("#card-accounts .acct-row:not(.head)")).toHaveCount(3);
+  await expect(page.locator("#acct-folder-hint")).toHaveCount(0);
+  await page.unroute("**/console/api/state");
+  await state([]);
+  await page.reload();
+  await expect(page.locator("#acct-folder-hint")).toContainText("/home/me/.config/dalan/console");
+  await page.locator("#card-console summary").first().click().catch(() => {});
+  await page.evaluate(() => (window as any).__before = 1);
+  const button = page.locator("#btn-hard");
+  if (!(await button.isVisible())) await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
+  await Promise.all([page.waitForEvent("load"), button.click()]);
+  expect(await page.evaluate(() => (window as any).__before)).toBeUndefined();   // a fresh page
+});
