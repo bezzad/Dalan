@@ -209,7 +209,7 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   });
   await page.goto("/console/#settings");
   await page.locator("#card-accounts [data-icon=plus]").click();
-  const form = page.locator("#card-accounts form.add-form");
+  const form = page.locator("#card-accounts form.add-form:not(.edit-form)");
   await expect(form).toBeVisible();
   await form.locator("[name=name]").fill("pers");
   await form.locator("[name=label]").fill("Personal");
