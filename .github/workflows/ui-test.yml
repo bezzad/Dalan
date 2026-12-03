@@ -30,6 +30,7 @@ jobs:
         run: npm ci && npm run check && npm run build && npm test
       - name: Playwright browser tests
         env:
+          DALAN_CAPTURE_UI: '1'
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
         run: |
@@ -46,4 +47,4 @@ jobs:
             tests/client-e2e/playwright-report
             tests/client-e2e/test-results
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 30
