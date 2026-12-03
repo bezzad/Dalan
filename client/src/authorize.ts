@@ -12,7 +12,7 @@ import { toast } from "./toast.ts";
 function refusal(failure: unknown): TextKey {
   if (failure instanceof ApiError && failure.code === "invalid_client") return "consentBadClient";
   if (failure instanceof ApiError && failure.code === "invalid_redirect_uri") return "consentBadReturn";
-  // SITE-39: "Add this device" on a site of another user.
+  // SITE-55, SITE-39: a passkey site of another user (a new device goes through this login).
   if (failure instanceof ApiError && failure.code === "owner_only") return "consentOwnerOnly";
   return errorText(failure);
 }
