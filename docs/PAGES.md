@@ -21,7 +21,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/privacy-preferences` | Privacy preferences: Reject all, Accept all, what each cookie and key keeps | `consent.ts` (CLI-132); the cookie pill's gear and the footer link here |
 | `/oauth/authorize` | Login with Dalan consent | `authorize.ts` (AUTH-41) |
 | `/verify-email` | The email proof link | `public.ts`; logged in or not (CLI-119, AUTH-49) |
-| `<site>/.dalan/passkey`, `<site>/.dalan/passkey/register#<token>` | Passkey login (asks at once in a browser with the device mark, SITE-54, SITE-55; with no mark it goes straight to Dalan's login, `/.dalan/passkey/add`, SITE-39) and "Add a passkey for this device", on a site's own host | served by the site proxy (`src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs`), not the PWA (SITE-29 to SITE-31, SITE-39, SITE-54 to SITE-56) |
+| `<site>/.dalan/passkey`, `<site>/.dalan/passkey/register#<token>` | Passkey login (asks for the passkey at once in every browser; when none is found, a browser with no device mark goes on to Dalan's login, `/.dalan/passkey/add`, SITE-39, SITE-54, SITE-55) and "Add a passkey for this device" (logs in instead when the password manager already has one, SITE-56), on a site's own host | served by the site proxy (`src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs`, script `passkey.js`), not the PWA (SITE-29 to SITE-31, SITE-39, SITE-54 to SITE-56) |
 | `/@<bot>` | Chat with a bot | `chat.ts`, full screen, outside the dashboard |
 | any other | Not found | |
 
