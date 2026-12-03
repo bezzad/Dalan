@@ -102,7 +102,8 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
     mine = found;
     const have = consoleSiteOf(found);
     if (have) {
-      nameInput.value = have.name;
+      // A name the user already typed (the list can answer after that) stays theirs.
+      if (nameInput.value === "console") nameInput.value = have.name;
       haveBox.replaceChildren(h("div", { class: have.online ? "waiting ready console-have" : "waiting console-have", role: "status" },
         h("span", { class: "ready-text" }, t("consoleHave").replace("{name}", have.name), " ", have.online ? t("isOnline") : t("consoleHaveOffline"), " ",
           have.online ? h("button", { type: "button", class: "primary", onclick: () => window.open(have.url, "_blank", "noopener") },
