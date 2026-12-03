@@ -9,7 +9,7 @@ import { Drafts } from "./compose.ts";
 import { closeOverlays } from "./overlays.ts";
 import { Language, type TextKey } from "./i18n.ts";
 import { Live } from "./live.ts";
-import { loginScreen, markReturning } from "./login.ts";
+import { loginErrorKey, loginScreen, markReturning } from "./login.ts";
 import { askedNext, loginTarget, rememberNext, startsAtTop, takeNext } from "./next.ts";
 import { initial, pageFor } from "./pages.ts";
 import { h } from "./dom.ts";
@@ -68,7 +68,9 @@ function show(element: HTMLElement): void {
   if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
-function showLogin(error: TextKey | null = null): void {
+function showLogin(asked?: unknown): void {
+  // CLI-172: used as a click or callback handler, it gets an event; that is no error.
+  const error = loginErrorKey(asked);
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
   Drafts.clearAll(localStorage);
   live?.stop();
@@ -185,7 +187,7 @@ function publicPage(page: PublicPage, loggedIn: boolean): HTMLElement {
     email: app?.user.email ?? null,
     user: app?.user ?? null,
     go: navigate,
-    enter: loggedIn ? () => navigate("/chats") : showLogin,
+    enter: loggedIn ? () => navigate("/chats") : () => showLogin(),
     consent,
   });
 }

@@ -6,7 +6,7 @@ import { ApiError, api, type AuthSettings, type LoginAnswer, type User } from ".
 import { errorText } from "./app.ts";
 import { latinDigits, phoneNumber } from "./digits.ts";
 import { h } from "./dom.ts";
-import type { Language, LangStorage, TextKey } from "./i18n.ts";
+import { type Language, type LangStorage, type TextKey, texts } from "./i18n.ts";
 import { glyph } from "./icon.ts";
 import { gate } from "./logo.ts";
 import { rememberNext } from "./next.ts";
@@ -37,6 +37,11 @@ export function markReturning(storage?: LangStorage): void {
   } catch {
     // Nothing to keep: the next login screen is the one for a new browser.
   }
+}
+
+/** CLI-172: only a real text key is an error on the login screen; a click event or anything else is none. */
+export function loginErrorKey(value: unknown): TextKey | null {
+  return typeof value === "string" && value in texts.en ? (value as TextKey) : null;
 }
 
 /** CLI-36: a new person comes for SMS; a returning one is fastest with GitHub or email. Ways that are off are left out. */
