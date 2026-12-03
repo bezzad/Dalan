@@ -13,7 +13,9 @@ async function open(page: Page, path: string, lang: "en" | "fa", theme: "light" 
   await page.addInitScript(([l, t]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", t); }, [lang, theme]);
   if (full) await page.context().addCookies([{ name: "full", value: "1", url: origin }]);
   await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  // A page that asks the server again and again never goes idle: wait for its buttons, then a moment for the live boxes.
+  await page.locator("button, a.button").first().waitFor();
+  await page.waitForTimeout(400);
 }
 
 /** Buttons whose text colour is too close to the colour behind it. The colour behind is the first ancestor that paints one. */
