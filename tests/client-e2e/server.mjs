@@ -1,4 +1,4 @@
-// The test server of the browser tests (CLI-87, CLI-89, CLI-90, SEC-16, CLI-157, CLI-161). Two origins, like Dalan in production:
+// The test server of the browser tests (CLI-87, CLI-89, CLI-90, SEC-16, CLI-157, CLI-161, CON-30, CON-31). Two origins, like Dalan in production:
 // - the app (http://localhost:APP_PORT): client/dist (and index.html for a few app pages) and harness.html, which sets a cookie and localStorage like a logged-in page;
 // - the view host (http://127.0.0.1:VIEW_PORT): only GET /v/report, the sample report with the SEC-16 headers.
 // Plain Node, no packages.
@@ -13,7 +13,7 @@ const dist = join(here, "../../client/dist");
 const appPort = Number(process.env.APP_PORT ?? 4173);
 const viewPort = Number(process.env.VIEW_PORT ?? 4174);
 const appOrigin = `http://localhost:${appPort}`;
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 
 // CLI-101, CLI-102: the answers of the app's /api calls for its own pages: a logged-in builder with no key and no site.
 // Served here, not by page.route: WebKit sends some of these calls past the route.
@@ -90,8 +90,36 @@ function domainAnswer(request, path) {
   return undefined;
 }
 
+// CON-30, CON-31: the console's own page (agent/Dalan.Agent/Console/web) under /console/, with the answers of its /api calls
+// for one project (ArcaneBot) and no session; its event stream opens and stays quiet. Like the agent, {{V}} is a build id.
+const consoleWeb = join(here, "../../agent/Dalan.Agent/Console/web");
+const consoleAnswers = {
+  "/console/api/state": { user: "test", csrf: "x", accounts: [{ name: "pc", label: "pc", added: "", note: "" }], workspaces: [], projects: [{ name: "ArcaneBot", folders: ["/work/arcane"] }],
+    shell_enabled: false, default_account: "pc", version: { status: "ok", installed: "2.1.0", message: "" }, chats: [], terms: [],
+    models: { claude: ["default"], codex: ["gpt-5"], efforts: { claude: ["default"], codex: ["medium"] }, codex_installed: false } },
+  "/console/api/usage": [], "/console/api/sessions": [], "/console/api/build": { build: "test" },
+};
+function consoleAnswer(request, response, path) {
+  if (!path.startsWith("/console/")) return false;
+  if (path === "/console/sse/chat" || path === "/console/sse/term") {
+    response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+    response.write(`data: ${JSON.stringify({ t: "stream", id: "s1" })}\n\n`);
+    return true;
+  }
+  const answer = consoleAnswers[path];
+  if (answer) { response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(answer)); return true; }
+  if (path.startsWith("/console/api/")) { response.writeHead(200, { "Content-Type": "application/json" }).end("{}"); return true; }
+  const name = path === "/console/" ? "index.html" : path.replace("/console/static/", "");
+  const file = normalize(join(consoleWeb, name));
+  if (!file.startsWith(consoleWeb) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404).end(); return true; }
+  const text = [".html", ".js"].includes(extname(file)) ? readFileSync(file, "utf8").replaceAll("{{V}}", "test") : readFileSync(file);
+  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(text);
+  return true;
+}
+
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
+  if (consoleAnswer(request, response, path)) return;
   const domain = domainAnswer(request, path);
   if (domain) {
     response.writeHead(request.method === "POST" && path.endsWith("/domains") ? 201 : 200, { "Content-Type": "application/json" }).end(JSON.stringify(domain));
