@@ -60,7 +60,7 @@ test("CON-32 the paste key of the terminal pastes the clipboard at once", async 
   await expect(page.locator("#home")).toBeVisible();
   await page.evaluate(`show("term"); S.tws = { readyState: 1, send: (m) => window.sent.push(JSON.parse(m)) };`);
   await page.locator('.keys button[data-k="paste"]').dispatchEvent("click");  // the key row shows on a touch screen only
-  await expect.poll(() => page.evaluate(() => (window as any).sent)).toEqual([{ t: "in", d: "npm test" }]);
+  await expect.poll(() => page.evaluate(() => (window as any).sent.filter((m: any) => m.t === "in"))).toEqual([{ t: "in", d: "npm test" }]);  // a phone also sends its size
   await expect(page.locator("dialog.modal")).toHaveCount(0);
 });
 
