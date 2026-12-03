@@ -365,7 +365,7 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
-    # Rule: CON-30
+    # Rule: CON-32
     def test_one_session_one_account(self):
         a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"
         transcript(a, WORK, "first")
@@ -401,7 +401,7 @@ class Console(unittest.TestCase):
         sa.send({"t": "close"})
         sa.close()
 
-    # Rule: CON-33
+    # Rule: CON-35
     def test_cli_account_shows_and_restart_reloads(self):
         h, csrf = self.login()
         names = lambda st: [a["name"] for a in st["accounts"]]
@@ -419,7 +419,7 @@ class Console(unittest.TestCase):
         cli("accounts", "remove", "fromcli")
         self.assertTrue(any(e.get("event") == "restart" for e in map(json.loads, cli("audit", "20")[1].splitlines())))
 
-    # Rule: CON-31 CON-32
+    # Rule: CON-33 CON-34
     def test_memory_for_every_account_and_engine(self):
         other = TMP / "other"
         other.mkdir(exist_ok=True)

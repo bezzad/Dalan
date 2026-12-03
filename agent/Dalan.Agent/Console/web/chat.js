@@ -21,7 +21,7 @@ const usesAccount = () => S.engine === "claude" && !S.model.startsWith("ollama:"
 /* ---- the bar on top of the Claude tab ---- */
 function chatBar() {
   const home = !S.cwd;
-  $("#chat-title").textContent = home ? "" : S.title || "";
+  $("#chat-title").replaceChildren(...(home ? [] : [h("span", { class: "title-text" }, S.title || ""), S.project ? h("span", { class: "badge", dir: "auto" }, S.project) : ""]));  // the project is a badge (CON-33)
   $("#chat-title").title = home ? "" : [S.title, S.project, S.cwd].filter(Boolean).join("\n");  // the folder only on hover
   ctxPill();
   $("#btn-home").hidden = home;
@@ -34,7 +34,7 @@ function chatBar() {
   $("#btn-stop").hidden = !S.busy;
   acctChip();
 }
-/* ---- CON-30: the session's own account, beside its state; a pick switches only this session ---- */
+/* ---- CON-32: the session's own account, beside its state; a pick switches only this session ---- */
 function acctChip() {
   const b = $("#chat-acct");
   $("#acct-anchor").hidden = !usesAccount() || !(S.st?.accounts?.length > 1);
@@ -187,7 +187,7 @@ function addPerm(ev) {
   $(".deny", el).onclick = () => send({ t: "perm", id: ev.id, allow: false });
   if (navigator.vibrate) navigator.vibrate(80);
 }
-/** CON-32: a rule the engine proposes for the console's memory: saved only when the owner says so. */
+/** CON-34: a rule the engine proposes for the console's memory: saved only when the owner says so. */
 function addRemember(ev) {
   if (S.perms[ev.id]) return;
   const el = add(`<div class="q" dir="auto">🧠 ${esc(t("rememberAsk"))}</div><blockquote dir="auto">${esc(ev.text)}</blockquote>
@@ -320,7 +320,7 @@ async function openSession(s) {
   if (S.ws) { const old = S.ws; S.ws = null; old.close(); }
   closeTerm();
   Object.assign(S, { sid: s.id, cwd: s.cwd, project: s.project || null, title: s.title, tools: {}, perms: {}, stream: null, lastSeq: 0, busy: false, ctx: null,
-    account: s.id ? s.account || S.st?.default_account || "pc" : S.account });  // CON-30: a session reopens on its own account
+    account: s.id ? s.account || S.st?.default_account || "pc" : S.account });  // CON-32: a session reopens on its own account
   $("#messages").innerHTML = "";
   show("chat");
   renderPicks();

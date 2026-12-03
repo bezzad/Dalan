@@ -39,7 +39,7 @@ sealed class Cfg(JsonObject raw)
         ["codex_models"] = J.Arr(["gpt-5.6-sol", "gpt-5.6-astra", "gpt-5.6-luna"]),
         ["codex_sandbox"] = "workspace-write",
         ["ollama"] = "",
-        ["memory_chars"] = 8000,           // CON-31: the most characters the memory holds, all rules together
+        ["memory_chars"] = 8000,           // CON-33: the most characters the memory holds, all rules together
     };
 
     public static readonly HashSet<string> Keys = Defaults().Select(kv => kv.Key).ToHashSet();

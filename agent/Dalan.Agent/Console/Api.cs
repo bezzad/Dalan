@@ -259,7 +259,7 @@ static partial class Api
                     return;
                 }
                 case "/api/restart": Restart(r); return;
-                case "/api/memory/add":  // CON-31: the owner's own rule from ⚙︎ Memory
+                case "/api/memory/add":  // CON-33: the owner's own rule from ⚙︎ Memory
                 {
                     var id = Memory.Add(cfg, data.Str("text"), data.Str("project"));
                     Audit.Write("memory_added", ("user", r.User), ("id", id), ("project", data.Str("project")), ("text", data.Str("text")), ("via", "page"));
@@ -313,7 +313,7 @@ static partial class Api
         {
             var name = data["default_account"]?.ToString() ?? "";
             if (!Accounts.Exists(name)) { r.Error(400, $"no account {name}"); return; }
-            changed["default_account"] = name;  // CON-30: new sessions only; an open one keeps its own
+            changed["default_account"] = name;  // CON-32: new sessions only; an open one keeps its own
         }
         Cfg.Set(c => { foreach (var (k, v) in changed) c[k] = v?.DeepClone(); });
         r.Cfg = Cfg.Load();
@@ -349,7 +349,7 @@ static partial class Api
         r.Reply(200, new JsonObject { ["path"] = path, ["name"] = name, ["size"] = n });
     }
 
-    /// <summary>CON-33: ⚙︎ Restart: everything is read again from the store; inside the agent the process also exits
+    /// <summary>CON-35: ⚙︎ Restart: everything is read again from the store; inside the agent the process also exits
     /// (code 3) and the launcher or the service starts it again, closing the open chats (they resume when opened).</summary>
     static void Restart(Request r)
     {

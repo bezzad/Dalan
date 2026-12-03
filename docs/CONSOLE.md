@@ -28,12 +28,14 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 Claude Code works with the console.
 
+In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
+
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
-`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-30): tap the
+`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
 same conversation. ⚙︎ Settings' default account is only for new sessions.
 
-### Memory (CON-31, CON-32)
+### Memory (CON-33, CON-34)
 
 The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
 Every Claude gets them in its system prompt and every Codex chat before its first turn, so switching the account,
@@ -54,7 +56,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `health [--live] [--json]` | Your Claude Code version against the tested one; `--live` also runs a real short chat |
 | `accounts list` / `add NAME` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
-| `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-31); `max` sets `memory_chars` |
+| `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
@@ -77,7 +79,7 @@ never the shell or the public URL. Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-30) |
+| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-32) |
 | `shell_enabled` | false | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
@@ -156,8 +158,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/close` | Close a chat or a terminal |
-| GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-31) |
-| POST `/api/restart` | ⚙︎ Restart (CON-33): read the store again; under the service the console restarts |
+| GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
+| POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 
 ## 7. Troubleshooting
 

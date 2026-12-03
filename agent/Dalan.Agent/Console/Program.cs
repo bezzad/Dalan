@@ -5,7 +5,7 @@ namespace Dalan.WebConsole;
 /// <summary>`dalan console ...`: the web console's commands.</summary>
 public static class ConsoleCommand
 {
-    /// <summary>CON-33: true when the agent runs the console (CON-29) under its launcher (`dalan start`, the service): an
+    /// <summary>CON-35: true when the agent runs the console (CON-29) under its launcher (`dalan start`, the service): an
     /// exit is then started again, so the page's Restart really restarts. By hand (`serve`, `dalan run`) it only reloads.</summary>
     public static bool InsideAgent { get; set; }
 
@@ -87,7 +87,7 @@ public static class ConsoleCommand
         Audit.Write("settings_changed", (what, value), ("via", "cli"));
     }
 
-    /// <summary>CON-31: `dalan console memory ...`.</summary>
+    /// <summary>CON-33: `dalan console memory ...`.</summary>
     static int MemoryCmd(Cfg cfg, string[] args, bool json)
     {
         switch (args.FirstOrDefault() ?? "list")

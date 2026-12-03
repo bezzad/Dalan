@@ -188,7 +188,7 @@ static class Store
         foreach (var k in new[] { "config", "secrets", "accounts", "titles", "session_projects", "session_accounts", "codex_threads" })
             if (d[k] is not JsonObject) d[k] = new JsonObject();
         if (d["archived"] is not JsonArray) d["archived"] = new JsonArray();
-        if (d["memory"] is not JsonArray) d["memory"] = new JsonArray();  // CON-31
+        if (d["memory"] is not JsonArray) d["memory"] = new JsonArray();  // CON-33
         return d;
     }
 
@@ -208,7 +208,7 @@ static class Store
         }
     }
 
-    /// <summary>CON-33: forget what was read (the document and the key); the next read loads them again from disk.</summary>
+    /// <summary>CON-35: forget what was read (the document and the key); the next read loads them again from disk.</summary>
     public static void Reset()
     {
         lock (Gate) (doc, key, stamp) = (null, null, default);

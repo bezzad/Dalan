@@ -82,7 +82,7 @@ function renderAccounts() {
 async function setDefault(name) {
   try {
     S.st = { ...S.st, ...await api("/api/settings", { default_account: name }) };
-    if (!S.cwd) S.account = name;  // CON-30: new sessions only; an open session keeps its own (its chip switches it)
+    if (!S.cwd) S.account = name;  // CON-32: new sessions only; an open session keeps its own (its chip switches it)
     toast(t("defaultSet", { name: acctLabel(name) }));
   } catch (e) { toast(e.message, "error"); }
   renderAccounts(); usageRing(); chatBar();
@@ -177,7 +177,7 @@ function renderDisplayCard() {
     h("label", { class: "check" }, box, h("span", {}, t("tabLabels"))), h("p", { class: "note" }, t("tabLabelsNote")));
 }
 
-/* ---- CON-31: the memory: rules every Claude and Codex gets, on any account; for all projects or one ---- */
+/* ---- CON-33: the memory: rules every Claude and Codex gets, on any account; for all projects or one ---- */
 async function renderMemory() {
   const el = $("#card-memory"); if (!el) return;
   const projects = (S.st.projects || []).map((p) => p.name);
@@ -212,7 +212,7 @@ async function renderMemory() {
   drawIcons(el);
 }
 
-/* ---- CON-33: the console itself: its version, its data folder, and Restart (reads everything again from the store) ---- */
+/* ---- CON-35: the console itself: its version, its data folder, and Restart (reads everything again from the store) ---- */
 function renderConsoleCard() {
   $("#card-console").replaceChildren(foldHead(t("consoleCard")),
     h("dl", { class: "facts" },

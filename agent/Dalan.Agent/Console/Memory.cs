@@ -4,9 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace Dalan.WebConsole;
 
-/// <summary>CON-31: the console's memory: rules and facts the owner keeps, each for all projects or one project, in
+/// <summary>CON-33: the console's memory: rules and facts the owner keeps, each for all projects or one project, in
 /// the sealed store ("memory": [{id, text, project, added}]). Every engine gets the same text (<see cref="Prompt"/>),
-/// whatever the account or model, so a rule survives an account switch and a change of engine. CON-32: an engine
+/// whatever the account or model, so a rule survives an account switch and a change of engine. CON-34: an engine
 /// proposes a rule with <see cref="Marker"/>; only the owner's answer on the page saves it.</summary>
 static partial class Memory
 {
@@ -98,7 +98,7 @@ static partial class Memory
         return new JsonObject { ["items"] = items.DeepClone(), ["max"] = cfg.MemoryChars, ["used"] = Used(items) };
     }
 
-    /// <summary>CON-32: the text without its remember lines, and the rules they propose (never saved here).</summary>
+    /// <summary>CON-34: the text without its remember lines, and the rules they propose (never saved here).</summary>
     public static (string Text, List<string> Proposed) Take(string text)
     {
         var proposed = new List<string>();

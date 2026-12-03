@@ -97,8 +97,8 @@ sealed partial class Chat : Hub
     double thinking;
     readonly long[] ctx = [0, 200000];
     string? endAfter, nextAccount;
-    string? memo, codexMemo;  // CON-31: the memory text the running Claude, and this chat's Codex thread, were given
-    readonly Dictionary<string, string> remembers = new();  // CON-32: rules an engine proposed, waiting for the owner
+    string? memo, codexMemo;  // CON-33: the memory text the running Claude, and this chat's Codex thread, were given
+    readonly Dictionary<string, string> remembers = new();  // CON-34: rules an engine proposed, waiting for the owner
     bool limited;
     readonly string newKey = "new:" + Guid.NewGuid().ToString("N");
 
@@ -381,7 +381,7 @@ sealed partial class Chat : Hub
             }).Concat(remembers.Select(kv => RememberEvent(kv.Key, kv.Value))).ToList();
     }
 
-    // ---- CON-32: a rule an engine proposes waits for the owner; only their answer saves it -------------------------------
+    // ---- CON-34: a rule an engine proposes waits for the owner; only their answer saves it -------------------------------
     JsonObject RememberEvent(string id, string text) => new() { ["t"] = "remember", ["id"] = id, ["text"] = text, ["project"] = Project };
 
     void Propose(string text, string engine)
@@ -525,7 +525,7 @@ sealed partial class Chat : Hub
         Emit(new JsonObject { ["t"] = "user", ["text"] = text });
         Emit(State(true));
         var prompt = Missed(Engine) + text;
-        if (Engine == "codex" && Memory.Prompt(Project) is var m && m != codexMemo)  // CON-31: Codex hears it once, and again after a change
+        if (Engine == "codex" && Memory.Prompt(Project) is var m && m != codexMemo)  // CON-33: Codex hears it once, and again after a change
         {
             prompt = $"[Console memory and rules:]\n{m}\n[End of console memory.]\n" + prompt;
             codexMemo = m;
@@ -533,7 +533,7 @@ sealed partial class Chat : Hub
         turns.Add((Engine, text, ""));
         caughtUp[Engine] = turns.Count;
         if (Engine == "codex") { CodexTurn(prompt); return; }
-        if (Running && memo != Memory.Prompt(Project)) Stop();  // CON-31: the memory changed: the Claude starts again (--resume) with it
+        if (Running && memo != Memory.Prompt(Project)) Stop();  // CON-33: the memory changed: the Claude starts again (--resume) with it
         if (!Running)
         {
             try { Start(); }
@@ -766,7 +766,7 @@ sealed partial class Chat : Hub
                 return (null, why);
             }
             (cwd, project) = (s.Str("cwd"), s.Str("project"));
-            account = Sessions.AccountOf(sid) ?? account;  // CON-30: it reopens on the account it last ran on
+            account = Sessions.AccountOf(sid) ?? account;  // CON-32: it reopens on the account it last ran on
         }
         else if (source == null)
         {
