@@ -13,4 +13,4 @@
 - [x] 2.4 ⚙︎ Settings → Memory: see, edit, remove, add (CON-33)
 
 ## 3. Gate
-- [ ] 3.1 Docs (CONSOLE, README); CI green; review; merge; deploy; archive m120
+- [x] 3.1 Docs (CONSOLE, README); CI green; review; merge (PR #267, #269); deploy; archive m120
