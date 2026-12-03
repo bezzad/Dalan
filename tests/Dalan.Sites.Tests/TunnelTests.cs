@@ -284,6 +284,7 @@ public class TunnelTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "SITE-09")]
+    [Trait("Rule", "SITE-58")]
     public async Task SITE09_site_without_agent_is_offline_and_unknown_name_is_not_found()
     {
         await using var app = await StartAsync(postgres);
@@ -297,9 +298,13 @@ public class TunnelTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.BadGateway, offline.StatusCode);
         Assert.Equal("site_offline", offline.SiteError());
-        Assert.Contains("site_offline", await offline.Content.ReadAsStringAsync(Cancel), StringComparison.Ordinal);
+        var page = await offline.Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("site_offline", page, StringComparison.Ordinal);
+        Assert.Contains("location.reload()", page, StringComparison.Ordinal);  // SITE-58
+        Assert.Contains("Try again", page, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         Assert.Equal("site_not_found", unknown.SiteError());
+        Assert.DoesNotContain("location.reload()", await unknown.Content.ReadAsStringAsync(Cancel), StringComparison.Ordinal);
     }
 
     [Fact]

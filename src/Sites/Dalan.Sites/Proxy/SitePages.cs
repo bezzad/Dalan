@@ -32,6 +32,11 @@ internal static class SitePages
     /// <summary>CLI-40: the tunnel of Dalan arches (like the not-found page of the site), for the pages of an address that does not exist.</summary>
     private const string Tunnel = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" class="tunnel" aria-hidden="true"><defs><radialGradient id="tl" cx="50%" cy="60%" r="70%"><stop offset="0" stop-color="#e9fff6"/><stop offset=".55" stop-color="#7fe0bb"/><stop offset="1" stop-color="#0b7a61"/></radialGradient><radialGradient id="tg"><stop offset="0" stop-color="#5fd3a8" stop-opacity=".4"/><stop offset="1" stop-color="#5fd3a8" stop-opacity="0"/></radialGradient></defs><ellipse cx="120" cy="118.8" rx="75" ry="65" fill="url(#tg)"/><path d="M40 200L103.8 139.2M200 200L136.2 139.2" stroke="currentColor" stroke-width="1.2" opacity=".2"/><path d="M40.0 200.0V110.0a80.0 80.0 0 0 1 160.0 0V200.0" fill="none" stroke="currentColor" stroke-width="11.0" stroke-linecap="round" opacity="1.00"/><path d="M50.4 189.6V111.3a69.6 69.6 0 0 1 139.2 0V189.6" fill="none" stroke="currentColor" stroke-width="9.6" stroke-linecap="round" opacity="0.86"/><path d="M60.8 179.2V112.6a59.2 59.2 0 0 1 118.4 0V179.2" fill="none" stroke="currentColor" stroke-width="8.1" stroke-linecap="round" opacity="0.72"/><path d="M71.2 168.8V113.9a48.8 48.8 0 0 1 97.6 0V168.8" fill="none" stroke="currentColor" stroke-width="6.7" stroke-linecap="round" opacity="0.58"/><path d="M81.6 158.4V115.2a38.4 38.4 0 0 1 76.8 0V158.4" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linecap="round" opacity="0.44"/><path d="M92.0 148.0V116.5a28.0 28.0 0 0 1 56.0 0V148.0" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" opacity="0.30"/><path d="M103.8 139.2V114.6a16.2 16.2 0 0 1 32.4 0V139.2z" fill="url(#tl)"/><text x="120" y="130.6" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-weight="800" font-size="13.0" fill="#06352a">۴۰۴</text></svg>""";
 
+    /// <summary>SITE-58: pages of a site that may answer next time get a "Try again" button (an installed app has no reload).</summary>
+    private static readonly string[] Retry = ["site_offline", "site_timeout", "bad_answer", "too_many_requests"];
+
+    private const string RetryStyle = "button{font:inherit;color:inherit;background:transparent;border:1px solid #5b626b;border-radius:999px;min-height:40px;padding:0 20px;margin-top:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}button:hover{background:#171b20}";
+
     private static readonly string[] WithTunnel = ["site_not_found", "demo_not_found"];
 
     /// <summary>The same title as the not-found page of the client (CLI-40).</summary>
@@ -45,6 +50,9 @@ internal static class SitePages
     public static string Render(string code, string? acceptLanguage = null)
     {
         var (fa, en) = Texts[code];
+        var retry = Retry.Contains(code)
+            ? """<p><button type="button" onclick="location.reload()">دوباره تلاش کنید · Try again</button></p>"""
+            : "";
         const string style = "body{font-family:system-ui,sans-serif;background:#0b0d10;color:#e6e8eb;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;text-align:center}p{max-width:32rem;line-height:1.8}small{color:#8a9099}";
         if (WithTunnel.Contains(code))
         {
@@ -63,8 +71,8 @@ internal static class SitePages
             <!doctype html>
             <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Dalan</title>
-            <style>{{style}}</style>
-            </head><body><main><p>{{WebUtility.HtmlEncode(fa)}}</p><p dir="ltr">{{WebUtility.HtmlEncode(en)}}</p><small dir="ltr">{{code}} · Dalan</small></main></body></html>
+            <style>{{style}}{{(retry.Length > 0 ? RetryStyle : "")}}</style>
+            </head><body><main><p>{{WebUtility.HtmlEncode(fa)}}</p><p dir="ltr">{{WebUtility.HtmlEncode(en)}}</p>{{retry}}<small dir="ltr">{{code}} · Dalan</small></main></body></html>
             """;
     }
 }
