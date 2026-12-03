@@ -384,3 +384,11 @@ body.icon-tabs .tabs .icon { width: 24px; height: 24px; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* CON-31: the Memory card; CON-32: the remember card in the chat */
+.mem-list { display: flex; flex-direction: column; gap: 8px; }
+.mem-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+.mem-text { flex: 1 1 220px; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.chip.small { min-height: 24px; height: 24px; padding: 0 10px; font-size: 12px; cursor: default; white-space: nowrap; }
+.perm.remember blockquote { margin: 0; padding: 8px 12px; border-inline-start: 3px solid var(--brand); white-space: pre-wrap; overflow-wrap: anywhere; }
+.perm.remember .actions { flex-wrap: wrap; }

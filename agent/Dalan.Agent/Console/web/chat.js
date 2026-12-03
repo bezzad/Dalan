@@ -15,7 +15,7 @@ function acctLabel(name) {  // the account's label (often the email), else the i
   if (name === "pc") return t("thisPc");
   return (S.st?.accounts || []).find((x) => x.name === name)?.label || name;
 }
-const unmark = (text) => String(text).replace(/\s*\[\[console:(end|archive)\]\]\s*/g, "\n").trim();  // Claude's end markers
+const unmark = (text) => String(text).replace(/[ \t]*\[\[console:remember\]\][^\n]*/g, "").replace(/\s*\[\[console:(end|archive)\]\]\s*/g, "\n").trim();  // the engines' markers
 const usesAccount = () => S.engine === "claude" && !S.model.startsWith("ollama:");
 
 /* ---- the bar on top of the Claude tab ---- */
@@ -187,6 +187,23 @@ function addPerm(ev) {
   $(".deny", el).onclick = () => send({ t: "perm", id: ev.id, allow: false });
   if (navigator.vibrate) navigator.vibrate(80);
 }
+/** CON-32: a rule the engine proposes for the console's memory: saved only when the owner says so. */
+function addRemember(ev) {
+  if (S.perms[ev.id]) return;
+  const el = add(`<div class="q" dir="auto">🧠 ${esc(t("rememberAsk"))}</div><blockquote dir="auto">${esc(ev.text)}</blockquote>
+    <div class="actions">${ev.project ? `<button class="primary proj">${esc(t("rememberProject", { project: ev.project }))}</button>` : ""}
+    <button class="${ev.project ? "" : "primary "}all">${esc(t("rememberAll"))}</button><button class="no">${esc(t("rememberNo"))}</button></div>`, "perm remember");
+  S.perms[ev.id] = el;
+  $(".proj", el)?.addEventListener("click", () => send({ t: "remember", id: ev.id, scope: "project" }));
+  $(".all", el).onclick = () => send({ t: "remember", id: ev.id, scope: "all" });
+  $(".no", el).onclick = () => send({ t: "remember", id: ev.id, scope: "" });
+}
+function rememberDone(ev) {
+  const el = S.perms[ev.id]; if (!el) return;
+  el.classList.add("done");
+  $(".actions", el).outerHTML = `<div class="note">${esc(ev.saved ? t(ev.scope === "project" ? "rememberedProject" : "rememberedAll") : t("notRemembered"))}</div>`;
+  if (ev.saved) toast(t("memorySaved"));
+}
 function permDone(ev) {
   const el = S.perms[ev.id]; if (!el) return;
   el.classList.add("done");
@@ -223,6 +240,8 @@ function onEvent(ev) {
     case "ctx": S.ctx = { used: ev.used, max: ev.max }; ctxPill(); break;
     case "permission": addPerm(ev); break;
     case "permission_done": permDone(ev); break;
+    case "remember": addRemember(ev); break;
+    case "remember_done": rememberDone(ev); break;
     case "policy_denied": add(`🚫 ${esc(t("policyDenied", { tool: ev.tool }))}: <span dir="ltr">${esc(ev.why)}</span>`, "note bad"); break;
     case "done": S.busy = false; S.thinking = false; S.stream = null; chatBar();
       add(ev.error ? `⚠ ${esc(ev.subtype)} ${esc(ev.text || "")}` : `✓ ${ev.ms ? (ev.ms / 1000).toFixed(1) + "s" : ""}${ev.cost ? " · $" + ev.cost.toFixed(3) : ""}`, "note" + (ev.error ? " bad" : ""));

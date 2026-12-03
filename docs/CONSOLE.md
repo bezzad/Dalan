@@ -33,6 +33,15 @@ Your normal Claude login on this computer is used ("PC" account). To use another
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
 same conversation. ⚙︎ Settings' default account is only for new sessions.
 
+### Memory (CON-31, CON-32)
+
+The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
+Every Claude gets them in its system prompt and every Codex chat before its first turn, so switching the account,
+the model or the engine keeps them. Tell the AI "remember this": it proposes the rule, and a card in the chat asks
+you (for this project, for all, no). Only your answer saves it, so a file or web page Claude reads cannot plant a
+rule. See, add, edit and remove them in ⚙︎ Settings → Memory, or with `dalan console memory`. A change reaches an
+open chat at its next message (its Claude starts again with `--resume`). The Shell tab's Claude gets the rules too.
+
 ## 2. Commands
 
 | Command | What it does |
@@ -45,6 +54,7 @@ same conversation. ⚙︎ Settings' default account is only for new sessions.
 | `health [--live] [--json]` | Your Claude Code version against the tested one; `--live` also runs a real short chat |
 | `accounts list` / `add NAME` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
+| `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-31); `max` sets `memory_chars` |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
@@ -75,6 +85,7 @@ never the shell or the public URL. Defaults:
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
+| `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
 
@@ -145,6 +156,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/close` | Close a chat or a terminal |
+| GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-31) |
 | POST `/api/restart` | ⚙︎ Restart (CON-33): read the store again; under the service the console restarts |
 
 ## 7. Troubleshooting

@@ -184,6 +184,7 @@ static partial class Api
                 r.Reply(200, all);
                 return;
             }
+            case "/api/memory": r.Reply(200, Memory.Json(cfg)); return;
             case "/api/usage": r.Reply(200, Usage.All(cfg, r.Q1("fresh") == "1")); return;
             case "/api/history":
             {
@@ -258,6 +259,25 @@ static partial class Api
                     return;
                 }
                 case "/api/restart": Restart(r); return;
+                case "/api/memory/add":  // CON-31: the owner's own rule from ⚙︎ Memory
+                {
+                    var id = Memory.Add(cfg, data.Str("text"), data.Str("project"));
+                    Audit.Write("memory_added", ("user", r.User), ("id", id), ("project", data.Str("project")), ("text", data.Str("text")), ("via", "page"));
+                    r.Reply(200, Memory.Json(cfg));
+                    return;
+                }
+                case "/api/memory/edit":
+                    Memory.Edit(cfg, data.Str("id"), data.Str("text"), data.Str("project"));
+                    Audit.Write("memory_edited", ("user", r.User), ("id", data.Str("id")), ("project", data.Str("project")), ("text", data.Str("text")));
+                    r.Reply(200, Memory.Json(cfg));
+                    return;
+                case "/api/memory/remove":
+                {
+                    var gone = Memory.Remove(data.Str("id"));
+                    Audit.Write("memory_removed", ("user", r.User), ("id", data.Str("id")), ("ok", gone));
+                    r.Reply(200, Memory.Json(cfg));
+                    return;
+                }
                 case "/api/close":
                     Chat.Open().FirstOrDefault(c => c.Sid == data.Str("sid"))?.Close("closed by owner");
                     Term.Get(data.Str("term"))?.Kill();

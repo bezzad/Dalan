@@ -7,10 +7,10 @@
 - [x] 1b.2 Terminal Paste key pastes at once
 
 ## 2. Memory (PR 2)
-- [ ] 2.1 Memory in the sealed store, `memory_chars`, CLI `memory list|add|remove`, audit (CON-31)
-- [ ] 2.2 Claude gets it in `--append-system-prompt`, Codex before its first turn and after a change (CON-31)
-- [ ] 2.3 `[[console:remember]]` card; saved only on the owner's tap (CON-32)
-- [ ] 2.4 ⚙︎ Settings → Memory: see, edit, remove, add (CON-31)
+- [x] 2.1 Memory in the sealed store, `memory_chars`, CLI `memory list|add|remove`, audit (CON-31)
+- [x] 2.2 Claude gets it in `--append-system-prompt`, Codex before its first turn and after a change (CON-31)
+- [x] 2.3 `[[console:remember]]` card; saved only on the owner's tap (CON-32)
+- [x] 2.4 ⚙︎ Settings → Memory: see, edit, remove, add (CON-31)
 
 ## 3. Gate
 - [ ] 3.1 Docs (CONSOLE, README); CI green; review; merge; deploy; archive m119

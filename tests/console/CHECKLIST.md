@@ -47,3 +47,5 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Upload: uploads folder, safe name, 0600 [`test_upload_goes_to_the_uploads_folder`]
 - ☑️ Fresh login needed for a new shell; screen replayed on reconnect; resize; idle shell closed; refused as root
 - ✅ Restart: an account added by the CLI shows on the page; Restart under `serve` reloads and keeps running; the CLI prints the folder [`test_cli_account_shows_and_restart_reloads`] (CON-33)
+- ✅ Memory: every Claude gets its project's rules (not another project's), an account switch keeps them, a change reaches the open chat at its next message; Codex gets them before its first turn only; page add/edit/remove, too long refused, audited [`test_memory_for_every_account_and_engine`] (CON-31)
+- ✅ Remember: the engine's marker becomes a card, the marker is not shown, the memory changes only on the owner's yes [`test_memory_for_every_account_and_engine`] (CON-32)

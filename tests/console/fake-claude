@@ -55,6 +55,11 @@ for line in sys.stdin:
         out({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"], "response": {}}})
         continue
     out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
+    text = (o.get("message") or {}).get("content")
+    if isinstance(text, str) and text.startswith("remember "):  # CON-32: the owner asks to remember: the marker, no tools
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "OK.\n[[console:remember]] " + text[9:]}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
     out({"type": "brand_new_type"})
     out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/etc/passwd"}}]}})
     r1 = ask("r1", "Read", {"file_path": "/etc/passwd"}, "/etc/passwd")

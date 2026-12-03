@@ -188,6 +188,7 @@ static class Store
         foreach (var k in new[] { "config", "secrets", "accounts", "titles", "session_projects", "session_accounts", "codex_threads" })
             if (d[k] is not JsonObject) d[k] = new JsonObject();
         if (d["archived"] is not JsonArray) d["archived"] = new JsonArray();
+        if (d["memory"] is not JsonArray) d["memory"] = new JsonArray();  // CON-31
         return d;
     }
 
