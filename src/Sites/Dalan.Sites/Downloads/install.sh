@@ -21,6 +21,8 @@ curl -fSL --progress-bar -o "$dir/dalan.new" "__DALAN_URL__/downloads/$file" \
 chmod +x "$dir/dalan.new"
 mv -f "$dir/dalan.new" "$dir/dalan"
 echo "Installed: $dir/dalan ($("$dir/dalan" version))"
+# AGT-31: a service that runs already is started again, so the new version runs now (it says so when none is installed)
+"$dir/dalan" service restart 2>/dev/null | grep -v "not installed" || true
 
 case ":$PATH:" in
   *":$dir:"*) ;;

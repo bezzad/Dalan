@@ -146,6 +146,24 @@ public class AgentServiceTests(PostgresServer postgres)
         Assert.Contains("systemctl --user disable --now dalan", setup.Calls);
     }
 
+    [Fact]
+    [Trait("Rule", "AGT-31")]
+    public void AGT31_restart_starts_the_installed_service_again_and_does_nothing_without_one()
+    {
+        using var none = new Setup(ServiceSystem.Linux);
+        using var installed = new Setup(ServiceSystem.Linux);
+        installed.Installer.Install(Saved);
+        installed.Calls.Clear();
+
+        Assert.False(none.Installer.Restart());
+        Assert.True(installed.Installer.Restart());
+
+        Assert.Empty(none.Calls);
+        Assert.Contains("not installed", none.Output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(["systemctl --user restart dalan"], installed.Calls);
+        Assert.Equal("restart", CommandLine.Parse(["service", "restart"]).Action);
+    }
+
     private const string WindowsAgent = @"C:\Users\Sara Ahmadi\AppData\Local\dalan\dalan.exe";
     private const string WindowsConfig = @"C:\Users\Sara Ahmadi\AppData\Roaming\dalan\dalan.json";
     private const string WindowsRunKey = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";

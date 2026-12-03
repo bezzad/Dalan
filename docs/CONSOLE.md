@@ -28,7 +28,7 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
 
-On the Sessions page every card has a checkbox. Tick some, or "Select all", and a bar shows Archive and Delete for all of them; Delete asks once (CON-36, CON-37). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
+On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
@@ -36,6 +36,14 @@ Your normal Claude login on this computer is used ("PC" account). To use another
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
 same conversation. ⚙︎ Settings' default account is only for new sessions.
+
+### How the page is served and updated (CON-38, CON-40, AGT-31)
+
+The page is embedded in the agent file (nothing is read from disk or from another host) and served by the agent that runs
+the console. So a new page comes only when the running agent is the new one: `dalan update` and `install.sh` now restart the
+service (`dalan service restart` does it by hand). An open page checks the build every minute and reloads, or shows a Reload
+banner when a draft is typed. Files are sent with `no-cache`. ⚙︎ Settings → Console has **Restart** and **Hard refresh**
+(removes the app's service worker and cache, then loads the page again).
 
 ### Memory (CON-33, CON-34)
 
