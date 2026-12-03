@@ -119,11 +119,17 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/.dalan/passkey?r=%2Fnotes%3Fid%3D1", response.Headers.Location!.OriginalString);
         await AgentGotNothingAsync(owner);
-        // SITE-55, no mark: no page and no "Add this device", straight to Dalan's login, which lets only the owner through.
+        // SITE-55: the login page, which first tries a passkey the browser may have; no mark and no "Add this device".
+        // A stranger's browser finds none and goes on to Dalan's login (tests/client-e2e/passkey.spec.ts).
         var page = await stranger.GetAsync(response.Headers.Location.OriginalString, Cancel);
-        Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
-        Assert.StartsWith(Issuer + "/oauth/authorize?", page.Headers.Location!.ToString());
-        Assert.Contains("redirect_uri=" + Uri.EscapeDataString($"{Vault}/.dalan/callback"), page.Headers.Location.Query);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("""<main data-kind="login" data-mark="0" data-login="1">""", html);
+        Assert.DoesNotContain("Add this device", html);
+        // The way on is Dalan's login, which lets only the owner through (SITE-41).
+        var add = await stranger.GetAsync("/.dalan/passkey/add?r=%2Fnotes", Cancel);
+        Assert.StartsWith(Issuer + "/oauth/authorize?", add.Headers.Location!.ToString());
+        Assert.Contains("redirect_uri=" + Uri.EscapeDataString($"{Vault}/.dalan/callback"), add.Headers.Location.Query);
         await AgentGotNothingAsync(owner);
     }
 
@@ -146,7 +152,7 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Contains("script-src 'nonce-", policy);
         var html = await page.Content.ReadAsStringAsync(Cancel);
         // It asks the browser as soon as it loads; Dalan's login shows only after a failed try.
-        Assert.Contains("run(kind, publicKey, true)", html);
+        Assert.Contains("""<main data-kind="login" data-mark="1" data-login="1">""", html);
         Assert.Contains("navigator.credentials.get", html);
         Assert.Contains("""<a id="add" class="second" href="/.dalan/passkey/add" hidden>""", html);
         Assert.DoesNotContain("Add this device", html);
@@ -653,11 +659,6 @@ public class PasskeyTests(PostgresServer postgres)
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
 
-        // A new device goes there with no tap: the passkey page itself starts Dalan's login.
-        var start = await app.Visitor("vault").GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel);
-        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
-        Assert.StartsWith(Issuer + "/oauth/authorize?", start.Headers.Location!.ToString());
-
         var (answer, visitor, _) = await AddThisDeviceAsync(app, owner.Builder);
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         // No consent screen for the owner: straight back to the site.
@@ -673,11 +674,11 @@ public class PasskeyTests(PostgresServer postgres)
             c => c.StartsWith("__Host-dalan_login=", StringComparison.Ordinal));
         Assert.Equal(1, await AuditCountAsync(app, "site.passkey.link"));
 
-        // SITE-56: the add page opens the system window at once, and also takes a passkey of another device.
+        // SITE-56: the add page opens the system window at once; a passkey the browser already has logs in instead.
         var html = await (await visitor.GetAsync("/.dalan/passkey/register?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
         Assert.Contains("Add a passkey for this device", html);
-        Assert.Contains("run(kind, publicKey, true)", html);
-        Assert.Contains("I have a passkey on another device", html);
+        Assert.Contains("""<main data-kind="register" data-mark="0" data-login="1">""", html);
+        Assert.DoesNotContain("I have a passkey on another device", html);
 
         using var passkey = new SoftAuthenticator();
         var done = await RegisterAsync(visitor, passkey, register[(register.IndexOf('#') + 1)..]);
@@ -690,14 +691,14 @@ public class PasskeyTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "SITE-56")]
-    public async Task SITE56_on_the_add_page_the_owner_uses_a_passkey_of_another_device()
+    public async Task SITE56_after_dalans_login_a_passkey_the_owner_already_has_logs_in()
     {
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
         var (_, phone) = await RegisteredAsync(app, owner);
 
         var (_, visitor, _) = await AddThisDeviceAsync(app, owner.Builder);
-        // "I have a passkey on another device" is the passkey login of SITE-30 (the phone over QR).
+        // InvalidStateError on the add page (the password manager has it), or a phone over QR: the passkey login of SITE-30.
         var login = await LoginAsync(visitor, phone);
 
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
@@ -764,8 +765,11 @@ public class PasskeyTests(PostgresServer postgres)
         var options = await JsonOf(await PostAsync(app.Visitor("vault"), "/.dalan/passkey/register/options", new { token }));
         Assert.Single(options.GetProperty("excludeCredentials").EnumerateArray());
 
-        // That refusal (InvalidStateError) has its own message on the page.
+        // On a site not in mode passkey (a link from a bot), that refusal (InvalidStateError) has its own message on the page;
+        // in mode passkey the page logs in with it instead (SITE-56, tests/client-e2e/passkey.spec.ts).
+        await SetModeAsync(owner.Builder, "vault", "off");
         var page = await (await app.Visitor("vault").GetAsync("/.dalan/passkey/register", Cancel)).Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("data-login=\"0\"", page);
         Assert.Contains("\"InvalidStateError\"", page);
         Assert.Contains("This password manager already has a passkey of yours.", page);
     }

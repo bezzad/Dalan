@@ -490,11 +490,11 @@ The host SHALL take the scheme of a request from `X-Forwarded-Proto` only when i
 - **THEN** the site gets `X-Forwarded-Proto: https` for the first and `http` for the second
 
 ### Requirement: SITE-42 A passkey that is already there
-When the browser refuses a new passkey with `InvalidStateError` (the password manager already holds one of the owner's passkeys, listed in `excludeCredentials`), the add-passkey page SHALL say so in Persian and English: log in with that passkey, or pick another password manager.
+On a site not in mode `passkey` (a link from a bot or the terminal), when the browser refuses a new passkey with `InvalidStateError` (the password manager already holds one of the owner's passkeys, listed in `excludeCredentials`), the add-passkey page SHALL say so in Persian and English: log in with that passkey, or pick another password manager. On a site in mode `passkey`, SITE-56 applies.
 
 #### Scenario: Chrome already has the owner's passkey
-- **GIVEN** Chrome's password manager holds a passkey of the owner of `vault`
-- **WHEN** the owner adds a passkey on `vault` and picks Chrome
+- **GIVEN** Chrome's password manager holds a passkey of the owner of `vault`, which is not in mode `passkey`
+- **WHEN** the owner adds a passkey on `vault` with a link and picks Chrome
 - **THEN** the page says that this password manager already has a passkey, not "It did not work"
 
 ### Requirement: SITE-43 The server tells the agent of a new version
@@ -638,7 +638,7 @@ On an own domain the Dalan login on the proxy (SITE-26) SHALL use the host the v
 - **THEN** the answer is `["shell","terminal"]` and no site is made
 
 ### Requirement: SITE-54 The device mark of a browser with a passkey
-After a passkey login (SITE-30) or a new passkey (SITE-31, SITE-39) on a site host, the answer SHALL also set the cookie `__Host-dalan_passkey_device`: host-only, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, alive `Sites:PasskeyDeviceDays` (start 400). It SHALL only choose the first page of SITE-55 and never open the site.
+After a passkey login (SITE-30) or a new passkey (SITE-31, SITE-39) on a site host, the answer SHALL also set the cookie `__Host-dalan_passkey_device`: host-only, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, alive `Sites:PasskeyDeviceDays` (start 400). It SHALL only decide what a failed try on the page of SITE-55 shows, and never open the site.
 
 #### Scenario: The mark after a login
 - **WHEN** the owner of `vault` logs in with the passkey
@@ -650,22 +650,36 @@ After a passkey login (SITE-30) or a new passkey (SITE-31, SITE-39) on a site ho
 - **THEN** it is sent to `/.dalan/passkey?r=%2Fnotes` and the agent gets nothing
 
 ### Requirement: SITE-55 The passkey page asks at once, and has no public door
-`/.dalan/passkey` with the device mark (SITE-54) SHALL be the login page: it asks for the passkey as soon as it loads, with no tap where the browser allows it, and has no "Add this device"; after a failed try it shows "Try again" and "Log in with Dalan" (`/.dalan/passkey/add`). Without the mark it SHALL show no page and go straight to Dalan's login of SITE-39 with the same `r`.
+`/.dalan/passkey` SHALL be the login page in every browser: it asks for the passkey as soon as it loads, with no tap where the browser allows it, and has no "Add this device". When that try finds no passkey or is cancelled, a browser with no device mark (SITE-54) SHALL go on by itself to Dalan's login of SITE-39 with the same `r`; a browser with the mark shows "Try again" and "Log in with Dalan".
+
+#### Scenario: The browser has the passkey but no mark
+- **GIVEN** Chrome's password manager holds the owner's passkey and this browser has no mark
+- **WHEN** the owner opens `/.dalan/passkey?r=%2Fnotes`
+- **THEN** the page asks for the passkey at once, logs in with it and goes to `/notes`, never to the add page
 
 #### Scenario: A stranger
-- **GIVEN** `vault` is in mode `passkey`
-- **WHEN** a visitor with no session and no mark opens `/.dalan/passkey?r=%2Fnotes`
-- **THEN** they go straight to Dalan's authorize step, which lets only the owner through (SITE-41), and the agent gets nothing
+- **WHEN** a visitor with no passkey of the owner's and no mark opens `/.dalan/passkey?r=%2Fnotes`
+- **THEN** the try finds nothing, the browser goes to `/.dalan/passkey/add?r=%2Fnotes` and Dalan's login lets only the owner through (SITE-41)
 
 #### Scenario: A browser that has a passkey
 - **GIVEN** the owner logged in with a passkey in this browser before, and the session ended
 - **WHEN** the owner opens `/.dalan/passkey?r=%2Fnotes`
 - **THEN** the page asks for the passkey at once, and it has no "Add this device"
 
+#### Scenario: A browser with the mark, cancelled
+- **GIVEN** the browser has the mark
+- **WHEN** the owner cancels the passkey window
+- **THEN** the page stays, with "Try again" and "Log in with Dalan"
+
 ### Requirement: SITE-56 Add a passkey for this device
-The page SITE-39 leads to SHALL be "Add a passkey for this device": it opens the system window as soon as it loads, where the browser allows it, and on a site in mode `passkey` it has "I have a passkey on another device", which is the passkey login of SITE-30.
+The page SITE-39 leads to SHALL be "Add a passkey for this device": it opens the system window as soon as it loads, where the browser allows it. On a site in mode `passkey`, when the password manager refuses because it already holds one of the owner's passkeys (`InvalidStateError`), the page SHALL log in with that passkey (SITE-30) at once instead of showing an error.
+
+#### Scenario: The password manager already has the passkey
+- **GIVEN** Chrome's password manager holds a passkey of the owner of `vault`
+- **WHEN** the add page of `vault` asks for a new passkey and Chrome refuses with `InvalidStateError`
+- **THEN** the page logs in with the passkey Chrome has and goes on to the site, with no error shown
 
 #### Scenario: A passkey on another device
-- **GIVEN** the owner came back from Dalan's login to the add page of `vault`
-- **WHEN** the owner picks "I have a passkey on another device" and signs with a passkey of theirs
-- **THEN** the session is set as in SITE-30, with the device mark, and the next request reaches the site
+- **GIVEN** the owner's only passkey is on their phone
+- **WHEN** the owner opens `vault` on a computer and the passkey window of SITE-55 offers the phone, and the owner signs with it
+- **THEN** the session is set as in SITE-30, with the device mark, and the add page is never shown
