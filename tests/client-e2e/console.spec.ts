@@ -1,4 +1,4 @@
-// Rules: CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44
+// Rules: CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -177,31 +177,68 @@ for (const language of ["en", "fa"] as const) {
 test("CON-42 without speech recognition there is no microphone button", async ({ page }) => {
   await openWithSpeech(page, "en", false);
   await expect(page.locator("#btn-mic")).toBeHidden();
-  await expect(page.locator("#btn-lang-dict")).toBeHidden();
+  await expect(page.locator("#mic-anchor")).toBeHidden();
 });
 
-test("CON-44 a refused microphone shows an error and the button is not active", async ({ page }) => {
+test("CON-44 CON-46 a refused microphone explains what to do, step by step, and the button is not active", async ({ page }) => {
   await openWithSpeech(page, "en");
   await page.locator("#btn-mic").click();
   await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => (window as any).rec.onerror({ error: "not-allowed" }));
-  await expect(page.locator(".toast.error")).toContainText("Microphone permission");
+  const box = page.locator("dialog.modal");
+  await expect(box).toContainText("Microphone permission");
+  await expect(box.locator("ol.mic-help li")).toHaveCount(2);  // not on iOS: the lock icon steps
+  await expect(box).toContainText("keyboard");
   await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("CON-43 dictation follows the page language and the small button switches it alone", async ({ page }) => {
+test("CON-46 on an iPhone home-screen app the page says iOS does not allow it there and points to the keyboard microphone", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", configurable: true }); Object.defineProperty(navigator, "standalone", { value: true, configurable: true }); });
   await openWithSpeech(page, "fa");
   await page.locator("#btn-mic").click();
-  expect(await page.evaluate(() => (window as any).recLang)).toBe("fa-IR");
+  await page.evaluate(() => (window as any).rec.onerror({ error: "service-not-allowed" }));
+  const box = page.locator("dialog.modal");
+  await expect(box.locator("ol.mic-help li")).toHaveCount(1);
+  await expect(box).toContainText("Safari");
+  await expect(box).toContainText("صفحه‌کلید");
+});
+
+test("CON-46 on an iPhone in the browser the steps are Settings, Dictation, and open it again", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", configurable: true }); });
+  await openWithSpeech(page, "en");
   await page.locator("#btn-mic").click();
-  await page.locator("#btn-lang-dict").click();
-  await expect(page.locator("#btn-lang-dict")).toHaveText("EN");
+  await page.evaluate(() => (window as any).rec.onerror({ error: "not-allowed" }));
+  await expect(page.locator("dialog.modal ol.mic-help li")).toHaveCount(3);
+  await expect(page.locator("dialog.modal")).toContainText("Enable Dictation");
+});
+
+test("CON-43 dictation follows the page language; a long press opens the language menu, a tap does not", async ({ page }) => {
+  await openWithSpeech(page, "fa");
+  await expect(page.locator("#mic-lang")).toHaveText("FA");
+  await page.locator("#btn-mic").click();  // a tap: starts, no menu
+  expect(await page.evaluate(() => (window as any).recLang)).toBe("fa-IR");
+  await expect(page.locator("#mic-menu")).toBeHidden();
+  await page.locator("#btn-mic").click();
+  await page.locator("#btn-mic").dispatchEvent("contextmenu");  // what a long press raises on a phone
+  await expect(page.locator("#mic-menu button")).toHaveCount(2);
+  await page.locator("#mic-menu button", { hasText: "EN" }).click();
+  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#mic-menu")).toBeHidden();
   await page.locator("#btn-mic").click();
   expect(await page.evaluate(() => (window as any).recLang)).toBe("en-US");
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("fa");
+  await expect(page.locator("#btn-lang-dict")).toHaveCount(0);  // no separate language button
 });
 
-// CON-45: the Add account form keeps its text and stays open when the usage refresh redraws the card or a field loses focus.
+test("CON-43 a press held for half a second opens the language menu and the release does not start dictation", async ({ page }) => {
+  await openWithSpeech(page, "en");
+  const box = (await page.locator("#btn-mic").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up();
+  await expect(page.locator("#mic-menu")).toBeVisible();
+  await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "false");
+});
+
 test("CON-45 the add account form survives a refresh and a blur; an account can be edited", async ({ page }) => {
   await page.route("**/console/api/state", async route => {
     const real = await route.fetch(); const body = await real.json();
