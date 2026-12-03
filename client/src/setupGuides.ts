@@ -347,7 +347,8 @@ export function botFlow(context: FlowContext): HTMLElement {
     }));
     const link = `${numbers.site_url}/@${current?.username ?? "your_bot"}`;
     page(element, t, n, mode, switchTo, [
-      { title: t("botFlowSdk"), body: [h("div", { class: "flow-pick" },
+      // CLI-38: a Telegram bot moves with no code change, only the address and the token.
+      { title: t("botFlowSdk"), body: [note(t("telegramMoveNote").replace("{api}", numbers.bot_api_url)), h("div", { class: "flow-pick" },
         picker(t("pickSdk"), groups, sdk.id, picked => {
           sdk = libraries.find(each => each.id === picked) ?? sdk;
           draw();

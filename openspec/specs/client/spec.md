@@ -402,6 +402,10 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 - **WHEN** the bot card picture is read in Persian or English
 - **THEN** it goes from the users through Dalan to your computer, in plain words (CLI-126)
 
+#### Scenario: A Telegram bot moves with no code change
+- **WHEN** the bot card is read in Persian or English
+- **THEN** it says Dalan bots work like Telegram bots, and a Telegram bot moves with no code change, only its server address pointed to Dalan
+
 #### Scenario: Each plan opens its guide
 - **WHEN** the plans are read in Persian or English
 - **THEN** there are two, bots and sites, both built, and their guides are `/guide/bot` and `/guide/site`
@@ -579,6 +583,11 @@ Anyone SHALL see at `/guide` a choice of plan: a bot or a site. `/guide/bot` (fo
 #### Scenario: Every library points at Dalan
 - **WHEN** the library code is made for `https://api.example.ir`
 - **THEN** there are seven libraries (python-telegram-bot, aiogram, pyTelegramBotAPI, Telegraf, grammY, node-telegram-bot-api, Telegram.Bot), each has `https://api.example.ir` and `BOT_TOKEN`, and none has `api.telegram.org`
+
+#### Scenario: A Telegram bot keeps its code
+- **GIVEN** the public settings say `bot_api_url` is `https://api.example.ir`
+- **WHEN** the first step of `/guide/bot` is read in Persian or English
+- **THEN** a note says a Telegram bot keeps its code: only the server address `https://api.example.ir` and the token change
 
 #### Scenario: Site guide
 - **GIVEN** the public settings say `site_url` is `https://example.ir`
