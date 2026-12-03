@@ -38,6 +38,7 @@
 # Rule: CON-43
 # Rule: CON-44
 # Rule: CON-45
+# Rule: CON-46
 # Rule: SITE-55
 # Rule: CLI-174
 # Rule: SITE-56

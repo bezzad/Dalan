@@ -28,7 +28,7 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
 
-Beside the message box is a microphone (CON-42, CON-43, CON-44): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); the small FA/EN button beside it switches the speaking language alone.
+Beside the message box is a microphone (CON-42 to CON-44, CON-46): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); a long press on the microphone opens a small menu to pick the speaking language alone (a tiny FA or EN badge shows it). If the browser refuses, a box tells you what to do on your device; on an iPhone, iOS does not allow speech recognition in an app added to the Home Screen (open the console in Safari or Chrome, or use the microphone key of the phone's keyboard), and Dictation must be on in Settings (CON-46).
 
 On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
@@ -37,7 +37,7 @@ In the chat, every code block has a copy button at its top right (CON-30), and t
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
-same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-45).
+same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
 
 ### How the page is served and updated (CON-38, CON-40, AGT-31)
 
@@ -66,7 +66,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
 | `info [--json]` | On or off, the local address and the public URL |
 | `health [--live] [--json]` | Your Claude version against the tested one; `--live` also runs a real short chat |
-| `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-45) |
+| `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
