@@ -2,7 +2,9 @@
 
 ## Purpose
 Defines how a builder's local web app gets a public address under the sites domain: site names, tunnel sessions from the agent, and routing of public requests through the tunnel, kept apart from the Dalan site itself.
+
 ## Requirements
+
 ### Requirement: SITE-01 Sites own their schema
 The Sites service SHALL keep sites in the PostgreSQL schema `sites`, one row per site with its owner's user id and its name, the name unique.
 
@@ -627,3 +629,10 @@ On an own domain the Dalan login on the proxy (SITE-26) SHALL use the host the v
 - **WHEN** a visitor opens `https://www.example.ir/admin?x=1`
 - **THEN** the answer is 307 to `https://shop.<sites domain>/admin?x=1`
 
+### Requirement: SITE-53 Which names are free
+`GET /api/sites/free?names=a,b,c` SHALL, for a builder, answer `{"free": [...]}`: the asked names that are good (SITE-02, not reserved) and that no other builder owns, in the order asked. A name the caller already owns is free. At most `Sites:MaxFreeNameChecks` names; more is 400 `too_many_names`. It SHALL claim nothing.
+
+#### Scenario: Taken and reserved
+- **GIVEN** another builder owns `console`, and `www` is reserved
+- **WHEN** a builder asks for `console,shell,www,terminal`
+- **THEN** the answer is `["shell","terminal"]` and no site is made
