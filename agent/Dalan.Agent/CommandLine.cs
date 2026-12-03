@@ -34,6 +34,7 @@ public static class CommandLine
           dalan http <port> [--name <name>]       try it: show the app on this port while this terminal is open (Ctrl+C stops it);
                                                   more "<port> --name <name>" pairs for more sites
           dalan service install                   keep it online: run the saved sites in the background, also after a restart
+          dalan service restart                   start the service again (runs the newest version)
           dalan service uninstall                 stop that and remove it
           dalan status                            the service, and each site online or offline
           dalan demo <port>                       a test link, for a limited time, to show the app on this port; Ctrl+C ends it
@@ -48,7 +49,7 @@ public static class CommandLine
           dalan passkey reset [<site>]            remove all your passkeys (everyone is logged out at once) and print a new link
           dalan update                            download the newest version from Dalan, check its signature, and use it from the
                                                   next "dalan start" (the service updates by itself when idle)
-          dalan console help                      the web console for Claude Code on this PC (chat and terminal)
+          dalan console help                      the web console (AI chat and terminal) on this PC (chat and terminal)
           dalan version
 
           --server <url>   another Dalan server (also the environment DALAN_SERVER)
@@ -128,8 +129,8 @@ public static class CommandLine
             "start" => throw new AgentStopException("Use: dalan start"),
             "run" when rest.Count == 1 => new(CommandKind.Run, null, server, []),
             "run" => throw new AgentStopException("Use: dalan run"),
-            "service" when rest.Count == 2 && rest[1] is "install" or "uninstall" => new(CommandKind.Service, null, server, [], rest[1]),
-            "service" => throw new AgentStopException("Use: dalan service install, or dalan service uninstall"),
+            "service" when rest.Count == 2 && rest[1] is "install" or "uninstall" or "restart" => new(CommandKind.Service, null, server, [], rest[1]),
+            "service" => throw new AgentStopException("Use: dalan service install, dalan service restart, or dalan service uninstall"),
             "status" => new(CommandKind.Status, null, server, []),
             "update" when rest.Count == 1 => new(CommandKind.Update, null, server, []),
             "update" => throw new AgentStopException("Use: dalan update"),

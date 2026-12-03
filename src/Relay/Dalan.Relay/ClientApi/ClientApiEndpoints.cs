@@ -96,9 +96,9 @@ internal static class ClientApiEndpoints
 #pragma warning restore CA1304, CA1311, CA1862
         if (bot is null) return BotNotFound();
 
-        // REL-67: the console of a private bot, for its builder only, while the linked site is still theirs.
+        // REL-67: the console of a linked bot (public or private), for its builder only, while the linked site is still theirs.
         string? console = null;
-        if (bot is { Private: true, Site: { } site } && bot.OwnerUserId == userId
+        if (bot is { Site: { } site } && bot.OwnerUserId == userId
             && await sites.FindAsync(site, http.RequestAborted) is { } found && found.OwnerUserId == userId)
             console = found.Url;
 

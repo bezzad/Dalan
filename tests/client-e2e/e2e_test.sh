@@ -21,6 +21,7 @@
 # Rule: CLI-116
 # Rule: CLI-135
 # Rule: CLI-143
+# Rule: CLI-153
 # Rule: CLI-157
 # Rule: CLI-161
 # Rule: CLI-163
@@ -29,6 +30,10 @@
 # Rule: CON-30
 # Rule: CON-31
 # Rule: CON-36
+# Rule: CON-38
+# Rule: CON-39
+# Rule: CON-40
+# Rule: CON-41
 # The browser tests (m32 task 3.2): the built client in Chromium and in WebKit as an iPhone, with the view host on its own origin.
 # Needs client/dist (the client step builds it first).
 set -euo pipefail
@@ -39,4 +44,4 @@ npm ci --no-audit --no-fund
 # On GitHub the runner also gets the system libraries the browsers need.
 npx playwright install ${CI:+--with-deps} chromium webkit
 npx playwright test
-echo "PASS CLI-26 CLI-72 CLI-50 CLI-81 CLI-90 CLI-101 CLI-102 CLI-103 CLI-104 CLI-105 CLI-106 CLI-107 CLI-109 CLI-110 CLI-111 CLI-112 CLI-115 CLI-116 CLI-135 CLI-143 CLI-156 CLI-157 CLI-161 CLI-163 CLI-164 SEC-16 CON-30 CON-31 CON-36 the home page, the login card, the dashboard menu, the list pages, the setup flows, the guide layout, the viewers, the icon editor, the chat header, the message box, the own question box and the own domain, the console chat (copy button, project badge, select and delete many sessions) in Chromium and in WebKit as an iPhone"
+echo "PASS CLI-26 CLI-72 CLI-50 CLI-81 CLI-90 CLI-101 CLI-102 CLI-103 CLI-104 CLI-105 CLI-106 CLI-107 CLI-109 CLI-110 CLI-111 CLI-112 CLI-115 CLI-116 CLI-135 CLI-143 CLI-156 CLI-157 CLI-161 CLI-163 CLI-164 SEC-16 CON-30 CON-31 CON-36 CON-38 CON-39 CON-40 CON-41 the home page, the login card, the dashboard menu, the list pages, the setup flows, the guide layout, the viewers, the icon editor, the chat header, the message box, the own question box and the own domain, the console chat (copy button, project badge, select and delete many sessions) in Chromium and in WebKit as an iPhone"

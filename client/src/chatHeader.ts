@@ -1,4 +1,4 @@
-// CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the bell, the user menu
+// CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the console, the bell, the user menu
 // and the Dalan mark. No Back button: the browser and the Dalan mark go back. CLI-115: the rest is in the bot's details.
 import { h } from "./dom.ts";
 import { statusLight, type LightKey } from "./light.ts";
@@ -46,6 +46,26 @@ export interface ChatHeader {
   showConsole(url: string | null): void;
 }
 
+/** CLI-153: the Console app's own icon (agent/Dalan.Agent/Console/web/icon.svg): dark tile, orange frame and prompt, green dot. */
+export function consoleAppIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("console-app");
+  const add = (tag: string, attributes: Record<string, string>) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    svg.append(node);
+  };
+  add("rect", { width: "64", height: "64", rx: "14", fill: "#1b1e26" });
+  add("rect", { x: "3", y: "3", width: "58", height: "58", rx: "12", fill: "none", stroke: "#d97757", "stroke-width": "3" });
+  add("path", { d: "M16 22l11 10-11 10", fill: "none", stroke: "#d97757", "stroke-width": "5", "stroke-linecap": "round", "stroke-linejoin": "round" });
+  add("path", { d: "M31 43h17", stroke: "#f3efe9", "stroke-width": "5", "stroke-linecap": "round" });
+  add("circle", { cx: "48", cy: "18", r: "4", fill: "#3fb950" });
+  return svg;
+}
+
 /** CLI-153: only a web address opens; anything else (a javascript: link) gives no icon. */
 export function consoleLink(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -87,7 +107,7 @@ export function chatHeader(options: {
   const consoleButton = h("button", {
     type: "button", class: "round console", hidden: true, "aria-label": t("console"), title: t("console"),
     onclick: () => { if (consoleUrl) window.open(consoleUrl, "_blank", "noopener"); },
-  }, icon("terminal"));
+  }, consoleAppIcon());
 
   const closeSearch = () => {
     box.hidden = true;

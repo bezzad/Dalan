@@ -1,9 +1,12 @@
-/* Console: chat + terminal for the real Claude Code CLI on this PC. No framework, nothing from another host.
+/* Console: chat + terminal for AI chat and a terminal on this PC. No framework, nothing from another host.
    i18n.js has the words (Persian and English), ui.js the components; this file the header, the views and the start. */
 "use strict";
 const VIEWS = ["chat", "term", "sessions", "settings"];
 
-function banner(text, kind) { const b = $("#banner"); b.hidden = !text; b.className = "banner " + (kind || ""); b.textContent = text || ""; }
+function banner(text, kind, reload) {
+  const b = $("#banner"); b.hidden = !text; b.className = "banner " + (kind || ""); b.textContent = text || "";
+  if (reload) b.append(" ", h("button", { type: "button", class: "small", id: "banner-reload", onclick: reload }, t("reloadNow")));
+}
 
 async function loadState() {
   S.st = await api("/api/state");

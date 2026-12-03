@@ -1,4 +1,4 @@
-// Rules: CLI-162, CLI-164
+// Rules: CLI-162, CLI-164, CON-38
 // The console guide: its address, the console site's name and the one ready command (CON-28).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -31,5 +31,13 @@ test("CLI-164: a site with the passkey login is the user's console", () => {
 test("CLI-162: every text of the guide is in both languages", () => {
   for (const key of ["consoleButton", "guideConsoleTitle", "consoleStepSetup", "consolePasskeyNote", "consoleOpen", "consoleHave", "consoleHaveOffline"] as const) {
     assert.ok(texts.fa[key].length > 0 && texts.en[key].length > 0, key);
+  }
+});
+
+test("CON-38: the guide names no coding product", () => {
+  for (const lang of ["fa", "en"] as const) {
+    for (const [key, value] of Object.entries(texts[lang])) {
+      if (/console/i.test(key)) assert.ok(!/claude[ -]?code/i.test(String(value)), `${lang}.${key}`);
+    }
   }
 });
