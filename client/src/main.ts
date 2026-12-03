@@ -69,10 +69,10 @@ function show(element: HTMLElement): void {
 }
 
 function showLogin(asked?: unknown): void {
-  // CLI-172: used as a click or callback handler, it gets an event; that is no error.
-  const error = loginErrorKey(asked);
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
   Drafts.clearAll(localStorage);
+  // CLI-172: used as a click or callback handler, it gets an event; that is no error.
+  const error = loginErrorKey(asked);
   live?.stop();
   app = live = screen = null;
   connection.reset();
