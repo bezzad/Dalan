@@ -311,12 +311,25 @@ public class TunnelTests(PostgresServer postgres)
         await app.Agent(key).SessionAsync("mysite");
         app.Time.Advance(TimeSpan.FromSeconds(61));
 
-        var unknown = await (await app.Visitor("nothing").GetAsync("/", Cancel)).Content.ReadAsStringAsync(Cancel);
-        var offline = await (await app.Visitor("mysite").GetAsync("/", Cancel)).Content.ReadAsStringAsync(Cancel);
+        async Task<string> Page(string host, string? language)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+            if (language is not null) request.Headers.AcceptLanguage.ParseAdd(language);
+            return await (await app.Visitor(host).SendAsync(request, Cancel)).Content.ReadAsStringAsync(Cancel);
+        }
+        var english = await Page("nothing", "en-US,en;q=0.9");
+        var persian = await Page("nothing", "fa-IR,fa;q=0.9,en;q=0.5");
+        var offline = await Page("mysite", null);
 
-        Assert.Contains("class=\"tunnel\"", unknown, StringComparison.Ordinal);
-        Assert.Contains("۴۰۴", unknown, StringComparison.Ordinal);
-        Assert.DoesNotContain("http://", unknown.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        // One language, the first the browser asks for; the digits follow it, like the client page.
+        Assert.Contains("class=\"tunnel\"", english, StringComparison.Ordinal);
+        Assert.Contains(">404</text>", english, StringComparison.Ordinal);
+        Assert.Contains("This passage is closed", english, StringComparison.Ordinal);
+        Assert.DoesNotContain("سایتی", english, StringComparison.Ordinal);
+        Assert.Contains(">۴۰۴</text>", persian, StringComparison.Ordinal);
+        Assert.Contains("سایتی با این نام در دالان وجود ندارد.", persian, StringComparison.Ordinal);
+        Assert.DoesNotContain("There is no site", persian, StringComparison.Ordinal);
+        Assert.DoesNotContain("http://", english.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.DoesNotContain("<svg", offline, StringComparison.Ordinal);
     }
 

@@ -456,7 +456,7 @@ internal sealed partial class PasskeyGate(
         http.Response.Headers["Dalan-Error"] = code;
         http.Response.Headers.CacheControl = "no-store";
         http.Response.ContentType = "text/html; charset=utf-8";
-        return http.Response.WriteAsync(Proxy.SitePages.Render(code), http.RequestAborted);
+        return http.Response.WriteAsync(Proxy.SitePages.Render(code, http.Request.Headers.AcceptLanguage.ToString()), http.RequestAborted);
     }
 
     private static Task Json(HttpContext http, IResult result) => result.ExecuteAsync(http);

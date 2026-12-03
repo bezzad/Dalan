@@ -19,7 +19,7 @@ test("CLI-40 the picture is a tunnel with 404 in the digits of the page language
 test("CLI-40 the not-found page of an address shows the tunnel and a home button", () => {
   const pub = source("public.ts");
   assert.match(pub, /case "notFound":\n\s*body\.append\(notFoundSection\(t, context\.go\)\)/);
-  assert.match(pub, /tunnel\(\),[\s\S]*?go\("\/"\)/);
+  assert.match(pub, /tunnel\(t\("notFoundCode"\)\),[\s\S]*?go\("\/"\)/);
 });
 
 test("CLI-173 a bot name that is not found is the same page, not an error line", () => {
