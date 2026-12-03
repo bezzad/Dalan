@@ -33,6 +33,9 @@ internal sealed partial class PasskeyGate(
 {
     public const string Cookie = "__Host-dalan_passkey";
     public const string StateCookie = "__Host-dalan_passkey_state";
+
+    /// <summary>SITE-54: this browser used a passkey on this host. Only a hint for the first page; it opens nothing.</summary>
+    public const string DeviceCookie = "__Host-dalan_passkey_device";
     public const string PagePath = "/.dalan/passkey";
 
     private static readonly IReadOnlyList<PubKeyCredParam> Algorithms = [PubKeyCredParam.ES256, PubKeyCredParam.RS256];
@@ -113,10 +116,12 @@ internal sealed partial class PasskeyGate(
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method))
         {
             // The login page only where it is the gate; the page to add a passkey on any site of the owner's.
-            if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register);
-            else if ((!rest.HasValue || rest == "/") && mode?.Mode == LoginMode.Passkey) await OwnPageAsync(http, site, PasskeyPage.Login);
-            // SITE-39: "Add this device" goes through Dalan's login; only the owner comes back with a link.
-            else if (rest == "/add" && mode?.Mode == LoginMode.Passkey)
+            var page = !rest.HasValue || rest == "/";
+            if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register, mode?.Mode == LoginMode.Passkey);
+            // SITE-55: a browser that used a passkey here (SITE-54) gets the login page, which asks at once.
+            else if (page && mode?.Mode == LoginMode.Passkey && http.Request.Cookies[DeviceCookie] == "1") await OwnPageAsync(http, site, PasskeyPage.Login);
+            // SITE-55, SITE-39: any other browser shows no page and goes through Dalan's login; only the owner comes back.
+            else if ((page || rest == "/add") && mode?.Mode == LoginMode.Passkey)
                 loginGate.Challenge(http, site, LoginGate.AddPasskey, LoginGate.LocalPath(http.Request.Query["r"].ToString()));
             else await PageAsync(http, StatusCodes.Status404NotFound, "site_not_found");
             return;
@@ -365,6 +370,8 @@ internal sealed partial class PasskeyGate(
         var lifetime = TimeSpan.FromHours(options.CurrentValue.PasskeyLoginHours);
         var ticket = new PasskeyTicket(site, passkeyId, ownerUserId, now.ToUnixTimeMilliseconds(), now.Add(lifetime).ToUnixTimeMilliseconds(), name);
         http.Response.Cookies.Append(Cookie, Protect(_session, ticket), CookieOptions(lifetime));
+        // SITE-54: next time the page asks for the passkey at once.
+        http.Response.Cookies.Append(DeviceCookie, "1", CookieOptions(TimeSpan.FromDays(options.CurrentValue.PasskeyDeviceDays)));
     }
 
     public static void Logout(HttpContext http) => http.Response.Cookies.Delete(Cookie, CookieOptions(lifetime: null));
@@ -425,7 +432,7 @@ internal sealed partial class PasskeyGate(
         return origin.Length > 0 && !string.Equals(origin, options.CurrentValue.UrlOf(site), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task OwnPageAsync(HttpContext http, string site, string kind)
+    private static async Task OwnPageAsync(HttpContext http, string site, string kind, bool passkeySite = true)
     {
         var nonce = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
         var response = http.Response;
@@ -438,7 +445,7 @@ internal sealed partial class PasskeyGate(
         response.Headers["Referrer-Policy"] = "no-referrer";
         response.Headers.XContentTypeOptions = "nosniff";
         if (HttpMethods.IsHead(http.Request.Method)) return;
-        await response.WriteAsync(PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1"), http.RequestAborted);
+        await response.WriteAsync(PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1", passkeySite), http.RequestAborted);
     }
 
     private static Task PageAsync(HttpContext http, int status, string code)

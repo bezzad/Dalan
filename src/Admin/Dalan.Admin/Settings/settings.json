@@ -2435,6 +2435,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:PasskeyDeviceDays": {
+    "group": "Sites",
+    "name": {
+      "fa": "یادِ دستگاهِ دارای کلید عبور",
+      "en": "Remember a device with a passkey"
+    },
+    "help": {
+      "fa": "مرورگری که با کلید عبور وارد شده، تا این مدت پنجره‌ی کلید عبور را بی‌کلیک می‌بیند. این فقط یک نشانه است و سایت را باز نمی‌کند؛ دستگاه تازه اول از ورود دالان می‌گذرد.",
+      "en": "A browser that logged in with a passkey gets the passkey window with no tap for this long. It is only a hint and opens nothing; a new device first goes through the Dalan login."
+    },
+    "unit": "days",
+    "min": 1,
+    "max": 400,
+    "risky": false,
+    "restart": false
+  },
   "Sites:PasskeyCallsPerMinute": {
     "group": "Sites",
     "name": {
