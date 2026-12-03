@@ -20,7 +20,7 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Default account: own setting only, unknown: 400; `~/.claude/settings.json` never written, no backup [`test_default_account_never_writes_claude_settings`]
 - ✅ Accounts: add (token cleaned of spaces, checked), list without token, remove [`test_accounts_never_show_a_token`]
 - ✅ `info --json` keeps {enabled, url, shell, local, secret_set}; no `accounts import` [`test_cli`]
-- ✅ One session, one account: the chip switches only its session; the default account is for new sessions only; a session reopens on its own account [`test_one_session_one_account`] (CON-30)
+- ✅ One session, one account: the chip switches only its session; the default account is for new sessions only; a session reopens on its own account [`test_one_session_one_account`] (CON-32)
 
 ## Storage
 - ✅ One folder 0700; `store`, `key`, `audit.sealed` 0600; no token, secret or audit text in the clear; no temp file left [`test_one_folder_sealed_and_private`]
@@ -38,7 +38,7 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ pc account: token "" in env and settings, even with another token in user settings and env; settings file 0600 in `runtime/`, gone after close [`test_chat_turn_with_permissions`]
 - ✅ Token account: its token in env and settings; account switch restarts with `--resume` the same session on the new account [`test_token_account_and_switch_resume_same_session`]
 - ✅ Session outside the projects: fatal error event [`test_session_outside_is_refused`]
-- ✅ Copy button on every code block; the project badge on the chat title (browser test, `tests/client-e2e/console.spec.ts`: CON-30, CON-31)
+- ✅ Copy button on every code block; the project badge on the chat title (browser test, `tests/client-e2e/console.spec.ts`: CON-30, CON-33)
 - ✅ New session starts in the project's first folder [`test_new_session_starts_in_the_project`]
 - ✅ ⏻/🗄 from the chat bar: `ended`, archived [`test_end_and_archive_from_the_chat_bar`]
 - ☑️ `[[console:end]]`/`[[console:archive]]` markers hidden and acted on after the turn; message mid-answer goes to Claude; config switch refused while answering; interrupt; limited turn resumes after a switch; context ring; rate events update usage; Codex turns with the other engine's missed context; Ollama models; chats nobody watches closed after 30 min
@@ -47,3 +47,6 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Shell off: error; on (CLI only): a real pty (`tty` is /dev/pts), no Claude token in its env, exit code [`test_shell_off_then_on`]
 - ✅ Upload: uploads folder, safe name, 0600 [`test_upload_goes_to_the_uploads_folder`]
 - ☑️ Fresh login needed for a new shell; screen replayed on reconnect; resize; idle shell closed; refused as root
+- ✅ Restart: an account added by the CLI shows on the page; Restart under `serve` reloads and keeps running; the CLI prints the folder [`test_cli_account_shows_and_restart_reloads`] (CON-35)
+- ✅ Memory: every Claude gets its project's rules (not another project's), an account switch keeps them, a change reaches the open chat at its next message; Codex gets them before its first turn only; page add/edit/remove, too long refused, audited [`test_memory_for_every_account_and_engine`] (CON-33)
+- ✅ Remember: the engine's marker becomes a card, the marker is not shown, the memory changes only on the owner's yes [`test_memory_for_every_account_and_engine`] (CON-34)

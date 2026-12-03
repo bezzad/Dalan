@@ -31,9 +31,18 @@ Claude Code works with the console.
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
-`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-30): tap the
+`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
 same conversation. ⚙︎ Settings' default account is only for new sessions.
+
+### Memory (CON-33, CON-34)
+
+The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
+Every Claude gets them in its system prompt and every Codex chat before its first turn, so switching the account,
+the model or the engine keeps them. Tell the AI "remember this": it proposes the rule, and a card in the chat asks
+you (for this project, for all, no). Only your answer saves it, so a file or web page Claude reads cannot plant a
+rule. See, add, edit and remove them in ⚙︎ Settings → Memory, or with `dalan console memory`. A change reaches an
+open chat at its next message (its Claude starts again with `--resume`). The Shell tab's Claude gets the rules too.
 
 ## 2. Commands
 
@@ -47,6 +56,7 @@ same conversation. ⚙︎ Settings' default account is only for new sessions.
 | `health [--live] [--json]` | Your Claude Code version against the tested one; `--live` also runs a real short chat |
 | `accounts list` / `add NAME` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
+| `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
@@ -69,7 +79,7 @@ never the shell or the public URL. Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-30) |
+| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-32) |
 | `shell_enabled` | false | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
@@ -77,6 +87,7 @@ never the shell or the public URL. Defaults:
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
+| `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
 
@@ -147,6 +158,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/close` | Close a chat or a terminal |
+| GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
+| POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 
 ## 7. Troubleshooting
 
@@ -157,4 +170,5 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |
 | "public_url … passkey" | `dalan passkey on <site>` |
 | "refusing to run as root" | Run as your own user |
+| An account added with the CLI is not on the page | ⚙︎ Settings → Console shows the data folder; `dalan console accounts list` prints its own. Run the CLI as the same user on the same folder, then ⚙︎ Restart |
 | Claude version warning | `dalan console health --live`; if it passes, it is fine |
