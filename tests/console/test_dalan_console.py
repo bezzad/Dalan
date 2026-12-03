@@ -26,7 +26,7 @@ SID_OUT = "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee"
 TOKEN = "sk-ant-oat01-" + "x" * 40
 OTHER = "sk-ant-oat01-" + "o" * 40  # another tool's token: in ~/.claude/settings.json and the inherited env
 USER_SETTINGS = HOME / ".claude/settings.json"
-ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"),
+ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"), "FAKE_CODEX_LOG": str(TMP / "codex.log"),
        "FAKE_USER_SETTINGS": str(USER_SETTINGS), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
 ENV.pop("DALAN_CONSOLE_HOME", None)
 ENV.pop("DALAN_CONSOLE_UPLOADS", None)
@@ -123,6 +123,9 @@ class Console(unittest.TestCase):
         cfg.write_text((HERE / "fake-claude").read_text())
         cfg.chmod(0o755)
         cls.set_claude(str(cfg))
+        cdx = TMP / "bin" / "codex"
+        cdx.write_text((HERE / "fake-codex").read_text())
+        cdx.chmod(0o755)
         cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for _ in range(100):
             try:
@@ -361,6 +364,136 @@ class Console(unittest.TestCase):
         self.assertEqual(last["token"], "")
         s.send({"t": "close"})
         s.close()
+
+    # Rule: CON-32
+    def test_one_session_one_account(self):
+        a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(a, WORK, "first")
+        transcript(b, WORK, "second")
+        self.post("/api/accounts/add", {"name": "work", "token": TOKEN})
+        (TMP / "fake.log").write_text("")
+        sa, h, _ = self.chat(sid=a, account="pc")
+        sa.until(lambda e: e.get("t") == "state")
+        sb, _, _ = self.chat(sid=b, account="pc")
+        sb.until(lambda e: e.get("t") == "state")
+        chats = lambda: {c["sid"]: c["account"] for c in json.loads(self.req("GET", "/api/state", h)[2])["chats"]}
+        sa.send({"t": "account", "name": "work"})
+        sa.until(lambda e: e.get("t") == "state" and e.get("account") == "work")
+        end = time.time() + 10
+        while not [x for x in fake_log() if "argv" in x and x["token"] == TOKEN] and time.time() < end:
+            time.sleep(0.05)
+        started = [x for x in fake_log() if "argv" in x and x["token"] == TOKEN][-1]
+        self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], a)  # only a moved, the same session
+        self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
+        # the default account is for new sessions only: the open one keeps its own
+        self.assertEqual(self.post("/api/settings", {"default_account": "work"})[0], 200)
+        time.sleep(0.5)
+        self.assertEqual(chats()[b], "pc")
+        self.post("/api/settings", {"default_account": "pc"})
+        # closed and reopened, a session runs on the account it last ran on
+        for s in (sa, sb):
+            s.send({"t": "close"})
+            s.close()
+        time.sleep(0.3)
+        self.assertEqual({x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[a]["account"], "work")
+        sa, _, _ = self.chat(sid=a, account="pc")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["account"], "work")
+        sa.send({"t": "close"})
+        sa.close()
+
+    # Rule: CON-35
+    def test_cli_account_shows_and_restart_reloads(self):
+        h, csrf = self.login()
+        names = lambda st: [a["name"] for a in st["accounts"]]
+        code, out = cli("accounts", "add", "fromcli", stdin=TOKEN)
+        self.assertEqual(code, 0, out)
+        self.assertIn(str(CONSOLE), out)  # the folder it wrote to
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertIn("fromcli", names(st))
+        self.assertEqual(Path(st["home"]), CONSOLE)
+        status, r = self.post("/api/restart", {}, h, csrf)
+        self.assertEqual(status, 200)
+        self.assertFalse(r["restarting"])  # `serve` by hand: it reloads and keeps running
+        self.assertIn("fromcli", names(r["state"]))
+        self.assertEqual(self.req("GET", "/api/build", h)[0], 200)
+        cli("accounts", "remove", "fromcli")
+        self.assertTrue(any(e.get("event") == "restart" for e in map(json.loads, cli("audit", "20")[1].splitlines())))
+
+    # Rule: CON-33 CON-34
+    def test_memory_for_every_account_and_engine(self):
+        other = TMP / "other"
+        other.mkdir(exist_ok=True)
+        cli("projects", "add", "other", str(other))
+        self.post("/api/accounts/add", {"name": "mem", "token": TOKEN})
+        self.assertEqual(cli("memory", "add", "never push to main")[0], 0)
+        self.assertEqual(cli("memory", "add", "--project", "work", "work rule")[0], 0)
+        self.assertEqual(cli("memory", "add", "--project", "other", "other rule")[0], 0)
+        mem = lambda: [i["text"] for i in json.loads(cli("memory", "list", "--json")[1])["items"]]
+        prompt = lambda x: x["argv"][x["argv"].index("--append-system-prompt") + 1]
+        starts = lambda: [x for x in fake_log() if "argv" in x]
+        def wait_starts(n):
+            end = time.time() + 10
+            while len(starts()) < n and time.time() < end:
+                time.sleep(0.05)
+            return starts()
+
+        (TMP / "fake.log").write_text("")
+        s, h, csrf = self.chat(project="work", account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        p = prompt(wait_starts(1)[-1])
+        self.assertIn("never push to main", p)  # every Claude gets the memory of its project
+        self.assertIn("work rule", p)
+        self.assertNotIn("other rule", p)
+        self.assertIn("[[console:remember]]", p)
+        # an account switch keeps it: the new Claude gets the same memory
+        s.send({"t": "account", "name": "mem"})
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "mem")
+        last = wait_starts(2)[-1]
+        self.assertEqual((last["token"], prompt(last)), (TOKEN, p))
+        # a change reaches the open chat at its next message; "remember" is only a proposal until the owner says yes
+        cli("memory", "add", "third rule")
+        before = mem()
+        s.send({"t": "send", "text": "remember Always answer in Persian"})
+        ev, seen = s.until(lambda e: e.get("t") == "remember")
+        self.assertEqual(ev["text"], "Always answer in Persian")
+        self.assertFalse(any("[[console:" in (e.get("text") or "") for e in seen if e.get("t") == "assistant"))
+        self.assertIn("third rule", prompt(starts()[-1]))
+        s.until(lambda e: e.get("t") == "done")
+        self.assertEqual(mem(), before)
+        s.send({"t": "remember", "id": ev["id"], "scope": "project"})
+        self.assertTrue(s.until(lambda e: e.get("t") == "remember_done")[0]["saved"])
+        self.assertIn("Always answer in Persian", mem())
+        s.send({"t": "send", "text": "remember do not keep this"})
+        ev = s.until(lambda e: e.get("t") == "remember")[0]
+        s.send({"t": "remember", "id": ev["id"], "scope": ""})
+        self.assertFalse(s.until(lambda e: e.get("t") == "remember_done")[0]["saved"])
+        self.assertNotIn("do not keep this", mem())
+        # Codex hears the memory before its first turn, and not again while it is unchanged
+        (TMP / "codex.log").write_text("")
+        s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        for text in ("one", "two"):
+            s.send({"t": "send", "text": text})
+            s.until(lambda e: e.get("t") == "done")
+        got = [json.loads(x)["prompt"] for x in (TMP / "codex.log").read_text().splitlines()]
+        self.assertTrue(got[0].startswith("[Console memory and rules:]"))
+        self.assertIn("never push to main", got[0])
+        self.assertIn("Always answer in Persian", got[0])
+        self.assertNotIn("never push to main", got[1])
+        s.send({"t": "close"})
+        s.close()
+        # the page shows and changes it; too long is refused and nothing changes
+        status, m = self.post("/api/memory/add", {"text": "from the page", "project": ""}, h, csrf)
+        self.assertEqual(status, 200)
+        rid = next(i["id"] for i in m["items"] if i["text"] == "from the page")
+        self.assertEqual(self.post("/api/memory/edit", {"id": rid, "text": "edited", "project": "work"}, h, csrf)[0], 200)
+        self.assertEqual(self.post("/api/memory/add", {"text": "x" * 9000}, h, csrf)[0], 400)
+        self.assertEqual(len(self.post("/api/memory/add", {"text": "edited", "project": "work"}, h, csrf)[1]["items"]), len(mem()))  # no twin
+        self.assertEqual(self.post("/api/memory/remove", {"id": rid}, h, csrf)[1]["used"], sum(map(len, mem())))
+        self.assertTrue(any(e.get("event") == "memory_added" for e in map(json.loads, cli("audit", "50")[1].splitlines())))
+        for i in json.loads(cli("memory", "list", "--json")[1])["items"]:
+            cli("memory", "remove", i["id"])
+        cli("projects", "remove", "other")
 
     # Rule: CON-17
     def test_session_outside_is_refused(self):
