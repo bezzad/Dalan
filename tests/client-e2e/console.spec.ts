@@ -49,3 +49,35 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(await page.evaluate(() => (window as any).copied)).toContain("ls -la");
   });
 }
+
+// CON-36: select sessions one by one or all, and delete or archive them together, with one question for all.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-36 select sessions, select all, and delete them with one question (${language}, ${theme})`, async ({ page }) => {
+    await page.addInitScript(([lang, th]) => {
+      localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th);
+      (window as any).bulkBodies = [];
+      const real = window.fetch.bind(window);
+      window.fetch = (input: any, init?: any) => { if (String(input).includes("sessions/bulk")) (window as any).bulkBodies.push(JSON.parse(init.body)); return real(input, init); };
+    }, [language, theme]);
+    await page.goto("/console/#sessions");
+    const cards = page.locator("#sessions .sess"), boxes = page.locator("#sessions .sess-check");
+    await expect(cards).toHaveCount(4);
+    await expect(boxes).toHaveCount(3);                 // the one outside the folders can not be picked
+    await expect(page.locator("#sel-bar")).toBeHidden();
+    await boxes.first().check();
+    await expect(page.locator("#sel-bar")).toBeVisible();
+    await expect(page.locator("#sel-bar .sel-count")).toContainText(language === "en" ? "1 selected" : "۱");
+    await page.locator("#sel-all").check();
+    await expect(boxes.nth(2)).toBeChecked();
+    expect(await boxes.evaluateAll(list => list.every(box => (box as HTMLInputElement).checked))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.locator("#sel-delete").click();
+    await expect(page.locator("dialog.modal")).toBeVisible();
+    await page.locator("dialog.modal button.danger").click();
+    await expect.poll(() => page.evaluate(() => (window as any).bulkBodies.length)).toBe(1);
+    const body = await page.evaluate(() => (window as any).bulkBodies[0]);
+    expect(body.action).toBe("remove");
+    expect(body.sids).toHaveLength(3);
+    expect(body.sids).not.toContain("ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee");
+  });
+}
