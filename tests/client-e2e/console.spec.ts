@@ -1,4 +1,4 @@
-// Rules: CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43
+// Rules: CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -177,6 +177,15 @@ test("CON-42 without speech recognition there is no microphone button", async ({
   await openWithSpeech(page, "en", false);
   await expect(page.locator("#btn-mic")).toBeHidden();
   await expect(page.locator("#btn-lang-dict")).toBeHidden();
+});
+
+test("CON-44 a refused microphone shows an error and the button is not active", async ({ page }) => {
+  await openWithSpeech(page, "en");
+  await page.locator("#btn-mic").click();
+  await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => (window as any).rec.onerror({ error: "not-allowed" }));
+  await expect(page.locator(".toast.error")).toContainText("Microphone permission");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "false");
 });
 
 test("CON-43 dictation follows the page language and the small button switches it alone", async ({ page }) => {

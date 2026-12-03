@@ -36,6 +36,7 @@
 # Rule: CON-41
 # Rule: CON-42
 # Rule: CON-43
+# Rule: CON-44
 # The browser tests (m32 task 3.2): the built client in Chromium and in WebKit as an iPhone, with the view host on its own origin.
 # Needs client/dist (the client step builds it first).
 set -euo pipefail

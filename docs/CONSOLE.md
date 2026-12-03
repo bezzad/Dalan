@@ -28,7 +28,7 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
 
-Beside the message box is a microphone (CON-42, CON-43): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); the small FA/EN button beside it switches the speaking language alone.
+Beside the message box is a microphone (CON-42, CON-43, CON-44): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); the small FA/EN button beside it switches the speaking language alone.
 
 On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
