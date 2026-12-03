@@ -66,6 +66,18 @@ export function consoleAppIcon(): SVGSVGElement {
   return svg;
 }
 
+/**
+ * CLI-153: the console address for this chat. The server's `console_url` (a bot linked to a site) wins; with none, a bot of
+ * the signed-in builder gets the builder's own console site (`consoleSiteUrl`, null when none is installed), because the
+ * console is one shortcut for every bot on that PC. Another user's bot never gets it.
+ */
+export function consoleAddress(
+  foundUrl: string | null | undefined, username: string, ownBots: { username: string }[] | null, consoleSiteUrl: string | null): string | null {
+  if (foundUrl) return foundUrl;
+  const mine = ownBots?.some(bot => bot.username.toLowerCase() === username.toLowerCase()) ?? false;
+  return mine ? consoleSiteUrl : null;
+}
+
 /** CLI-153: only a web address opens; anything else (a javascript: link) gives no icon. */
 export function consoleLink(url: string | null | undefined): string | null {
   if (!url) return null;

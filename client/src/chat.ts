@@ -7,11 +7,12 @@
 import { api, type Bot, type Command } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { tell } from "./ask.ts";
-import { botInfo, botLink, chatHeader, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
+import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
 import { Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
 import { h } from "./dom.ts";
 import { openEditor } from "./editor.ts";
 import { formatNodes, formatTree } from "./format.ts";
+import { consoleSiteOf } from "./consoleGuide.ts";
 import { botIconUrl } from "./icon.ts";
 import { toast } from "./toast.ts";
 import {
@@ -720,8 +721,11 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       const found = await api.findBot(username);
       bot = found;
       header.showBot(bot.name, botIconUrl(bot.id, bot.icon_version));
-      // CLI-153: only the bot's builder gets a console link, and only for a private bot linked to a site.
+      // CLI-153: the bot's builder gets a console link: its linked site, else their console (a passkey site, CLI-164).
       header.showConsole(found.console_url ?? null);
+      if (!found.console_url) void Promise.all([api.builderBots().catch(() => null), api.mySites().catch(() => null)]).then(([own, mine]) => {
+        header.showConsole(consoleAddress(null, username, own, consoleSiteOf(mine)?.url ?? null));
+      });
       // CLI-55: "Add to Home Screen" names the shortcut from the title.
       document.title = bot.name;
       // CLI-25: say it at once, before the user writes.
