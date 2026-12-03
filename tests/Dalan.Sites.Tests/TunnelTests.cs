@@ -317,7 +317,7 @@ public class TunnelTests(PostgresServer postgres)
         Assert.Contains("class=\"tunnel\"", unknown, StringComparison.Ordinal);
         Assert.Contains("۴۰۴", unknown, StringComparison.Ordinal);
         Assert.DoesNotContain("http://", unknown.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.DoesNotContain("tunnel", offline, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", offline, StringComparison.Ordinal);
     }
 
     [Fact]
