@@ -15,7 +15,7 @@ function radioCard(group: string, value: string, chosen: boolean, picture: HTMLE
 export function preferencesSection(app: App): HTMLElement {
   const t = app.language.t.bind(app.language);
   const themes = (["light", "dark"] as const satisfies readonly ThemeName[]).map(name =>
-    radioCard("theme", name, app.theme.current === name, h("span", { class: `swatch ${name}`, "aria-hidden": "true" }, h("i", {}), h("i", {})),
+    radioCard("theme", name, app.theme.current === name, h("span", { class: "swatch theme-preview", "data-theme": name, "aria-hidden": "true" }, h("i", {}), h("i", {})),
       t(name === "light" ? "themeLightName" : "themeDarkName"), () => {
         app.theme.choose(name);
         app.refresh();

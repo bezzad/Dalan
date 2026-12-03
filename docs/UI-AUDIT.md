@@ -91,7 +91,8 @@ The consolidated design system SHALL supersede the previous design system, not c
 - [x] Consolidated shared tokens and control styles, migrated standalone gates and added the development gallery and canonical documentation.
 - [x] Traced the 320px gallery overflow in Chromium and WebKit to intrinsic grid width from a method card and the sample table. Bound the tracks to the available width and let method card actions wrap.
 - [x] Used axe-core to check WCAG A/AA rules on representative Chromium screens. Corrected the amber label contrast, made the scrollable command keyboard-focusable, aligned the console microphone name with its badge, and enabled console pinch zoom. The pale footer wordmark is a decorative brand treatment.
+- [x] Reproduced a 1px Preferences overflow at 390px. The light theme swatch shared its class with the bot status light. The swatches now use canonical tokens in their own theme scope.
 - [ ] Verify the final full capture matrix, review comparisons and publish results in the PR.
 - [ ] Verify advisory UI workflow and full CI on the PR head.
 
-The approved implementation plan supersedes this audit's early owner-review checkpoints. The original CI artifact metadata is accessible, but its storage endpoint could not be reached from Cloud. The advisory workflow recreates the before images from the integrated baseline and uses identical test fixtures for both revisions.
+The approved implementation plan supersedes this audit's early owner-review checkpoints. The original CI artifact was downloaded through the GitHub connector. It contains 72 original fixture screenshots. The advisory workflow recreates the before images from the integrated baseline and uses identical test fixtures for both revisions.

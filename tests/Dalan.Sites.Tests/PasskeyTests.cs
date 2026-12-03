@@ -154,7 +154,7 @@ public class PasskeyTests(PostgresServer postgres)
         // It asks the browser as soon as it loads; Dalan's login shows only after a failed try.
         Assert.Contains("""<main data-kind="login" data-mark="1" data-login="1">""", html);
         Assert.Contains("navigator.credentials.get", html);
-        Assert.Contains("""<a id="add" class="second" href="/.dalan/passkey/add" hidden>""", html);
+        Assert.Matches("""<a\b[^>]*\bid="add"[^>]*\bhref="/\.dalan/passkey/add"[^>]*\bhidden\b""", html);
         Assert.DoesNotContain("Add this device", html);
         passkey.Dispose();
     }

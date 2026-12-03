@@ -45,8 +45,8 @@ test("CLI-35 an old kept \"system\" choice follows the device", () => {
 test("CLI-35 theme selection resolves the canonical light and dark colors", () => {
   const css = readFileSync(new URL("../../ui/tokens.css", import.meta.url), "utf8");
   assert.match(css, /:root \{\s*color-scheme: light dark;/);
-  assert.match(css, /:root\[data-theme="light"\] \{ color-scheme: light; \}/);
-  assert.match(css, /:root\[data-theme="dark"\] \{ color-scheme: dark; \}/);
+  assert.match(css, /\[data-theme="light"\] \{ color-scheme: light; \}/);
+  assert.match(css, /\[data-theme="dark"\] \{ color-scheme: dark; \}/);
   const codeColors = /--code-bg: light-dark\(#([0-9a-f]{6}), #([0-9a-f]{6})\)/.exec(css)!;
   for (const codeColor of codeColors.slice(1)) assert.ok(parseInt(codeColor.slice(0, 2), 16) < 0x30);
   assert.ok(css.includes(`--bg: light-dark(${barColors.light}, ${barColors.dark})`));

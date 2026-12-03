@@ -77,7 +77,8 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 360, height: 740 }
         localStorage.setItem("dalan.lang", lang);
         localStorage.setItem("dalan.consent", "required");
       }, lang);
-      for (const [path, ready] of [["/dashboard/admin/users", "table.admin-table"], ["/design-system", ".gallery-body"]]) {
+      for (const [path, ready] of [["/dashboard/admin/users", "table.admin-table"],
+        ["/dashboard/preferences", ".radio-card"], ["/design-system", ".gallery-body"]]) {
         await page.goto(path!);
         const area = page.locator(ready!).first();
         await expect(area).toBeVisible();

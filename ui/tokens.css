@@ -52,6 +52,6 @@
   --field-radius: var(--control-radius);
   --field-gap: 6px;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
 :lang(fa) { --text-label: 15px; --text-small: 14px; }
