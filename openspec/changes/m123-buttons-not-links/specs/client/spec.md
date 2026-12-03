@@ -1,12 +1,17 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-170 Every link is a button
-Every `<a>` of the web app and the public pages SHALL be a link button (`a.button` with a variant of `docs/UI.md` "Buttons and links") or one of the listed parts: a menu item (`a.nav`, `a.item`), a whole row (`a.line`, `a.row-open`), a whole card (`a.card`), the logo (`a.home`) or the cookie gear (`a.round`). No button SHALL look like text (`button.link` is gone). Nothing SHALL be underlined but the text of a bot's own message (CLI-54). A sentence SHALL NOT hold a link; the button comes after it.
+Every `<a>` of the web app and the public pages SHALL be a link button (a variant of `docs/UI.md` "Buttons and links") or a listed part (`a.nav`, `a.item`, `a.line`, `a.row-open`, `a.card`, `a.home`, `a.round`). Nothing SHALL be underlined but a bot's own message text (CLI-54), and no button SHALL look like text.
 
 #### Scenario: A new bare link
 - **GIVEN** a change that adds `h("a", { href: "/apps" }, "My apps")`
 - **WHEN** CI runs the client tests
 - **THEN** the test fails and names the file and line
+
+#### Scenario: A link inside a sentence
+- **GIVEN** a card that says "Put the token in your bot's code" and points to the guide
+- **WHEN** it is drawn
+- **THEN** the sentence ends, and the guide is a button after it
 
 #### Scenario: Another site
 - **GIVEN** an online app `mysite`
