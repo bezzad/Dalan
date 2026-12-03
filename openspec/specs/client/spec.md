@@ -402,6 +402,10 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 - **WHEN** the bot card picture is read in Persian or English
 - **THEN** it goes from the users through Dalan to your computer, in plain words (CLI-126)
 
+#### Scenario: A Telegram bot moves with no code change
+- **WHEN** the bot card is read in Persian or English
+- **THEN** it says Dalan bots work like Telegram bots, and a Telegram bot moves with no code change, only its server address pointed to Dalan
+
 #### Scenario: Each plan opens its guide
 - **WHEN** the plans are read in Persian or English
 - **THEN** there are two, bots and sites, both built, and their guides are `/guide/bot` and `/guide/site`
@@ -579,6 +583,11 @@ Anyone SHALL see at `/guide` a choice of plan: a bot or a site. `/guide/bot` (fo
 #### Scenario: Every library points at Dalan
 - **WHEN** the library code is made for `https://api.example.ir`
 - **THEN** there are seven libraries (python-telegram-bot, aiogram, pyTelegramBotAPI, Telegraf, grammY, node-telegram-bot-api, Telegram.Bot), each has `https://api.example.ir` and `BOT_TOKEN`, and none has `api.telegram.org`
+
+#### Scenario: A Telegram bot keeps its code
+- **GIVEN** the public settings say `bot_api_url` is `https://api.example.ir`
+- **WHEN** the first step of `/guide/bot` is read in Persian or English
+- **THEN** a note says a Telegram bot keeps its code: only the server address `https://api.example.ir` and the token change
 
 #### Scenario: Site guide
 - **GIVEN** the public settings say `site_url` is `https://example.ir`
@@ -2218,6 +2227,11 @@ Step 2 of the bot guide and step 3 of the site guide SHALL list the builder's bo
 - **WHEN** a builder with `mofidbot` and the site `mysite` opens `/guide/bot?bot=mofidbot` and `/guide/site?site=mysite`
 - **THEN** `@mofidbot` and `mysite` are chosen, and their waiting boxes follow them
 
+#### Scenario: The waiting box follows a new choice
+- **GIVEN** a builder with the online bot `mofidbot` and the offline bot `eli_bot`, and the waiting box says `@mofidbot` is online
+- **WHEN** they choose `@eli_bot`
+- **THEN** the waiting box waits for `@eli_bot` and never shows `@mofidbot`
+
 ### Requirement: CLI-148 A token or key fills every command after it
 Once the bot guide has a token, every later command that needs it SHALL hold it, as dots until the eye: the token line and the "Keep it running" file, whose start line SHALL follow the chosen library. Without a token they SHALL say `<token>`. A token shown on a bot's page (CLI-49) SHALL reach the guide opened from that page for that bot only, kept in memory, never in the address or in storage.
 
@@ -2394,6 +2408,32 @@ The console guide SHALL suggest the first free of `console`, `shell`, `terminal`
 - **GIVEN** a builder with the passkey site `terminal`, online
 - **WHEN** they open the console guide
 - **THEN** a card at the top says they already have the console `terminal` with **Open console**, the name field holds `terminal`, and the last step shows it online
+
+### Requirement: CLI-170 Every link is a button
+Every `<a>` of the web app and the public pages SHALL be a link button (a variant of `docs/UI.md` "Buttons and links") or a listed part (`a.nav`, `a.item`, `a.line`, `a.row-open`, `a.card`, `a.home`, `a.round`). Nothing SHALL be underlined but a bot's own message text (CLI-54), and no button SHALL look like text.
+
+#### Scenario: A new bare link
+- **GIVEN** a change that adds `h("a", { href: "/apps" }, "My apps")`
+- **WHEN** CI runs the client tests
+- **THEN** the test fails and names the file and line
+
+#### Scenario: A link inside a sentence
+- **GIVEN** a card that says "Put the token in your bot's code" and points to the guide
+- **WHEN** it is drawn
+- **THEN** the sentence ends, and the guide is a button after it
+
+#### Scenario: Another site
+- **GIVEN** an online app `mysite`
+- **WHEN** its page shows the address
+- **THEN** it is a small plain button with `https://mysite.<sites domain>` left to right and the ↗ glyph, opening a new tab
+
+### Requirement: CLI-171 Back is one button
+Back SHALL be `backButton()`: a plain button (small in a title row) with an arrow to the start side, mirrored in Persian, and the word. A page SHALL NOT write "‹ Back" or a text-only Back. `docs/UI.md` and `CLAUDE.md` SHALL hold the rule, so every session reads it.
+
+#### Scenario: Dashboard on a phone
+- **GIVEN** a phone 360px wide on `/dashboard/notifications`
+- **WHEN** the page opens
+- **THEN** it starts with the Back button "Dashboard" (arrow and word), not a green text link
 
 ### Requirement: CLI-172 The login screen shows an error only when there is one
 The login screen SHALL show an error text only for a real text key. A button that opens the login (a guide's "Log in", the landing page) SHALL NOT pass its click event as an error. After the login the person SHALL be back on the page they came from (CLI-63).

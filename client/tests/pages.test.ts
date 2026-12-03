@@ -29,6 +29,16 @@ test("CLI-26 the bot card shows users, Dalan and your computer at home", () => {
   for (const product of [...products.en, ...products.fa]) assert.equal(product.branches.length, 2);
 });
 
+test("CLI-26 the bot card says a Telegram bot moves with no code change, only the address", () => {
+  const [en, fa] = [products.en[0]!.text, products.fa[0]!.text];
+  assert.match(en, /Telegram/);
+  assert.match(en, /no code change/);
+  assert.match(en, /server address/);
+  assert.match(fa, /تلگرام/);
+  assert.match(fa, /بدون تغییر در کد/);
+  assert.match(fa, /آدرس سرور/);
+});
+
 test("CLI-26 two plans, both built, each opens its own guide", () => {
   for (const lang of ["fa", "en"] as const) {
     assert.deepEqual(products[lang].map(product => product.soon), [false, false]);

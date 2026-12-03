@@ -83,13 +83,13 @@ export const landing: Record<Lang, { title: string; text: string }[]> = {
 export const about: Record<Lang, { title: string; text: string }[]> = {
   fa: [
     { title: "دالان چیست؟", text: "دالان یک سرویس ایرانی است که بات یا سایتِ روی کامپیوتر خانه یا محل کار شما را در دسترس همه قرار می‌دهد. کاربران در دالان با بات شما گفت‌وگو می‌کنند یا سایت شما را باز می‌کنند. نیازی به خرید سرور یا تنظیم مودم نیست." },
-    { title: "چه خدماتی می‌دهیم؟", text: "بات: پیام کاربران را به بات شما می‌رساند و پاسخ بات را به کاربران برمی‌گرداند؛ بات‌هایی که برای تلگرام نوشته شده‌اند با کمترین تغییر روی دالان کار می‌کنند. سایت: وب‌سایتی که روی کامپیوتر شما اجرا می‌شود، یک آدرس ثابت می‌گیرد که همه می‌توانند باز کنند." },
+    { title: "چه خدماتی می‌دهیم؟", text: "بات: پیام کاربران را به بات شما می‌رساند و پاسخ بات را به کاربران برمی‌گرداند؛ بات‌هایی که برای تلگرام نوشته شده‌اند بدون تغییر در کد روی دالان کار می‌کنند؛ فقط آدرس سرور و توکن عوض می‌شود. سایت: وب‌سایتی که روی کامپیوتر شما اجرا می‌شود، یک آدرس ثابت می‌گیرد که همه می‌توانند باز کنند." },
     { title: "چرا دالان؟", text: "سرورهای دالان در ایران است؛ بنابراین بات‌ها و سایت‌ها در زمان قطعی اینترنت بین‌الملل هم در دسترس کاربران می‌مانند. هویت همه‌ی کاربران با ایمیل یا پیامک تأیید می‌شود و شماره‌ی موبایل کاربران هرگز به بات‌ها داده نمی‌شود." },
     { title: "برای چه کسانی؟", text: "برای برنامه‌نویسان، کسب‌وکارهای کوچک و هر کسی که می‌خواهد بات یا برنامه‌ی خود را بدون هزینه‌ی سرور در اختیار کاربران ایرانی قرار دهد." },
   ],
   en: [
     { title: "What is Dalan?", text: "Dalan puts the bot or site on your home or office computer in front of everyone. Users talk to your bot or open your site through Dalan. You do not need to buy a server or set up your modem." },
-    { title: "What we offer", text: "Bots: Dalan brings your users' messages to your bot and its answers back to them; bots written for Telegram work on Dalan with few changes. Sites: a website that runs on your computer gets a fixed address that everyone can open." },
+    { title: "What we offer", text: "Bots: Dalan brings your users' messages to your bot and its answers back to them; bots written for Telegram work on Dalan with no code change; only the server address and the token change. Sites: a website that runs on your computer gets a fixed address that everyone can open." },
     { title: "Why Dalan", text: "Dalan's servers are inside the country, so bots and sites stay reachable when links to the outside world are down. Every user is verified by email or SMS, and a bot never gets a user's phone number." },
     { title: "Who it is for", text: "Developers, small businesses and anyone who wants to bring a bot or an app to their users without paying for a server." },
   ],
@@ -120,13 +120,13 @@ export interface Product {
 /** CLI-26: the plans: the product cards and the words of their traffic pictures. Both are built (CLI-39). */
 export const products: Record<Lang, Product[]> = {
   fa: [
-    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "کاربر در دالان پیام می‌فرستد و بات روی کامپیوتر شما پیام را می‌گیرد و پاسخ می‌دهد.", soon: false, guide: "/guide/bot",
+    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "کاربر در دالان پیام می‌فرستد و بات روی کامپیوتر شما پیام را می‌گیرد و پاسخ می‌دهد. بات‌های دالان همان ساختار بات تلگرام را دارند؛ بات تلگرام شما بدون تغییر در کد به دالان می‌آید، فقط آدرس سرور را به دالان بدهید.", soon: false, guide: "/guide/bot",
       from: "کاربران تأییدشده", branches: [{ via: "پیام", to: "@shop_bot" }, { via: "پیام", to: "@game_bot" }], frame: "کامپیوتر شما · در خانه", guards: ["جلوگیری از سوءاستفاده", "بررسی امنیتی پیش از ارسال پیامک", "ثبت گزارش ورودها"] },
     { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "یک برنامه‌ی کوچک دالان روی کامپیوتر شما، سایت‌تان را با یک آدرس ثابت به همه نشان می‌دهد.", soon: false, guide: "/guide/site",
       from: "بازدیدکنندگان", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "کامپیوتر شما", guards: ["آدرس امن (HTTPS)", "آدرس ثابت", "ثبت گزارش ورودها"] },
   ],
   en: [
-    { label: "Bots", title: "A passage between users and your bot", text: "Users write in Dalan. The bot on your computer gets each message and answers.", soon: false, guide: "/guide/bot",
+    { label: "Bots", title: "A passage between users and your bot", text: "Users write in Dalan. The bot on your computer gets each message and answers. Dalan bots work like Telegram bots: move your Telegram bot with no code change, just point its server address to Dalan.", soon: false, guide: "/guide/bot",
       from: "Verified users", branches: [{ via: "messages", to: "@shop_bot" }, { via: "messages", to: "@game_bot" }], frame: "Your computer · at home", guards: ["Abuse limits", "Robot check before SMS", "Login log"] },
     { label: "Sites", title: "A site on your computer, at a fixed address", text: "A small Dalan program on your computer shows your site to everyone, at a fixed address.", soon: false, guide: "/guide/site",
       from: "Visitors", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "Your computer", guards: ["Safe address (HTTPS)", "Fixed address", "Login log"] },

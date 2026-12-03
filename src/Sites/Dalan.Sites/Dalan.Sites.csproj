@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Downloads/install.sh;Downloads/install.ps1;Downloads/agent.Dockerfile" />
+    <EmbeddedResource Include="Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Admin/Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />

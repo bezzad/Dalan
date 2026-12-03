@@ -117,11 +117,12 @@ internal sealed partial class PasskeyGate(
         {
             // The login page only where it is the gate; the page to add a passkey on any site of the owner's.
             var page = !rest.HasValue || rest == "/";
-            if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register, mode?.Mode == LoginMode.Passkey);
-            // SITE-55: a browser that used a passkey here (SITE-54) gets the login page, which asks at once.
-            else if (page && mode?.Mode == LoginMode.Passkey && http.Request.Cookies[DeviceCookie] == "1") await OwnPageAsync(http, site, PasskeyPage.Login);
-            // SITE-55, SITE-39: any other browser shows no page and goes through Dalan's login; only the owner comes back.
-            else if ((page || rest == "/add") && mode?.Mode == LoginMode.Passkey)
+            var passkeySite = mode?.Mode == LoginMode.Passkey;
+            if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register, passkeySite);
+            // SITE-55: every browser first tries the passkey it may have; the mark (SITE-54) only decides what a failure shows.
+            else if (page && passkeySite) await OwnPageAsync(http, site, PasskeyPage.Login);
+            // SITE-39: Dalan's login; only the owner comes back.
+            else if (rest == "/add" && passkeySite)
                 loginGate.Challenge(http, site, LoginGate.AddPasskey, LoginGate.LocalPath(http.Request.Query["r"].ToString()));
             else await PageAsync(http, StatusCodes.Status404NotFound, "site_not_found");
             return;
@@ -445,7 +446,8 @@ internal sealed partial class PasskeyGate(
         response.Headers["Referrer-Policy"] = "no-referrer";
         response.Headers.XContentTypeOptions = "nosniff";
         if (HttpMethods.IsHead(http.Request.Method)) return;
-        await response.WriteAsync(PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1", passkeySite), http.RequestAborted);
+        await response.WriteAsync(PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1",
+            http.Request.Cookies[DeviceCookie] == "1", passkeySite), http.RequestAborted);
     }
 
     private static Task PageAsync(HttpContext http, int status, string code)

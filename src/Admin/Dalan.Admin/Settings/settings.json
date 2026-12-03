@@ -2442,8 +2442,8 @@
       "en": "Remember a device with a passkey"
     },
     "help": {
-      "fa": "مرورگری که با کلید عبور وارد شده، تا این مدت پنجره‌ی کلید عبور را بی‌کلیک می‌بیند. این فقط یک نشانه است و سایت را باز نمی‌کند؛ دستگاه تازه اول از ورود دالان می‌گذرد.",
-      "en": "A browser that logged in with a passkey gets the passkey window with no tap for this long. It is only a hint and opens nothing; a new device first goes through the Dalan login."
+      "fa": "مرورگری که با کلید عبور وارد شده تا این مدت به خاطر می‌ماند: اگر روزی کلید عبور پیدا نشد یا لغو شد، صفحه «دوباره» را نشان می‌دهد و به ورود دالان نمی‌رود. فقط یک نشانه است و سایت را باز نمی‌کند.",
+      "en": "How long a browser that used a passkey is remembered: when a try finds no passkey or is cancelled, the page offers Try again instead of going to the Dalan login. Only a hint; it opens nothing."
     },
     "unit": "days",
     "min": 1,

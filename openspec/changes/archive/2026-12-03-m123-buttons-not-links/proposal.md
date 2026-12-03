@@ -14,8 +14,7 @@ must be one button style from a written design system, so every future session f
 - `client/tests/links.test.ts` fails CI when a new `<a>` is not a button or a listed part, when something is underlined,
   or when Back is text.
 - `CLAUDE.md` rule 14 points every session to it.
-- The passkey gate page (served by the sites service) follows in a later step of this change, after the thread that
-  edits it now has merged.
+- The passkey gate page: its one link already has the second-button look (after #286); the guard checks it.
 
 ## Not changing
 - Links inside a bot's message (CLI-54) and the console AI's answer: they are content, not our page.

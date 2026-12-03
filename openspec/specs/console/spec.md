@@ -274,3 +274,11 @@ Dictation SHALL use Persian (`fa-IR`) when the page is in Persian and English (`
 - **GIVEN** the page is in Persian
 - **WHEN** the owner presses the language button and then the microphone
 - **THEN** recognition starts with `en-US`
+
+### Requirement: CON-42 The console has no bare text link
+Every `<a>` of the console page SHALL be an `a.button` or its logo (`a.brand`). The console SHALL NOT have `button.link`. Only the AI's own answer keeps link text (it is content).
+
+#### Scenario: Shell needs a new login
+- **GIVEN** an open shell tab whose login expired
+- **WHEN** the console asks to log in again
+- **THEN** "Log in again" is a small primary button under the terminal

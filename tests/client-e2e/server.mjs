@@ -142,9 +142,42 @@ function consoleAnswer(request, response, path) {
   return true;
 }
 
+// SITE-55, SITE-56: Dalan's passkey page with its real script (src/Sites/Dalan.Sites/Passkeys/passkey.js) and stand-in calls.
+// The cookie `mark=1` is the device mark (SITE-54). The options name the credential "cred1" (base64url Y3JlZDE), which the spec
+// may put in Chromium's virtual authenticator; the calls that finish answer where the page goes next.
+const passkeyScript = join(here, "../../src/Sites/Dalan.Sites/Passkeys/passkey.js");
+const challenge = Buffer.from("challenge-challenge-challenge-32").toString("base64url");
+function passkeyAnswer(request, response, path) {
+  if (!path.startsWith("/.dalan/passkey")) return false;
+  const json = body => response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+  if (request.method === "POST") {
+    if (path === "/.dalan/passkey/login/options") json({ challenge, rpId: "localhost", allowCredentials: [], userVerification: "required", timeout: 5000 });
+    else if (path === "/.dalan/passkey/register/options") json({ challenge, rp: { id: "localhost", name: "Dalan" },
+      user: { id: Buffer.from("owner-handle").toString("base64url"), name: "Builder", displayName: "Builder" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }], timeout: 5000, attestation: "none",
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      excludeCredentials: [{ type: "public-key", id: "Y3JlZDE" }] });
+    else if (path === "/.dalan/passkey/login") json({ next: "/passkey-done?by=login" });
+    else if (path === "/.dalan/passkey/register") json({ next: "/passkey-done?by=register" });
+    else response.writeHead(404).end();
+    return true;
+  }
+  const kind = path === "/.dalan/passkey/register" ? "register" : path === "/.dalan/passkey" ? "login" : "";
+  if (!kind) { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>Dalan login</p>"); return true; }
+  const mark = /(?:^|; )mark=1/.test(request.headers.cookie ?? "") ? "1" : "0";
+  const second = kind === "login" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>' : "";
+  const name = kind === "register" ? '<label>Name<input id="name"></label>' : "";
+  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta charset="utf-8"><title>passkey</title></head><body>
+<main data-kind="${kind}" data-mark="${mark}" data-login="1">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${second}</main>
+<script>${readFileSync(passkeyScript, "utf8")}</script></body></html>`);
+  return true;
+}
+
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
   if (consoleAnswer(request, response, path)) return;
+  if (passkeyAnswer(request, response, path)) return;
+  if (path === "/passkey-done") { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>done</p>"); return; }
   const domain = domainAnswer(request, path);
   if (domain) {
     response.writeHead(request.method === "POST" && path.endsWith("/domains") ? 201 : 200, { "Content-Type": "application/json" }).end(JSON.stringify(domain));
