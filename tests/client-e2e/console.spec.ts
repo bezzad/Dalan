@@ -1,4 +1,4 @@
-// Rules: CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41
+// Rules: CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -138,4 +138,55 @@ test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, 
   if (!(await button.isVisible())) await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
   await Promise.all([page.waitForEvent("load"), button.click()]);
   expect(await page.evaluate(() => (window as any).__before)).toBeUndefined();   // a fresh page
+});
+
+// CON-42, CON-43: voice dictation. A fake SpeechRecognition stands in for the browser's.
+async function openWithSpeech(page: Page, language: "en" | "fa", supported = true) {
+  await page.addInitScript(([lang, ok]) => {
+    localStorage.setItem("dalan.lang", lang);
+    if (!ok) { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { value: undefined, configurable: true }); return; }
+    class Fake { lang = ""; continuous = false; interimResults = false; onresult: any; onend: any; onerror: any;
+      start() { (window as any).rec = this; (window as any).recLang = this.lang; } stop() { setTimeout(() => this.onend?.(), 0); } }
+    (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
+    (window as any).say = (...parts: string[]) => (window as any).rec.onresult({ results: parts.map(p => [{ transcript: p }]) });
+  }, [language, supported] as const);
+  await page.goto("/console/");
+  await expect(page.locator("#home")).toBeVisible();
+}
+
+for (const language of ["en", "fa"] as const) {
+  test(`CON-42 the microphone types the heard words live after the text, and stops (${language})`, async ({ page }) => {
+    await openWithSpeech(page, language);
+    const mic = page.locator("#btn-mic"), input = page.locator("#input");
+    await input.fill("hello");
+    await expect(mic).toBeVisible();
+    await expect(mic).toHaveAttribute("aria-pressed", "false");
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-pressed", "true");
+    await page.evaluate(() => (window as any).say("سلام"));
+    await expect(input).toHaveValue("hello سلام");
+    await page.evaluate(() => (window as any).say("سلام", " دنیا"));  // the whole transcript again, nothing doubled
+    await expect(input).toHaveValue("hello سلام دنیا");
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+test("CON-42 without speech recognition there is no microphone button", async ({ page }) => {
+  await openWithSpeech(page, "en", false);
+  await expect(page.locator("#btn-mic")).toBeHidden();
+  await expect(page.locator("#btn-lang-dict")).toBeHidden();
+});
+
+test("CON-43 dictation follows the page language and the small button switches it alone", async ({ page }) => {
+  await openWithSpeech(page, "fa");
+  await page.locator("#btn-mic").click();
+  expect(await page.evaluate(() => (window as any).recLang)).toBe("fa-IR");
+  await page.locator("#btn-mic").click();
+  await page.locator("#btn-lang-dict").click();
+  await expect(page.locator("#btn-lang-dict")).toHaveText("EN");
+  await page.locator("#btn-mic").click();
+  expect(await page.evaluate(() => (window as any).recLang)).toBe("en-US");
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe("fa");
 });
