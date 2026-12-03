@@ -128,6 +128,7 @@ test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, 
   await page.goto("/console/#settings");
   await expect(page.locator("#card-accounts .acct-row:not(.head)")).toHaveCount(3);
   await expect(page.locator("#acct-folder-hint")).toHaveCount(0);
+  expect(await page.locator("#card-accounts").innerText()).not.toContain("null");
   await page.unroute("**/console/api/state");
   await state([]);
   await page.reload();
