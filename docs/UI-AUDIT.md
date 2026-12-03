@@ -78,3 +78,6 @@ Use docs/PAGES.md as the source inventory, checking client/src/pages.ts, setting
 - [ ] Before/after review, CI green, merge and deploy.
 
 This draft makes no production changes and must not be used to approve or update screenshot baselines.
+
+## Owner clarification (2026-12-03)
+The consolidated design system SHALL supersede the previous design system, not coexist with it. Update docs/UI.md in place as the single normative visual reference; reconcile existing OpenSpec requirements and agent instructions with it. Migrate all consumers incrementally, then remove obsolete duplicate tokens, component implementations and conflicting rules only after equivalent behavior and visual regression checks. Preserve approved visual values, semantic variants and isolated runtime packaging. The /design-system gallery must consume the same production primitives, never a parallel theme. This clarification does not authorize a redesign or bypass the browser baseline gate.
