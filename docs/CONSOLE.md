@@ -82,7 +82,9 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 ## 3. Settings
 
 Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
-never the shell or the public URL. Defaults:
+never the shell or the public URL. ⚙︎ Settings starts with **General** (CON-47): language, theme, names under the bottom
+tab icons and sessions outside the allowed folders, all kept on this device; the top bar has no language or theme button.
+Defaults:
 
 | Setting | Default | Meaning |
 |---|---|---|
