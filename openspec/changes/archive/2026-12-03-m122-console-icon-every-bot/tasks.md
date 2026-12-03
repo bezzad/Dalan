@@ -7,4 +7,4 @@
 - [x] 2.2 The Console app's icon in the header button
 
 ## 3. Docs and gate
-- [ ] 3.1 docs/UI.md; CI green on GitHub; review the diff; merge; deploy; archive m122
+- [x] 3.1 docs/UI.md; CI green on GitHub; review the diff; merge; deploy; archive m122
