@@ -721,7 +721,7 @@ sealed partial class Chat : Hub
                 return (null, why);
             }
             (cwd, project) = (s.Str("cwd"), s.Str("project"));
-            account = Sessions.AccountOf(sid) ?? account;  // CON-30: it reopens on the account it last ran on
+            account = Sessions.AccountOf(sid) ?? account;  // CON-32: it reopens on the account it last ran on
         }
         else if (source == null)
         {

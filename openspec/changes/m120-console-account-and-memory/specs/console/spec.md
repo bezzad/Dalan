@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-30 One session, one account
+### Requirement: CON-32 One session, one account
 Each chat SHALL run on its own Claude account, shown beside its state as a button that lists the accounts. Picking
 another SHALL switch only that session: it resumes on the new account (CON-27), after the current answer when one
 runs. ⚙︎ Settings' default account SHALL be used only by new sessions. A session SHALL reopen on the account it last
@@ -21,7 +21,7 @@ ran on.
 - **WHEN** the page reopens it
 - **THEN** it runs on `work`
 
-### Requirement: One memory for every account and engine (CON-31)
+### Requirement: One memory for every account and engine (CON-33)
 The console SHALL keep a memory of rules, each for all projects or one project, in the sealed store (CON-04), at
 most `memory_chars` characters together. Every Claude SHALL get its project's memory in its system prompt, and every
 Codex chat before its first turn and after a change, on any account, model or engine; a change SHALL reach an open
@@ -50,7 +50,7 @@ chat at its next message. ⚙︎ Settings → Memory and `dalan console memory` 
 - **WHEN** a rule would make the memory longer than `memory_chars`
 - **THEN** it is refused and the memory stays as it was
 
-### Requirement: Remember only with the owner's yes (CON-32)
+### Requirement: Remember only with the owner's yes (CON-34)
 The console SHALL tell every engine to end a reply with `[[console:remember]] <text>` when the owner asks it to
 remember something. The console SHALL NOT save it by itself: the page SHALL show it as a card (save for this project,
 save for all, no), and only the owner's answer SHALL save it, so text an engine read in a file or a web page cannot
@@ -64,7 +64,7 @@ plant a rule. The marker SHALL NOT be shown in the reply.
 - **WHEN** the owner answers no
 - **THEN** the memory is unchanged
 
-### Requirement: CON-33 Restart from the page
+### Requirement: CON-35 Restart from the page
 ⚙︎ Settings SHALL show the console's version and data folder, and a Restart button. Restart SHALL read everything
 again from the store (settings, accounts) and SHALL tell the page; when the agent's launcher runs the console (the
 service, `dalan start`), the process SHALL also exit so the launcher starts it again. `dalan console accounts add`

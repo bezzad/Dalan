@@ -362,7 +362,7 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
-    # Rule: CON-30
+    # Rule: CON-32
     def test_one_session_one_account(self):
         a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"
         transcript(a, WORK, "first")
@@ -398,7 +398,7 @@ class Console(unittest.TestCase):
         sa.send({"t": "close"})
         sa.close()
 
-    # Rule: CON-33
+    # Rule: CON-35
     def test_cli_account_shows_and_restart_reloads(self):
         h, csrf = self.login()
         names = lambda st: [a["name"] for a in st["accounts"]]

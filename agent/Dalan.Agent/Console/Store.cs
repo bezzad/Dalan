@@ -207,7 +207,7 @@ static class Store
         }
     }
 
-    /// <summary>CON-33: forget what was read (the document and the key); the next read loads them again from disk.</summary>
+    /// <summary>CON-35: forget what was read (the document and the key); the next read loads them again from disk.</summary>
     public static void Reset()
     {
         lock (Gate) (doc, key, stamp) = (null, null, default);
