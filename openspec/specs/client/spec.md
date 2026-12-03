@@ -2227,6 +2227,11 @@ Step 2 of the bot guide and step 3 of the site guide SHALL list the builder's bo
 - **WHEN** a builder with `mofidbot` and the site `mysite` opens `/guide/bot?bot=mofidbot` and `/guide/site?site=mysite`
 - **THEN** `@mofidbot` and `mysite` are chosen, and their waiting boxes follow them
 
+#### Scenario: The waiting box follows a new choice
+- **GIVEN** a builder with the online bot `mofidbot` and the offline bot `eli_bot`, and the waiting box says `@mofidbot` is online
+- **WHEN** they choose `@eli_bot`
+- **THEN** the waiting box waits for `@eli_bot` and never shows `@mofidbot`
+
 ### Requirement: CLI-148 A token or key fills every command after it
 Once the bot guide has a token, every later command that needs it SHALL hold it, as dots until the eye: the token line and the "Keep it running" file, whose start line SHALL follow the chosen library. Without a token they SHALL say `<token>`. A token shown on a bot's page (CLI-49) SHALL reach the guide opened from that page for that bot only, kept in memory, never in the address or in storage.
 
