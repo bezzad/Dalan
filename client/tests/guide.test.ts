@@ -1,6 +1,8 @@
 // Rules: CLI-38, CLI-65, CLI-111, CLI-135, CLI-146
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { texts } from "../src/i18n.ts";
 import { pageFor } from "../src/pages.ts";
 import { devices, guessDevice, masked, sdks, siteCommands, siteName, tokenCommands } from "../src/setupFlow.ts";
 
@@ -16,6 +18,17 @@ test("CLI-38 CLI-111 every library points at Dalan, never at Telegram, and reads
     assert.match(each.install, /^(pip install|npm install|dotnet add package) /);
     assert.ok(each.run.length > 0 && each.file.length > 0);
   }
+});
+
+test("CLI-38 the bot guide says a Telegram bot keeps its code: only the address and the token change", () => {
+  for (const lang of ["fa", "en"] as const) {
+    const note = texts[lang].telegramMoveNote;
+    assert.match(note, /\{api\}/, lang);
+    assert.match(note, lang === "fa" ? /تلگرام/ : /Telegram/);
+    assert.match(note, lang === "fa" ? /توکن دالان/ : /Dalan token/);
+  }
+  const flow = readFileSync(new URL("../src/setupGuides.ts", import.meta.url), "utf8");
+  assert.match(flow, /t\("telegramMoveNote"\)\.replace\("\{api\}", numbers\.bot_api_url\)/);
 });
 
 test("CLI-111 the site flow has one install line per device, from Dalan's own site", () => {
