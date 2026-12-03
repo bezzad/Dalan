@@ -167,6 +167,14 @@ export function chooser(label: string, items: Choice[], newText: string, chosen:
 }
 
 /**
+ * CLI-174 (docs/UI.md "Note and status boxes"): the inside of a status box: the sentence first, then its one action as a
+ * small button of its own, never inside the sentence. At the end side on a computer, under the text on a phone.
+ */
+export function readyView(text: (Node | string)[], action?: HTMLElement): HTMLElement {
+  return h("div", { class: "ready-body" }, h("span", { class: "ready-text" }, ...text), action ?? "");
+}
+
+/**
  * A box that says "Waiting…" with a turning ring and asks `check` again every `everyMs` while it is on the page. When
  * `check` gives an element, that element takes the box's place for good (the device or bot is online).
  * CLI-163: a box that is not on the page (a step that shows it only once a bot is chosen) waits, and asks at once when it

@@ -4,7 +4,7 @@ import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
 import { installCommands, loginCommand } from "./appGuide.ts";
 import { h } from "./dom.ts";
-import { command, flow, keepPlace, waiting } from "./flow.ts";
+import { command, flow, keepPlace, readyView, waiting } from "./flow.ts";
 import type { TextKey } from "./i18n.ts";
 import { glyph } from "./icon.ts";
 import { commandPill } from "./osPicker.ts";
@@ -59,16 +59,17 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   };
   nameInput.addEventListener("input", drawName);
 
+  // docs/UI.md: a button, never a bare text link; small inside a status box (CLI-174).
+  const openButton = (url: string) => h("button", { type: "button", class: "primary small", onclick: () => window.open(url, "_blank", "noopener") },
+    glyph("terminal"), h("span", {}, t("consoleOpen")));
+
   // Kept across redraws, so its polling goes on.
   const live = waiting(t("consoleWaiting"), async () => {
     if (!siteName(name())) return null;
     mine = await api.mySites();
     const site = mine.sites.find(each => each.name === name() && each.online);
     if (!site) return null;
-    // docs/UI.md: a button, never a bare text link.
-    return h("span", { class: "ready-text" }, h("strong", { dir: "ltr" }, site.name), " ", t("isOnline"), " ",
-      h("button", { type: "button", class: "primary", onclick: () => window.open(site.url, "_blank", "noopener") },
-        glyph("terminal"), h("span", {}, t("consoleOpen"))));
+    return readyView([h("strong", { dir: "ltr" }, site.name), " ", t("isOnline")], openButton(site.url));
   });
 
   async function makeKey(): Promise<void> {
@@ -105,9 +106,8 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
       // A name the user already typed (the list can answer after that) stays theirs.
       if (nameInput.value === "console") nameInput.value = have.name;
       haveBox.replaceChildren(h("div", { class: have.online ? "waiting ready console-have" : "waiting console-have", role: "status" },
-        h("span", { class: "ready-text" }, t("consoleHave").replace("{name}", have.name), " ", have.online ? t("isOnline") : t("consoleHaveOffline"), " ",
-          have.online ? h("button", { type: "button", class: "primary", onclick: () => window.open(have.url, "_blank", "noopener") },
-            glyph("terminal"), h("span", {}, t("consoleOpen"))) : "")));
+        readyView([t("consoleHave").replace("{name}", have.name), " ", t(have.online ? "consoleHaveOnline" : "consoleHaveOffline")],
+          have.online ? openButton(have.url) : undefined)));
       return;
     }
     const free = await api.freeSiteNames(consoleNameCandidates()).catch(() => null);
