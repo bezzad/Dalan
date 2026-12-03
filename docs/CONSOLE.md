@@ -37,7 +37,7 @@ In the chat, every code block has a copy button at its top right (CON-30), and t
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
-same conversation. ⚙︎ Settings' default account is only for new sessions.
+same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-45).
 
 ### How the page is served and updated (CON-38, CON-40, AGT-31)
 
@@ -66,7 +66,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
 | `info [--json]` | On or off, the local address and the public URL |
 | `health [--live] [--json]` | Your Claude version against the tested one; `--live` also runs a real short chat |
-| `accounts list` / `add NAME` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin |
+| `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-45) |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
@@ -167,7 +167,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
 | POST `/api/upload` | Upload a file for Claude to read |
 | POST `/api/settings` | Projects and default account |
-| POST `/api/accounts/add`, `/api/accounts/remove` | Accounts |
+| POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |

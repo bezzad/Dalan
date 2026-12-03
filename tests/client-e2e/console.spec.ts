@@ -1,4 +1,4 @@
-// Rules: CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44
+// Rules: CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -198,4 +198,30 @@ test("CON-43 dictation follows the page language and the small button switches i
   await page.locator("#btn-mic").click();
   expect(await page.evaluate(() => (window as any).recLang)).toBe("en-US");
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("fa");
+});
+
+// CON-45: the Add account form keeps its text and stays open when the usage refresh redraws the card or a field loses focus.
+test("CON-45 the add account form survives a refresh and a blur; an account can be edited", async ({ page }) => {
+  await page.route("**/console/api/state", async route => {
+    const real = await route.fetch(); const body = await real.json();
+    body.accounts = ["pc", "work"].map(name => ({ name, label: name === "work" ? "Work" : name, added: "2026-12-01", note: "main" }));
+    await route.fulfill({ json: body });
+  });
+  await page.goto("/console/#settings");
+  await page.locator("#card-accounts [data-icon=plus]").click();
+  const form = page.locator("#card-accounts form.add-form");
+  await expect(form).toBeVisible();
+  await form.locator("[name=name]").fill("pers");
+  await form.locator("[name=label]").fill("Personal");
+  await form.locator("[name=token]").focus();
+  await form.locator("[name=name]").focus();
+  await page.evaluate(() => (window as any).loadUsage(true));   // the same redraw the 20 s refresh does
+  await expect(form).toBeVisible();
+  await expect(form.locator("[name=name]")).toHaveValue("pers");
+  await expect(form.locator("[name=label]")).toHaveValue("Personal");
+  // edit: opens a form with the current display name and note
+  await page.locator("#card-accounts .acct-row:not(.head)").nth(1).locator("button.edit-account").click();
+  const edit = page.locator("#card-accounts form.edit-form");
+  await expect(edit.locator("[name=label]")).toHaveValue("Work");
+  await expect(edit.locator("[name=note]")).toHaveValue("main");
 });
