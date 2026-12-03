@@ -21,6 +21,7 @@
 # Rule: CLI-116
 # Rule: CLI-135
 # Rule: CLI-143
+# Rule: CLI-153
 # Rule: CLI-157
 # Rule: CLI-161
 # Rule: CLI-72
