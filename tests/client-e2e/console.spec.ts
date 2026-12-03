@@ -1,4 +1,4 @@
-// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
+// Rules: CON-48, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -292,4 +292,31 @@ test("CON-47 language and theme are set in Settings → General, not in the top 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#set-lang")).toHaveValue("en");
   await expect(page.locator("#set-theme")).toHaveValue("dark");
+});
+
+// CON-48: iOS lays the keyboard over the page; a fake visualViewport stands for it (the browser cannot open a real one here).
+test("CON-48 the terminal keys stay above the phone keyboard; Reconnect is a key and there is no bar above the terminal", async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const vv = new EventTarget() as any; let h = 0;
+    Object.defineProperty(vv, "height", { get: () => h || document.documentElement.clientHeight });
+    Object.defineProperty(vv, "width", { get: () => document.documentElement.clientWidth });
+    Object.defineProperty(vv, "offsetTop", { get: () => 0 });
+    Object.defineProperty(window, "visualViewport", { get: () => vv, configurable: true });
+    (window as any).keyboard = (height: number) => { h = height; vv.dispatchEvent(new Event("resize")); };
+  });
+  await page.goto("/console/#term");
+  await expect(page.locator('.keys [data-k="reconnect"]')).toBeVisible();
+  await expect(page.locator(".term-bar, #term-reconnect")).toHaveCount(0);
+  await expect(page.locator("#term-note")).toBeHidden();
+  if (!isMobile) { await expect(page.locator(".keys button:visible")).toHaveCount(1); return; }
+  const full = await page.evaluate(() => document.documentElement.clientHeight), half = Math.round(full / 2);
+  const tabs = page.locator(".tabs"), keys = page.locator(".keys");
+  const gap = async () => (await tabs.boundingBox())!.y - ((await keys.boundingBox())!.y + (await keys.boundingBox())!.height);
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);  // no empty band under the keys
+  await page.evaluate(h => (window as any).keyboard(h), half);
+  await expect(tabs).toBeHidden();
+  await expect.poll(async () => { const b = (await keys.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(half + 1);
+  await page.evaluate(() => (window as any).keyboard(0));
+  await expect(tabs).toBeVisible();
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
 });
