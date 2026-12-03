@@ -2,9 +2,7 @@
 
 ## Purpose
 Defines `dalan console`: the web console (AI chat and terminal) on the user's own computer, inside the agent file, reached only through Dalan; its data, access, token isolation and shell. User guide: `docs/CONSOLE.md`.
-
 ## Requirements
-
 ### Requirement: CON-01 One file, zero packages
 The console SHALL be part of the agent `dalan` (AGT-01) as `dalan console`: one code and one native file per system and CPU. It SHALL use no package: only the .NET base library and P/Invoke to the system, with no Native AOT or trim warning. Its page SHALL be inside the file; nothing loads from another host.
 
@@ -302,3 +300,20 @@ When speech recognition reports `not-allowed` or `service-not-allowed`, the page
 #### Scenario: Another browser
 - **WHEN** speech recognition reports `not-allowed` in a desktop browser
 - **THEN** the box shows the lock icon steps and the button is not active
+
+### Requirement: CON-47 App settings live in Settings → General
+The console's top bar SHALL NOT have a language or theme button. ⚙︎ Settings SHALL start with a General card that holds every setting of the page itself: the language (Persian or English), the theme (light or dark), the names under the bottom tab icons and the sessions outside the allowed folders. Each is kept on this device. No other card repeats them.
+
+#### Scenario: Change the language
+- **GIVEN** the console in Persian
+- **WHEN** the owner picks English in Settings → General
+- **THEN** the page is drawn again in English, left to right, and stays English after a reload
+
+#### Scenario: Change the theme
+- **WHEN** the owner picks Dark in Settings → General
+- **THEN** the page turns dark and stays dark after a reload
+
+#### Scenario: A quiet top bar
+- **WHEN** any view of the console is open
+- **THEN** the top bar has the name, the usage and the settings button, and no language or theme button
+
