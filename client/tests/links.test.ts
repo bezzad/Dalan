@@ -124,3 +124,11 @@ test("CON-42 the console has no bare text link either", () => {
   assert.doesNotMatch(css, /button\.link\b/);
   assert.match(css, /^a \{ color: inherit; text-decoration: none; \}$/m);
 });
+
+test("CLI-170 the passkey gate page has no bare text link either", () => {
+  const page = readFileSync(new URL("../../src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs", import.meta.url), "utf8");
+  // Its one <a> ("Log in with Dalan") has the look of its second button: a border, round corners, no underline.
+  for (const anchor of page.matchAll(/<a\s[^>]*>/g)) assert.match(anchor[0], /class="second"/, anchor[0]);
+  assert.match(page, /\.second\{[^}]*border:1px solid[^}]*border-radius:12px[^}]*text-decoration:none/);
+  assert.doesNotMatch(page, /text-decoration:underline/);
+});
