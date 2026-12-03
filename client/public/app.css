@@ -1096,7 +1096,7 @@ nav.side a > .glyph:last-child { display: none; }
 .badge.off { background: var(--line); color: var(--muted); }
 .methods { display: flex; flex-direction: column; gap: 12px; margin-block-end: var(--space-m); }
 .method.card { gap: 8px; }
-.method .head { display: flex; align-items: center; gap: 10px; }
+.method .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .method .head h3 { margin: 0; font-size: 16px; }
 .method .head .grow { flex: 1; }
 .method .detail { padding: 8px 10px; border-radius: var(--radius-s); background: var(--bg); color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
@@ -1546,9 +1546,9 @@ ol.changelog .what { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
 .tag-fix { padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); font: 600 var(--text-small)/1.7 var(--mono); letter-spacing: 0; }
 
 /* CLI-176: layout of the development gallery. Previews use the production component styles above. */
-.gallery-body { display: grid; gap: var(--space-l); padding-block: var(--space-l) var(--space-xl); }
+.gallery-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-l); padding-block: var(--space-l) var(--space-xl); }
 .gallery-body h1 { font-size: var(--text-title); }
-.gallery-section { display: grid; gap: var(--space-m); min-width: 0; }
+.gallery-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-m); min-width: 0; }
 .gallery-section > h2 { font-size: 18px; border-block-end: 1px solid var(--line); padding-block-end: var(--space-s); }
 .gallery-tokens { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: var(--space-m); margin: 0; padding: 0; list-style: none; }
 .gallery-tokens li { display: grid; gap: var(--space-s); min-width: 0; text-align: start; font-size: var(--text-small); }

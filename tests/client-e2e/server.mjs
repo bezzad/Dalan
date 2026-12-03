@@ -139,8 +139,13 @@ function consoleAnswer(request, response, path) {
   const shared = ["tokens.css", "controls.css"].includes(name);
   const file = normalize(join(shared ? join(uiRoot, "ui") : consoleWeb, name));
   if ((!shared && !file.startsWith(consoleWeb)) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404).end(); return true; }
-  const text = [".html", ".js"].includes(extname(file)) ? readFileSync(file, "utf8").replaceAll("{{V}}", "test") : readFileSync(file);
-  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(text);
+  let body = readFileSync(file);
+  if (name === "index.html") {
+    body = body.toString("utf8").replaceAll("{{NAME}}", "Dalan Console").replaceAll("{{V}}", "test")
+      .replaceAll("{{BUILD}}", "fixture").replaceAll("{{VERSION}}", "2.1.0")
+      .replaceAll("{{TOUCH_ICON}}", "static/apple-touch-icon.png").replaceAll("{{MANIFEST}}", "static/manifest.webmanifest");
+  } else if (extname(file) === ".js") body = body.toString("utf8").replaceAll("{{V}}", "test");
+  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(body);
   return true;
 }
 

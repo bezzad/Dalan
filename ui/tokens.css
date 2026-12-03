@@ -11,7 +11,7 @@
   --green: var(--brand);
   --blue: light-dark(#2563c9, #6cb2f5);
   --violet: light-dark(#7a4cc4, #b78af2);
-  --amber: light-dark(#a8620a, #f2b45a);
+  --amber: light-dark(#995509, #f2b45a);
   --on-brand: light-dark(#ffffff, #06231c);
   --mine: light-dark(#dcf2ea, #1f4037);
   --danger: light-dark(#b3261e, #ff8a80);

@@ -2,7 +2,7 @@ import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { field } from "./field.ts";
-import { readyView } from "./flow.ts";
+import { pendingStatus, readyView } from "./flow.ts";
 import { Language } from "./i18n.ts";
 import { docsMenu, emptyState } from "./listPage.ts";
 import { keepMenusInside } from "./menuFit.ts";
@@ -83,7 +83,9 @@ function start(): void {
           dataTable(word("Sample table", "جدول نمونه"), [t("name"), word("Status", "وضعیت")],
             h("tbody", {}, h("tr", {}, h("td", {}, heading), h("td", {}, badge(true, t))),
               h("tr", {}, h("td", { dir: "ltr" }, "mysite.example"), h("td", {}, badge(false, t))))),
-          readyView([word("The workspace is ready.", "فضای کار آماده است.")], smallButton(t("open"), notify, "primary")),
+          pendingStatus(word("Waiting for the workspace…", "در انتظار فضای کار…")),
+          h("div", { class: "waiting ready" },
+            readyView([word("The workspace is ready.", "فضای کار آماده است.")], smallButton(t("open"), notify, "primary"))),
           emptyState("apps", t("myApps"), word("New apps appear here.", "برنامه‌های تازه اینجا دیده می‌شوند."))),
         section(word("Notifications", "اعلان‌ها"),
           h("div", { class: "row wrap" },

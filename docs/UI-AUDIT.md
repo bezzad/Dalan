@@ -1,6 +1,6 @@
 # UI audit and design system consolidation
 
-Status: **draft for owner review — source audit only** (2026-12-03).
+Status: **initial source audit (2026-12-03)**. The implementation and verification log is at the end of this file.
 Source reference: `cb95b9fa35d57820e6d63b3dbb8e635747592552` (PR #297).
 Live target: https://dalanet.ir. The network available to this audit could not resolve the site or clone the repository. GitHub source reads worked. No live or full local browser screenshots were obtained; no browser, functional or CI tests were run. Do not treat any suspected layout defect as reproduced. Do not merge a UI change before a real browser baseline.
 
@@ -89,6 +89,8 @@ The consolidated design system SHALL supersede the previous design system, not c
 - [x] Inspected the live Persian landing page at desktop and mobile widths, and mobile sign-in, in Chromium. Inspected ngrok's live landing and sign-in. Its authenticated dashboard redirected to sign-in.
 - [x] Inspected fixture baselines for the dashboard app list, admin users, dark login, dark console and 404. The weak borders on dark login and console controls are visible in the baseline. This change uses a separate accessible control-border token rather than darkening the decorative dividers.
 - [x] Consolidated shared tokens and control styles, migrated standalone gates and added the development gallery and canonical documentation.
+- [x] Traced the 320px gallery overflow in Chromium and WebKit to intrinsic grid width from a method card and the sample table. Bound the tracks to the available width and let method card actions wrap.
+- [x] Used axe-core to check WCAG A/AA rules on representative Chromium screens. Corrected the amber label contrast, made the scrollable command keyboard-focusable, aligned the console microphone name with its badge, and enabled console pinch zoom. The pale footer wordmark is a decorative brand treatment.
 - [ ] Verify the final full capture matrix, review comparisons and publish results in the PR.
 - [ ] Verify advisory UI workflow and full CI on the PR head.
 

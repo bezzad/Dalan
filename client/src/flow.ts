@@ -175,6 +175,12 @@ export function readyView(text: (Node | string)[], action?: HTMLElement): HTMLEl
   return h("div", { class: "ready-body" }, h("span", { class: "ready-text" }, ...text), action ?? "");
 }
 
+/** Presents a pending status. The caller owns any work that completes it. */
+export function pendingStatus(text: string): HTMLElement {
+  return h("div", { class: "waiting", role: "status" },
+    h("span", { class: "spinner", "aria-hidden": "true" }), h("span", {}, text));
+}
+
 /**
  * A box that says "Waiting…" with a turning ring and asks `check` again every `everyMs` while it is on the page. When
  * `check` gives an element, that element takes the box's place for good (the device or bot is online).
@@ -182,7 +188,7 @@ export function readyView(text: (Node | string)[], action?: HTMLElement): HTMLEl
  * comes back, so a bot that is already online is never left turning.
  */
 export function waiting(text: string, check: () => Promise<HTMLElement | null>, everyMs = 3000): HTMLElement {
-  const box = h("div", { class: "waiting", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", {}, text));
+  const box = pendingStatus(text);
   let started = false;
   const ask = async () => {
     if (started && !box.isConnected) {

@@ -220,6 +220,7 @@ test("CON-46 on an iPhone in the browser the steps are Settings, Dictation, and 
 test("CON-43 dictation follows the page language; a long press opens the language menu, a tap does not", async ({ page }) => {
   await openWithSpeech(page, "fa");
   await expect(page.locator("#mic-lang")).toHaveText("FA");
+  await expect(page.locator("#btn-mic")).toHaveAccessibleName(/FA/);
   await page.locator("#btn-mic").click();  // a tap: starts, no menu
   expect(await page.evaluate(() => (window as any).recLang)).toBe("fa-IR");
   await expect(page.locator("#mic-menu")).toBeHidden();
@@ -228,6 +229,7 @@ test("CON-43 dictation follows the page language; a long press opens the languag
   await expect(page.locator("#mic-menu button")).toHaveCount(2);
   await page.locator("#mic-menu button", { hasText: "EN" }).click();
   await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#btn-mic")).toHaveAccessibleName(/EN/);
   await expect(page.locator("#mic-menu")).toBeHidden();
   await page.locator("#btn-mic").click();
   expect(await page.evaluate(() => (window as any).recLang)).toBe("en-US");

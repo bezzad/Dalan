@@ -97,7 +97,7 @@ export function osPicker(t: T, devices: readonly Device[], chosen: Device, pick:
 export function commandPill(code: string, t: T, options: { powershell?: boolean; secret?: string } = {}): HTMLElement {
   const secret = options.secret ?? "";
   let shown = secret === "";
-  const line = h("code", {});
+  const line = h("code", { tabindex: "0" });
   const eye = h("button", { type: "button", class: "round eye" });
   const draw = () => {
     const text = shown ? code : masked(code, secret);
