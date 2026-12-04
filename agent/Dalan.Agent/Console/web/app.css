@@ -210,10 +210,14 @@ main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) { .round.mic[aria-pressed="true"] { animation: mic-pulse 1.2s ease-in-out infinite; } }
 @keyframes mic-pulse { 50% { box-shadow: 0 0 0 var(--field-gap) color-mix(in srgb, var(--danger) 25%, transparent); } }
 .round.stop { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
-.attach { display: flex; flex-wrap: wrap; gap: var(--field-gap); padding: var(--space-s) var(--console-space-sm) 0; border-top: var(--console-border) solid var(--line); background: var(--surface); }
+.attach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); padding: var(--space-s) var(--console-space-sm); border-top: var(--console-border) solid var(--line); background: var(--surface); }
 .attach .chip { display: inline-flex; align-items: center; gap: var(--console-space-xs); padding: var(--console-focus) var(--console-space-xs) var(--console-focus) var(--console-size-10); border: var(--console-border) solid var(--line); border-radius: var(--console-radius-full); background: var(--surface-2); font-size: var(--console-text-12-5); }
-.attach .chip.thumb { padding: var(--console-focus) var(--console-space-xs) var(--console-focus) var(--console-focus); border-radius: var(--radius-s); }
-.attach .chip.thumb .photo img { width: var(--console-size-56); height: var(--console-size-56); }
+/* CON-54: a photo in the box is a 64px square tile; the percent covers it while it goes up; ✕ in its top corner */
+.attach .tile { position: relative; flex: none; inline-size: var(--space-xl); block-size: var(--space-xl); border: var(--console-border) solid var(--line); border-radius: var(--radius-s); overflow: hidden; background: var(--surface-2); }
+.attach .tile > img, .attach .tile .photo, .attach .tile .photo img { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+.attach .tile .photo { border: 0; border-radius: 0; }
+.attach .tile .pct { position: absolute; inset: 0; display: grid; place-items: center; background: var(--console-photo-progress); color: var(--console-on-photo); font-size: var(--console-text-13); font-weight: 600; font-variant-numeric: tabular-nums; }
+.attach .tile .icon-btn.tiny { position: absolute; inset-block-start: var(--console-size-3); inset-inline-end: var(--console-size-3); border-radius: 50%; background: var(--console-photo-remove); color: var(--console-on-photo); }
 /* CON-54: photos in a bubble and in the box; a tap opens one large */
 .photo { display: inline-flex; min-height: 0; padding: 0; border: var(--console-border) solid var(--line); border-radius: var(--radius-s); background: var(--surface-2); overflow: hidden; cursor: zoom-in; }
 .photo img { display: block; width: auto; max-width: min(var(--console-size-240), 100%); max-height: var(--console-size-240); object-fit: cover; }

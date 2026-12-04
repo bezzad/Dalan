@@ -2,9 +2,7 @@
 
 ## Purpose
 Defines `dalan console`: the web console (AI chat and terminal) on the user's own computer, inside the agent file, reached only through Dalan; its data, access, token isolation and shell. User guide: `docs/CONSOLE.md`.
-
 ## Requirements
-
 ### Requirement: CON-01 One file, zero packages
 The console SHALL be part of the agent `dalan` (AGT-01) as `dalan console`: one code and one native file per system and CPU. It SHALL use no package: only the .NET base library and P/Invoke to the system, with no Native AOT or trim warning. Its page SHALL be inside the file; nothing loads from another host.
 
@@ -385,6 +383,29 @@ When the session's event stream is down but the session is not ended, a sent mes
 #### Scenario: Send while reconnecting
 - **WHEN** the stream dropped and the owner sends a message
 - **THEN** the page says it is reconnecting, and the message reaches the session after the stream is back
+
+### Requirement: CON-54 A photo is shown, not a path
+A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) up to `image_mb` SHALL be kept only in memory, at most an hour, and SHALL go to Claude as an image block, with no path in the text. The message box SHALL show its thumbnail before sending; the user bubble SHALL show it, live and from the transcript, and a tap SHALL open it large. Only a signed-in page SHALL get a photo. Other files SHALL be saved and sent as a path.
+
+#### Scenario: Paste a screenshot
+- **WHEN** the owner pastes a screenshot into the message box
+- **THEN** a thumbnail of that screenshot shows in the box with a remove button, and nothing new is written to the uploads folder
+
+#### Scenario: Send it
+- **WHEN** the owner sends the message with the photo
+- **THEN** Claude gets the text and an image block with the photo, the text has no path, and the bubble shows the photo
+
+#### Scenario: Open the session again
+- **WHEN** the session is opened again later
+- **THEN** the bubble shows the photo, read from the session's transcript (GET `/api/image`); a session outside the projects is refused
+
+#### Scenario: Codex
+- **WHEN** the session runs on Codex and the message has a photo
+- **THEN** Codex gets it as a temporary file only the user can read, deleted when the turn ends
+
+#### Scenario: A PDF or a big photo
+- **WHEN** the owner attaches a PDF, or a photo bigger than `image_mb`
+- **THEN** it is saved to the uploads folder and its path goes in the text, as before
 
 ### Requirement: CON-66 Console design system
 The embedded console SHALL use Dalan's shared CSS and its own tokens and component styles. Its actions SHALL use the console Button or the same component class in static markup.

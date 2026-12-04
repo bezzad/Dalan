@@ -13,6 +13,9 @@
   --console-space-xs: 4px;
   --console-space-sm: 12px;
   --console-radius-full: 999px;
+  --console-photo-progress: rgb(0 0 0 / .5);
+  --console-photo-remove: rgb(0 0 0 / .6);
+  --console-on-photo: #fff;
   --console-scrim: rgb(0 0 0 / .45);
   --console-terminal-scroll: #3a4150;
   --console-layer-behind: -1;
