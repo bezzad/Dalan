@@ -338,7 +338,7 @@ function renderHome() {
 /** Leave the session for the Claude tab's home, or (ended/archived) for the Sessions tab. */
 function goHome(view) {
   if (S.ws) { S.closing = true; const old = S.ws; S.ws = null; old.close(); }
-  Object.assign(S, { sid: null, cwd: null, project: null, title: "", tools: {}, perms: {}, stream: null, busy: false, why: "", ctx: null, account: S.st?.default_account || "pc" });
+  Object.assign(S, { sid: null, cwd: null, project: null, title: "", tools: {}, perms: {}, stream: null, busy: false, why: "", ctx: null, account: S.st?.default_account || "pc", codexAccount: S.st?.default_codex_account || "pc" });
   $("#messages").innerHTML = ""; store.set("last", null);
   renderPicks(); show(view === "sessions" ? "sessions" : "chat");
 }
