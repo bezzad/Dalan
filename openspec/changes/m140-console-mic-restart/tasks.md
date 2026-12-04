@@ -1,4 +1,0 @@
-- [ ] CON-60 and CON-61 in the spec
-- [ ] Browser tests: start, stop, start; late results; a send during a dropped stream
-- [ ] voice.js and chat.js
-- [ ] docs/CONSOLE.md
