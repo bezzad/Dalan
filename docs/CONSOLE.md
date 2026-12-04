@@ -41,6 +41,16 @@ Your normal Claude login on this computer is used ("PC" account). To use another
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
 same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
 
+Codex has its own accounts (CON-54 to CON-57). "This PC" is your own `codex login`. To add another subscription:
+⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
+button and a one-time code; sign in on any device, enter the code, and the account appears by itself) or **API key**.
+On the PC: `dalan console codex-accounts add work` (the same device code, in the terminal) or
+`printenv OPENAI_API_KEY | dalan console codex-accounts add team --api-key`. The radio button sets the default
+Codex account of new Codex chats; in a Codex chat, the account button beside its state switches only that chat, from
+its next message, and becomes the default too. Each named account has its own folder
+(`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
+(sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
+
 ### How the page is served and updated (CON-38, CON-40, AGT-31)
 
 The page is embedded in the agent file (nothing is read from disk or from another host) and served by the agent that runs
@@ -70,6 +80,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
 | `info [--json]` | On or off, the local address and the public URL |
 | `health [--live] [--json]` | Your Claude version against the tested one; `--live` also runs a real short chat |
+| `codex-accounts list` / `add NAME [--api-key] [--label T] [--note T]` / `edit NAME [--label T] [--note T]` / `remove NAME` / `default NAME` | Codex accounts (CON-54 to CON-57); `add` signs in with ChatGPT (device code) or, with `--api-key`, reads the key from stdin |
 | `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
@@ -98,6 +109,7 @@ Defaults:
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
 | `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-32) |
+| `default_codex_account` | PC | The Codex account new Codex chats use (CON-56) |
 | `shell_enabled` | false | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
@@ -129,6 +141,8 @@ Limit today: `auth dalan` works on Linux only (macOS and Windows have no `/proc`
 - **Data**: one folder, `~/.config/dalan/console/` (macOS `~/Library/Application Support/dalan/console`, Windows
   `%APPDATA%\dalan\console`), mode 0700, files 0600. Settings, accounts and their tokens are in one sealed file
   (AES-GCM, key in a separate 0600 `key` file of this computer). A copied store opens nowhere else.
+  One exception: a named Codex account's sign-in (`codex/NAME/auth.json`) stays as Codex writes it (0600 in a 0700
+  folder), because Codex refreshes it itself (CON-54). The console folder is in every Claude's deny rules.
 - **Audit**: every login, setting change, account change, session action and shell start is a sealed line in
   `audit.sealed`; `dalan console audit` reads it.
 - **Token isolation**: each Claude gets its account's token only in its own environment and its own 0600
@@ -172,7 +186,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
 | POST `/api/upload` | Upload a file for Claude to read |
-| POST `/api/settings` | Projects and default account |
+| POST `/api/settings` | Projects, default account and default Codex account |
+| POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-55) |
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |

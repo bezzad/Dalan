@@ -29,6 +29,8 @@ USER_SETTINGS = HOME / ".claude/settings.json"
 ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"), "FAKE_CODEX_LOG": str(TMP / "codex.log"),
        "FAKE_USER_SETTINGS": str(USER_SETTINGS), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
 ENV.pop("DALAN_CONSOLE_HOME", None)
+ENV.pop("CODEX_HOME", None)
+PC_CODEX = HOME / ".codex"
 ENV.pop("DALAN_CONSOLE_UPLOADS", None)
 
 
@@ -46,6 +48,13 @@ def transcript(sid, cwd, text):
             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "x1", "content": "a.txt"}]}},
             {"type": "last-prompt", "lastPrompt": text}]
     (d / f"{sid}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+
+
+def codex_log():
+    try:
+        return [json.loads(x) for x in (TMP / "codex.log").read_text().splitlines()]
+    except OSError:
+        return []
 
 
 def fake_log():
@@ -438,6 +447,145 @@ class Console(unittest.TestCase):
         sa.send({"t": "close"})
         sa.close()
 
+    # -- Codex accounts (CON-54..57) ---------------------------------------------------------------------------------
+    def codex_accounts(self, st=None):
+        if st is None:
+            st = json.loads(self.req("GET", "/api/state", self.login()[0])[2])
+        return {a["name"]: a for a in st["codex_accounts"]}
+
+    def codex_run(self, **q):
+        """One Codex message in a new chat; returns (the fake's log line, the chat's last state)."""
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", **q)
+        st = s.until(lambda e: e.get("t") == "state")[0]
+        s.send({"t": "send", "text": "hi codex"})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"})
+        s.close()
+        return [x for x in codex_log() if "prompt" in x][-1], st
+
+    def sign_in(self, name, result):
+        """CON-55: a ChatGPT sign-in from the page, ended by the fake with result ("ok" or not); returns the last state."""
+        status, r = self.post("/api/codex-accounts/add", {"name": name, "label": name.upper(), "note": "n", "way": "chatgpt"})
+        self.assertEqual(status, 200, r)
+        self.assertEqual((r["state"], r["url"], r["code"]), ("waiting", "https://auth.example.test/codex/device", "ABCD-12345"))
+        h = self.login()[0]
+        get = lambda: json.loads(self.req("GET", f"/api/codex-accounts/login?name={name}", h)[2])
+        self.assertEqual(get()["state"], "waiting")
+        self.assertNotIn(name, self.codex_accounts())  # saved only after the sign-in worked
+        (CONSOLE / "codex" / name / ".go").write_text(result)
+        end = time.time() + 10
+        while get()["state"] == "waiting" and time.time() < end:
+            time.sleep(0.05)
+        return get()
+
+    # Rule: CON-55
+    def test_codex_add_with_chatgpt_or_an_api_key(self):
+        PC_CODEX.joinpath("sessions").mkdir(parents=True, exist_ok=True)
+        self.assertEqual(self.sign_in("cgpt", "ok")["state"], "done")
+        a = self.codex_accounts()["cgpt"]
+        self.assertEqual((a["label"], a["note"], a["ready"]), ("CGPT", "n", True))
+        st = self.sign_in("late", "expired")
+        self.assertEqual(st["state"], "failed")
+        self.assertIn("expired", st["error"])
+        self.assertNotIn("late", self.codex_accounts())
+        self.assertFalse((CONSOLE / "codex" / "late").exists())  # a failed sign-in leaves nothing
+        key = "sk-proj-" + "k" * 30
+        status, st = self.post("/api/codex-accounts/add", {"name": "team", "way": "key", "key": key})
+        self.assertEqual(status, 200, st)
+        self.assertTrue(self.codex_accounts(st)["team"]["ready"])
+        self.assertEqual(json.loads((CONSOLE / "codex/team/auth.json").read_text())["OPENAI_API_KEY"], key)  # on stdin only
+        self.assertFalse(any(key in " ".join(x.get("login", [])) for x in codex_log()))
+        self.assertNotIn(key, json.dumps(st))
+        status, err = self.post("/api/codex-accounts/add", {"name": "badk", "way": "key", "key": "bad-key"})
+        self.assertEqual(status, 400)
+        self.assertIn("refused", err["error"])
+        self.assertNotIn("badk", self.codex_accounts())
+        self.assertEqual(self.post("/api/codex-accounts/add", {"name": "team", "way": "key", "key": key})[0], 400)  # taken
+        self.assertEqual(self.post("/api/codex-accounts/add", {"name": "pc", "way": "key", "key": key})[0], 400)
+        code, out = cli("codex-accounts", "add", "clik", "--api-key", "--label", "From CLI", stdin=key)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.codex_accounts()["clik"]["label"], "From CLI")
+        audit = cli("audit", "300")[1]
+        self.assertIn('"codex_account_added"', audit)
+        self.assertIn('"codex_login_failed"', audit)
+        self.assertNotIn(key, audit)
+        for n in ("cgpt", "team", "clik"):
+            self.post("/api/codex-accounts/remove", {"name": n})
+
+    # Rule: CON-54
+    def test_codex_runs_in_its_account_folder(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        (PC_CODEX / "sessions" / "old.jsonl").write_text("{}")
+        (PC_CODEX / "auth.json").write_text('{"pc": 1}')
+        self.post("/api/codex-accounts/add", {"name": "cw", "way": "key", "key": "sk-proj-" + "w" * 30})
+        self.post("/api/settings", {"default_codex_account": "pc"})
+        run, st = self.codex_run(codex_account="pc")
+        self.assertEqual((st["codex_account"], run["home"]), ("pc", ""))  # this PC: Codex's own folder
+        run, st = self.codex_run(codex_account="cw")
+        home = CONSOLE / "codex" / "cw"
+        self.assertEqual((st["codex_account"], run["home"]), ("cw", str(home)))
+        self.assertIn('cli_auth_credentials_store="file"', run["argv"])
+        self.assertEqual(Path(os.readlink(home / "sessions")), PC_CODEX / "sessions")  # shared: a thread goes on anywhere
+        self.assertFalse((home / "auth.json").is_symlink())
+        self.assertNotEqual((home / "auth.json").read_text(), '{"pc": 1}')
+        self.assertEqual(stat.S_IMODE(home.stat().st_mode), 0o700)
+        self.post("/api/codex-accounts/remove", {"name": "cw"})
+
+    # Rule: CON-56
+    def test_codex_default_and_one_chat_switch(self):
+        self.post("/api/codex-accounts/add", {"name": "cd", "way": "key", "key": "sk-proj-" + "d" * 30})
+        _, st = self.post("/api/settings", {"default_codex_account": "cd"})
+        self.assertEqual(st["default_codex_account"], "cd")
+        self.assertEqual(self.post("/api/settings", {"default_codex_account": "ghost"})[0], 400)
+        run, st = self.codex_run()  # the page sends no Codex account: the default one
+        self.assertEqual((st["codex_account"], run["home"]), ("cd", str(CONSOLE / "codex" / "cd")))
+        # one chat switches; it is also the default of new Codex chats; the next message runs on it
+        (TMP / "codex.log").write_text("")
+        s, h, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="cd")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "one"})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "codex_account", "name": "pc"})
+        self.assertEqual(s.until(lambda e: e.get("t") == "state" and e.get("codex_account") == "pc")[0]["codex_account"], "pc")
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_codex_account"], "pc")
+        s.send({"t": "send", "text": "two"})
+        s.until(lambda e: e.get("t") == "done")
+        homes = [x["home"] for x in codex_log() if "prompt" in x]
+        self.assertEqual(homes, [str(CONSOLE / "codex" / "cd"), ""])
+        s.send({"t": "codex_account", "name": "ghost"})
+        self.assertIn("unknown Codex account", s.until(lambda e: e.get("t") == "error")[0]["text"])
+        s.send({"t": "close"})
+        s.close()
+        self.assertEqual(cli("codex-accounts", "default", "cd")[0], 0)
+        self.assertIn("* cd", cli("codex-accounts", "list")[1])
+        self.post("/api/settings", {"default_codex_account": "pc"})
+        self.post("/api/codex-accounts/remove", {"name": "cd"})
+
+    # Rule: CON-57
+    def test_codex_edit_and_remove(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        (PC_CODEX / "sessions" / "keep.jsonl").write_text("{}")
+        self.post("/api/codex-accounts/add", {"name": "ce", "way": "key", "key": "sk-proj-" + "e" * 30})
+        _, st = self.post("/api/codex-accounts/edit", {"name": "ce", "label": "  Work   Pro ", "note": "second"})
+        a = self.codex_accounts(st)["ce"]
+        self.assertEqual((a["label"], a["note"]), ("Work Pro", "second"))
+        self.assertEqual(self.post("/api/codex-accounts/edit", {"name": "pc", "label": "x"})[0], 400)
+        self.assertEqual(cli("codex-accounts", "edit", "ce", "--note", "cli note")[0], 0)
+        self.assertEqual(self.codex_accounts()["ce"]["note"], "cli note")
+        self.post("/api/settings", {"default_codex_account": "ce"})
+        self.codex_run()  # the folder gets its links
+        _, st = self.post("/api/codex-accounts/remove", {"name": "ce"})
+        self.assertNotIn("ce", self.codex_accounts(st))
+        self.assertEqual(st["default_codex_account"], "pc")
+        self.assertFalse((CONSOLE / "codex" / "ce").exists())
+        self.assertTrue((PC_CODEX / "sessions" / "keep.jsonl").exists())  # the links went, never what they point to
+        self.assertEqual(self.post("/api/codex-accounts/remove", {"name": "pc"})[1]["default_codex_account"], "pc")
+        self.assertEqual(cli("codex-accounts", "remove", "ce")[0], 1)
+        audit = cli("audit", "300")[1]
+        self.assertIn('"codex_account_edited"', audit)
+        self.assertIn('"codex_account_removed"', audit)
+
     # Rule: CON-35
     def test_cli_account_shows_and_restart_reloads(self):
         h, csrf = self.login()
@@ -522,7 +670,7 @@ class Console(unittest.TestCase):
         for text in ("one", "two"):
             s.send({"t": "send", "text": text})
             s.until(lambda e: e.get("t") == "done")
-        got = [json.loads(x)["prompt"] for x in (TMP / "codex.log").read_text().splitlines()]
+        got = [x["prompt"] for x in codex_log() if "prompt" in x]
         self.assertTrue(got[0].startswith("[Console memory and rules:]"))
         self.assertIn("never push to main", got[0])
         self.assertIn("Always answer in Persian", got[0])
