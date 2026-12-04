@@ -1,4 +1,4 @@
-// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
+// Rules: CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -292,4 +292,24 @@ test("CON-47 language and theme are set in Settings → General, not in the top 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#set-lang")).toHaveValue("en");
   await expect(page.locator("#set-theme")).toHaveValue("dark");
+});
+
+// CON-49: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
+// height the keyboard leaves, as the visualViewport event does.
+test("CON-49 the terminal keys stay above the phone keyboard; Reconnect is a key and there is no bar above the terminal", async ({ page, isMobile }) => {
+  await page.goto("/console/#term");
+  await expect(page.locator('.keys [data-k="reconnect"]')).toBeVisible();
+  await expect(page.locator(".term-bar, #term-reconnect")).toHaveCount(0);
+  await expect(page.locator("#term-note")).toBeHidden();
+  if (!isMobile) { await expect(page.locator(".keys button:visible")).toHaveCount(1); return; }
+  const full = await page.evaluate(() => visualViewport!.height), half = Math.round(full / 2);
+  const tabs = page.locator(".tabs"), keys = page.locator(".keys");
+  const gap = async () => { const k = (await keys.boundingBox())!; return (await tabs.boundingBox())!.y - (k.y + k.height); };
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);  // no empty band under the keys
+  await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), half);
+  await expect(tabs).toBeHidden();
+  await expect.poll(async () => { const b = (await keys.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(half + 1);
+  await page.evaluate(() => (window as any).fitKeyboard());
+  await expect(tabs).toBeVisible();
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
 });
