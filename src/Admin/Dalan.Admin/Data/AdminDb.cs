@@ -15,6 +15,7 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
     public DbSet<SettingRow> Settings => Set<SettingRow>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<SupportReply> SupportReplies => Set<SupportReply>();
     public DbSet<PageView> PageViews => Set<PageView>();
     public DbSet<SiteDay> SiteDays => Set<SiteDay>();
 
@@ -52,6 +53,14 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
             message.ToTable("contact_messages");
             // ADM-17: "how many did this address send today".
             message.HasIndex(m => new { m.Address, m.At });
+            message.HasIndex(m => new { m.UserId, m.Id });
+            message.HasIndex(m => m.Email).HasFilter("user_id IS NULL AND guest_verified_at IS NOT NULL");
+            message.HasMany(m => m.Replies).WithOne().HasForeignKey(reply => reply.ConversationId);
+        });
+        modelBuilder.Entity<SupportReply>(reply =>
+        {
+            reply.ToTable("support_replies");
+            reply.HasIndex(r => new { r.ConversationId, r.Id });
         });
 
         // ADM-23, ADM-24: only days, paths and numbers.

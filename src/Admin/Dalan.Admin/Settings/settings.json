@@ -109,6 +109,22 @@
     "risky": false,
     "restart": false
   },
+  "Admin:SupportSubjectMaxLength": {
+    "group": "Admin",
+    "name": {
+      "fa": "طول عنوان گفت‌وگوی پشتیبانی",
+      "en": "Support conversation subject length"
+    },
+    "help": {
+      "fa": "بیشترین طول عنوان گفت‌وگوی پشتیبانی.",
+      "en": "The longest title for a support conversation."
+    },
+    "unit": "characters",
+    "min": 10,
+    "max": 500,
+    "risky": false,
+    "restart": false
+  },
   "Admin:ContactPerAddressPerDay": {
     "group": "Admin",
     "name": {

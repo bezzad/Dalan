@@ -141,10 +141,22 @@ namespace Dalan.Admin.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<bool>("AwaitingGuestProof")
+                        .HasColumnType("boolean")
+                        .HasColumnName("awaiting_guest_proof");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("email");
+
+                    b.Property<DateTimeOffset?>("GuestVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guest_verified_at");
+
+                    b.Property<bool>("OwnerUnread")
+                        .HasColumnType("boolean")
+                        .HasColumnName("owner_unread");
 
                     b.Property<int?>("Port")
                         .HasColumnType("integer")
@@ -154,10 +166,22 @@ namespace Dalan.Admin.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("read");
 
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("Subject")
+                        .HasColumnType("text")
+                        .HasColumnName("subject");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("text");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
 
                     b.Property<long?>("UserId")
                         .HasColumnType("bigint")
@@ -166,10 +190,52 @@ namespace Dalan.Admin.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_contact_messages");
 
+                    b.HasIndex("Email")
+                        .HasDatabaseName("ix_contact_messages_email")
+                        .HasFilter("user_id IS NULL AND guest_verified_at IS NOT NULL");
+
                     b.HasIndex("Address", "At")
                         .HasDatabaseName("ix_contact_messages_address_at");
 
+                    b.HasIndex("UserId", "Id")
+                        .HasDatabaseName("ix_contact_messages_user_id_id");
+
                     b.ToTable("contact_messages", "admin");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportReply", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AdminId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("admin_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<long>("ConversationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_replies");
+
+                    b.HasIndex("ConversationId", "Id")
+                        .HasDatabaseName("ix_support_replies_conversation_id_id");
+
+                    b.ToTable("support_replies", "admin");
                 });
 
             modelBuilder.Entity("Dalan.Admin.Settings.SettingRow", b =>
@@ -231,6 +297,21 @@ namespace Dalan.Admin.Data.Migrations
                         .HasName("pk_site_days");
 
                     b.ToTable("site_days", "admin");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportReply", b =>
+                {
+                    b.HasOne("Dalan.Admin.Contact.ContactMessage", null)
+                        .WithMany("Replies")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_support_replies_contact_messages_conversation_id");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.ContactMessage", b =>
+                {
+                    b.Navigation("Replies");
                 });
 #pragma warning restore 612, 618
         }

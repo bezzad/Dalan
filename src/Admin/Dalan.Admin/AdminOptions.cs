@@ -18,6 +18,8 @@ public sealed class AdminOptions
     /// <summary>ADM-34: how many characters of a contact message the admins' notice shows.</summary>
     public int ContactNoticeLength { get; set; }
 
+    public int SupportSubjectMaxLength { get; set; }
+
     /// <summary>ADM-21: the folder of the backups (deploy/backup.sh); a relative path is under the program's folder.</summary>
     public string BackupFolder { get; set; } = "";
 

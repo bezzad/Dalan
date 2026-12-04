@@ -2,8 +2,8 @@
 
 ## 1. Conversation storage and account access
 
-- [ ] 1.1 Write failing tests for SUP-01, ADM-17 and ADM-18, then add conversation storage and the legacy migration. Check that existing messages and read state survive, old links still open, different topics get different IDs, and a forged account or conversation ID cannot expose or alter history.
-- [ ] 1.2 Write failing tests for SUP-03, then implement the verified-email claim through Identity. Check automatic recovery on another device, claim after adding email to a phone account, preservation of resolved history, concurrent claims, and rejection of a mismatched account on a shared browser.
+- [x] 1.1 Write failing tests for SUP-01, ADM-17 and ADM-18, then add conversation storage and the legacy migration. Check that existing messages and read state survive, old links still open, different topics get different IDs, and a forged account or conversation ID cannot expose or alter history.
+- [x] 1.2 Write failing tests for SUP-03, then implement the verified-email claim through Identity. Check automatic recovery on another device, claim after adding email to a phone account, preservation of resolved history, concurrent claims, and rejection of a mismatched account on a shared browser.
 
 ## 2. Guest verification
 

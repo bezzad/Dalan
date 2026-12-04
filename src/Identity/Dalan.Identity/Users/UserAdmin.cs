@@ -195,6 +195,13 @@ internal sealed class UserAdmin(
         return await Shape(db, db.Users.Where(u => userIds.Contains(u.Id)).OrderByDescending(u => u.Id)).ToListAsync(cancellationToken);
     }
 
+    public async Task<string?> VerifiedEmailAsync(long userId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Users.Where(u => u.Id == userId && u.EmailVerifiedAt != null)
+            .Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public string? NormalizePhone(string? input) => PhoneNumber.Normalize(input?.Replace(" ", "", StringComparison.Ordinal));
 
     public string? NormalizeEmail(string? input) => EmailAddress.Normalize(input);

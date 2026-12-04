@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Admin.Contact;
 
-internal sealed record ContactRequest(string? Email, string? Text);
+internal sealed record ContactRequest(string? Email, string? Text, string? Subject);
 
 internal sealed record ReadRequest(bool? Read);
 
@@ -24,6 +24,7 @@ internal static class ContactEndpoints
     public static void MapContact(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/contact", SendAsync);
+        endpoints.MapSupport();
         var admin = endpoints.MapGroup("/api/admin/contact").RequireAuthorization().AddEndpointFilter<AdminFilter>();
         admin.MapGet("", ListAsync);
         admin.MapPost("/{id:long}/read", MarkAsync);
@@ -44,11 +45,15 @@ internal static class ContactEndpoints
         if (userId is { } id)
         {
             await accessLog.RecordAsync(AccessActor.User, id, address, port, http.RequestAborted);
-            email = (await users.FindAsync(id, http.RequestAborted))?.Email;
+            email = await users.VerifiedEmailAsync(id, http.RequestAborted);
         }
         email ??= users.NormalizeEmail(request?.Email);
         if (email is null)
             return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_email", "Send a valid email address, so we can answer.");
+
+        var subject = request?.Subject?.Trim();
+        if (subject?.Length > limits.SupportSubjectMaxLength)
+            return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_subject", "The subject is too long.");
 
         var text = request?.Text?.Trim() ?? "";
         if (text.Length == 0 || text.Length > limits.ContactMaxLength)
@@ -64,7 +69,11 @@ internal static class ContactEndpoints
             return AdminJson.Error(StatusCodes.Status429TooManyRequests, "too_many_messages",
                 "This address sent too many messages today. Try again tomorrow.");
 
-        var message = new ContactMessage { UserId = userId, Email = email, Text = text, Address = address, Port = port, At = now };
+        var message = new ContactMessage
+        {
+            UserId = userId, Email = email, Text = text, Address = address, Port = port, At = now,
+            Subject = string.IsNullOrEmpty(subject) ? null : subject,
+        };
         db.ContactMessages.Add(message);
         await db.SaveChangesAsync(http.RequestAborted);
         await notice.TellAdminsAsync(userId, email, text, http.RequestAborted);
