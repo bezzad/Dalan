@@ -4,4 +4,4 @@
 - [x] Share tokens and controls across compatible surfaces and reconcile dark control contrast.
 - [x] Add and verify the development-only live gallery.
 - [x] Update canonical documentation and agent instructions.
-- [ ] Compare browser evidence, run functional suites and update PR #300.
+- [x] Compare browser evidence, run functional suites and update PR #300.

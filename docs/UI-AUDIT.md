@@ -92,7 +92,7 @@ The consolidated design system SHALL supersede the previous design system, not c
 - [x] Traced the 320px gallery overflow in Chromium and WebKit to intrinsic grid width from a method card and the sample table. Bound the tracks to the available width and let method card actions wrap.
 - [x] Used axe-core to check WCAG A/AA rules on representative Chromium screens. Corrected the amber label contrast, made the scrollable command keyboard-focusable, aligned the console microphone name with its badge, and enabled console pinch zoom. The pale footer wordmark is a decorative brand treatment.
 - [x] Reproduced a 1px Preferences overflow at 390px. The light theme swatch shared its class with the bot status light. The swatches now use canonical tokens in their own theme scope.
-- [ ] Verify the final full capture matrix, review comparisons and publish results in the PR.
-- [ ] Verify advisory UI workflow and full CI on the PR head.
+- [x] Verified the full capture matrix and published all six comparison reports in [ui-test](https://github.com/bezzad/Dalan/actions/runs/47221321894). WebKit desktop passed on the second attempt after a browser process closed during capture.
+- [x] Verified implementation revision `3bfc6ae` in [full CI](https://github.com/bezzad/Dalan/actions/runs/47221326557) with deployment disabled. All 1,474 .NET tests passed. The UI workflow passed 466 unit tests and 294 functional browser tests.
 
 The approved implementation plan supersedes this audit's early owner-review checkpoints. The original CI artifact was downloaded through the GitHub connector. It contains 72 original fixture screenshots. The advisory workflow recreates the before images from the integrated baseline and uses identical test fixtures for both revisions.

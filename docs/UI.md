@@ -90,9 +90,10 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - **Console** (CLI-162): My apps has `button.console-open` (terminal glyph, plain) after With AI, also in the empty state; it opens `/guide/console`. Its last step shows **Open console** as a primary button, never a text link.
 
 ## Addresses
-- Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77). A page never links to another page that the side menu already has (CLI-30, CLI-77).
-- One address per screen (CLI-51): `/chats`, `/@<username>` (a chat), `/bots` (My bots), `/bots/new`, `/bots/<username>` (one bot's page), `/account` and `/account/<section>` (the settings area, CLI-77), `/admin`, `/apps`. No screen hides behind another's address; reload and Back show the same screen.
-- A bot's page shows only that bot's values; a token shows only right after create or New token.
+
+- The dashboard and its sections use `/dashboard/…`, including `/dashboard/keys` for access keys. Keep earlier addresses as redirects for saved links. Chat opens at `/@<username>` with its own frame.
+- Keep one canonical address per screen (CLI-51). Reload and Back return to the same screen. A bot's page shows its own values. The token is shown immediately after create or New token.
+- Use [docs/PAGES.md](PAGES.md) for the routes and their access rules.
 
 ## Chat (like Telegram)
 - Message text 14px, line 1.35, time 12px: the `--message-*` tokens (CLI-48).
@@ -136,7 +137,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 
 ## Language
 - Persian (right to left) and English. Use logical CSS properties only (inline-start, inline-end). Latin names inside Persian text go in `<bdi>`.
-- Persian is the mirror of English, never centred (CLI-101). The scroller (`main > .scroller`) is left to right for its scrollbar, so a child narrower than it must push itself to the right in Persian (`margin-inline-end: auto`), like `.page .content`.
+- Mirror direction-sensitive layouts in Persian (CLI-101). Use the same centered alignment for symmetric layouts such as the sign-in card. The scroller (`main > .scroller`) is left to right for its scrollbar, so a child narrower than it must push itself to the right in Persian (`margin-inline-end: auto`), like `.page .content`.
 - Short, plain words.
 - A title, heading, label or button never ends with a full stop (CLI-44). Sentences in paragraphs, notes and toasts keep theirs.
 - Persian is a little formal and uses the common word, never a literal translation (CLI-43). Glossary: «بات» (not «ربات»), «اتصال بات» (not «رله»), «برنامه» (not «اپ»), «برنامه‌ی رابط دالان» (not «ایجنت»), «توسعه‌دهنده» for the builder role, «مدیر» (not «ادمین»), «رمز عبور», «جدید» (not «تازه»), «طرح‌ها» (not «پلن»), «گزارش» (not «لاگ»), «پوسته» (not «تم»), «پرسش‌های متداول», «گفت‌وگو». «می‌» and «ها» always with a zero-width non-joiner.
