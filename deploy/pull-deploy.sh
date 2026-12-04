@@ -46,9 +46,10 @@ bash "$src/scripts/build-release.sh" "$out" || give_up "Build"
 
 # Agent files this server cannot build (Windows, from a manual CI run, DEL-08) stay from the running release.
 # DEL-11: after a signed release every agent file stays, so the files always match their signed manifest.
+# Only files: a folder left in the running agent folder (a wrong upload) must not stop every build.
 signed=false; [ -f "$dir/current/agent/manifest.json" ] && signed=true
 for file in "$dir/current/agent/"*; do
-  if [ -e "$file" ] && { $signed || [ ! -e "$out/agent/$(basename "$file")" ]; }; then cp -f "$file" "$out/agent/"; fi
+  if [ -f "$file" ] && { $signed || [ ! -e "$out/agent/$(basename "$file")" ]; }; then cp -f "$file" "$out/agent/"; fi
 done
 # OPS-17: the shown version is v<main from VERSION>.<major: code commits>.<revision: docs-only commits> (deploy/version.sh),
 # so every update counts up; the owner raises VERSION for a bigger step. The release folder keeps the sha name.

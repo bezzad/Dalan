@@ -14,6 +14,8 @@ export RETRY_WAITS="0 0 0" DEPLOY_DIR="$tmp/dalan" DALAN_REPO="$tmp/origin.git"
 mkdir -p "$DEPLOY_DIR/releases/old/agent"
 echo windows > "$DEPLOY_DIR/releases/old/agent/dalan-windows-x64.exe"
 echo mac > "$DEPLOY_DIR/releases/old/agent/dalan-macos-arm64"
+# A folder left in the running agent folder (a wrong upload) is not an agent file: it must not stop the build.
+mkdir -p "$DEPLOY_DIR/releases/old/agent/Dalan.Agent" && echo code > "$DEPLOY_DIR/releases/old/agent/Dalan.Agent/Program.cs"
 ln -s "$DEPLOY_DIR/releases/old" "$DEPLOY_DIR/current"
 
 # Every git call is written down, then the real git runs.
@@ -51,6 +53,7 @@ bash "$script" > /dev/null || fail "first run failed"
 [ -f "$DEPLOY_DIR/releases/$version/agent/dalan-windows-x64.exe" ] || fail "the Windows agent of the running release was lost"
 [ -f "$DEPLOY_DIR/releases/$version/agent/dalan-macos-arm64" ] || fail "the macOS agent of the running release was lost"
 [ -f "$DEPLOY_DIR/releases/$version/agent/dalan-linux-x64" ] || fail "the new Linux agent is not in the release"
+[ ! -e "$DEPLOY_DIR/releases/$version/agent/Dalan.Agent" ] || fail "a folder of the running agent folder was copied"
 : > "$tmp/git.log"
 bash "$script" > /dev/null || fail "second run failed"
 [ "$(deploys)" = 1 ] || fail "the same commit was deployed twice"
