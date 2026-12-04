@@ -475,3 +475,44 @@ test("CON-54 the photos of a message show in its bubble, and a tap opens one lar
   await page.locator("dialog.modal button.primary").click();
   await expect(page.locator("dialog.modal")).toHaveCount(0);
 });
+
+for (const lang of ["en", "fa"]) {
+  for (const theme of ["light", "dark"]) {
+    test(`CON-66 component gallery ${lang} ${theme} fits a narrow phone and supports keyboard selection`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.addInitScript(({ lang, theme }) => {
+        localStorage.setItem("dalan.lang", lang);
+        localStorage.setItem("dalan.theme", theme);
+      }, { lang, theme });
+      await page.goto("/console/#gallery");
+      const gallery = page.locator("#view-gallery");
+      await expect(gallery).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const primary = gallery.locator(".button.primary");
+      const centers = await primary.evaluate(el => [...el.children].map(child => {
+        const { top, bottom } = child.getBoundingClientRect();
+        return (top + bottom) / 2;
+      }));
+      expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
+      const toggle = gallery.locator("#gallery-toggle");
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const panel = gallery.locator(".popover");
+      const rows = panel.locator(".selection-row");
+      await page.keyboard.press("Tab");
+      await expect(rows.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(rows.first()).toHaveAttribute("aria-pressed", "false");
+      const box = await panel.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(toggle).toBeFocused();
+    });
+  }
+}
