@@ -529,3 +529,59 @@ test("CON-54 an upload that hangs stops after 90 s with an error, and its tile g
   await expect(page.locator("#attach .tile")).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("took too long");
 });
+
+for (const lang of ["en", "fa"]) {
+  for (const theme of ["light", "dark"]) {
+    test(`CON-66 component gallery ${lang} ${theme} fits a narrow phone and supports keyboard selection`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.addInitScript(({ lang, theme }) => {
+        localStorage.setItem("dalan.lang", lang);
+        localStorage.setItem("dalan.theme", theme);
+      }, { lang, theme });
+      await page.goto("/console/#gallery");
+      const gallery = page.locator("#view-gallery");
+      await expect(gallery).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const primary = gallery.locator(".button.primary");
+      const centers = await primary.evaluate(el => [...el.children].map(child => {
+        const { top, bottom } = child.getBoundingClientRect();
+        return (top + bottom) / 2;
+      }));
+      expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
+      const pills = await gallery.locator(".status-pill").evaluateAll(items => items.map(el => {
+        const [dot, label] = [...el.children].map(child => child.getBoundingClientRect());
+        const luminance = (color: string) => {
+          const rgb = color.match(/\d+/g)!.slice(0, 3).map(x => Number(x) / 255)
+            .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+          return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        };
+        const sorted = [luminance(getComputedStyle(el).color), luminance(getComputedStyle(el.closest(".card")!).backgroundColor)]
+          .sort((a, b) => b - a);
+        return { dotOnRight: dot.left > label.left, contrast: (sorted[0] + 0.05) / (sorted[1] + 0.05) };
+      }));
+      for (const pill of pills) {
+        expect(pill.dotOnRight).toBe(lang === "fa");
+        expect(pill.contrast).toBeGreaterThanOrEqual(4.5);
+      }
+      const toggle = gallery.locator("#gallery-toggle");
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const panel = gallery.locator(".popover");
+      const rows = panel.locator(".selection-row");
+      await page.keyboard.press("Tab");
+      await expect(rows.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(rows.first()).toHaveAttribute("aria-pressed", "false");
+      const box = await panel.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(toggle).toBeFocused();
+    });
+  }
+}

@@ -15,6 +15,8 @@ Read first:
 
 @docs/UI.md
 
+For the embedded agent console, use [docs/CONSOLE-UI.md](docs/CONSOLE-UI.md).
+
 All product UI changes must follow the imported design system. Before editing, identify the affected surfaces and reuse their documented production components, shared tokens and control styles. Add reusable variants to the canonical sources and document them in `docs/UI.md`. Record the reused primitives and verification in the PR. Document any necessary exception against the applicable rule for review.
 
 From the Dalan checkout, use `/context all` in Claude Code and check **Memory files** to confirm that `CLAUDE.md` and its UI guide loaded.
