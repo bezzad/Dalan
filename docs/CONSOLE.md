@@ -114,6 +114,7 @@ Defaults:
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
 | `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
+| `image_mb` | 5 | A photo (PNG, JPEG, GIF, WebP) up to this is never saved: it stays in memory for an hour and goes to Claude inside the message (CON-54) |
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
@@ -185,9 +186,15 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/audit` | The last audit lines |
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
+<<<<<<< HEAD
 | POST `/api/upload` | Upload a file for Claude to read |
 | POST `/api/settings` | Projects, default account and default Codex account |
 | POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-63) |
+=======
+| POST `/api/upload` | Upload a file for Claude to read. A photo up to `image_mb` stays in memory and answers `{image}`; any other file is saved and answers `{path}` (CON-54) |
+| GET `/api/image` | A photo: `?id=` from memory (an hour), or `?sid=&ref=line.block` from an allowed session's transcript (CON-54) |
+| POST `/api/settings` | Projects and default account |
+>>>>>>> origin/main
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |

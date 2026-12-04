@@ -2165,6 +2165,14 @@ In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see it
 - **WHEN** a commit's title is "Milestone 11: Iran server setup"
 - **THEN** its entry says "Milestone 11: the country server setup" (CLI-41)
 
+#### Scenario: An old merge commit
+- **WHEN** a commit's title is "Merge pull request #9 from <user>/<branch>" and its body starts with "Record real client addresses"
+- **THEN** its entry shows "Record real client addresses" with `(#9)`, never the branch
+
+#### Scenario: Private names
+- **WHEN** a title names the owner's account or the AI helper ("bezzad", "Claude", "Claude Code", "CLAUDE.md")
+- **THEN** the entry says "the owner", "AI", "the AI tool" or "project rules" instead
+
 #### Scenario: No code history
 - **GIVEN** a copy of the code without its history
 - **WHEN** it is built

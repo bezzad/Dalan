@@ -1,4 +1,4 @@
-// Rules: CON-63, CON-64, CON-65, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-63, CON-64, CON-65, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -452,3 +452,41 @@ test("CON-53 up to date: the button says so and comes back; no button when the c
   await expect(page.locator("#btn-update")).toHaveCount(0);
 });
 
+
+// CON-54: a photo shows as a thumbnail before sending and goes as a photo, not a path; in a bubble a tap opens it large.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+test("CON-54 a photo is a thumbnail before sending and is sent as a photo, not a path", async ({ page }) => {
+  await page.route("**/console/api/upload**", route => route.fulfill({ json: { image: "api/image?id=t1", name: "paste.png", size: PNG.length } }));
+  await page.route("**/console/api/image**", route => route.fulfill({ body: PNG, contentType: "image/png" }));
+  const sent: any[] = [];
+  await page.route("**/console/api/stream", async route => { sent.push(...JSON.parse(route.request().postData() || "{}").msgs); await route.fulfill({ json: { ok: true } }); });
+  await openNewSession(page, "en", "light");
+  await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
+  const thumb = page.locator("#attach .chip.thumb img");
+  await expect(thumb).toBeVisible();
+  await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1);   // the photo itself, loaded
+  await expect(page.locator("#attach")).not.toContainText("paste.png");
+  await page.locator("#input").fill("look");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect.poll(() => sent.find(m => m.t === "send" && m.text === "look")).toBeTruthy();
+  expect(sent.find(m => m.t === "send" && m.text === "look").images).toEqual(["api/image?id=t1"]);
+  await expect(page.locator("#attach")).toBeHidden();
+});
+
+test("CON-54 the photos of a message show in its bubble, and a tap opens one large", async ({ page }) => {
+  await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+    { kind: "user", text: "this one", images: ["api/image?sid=aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee&ref=0.1"] },
+    { kind: "assistant", text: "seen" }] } }));
+  await page.route("**/console/api/image**", route => route.fulfill({ body: PNG, contentType: "image/png" }));
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  const bubble = page.locator("#messages .msg.user");
+  await expect(bubble).toContainText("this one");
+  await expect(bubble.locator("button.photo img")).toBeVisible();
+  await bubble.locator("button.photo").click();
+  const large = page.locator("dialog.modal .photo-large");
+  await expect(large).toBeVisible();
+  await expect.poll(() => large.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1);
+  await page.locator("dialog.modal button.primary").click();
+  await expect(page.locator("dialog.modal")).toHaveCount(0);
+});
