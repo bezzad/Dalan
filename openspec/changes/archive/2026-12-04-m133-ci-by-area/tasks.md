@@ -5,4 +5,4 @@
 - [x] 3. `pr-checks.yml` (from `ci.yml`), area scope, result job; references to `ci.yml` follow
 - [x] 4. `agent/VERSION`, `deploy/version.sh` with a path, `deploy/agent-deploy.sh`, `agent-release.yml`
 - [x] 5. `deploy.sh` keeps the signed agent files; docs (TESTING, SERVER, ARCHITECTURE decision), CLAUDE.md rule 11
-- [ ] 6. CI green, merge, first agent release (2.x), archive
+- [x] 6. CI green, merge (PR 310, 312), first agent release agent-v2.0.0, archive
