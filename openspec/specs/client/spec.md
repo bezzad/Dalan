@@ -2,9 +2,7 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
-
 ## Requirements
-
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -2473,3 +2471,11 @@ The host SHALL expose /design-system only in Development. The gallery SHALL use 
 
 - **WHEN** /design-system is requested outside Development or through the offline service worker
 - **THEN** no gallery document is served
+
+### Requirement: CLI-177 Who wrote a contact message
+On the admin Messages page (ADM-18), a message from a logged-in user SHALL show "User #<id>" as a small button to that user's admin page `/dashboard/admin/users/<id>`, so the admin sees who wrote. A message from a visitor SHALL show no such button.
+
+#### Scenario: From a user
+- **WHEN** the admin opens Messages and a message has `user_id` 11
+- **THEN** its card has a small button "User #11" that opens `/dashboard/admin/users/11`
+
