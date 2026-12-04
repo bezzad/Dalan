@@ -1,4 +1,4 @@
-// Rules: CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -275,6 +275,58 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   const edit = page.locator("#card-accounts form.edit-form");
   await expect(edit.locator("[name=label]")).toHaveValue("Work");
   await expect(edit.locator("[name=note]")).toHaveValue("main");
+});
+
+// CON-63..57: the Codex accounts card: the default one, add with a ChatGPT sign-in (the address as a button, the code with a
+// copy button), edit; it stays open through a redraw.
+test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in code, edit", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as any).copied = text; } }, configurable: true });
+  });
+  await page.route("**/console/api/state", async route => {
+    const real = await route.fetch(); const body = await real.json();
+    body.models = { ...body.models, codex_installed: true };
+    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "work", label: "Work", added: "2026-12-04", note: "main", ready: true }];
+    body.default_codex_account = "pc";
+    await route.fulfill({ json: body });
+  });
+  const posted: any[] = [];
+  await page.route("**/console/api/codex-accounts/add", async route => {
+    posted.push(route.request().postDataJSON());
+    await route.fulfill({ json: { state: "waiting", url: "https://auth.example.test/codex/device", code: "ABCD-12345" } });
+  });
+  await page.route("**/console/api/codex-accounts/login*", route => route.fulfill({ json: { state: "waiting", url: "", code: "" } }));
+  await page.route("**/console/api/settings", async route => {
+    posted.push(route.request().postDataJSON());
+    await route.fulfill({ json: { default_codex_account: "work" } });
+  });
+  await page.goto("/console/#settings");
+  const card = page.locator("#card-codex");
+  await expect(card.locator(".acct-row")).toHaveCount(2);
+  // CON-64: the default of new Codex chats
+  await card.locator("input[value=work]").check();
+  await expect.poll(() => posted.some(p => p.default_codex_account === "work")).toBe(true);
+  // CON-63: the API key field only for an API key
+  await card.locator("[data-icon=plus]").click();
+  const form = card.locator("form.add-form:not(.edit-form)");
+  await expect(form.locator(".key-field")).toBeHidden();
+  await form.locator("select[name=way]").selectOption("key");
+  await expect(form.locator(".key-field")).toBeVisible();
+  await form.locator("select[name=way]").selectOption("chatgpt");
+  await form.locator("[name=name]").fill("pers");
+  await form.locator("button[type=submit]").click();
+  const box = card.locator(".login-box");
+  await expect(box.locator(".login-code")).toHaveText("ABCD-12345");
+  await expect(box.locator("a.button")).toHaveAttribute("href", "https://auth.example.test/codex/device");
+  await box.locator("button.icon-btn").click();
+  expect(await page.evaluate(() => (window as any).copied)).toBe("ABCD-12345");
+  expect(posted.find(p => p.name === "pers")).toMatchObject({ way: "chatgpt", key: "" });
+  await page.evaluate(() => (window as any).renderCodex());   // a redraw keeps the sign-in box
+  await expect(box.locator(".login-code")).toBeVisible();
+  // CON-65: edit opens with the current display name and note
+  await card.locator(".acct-row").nth(1).locator("button.edit-account").click();
+  await expect(card.locator("form.edit-form [name=label]")).toHaveValue("Work");
+  await expect(card.locator("form.edit-form [name=note]")).toHaveValue("main");
 });
 
 // CON-47: no language or theme button in the top bar; Settings → General has them and keeps them after a reload.

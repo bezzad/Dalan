@@ -8,4 +8,4 @@ if [ -z "$DALAN_BIN" ]; then
   dotnet publish agent/Dalan.Agent -c Release -p:PublishAot=false -o out/console-test --nologo -v q
   export DALAN_BIN="$PWD/out/console-test/dalan"
 fi
-exec python3 -m unittest discover -s tests/console -q "$@"
+exec python3 -m unittest discover -s tests/console -v "$@"
