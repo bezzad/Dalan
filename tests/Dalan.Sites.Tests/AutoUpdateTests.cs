@@ -118,6 +118,24 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_versions, "1.120.0")));
     }
 
+    [Theory]
+    [Trait("Rule", "AGT-32")]
+    [InlineData("1.142.1", "1.142.1", false)]   // equal: nothing to download
+    [InlineData("1.9.0", "1.10.0", true)]       // numeric, not alphabetical: 10 is newer than 9
+    [InlineData("1.10.0", "1.9.0", false)]      // the server's file is older: never go back
+    [InlineData("1.142.1+abc", "1.142.1", false)]
+    public async Task AGT32_only_a_larger_version_is_downloaded(string current, string released, bool downloads)
+    {
+        await ReleaseAsync(released, "agent " + released);
+        await using var app = await StartAsync();
+
+        var result = await Updater(app).DownloadAsync(current, Cancel);
+
+        Assert.Equal(downloads ? released : null, result);
+        Assert.Equal(downloads, Directory.Exists(Path.Combine(_versions, released)));
+        if (!downloads) Assert.Contains("Already up to date", _printed.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     [Trait("Rule", "AGT-26")]
     public async Task AGT26_the_agent_switches_only_after_no_request_for_idle_seconds()

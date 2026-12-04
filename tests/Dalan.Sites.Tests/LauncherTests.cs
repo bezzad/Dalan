@@ -17,6 +17,27 @@ public sealed class LauncherTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
+    [Theory]
+    [Trait("Rule", "AGT-32")]
+    [InlineData("1.100.0", "1.142.1", "1.142.1")]   // an old first copy: the running version counts
+    [InlineData("1.142.1", "1.9.0", "1.142.1")]     // numeric, not alphabetical
+    [InlineData("1.142.1", "", "1.142.1")]
+    [InlineData("1.142.1", "unknown", "1.142.1")]
+    public void AGT32_update_compares_with_the_version_that_runs(string own, string named, string expected)
+    {
+        Directory.CreateDirectory(Versions);
+        if (named.Length > 0) Launcher.MakeCurrent(Versions, named);
+
+        Assert.Equal(expected, Launcher.InstalledVersion(Versions, own));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-32")]
+    public void AGT32_no_current_file_means_this_file_is_the_version()
+    {
+        Assert.Equal("1.5.0", Launcher.InstalledVersion(Path.Combine(_root, "none"), "1.5.0"));
+    }
+
     private string Versions => Path.Combine(_root, "versions");
 
     private string Self(string text = "agent 1.4.0", string name = "dalan")
