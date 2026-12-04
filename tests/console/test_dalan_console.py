@@ -527,6 +527,21 @@ class Console(unittest.TestCase):
         self.assertEqual(json.loads(self.req("GET", "/api/update", h)[2])["state"], "idle")
         self.assertEqual(self.post("/api/update", {}, h, "bad")[0], 403)  # no CSRF token, no update
 
+    # Rule: CON-67
+    def test_automatic_update_switch(self):
+        h, csrf = self.login()
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertTrue(st["auto_update"])  # on by default
+        status, r = self.post("/api/settings", {"auto_update": False}, h, csrf)
+        self.assertEqual(status, 200)
+        self.assertFalse(r["auto_update"])
+        self.assertFalse(json.loads(self.req("GET", "/api/state", h)[2])["auto_update"])
+        self.assertTrue(any(e.get("event") == "settings_changed" and e.get("auto_update") is False
+                            for e in map(json.loads, cli("audit", "20")[1].splitlines())))
+        self.assertEqual(self.post("/api/settings", {"auto_update": True}, h, "bad")[0], 403)  # no CSRF token, no change
+        self.post("/api/settings", {"auto_update": True}, h, csrf)
+        self.assertEqual(json.loads(self.req("GET", "/api/update", h)[2])["state"], "idle")  # `serve` by hand never checks
+
     # Rule: CON-33 CON-34
     def test_memory_for_every_account_and_engine(self):
         other = TMP / "other"
