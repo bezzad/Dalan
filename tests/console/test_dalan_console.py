@@ -497,7 +497,7 @@ class Console(unittest.TestCase):
         self.assertEqual(json.loads((CONSOLE / "codex/team/auth.json").read_text())["OPENAI_API_KEY"], key)  # on stdin only
         self.assertFalse(any(key in " ".join(x.get("login", [])) for x in codex_log()))
         self.assertNotIn(key, json.dumps(st))
-        status, err = self.post("/api/codex-accounts/add", {"name": "badk", "way": "key", "key": "bad-key"})
+        status, err = self.post("/api/codex-accounts/add", {"name": "badk", "way": "key", "key": "bad-key-000000"})
         self.assertEqual(status, 400)
         self.assertIn("refused", err["error"])
         self.assertNotIn("badk", self.codex_accounts())

@@ -1,11 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-54 Codex accounts
-The console SHALL know Codex accounts: "This PC" (`pc`, the PC's own `codex login`) and named accounts. A named
-account SHALL have its own 0700 folder inside the console's folder, used as `CODEX_HOME` when Codex runs on it, and
-holding its own sign-in (`auth.json`, 0600, written by Codex itself, because Codex refreshes it). Every other entry of
-the PC's Codex folder (sessions, history, settings) SHALL be linked into it, so a Codex thread goes on on any account.
-A Codex run on `pc` SHALL get no `CODEX_HOME` from the console. No Codex process SHALL get a Claude token.
+The console SHALL know Codex accounts: "This PC" (`pc`, the PC's own `codex login`) and named accounts. Codex SHALL
+run on a named account with `CODEX_HOME` set to the account's own 0700 folder inside the console's folder, which holds
+its own `auth.json`; every other entry of the PC's Codex folder SHALL be linked into it, so a thread goes on on any
+account. A run on `pc` SHALL get no `CODEX_HOME` from the console.
 
 #### Scenario: A run on a named account
 - **GIVEN** the Codex account `work`
@@ -18,12 +17,10 @@ A Codex run on `pc` SHALL get no `CODEX_HOME` from the console. No Codex process
 - **THEN** Codex runs without a `CODEX_HOME` set by the console
 
 ### Requirement: CON-55 Add a Codex account
-⚙︎ Settings → Codex accounts SHALL add an account with its name (the id), a display name, a note and one of two ways:
-sign in with ChatGPT (`codex login --device-auth` in the account's folder: the page shows the sign-in address as a
-button and the one-time code with a copy button, and says when the sign-in is done or failed) or an API key
-(`codex login --with-api-key`, the key from stdin). The account SHALL be saved only after the sign-in worked; a failed or
-expired one leaves nothing. `dalan console codex-accounts add NAME [--api-key] [--label T] [--note T]` does the same
-on the PC (the key from stdin). Every add is in the audit log, never the key.
+⚙︎ Settings → Codex accounts SHALL add an account with a name, a display name, a note and one way: sign in with
+ChatGPT (`codex login --device-auth`; the page shows the sign-in address as a button and the code with a copy button)
+or an API key (`codex login --with-api-key`, the key on stdin only). The account SHALL be saved only after the sign-in
+worked. `dalan console codex-accounts add NAME [--api-key]` SHALL do the same on the PC.
 
 #### Scenario: Sign in with ChatGPT
 - **GIVEN** the add form with the name `work` and "Sign in with ChatGPT"

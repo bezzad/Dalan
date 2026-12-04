@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A fake `codex` for the console tests. `exec --json`: logs the prompt, its argv and CODEX_HOME, answers one message.
-`login --with-api-key`: the key from stdin into $CODEX_HOME/auth.json ("bad-key" fails). `login --device-auth`: prints
+`login --with-api-key`: the key from stdin into $CODEX_HOME/auth.json (a "bad-key…" fails). `login --device-auth`: prints
 an address and a code, then waits for $CODEX_HOME/.go: "ok" signs in, anything else fails (CON-55)."""
 import json
 import os
@@ -13,7 +13,7 @@ if "login" in sys.argv[1:2]:
         f.write(json.dumps({"login": sys.argv[2:], "home": home}) + "\n")
     if "--with-api-key" in sys.argv:
         key = sys.stdin.read().strip()
-        if key == "bad-key":
+        if key.startswith("bad-key"):
             print("Error: the API key was refused", file=sys.stderr)
             sys.exit(1)
         open(os.path.join(home, "auth.json"), "w").write(json.dumps({"OPENAI_API_KEY": key}))
