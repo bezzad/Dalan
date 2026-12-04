@@ -28,7 +28,7 @@ public static class ConsoleCommand
                                      add reads the setup-token (`claude setup-token`) from stdin
           codex-accounts list | add NAME [--api-key] [--label T] [--note T] | edit NAME [--label T] [--note T]
                          | remove NAME | default NAME
-                                     Codex accounts (CON-54..57): add signs in with ChatGPT here (a device code),
+                                     Codex accounts (CON-62..65): add signs in with ChatGPT here (a device code),
                                      or with --api-key reads the key from stdin
           projects list | add NAME PATH... | remove NAME [PATH...]
                                      a project: a name and its folders; a session belongs to one project (add appends folders)

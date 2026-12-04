@@ -186,7 +186,7 @@ static partial class Api
                 return;
             }
             case "/api/memory": r.Reply(200, Memory.Json(cfg)); return;
-            case "/api/codex-accounts/login": r.Reply(200, CodexAccounts.LoginJson(r.Q1("name"))); return;  // CON-55: the sign-in's state
+            case "/api/codex-accounts/login": r.Reply(200, CodexAccounts.LoginJson(r.Q1("name"))); return;  // CON-63: the sign-in's state
             case "/api/usage": r.Reply(200, Usage.All(cfg, r.Q1("fresh") == "1")); return;
             case "/api/history":
             {
@@ -241,7 +241,7 @@ static partial class Api
                     Audit.Write("account_removed", ("user", r.User), ("name", data.Str("name")), ("ok", ok));
                     r.Reply(200, State(r));
                     return;
-                case "/api/codex-accounts/add":  // CON-55: {name, label, note, way: chatgpt|key, key}
+                case "/api/codex-accounts/add":  // CON-63: {name, label, note, way: chatgpt|key, key}
                     if (data.Str("way") == "key")
                     {
                         CodexAccounts.AddKey(r.Cfg, data.Str("name"), data.Str("key"), data.Str("label"), data.Str("note"));
@@ -373,7 +373,7 @@ static partial class Api
         {
             var name = data["default_codex_account"]?.ToString() ?? "";
             if (!CodexAccounts.Exists(name)) { r.Error(400, $"no Codex account {name}"); return; }
-            changed["default_codex_account"] = name;  // CON-56: new Codex chats only
+            changed["default_codex_account"] = name;  // CON-64: new Codex chats only
         }
         Cfg.Set(c => { foreach (var (k, v) in changed) c[k] = v?.DeepClone(); });
         r.Cfg = Cfg.Load();

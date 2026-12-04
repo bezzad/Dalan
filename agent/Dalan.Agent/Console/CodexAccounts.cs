@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Dalan.WebConsole;
 
-/// <summary>CON-54..57: the Codex accounts. "pc" is the PC's own `codex login`; a named account is a 0700 folder in the
+/// <summary>CON-62..65: the Codex accounts. "pc" is the PC's own `codex login`; a named account is a 0700 folder in the
 /// console's folder, used as CODEX_HOME. It holds the account's own sign-in (auth.json, written and refreshed by Codex
 /// itself) and links to every other entry of the PC's Codex folder, so sessions, history and settings stay shared and
 /// a thread goes on on any account. The store keeps only the name, display name, note and date.</summary>
@@ -53,7 +53,7 @@ static partial class CodexAccounts
         Audit.Write("settings_changed", ("user", by), ("default_codex_account", name));
     }
 
-    /// <summary>CON-56: the Codex account a session last ran on, while it still exists; else null (the default one).</summary>
+    /// <summary>CON-64: the Codex account a session last ran on, while it still exists; else null (the default one).</summary>
     public static string? Of(string? sid) =>
         sid != null && Store.Doc.O("session_codex_accounts").Str(sid) is { Length: > 0 } a && Exists(a) ? a : null;
 
@@ -146,7 +146,7 @@ static partial class CodexAccounts
         return psi;
     }
 
-    /// <summary>CON-55: an account signed in with an API key (to Codex on stdin only). Saved only when it worked.</summary>
+    /// <summary>CON-63: an account signed in with an API key (to Codex on stdin only). Saved only when it worked.</summary>
     public static void AddKey(Cfg cfg, string name, string key, string label = "", string note = "")
     {
         CheckNew(name);
@@ -175,7 +175,7 @@ static partial class CodexAccounts
         Save(name, label, note);
     }
 
-    // ---- CON-55: sign in with ChatGPT (device code) ---------------------------------------------------------------------
+    // ---- CON-63: sign in with ChatGPT (device code) ---------------------------------------------------------------------
     sealed class Login
     {
         public required Process Proc;
@@ -269,7 +269,7 @@ static partial class CodexAccounts
         try { if (!l.Proc.HasExited) l.Proc.Kill(true); } catch (InvalidOperationException) { }
     }
 
-    /// <summary>CON-55 on the PC: the device-code sign-in on this terminal (Codex prints the address and code itself).</summary>
+    /// <summary>CON-63 on the PC: the device-code sign-in on this terminal (Codex prints the address and code itself).</summary>
     public static int LoginHere(Cfg cfg, string name, string label, string note)
     {
         CheckNew(name);
@@ -290,7 +290,7 @@ static partial class CodexAccounts
         return 0;
     }
 
-    /// <summary>CON-57: change the display name and note (null = keep).</summary>
+    /// <summary>CON-65: change the display name and note (null = keep).</summary>
     public static void Edit(string name, string? label, string? note)
     {
         if (name == PC || !Exists(name)) throw new ArgumentException($"no Codex account {name} to edit");
@@ -302,7 +302,7 @@ static partial class CodexAccounts
         });
     }
 
-    /// <summary>CON-57: forget the account and delete its own folder (links removed, the PC's files stay).</summary>
+    /// <summary>CON-65: forget the account and delete its own folder (links removed, the PC's files stay).</summary>
     public static bool Remove(string name)
     {
         if (!Accounts.ValidName(name) || name == PC) return false;

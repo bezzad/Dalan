@@ -122,7 +122,7 @@ async function setDefault(name) {
   renderAccounts(); usageRing(); chatBar();
 }
 
-/* ---- CON-54..57: Codex accounts: the default one of new Codex chats, add (ChatGPT sign-in or API key), edit, remove ---- */
+/* ---- CON-62..65: Codex accounts: the default one of new Codex chats, add (ChatGPT sign-in or API key), edit, remove ---- */
 /* Built once and re-attached, like the Claude forms: a redraw must not close a form or a sign-in in progress. */
 let codexForms = null;
 function codexParts() {
@@ -164,7 +164,7 @@ function codexParts() {
       h("button", { type: "button", onclick: () => { edit.hidden = true; } }, t("cancel"))));
   return (codexForms = { add, edit, login });
 }
-/** CON-55: the ChatGPT sign-in: the address as a button, the one-time code with a copy button; asks the server till it ends. */
+/** CON-63: the ChatGPT sign-in: the address as a button, the one-time code with a copy button; asks the server till it ends. */
 function showLogin(name, r) {
   const { add, login } = codexParts();
   const stop = async () => {
@@ -236,7 +236,7 @@ function renderCodex() {
 async function setCodexDefault(name) {
   try {
     S.st = { ...S.st, ...await api("/api/settings", { default_codex_account: name }) };
-    if (!S.cwd) S.codexAccount = name;  // CON-56: new Codex chats; an open chat switches with its own chip
+    if (!S.cwd) S.codexAccount = name;  // CON-64: new Codex chats; an open chat switches with its own chip
     toast(t("codexSet", { name: codexLabel(name) }));
   } catch (e) { toast(e.message, "error"); }
   renderCodex(); chatBar();

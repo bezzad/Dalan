@@ -1,4 +1,4 @@
-// Rules: CON-55, CON-56, CON-57, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-63, CON-64, CON-65, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -276,9 +276,9 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   await expect(edit.locator("[name=note]")).toHaveValue("main");
 });
 
-// CON-55..57: the Codex accounts card: the default one, add with a ChatGPT sign-in (the address as a button, the code with a
+// CON-63..57: the Codex accounts card: the default one, add with a ChatGPT sign-in (the address as a button, the code with a
 // copy button), edit; it stays open through a redraw.
-test("CON-55 CON-56 CON-57 the Codex accounts card: default, ChatGPT sign-in code, edit", async ({ page }) => {
+test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in code, edit", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as any).copied = text; } }, configurable: true });
   });
@@ -302,10 +302,10 @@ test("CON-55 CON-56 CON-57 the Codex accounts card: default, ChatGPT sign-in cod
   await page.goto("/console/#settings");
   const card = page.locator("#card-codex");
   await expect(card.locator(".acct-row")).toHaveCount(2);
-  // CON-56: the default of new Codex chats
+  // CON-64: the default of new Codex chats
   await card.locator("input[value=work]").check();
   await expect.poll(() => posted.some(p => p.default_codex_account === "work")).toBe(true);
-  // CON-55: the API key field only for an API key
+  // CON-63: the API key field only for an API key
   await card.locator("[data-icon=plus]").click();
   const form = card.locator("form.add-form:not(.edit-form)");
   await expect(form.locator(".key-field")).toBeHidden();
@@ -322,7 +322,7 @@ test("CON-55 CON-56 CON-57 the Codex accounts card: default, ChatGPT sign-in cod
   expect(posted.find(p => p.name === "pers")).toMatchObject({ way: "chatgpt", key: "" });
   await page.evaluate(() => (window as any).renderCodex());   // a redraw keeps the sign-in box
   await expect(box.locator(".login-code")).toBeVisible();
-  // CON-57: edit opens with the current display name and note
+  // CON-65: edit opens with the current display name and note
   await card.locator(".acct-row").nth(1).locator("button.edit-account").click();
   await expect(card.locator("form.edit-form [name=label]")).toHaveValue("Work");
   await expect(card.locator("form.edit-form [name=note]")).toHaveValue("main");

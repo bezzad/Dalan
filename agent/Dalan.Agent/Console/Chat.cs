@@ -84,7 +84,7 @@ sealed partial class Chat : Hub
     public readonly string Cwd, Who;
     public readonly string? Project;
     public string Account;
-    public string CodexAccount;  // CON-56: the Codex account of this chat
+    public string CodexAccount;  // CON-64: the Codex account of this chat
     public string? Sid;
     public string Engine, Model, Effort, Mode;
     public bool Busy, Closed;
@@ -496,7 +496,7 @@ sealed partial class Chat : Hub
                     Write(new JsonObject { ["type"] = "control_request", ["request_id"] = $"int-{DateTime.UtcNow.Ticks}", ["request"] = new JsonObject { ["subtype"] = "interrupt" } });
                     Audit.Write("interrupt", ("sid", Sid));
                     break;
-                case "codex_account":  // CON-56: from the next Codex message; also the default of new Codex chats
+                case "codex_account":  // CON-64: from the next Codex message; also the default of new Codex chats
                 {
                     var cn = msg.Str("name");
                     if (!CodexAccounts.Exists(cn)) { Emit(new JsonObject { ["t"] = "error", ["text"] = $"unknown Codex account {cn}" }); break; }
@@ -653,7 +653,7 @@ sealed partial class Chat : Hub
         if (Accounts.CodexEfforts.Contains(Effort)) argv.AddRange(["-c", $"model_reasoning_effort={Effort}"]);
         if (CodexThread() is { } th) argv.AddRange(["resume", th]);
         argv.Add("-");
-        argv.InsertRange(1, CodexAccounts.Env(psi.Environment, CodexAccount));  // CON-54: a named account runs in its own folder
+        argv.InsertRange(1, CodexAccounts.Env(psi.Environment, CodexAccount));  // CON-62: a named account runs in its own folder
         foreach (var a in argv) psi.ArgumentList.Add(a);
         try { codex = Process.Start(psi)!; }
         catch (System.ComponentModel.Win32Exception e)
@@ -787,7 +787,7 @@ sealed partial class Chat : Hub
             }
             (cwd, project) = (s.Str("cwd"), s.Str("project"));
             account = Sessions.AccountOf(sid) ?? account;  // CON-32: it reopens on the account it last ran on
-            codexAccount = CodexAccounts.Of(sid) ?? codexAccount;  // CON-56: and on its Codex account
+            codexAccount = CodexAccounts.Of(sid) ?? codexAccount;  // CON-64: and on its Codex account
         }
         else if (source == null)
         {

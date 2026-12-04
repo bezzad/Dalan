@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A fake `codex` for the console tests. `exec --json`: logs the prompt, its argv and CODEX_HOME, answers one message.
 `login --with-api-key`: the key from stdin into $CODEX_HOME/auth.json (a "bad-key…" fails). `login --device-auth`: prints
-an address and a code, then waits for $CODEX_HOME/.go: "ok" signs in, anything else fails (CON-55)."""
+an address and a code, then waits for $CODEX_HOME/.go: "ok" signs in, anything else fails (CON-63)."""
 import json
 import os
 import sys

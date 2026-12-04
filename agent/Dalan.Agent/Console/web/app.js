@@ -11,7 +11,7 @@ function banner(text, kind, reload) {
 async function loadState() {
   S.st = await api("/api/state");
   if (!S.cwd) S.account = S.st.default_account || "pc";
-  if (!S.cwd) S.codexAccount = S.st.default_codex_account || "pc";  // CON-56
+  if (!S.cwd) S.codexAccount = S.st.default_codex_account || "pc";  // CON-64
   renderPicks();
   if (S.view === "settings") renderSettings();
 }

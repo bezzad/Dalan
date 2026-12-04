@@ -447,7 +447,7 @@ class Console(unittest.TestCase):
         sa.send({"t": "close"})
         sa.close()
 
-    # -- Codex accounts (CON-54..57) ---------------------------------------------------------------------------------
+    # -- Codex accounts (CON-62..65) ---------------------------------------------------------------------------------
     def codex_accounts(self, st=None):
         if st is None:
             st = json.loads(self.req("GET", "/api/state", self.login()[0])[2])
@@ -465,7 +465,7 @@ class Console(unittest.TestCase):
         return [x for x in codex_log() if "prompt" in x][-1], st
 
     def sign_in(self, name, result):
-        """CON-55: a ChatGPT sign-in from the page, ended by the fake with result ("ok" or not); returns the last state."""
+        """CON-63: a ChatGPT sign-in from the page, ended by the fake with result ("ok" or not); returns the last state."""
         status, r = self.post("/api/codex-accounts/add", {"name": name, "label": name.upper(), "note": "n", "way": "chatgpt"})
         self.assertEqual(status, 200, r)
         self.assertEqual((r["state"], r["url"], r["code"]), ("waiting", "https://auth.example.test/codex/device", "ABCD-12345"))
@@ -479,7 +479,7 @@ class Console(unittest.TestCase):
             time.sleep(0.05)
         return get()
 
-    # Rule: CON-55
+    # Rule: CON-63
     def test_codex_add_with_chatgpt_or_an_api_key(self):
         PC_CODEX.joinpath("sessions").mkdir(parents=True, exist_ok=True)
         self.assertEqual(self.sign_in("cgpt", "ok")["state"], "done")
@@ -513,7 +513,7 @@ class Console(unittest.TestCase):
         for n in ("cgpt", "team", "clik"):
             self.post("/api/codex-accounts/remove", {"name": n})
 
-    # Rule: CON-54
+    # Rule: CON-62
     def test_codex_runs_in_its_account_folder(self):
         (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
         (PC_CODEX / "sessions" / "old.jsonl").write_text("{}")
@@ -532,7 +532,7 @@ class Console(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(home.stat().st_mode), 0o700)
         self.post("/api/codex-accounts/remove", {"name": "cw"})
 
-    # Rule: CON-56
+    # Rule: CON-64
     def test_codex_default_and_one_chat_switch(self):
         self.post("/api/codex-accounts/add", {"name": "cd", "way": "key", "key": "sk-proj-" + "d" * 30})
         _, st = self.post("/api/settings", {"default_codex_account": "cd"})
@@ -562,7 +562,7 @@ class Console(unittest.TestCase):
         self.post("/api/settings", {"default_codex_account": "pc"})
         self.post("/api/codex-accounts/remove", {"name": "cd"})
 
-    # Rule: CON-57
+    # Rule: CON-65
     def test_codex_edit_and_remove(self):
         (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
         (PC_CODEX / "sessions" / "keep.jsonl").write_text("{}")

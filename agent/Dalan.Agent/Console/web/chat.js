@@ -17,7 +17,7 @@ function acctLabel(name) {  // the account's label (often the email), else the i
 }
 const unmark = (text) => String(text).replace(/[ \t]*\[\[console:remember\]\][^\n]*/g, "").replace(/\s*\[\[console:(end|archive)\]\]\s*/g, "\n").trim();  // the engines' markers
 const usesAccount = () => S.engine === "claude" && !S.model.startsWith("ollama:");
-/* CON-56: on Codex the chip is the chat's Codex account */
+/* CON-64: on Codex the chip is the chat's Codex account */
 const onCodex = () => S.engine === "codex";
 const chipAccounts = () => onCodex() ? (S.st?.codex_accounts || []) : (S.st?.accounts || []);
 const chipAccount = () => onCodex() ? S.codexAccount : S.account;
@@ -85,7 +85,7 @@ function pickAccount(name) {
   send({ t: "account", name });  // the server answers with the new state (after the current answer, when busy) and saves the default
   toast(t(S.busy ? "acctAfter" : "acctSwitched", { name: acctLabel(name) }), "info");
 }
-/* CON-56: a chat's Codex account, from its next message; also the default of new Codex chats */
+/* CON-64: a chat's Codex account, from its next message; also the default of new Codex chats */
 function pickCodexAccount(name) {
   if (name === S.codexAccount) return;
   S.codexAccount = name;
@@ -157,7 +157,7 @@ function popUsage(open) {
 /** ⚙︎ Settings with the AI accounts card open and in view. */
 function openAccounts() {
   popUsage(false); popAcct(false);
-  const k = onCodex() ? "codex" : "accounts";  // CON-56: on Codex, its own accounts
+  const k = onCodex() ? "codex" : "accounts";  // CON-64: on Codex, its own accounts
   store.set("fold." + k, true);
   show("settings");
   setTimeout(() => $("#card-" + k)?.scrollIntoView({ block: "start", behavior: "smooth" }), 0);

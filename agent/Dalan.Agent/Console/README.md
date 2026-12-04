@@ -23,7 +23,7 @@ dalan console serve             # http://127.0.0.1:8792
 | `audit.sealed` | the audit log: one sealed line per event, appended; `dalan console audit` reads it |
 | `runtime/` | the 0600 `--settings` file of each running Claude (it holds the account's token), deleted when that Claude ends and at every start |
 | `locks/` | one lock file per open session |
-| `codex/NAME/` | a Codex account's `CODEX_HOME` (CON-54): its own `auth.json` (written by Codex), links to every other entry of `~/.codex` |
+| `codex/NAME/` | a Codex account's `CODEX_HOME` (CON-62): its own `auth.json` (written by Codex), links to every other entry of `~/.codex` |
 
 Uploads go to `~/.cache/dalan/console-uploads` (`DALAN_CONSOLE_UPLOADS`), kept 7 days: Claude may read them, while
 the console folder is in every Claude's deny rules.
