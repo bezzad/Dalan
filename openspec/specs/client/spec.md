@@ -2293,12 +2293,12 @@ A bot's page (CLI-49) SHALL have a "Linked app" choice (REL-65): "None" and each
 - **THEN** the choice says there is no app yet and links to My apps
 
 ### Requirement: CLI-153 The console icon only for the owner
-The chat header SHALL show the Console app's own icon (a round button labelled "Console", after the user menu and before the Dalan mark) for the builder's own bot: the `console_url` of REL-67, else the builder's console site (login mode passkey, CLI-164). A press SHALL open it in a new page (`noopener`). Otherwise there SHALL be no icon.
+The chat header SHALL show the Console app's own icon (a round button labelled "Console", after the bell and before the user menu) for the builder's own bot: the `console_url` of REL-67, else the builder's console site (login mode passkey, CLI-164). A press SHALL open it in a new page (`noopener`). Otherwise there SHALL be no icon.
 
 #### Scenario: Owner
 - **GIVEN** the found bot has `console_url` `https://homepc.dalans.ir`
 - **WHEN** the chat opens
-- **THEN** the header has the Console icon after the user menu and before the Dalan mark, which opens that address
+- **THEN** the header has the Console icon after the bell and before the user menu, which opens that address
 
 #### Scenario: Owner's bot with no link
 - **GIVEN** the found bot has no `console_url`, is the builder's own, and the builder has a console site
