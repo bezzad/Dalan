@@ -6,7 +6,7 @@ Defines the gates every change passes and how a release reaches the server, so b
 ## Requirements
 
 ### Requirement: DEL-01 CI gate
-The gate SHALL be `scripts/ci.sh` on the owner's computer, with every step of the GitHub workflow `pr-checks`: build, all server and client tests, client type-check, release smoke test, linux-x64 agent, `openspec validate --all --strict`, rule check, script tests, and the Docker image test when Docker is there. It SHALL print PASS or FAIL per step and the total time, and exit non-zero at the first failure or missing tool. `pr-checks` SHALL run only by hand, and only the parts a branch changes (DEL-14).
+The gate SHALL be `scripts/ci.sh` on the owner's computer, with every step of the GitHub workflow `pr-checks` (builds, every test, specs, rule check, script tests; the Docker image test when Docker is there). It SHALL print PASS or FAIL per step and the total time, and exit non-zero at the first failure or missing tool. `pr-checks` SHALL run only by hand, and only the parts a branch changes (DEL-14).
 
 #### Scenario: A test fails
 - **WHEN** a test fails during `scripts/ci.sh`
