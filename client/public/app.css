@@ -770,7 +770,7 @@ ul.ticks li > span:not(.soon) { min-width: 0; }
 ul.ticks li .soon { margin-inline-start: auto; flex: none; }
 .offers h2, .security h2, .products h2, .try-now h2 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.25; }
 .offers article .badge-icon { width: 44px; height: 44px; }
-/* CLI-104: the icon and the title of a "What you get" or "Why Dalan" card on one line, the title in its middle. */
+/* Standard card header (docs/UI.md): an icon and a vertically centered title on the same row. */
 .card-head { display: flex; align-items: center; gap: var(--space-s); }
 .card-head > :first-child { flex: none; }
 .card-head h3 { margin: 0; min-width: 0; }

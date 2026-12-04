@@ -65,13 +65,26 @@ test("CLI-102 on a phone the steps are cards one under another, as wide as the p
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-for (const theme of ["light", "dark"] as const) {
-  test(`CLI-38 the guide menu opens plan buttons with readable primary labels (${theme})`, async ({ page }) => {
-    const lang = theme === "light" ? "fa" : "en";
+for (const [lang, theme, width] of [["fa", "light", 1440], ["en", "dark", 390]] as const) {
+  test(`CLI-38 guide cards from the menu use inline headings and readable primary actions (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
     await page.addInitScript(value => localStorage.setItem("dalan.theme", value), theme);
     await open(page, "/", lang);
-    await page.locator('header nav.links a[href="/guide"]').click();
+    if (width < 760) await page.locator("button.burger").click();
+    await page.locator(`header nav.${width < 760 ? "sheet" : "links"} a[href="/guide"]`).click();
+
+    const headings = page.locator(".choices article > .card-head");
+    await expect(headings).toHaveCount(2);
+    for (const heading of await headings.all()) {
+      const icon = await heading.locator(".badge-icon").boundingBox();
+      const title = await heading.getByRole("heading", { level: 3 }).boundingBox();
+      expect(icon).not.toBeNull();
+      expect(title).not.toBeNull();
+      expect(Math.abs(icon!.y + icon!.height / 2 - title!.y - title!.height / 2)).toBeLessThan(1);
+      if (lang === "fa") expect(title!.x + title!.width).toBeLessThan(icon!.x);
+      else expect(icon!.x + icon!.width).toBeLessThan(title!.x);
+    }
 
     const buttons = page.locator(".choices").getByRole("link", { name: lang === "fa" ? "شروع کنید" : "Get started", exact: true });
     await expect(buttons).toHaveCount(2);

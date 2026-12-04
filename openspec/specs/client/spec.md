@@ -575,6 +575,10 @@ The landing page SHALL have a "What you get" section after the plans: four group
 ### Requirement: CLI-38 Guide to run a bot
 Anyone SHALL see at `/guide` a choice of plan: a bot or a site. `/guide/bot` (for anyone) and `/guide/site` (CLI-66) SHALL be setup flows (CLI-111) in both languages, with addresses and numbers from the public settings. Each library SHALL read its token from `BOT_TOKEN` and point at Dalan's Bot API, never `api.telegram.org`. The guides SHALL live only on these public pages; the dashboard links to them (CLI-110).
 
+#### Scenario: Guide plan cards
+- **WHEN** a visitor opens `/guide` from the public menu
+- **THEN** each plan card has its icon at the inline start and its title beside it in the same header row, with a readable primary action to the plan's guide
+
 #### Scenario: Steps use the real addresses
 - **GIVEN** the public settings say `bot_api_url` is `https://api.example.ir` and `site_url` is `https://example.ir`
 - **WHEN** the flows are made in Persian and in English

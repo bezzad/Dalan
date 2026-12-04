@@ -1,6 +1,7 @@
 // The public pages (CLI-26 to CLI-28, CLI-38, CLI-56, CLI-57): landing, privacy, FAQ, showcase, the guides, about and contact. They open with or without login.
 import { api, ApiError } from "./api.ts";
 import { errorText } from "./app.ts";
+import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
 import { gate } from "./logo.ts";
@@ -323,18 +324,21 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "notFound":
       body.append(notFoundSection(t, context.go));
       break;
-    case "guide":
+    case "guide": {
+      const navigation = { go: context.go, before: closeMenu };
       // CLI-38: the install steps wait until the person picks a plan.
       body.append(h("h2", { class: "title" }, t("guideChoose")), h("div", { class: "choices" }, ...products[lang].map((product, i) =>
         h("article", {},
-          h("span", { class: "badge-icon" }, icon(i === 0 ? "gate" : "globe")),
+          h("div", { class: "card-head" },
+            h("span", { class: "badge-icon" }, icon(i === 0 ? "gate" : "globe")),
+            h("h3", {}, product.title)),
           h("span", { class: "label" }, product.label),
-          h("h3", {}, product.title),
           h("p", {}, product.text),
-          link(product.guide, labels[lang].getStarted, "button primary")))),
+          linkButton(product.guide, labels[lang].getStarted, { ...navigation, variant: "primary" })))),
         // CLI-97: a site's visitors can log in with Dalan.
-        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), link("/guide/login", t("guideLoginLink"), "button")));
+        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), linkButton("/guide/login", t("guideLoginLink"), navigation)));
       break;
+    }
     case "guideBot":
       // CLI-111: the setup flow; a visitor sees every step, and the token step asks them to log in.
       body.append(h("h2", { class: "title" }, t("guideTitle")), h("p", { class: "note intro" }, t("botFlowIntro")));
