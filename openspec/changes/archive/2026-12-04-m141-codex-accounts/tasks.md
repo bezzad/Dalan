@@ -9,4 +9,4 @@
 - [x] 3.4 Settings card "Codex accounts", the chat's account button for Codex
 - [x] 3.5 docs/CONSOLE.md
 ## 4. CI, merge, release, archive
-- [ ] 4.1 CI green, merge, release, archive
+- [x] 4.1 CI green, merge, release, archive
