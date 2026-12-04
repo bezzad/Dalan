@@ -1,4 +1,4 @@
-// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-49
+// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-49, CON-50
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -306,7 +306,7 @@ test("CON-49 language-not-supported is not called a permission problem, and show
   await expect(box.locator("ol.mic-help")).toHaveCount(0);
 });
 
-test("CON-49 a recognition that ends at once with nothing heard says so; starting does not focus the box", async ({ page }) => {
+test("CON-50 a recognition that ends at once with nothing heard says so; starting does not focus the box", async ({ page }) => {
   await openWithSpeech(page, "en");
   await page.locator("#btn-mic").click();
   expect(await page.evaluate(() => document.activeElement?.id)).not.toBe("input");

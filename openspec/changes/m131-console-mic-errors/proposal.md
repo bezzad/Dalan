@@ -7,6 +7,7 @@ box tells how to give permission. Language must not decide permission. The page 
 has no such language, and a recognition that ends at once without a word was silent.
 
 ## What changes
-- CON-49 (new): the error code decides the message; a quick end with nothing heard says so; the box shows the error code
-  and language; opening the microphone no longer focuses the message box (the keyboard would take the audio away on iOS).
+- CON-49 (new): the error code decides the message; the box shows the error code
+  and language.
+- CON-50 (new): a quick end with nothing heard says so; opening the microphone no longer focuses the message box (the keyboard would take the audio away on iOS).
 - No new setting.
