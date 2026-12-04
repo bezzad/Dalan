@@ -47,7 +47,9 @@ The page is embedded in the agent file (nothing is read from disk or from anothe
 the console. So a new page comes only when the running agent is the new one: `dalan update` and `install.sh` now restart the
 service (`dalan service restart` does it by hand). An open page checks the build every minute and reloads, or shows a Reload
 banner when a draft is typed. Files are sent with `no-cache`. ⚙︎ Settings → Console has **Restart** and **Hard refresh**
-(removes the app's service worker and cache, then loads the page again).
+(removes the app's service worker and cache, then loads the page again). Under `dalan start` or the service it also has
+**Check for update** (CON-53): the same signed download as `dalan update`, its steps and the old → new version on the button,
+then the agent restarts into the new version by itself and the page loads again.
 
 ### Memory (CON-33, CON-34)
 
@@ -177,6 +179,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
+| POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
 ## 7. Troubleshooting
 

@@ -456,6 +456,16 @@ class Console(unittest.TestCase):
         cli("accounts", "remove", "fromcli")
         self.assertTrue(any(e.get("event") == "restart" for e in map(json.loads, cli("audit", "20")[1].splitlines())))
 
+    # Rule: CON-53
+    def test_update_only_under_the_launcher(self):
+        h, csrf = self.login()
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertFalse(st["can_update"])  # `serve` by hand: no launcher to restart into a new version
+        status, r = self.post("/api/update", {}, h, csrf)
+        self.assertEqual(status, 409)
+        self.assertEqual(json.loads(self.req("GET", "/api/update", h)[2])["state"], "idle")
+        self.assertEqual(self.post("/api/update", {}, h, "bad")[0], 403)  # no CSRF token, no update
+
     # Rule: CON-33 CON-34
     def test_memory_for_every_account_and_engine(self):
         other = TMP / "other"
