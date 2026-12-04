@@ -135,7 +135,9 @@ class Console(unittest.TestCase):
         cdx = TMP / "bin" / "codex"
         cdx.write_text((HERE / "fake-codex").read_text())
         cdx.chmod(0o755)
-        cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        # to a file, never an unread pipe: a full pipe froze the server (and the whole run) once the tests grew
+        cls.srv_log = open(TMP / "server.log", "w")
+        cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", cls.port), timeout=0.2).close()
@@ -158,6 +160,10 @@ class Console(unittest.TestCase):
     def tearDownClass(cls):
         cls.srv.terminate()
         cls.srv.wait(10)
+        cls.srv_log.close()
+        errors = [x for x in (TMP / "server.log").read_text(errors="replace").splitlines() if ": System." in x]
+        if errors:  # a request the server failed on: its first lines, to read in the CI log
+            print("\nserver errors:\n" + "\n".join(errors[:20]))
 
     # -- helpers ---------------------------------------------------------------------------------------------------
     def req(self, method, path, headers=None, body=None):
