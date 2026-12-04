@@ -54,18 +54,18 @@ function acctChip() {
 }
 function popAcct(open) {
   const pop = $("#acct-pop"), b = $("#chat-acct");
-  pop.hidden = !open; b.setAttribute("aria-expanded", String(open));
+  setPopover(b, pop, open);
   if (!open) return;
   const pct = (v) => v == null ? "–" : L.num(v) + "%";
   pop.replaceChildren(
     h("div", { class: "pop-head" }, h("b", {}, t(onCodex() ? "codexAccount" : "sessionAccount"))),
-    h("div", { class: "acct-menu", role: "menu" }, ...chipAccounts().map((a) => h("button", {
-      type: "button", role: "menuitemradio", "aria-checked": String(a.name === chipAccount()), class: a.name === chipAccount() ? "on" : "",
+    h("div", { class: "acct-menu", role: "menu" }, ...chipAccounts().map((a) => button({
+      type: "button", role: "menuitemradio", "aria-checked": String(a.name === chipAccount()), class: a.name === chipAccount() ? "selection-row on" : "selection-row",
       onclick: () => pickAccount(a.name) },
       icon(a.name === "pc" ? "monitor" : "user", 18), h("span", { class: "acct-label", dir: "auto" }, chipLabel(a.name)),
       onCodex() ? null : h("small", { class: "note", dir: "ltr", title: t("fiveHour") }, pct(usedOf(a.name, "five_hour")))))),
     h("small", { class: "note" }, onCodex() ? t("codexPopNote") : S.cwd ? t("acctPopNote") : t("acctPopNew")),
-    h("button", { type: "button", onclick: openAccounts }, t("manageAccounts")));
+    button({ type: "button", onclick: openAccounts }, t("manageAccounts")));
   // under the chip, kept inside the screen (the bar is full on a phone)
   const r = b.getBoundingClientRect(), w = Math.min(300, innerWidth - 32);
   const x = document.documentElement.dir === "rtl" ? r.right - w : r.left;
@@ -103,8 +103,8 @@ function healthPill() {
   const v = S.st?.version, b = $("#health");
   b.hidden = !v || S.engine !== "claude";
   if (!v) return;
-  b.className = "status-pill " + (v.status === "ok" ? "ok" : v.status === "warn" ? "warn" : "bad");
-  b.replaceChildren(h("i", { class: "dot" }), v.installed ? `Claude ${v.installed}` : t("claudeMissing"));
+  b.className = "button status-pill " + (v.status === "ok" ? "ok" : v.status === "warn" ? "warn" : "bad");
+  b.replaceChildren(h("i", { class: "dot", "aria-hidden": "true" }), v.installed ? h("bdi", {}, `Claude ${v.installed}`) : t("claudeMissing"));
   b.title = v.status === "ok" ? t("healthOk") : v.message;
   b.onclick = () => toast(v.status === "ok" ? `${t("healthOk")} (Claude ${v.installed})` : v.message, v.status === "ok" ? "info" : "error");
 }
@@ -142,7 +142,7 @@ function usageRing() {
   ctxPill();
   const b = $("#btn-usage"), h5 = usedOf(S.account, "five_hour"), wk = usedOf(S.account, "seven_day");
   const pct = (v) => v == null ? "–" : L.num(v) + "%";
-  b.className = "usage-btn " + (h5 == null ? "" : level(Math.max(h5, wk ?? 0)));
+  b.className = "button usage-btn " + (h5 == null ? "" : level(Math.max(h5, wk ?? 0)));
   b.replaceChildren(ring([h5, wk]), h("span", { class: "usage-num", dir: "ltr" }, pct(h5)));
   b.setAttribute("aria-label", `${t("usage")} (${acctLabel(S.account)}): ${t("fiveHour")} ${pct(h5)}, ${t("weekly")} ${pct(wk)}`);
   $("#usage-pop").replaceChildren(
@@ -152,7 +152,7 @@ function usageRing() {
 }
 function popUsage(open) {
   const pop = $("#usage-pop"), b = $("#btn-usage");
-  pop.hidden = !open; b.setAttribute("aria-expanded", String(open));
+  setPopover(b, pop, open);
 }
 /** ⚙︎ Settings with the AI accounts card open and in view. */
 function openAccounts() {
@@ -207,7 +207,7 @@ function addPerm(ev) {
   if (S.perms[ev.id]) return;
   const el = add(`<div class="q" dir="auto">🔐 ${esc(t("permAsk", { tool: "⁨" + ev.tool + "⁩" }))}${ev.description ? ": " + esc(ev.description) : ""}</div>
     <pre>${esc(toolDetail(ev.tool, ev.input) || ev.summary)}</pre>
-    <div class="actions"><button class="primary allow">${esc(t("allow"))}</button><button class="danger deny">${esc(t("deny"))}</button></div>`, "perm");
+    <div class="actions"><button class="button primary allow">${esc(t("allow"))}</button><button class="button danger deny">${esc(t("deny"))}</button></div>`, "perm");
   S.perms[ev.id] = el;
   $(".allow", el).onclick = () => send({ t: "perm", id: ev.id, allow: true });
   $(".deny", el).onclick = () => send({ t: "perm", id: ev.id, allow: false });
@@ -217,8 +217,8 @@ function addPerm(ev) {
 function addRemember(ev) {
   if (S.perms[ev.id]) return;
   const el = add(`<div class="q" dir="auto">🧠 ${esc(t("rememberAsk"))}</div><blockquote dir="auto">${esc(ev.text)}</blockquote>
-    <div class="actions">${ev.project ? `<button class="primary proj">${esc(t("rememberProject", { project: ev.project }))}</button>` : ""}
-    <button class="${ev.project ? "" : "primary "}all">${esc(t("rememberAll"))}</button><button class="no">${esc(t("rememberNo"))}</button></div>`, "perm remember");
+    <div class="actions">${ev.project ? `<button class="button primary proj">${esc(t("rememberProject", { project: ev.project }))}</button>` : ""}
+    <button class="button ${ev.project ? "" : "primary "}all">${esc(t("rememberAll"))}</button><button class="button no">${esc(t("rememberNo"))}</button></div>`, "perm remember");
   S.perms[ev.id] = el;
   $(".proj", el)?.addEventListener("click", () => send({ t: "remember", id: ev.id, scope: "project" }));
   $(".all", el).onclick = () => send({ t: "remember", id: ev.id, scope: "all" });
@@ -297,7 +297,7 @@ function connectChat(q, fresh) {
 function lockBox(ev) {  // the session is busy on the PC: say so and offer what works
   const waiting = /waiting for your answer/.test(ev.text);
   const el = add(`<b>🔒 ${esc(t(waiting ? "lockedWaiting" : "locked"))}</b><div>${esc(t("lockedWhy"))}</div>
-    <div class="actions">${ev.stoppable ? `<button class="primary take">${esc(t("takeOver"))}</button>` : ""}<button class="fork">${esc(t("forkCopy"))}</button></div>
+    <div class="actions">${ev.stoppable ? `<button class="button primary take">${esc(t("takeOver"))}</button>` : ""}<button class="button fork">${esc(t("forkCopy"))}</button></div>
     <div class="why" dir="ltr">${esc(ev.text)}</div>`, "lockbox");
   const off = (on = true) => el.querySelectorAll("button").forEach((b) => (b.disabled = on));
   $(".fork", el).onclick = () => { off(); forkSession(); };
@@ -375,17 +375,44 @@ input.oninput = () => { input.style.height = "auto"; input.style.height = Math.m
 input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); $("#composer").requestSubmit(); } };
 function renderAttach() {
   const box = $("#attach"); box.hidden = !S.files.length;
-  box.replaceChildren(...S.files.map((f, i) => {
-    const drop = iconButton("x", t("remove"), () => { S.files.splice(i, 1); renderAttach(); }, "tiny");
-    if (f.image) return h("span", { class: "chip thumb" }, photo(f.image, f.name), drop);  // CON-54: see which photo goes
-    return h("span", { class: "chip", dir: "ltr" }, (f.busy ? "⏳ " : "📎 ") + f.name, drop);
+  box.replaceChildren(...S.files.map((f) => {
+    const drop = iconButton("x", t("remove"), () => { S.files = S.files.filter((x) => x !== f); renderAttach(); }, "tiny");
+    if (f.thumb || f.image)  // CON-54: a square tile with the photo itself at once, its percent while it goes up
+      return f.el = h("span", { class: "tile" + (f.busy ? " busy" : "") },
+        f.busy ? h("img", { src: f.thumb, alt: f.name }) : photo(f.thumb || f.image, f.name, f.image),
+        f.busy ? h("span", { class: "pct", "aria-live": "polite" }, pctText(f.pct)) : null, drop);
+    return f.el = h("span", { class: "chip", dir: "ltr" }, (f.busy ? "⏳ " : "📎 ") + f.name, drop);
   }));
 }
-/** CON-54: a photo as a button; a tap opens it large. */
-function photo(src, name) {
-  const b = h("button", { type: "button", class: "photo", "aria-label": t("photoOpen") }, h("img", { src, alt: name || t("photo"), loading: "lazy" }));
-  b.onclick = () => dialog([h("img", { class: "photo-large", src, alt: name || t("photo") })], [{ value: "", label: t("close"), cls: "primary" }]);
+/** An upload's percent, in the page's digits. */
+const pctText = (n) => new Intl.NumberFormat(L.lang === "fa" ? "fa-IR" : "en-GB", { style: "percent" }).format((n || 0) / 100);
+/** CON-54: a photo as a button; a tap opens it (or its big copy) large. */
+function photo(src, name, big = src) {
+  const b = button({ type: "button", class: "photo", "aria-label": t("photoOpen") }, h("img", { src, alt: name || t("photo"), loading: "lazy" }));
+  b.onclick = () => dialog([h("img", { class: "photo-large", src: big, alt: name || t("photo") })], [{ value: "", label: t("close"), cls: "primary" }]);
   return b;
+}
+/** CON-54: a photo made smaller before it goes up (a phone's screenshot is megabytes over a slow line): its longest
+    side at most 1568 px (Claude's own limit, so Claude loses nothing), JPEG. A GIF, or a result that is not smaller,
+    goes as it is. thumb: a small copy for the tile, shown at once. */
+const PHOTO_SIDE = 1568, THUMB_SIDE = 160;
+async function shrink(file) {
+  if (!/^image\//.test(file.type)) return { file };
+  let bmp; try { bmp = await createImageBitmap(file); } catch { return { file }; }
+  const draw = (side, type, q) => {
+    const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    return type ? new Promise((done) => c.toBlob(done, type, q)) : c.toDataURL("image/jpeg", 0.7);
+  };
+  const thumb = draw(THUMB_SIDE);
+  let out = file;
+  if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    const blob = await draw(PHOTO_SIDE, "image/jpeg", 0.85);
+    if (blob && blob.size < file.size) out = new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  }
+  bmp.close?.();
+  return { file: out, thumb };
 }
 /** A user bubble: the text, then its photos. */
 function addUser(text, images) {
@@ -394,8 +421,13 @@ function addUser(text, images) {
   return el;
 }
 async function upload(file) {
-  const f = { name: file.name || "paste.png", busy: true }; S.files.push(f); renderAttach();
-  try { const d = await putFile(file); Object.assign(f, d.image ? { image: d.image } : { path: d.path }, { busy: false }); }
+  const f = { name: file.name || "paste.png", busy: true, pct: 0 }; S.files.push(f); renderAttach();
+  try {
+    const s = await shrink(file);
+    if (s.thumb && S.files.includes(f)) { f.thumb = s.thumb; renderAttach(); }
+    const d = await putFile(s.file, (p) => { f.pct = Math.round(p * 100); const el = f.el && $(".pct", f.el); if (el) el.textContent = pctText(f.pct); });
+    Object.assign(f, d.image ? { image: d.image } : { path: d.path }, { busy: false });
+  }
   catch (e) { S.files = S.files.filter((x) => x !== f); toast(`📎 ${f.name}: ${e.message}`, "error"); }
   renderAttach();
 }
