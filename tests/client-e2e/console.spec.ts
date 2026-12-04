@@ -358,6 +358,7 @@ test("CON-53 check for update shows each step on its button and the new version 
   let started = false;
   await page.route("**/console/api/update", async route => {
     if (route.request().method() === "POST") { started = true; await route.fulfill({ json: { state: "checking", from: "2.5.0", to: "", percent: -1, error: "" } }); return; }
+    if (!started) { await route.fulfill({ json: { state: "idle", from: "", to: "", percent: -1, error: "" } }); return; }  // the card's first look (CON-67)
     const step = steps.length > 1 ? steps.shift()! : steps[0];
     if (step.state === "ready") version = "2.6.0";   // the agent restarts into the new version
     await route.fulfill({ json: step });
@@ -377,6 +378,32 @@ test("CON-53 check for update shows each step on its button and the new version 
   expect(texts.join("\n")).toContain("Checking signature and file…");
   expect(texts.join("\n")).toContain("2.5.0 → 2.6.0 · Restarting…");
   await expect(page.locator(".toast").filter({ hasText: "Updated: 2.5.0 → 2.6.0" })).toBeVisible();
+});
+
+// CON-67: the Automatic update switch under the Console card's notes, and a downloaded update that waits for an idle console.
+test("CON-67 automatic update switch saves, and a waiting update shows on the button", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/console/api/state", async route => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, can_update: true, inside_agent: true, auto_update: true, server_version: "2.5.0" } });
+  });
+  await page.route("**/console/api/update", route => route.fulfill({ json: { state: "waiting", from: "2.5.0", to: "2.6.0", percent: -1, error: "" } }));
+  let saved: unknown = null;
+  await page.route("**/console/api/settings", async route => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ json: { auto_update: false } });
+  });
+  await page.goto("/console/#settings");
+  await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
+  await expect(page.locator("#btn-update")).toContainText("2.5.0 → 2.6.0 · installs when idle; press to install now");
+  await expect(page.locator("#btn-update")).toBeEnabled();
+  const box = page.locator('#card-console label.check input[name="auto_update"]');
+  await expect(box).toBeChecked();
+  await expect(page.locator("#card-console label.check")).toContainText("Automatic update");
+  await box.uncheck();
+  await expect(page.locator(".toast").filter({ hasText: "Saved" })).toBeVisible();
+  expect(saved).toEqual({ auto_update: false });
+  await expect(box).not.toBeChecked();
 });
 
 test("CON-53 up to date: the button says so and comes back; no button when the console runs by hand", async ({ page }) => {
