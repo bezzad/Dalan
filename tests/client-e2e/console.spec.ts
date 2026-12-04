@@ -1,4 +1,4 @@
-// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
+// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-49
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -292,4 +292,25 @@ test("CON-47 language and theme are set in Settings → General, not in the top 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#set-lang")).toHaveValue("en");
   await expect(page.locator("#set-theme")).toHaveValue("dark");
+});
+
+// CON-49: each speech error says its own cause; a quick silent end says so; starting does not focus the box.
+test("CON-49 language-not-supported is not called a permission problem, and shows its code and language", async ({ page }) => {
+  await openWithSpeech(page, "fa");
+  await page.locator("#btn-mic").click();
+  await page.evaluate(() => (window as any).rec.onerror({ error: "language-not-supported" }));
+  const box = page.locator("dialog.modal");
+  await expect(box).toContainText("سرویس گفتار");
+  await expect(box).not.toContainText("اجازهٔ میکروفون");
+  await expect(box).toContainText("language-not-supported · fa-IR");
+  await expect(box.locator("ol.mic-help")).toHaveCount(0);
+});
+
+test("CON-49 a recognition that ends at once with nothing heard says so; starting does not focus the box", async ({ page }) => {
+  await openWithSpeech(page, "en");
+  await page.locator("#btn-mic").click();
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe("input");
+  await page.evaluate(() => (window as any).rec.onend());
+  await expect(page.locator(".toast")).toContainText("Nothing was heard");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "false");
 });
