@@ -25,8 +25,8 @@ public sealed class LauncherTests : IDisposable
     [InlineData("1.142.1", "unknown", "1.142.1")]
     public void AGT32_update_compares_with_the_version_that_runs(string own, string named, string expected)
     {
+        Directory.CreateDirectory(Versions);
         if (named.Length > 0) Launcher.MakeCurrent(Versions, named);
-        else Directory.CreateDirectory(Versions);
 
         Assert.Equal(expected, Launcher.InstalledVersion(Versions, own));
     }
