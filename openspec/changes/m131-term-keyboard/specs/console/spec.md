@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-48 The terminal keys stay above the phone keyboard
+### Requirement: CON-49 The terminal keys stay above the phone keyboard
 While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until the keyboard closes. The Terminal tab SHALL have no bar above the terminal: Reconnect SHALL be a key of the key bar, the only one shown on a computer. The key bar SHALL have no empty band under it.
 
 #### Scenario: Typing in the terminal on a phone

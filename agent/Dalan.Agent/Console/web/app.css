@@ -286,7 +286,7 @@ main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
   .keys button:not([data-k="reconnect"]) { display: none; }
   .keys [data-k="reconnect"] { width: 40px; }
 }
-body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-48) */
+body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-49) */
 
 /* ---- Sessions tab ---- */
 .list-head { display: flex; align-items: center; gap: 6px; padding: 10px 16px; }

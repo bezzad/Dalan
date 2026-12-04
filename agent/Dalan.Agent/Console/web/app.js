@@ -40,7 +40,7 @@ function setLanguage(lang) {
   if (S.view === "chat") renderHome();
 }
 
-/* ---- the phone keyboard (CON-48): iOS lays it over the page and does not make the page smaller, so the app takes the
+/* ---- the phone keyboard (CON-49): iOS lays it over the page and does not make the page smaller, so the app takes the
    part it leaves (visualViewport): the terminal keys and the message box sit right on the keyboard, the tabs step aside. ---- */
 const vv = window.visualViewport; let fullH = 0, fullW = 0;
 function fitKeyboard(height = vv?.height, top = vv?.offsetTop, width = vv?.width) {  // the arguments: for the browser tests

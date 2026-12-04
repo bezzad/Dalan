@@ -1,4 +1,4 @@
-// Rules: CON-48, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
+// Rules: CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -294,9 +294,9 @@ test("CON-47 language and theme are set in Settings → General, not in the top 
   await expect(page.locator("#set-theme")).toHaveValue("dark");
 });
 
-// CON-48: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
+// CON-49: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
 // height the keyboard leaves, as the visualViewport event does.
-test("CON-48 the terminal keys stay above the phone keyboard; Reconnect is a key and there is no bar above the terminal", async ({ page, isMobile }) => {
+test("CON-49 the terminal keys stay above the phone keyboard; Reconnect is a key and there is no bar above the terminal", async ({ page, isMobile }) => {
   await page.goto("/console/#term");
   await expect(page.locator('.keys [data-k="reconnect"]')).toBeVisible();
   await expect(page.locator(".term-bar, #term-reconnect")).toHaveCount(0);
