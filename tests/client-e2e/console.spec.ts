@@ -495,6 +495,21 @@ for (const lang of ["en", "fa"]) {
         return (top + bottom) / 2;
       }));
       expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
+      const pills = await gallery.locator(".status-pill").evaluateAll(items => items.map(el => {
+        const [dot, label] = [...el.children].map(child => child.getBoundingClientRect());
+        const luminance = (color: string) => {
+          const rgb = color.match(/\d+/g)!.slice(0, 3).map(x => Number(x) / 255)
+            .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+          return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        };
+        const sorted = [luminance(getComputedStyle(el).color), luminance(getComputedStyle(el.closest(".card")!).backgroundColor)]
+          .sort((a, b) => b - a);
+        return { dotOnRight: dot.left > label.left, contrast: (sorted[0] + 0.05) / (sorted[1] + 0.05) };
+      }));
+      for (const pill of pills) {
+        expect(pill.dotOnRight).toBe(lang === "fa");
+        expect(pill.contrast).toBeGreaterThanOrEqual(4.5);
+      }
       const toggle = gallery.locator("#gallery-toggle");
       await toggle.focus();
       await page.keyboard.press("Enter");

@@ -39,6 +39,7 @@ input, select, textarea {
   border-radius: var(--field-radius); background: var(--surface); color: var(--text);
 }
 textarea { resize: none; line-height: 1.6; }
+:is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 var(--console-size-3) var(--brand-soft); }
 /* select: one app-wide chevron with room on the end side, so no select ever has its arrow on the border */
 select:not([multiple]) {

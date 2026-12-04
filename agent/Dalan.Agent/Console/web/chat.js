@@ -84,7 +84,7 @@ function healthPill() {
   b.hidden = !v || S.engine !== "claude";
   if (!v) return;
   b.className = "button status-pill " + (v.status === "ok" ? "ok" : v.status === "warn" ? "warn" : "bad");
-  b.replaceChildren(h("i", { class: "dot" }), v.installed ? `Claude ${v.installed}` : t("claudeMissing"));
+  b.replaceChildren(h("i", { class: "dot", "aria-hidden": "true" }), v.installed ? h("bdi", {}, `Claude ${v.installed}`) : t("claudeMissing"));
   b.title = v.status === "ok" ? t("healthOk") : v.message;
   b.onclick = () => toast(v.status === "ok" ? `${t("healthOk")} (Claude ${v.installed})` : v.message, v.status === "ok" ? "info" : "error");
 }

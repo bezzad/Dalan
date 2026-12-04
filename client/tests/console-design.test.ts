@@ -55,7 +55,7 @@ test("CON-66 console actions use the shared Button", () => {
       assert.equal([...source.matchAll(definesButton)].length, 0, file);
     }
     for (const [markup] of source.matchAll(/<button\b[^>]*>/g)) {
-      const classes = /\bclass="([^"]*)"/.exec(markup)?.[1].split(/\s+/);
+      const classes = /\bclass="([^"]*)"/.exec(markup)?.[1]?.split(/\s+/);
       assert.ok(classes?.includes("button"), `${file}: ${markup}`);
     }
   }

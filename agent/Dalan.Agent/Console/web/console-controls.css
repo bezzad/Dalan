@@ -28,10 +28,10 @@ details.card:not([open])::details-content { display: none; }
 @supports not selector(::details-content) { details.card > :not(summary) + :not(summary) { margin-block-start: var(--console-space-sm); } }
 
 /* ---- status pill: a dot and words ---- */
-.status-pill { min-height: var(--console-size-26); height: var(--console-size-26); padding: 0 var(--console-size-10); gap: var(--field-gap); border: var(--console-border) solid var(--line); border-radius: var(--console-radius-full); background: transparent; font-size: var(--console-text-12); color: var(--muted); direction: ltr; }
-.status-pill .dot { width: var(--space-s); height: var(--space-s); border-radius: 50%; background: var(--ok); }
-.status-pill.warn { color: var(--warn); border-color: var(--warn); } .status-pill.warn .dot { background: var(--warn); }
-.status-pill.bad { color: var(--bad); border-color: var(--bad); } .status-pill.bad .dot { background: var(--bad); }
+.status-pill { display: inline-flex; align-items: center; justify-content: center; min-height: var(--console-size-26); height: var(--console-size-26); padding: 0 var(--console-size-10); gap: var(--field-gap); border: var(--console-border) solid var(--line); border-radius: var(--console-radius-full); background: transparent; font-size: var(--console-text-12); color: var(--muted); }
+.status-pill .dot { flex: none; width: var(--space-s); height: var(--space-s); border-radius: 50%; background: var(--ok); }
+.status-pill.warn { color: var(--amber); border-color: var(--amber); } .status-pill.warn .dot { background: var(--amber); }
+.status-pill.bad { color: var(--danger); border-color: var(--danger); } .status-pill.bad .dot { background: var(--danger); }
 
 /* ---- popover: a small panel under its button, inside the screen ---- */
 .anchor { position: relative; flex: none; display: flex; align-items: center; }  /* no baseline gap: in line with the buttons */
@@ -54,8 +54,6 @@ details.card:not([open])::details-content { display: none; }
   background: var(--brand-soft);
   color: var(--brand);
 }
-.status-pill { display: inline-flex; align-items: center; justify-content: center; }
-.status-pill .dot { flex: none; }
 .gallery .card { position: relative; }
 .gallery .popover { max-inline-size: 100%; }
 .gallery .gallery-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }

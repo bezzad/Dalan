@@ -7,7 +7,13 @@ function renderGallery() {
   const title = label("Console components", "کنترل‌های کنسول");
   const controls = label("Buttons and status", "دکمه‌ها و وضعیت");
   const select = label("Session account", "اکانت سشن");
-  const live = label("Working", "در حال کار");
+  const statuses = [
+    ["ok", label("Working", "در حال کار")],
+    ["warn", label("Waiting", "در انتظار")],
+    ["bad", label("Offline", "قطع اتصال")],
+  ];
+  const pills = statuses.map(([state, name]) =>
+    h("span", { class: "status-pill " + state }, h("span", { class: "dot", "aria-hidden": "true" }), h("span", {}, name)));
 
   const open = button({
     id: "gallery-toggle", class: "small", "aria-expanded": "false", "aria-controls": "gallery-popover",
@@ -26,13 +32,12 @@ function renderGallery() {
     setPopover(open, panel, false);
     open.focus();
   });
-  const status = h("span", { class: "status-pill ok" }, h("span", { class: "dot", "aria-hidden": "true" }), live);
   const actions = h("div", { class: "gallery-controls" },
     button({ class: "primary" }, icon("plus", 16), label("New session", "سشن جدید")),
     button({}, label("Cancel", "لغو")),
     button({ class: "danger" }, label("Stop", "توقف")),
     button({ disabled: true }, label("Unavailable", "در دسترس نیست")),
-    iconButton("cog", label("Settings", "تنظیمات")),
-    status);
-  $("#view-gallery > .page").replaceChildren(h("h1", {}, title), card(controls, actions), card(select, chooser));
+    iconButton("cog", label("Settings", "تنظیمات")));
+  const status = h("div", { class: "gallery-controls" }, ...pills);
+  $("#view-gallery > .page").replaceChildren(h("h1", {}, title), card(controls, actions, status), card(select, chooser));
 }
