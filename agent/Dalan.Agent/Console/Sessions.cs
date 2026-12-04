@@ -339,7 +339,7 @@ static partial class Sessions
                     {
                         if (said == null) items.Add(said = new JsonObject { ["kind"] = "user", ["text"] = "" });
                         if (said["images"] is not JsonArray imgs) said["images"] = imgs = [];
-                        imgs.Add($"api/image?sid={sid}&ref={no}.{bi}");
+                        imgs.Add((JsonNode)JsonValue.Create($"api/image?sid={sid}&ref={no}.{bi}"));
                     }
                     else if (b.Str("type") == "tool_result")
                         items.Add(new JsonObject

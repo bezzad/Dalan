@@ -1,3 +1,8 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: CLI-40 Closed gate for an unknown address`
+- TO: `### Requirement: CLI-40 Tunnel for an unknown address`
+
 ## MODIFIED Requirements
 
 ### Requirement: CLI-40 Tunnel for an unknown address

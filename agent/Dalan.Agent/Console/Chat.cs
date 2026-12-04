@@ -569,8 +569,8 @@ sealed partial class Chat : Hub
         if (pics.Count > 0)
         {
             var blocks = new JsonArray();
-            if (text.Length > 0) blocks.Add(new JsonObject { ["type"] = "text", ["text"] = text });
-            foreach (var p in pics) blocks.Add(Images.Block(p.Mime, p.Data));
+            if (text.Length > 0) blocks.Add((JsonNode)new JsonObject { ["type"] = "text", ["text"] = text });
+            foreach (var p in pics) blocks.Add((JsonNode)Images.Block(p.Mime, p.Data));
             content = blocks;
         }
         return new() { ["type"] = "user", ["message"] = new JsonObject { ["role"] = "user", ["content"] = content } };
@@ -615,7 +615,7 @@ sealed partial class Chat : Hub
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { Emit(new JsonObject { ["t"] = "error", ["text"] = $"cannot start claude: {e.Message}" }); return; }
             }
             else Emit(State(false));
-            if (resume) Send(ResumeText);
+            if (resume) Send(ResumeText, []);
         }
     }
 
