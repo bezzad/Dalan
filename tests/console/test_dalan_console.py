@@ -332,6 +332,67 @@ class Console(unittest.TestCase):
         self.assertTrue(p.name.endswith("-x_y.png"))
         self.assertEqual((p.read_bytes(), stat.S_IMODE(p.stat().st_mode)), (b"PNGDATA", 0o600))
 
+    # Rule: CON-54
+    def test_a_photo_stays_in_memory_and_goes_as_an_image_block(self):
+        h, csrf = self.login()
+        png = b"\x89PNG\r\n\x1a\n" + os.urandom(200)
+        uploads = HOME / ".cache/dalan/console-uploads"
+        before = set(uploads.iterdir()) if uploads.exists() else set()
+        status, _, data = self.req("POST", "/api/upload?name=paste.png", {**h, "X-CSRF": csrf}, png)
+        self.assertEqual(status, 200)
+        up = json.loads(data)
+        self.assertNotIn("path", up)
+        self.assertTrue(up["image"].startswith("api/image?id="))
+        self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # nothing on disk
+        status, r, body = self.req("GET", "/" + up["image"], h)
+        self.assertEqual((status, r.getheader("Content-Type"), body), (200, "image/png", png))
+        self.assertNotEqual(self.req("GET", "/" + up["image"], self.gw())[0], 200)  # only a signed-in page
+        self.assertEqual(self.req("GET", "/api/image?id=nope", h)[0], 404)
+        # Claude gets the text and an image block; the bubble gets the photo, the text no path
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "look", "images": [up["image"]]})
+        ev, _ = s.until(lambda e: e.get("t") == "user")
+        self.assertEqual((ev["text"], ev["images"]), ("look", [up["image"]]))
+        ev, _ = s.until(lambda e: e.get("t") == "assistant")
+        self.assertEqual(ev["text"], f"got look image/png:{len(base64.b64encode(png))}")
+        sent = next(x for x in fake_log() if isinstance((x.get("message") or {}).get("content"), list))["message"]["content"]
+        self.assertEqual(sent[1], {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png).decode()}})
+        self.assertNotIn("console-uploads", json.dumps(sent))
+        s.until(lambda e: e.get("t") == "done")
+        # Codex: a 0600 temp file for the turn, gone after it
+        (TMP / "codex.log").write_text("")
+        s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        s.send({"t": "send", "text": "and you", "images": [up["image"]]})
+        s.until(lambda e: e.get("t") == "done")
+        got = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["images"]
+        self.assertEqual([(g["mode"], g["bytes"]) for g in got], [("0o600", png.hex())])
+        self.assertFalse(Path(got[0]["path"]).exists())
+        s.send({"t": "close"})
+        s.close()
+
+    # Rule: CON-54
+    def test_a_photo_in_the_transcript_shows_in_the_history(self):
+        sid = "abababab-bbbb-cccc-dddd-eeeeeeeeeeee"
+        png = b"\x89PNG\r\n\x1a\n" + os.urandom(50)
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        d.mkdir(parents=True, exist_ok=True)
+        rows = [{"type": "user", "cwd": str(WORK), "sessionId": sid, "message": {"role": "user", "content": [
+                    {"type": "text", "text": "this one"},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png).decode()}}]}},
+                {"type": "assistant", "cwd": str(WORK), "message": {"content": [{"type": "text", "text": "seen"}]}}]
+        (d / f"{sid}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        h, _ = self.login()
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        self.assertEqual([(i["kind"], i["text"]) for i in items], [("user", "this one"), ("assistant", "seen")])
+        self.assertEqual(len(items[0]["images"]), 1)
+        self.assertNotIn("iVBOR", json.dumps(items))  # a link, not the bytes
+        status, r, body = self.req("GET", "/" + items[0]["images"][0], h)
+        self.assertEqual((status, r.getheader("Content-Type"), body), (200, "image/png", png))
+        self.assertEqual(self.req("GET", f"/api/image?sid={SID_OUT}&ref=0.1", h)[0], 403)  # outside the projects
+
     # -- chat ---------------------------------------------------------------------------------------------------------
     def run_turn(self, s):
         s.until(lambda e: e.get("t") == "state")

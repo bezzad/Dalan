@@ -47,6 +47,8 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 ## Terminal
 - ✅ Shell off: error; on (CLI only): a real pty (`tty` is /dev/pts), no Claude token in its env, exit code [`test_shell_off_then_on`]
 - ✅ Upload: uploads folder, safe name, 0600 [`test_upload_goes_to_the_uploads_folder`]
+- ✅ Photo: kept in memory, never on disk; only a signed-in page gets it; Claude gets an image block and no path; Codex a 0600 temp file deleted after the turn [`test_a_photo_stays_in_memory_and_goes_as_an_image_block`] (CON-54)
+- ✅ Photo in the history: a link from the transcript, not the bytes; a session outside the projects is refused [`test_a_photo_in_the_transcript_shows_in_the_history`] (CON-54)
 - ☑️ Fresh login needed for a new shell; screen replayed on reconnect; resize; idle shell closed; refused as root
 - ✅ Restart: an account added by the CLI shows on the page; Restart under `serve` reloads and keeps running; the CLI prints the folder [`test_cli_account_shows_and_restart_reloads`] (CON-35)
 - ✅ Memory: every Claude gets its project's rules (not another project's), an account switch keeps them, a change reaches the open chat at its next message; Codex gets them before its first turn only; page add/edit/remove, too long refused, audited [`test_memory_for_every_account_and_engine`] (CON-33)
