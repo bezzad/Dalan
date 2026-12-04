@@ -385,7 +385,7 @@ When the session's event stream is down but the session is not ended, a sent mes
 - **THEN** the page says it is reconnecting, and the message reaches the session after the stream is back
 
 ### Requirement: CON-54 A photo is shown, not a path
-A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) up to `image_mb` SHALL be kept only in memory, at most an hour, and SHALL go to Claude as an image block, with no path in the text. The message box SHALL show its thumbnail before sending; the user bubble SHALL show it, live and from the transcript, and a tap SHALL open it large. Only a signed-in page SHALL get a photo. Other files SHALL be saved and sent as a path.
+A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) SHALL be made smaller in the browser, then kept only in memory (an hour) and sent to Claude as an image block, with no path in the text. The message box SHALL show it at once as a tile with the upload percent; the user bubble SHALL show it, live and from the transcript, and a tap SHALL open it large. Only a signed-in page SHALL get a photo. Other files, or a photo over `image_mb`, SHALL be saved and sent as a path.
 
 #### Scenario: Paste a screenshot
 - **WHEN** the owner pastes a screenshot into the message box
@@ -407,6 +407,14 @@ A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) up to `ima
 - **WHEN** the owner attaches a PDF, or a photo bigger than `image_mb`
 - **THEN** it is saved to the uploads folder and its path goes in the text, as before
 
+#### Scenario: A big screenshot on a phone
+- **WHEN** the owner pastes a 1179×2556 PNG screenshot
+- **THEN** its square tile shows at once with the upload percent, and the upload is a JPEG of at most 1568 px on its longest side (Claude's own limit); a GIF, or a photo the change would not make smaller, goes as it is
+
+#### Scenario: The upload hangs
+- **WHEN** an upload has not finished after 90 s
+- **THEN** it stops, the tile goes away, and an error says to try again
+
 ### Requirement: CON-66 Console design system
 The embedded console SHALL use Dalan's shared CSS and its own tokens and component styles. Its actions SHALL use the console Button or the same component class in static markup.
 
@@ -418,3 +426,4 @@ The embedded console SHALL use Dalan's shared CSS and its own tokens and compone
 #### Scenario: Review the components
 - **WHEN** a reviewer opens the console component gallery in Persian or English
 - **THEN** buttons, icon buttons, status pills, popovers, cards and selection rows SHALL be available to inspect in both themes and on a narrow phone
+
