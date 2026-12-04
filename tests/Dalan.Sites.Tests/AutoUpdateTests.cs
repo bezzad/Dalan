@@ -273,4 +273,75 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
 
         public void Advance(TimeSpan by) => _now += by;
     }
+
+    /// <summary>CON-53: the console's Check for update: each step it reports, the exit code it asks for, the step it ends with.</summary>
+    private async Task<(Dalan.WebConsole.UpdateStep End, List<Dalan.WebConsole.UpdateStep> Steps, int? Exit)> ConsoleUpdateAsync(DalanApp app, string running)
+    {
+        var steps = new List<Dalan.WebConsole.UpdateStep>();
+        int? exit = null;
+        var end = await ConsoleUpdate.RunAsync(Updater(app), _versions, running, steps.Add, code => exit = code, Cancel);
+        return (end, steps, exit);
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-53")]
+    public async Task CON53_check_for_update_downloads_shows_each_step_and_switches_through_the_launcher()
+    {
+        await ReleaseAsync("2.6.0", "agent 2.6.0");
+        await using var app = await StartAsync();
+
+        var (end, steps, exit) = await ConsoleUpdateAsync(app, "2.5.0");
+
+        Assert.Equal(new Dalan.WebConsole.UpdateStep("ready", "2.5.0", "2.6.0"), end);
+        Assert.Equal(Launcher.UpdateExitCode, exit);
+        Assert.Equal("2.6.0", Launcher.ReadPending(_versions)?.Version);
+        Assert.Equal(["checking", "downloading", "verifying"], steps.Select(s => s.State).Distinct());
+        Assert.Contains(steps, s => s is { State: "downloading", To: "2.6.0", Percent: 100 });
+        Assert.Equal("agent 2.6.0", await System.IO.File.ReadAllTextAsync(Installed("2.6.0"), Cancel));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-53")]
+    public async Task CON53_a_newer_version_already_downloaded_only_restarts()
+    {
+        await ReleaseAsync("2.6.0", "agent 2.6.0");
+        await using var app = await StartAsync();
+        Launcher.MakeCurrent(_versions, "2.6.0");   // an earlier "dalan update" made it current; 2.5.0 still runs
+
+        var (end, _, exit) = await ConsoleUpdateAsync(app, "2.5.0");
+
+        Assert.Equal(new Dalan.WebConsole.UpdateStep("ready", "2.5.0", "2.6.0"), end);
+        Assert.Equal(ConsoleUpdate.RestartCode, exit);
+        Assert.False(Directory.Exists(Path.Combine(_versions, "2.6.0")));   // nothing downloaded again (AGT-32)
+        Assert.Null(Launcher.ReadPending(_versions));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-53")]
+    public async Task CON53_up_to_date_neither_downloads_nor_restarts()
+    {
+        await ReleaseAsync("2.6.0", "agent 2.6.0");
+        await using var app = await StartAsync();
+
+        var (end, _, exit) = await ConsoleUpdateAsync(app, "2.6.0");
+
+        Assert.Equal(new Dalan.WebConsole.UpdateStep("current", "2.6.0", "2.6.0"), end);
+        Assert.Null(exit);
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-53")]
+    public async Task CON53_a_wrong_signature_fails_with_its_reason_and_never_restarts()
+    {
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await ReleaseAsync("2.6.0", "agent 2.6.0", signer: other);
+        await using var app = await StartAsync();
+
+        var (end, _, exit) = await ConsoleUpdateAsync(app, "2.5.0");
+
+        Assert.Equal("failed", end.State);
+        Assert.Contains("signature", end.Error, StringComparison.Ordinal);
+        Assert.Null(exit);
+        Assert.False(Directory.Exists(Path.Combine(_versions, "2.6.0")));
+    }
 }

@@ -7,14 +7,17 @@ Read first:
 - `docs/ARCHITECTURE.md`: services, communication, data, scale, decisions log.
 - `docs/TESTING.md`: rule IDs, test-first workflow, test kinds.
 - `docs/SERVER.md`: Iran server setup, deploy, backup, shutdown drill.
-- `docs/UI.md`: the canonical design system. Reuse `ui/tokens.css`, `ui/controls.css` and the production factories listed there. Check variants in the Development gallery and review the advisory Playwright evidence.
 - `docs/CONSOLE.md`: `dalan console` (the web console for Claude Code): user guide, commands, security, endpoints.
 - `docs/PAGES.md`: every page of the web app, its address, its file and who sees it. Read it before touching a screen.
 - `openspec/specs/`: current rules. `openspec/changes/`: work in progress, one change per milestone.
 
 ## UI changes
 
-Read `docs/UI.md` before changing UI. It is the canonical guide for tokens, components, layout, themes, and RTL. Use its production primitives and the Development gallery.
+@docs/UI.md
+
+All product UI changes must follow the imported design system. Before editing, identify the affected surfaces and reuse their documented production components, shared tokens and control styles. Add reusable variants to the canonical sources and document them in `docs/UI.md`. Record the reused primitives and verification in the PR. Document any necessary exception against the applicable rule for review.
+
+From the Dalan checkout, use `/context all` in Claude Code and check **Memory files** to confirm that `CLAUDE.md` and its UI guide loaded.
 
 The advisory `ui-test` workflow captures the affected UI areas in Chromium. For dashboard-only work that edits the shared stylesheet, run it manually with `area=dashboard`.
 
@@ -31,7 +34,7 @@ bash tests/delivery/agent_smoke_test.sh out # the site agent as one Native AOT f
 out/dalan login <key> --server http://localhost:5000 && out/dalan http 3000 --name mysite   # open http://mysite.localhost:5000
 tests/console/run                           # black-box tests of `dalan console` (as a normal user, not root)
 node client/public/dalan.mjs                # the builder CLI (needs DALAN_URL and DALAN_KEY); /llms.txt explains it
-bash scripts/ci.sh                          # the gate (DEL-01) = ci.yml; run it on GitHub (rule 11), not on the owner's PC
+bash scripts/ci.sh                          # the gate (DEL-01) = every part of pr-checks.yml; run pr-checks on GitHub (rule 11), not on the owner's PC
 bash scripts/check-rules.sh                 # every spec rule ID has a test
 bash tests/deploy/deploy_test.sh            # deploy script tests (also setup_test, backup_test, drill_test, pull_deploy_test)
 bash tests/proxy/caddy_test.sh              # needs caddy on PATH
@@ -67,7 +70,7 @@ openspec/                          specs and changes
 8. Security from day one: slow password hashing, hashed bot tokens, rate limits on every public endpoint, proof of work before each SMS, audit log.
 9. Spec first: change the rule in an OpenSpec change, owner reviews, write the failing test (tag it with the rule ID), then the code. Archive the change when the milestone is done.
 10. Always use the latest stable version of every tool and package; check the real version, do not trust memory.
-11. Never build or test on the owner's PC: it overloads it (owner, 2026-11-24). Push the branch, open a PR, run CI on GitHub Actions (`gh workflow run ci --repo bezzad/Dalan --ref <branch>`) and wait for it. The repo may be private, so minutes cost money: run CI once per PR, never as a check-in loop; a normal run is Linux only, and the agent for every system is built only in a release (`-f deploy=true`, DEL-10, docs/TESTING.md). When CI is green, do a final code review of the whole diff and merge it yourself; if not, fix, push and run CI again. Never merge with a red or skipped CI.
+11. Never build or test on the owner's PC: it overloads it (owner, 2026-11-24). Push the branch, open a PR, run `pr-checks` on GitHub Actions (`gh workflow run pr-checks --repo bezzad/Dalan --ref <branch>`) and wait for its **Result** job (DEL-17). It runs only the parts the branch changes (DEL-14). The repo may be private, so minutes cost money: run it once per PR, never as a check-in loop. After a merge the server builds the site itself; when the merge changed `agent/`, `agent-release` starts by itself (DEL-15): check it ends green. Never run a release by hand for a site change. When CI is green, do a final code review of the whole diff and merge it yourself; if not, fix, push and run CI again. Never merge with a red or skipped CI.
 12. Keep docs short and current.
 13. Legal duty: the real IP address, port and time of every user and bot are recorded (`admin.access_log`) to answer cyber police (FATA) complaints. Never read `X-Forwarded-For` yourself: use `HttpContext.Connection` (the host makes it real, only from `Dalan:TrustedProxies`). Every door that knows its caller calls `IAccessLog`; every sent SMS or email code is recorded with its phone number or email. A new proxy or load balancer goes into `Dalan:TrustedProxies`. Rules `SEC-10`, `SEC-11`, `ADM-01` to `ADM-04`, `ADM-16`; `docs/ARCHITECTURE.md` section 11.
 14. No bare text links in product UI. Use the link and button variants in `docs/UI.md` (CLI-170, CLI-171, CON-48). Reuse the client or embedded console helper for the surface. The client link tests cover the website, console and gate pages.

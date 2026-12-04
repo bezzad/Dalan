@@ -28,7 +28,9 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
 
-Beside the message box is a microphone (CON-42 to CON-44, CON-46): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); a long press on the microphone opens a small menu to pick the speaking language alone (a tiny FA or EN badge shows it). If the browser refuses, a box tells you what to do on your device; on an iPhone, iOS does not allow speech recognition in an app added to the Home Screen (open the console in Safari or Chrome, or use the microphone key of the phone's keyboard), and Dictation must be on in Settings (CON-46).
+The Terminal tab is the terminal and, on a phone, a key bar under it (Esc, Tab, Shift, Ctrl, Enter, ^C, paste, photo, arrows, and ⟳ Reconnect at its top right; on a computer only ⟳). When the phone keyboard opens, the page fits the space above it, so the key bar and the message box sit right on the keyboard, and the bottom tabs step aside until it closes (CON-49).
+
+Beside the message box is a microphone (CON-42 to CON-44, CON-46, CON-51, CON-52): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); a long press on the microphone opens a small menu to pick the speaking language alone (a tiny FA or EN badge shows it). If the browser refuses, a box tells you what to do on your device; on an iPhone, iOS does not allow speech recognition in an app added to the Home Screen (open the console in Safari or Chrome, or use the microphone key of the phone's keyboard), and Dictation must be on in Settings (CON-46). Each error box names its own cause and shows the error code and language (for example `service-not-allowed · fa-IR` means the device's speech service has no Persian), and a recognition that hears nothing says so (CON-52).
 
 On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
@@ -45,7 +47,9 @@ The page is embedded in the agent file (nothing is read from disk or from anothe
 the console. So a new page comes only when the running agent is the new one: `dalan update` and `install.sh` now restart the
 service (`dalan service restart` does it by hand). An open page checks the build every minute and reloads, or shows a Reload
 banner when a draft is typed. Files are sent with `no-cache`. ⚙︎ Settings → Console has **Restart** and **Hard refresh**
-(removes the app's service worker and cache, then loads the page again).
+(removes the app's service worker and cache, then loads the page again). Under `dalan start` or the service it also has
+**Check for update** (CON-53): the same signed download as `dalan update`, its steps and the old → new version on the button,
+then the agent restarts into the new version by itself and the page loads again.
 
 ### Memory (CON-33, CON-34)
 
@@ -175,6 +179,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
+| POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
 ## 7. Troubleshooting
 

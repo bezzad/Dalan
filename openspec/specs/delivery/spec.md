@@ -6,7 +6,7 @@ Defines the gates every change passes and how a release reaches the server, so b
 ## Requirements
 
 ### Requirement: DEL-01 CI gate
-The gate SHALL be `scripts/ci.sh` on the owner's computer, with every step of the GitHub workflow: build, all server and client tests, client type-check, release smoke test, linux-x64 agent, `openspec validate --all --strict`, rule check, script tests, and the Docker image test when Docker is there. It SHALL print PASS or FAIL per step and the total time, and exit non-zero at the first failure or missing tool. The workflow SHALL run only by hand, with the same steps (DEL-10).
+The gate SHALL be `scripts/ci.sh` on the owner's computer, with every step of the GitHub workflow `pr-checks` (builds, every test, specs, rule check, script tests; the Docker image test when Docker is there). It SHALL print PASS or FAIL per step and the total time, and exit non-zero at the first failure or missing tool. `pr-checks` SHALL run only by hand, and only the parts a branch changes (DEL-14).
 
 #### Scenario: A test fails
 - **WHEN** a test fails during `scripts/ci.sh`
@@ -22,8 +22,8 @@ The gate SHALL be `scripts/ci.sh` on the owner's computer, with every step of th
 - **THEN** the workflow test fails
 
 #### Scenario: A push
-- **WHEN** a commit is pushed or a pull request is opened
-- **THEN** no GitHub CI machine starts
+- **WHEN** a commit is pushed to a branch or a pull request is opened
+- **THEN** `pr-checks` does not start
 
 ### Requirement: DEL-02 Every rule has a test
 CI SHALL fail when a rule ID in a requirement name in `openspec/specs` or in an active change has no test that names that ID. Server tests are under `tests/`, client tests under `client/tests/`.
@@ -65,16 +65,21 @@ After a successful deploy, the server SHALL keep the configured number of newest
 - **THEN** the 5 newest releases remain, including the current one
 
 ### Requirement: DEL-06 How a release reaches the server
-The deploy script SHALL deploy a release folder it is given, and SHALL NOT itself reach GitHub or any foreign host. The main way a release reaches the server SHALL be the server's own build of main (OPS-16), which reaches only GitHub. The fallbacks SHALL be the owner's computer over SSH, and a CI run started by hand with deploy on.
+The deploy script SHALL deploy a release folder it is given, and SHALL NOT itself reach GitHub or any foreign host. The way a release of the site reaches the server SHALL be the server's own build of main (OPS-16), which reaches only GitHub; the fallback SHALL be `deploy.sh` from the owner's computer over SSH. No GitHub workflow SHALL deploy the site. A deploy SHALL keep the running release's signed agent files (DEL-11) when the new release has no `agent/manifest.json`.
 
 #### Scenario: Server has no internet
 - **GIVEN** the server cannot reach GitHub
-- **WHEN** the owner's computer or a manual CI run deploys over SSH
+- **WHEN** the owner's computer deploys over SSH
 - **THEN** the deploy succeeds using only the SSH connection
 
 #### Scenario: A merge to main
 - **WHEN** a pull request is merged to main
-- **THEN** GitHub CI does not deploy; the server builds the new main itself
+- **THEN** GitHub CI does not deploy the site; the server builds the new main itself
+
+#### Scenario: Signed agent files stay
+- **GIVEN** the running release has `agent/manifest.json`
+- **WHEN** a release built on the owner's computer (no manifest) is deployed
+- **THEN** the new release has the running release's agent files and manifest
 
 ### Requirement: DEL-07 One SSH connection, tried again
 The deploy SHALL open one SSH connection to the server, trying up to `SSH_TRIES` times (start 5) with `SSH_TIMEOUT` seconds each (start 30), and send every command and upload over that connection. If no try connects, it SHALL exit with an error and change nothing on the server.
@@ -90,15 +95,16 @@ The deploy SHALL open one SSH connection to the server, trying up to `SSH_TRIES`
 - **THEN** the deploy exits with an error and the current link is not changed
 
 ### Requirement: DEL-08 The agent for every system ships with the server
-Every release SHALL have the agent, built with Native AOT, in its `agent` folder, which is `Sites:AgentFolder` (AGT-10): `dalan-linux-x64` from each build (the server's own build, `scripts/ci.sh` and CI), and `dalan-linux-arm64` (AGT-18), `dalan-windows-x64.exe`, `dalan-macos-arm64` and `dalan-macos-x64` from a release (DEL-10), each built on its own system and CPU. A build that cannot make a file SHALL keep the one of the running release (OPS-16).
+The server's `agent` folder (`Sites:AgentFolder`, AGT-10) SHALL hold the agent, built with Native AOT on its own system and CPU: `dalan-linux-x64`, `dalan-linux-arm64` (AGT-18), `dalan-windows-x64.exe`, `dalan-windows-arm64.exe` (DEL-12), `dalan-macos-arm64` and `dalan-macos-x64`, all from one agent release (DEL-15). Before the first signed release, the server's own build SHALL give `dalan-linux-x64`; a build that cannot make a file SHALL keep the one of the running release (OPS-16).
 
 #### Scenario: Deploy
-- **WHEN** a manual CI run deploys
-- **THEN** the new release has `agent/dalan-linux-x64`, `agent/dalan-linux-arm64`, `agent/dalan-windows-x64.exe`, `agent/dalan-macos-arm64` and `agent/dalan-macos-x64`
+- **WHEN** an agent release ends
+- **THEN** the server's agent folder has the six files and their signed manifest
 
 #### Scenario: The server's own build
+- **GIVEN** the running release has the signed agent files
 - **WHEN** the server builds and deploys a new main
-- **THEN** the new release has a new `agent/dalan-linux-x64` and the running release's ARM64, Windows and macOS files
+- **THEN** the new release has the same agent files
 
 ### Requirement: DEL-09 Installs take nothing from a foreign host
 `install.sh`, `install.ps1` and `dalan.mjs` (the files a user runs) SHALL name no host except the Dalan address given to them (`__DALAN_URL__`, `DALAN_URL`): no GitHub, npm, NuGet, CDN or any other address. The agent SHALL have no default server except `dalanet.ir`. The server's own setup (`deploy/install.sh`) MAY reach foreign hosts once, and the milestone summary SHALL list them.
@@ -108,19 +114,19 @@ Every release SHALL have the agent, built with Native AOT, in its `agent` folder
 - **THEN** none is found except the `__DALAN_URL__` placeholder
 
 ### Requirement: DEL-10 CI that fits a private repository
-A CI run without deploy SHALL use only GitHub's Linux x64 machines; Mac, Windows and ARM agents and the Docker image SHALL be built only with deploy on (a release). A branch that changes only docs (the OPS-17 rule) SHALL run only the checks and the client tests. Only a release SHALL keep release artifacts; the tests artifact SHALL be deleted when the tests end.
+`pr-checks` SHALL use only GitHub's Linux x64 machines. Mac, Windows and ARM machines SHALL be used only by the agent release (DEL-15). Only an agent release SHALL keep its build files (3 days); the tests artifact of `pr-checks` SHALL be deleted when the tests end.
 
 #### Scenario: A pull request that changes code
-- **WHEN** CI runs by hand for a branch that changes `client/src/app.ts`
-- **THEN** build, tests, checks and browser tests run on Linux, and no Mac, Windows or ARM machine starts
+- **WHEN** `pr-checks` runs for a branch that changes `src/Relay/Dalan.Relay/Bots/BotEndpoints.cs`
+- **THEN** the jobs run on Linux, and no Mac, Windows or ARM machine starts
 
 #### Scenario: A pull request of only docs
-- **WHEN** CI runs by hand for a branch that changes only `docs/UI.md` and `openspec/specs/client/spec.md`
+- **WHEN** `pr-checks` runs for a branch that changes only `docs/UI.md` and `openspec/specs/client/spec.md`
 - **THEN** only the checks job runs, with the client tests
 
 #### Scenario: A release
-- **WHEN** CI runs by hand with deploy on
-- **THEN** every job runs, the agent is built for every system, and the deploy waits for all of them
+- **WHEN** the agent release runs
+- **THEN** the agent is built on Mac, Windows and ARM machines, and `pr-checks` never starts one
 
 #### Scenario: The tests file
 - **WHEN** the test jobs end, passed or failed
@@ -134,10 +140,10 @@ A release run (DEL-10) SHALL also build `dalan-windows-arm64.exe` with Native AO
 - **THEN** its `agent` folder has `dalan-windows-arm64.exe`, and `install.ps1` on a Windows ARM64 PC downloads it
 
 ### Requirement: DEL-11 A signed release manifest
-A release run (DEL-10) SHALL write `agent/manifest.json` (the agent's version and the SHA-256 of each agent file) and `agent/manifest.sig`, an ECDSA P-256 signature of it made with the repository secret `AGENT_SIGNING_KEY`, which never reaches the server; a release with no key SHALL stop. The agent SHALL hold the public key and accept only a manifest that it verifies. A server build (OPS-16) SHALL keep the signed files of the running release.
+The agent release (DEL-15) SHALL write `agent/manifest.json` (the agent's version and the SHA-256 of each agent file) and `agent/manifest.sig`, an ECDSA P-256 signature of it made with the repository secret `AGENT_SIGNING_KEY`, which never reaches the server; a release with no key SHALL stop. The agent SHALL hold the public key and accept only a manifest that it verifies. A server build (OPS-16) SHALL keep the signed files of the running release.
 
 #### Scenario: Release
-- **WHEN** a release is built
+- **WHEN** an agent release is built
 - **THEN** the signature of `manifest.json` checks with the agent's public key, and each hash matches its file
 
 #### Scenario: Changed file
@@ -151,9 +157,93 @@ A release run (DEL-10) SHALL write `agent/manifest.json` (the agent's version an
 - **THEN** the new release has the same signed agent files and manifest, not its own build of the Linux agent
 
 ### Requirement: DEL-13 The agent has the release's version
-A release run (DEL-10) SHALL build every agent file with the version of the release commit (OPS-17, without the `v`), and `dalan version` SHALL print it, so versions compare. A build outside a release keeps the version in the project file.
+The agent release (DEL-15) SHALL build every agent file with the agent's version (DEL-16), and `dalan version` SHALL print it, so versions compare. A build outside the agent release keeps the version in the project file.
 
 #### Scenario: Release
-- **GIVEN** the release commit is v1.250.0
+- **GIVEN** the agent's version at the release commit is 2.7.0
 - **WHEN** the agent files are built
-- **THEN** `dalan version` prints `dalan 1.250.0` and the manifest's version is 1.250.0
+- **THEN** `dalan version` prints `dalan 2.7.0` and the manifest's version is 2.7.0
+
+### Requirement: DEL-14 Checks by changed area
+`pr-checks` SHALL run only the parts the branch changes against main: Web (`client/`, `ui/`, `tests/client-e2e/`, `VERSION`), Server (`src/`, .NET tests and build files), Agent (`agent/`, `tests/console/`), and always Specs and scripts. Docs, scripts and other workflows add no part; any other file SHALL run every part.
+
+#### Scenario: Only the client
+- **WHEN** `pr-checks` runs for a branch that changes only `client/src/pages/not-found.ts`
+- **THEN** the client checks and tests, the browser tests and `Dalan.Host.Tests` (the server embeds the client) run with the always part, no agent is built, and `result` passes when they pass
+
+#### Scenario: The server
+- **WHEN** the branch changes `src/Relay/Dalan.Relay/Bots/BotEndpoints.cs`
+- **THEN** every .NET test project, the release smoke test, the browser tests and the Docker image run, and no agent is built
+
+#### Scenario: Only the agent
+- **WHEN** the branch changes only `agent/Dalan.Agent/Updater.cs`
+- **THEN** the agent is built and its console tests run, `Dalan.Sites.Tests` is the only .NET test, and the browser tests do not run
+
+#### Scenario: Only docs
+- **WHEN** the branch changes only `docs/UI.md` and `openspec/specs/client/spec.md`
+- **THEN** only the always part runs, with the client tests
+
+#### Scenario: An unknown file
+- **WHEN** the branch changes `nuget.config`
+- **THEN** every part runs
+
+#### Scenario: Only scripts
+- **WHEN** the branch changes only `deploy/deploy.sh` and `tests/deploy/deploy_test.sh`
+- **THEN** only the always part runs
+
+### Requirement: DEL-15 The agent release
+Workflow `agent-release` SHALL start when a push to main changes a non-`.md` file under `agent/` (or the workflow), and by hand. It SHALL build the six agent files of DEL-08 with the agent's version (DEL-16), each on its own system, sign them (DEL-11), put them in the server's agent folder by `deploy/agent-deploy.sh`, and tag the commit `agent-v<version>`. It SHALL NOT build or deploy the site.
+
+#### Scenario: A merge that changes the agent
+- **WHEN** a pull request that changes `agent/Dalan.Agent/Updater.cs` is merged
+- **THEN** `agent-release` starts, and after it the server's `/downloads/manifest.json` names the new version
+
+#### Scenario: A merge of only the site
+- **WHEN** a pull request that changes only `client/` is merged
+- **THEN** `agent-release` does not start
+
+#### Scenario: Agent folder on the server
+- **GIVEN** the server runs a release with an agent folder
+- **WHEN** `deploy/agent-deploy.sh` sends new signed files
+- **THEN** the current release's agent folder holds exactly the new files, it waits while the server builds (`pull.lock`), and the site is not restarted
+
+### Requirement: DEL-16 The agent's own version
+`agent/VERSION` SHALL hold the agent's major number (start 2; the owner raises it). The agent's version at a commit of main SHALL be `<major>.<n>.0`, `<n>` being the first-parent commits of main since `agent/VERSION` last changed that change a file under `agent/` that is not `.md`. `deploy/version.sh <checkout> <commit> agent` SHALL give it as `v<major>.<n>.0`; the site's version (OPS-17) SHALL NOT change.
+
+#### Scenario: A site commit
+- **GIVEN** the agent's version is 2.3.0
+- **WHEN** a commit that changes only `client/` lands on main
+- **THEN** the agent's version stays 2.3.0 and the site's version counts up
+
+#### Scenario: An agent commit
+- **GIVEN** the agent's version is 2.3.0
+- **WHEN** a commit that changes `agent/Dalan.Agent/Program.cs` lands on main
+- **THEN** the agent's version is 2.4.0
+
+#### Scenario: Above the old scheme
+- **GIVEN** an agent of 1.142.1 is installed
+- **WHEN** the server offers 2.1.0
+- **THEN** the agent sees a newer version and updates
+
+### Requirement: DEL-17 One result check
+The last job of `pr-checks`, `result`, SHALL always run, and SHALL fail when a part that ran failed or was cancelled. It is the one check a merge reads.
+
+#### Scenario: A part fails
+- **WHEN** the browser tests fail
+- **THEN** `result` fails
+
+#### Scenario: Parts skipped
+- **WHEN** only docs change and the checks pass
+- **THEN** `result` passes
+
+### Requirement: DEL-18 The agent release tries a system again
+In the agent release, a system whose job fails or gets no machine SHALL be built once more in the same run (macOS on its fallback image). The files SHALL reach the server only when all six are there.
+
+#### Scenario: No Mac machine comes
+- **GIVEN** the macOS arm64 job is cancelled without a machine
+- **WHEN** the first round ends
+- **THEN** it is built again on the fallback macOS image, and the release goes on when that passes
+
+#### Scenario: A file is missing
+- **WHEN** a system fails twice
+- **THEN** nothing reaches the server and the run fails

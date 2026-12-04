@@ -43,13 +43,24 @@ The visual workflow runs on PRs that touch UI paths. Feature files select their 
 
 ## 5. Commands
 
-The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs every step of `.github/workflows/ci.yml`, prints PASS or FAIL for each, and stops at the first failure. GitHub CI runs only by hand, once for each pull request (`gh api -X POST repos/bezzad/Dalan/actions/workflows/ci.yml/dispatches -f ref=<branch>`).
+The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs every step of `.github/workflows/pr-checks.yml`, prints PASS or FAIL for each, and stops at the first failure. GitHub's `pr-checks` runs only by hand, once for each pull request (`gh api -X POST repos/bezzad/Dalan/actions/workflows/pr-checks.yml/dispatches -f ref=<branch>`), and only the parts the branch changes (DEL-14, `scripts/ci-scope.sh`):
 
-CI in a private repository (DEL-10, m99): minutes cost money. GitHub Free gives $12 a month, which is 2,000 Linux minutes; a Mac minute costs about 10 Linux minutes, a Windows minute about 2, an ARM Linux minute a bit less than 1, and each job is rounded up to whole minutes. So a normal run is Linux only: about 30 minutes for a code change (build 3, tests 20 on three machines, browser tests 4, checks 2), about 3 for a change of only docs (`openspec/`, `docs/`, `*.md`: checks and client tests). A release (input `deploy`) also builds the agent on Mac, Windows and ARM (about 35 Linux minutes more) and deploys; run one after a change in `agent/`, or about once a week. At 2 to 3 pull requests a day, half of them docs only (archives), that is about 1,300 to 1,900 minutes a month with four releases; a CI run again after a fix adds to it. The tests artifact (about 200 MB) is deleted at the end of each run, and only a release keeps the release files (GitHub Free stores 500 MB).
+| Part | Files | Runs |
+|---|---|---|
+| Web | `client/`, `ui/`, `tests/client-e2e/`, `VERSION` | client check, build and tests, browser tests, `Dalan.Host.Tests` |
+| Server | `src/`, `tests/Dalan.*`, `Dalan.slnx`, `global.json`, `Dockerfile`, `scripts/publish.sh` | every .NET test (5 machines), release smoke test, browser tests, Docker image |
+| Agent | `agent/`, `tests/console/` | linux-x64 agent, `dalan console` tests, `Dalan.Sites.Tests` |
+| Specs and scripts | always | OpenSpec, rule check, delivery and deploy script tests, proxy test (and the client tests when no other part runs) |
+
+Docs, `deploy/`, other scripts and other workflows add no part; any other file runs every part. Read only the last job, **Result** (DEL-17): it is green when every part that ran passed. The advisory `ui-test` workflow is separate and does not block a merge.
+
+The agent for every system is built only by `agent-release` (DEL-15): it starts by itself when a merge to main changes `agent/` (not `.md`), builds the six files each on its own system, builds a failed or stuck one once more (macOS on `macos-15`), signs them and puts them in the server's agent folder, and tags `agent-vX.Y.0`. Its version is its own (DEL-16): `agent/VERSION` (2) and the number of merges that changed the agent. The site's version (`v1.N.M`) does not wait for it.
+
+CI in a private repository (DEL-10, m99): minutes cost money. GitHub Free gives $12 a month, which is 2,000 Linux minutes; a Mac minute costs about 10 Linux minutes, a Windows minute about 2, an ARM Linux minute a bit less than 1, and each job is rounded up to whole minutes. So `pr-checks` is Linux only: about 10 billed minutes for a client change, about 35 for a server change (tests on five machines), about 3 for a change of only docs. Only `agent-release` uses Mac, Windows and ARM machines (about 35 Linux minutes), and only after a merge that changes the agent. The tests artifact (about 200 MB) is deleted at the end of each run; an agent release keeps its files 3 days (GitHub Free stores 500 MB).
 
 `tests/delivery/ci_workflow_test.sh` fails when the two differ, so a new test script or test project goes into both.
 
-Tools it needs (it fails by name when one is missing): the .NET SDK of `global.json`, Node of the major version in `ci.yml` with npm, `clang` and `zlib1g-dev` (`sudo apt install clang zlib1g-dev`), `caddy` (the version `CADDY_VERSION` in `ci.yml`), and Docker or `DALAN_TEST_POSTGRES`. Without Docker only the image test is skipped.
+Tools it needs (it fails by name when one is missing): the .NET SDK of `global.json`, Node of the major version in `pr-checks.yml` with npm, `clang` and `zlib1g-dev` (`sudo apt install clang zlib1g-dev`), `caddy` (the version `CADDY_VERSION` in `pr-checks.yml`), and Docker or `DALAN_TEST_POSTGRES`. Without Docker only the image test is skipped.
 
 The test PostgreSQL keeps its data in memory (tmpfs, no `fsync`): on a busy disk the tests were slow and Docker could not stop the containers. `docker info` must reach the engine: on a computer with Docker Desktop installed but not running, `docker context use default`.
 

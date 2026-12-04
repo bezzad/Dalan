@@ -195,7 +195,7 @@ Only `install.sh`, `scripts/ci.sh` (the tests, docs/TESTING.md) and SSH need you
 
 ### Setup from GitHub (OPS-21)
 
-Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer is not needed. It runs after each merge to main that changes `deploy/`, `global.json` or `ci.yml`, and by hand (Actions, `server-setup`, "Run workflow"). It sends `SITES_DOMAIN`, `ARVAN_API_KEY` and `PULL_DEPLOY=1` (a new .NET SDK or Node reaches the server by itself); the other settings stay as the server has them. It reads the deploy user's key from the server, so `DEPLOY_SSH_KEY` stays the same. It waits for a deploy by hand, and the other way round.
+Workflow `server-setup` runs `install.sh` on a GitHub runner, so your computer is not needed. It runs after each merge to main that changes `deploy/`, `global.json` or `pr-checks.yml`, and by hand (Actions, `server-setup`, "Run workflow"). It sends `SITES_DOMAIN`, `ARVAN_API_KEY` and `PULL_DEPLOY=1` (a new .NET SDK or Node reaches the server by itself); the other settings stay as the server has them. It reads the deploy user's key from the server, so `DEPLOY_SSH_KEY` stays the same. It waits for a deploy by hand, and the other way round.
 
 | Repository secret (Settings, Secrets and variables, Actions, tab Secrets; m99) | Value |
 |---|---|
@@ -216,10 +216,12 @@ A deploy restarts Dalan. On a stop, live streams, long polls and site tunnels en
 
 Visitors do not see that gap (OPS-22, m73): Caddy asks `/ready` on `127.0.0.1:5000` every second and, while Dalan is down or not ready, holds each request (POST too) and sends it when Dalan is back, for at most `DALAN_UPSTREAM_WAIT` (60s; keep it more than `Dalan:ShutdownTimeoutSeconds`). Another value: `sudo systemctl edit caddy`, add `[Service]` and `Environment=DALAN_UPSTREAM_WAIT=90s`, then `sudo systemctl restart caddy`; `install.sh` keeps that file. The page is only slower for a few seconds. Two Dalan processes side by side are not possible: the bot queues, live updates and tunnels are in memory (`docs/ARCHITECTURE.md`, decision 78). The Caddyfile reaches the server only by `install.sh`: a server set up before m73 needs one more run.
 
-Fallbacks, both over SSH with `deploy/deploy.sh`: it sends the release with `rsync` to a new folder (only the parts that differ from the current release go over the network), checks `/ready` after the switch and rolls back by itself. It opens one SSH connection with up to 5 tries of 30 seconds (`SSH_TRIES`, `SSH_TIMEOUT`), because the link to Iran stalls now and then.
+The fallback, over SSH with `deploy/deploy.sh`: it sends the release with `rsync` to a new folder (only the parts that differ from the current release go over the network), checks `/ready` after the switch and rolls back by itself. It opens one SSH connection with up to 5 tries of 30 seconds (`SSH_TRIES`, `SSH_TIMEOUT`), because the link to Iran stalls now and then.
 
-- From your computer, when the server cannot reach GitHub: `bash scripts/build-release.sh out`, then `DEPLOY_HOST=root@<server> SYSTEMCTL=systemctl bash deploy/deploy.sh out manual-<name>` and `ssh root@<server> chown -R deploy:deploy /opt/dalan/releases`.
-- A release, a CI run by hand: Actions, workflow `ci`, "Run workflow" on `main`, tick "Release" (input `deploy`). It is the only way to build the Windows and macOS agents (`dalan-windows-x64.exe`, `dalan-windows-arm64.exe`, `dalan-macos-arm64`, `dalan-macos-x64`, DEL-08, DEL-12): run it after a change in `agent/`, or `gh workflow run ci --repo bezzad/Dalan --ref main -f deploy=true`. The server's own builds keep those files; after a signed release (DEL-11) they keep every agent file and the manifest. It needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
+- From your computer, when the server cannot reach GitHub: `bash scripts/build-release.sh out`, then `DEPLOY_HOST=root@<server> SYSTEMCTL=systemctl bash deploy/deploy.sh out manual-<name> "$(bash deploy/version.sh . HEAD)"` (on main, with its whole history) and `ssh root@<server> chown -R deploy:deploy /opt/dalan/releases`.
+  A release with no signed agent files keeps the server's ones (DEL-06).
+
+The agent (`dalan`) for every system comes only from workflow `agent-release` (DEL-15): it starts by itself after a merge to main that changes `agent/`, and by hand (Actions, `agent-release`, "Run workflow" on `main`). It builds the six files, signs them and puts them in the running release's agent folder with `deploy/agent-deploy.sh` (no restart; it waits while the server builds), then tags `agent-vX.Y.0`. The server's own builds keep every agent file and the manifest. It needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
 
 | Secret | Value |
 |---|---|

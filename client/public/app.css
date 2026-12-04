@@ -611,9 +611,9 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 .page ol { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; }
 .page p { color: var(--muted); }
 .page h3 { margin: 0; font-size: 18px; }
-a.button.primary { border-color: var(--brand); background: var(--brand); color: var(--on-brand); font-weight: 600; }
 /* Public pages: round pill buttons, like ngrok's. */
-.public a.button { padding: 0 18px; border-radius: 999px; background: transparent; }
+.public a.button { padding: 0 18px; border-radius: 999px; }
+.public a.button:where(:not(.primary)) { background: transparent; }
 .hero button, .hero a.button, .cta button, .cta a.button { min-height: 44px; }
 .public button.primary { border-radius: 999px; }
 a.button:hover, .public button:hover { border-color: var(--brand); }
@@ -770,7 +770,7 @@ ul.ticks li > span:not(.soon) { min-width: 0; }
 ul.ticks li .soon { margin-inline-start: auto; flex: none; }
 .offers h2, .security h2, .products h2, .try-now h2 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.25; }
 .offers article .badge-icon { width: 44px; height: 44px; }
-/* CLI-104: the icon and the title of a "What you get" or "Why Dalan" card on one line, the title in its middle. */
+/* Standard card header (docs/UI.md): an icon and a vertically centered title on the same row. */
 .card-head { display: flex; align-items: center; gap: var(--space-s); }
 .card-head > :first-child { flex: none; }
 .card-head h3 { margin: 0; min-width: 0; }

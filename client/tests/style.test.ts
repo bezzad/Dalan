@@ -1,4 +1,4 @@
-// Rules: CLI-71, CLI-48, CLI-13, CLI-07, CLI-58, CLI-76, CLI-94, CLI-103, CLI-104, CLI-105
+// Rules: CLI-71, CLI-48, CLI-13, CLI-07, CLI-58, CLI-76, CLI-94, CLI-103, CLI-104, CLI-105, CLI-175
 // Reads the style sheet: message sizes like Telegram Desktop, and button colours readable in both themes.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -86,12 +86,25 @@ test("CLI-175 client, console and standalone gates use canonical UI sources", ()
   const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
   const console = read("agent/Dalan.Agent/Console/web/app.css");
   assert.match(console, /^@import url\("tokens.css"\);\n@import url\("controls.css"\);/);
-  for (const sheet of [css, console]) {
-    assert.doesNotMatch(sheet, /--(?:bg|surface|text|muted|line|brand|control-line):/);
+  const consoleRadii = new Set(["--field-radius", "--radius-s", "--radius-m", "--radius-l"]);
+  for (const [file, sheet, allowed] of [
+    ["client app.css", css, new Set<string>()],
+    ["console app.css", console, consoleRadii],
+    ["ui/controls.css", controls, new Set<string>()],
+  ] as const) {
+    const declarations = sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|[;{])\s*(--[\w-]+)\s*:/g);
+    const overrides = [...declarations].map(match => match[1]!).filter(name => canonical.has(name) && !allowed.has(name));
+    assert.deepEqual(overrides, [], `${file} must use the shared token values`);
   }
   for (const file of ["agent/Dalan.Agent/Dalan.Agent.csproj", "src/Sites/Dalan.Sites/Dalan.Sites.csproj"]) {
     assert.match(read(file), /ui\/tokens\.css;[^"]*ui\/controls\.css/);
   }
+});
+
+test("CLI-175 Claude Code imports the canonical UI guide and other agents are directed to it", () => {
+  const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  assert.ok(/^@docs\/UI\.md$/m.test(read("CLAUDE.md")), "Use a Claude Code import in the root instructions");
+  assert.match(read("AGENTS.md"), /\[docs\/UI\.md\]\(docs\/UI\.md\)/, "Link the same guide from AGENTS.md");
 });
 
 test("CLI-76 section labels and small text on public pages are readable, with tokens for both languages", () => {

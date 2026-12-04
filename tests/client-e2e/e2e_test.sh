@@ -39,6 +39,9 @@
 # Rule: CON-44
 # Rule: CON-45
 # Rule: CON-46
+# Rule: CON-49
+# Rule: CON-51
+# Rule: CON-52
 # Rule: SITE-55
 # Rule: CLI-174
 # Rule: SITE-56
@@ -52,4 +55,4 @@ npm ci --no-audit --no-fund
 # On GitHub the runner also gets the system libraries the browsers need.
 npx playwright install ${CI:+--with-deps} --only-shell chromium
 npx playwright test
-echo "PASS CLI-26 CLI-72 CLI-50 CLI-81 CLI-90 CLI-101 CLI-102 CLI-103 CLI-104 CLI-105 CLI-106 CLI-107 CLI-109 CLI-110 CLI-111 CLI-112 CLI-115 CLI-116 CLI-135 CLI-143 CLI-156 CLI-157 CLI-161 CLI-163 CLI-164 SEC-16 CON-30 CON-31 CON-36 CON-38 CON-39 CON-40 CON-41 CON-45 the home page, the login card, the dashboard menu, the list pages, the setup flows, the guide layout, the viewers, the icon editor, the chat header, the message box, the own question box and the own domain, the console chat (copy button, project badge, select and delete many sessions) in Chromium"
+echo "PASS CLI-26 CLI-72 CLI-50 CLI-81 CLI-90 CLI-101 CLI-102 CLI-103 CLI-104 CLI-105 CLI-106 CLI-107 CLI-109 CLI-110 CLI-111 CLI-112 CLI-115 CLI-116 CLI-135 CLI-143 CLI-156 CLI-157 CLI-161 CLI-163 CLI-164 SEC-16 CON-30 CON-31 CON-36 CON-38 CON-39 CON-40 CON-41 CON-45 CON-53 the home page, the login card, the dashboard menu, the list pages, the setup flows, the guide layout, the viewers, the icon editor, the chat header, the message box, the own question box and the own domain, the console chat (copy button, project badge, select and delete many sessions) in Chromium"

@@ -1,0 +1,164 @@
+name: agent-release
+
+# DEL-15: the agent (`dalan`) for every system, signed and put in the server's agent folder; the site is not touched.
+# It starts when a merge to main changes the agent, or by hand on main. DEL-16: the agent's own version (agent/VERSION).
+# The systems are in .github/agent-systems.json: each is built and run on its own system and CPU (DEL-08, DEL-12, AGT-18).
+# DEL-18: a system that fails or gets no machine (GitHub's macOS machines queue now and then) is built once more,
+# on its fallback image; the files reach the server only when all of them are there.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agent/**'
+      - '!agent/**/*.md'
+      - '.github/workflows/agent-release.yml'
+      - '.github/agent-systems.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two releases never run at once; a newer one waits.
+concurrency:
+  group: agent-release
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  plan:
+    name: Version and systems
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # DEL-16: deploy/version.sh counts the agent's commits of main.
+      - id: plan
+        run: |
+          version=$(bash deploy/version.sh . HEAD agent)
+          echo "Agent version ${version#v}"
+          echo "version=${version#v}" >> "$GITHUB_OUTPUT"
+          echo "systems=$(jq -c . .github/agent-systems.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.systems) }}
+    name: agent (${{ matrix.rid }})
+    steps: &build
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Agent with Native AOT
+        shell: bash
+        env:
+          DALAN_AGENT_VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          bash tests/delivery/agent_smoke_test.sh agent-out ${{ matrix.rid }}
+          mkdir agent-dist && mv agent-out/${{ matrix.from }} agent-dist/${{ matrix.file }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-${{ matrix.rid }}
+          path: agent-dist
+          retention-days: 3
+
+  # DEL-18: the systems with no file after the first round.
+  missing:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      systems: ${{ steps.missing.outputs.systems }}
+    steps:
+      - id: missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEMS: ${{ needs.plan.outputs.systems }}
+        run: |
+          have=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '[.artifacts[].name]')
+          missing=$(jq -c --argjson have "$have" '[.[] | select(("agent-" + .rid) as $name | $have | index($name) | not)]' <<< "$SYSTEMS")
+          echo "Built again: $missing"
+          echo "systems=$missing" >> "$GITHUB_OUTPUT"
+
+  retry:
+    needs: [plan, missing]
+    if: ${{ !cancelled() && needs.missing.result == 'success' && needs.missing.outputs.systems != '[]' }}
+    runs-on: ${{ matrix.fallback }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.missing.outputs.systems) }}
+    name: agent again (${{ matrix.rid }})
+    steps: *build
+
+  publish:
+    name: Sign and put on the server
+    needs: [plan, build, retry]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.retry.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: write # the agent-v<version> tag
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: agent-*
+          path: agent
+          merge-multiple: true
+
+      - name: Every system is there
+        env:
+          SYSTEMS: ${{ needs.plan.outputs.systems }}
+        run: |
+          for file in $(jq -r '.[].file' <<< "$SYSTEMS"); do [ -f "agent/$file" ] || { echo "Missing agent/$file"; exit 1; }; done
+          chmod 755 agent/dalan-*
+
+      # DEL-11: the private key is in this step only and never on the server.
+      - name: Sign
+        env:
+          AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          [ "$(agent/dalan-linux-x64 version | cut -d' ' -f2)" = "$VERSION" ] || { echo "dalan-linux-x64 is not $VERSION"; exit 1; }
+          bash scripts/sign-agent.sh agent "$VERSION"
+
+      - name: SSH key
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+
+      - name: Put on the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: bash deploy/agent-deploy.sh agent
+
+      - name: Tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: agent-v${{ needs.plan.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null ||
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA" ]
+          echo "Agent $TAG is on the server"
