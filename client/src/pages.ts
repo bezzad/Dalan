@@ -68,44 +68,44 @@ export function pageFor(path: string, loggedIn: boolean): Page {
 /** CLI-26: the three messages of DESIGN section 13, in this order. Never "free tunnel". */
 export const landing: Record<Lang, { title: string; text: string }[]> = {
   fa: [
-    { title: "برنامه‌ی خود را روی کامپیوتر خودتان اجرا کنید", text: "نیازی به خرید سرور نیست. بات یا سایت روی کامپیوتر خانه یا محل کارتان اجرا می‌شود و دالان کاربران را به آن می‌رساند. به هیچ تنظیمی روی مودم یا اینترنت نیاز نیست." },
-    { title: "کاربران واقعی، تأییدشده با ایمیل یا پیامک", text: "هویت همه‌ی کاربران دالان با ایمیل یا پیامک تأیید شده است؛ نیازی نیست خودتان سیستم ورود بسازید." },
-    { title: "حتی در زمان قطعی اینترنت بین‌الملل کار می‌کند", text: "سرورهای دالان در ایران است؛ بات شما و کاربرانش بدون اینترنت بین‌الملل هم به هم متصل می‌شوند." },
+    { title: "اجرا روی کامپیوتر خودتان", text: "بات یا سایت را روی کامپیوتر خانه یا محل کارتان اجرا کنید. دالان کاربران را به آن وصل می‌کند. به خرید سرور یا تنظیم مودم نیازی ندارید." },
+    { title: "کاربران تأییدشده با ایمیل یا پیامک", text: "دالان ایمیل یا شماره‌ی موبایل کاربران را تأیید می‌کند. برای بات خود به ساخت صفحه‌ی ورود نیاز ندارید." },
+    { title: "دسترسی در زمان قطعی اینترنت بین‌الملل", text: "سرورهای دالان در ایران هستند. وقتی اینترنت بین‌الملل قطع است، بات و کاربران داخل کشور همچنان می‌توانند با هم ارتباط داشته باشند." },
   ],
   en: [
-    { title: "Run your app from your own computer", text: "Do not buy a server. Your bot or site stays on your home or office computer, and Dalan brings your users to it. Nothing to set up on your modem or internet." },
-    { title: "Get real users, verified by email or SMS", text: "Every Dalan user is verified by email or SMS. You do not need to build a login." },
-    { title: "Keep working when outside links are down", text: "Dalan's servers are inside the country. Your bot and its users still reach each other when links to the outside world are down." },
+    { title: "Run on your own computer", text: "Run your bot or site on a computer at home or at work. Dalan connects your users to it. You do not need to rent a server or configure your router." },
+    { title: "Users verified by email or SMS", text: "Dalan verifies users by email or SMS. You do not need to build a sign-in page for your bot." },
+    { title: "Stay reachable when outside links are down", text: "Dalan's servers are inside the country. Users inside the country can still reach your bot when international connectivity is down." },
   ],
 };
 
 /** CLI-56: what Dalan does, for the about page. One language is shown at a time; no owner name. */
 export const about: Record<Lang, { title: string; text: string }[]> = {
   fa: [
-    { title: "دالان چیست؟", text: "دالان یک سرویس ایرانی است که بات یا سایتِ روی کامپیوتر خانه یا محل کار شما را در دسترس همه قرار می‌دهد. کاربران در دالان با بات شما گفت‌وگو می‌کنند یا سایت شما را باز می‌کنند. نیازی به خرید سرور یا تنظیم مودم نیست." },
-    { title: "چه خدماتی می‌دهیم؟", text: "بات: پیام کاربران را به بات شما می‌رساند و پاسخ بات را به کاربران برمی‌گرداند؛ بات‌هایی که برای تلگرام نوشته شده‌اند بدون تغییر در کد روی دالان کار می‌کنند؛ فقط آدرس سرور و توکن عوض می‌شود. سایت: وب‌سایتی که روی کامپیوتر شما اجرا می‌شود، یک آدرس ثابت می‌گیرد که همه می‌توانند باز کنند." },
-    { title: "چرا دالان؟", text: "سرورهای دالان در ایران است؛ بنابراین بات‌ها و سایت‌ها در زمان قطعی اینترنت بین‌الملل هم در دسترس کاربران می‌مانند. هویت همه‌ی کاربران با ایمیل یا پیامک تأیید می‌شود و شماره‌ی موبایل کاربران هرگز به بات‌ها داده نمی‌شود." },
-    { title: "برای چه کسانی؟", text: "برای برنامه‌نویسان، کسب‌وکارهای کوچک و هر کسی که می‌خواهد بات یا برنامه‌ی خود را بدون هزینه‌ی سرور در اختیار کاربران ایرانی قرار دهد." },
+    { title: "دالان چیست؟", text: "دالان سرویسی ایرانی برای انتشار بات‌ها و سایت‌هایی است که روی کامپیوتر خودتان اجرا می‌شوند. کاربران از طریق دالان با بات شما گفت‌وگو می‌کنند یا سایتتان را باز می‌کنند." },
+    { title: "بات‌ها و سایت‌ها", text: "دالان پیام کاربران را به بات شما می‌رساند و پاسخ بات را به آن‌ها برمی‌گرداند. برای اتصال بات تلگرام، آدرس سرور و توکن را عوض کنید. وب‌سایتی که روی کامپیوترتان اجرا می‌شود هم می‌تواند یک آدرس ثابت در دالان داشته باشد." },
+    { title: "دسترسی و حریم خصوصی", text: "سرورهای دالان در ایران هستند تا کاربران داخل کشور هنگام قطعی اینترنت بین‌الملل هم به بات‌ها و سایت‌ها دسترسی داشته باشند. دالان ایمیل یا شماره‌ی موبایل کاربران را تأیید می‌کند و شماره‌ی آن‌ها را در اختیار بات‌ها نمی‌گذارد." },
+    { title: "دالان برای چه کسانی است؟", text: "برای برنامه‌نویسان، کسب‌وکارهای کوچک و هر کسی که می‌خواهد بات یا سایتی را بدون خرید سرور در دسترس کاربران قرار دهد." },
   ],
   en: [
-    { title: "What is Dalan?", text: "Dalan puts the bot or site on your home or office computer in front of everyone. Users talk to your bot or open your site through Dalan. You do not need to buy a server or set up your modem." },
-    { title: "What we offer", text: "Bots: Dalan brings your users' messages to your bot and its answers back to them; bots written for Telegram work on Dalan with no code change; only the server address and the token change. Sites: a website that runs on your computer gets a fixed address that everyone can open." },
-    { title: "Why Dalan", text: "Dalan's servers are inside the country, so bots and sites stay reachable when links to the outside world are down. Every user is verified by email or SMS, and a bot never gets a user's phone number." },
-    { title: "Who it is for", text: "Developers, small businesses and anyone who wants to bring a bot or an app to their users without paying for a server." },
+    { title: "What is Dalan?", text: "Dalan makes bots and sites on your own computer accessible online. Visitors can chat with your bot or open your site through Dalan." },
+    { title: "Bots and sites", text: "Dalan delivers users' messages to your bot and sends its replies back. To connect a Telegram bot, change its server address and token. You can also give a website on your computer a fixed Dalan address." },
+    { title: "Availability and privacy", text: "Dalan's servers are inside the country, so local users can still reach bots and sites when international connectivity is down. Dalan verifies users by email or SMS and keeps their phone numbers private from bots." },
+    { title: "Who Dalan is for", text: "Dalan is for developers, small businesses and anyone who wants to share a bot or site without renting a server." },
   ],
 };
 
-/** CLI-26, CLI-136: the hero at the top of the landing page: a few words, like ngrok's (owner, 2026-11-29). `glow` is drawn in the accent on its own line. */
+/** CLI-26, CLI-136: `glow` is drawn in the accent on its own line. */
 export const hero: Record<Lang, { title: string; glow: string; text: string }> = {
   fa: {
-    title: "بات و سایت شما،",
-    glow: "آنلاین از خانه",
-    text: "رایگان. بدون سرور، بدون تنظیم مودم.",
+    title: "بات و سایت‌تان را",
+    glow: "آنلاین کنید",
+    text: "رایگان، از روی کامپیوتر خودتان. بدون خرید سرور یا تنظیم مودم.",
   },
   en: {
-    title: "Your bot and site,",
-    glow: "online from home",
-    text: "Free. No server, no modem setup.",
+    title: "Bring your bots",
+    glow: "and sites online",
+    text: "Free to run from your computer. No server rental or router setup.",
   },
 };
 
@@ -120,16 +120,16 @@ export interface Product {
 /** CLI-26: the plans: the product cards and the words of their traffic pictures. Both are built (CLI-39). */
 export const products: Record<Lang, Product[]> = {
   fa: [
-    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "کاربر در دالان پیام می‌فرستد و بات روی کامپیوتر شما پیام را می‌گیرد و پاسخ می‌دهد. بات‌های دالان همان ساختار بات تلگرام را دارند؛ بات تلگرام شما بدون تغییر در کد به دالان می‌آید، فقط آدرس سرور را به دالان بدهید.", soon: false, guide: "/guide/bot",
+    { label: "بات", title: "اتصال کاربران به بات شما", text: "کاربران در دالان پیام می‌فرستند و بات روی کامپیوتر شما پاسخ می‌دهد. برای اتصال بات تلگرام، آدرس سرور و توکن را در تنظیمات بات عوض کنید. این کار بدون تغییر در کد بات انجام می‌شود.", soon: false, guide: "/guide/bot",
       from: "کاربران تأییدشده", branches: [{ via: "پیام", to: "@shop_bot" }, { via: "پیام", to: "@game_bot" }], frame: "کامپیوتر شما · در خانه", guards: ["جلوگیری از سوءاستفاده", "بررسی امنیتی پیش از ارسال پیامک", "ثبت گزارش ورودها"] },
-    { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "یک برنامه‌ی کوچک دالان روی کامپیوتر شما، سایت‌تان را با یک آدرس ثابت به همه نشان می‌دهد.", soon: false, guide: "/guide/site",
+    { label: "سایت‌ها", title: "یک آدرس ثابت برای سایت شما", text: "برنامه‌ی رابط دالان را روی همان کامپیوتر اجرا کنید تا بازدیدکنندگان بتوانند سایت شما را با یک آدرس ثابت باز کنند.", soon: false, guide: "/guide/site",
       from: "بازدیدکنندگان", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "کامپیوتر شما", guards: ["آدرس امن (HTTPS)", "آدرس ثابت", "ثبت گزارش ورودها"] },
   ],
   en: [
-    { label: "Bots", title: "A passage between users and your bot", text: "Users write in Dalan. The bot on your computer gets each message and answers. Dalan bots work like Telegram bots: move your Telegram bot with no code change, just point its server address to Dalan.", soon: false, guide: "/guide/bot",
-      from: "Verified users", branches: [{ via: "messages", to: "@shop_bot" }, { via: "messages", to: "@game_bot" }], frame: "Your computer · at home", guards: ["Abuse limits", "Robot check before SMS", "Login log"] },
-    { label: "Sites", title: "A site on your computer, at a fixed address", text: "A small Dalan program on your computer shows your site to everyone, at a fixed address.", soon: false, guide: "/guide/site",
-      from: "Visitors", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "Your computer", guards: ["Safe address (HTTPS)", "Fixed address", "Login log"] },
+    { label: "Bots", title: "Connect users to your bot", text: "Users send messages in Dalan and the bot on your computer replies. To move a Telegram bot with no code change, update its server address and token in your bot settings.", soon: false, guide: "/guide/bot",
+      from: "Verified users", branches: [{ via: "messages", to: "@shop_bot" }, { via: "messages", to: "@game_bot" }], frame: "Your computer · at home", guards: ["Abuse limits", "Abuse check before SMS", "Login log"] },
+    { label: "Sites", title: "Give your site a fixed address", text: "Run the Dalan app on your computer so visitors can open your site at a fixed address.", soon: false, guide: "/guide/site",
+      from: "Visitors", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "Your computer", guards: ["HTTPS", "Fixed address", "Login log"] },
   ],
 };
 
@@ -207,7 +207,7 @@ export const offers: Record<Lang, OfferGroup[]> = {
 
 /** CLI-26: what Dalan really does for safety (CLAUDE.md rules 5, 7, 8 and 13). */
 export const security: Record<Lang, string[]> = {
-  fa: ["کاربران تأییدشده با ایمیل یا پیامک", "بات هرگز شماره‌ی کاربر را نمی‌بیند", "توکن بات به‌صورت امن", "رمز عبور به‌صورت امن",
+  fa: ["کاربران تأییدشده با ایمیل یا پیامک", "بات هرگز شماره‌ی کاربر را نمی‌بیند", "نگهداری امن توکن بات", "نگهداری امن رمز عبور",
     "جلوگیری از سوءاستفاده در همه‌ی بخش‌ها", "بررسی امنیتی پیش از هر پیامک", "ثبت گزارش فعالیت‌های مدیر", "سرور در ایران", "بدون اسکریپت و فونت خارجی", "فقط HTTPS"],
   en: ["Users verified by email or SMS", "Bots never see phone numbers", "Bot tokens kept safe", "Passwords kept safe", "Abuse limits everywhere",
     "A robot check before each SMS", "Admin audit log", "Servers inside the country", "No foreign scripts or fonts", "HTTPS only"],
@@ -223,10 +223,10 @@ export const stripLabel: Record<Lang, string> = {
 
 /** CLI-26: "Try it now": the one install line of the site agent, with links to both guides (owner, 2026-11-28). */
 export const tryNow: Record<Lang, { label: string; title: string; glow: string; text: string; site: string; bot: string }> = {
-  fa: { label: "سایت روی کامپیوتر شما", title: "سایت خود را از کامپیوتر خودتان آنلاین کنید", glow: "همین حالا",
-    text: "برنامه‌ی رابط دالان را با یک خط نصب کنید؛ بقیه‌ی کار در راهنما است.", site: "راهنمای سایت", bot: "راهنمای بات" },
-  en: { label: "Share a local site", title: "Put a site on your computer online", glow: "Right now",
-    text: "Install the small Dalan program with one line; the guide does the rest.", site: "Site guide", bot: "Bot guide" },
+  fa: { label: "سایت روی کامپیوتر شما", title: "سایت خود را منتشر کنید", glow: "همین حالا",
+    text: "برنامه‌ی رابط دالان را با یک دستور نصب کنید و مراحل بعد را در راهنمای سایت ببینید.", site: "راهنمای سایت", bot: "راهنمای بات" },
+  en: { label: "Share a local site", title: "Publish a site from your computer", glow: "Right now",
+    text: "Install the Dalan app with one command, then follow the site guide.", site: "Site guide", bot: "Bot guide" },
 };
 
 /** CLI-106: the live demo of "Try it now": a site in a browser and the terminal that serves it. */
@@ -243,10 +243,10 @@ export const closing: Record<Lang, { title: string; glow: string; text: string }
 
 /** CLI-26: the small labels above the landing sections and the words of the footer. */
 export const labels: Record<Lang, Record<"plans" | "plansTitle" | "getStarted" | "offers" | "offersTitle" | "why" | "security" | "soon" | "resources" | "product" | "start", string>> = {
-  fa: { plans: "محصولات ما", plansTitle: "چه چیزی را می‌خواهید آنلاین کنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "هر آنچه برای ارتباط کاربران با کامپیوتر شما لازم است",
-    why: "چرا دالان؟", security: "امنیت، از همان ابتدا", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "شروع کنید (رایگان)" },
-  en: { plans: "Our products", plansTitle: "What do you want to put online?", getStarted: "Get started", offers: "What you get", offersTitle: "Everything to bring users to your computer",
-    why: "Why Dalan", security: "Security from day one", soon: "Soon", resources: "Resources", product: "Product", start: "Get started (free)" },
+  fa: { plans: "محصولات ما", plansTitle: "چه چیزی را می‌خواهید آنلاین کنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "ابزارهای اتصال بات‌ها و سایت‌ها",
+    why: "چرا دالان؟", security: "امنیت و حریم خصوصی", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "شروع کنید (رایگان)" },
+  en: { plans: "Our products", plansTitle: "What do you want to put online?", getStarted: "Get started", offers: "What you get", offersTitle: "Tools for connecting bots and sites",
+    why: "Why Dalan", security: "Security and privacy", soon: "Soon", resources: "Resources", product: "Product", start: "Get started (free)" },
 };
 
 /** CLI-27: the six points of DESIGN section 13. `n` writes a number in the page's digits. */
@@ -256,7 +256,7 @@ export function privacyPoints(lang: Lang, numbers: PublicNumbers, n: (value: num
     "یک بات فقط زمانی در ویترین نمایش داده می‌شود که توسعه‌دهنده‌اش درخواست دهد و مدیر دالان آن را تأیید کند. هر بات در ابتدا خصوصی است.",
     "بات شناسه و نام شما در دالان را می‌بیند، اما هرگز شماره‌ی موبایل شما را نمی‌بیند.",
     "پیام‌ها بدون رمزنگاری سرتاسری از سرور دالان عبور می‌کنند؛ بنابراین دالان از نظر فنی می‌تواند آن‌ها را بخواند.",
-    `از هر گفت‌وگو فقط ${m} پیام آخر، و نه قدیمی‌تر از ${d} روز، نگهداری می‌شود. فایل‌ها پس از ${f} روز حذف می‌شوند.`,
+    `از هر گفت‌وگو حداکثر ${m} پیام آخر را نگه می‌داریم. پیام‌های قدیمی‌تر از ${d} روز و فایل‌های قدیمی‌تر از ${f} روز حذف می‌شوند.`,
     "کامپیوتری که بات روی آن اجرا می‌شود متعلق به سازنده‌ی بات است. دالان فقط پیام‌ها را میان دو طرف منتقل می‌کند و مسئولیتی در قبال روشن بودن آن کامپیوتر ندارد.",
     `دالان آدرس IP، پورت و زمان اتصال کاربران و بات‌ها را ${a} روز نگهداری می‌کند تا بتواند به شکایت‌های قانونی پاسخ دهد.`,
   ] : [
@@ -277,18 +277,18 @@ export function faqItems(lang: Lang, numbers: PublicNumbers, n: (value: number) 
     ? ` در بالای گفت‌وگو می‌بینید بات آخرین بار چه زمانی آنلاین بوده است. پیامی که بات در ${e} ثانیه دریافت نکند، با علامت «تحویل نشد» مشخص می‌شود.`
     : ` The chat shows when the bot was last online. A message the bot does not read within ${e} seconds is marked "not delivered".`;
   const questions = lang === "fa" ? [
-    "آیا بات من به‌طور خودکار به همه نمایش داده می‌شود؟",
+    "آیا بات من خودکار در ویترین نمایش داده می‌شود؟",
     "آیا بات شماره‌ی موبایل مرا می‌بیند؟",
     "آیا دالان پیام‌های مرا می‌خواند؟",
     "پیام‌هایم تا چه مدت نگهداری می‌شوند؟",
-    "اگر بات پاسخ ندهد چه می‌شود؟",
+    "اگر بات پیامم را دریافت نکند چه می‌شود؟",
     "چرا دالان آدرس IP مرا نگه می‌دارد؟",
   ] : [
-    "Is my bot shown to everyone by itself?",
+    "Will my bot appear in the showcase automatically?",
     "Can a bot see my mobile number?",
     "Does Dalan read my messages?",
     "How long are my messages kept?",
-    "What if the bot does not answer?",
+    "What if the bot does not receive my message?",
     "Why does Dalan keep my IP address?",
   ];
   return questions.map((question, i) => ({ question, answer: answers[i]! }));
@@ -389,7 +389,7 @@ export const privacyPrefs: Record<Lang, {
     reject: "رد",
     accept: "پذیرش",
     title: "تنظیمات حریم خصوصی",
-    intro: "تعیین کنید دالان چه چیزی را در مرورگر شما نگه دارد. برای اینکه بدانید چه چیزی را و چرا نگه می‌داریم، صفحه‌ی حریم خصوصی را بخوانید.",
+    intro: "انتخاب کنید دالان چه داده‌هایی را در مرورگر شما ذخیره کند. جزئیات را در صفحه‌ی حریم خصوصی بخوانید.",
     privacyButton: "حریم خصوصی",
     cardTitle: "انتخاب کنید داده‌هایتان چگونه استفاده شود",
     cardText: "هر چیزی که نگه می‌داریم در یکی از دو گروه است. گروه ضروری همیشه روشن است و گروه اختیاری به انتخاب شماست. هر مورد را باز کنید تا ببینید چه چیزی را نگه می‌دارد.",
@@ -409,7 +409,7 @@ export const privacyPrefs: Record<Lang, {
         { name: "__Host-dalan_session", what: "نشست ورود؛ جاوااسکریپت به آن دسترسی ندارد." },
         { name: "__Host-dalan_refresh", what: "نشست را بدون ورود دوباره تمدید می‌کند." },
       ] },
-      { title: "امنیت", text: "حساب شما را در برابر ورود جعلی حفظ می‌کند.", keeps: [
+      { title: "امنیت", text: "به شناسایی ورود از مرورگر یا دستگاه جدید کمک می‌کند.", keeps: [
         { name: "__Host-dalan_trusted", what: "فقط اگر «در این دستگاه دیگر کد نخواه» را انتخاب کنید." },
         { name: "__Host-dalan_device", what: "این مرورگر را می‌شناسد تا ورود از دستگاهی تازه به شما هشدار داده شود." },
         { name: "__Host-dalan_github", what: "چند دقیقه، هنگام ورود با GitHub." },
@@ -433,7 +433,7 @@ export const privacyPrefs: Record<Lang, {
     reject: "Reject",
     accept: "Accept",
     title: "Privacy preferences",
-    intro: "Decide what Dalan keeps in your browser. For what we collect and why, read our privacy page.",
+    intro: "Choose what Dalan can store in your browser. Read the privacy page to see what we keep and why.",
     privacyButton: "Privacy",
     cardTitle: "Choose how we use your data",
     cardText: "Everything we keep falls under one of two groups. Required stays on. Optional is your call. Open an item to see what it keeps.",
@@ -453,7 +453,7 @@ export const privacyPrefs: Record<Lang, {
         { name: "__Host-dalan_session", what: "Your sign-in; scripts cannot read it." },
         { name: "__Host-dalan_refresh", what: "Renews your sign-in without logging in again." },
       ] },
-      { title: "Security", text: "Keeps your account safe from forged logins.", keeps: [
+      { title: "Security", text: "Helps Dalan recognize a browser or detect a sign-in from a new device.", keeps: [
         { name: "__Host-dalan_trusted", what: "Only if you choose \"Don't ask for the code on this device\"." },
         { name: "__Host-dalan_device", what: "Knows this browser, so a login from a new device sends you an alert." },
         { name: "__Host-dalan_github", what: "A few minutes, while you log in with GitHub." },

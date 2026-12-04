@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const casesByArea = {
-  public: ["home", "404", "guide-index"],
-  dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
+  public: ["home", "404", "guide-index", "about", "contact", "faq", "privacy", "privacy-preferences"],
+  dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users", "dashboard-bots", "admin-backup"],
   auth: ["login", "authorize"],
-  guides: ["guide-index", "bot-guide", "site-guide"],
+  guides: ["guide-index", "bot-guide", "site-guide", "login-guide"],
   chat: ["chat", "chat-offline"],
-  console: ["console-chat", "console-settings"],
+  console: ["console-chat", "console-settings", "console-sessions"],
   gates: ["passkey-login", "passkey-register", "site-offline", "site-missing"],
   gallery: ["gallery"],
 };

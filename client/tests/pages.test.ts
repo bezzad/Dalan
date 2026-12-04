@@ -29,14 +29,14 @@ test("CLI-26 the bot card shows users, Dalan and your computer at home", () => {
   for (const product of [...products.en, ...products.fa]) assert.equal(product.branches.length, 2);
 });
 
-test("CLI-26 the bot card says a Telegram bot moves with no code change, only the address", () => {
+test("CLI-26 the bot card says a Telegram bot moves with no code change, by updating settings", () => {
   const [en, fa] = [products.en[0]!.text, products.fa[0]!.text];
   assert.match(en, /Telegram/);
   assert.match(en, /no code change/);
-  assert.match(en, /server address/);
+  assert.match(en, /server address and token/);
   assert.match(fa, /تلگرام/);
   assert.match(fa, /بدون تغییر در کد/);
-  assert.match(fa, /آدرس سرور/);
+  assert.match(fa, /آدرس سرور و توکن/);
 });
 
 test("CLI-26 two plans, both built, each opens its own guide", () => {
@@ -167,7 +167,7 @@ test("CLI-126 beginner texts use plain words, not how Dalan works inside", () =>
 });
 
 test("CLI-126 the hero and the closing call name both bots and sites", () => {
-  assert.match(hero.en.title, /bot and site/);
+  assert.match(`${hero.en.title} ${hero.en.glow}`, /bots and sites/);
   assert.match(hero.fa.title, /بات و سایت/);
   assert.match(closing.en.glow, /bot or site/);
   assert.match(closing.fa.glow, /بات یا سایت/);

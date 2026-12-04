@@ -430,7 +430,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
       "aria-label": t("backupKeepValue"), value: String(state.retention?.value ?? 14) });
     const save = h("button", { type: "submit" }, t("save"));
     const daily = h("form", {
-      class: "card column",
+      class: "card column backup-retention",
       onsubmit: event => {
         event.preventDefault();
         const number = retentionValue(value.value);

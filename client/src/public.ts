@@ -3,6 +3,7 @@ import { api, ApiError } from "./api.ts";
 import { errorText } from "./app.ts";
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
+import { field } from "./field.ts";
 import { botFace } from "./icon.ts";
 import { gate } from "./logo.ts";
 import { tunnel } from "./tunnel.ts";
@@ -586,8 +587,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       },
     },
     h("p", {}, t("contactNote")),
-    h("label", { for: "contact-email" }, t("email")), email,
-    h("label", { for: "contact-text" }, t("contactText")), text,
+    field(email.id, t("email"), email),
+    field(text.id, t("contactText"), text),
     send, done);
   }
 

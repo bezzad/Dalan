@@ -343,7 +343,7 @@ form.compose > button.mic .icon { width: 20px; height: 20px; }
 /* CLI-86 and CLI-87: the box grows to --compose-max-height, then scrolls; the expand button sits in its corner. Its own class:
    ".box" is the landing page's diagram box (mono font, border), which must not reach the message box. */
 form.compose .compose-box { position: relative; flex: 1; min-width: 0; display: flex; }
-form.compose textarea { min-height: var(--compose-row); padding-block: calc((var(--compose-row) - 2px - 24px) / 2); line-height: 24px; max-height: var(--compose-max-height); overflow-y: auto; }
+form.compose textarea { min-height: var(--compose-row); padding-block: calc((var(--compose-row) - 2px - 24px) / 2); border-color: var(--control-line); line-height: 24px; max-height: var(--compose-max-height); overflow-y: auto; }
 form.compose .compose-box button.expand { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; min-height: 28px; width: 28px; padding: 0; border: 0; background: var(--surface); color: var(--muted); }
 form.compose .compose-box button.expand[hidden] { display: none; }
 form.compose .compose-box button.expand .icon { width: 16px; height: 16px; }
@@ -556,6 +556,8 @@ main.wide .card .row { flex-wrap: wrap; }
 .flow-create { display: flex; flex-direction: column; gap: 12px; }
 /* CLI-24 and CLI-49: My bots rows open the bot's page; the page head; the icon picker. */
 .bot-list a.line, .app-list a.line { color: inherit; text-decoration: none; flex-wrap: nowrap; }
+.bot-list .who { min-inline-size: 0; overflow-wrap: anywhere; }
+.bot-list a.line > .note { max-inline-size: 35%; text-align: end; }
 .bot-list a.line:hover strong, .app-list a.line:hover strong { color: var(--brand); }
 .card.create .field.icon { grid-column: 1 / -1; }
 .icon-row { align-items: center; }
@@ -602,11 +604,13 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 [dir="rtl"] .page .content:not(:has(.hero)) { margin-inline-end: auto; }
 /* CLI-57: the contact form. A locked email looks locked. */
 .contact textarea { min-height: 8em; }
+.contact :is(input, textarea) { border-color: var(--control-line); }
 .contact input[readonly] { color: var(--muted); }
 .contact > button[type="submit"] { align-self: flex-start; }
 /* ADM-17: a message the admin has not read yet. */
 .admin .card.unread { border-inline-start: 4px solid var(--brand); }
 .admin .card p.text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.backup-retention :is(select, input) { max-inline-size: 100%; border-color: var(--control-line); border-radius: var(--field-radius); }
 .page h2.title { font-size: var(--text-title); }
 .page ol { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; }
 .page p { color: var(--muted); }

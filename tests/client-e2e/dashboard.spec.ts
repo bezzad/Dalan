@@ -18,3 +18,26 @@ test("CLI-81 every side menu item is the top element where it is drawn, and take
     await expect(page).toHaveURL(/#apps$/);
   }
 });
+
+for (const lang of ["en", "fa"]) {
+  test(`CLI-81 CLI-141 bot rows and backup retention fit at 320px (${lang})`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript(language => localStorage.setItem("dalan.lang", language), lang);
+    await context.addCookies(["full=1", "persona=admin"].map(cookie => {
+      const [name, value] = cookie.split("=");
+      return { name: name!, value: value!, url: "http://localhost:4173" };
+    }));
+
+    await page.goto("/dashboard/bots");
+    const bot = page.locator(".bot-list a.line").first();
+    await expect(bot).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await bot.evaluate(row => row.scrollWidth <= row.clientWidth)).toBe(true);
+
+    await page.goto("/dashboard/admin/backup");
+    const keep = page.locator("#backup-keep");
+    await expect(keep).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await keep.evaluate(select => select.getBoundingClientRect().width <= select.parentElement!.clientWidth)).toBe(true);
+  });
+}

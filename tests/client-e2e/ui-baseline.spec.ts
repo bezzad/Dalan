@@ -8,23 +8,32 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; focus?: string };
 
 const cases: Example[] = [
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
+  { name: "about", path: "/about", ready: ".content article, .content .card", cookies: { guest: "1" } },
+  { name: "contact", path: "/contact", ready: "form.contact", cookies: { guest: "1" } },
+  { name: "faq", path: "/faq", ready: ".content .card", cookies: { guest: "1" } },
+  { name: "privacy", path: "/privacy", ready: ".content .card", cookies: { guest: "1" } },
+  { name: "privacy-preferences", path: "/privacy-preferences", ready: ".prefs-item", cookies: { guest: "1" } },
   { name: "404", path: "/missing-page", ready: ".not-found", status: 404, cookies: { guest: "1" } },
   { name: "guide-index", path: "/guide", ready: ".choices article", cookies: { full: "1" } },
   { name: "bot-guide", path: "/guide/bot", ready: "ol.flow", cookies: { full: "1" } },
   { name: "site-guide", path: "/guide/site", ready: "ol.flow", cookies: { full: "1" } },
+  { name: "login-guide", path: "/guide/login", ready: "ol.stepper", cookies: { guest: "1" } },
   { name: "login", path: "/dashboard/profile", ready: ".login .card", cookies: { guest: "1" } },
   { name: "authorize", path: "/oauth/authorize", ready: ".consent-page h1" },
   { name: "chat-offline", path: "/@mofidbot", ready: ".offline-bar", cookies: { bot: "offline" } },
   { name: "chat", path: "/@mofidbot", ready: ".messages" },
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
+  { name: "dashboard-bots", path: "/dashboard/bots", ready: ".bot-list a.line", cookies: { full: "1" } },
   { name: "dashboard-preferences", path: "/dashboard/preferences", ready: ".radio-card" },
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
+  { name: "admin-backup", path: "/dashboard/admin/backup", ready: "#backup-keep", cookies: { persona: "admin" } },
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
+  { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", focus: "#search" },
   ...["passkey-login", "passkey-register", "site-offline", "site-missing"].map(name => ({
     name, path: `/ui-gate/${name}`, ready: "main", gate: true,
     status: name === "site-offline" ? 502 : name === "site-missing" ? 404 : 200,
@@ -64,6 +73,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
       }
       await page.evaluate(async () => { await document.fonts.ready; });
+      if (entry.focus) await page.locator(entry.focus).focus();
+      if (entry.name === "admin-backup") await page.locator("#backup-keep").scrollIntoViewIfNeeded();
       const layout = await page.evaluate(() => ({
         url: location.pathname, direction: document.documentElement.dir, width: innerWidth, height: innerHeight,
         scrollWidth: document.documentElement.scrollWidth,
