@@ -159,6 +159,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: agent-v${{ needs.plan.outputs.version }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null ||
-            [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA" ]
+          # A release again by hand on a later commit with no agent change has the same version: the tag stays on its first commit.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "Tag $TAG is already there"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null
+          fi
           echo "Agent $TAG is on the server"

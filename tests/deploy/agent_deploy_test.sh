@@ -50,6 +50,7 @@ grep -qF "if: github.ref == 'refs/heads/main'" "$workflow" || fail "agent-releas
 grep -qF 'bash deploy/agent-deploy.sh agent' "$workflow" || fail "agent-release does not put the files on the server"
 grep -qF 'TAG: agent-v${{ needs.plan.outputs.version }}' "$workflow" || fail "agent-release does not tag the version"
 grep -qE 'deploy/deploy\.sh|publish\.sh' "$workflow" && fail "agent-release builds or deploys the site"
+grep -qF 'echo "Tag $TAG is already there"' "$workflow" || fail "a release again with the same version fails on its tag"
 echo "PASS DEL-15 agent-release starts on an agent change, puts the files on the server and tags them"
 
 # DEL-16: the agent's version counts only the agent's own code commits since agent/VERSION changed.
