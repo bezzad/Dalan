@@ -1,4 +1,4 @@
-// Rules: CLI-170, CLI-171, CON-47
+// Rules: CLI-170, CLI-171, CON-48
 // The guard of docs/UI.md "Buttons and links": no bare, underlined text link anywhere on the site or in the console.
 // Every <a> is a link button or one of the listed parts (a menu item, a whole row, a whole card, the logo).
 import assert from "node:assert/strict";
@@ -105,7 +105,7 @@ test("CLI-171 the rule is written down where every session reads it", () => {
   assert.match(claude, /no bare text link/i);
 });
 
-test("CON-47 the console has no bare text link either", () => {
+test("CON-48 the console has no bare text link either", () => {
   const dir = new URL("../../agent/Dalan.Agent/Console/web/", import.meta.url);
   const files = readdirSync(dir).filter(name => /\.(js|html)$/.test(name));
   for (const name of files) {

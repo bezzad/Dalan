@@ -26,7 +26,7 @@ h1, h2, h3, p { margin: 0; }
 h1 { font-size: 20px; font-weight: 700; }
 button, input, select, textarea { font: inherit; color: inherit; }
 code, pre, .mono { font-family: var(--mono); font-size: 13px; }
-/* CON-47 (docs/UI.md "Buttons and links"): no bare text link; a link is an a.button. Only the AI's own answer keeps link text. */
+/* CON-48 (docs/UI.md "Buttons and links"): no bare text link; a link is an a.button. Only the AI's own answer keeps link text. */
 a { color: inherit; text-decoration: none; }
 .msg.assistant a:not(.button) { color: var(--brand); text-decoration: underline; }
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

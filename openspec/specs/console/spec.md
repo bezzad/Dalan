@@ -277,7 +277,7 @@ Dictation SHALL use Persian (`fa-IR`) when the page is in Persian and English (`
 - **WHEN** the owner taps the microphone
 - **THEN** dictation starts or stops and no menu opens
 
-### Requirement: CON-47 The console has no bare text link
+### Requirement: CON-48 The console has no bare text link
 Every `<a>` of the console page SHALL be an `a.button` or its logo (`a.brand`). The console SHALL NOT have `button.link`. Only the AI's own answer keeps link text (it is content).
 
 #### Scenario: Shell needs a new login
