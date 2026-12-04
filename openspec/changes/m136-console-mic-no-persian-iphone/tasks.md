@@ -1,4 +1,0 @@
-- [ ] CON-46 and CON-51 changed in the spec
-- [ ] Browser tests: an iPhone Home Screen app with `service-not-allowed · fa-IR` gets the language box and the switch button
-- [ ] voice.js and i18n.js
-- [ ] docs/CONSOLE.md
