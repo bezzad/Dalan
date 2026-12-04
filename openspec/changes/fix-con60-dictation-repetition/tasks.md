@@ -1,4 +1,4 @@
 - [x] Review CON-60 specification with owner
-- [ ] Add regression tests and fix heardText
+- [x] Add regression tests and fix heardText
 - [ ] Run pr-checks and review results
 - [ ] Verify on a physical iPhone
