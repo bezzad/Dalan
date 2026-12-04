@@ -93,6 +93,22 @@
     "risky": false,
     "restart": false
   },
+  "Admin:ContactNoticeLength": {
+    "group": "Admin",
+    "name": {
+      "fa": "طول متن در اعلان پیام تماس",
+      "en": "Contact notice length"
+    },
+    "help": {
+      "fa": "چند نویسه از پیام تماس در اعلان ادمین‌ها دیده شود.",
+      "en": "How many characters of a contact message the admins' notice shows."
+    },
+    "unit": "characters",
+    "min": 10,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
   "Admin:ContactPerAddressPerDay": {
     "group": "Admin",
     "name": {

@@ -15,6 +15,9 @@ public sealed class AdminOptions
     /// <summary>ADM-17: contact messages one address may send in 24 hours.</summary>
     public int ContactPerAddressPerDay { get; set; }
 
+    /// <summary>ADM-34: how many characters of a contact message the admins' notice shows.</summary>
+    public int ContactNoticeLength { get; set; }
+
     /// <summary>ADM-21: the folder of the backups (deploy/backup.sh); a relative path is under the program's folder.</summary>
     public string BackupFolder { get; set; } = "";
 

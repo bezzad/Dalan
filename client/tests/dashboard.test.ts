@@ -1,4 +1,4 @@
-// Rules: CLI-81, CLI-82, CLI-83, CLI-92, CLI-118
+// Rules: CLI-81, CLI-82, CLI-83, CLI-92, CLI-118, CLI-177
 // The dashboard: groups by role, addresses, the old addresses, "Not found" for admin pages; the admin overview and settings
 // rows; the second factor in the app. The logic is pure; the screens are checked by their source.
 import assert from "node:assert/strict";
@@ -202,4 +202,9 @@ test("CLI-92 the new refusals have their own words: admin merge, admin without t
   const t = (key: TextKey) => texts.en[key];
   const side = { name: "x", bots: 0, sites: 0, keys: 0, chats: 0 };
   assert.equal(mergeRefusal({ way: "phone", keep: "this", this: side, other: side, refusal: "admin" } as never, t), texts.en.adminMergeBoth);
+});
+
+test("CLI-177 a contact message from a user has a small button to the user's admin page", () => {
+  const admin = source("../src/admin.ts");
+  assert.match(admin, /message\.user_id \? \[h\("div", \{ class: "row wrap" \},\s*linkButton\(adminDetailPath\("users", message\.user_id\), `\$\{t\("userWord"\)\} #\$\{message\.user_id\}`, \{ go: app\.go, small: true, glyph: "profile" \}\)\)\] : \[\]/);
 });
