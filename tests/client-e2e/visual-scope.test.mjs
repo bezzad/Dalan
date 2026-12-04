@@ -19,3 +19,8 @@ test("explicit area scopes shared CSS and multiple feature changes combine", () 
     ["authorize", "chat", "chat-offline", "login"]);
   assert.throws(() => selectVisualCases([], "typo"), /Unknown UI area/);
 });
+
+test("public guide index is captured for public page edits and requested guide reviews", () => {
+  assert.deepEqual(selectVisualCases(["client/src/public.ts"]), ["404", "guide-index", "home"]);
+  assert.ok(selectVisualCases([], "guides").includes("guide-index"));
+});

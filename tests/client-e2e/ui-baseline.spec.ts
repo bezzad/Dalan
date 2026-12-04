@@ -13,6 +13,7 @@ type Example = { name: string; path: string; ready: string; cookies?: Record<str
 const cases: Example[] = [
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
   { name: "404", path: "/missing-page", ready: ".not-found", status: 404, cookies: { guest: "1" } },
+  { name: "guide-index", path: "/guide", ready: ".choices article", cookies: { full: "1" } },
   { name: "bot-guide", path: "/guide/bot", ready: "ol.flow", cookies: { full: "1" } },
   { name: "site-guide", path: "/guide/site", ready: "ol.flow", cookies: { full: "1" } },
   { name: "login", path: "/dashboard/profile", ready: ".login .card", cookies: { guest: "1" } },
