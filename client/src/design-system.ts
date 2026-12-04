@@ -1,0 +1,104 @@
+import { ask } from "./ask.ts";
+import { backButton, buttonClass, smallButton } from "./buttons.ts";
+import { h } from "./dom.ts";
+import { field } from "./field.ts";
+import { pendingStatus, readyView } from "./flow.ts";
+import { Language } from "./i18n.ts";
+import { docsMenu, emptyState } from "./listPage.ts";
+import { keepMenusInside } from "./menuFit.ts";
+import { headerTools, siteBrand } from "./public.ts";
+import { badge, methodCard, settingRow } from "./settings/row.ts";
+import { dataTable } from "./table.ts";
+import { Theme } from "./theme.ts";
+import { toast, toastRegion } from "./toast.ts";
+
+const palette = ["bg", "surface", "surface-2", "text", "muted", "line", "control-line", "brand", "brand-soft", "danger", "primary"];
+const sizes = ["space-s", "space-m", "space-l", "space-xl", "control-s", "control", "compose-row", "radius-s", "radius-m", "radius-l"];
+
+function start(): void {
+  const language = new Language(document.documentElement, localStorage);
+  const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches,
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+  const t = language.t.bind(language);
+  const word = (en: string, fa: string) => language.current === "fa" ? fa : en;
+
+  function render(): void {
+    const title = word("Design system", "سیستم طراحی");
+    const notify = () => toast(word("Example saved.", "نمونه ذخیره شد."));
+    const open = async () => {
+      if (await ask(t, word("Remove this example?", "این نمونه حذف شود؟"), "delete", true)) {
+        toast(word("Example removed.", "نمونه حذف شد."));
+      }
+    };
+    const section = (name: string, ...content: HTMLElement[]) =>
+      h("section", { class: "gallery-section" }, h("h2", {}, name), ...content);
+
+    const swatches = palette.map(token => {
+      const sample = h("span", { class: "gallery-swatch", "aria-hidden": "true" });
+      sample.style.backgroundColor = `var(--${token})`;
+      return h("li", {}, sample, h("code", { dir: "ltr" }, `--${token}`));
+    });
+    const dimensions = sizes.map(token => {
+      const sample = h("span", { class: "gallery-size", "aria-hidden": "true" });
+      sample.style.inlineSize = `var(--${token})`;
+      return h("li", {}, sample, h("code", { dir: "ltr" }, `--${token}`));
+    });
+    const normal = h("input", { id: "gallery-name", value: word("Example workspace", "فضای کار نمونه") });
+    const invalid = h("input", { id: "gallery-email", type: "email", value: "invalid", "aria-invalid": "true",
+      "aria-describedby": "gallery-email-error", dir: "ltr" });
+    const disabled = h("input", { id: "gallery-disabled", value: word("Read only", "فقط خواندنی"), disabled: true });
+    const docs = docsMenu("apps", t, () => toast(word("Guide selected.", "راهنما انتخاب شد."), "info"));
+    const heading = word("Sample workspace", "فضای کار نمونه");
+
+    document.title = title;
+    document.body.replaceChildren(h("main", { class: "wide design-system" },
+      h("header", { class: "site" }, siteBrand(t("appName"), path => location.assign(path)),
+        headerTools(language, theme, () => { language.toggle(); render(); }, h("span"))),
+      h("div", { class: "gallery-body" },
+        h("h1", {}, title),
+        section(word("Color and typography", "رنگ و تایپوگرافی"),
+          h("ul", { class: "gallery-tokens" }, ...swatches),
+          h("div", { class: "gallery-type" },
+            h("p", { class: "landing-title" }, heading),
+            h("p", { class: "gallery-title" }, heading),
+            h("p", {}, word("Body text and mixed direction", "متن اصلی و جهت‌های ترکیبی"), " ", h("bdi", {}, "mysite.example"),
+              h("span", { class: "note" }, " · ", word("Supporting text", "متن راهنما"))),
+            h("code", { dir: "ltr" }, "dalan http 3000"))),
+        section(word("Spacing and sizing", "فاصله‌ها و اندازه‌ها"), h("ul", { class: "gallery-tokens" }, ...dimensions)),
+        section(word("Buttons and menus", "دکمه‌ها و منوها"),
+          h("div", { class: "row wrap" },
+            h("button", { type: "button", class: buttonClass("primary"), onclick: notify }, t("save")),
+            h("button", { type: "button", class: buttonClass("plain"), onclick: open }, word("Open dialogue", "باز کردن پنجره")),
+            h("button", { type: "button", disabled: true }, word("Disabled", "غیرفعال")),
+            smallButton(t("delete"), open, "danger"), backButton(t("back"), notify), docs)),
+        section(word("Fields and states", "فیلدها و حالت‌ها"),
+          settingRow(word("Workspace", "فضای کار"), word("The name shown in lists", "نامی که در فهرست‌ها دیده می‌شود"),
+            field(normal.id, t("name"), normal)),
+          settingRow(word("Contact", "تماس"), word("Example of field validation", "نمونهٔ اعتبارسنجی فیلد"),
+            field(invalid.id, t("email"), invalid), h("p", { id: "gallery-email-error", class: "error" },
+              word("Enter a valid email address.", "نشانی ایمیل معتبری وارد کنید.")),
+            field(disabled.id, word("Unavailable", "در دسترس نیست"), disabled))),
+        section(word("Cards, tables and status", "کارت‌ها، جدول‌ها و وضعیت"),
+          methodCard(t("email"), "mail", true, t, smallButton(t("change"), notify), "test@example.com"),
+          dataTable(word("Sample table", "جدول نمونه"), [t("name"), word("Status", "وضعیت")],
+            h("tbody", {}, h("tr", {}, h("td", {}, heading), h("td", {}, badge(true, t))),
+              h("tr", {}, h("td", { dir: "ltr" }, "mysite.example"), h("td", {}, badge(false, t))))),
+          pendingStatus(word("Waiting for the workspace…", "در انتظار فضای کار…")),
+          h("div", { class: "waiting ready" },
+            readyView([word("The workspace is ready.", "فضای کار آماده است.")], smallButton(t("open"), notify, "primary"))),
+          emptyState("apps", t("myApps"), word("New apps appear here.", "برنامه‌های تازه اینجا دیده می‌شوند."))),
+        section(word("Notifications", "اعلان‌ها"),
+          h("div", { class: "row wrap" },
+            smallButton(word("Success", "موفقیت"), notify),
+            smallButton(word("Information", "اطلاع‌رسانی"), () => toast(word("Example notice.", "اعلان نمونه."), "info")),
+            smallButton(word("Error", "خطا"), () => toast(word("Example failed.", "نمونه ناموفق بود."), "error"))))),
+      ), toastRegion());
+  }
+
+  keepMenusInside();
+  render();
+}
+
+if (/^\/design-system\/?$/i.test(location.pathname) && document.querySelector('meta[name="dalan-design-system"][content="development"]')) {
+  start();
+}

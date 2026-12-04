@@ -27,7 +27,7 @@ function show(dialog: HTMLDialogElement): Promise<string> {
 export async function ask(t: Translate, text: string, yes: TextKey, danger = false): Promise<boolean> {
   const cancel = h("button", { type: "submit", value: "no" }, t("cancel"));
   const ok = h("button", { type: "submit", value: "yes", class: danger ? "danger" : "primary" }, t(yes));
-  const dialog = h("dialog", { class: "modal ask", role: "alertdialog", "aria-modal": "true" },
+  const dialog = h("dialog", { class: "modal ask", role: "alertdialog", "aria-modal": "true", "aria-label": text },
     h("form", { method: "dialog" }, h("p", {}, text), h("div", { class: "row end" }, cancel, ok)));
   outsideCloses(dialog);
   const answer = show(dialog);
@@ -39,7 +39,7 @@ export async function ask(t: Translate, text: string, yes: TextKey, danger = fal
 /** Shows `text` with one Close button, as a bot's answer with show_alert (CLI-13). */
 export async function tell(t: Translate, text: string): Promise<void> {
   const close = h("button", { type: "submit", class: "primary" }, t("close"));
-  const dialog = h("dialog", { class: "modal ask", role: "alertdialog", "aria-modal": "true" },
+  const dialog = h("dialog", { class: "modal ask", role: "alertdialog", "aria-modal": "true", "aria-label": text },
     h("form", { method: "dialog" }, h("p", { dir: "auto" }, text), h("div", { class: "row end" }, close)));
   outsideCloses(dialog);
   const shown = show(dialog);

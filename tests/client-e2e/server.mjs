@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { report } from "./report.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const dist = join(here, "../../client/dist");
+const uiRoot = process.env.DALAN_UI_SOURCE ?? join(here, "../..");
+const dist = join(uiRoot, "client/dist");
 const appPort = Number(process.env.APP_PORT ?? 4173);
 const viewPort = Number(process.env.VIEW_PORT ?? 4174);
 const appOrigin = `http://localhost:${appPort}`;
@@ -108,7 +109,7 @@ function domainAnswer(request, path) {
 
 // CON-30, CON-31: the console's own page (agent/Dalan.Agent/Console/web) under /console/, with the answers of its /api calls
 // for one project (ArcaneBot) and no session; its event stream opens and stays quiet. Like the agent, {{V}} is a build id.
-const consoleWeb = join(here, "../../agent/Dalan.Agent/Console/web");
+const consoleWeb = join(uiRoot, "agent/Dalan.Agent/Console/web");
 const consoleAnswers = {
   "/console/api/state": { user: "test", csrf: "x", accounts: [{ name: "pc", label: "pc", added: "", note: "" }], workspaces: [], projects: [{ name: "ArcaneBot", folders: ["/work/arcane"] }],
     shell_enabled: false, default_account: "pc", version: { status: "ok", installed: "2.1.0", message: "" }, chats: [], terms: [],
@@ -135,17 +136,23 @@ function consoleAnswer(request, response, path) {
   }
   if (path.startsWith("/console/api/")) { response.writeHead(200, { "Content-Type": "application/json" }).end("{}"); return true; }
   const name = path === "/console/" ? "index.html" : path.replace("/console/static/", "");
-  const file = normalize(join(consoleWeb, name));
-  if (!file.startsWith(consoleWeb) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404).end(); return true; }
-  const text = [".html", ".js"].includes(extname(file)) ? readFileSync(file, "utf8").replaceAll("{{V}}", "test") : readFileSync(file);
-  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(text);
+  const shared = ["tokens.css", "controls.css"].includes(name);
+  const file = normalize(join(shared ? join(uiRoot, "ui") : consoleWeb, name));
+  if ((!shared && !file.startsWith(consoleWeb)) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404).end(); return true; }
+  let body = readFileSync(file);
+  if (name === "index.html") {
+    body = body.toString("utf8").replaceAll("{{NAME}}", "Dalan Console").replaceAll("{{V}}", "test")
+      .replaceAll("{{BUILD}}", "fixture").replaceAll("{{VERSION}}", "2.1.0")
+      .replaceAll("{{TOUCH_ICON}}", "static/apple-touch-icon.png").replaceAll("{{MANIFEST}}", "static/manifest.webmanifest");
+  } else if (extname(file) === ".js") body = body.toString("utf8").replaceAll("{{V}}", "test");
+  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(body);
   return true;
 }
 
 // SITE-55, SITE-56: Dalan's passkey page with its real script (src/Sites/Dalan.Sites/Passkeys/passkey.js) and stand-in calls.
 // The cookie `mark=1` is the device mark (SITE-54). The options name the credential "cred1" (base64url Y3JlZDE), which the spec
 // may put in Chromium's virtual authenticator; the calls that finish answer where the page goes next.
-const passkeyScript = join(here, "../../src/Sites/Dalan.Sites/Passkeys/passkey.js");
+const passkeyScript = join(uiRoot, "src/Sites/Dalan.Sites/Passkeys/passkey.js");
 const challenge = Buffer.from("challenge-challenge-challenge-32").toString("base64url");
 function passkeyAnswer(request, response, path) {
   if (!path.startsWith("/.dalan/passkey")) return false;
@@ -173,10 +180,43 @@ function passkeyAnswer(request, response, path) {
   return true;
 }
 
+const adminUser = { ...user, created_at: "2026-11-01T00:00:00Z", suspended: false, bots: 1 };
+const adminBot = { ...full["/api/builder/bots"].bots[0], owner_user_id: user.id, users: 18 };
+const counts = { views: 32, visitors: 12, users: 4, bots: 1, sites: 1, demos: 0 };
+const visualAnswers = {
+  "/api/chats": { chats: [] },
+  "/api/account/sessions": { sessions: [] },
+  "/api/admin/overview": { users: 4, users_new_7d: 2, bots: 1, bots_online: 1, builder_requests: 0, showcase_requests: 0, unread_messages: 0, sites_online: 1 },
+  "/api/admin/users": { users: [adminUser] },
+  "/api/admin/users/1": { user: adminUser, bots: [adminBot] },
+  "/api/admin/bots": { bots: [adminBot] },
+  "/api/admin/bots/4": { bot: adminBot, owner: adminUser },
+  "/api/admin/agent-updates": { versions: [] },
+  "/api/admin/stats": { time_zone: "UTC", today: "2026-12-03", days: [{ day: "2026-12-03", ...counts }], totals: { day: null, ...counts }, top_pages: [{ path: "/", views: 24 }] },
+  "/api/admin/funnel": { steps: [{ step: "joined", users: 4 }, { step: "phone", users: 2 }], stuck: null },
+  "/api/admin/settings": { settings: [] },
+  "/api/admin/showcase": { entries: [] },
+  "/api/admin/contact": { rows: [] },
+  "/api/admin/audit": { rows: [] },
+  "/api/admin/access-log": { rows: [] },
+  "/api/admin/backups": { backups: [], deleting: [], retention: null },
+};
+
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
   if (consoleAnswer(request, response, path)) return;
   if (passkeyAnswer(request, response, path)) return;
+  const gate = /^\/ui-gate\/(passkey-login|passkey-register|site-offline|site-missing)\/(en|fa)$/.exec(path);
+  if (gate && process.env.DALAN_UI_GATES) {
+    const [, name, lang] = gate;
+    const csp = name.startsWith("passkey-")
+      ? { "Content-Security-Policy": "default-src 'none'; script-src 'nonce-ui-fixture'; style-src 'nonce-ui-fixture'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }
+      : {};
+    const status = name === "site-offline" ? 502 : name === "site-missing" ? 404 : 200;
+    response.writeHead(status, { "Content-Type": types[".html"], ...csp })
+      .end(readFileSync(join(process.env.DALAN_UI_GATES, `${name}-${lang}.html`)));
+    return;
+  }
   if (path === "/passkey-done") { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>done</p>"); return; }
   const domain = domainAnswer(request, path);
   if (domain) {
@@ -217,9 +257,30 @@ createServer((request, response) => {
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(consoleSite(haveConsole === "on")));
     return;
   }
+  const persona = /(?:^|; )persona=(member|admin|admin-no-totp)(?:;|$)/.exec(request.headers.cookie ?? "")?.[1];
+  if (path === "/api/bots/4/status" && /(?:^|; )bot=offline(?:;|$)/.test(request.headers.cookie ?? "")) {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ online: false, slow: false, last_seen: "2026-12-02T18:00:00Z" }));
+    return;
+  }
+  if (path === "/api/me" && persona) {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
+      ...user, admin: persona !== "member", totp: persona === "admin", builder: persona === "member" ? "none" : "approved",
+    }));
+    return;
+  }
+  if (path === "/oauth/authorize" && request.method === "POST") {
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
+      consent: { url: "https://mysite.example", name: user.name, username: user.username, scopes: ["profile"], ask_email: true, email: user.email },
+    }));
+    return;
+  }
   if (path.startsWith("/api/")) {
     let body = (/(^|; )console=1/.test(request.headers.cookie ?? "") ? consoleOwner[path] : undefined)
-      ?? (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path];
+      ?? (/(^|; )full=1/.test(request.headers.cookie ?? "") ? full[path] : undefined) ?? answers[path] ?? visualAnswers[path];
+    if (path === "/api/bots/by-username/missing") {
+      response.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "bot_not_found" }));
+      return;
+    }
     // SITE-27, SITE-45: one page, like the server: newer than `after`, older than `before`, the newest `limit` of them.
     if (body?.requests) {
       const query = new URL(request.url, appOrigin).searchParams;
@@ -234,7 +295,19 @@ createServer((request, response) => {
   }
   const harness = ["/harness.html", "/dashboard.html", "/cropper.html"].includes(path);
   // CLI-101, CLI-26: a page of the app itself (the home page too); the spec answers its /api calls.
-  const app = ["/", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login", "/faq", "/@mofidbot", "/@pcbot"].includes(path) || path.startsWith("/dashboard/");
+  const unavailable = path === "/missing-page";
+  const gallery = path === "/design-system" && existsSync(join(dist, "design-system.js"));
+  const app = gallery || unavailable || [
+    "/", "/showcase", "/guide", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login",
+    "/faq", "/about", "/contact", "/privacy", "/changelog", "/privacy-preferences", "/verify-email", "/revoke", "/oauth/authorize", "/dashboard",
+  ].includes(path) || path.startsWith("/dashboard/") || path.startsWith("/@");
+  if (gallery) {
+    const html = readFileSync(join(dist, "index.html"), "utf8")
+      .replace('<script type="module" src="/main.js"></script>',
+        '<meta name="dalan-design-system" content="development"><script type="module" src="/design-system.js"></script>');
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(html);
+    return;
+  }
   const file = harness ? join(here, path.slice(1)) : normalize(join(dist, app ? "index.html" : path));
   if (!file.startsWith(dist) && !harness || !existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();
@@ -242,7 +315,7 @@ createServer((request, response) => {
   }
   // SEC-04: the icon editor's page has the app's own CSP (with its inline test script), so a blob: or data: picture fails here too.
   const csp = path === "/cropper.html" ? { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" } : {};
-  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", ...csp }).end(readFileSync(file));
+  response.writeHead(unavailable ? 404 : 200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", ...csp }).end(readFileSync(file));
 }).listen(appPort, "localhost");
 
 // SEC-16, word for word: the file's script runs in an opaque origin and reaches nothing.

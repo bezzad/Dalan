@@ -37,7 +37,8 @@ test("CLI-93 a bot's row: name and username, owner, chat users, last seen", () =
 
 test("ADM-20 and CLI-93 a row opens its page; the page loads the user with bots, or the bot with its owner", () => {
   const admin = source("admin.ts");
-  assert.match(admin, /h\("table"/);
+  assert.match(admin, /dataTable\(/);
+  assert.match(source("table.ts"), /h\("table"/);
   assert.match(admin, /adminDetailPath\("users", /);
   assert.match(admin, /adminDetailPath\("adminBots", /);
   assert.match(admin, /api\.adminUser\(/);

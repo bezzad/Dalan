@@ -5,18 +5,23 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+const shared = readFileSync(new URL("../../ui/tokens.css", import.meta.url), "utf8");
+const controls = readFileSync(new URL("../../ui/controls.css", import.meta.url), "utf8");
 
 /** The tokens of the first block that starts with `selector {`. */
-function tokens(selector: string): Map<string, string> {
-  const start = css.indexOf(`${selector} {`);
+function tokens(selector: string, sheet = css): Map<string, string> {
+  const start = sheet.indexOf(`${selector} {`);
   assert.ok(start >= 0, selector);
-  const body = css.slice(start, css.indexOf("}", start));
+  const body = sheet.slice(start, sheet.indexOf("}", start));
   return new Map([...body.matchAll(/(--[a-z-]+):\s*([^;]+);/g)].map(m => [m[1]!, m[2]!.trim()]));
 }
 
 const light = tokens(":root");
-const dark = tokens(':root[data-theme="dark"]');
-const darkAuto = tokens(':root:not([data-theme="light"])');
+const canonical = tokens(":root", shared);
+const themed = [0, 1].map(scheme => new Map([...canonical].map(([name, value]) => {
+  const match = /^light-dark\((#[\da-f]+), (#[\da-f]+)\)$/.exec(value);
+  return [name, match?.[scheme + 1] ?? value];
+})));
 
 /** WCAG relative luminance of #rgb or #rrggbb. */
 function luminance(color: string): number {
@@ -40,14 +45,13 @@ test("CLI-48 message text, line, padding and time like Telegram Desktop", () => 
 });
 
 test("CLI-13 every button style has readable text in light and dark (WCAG AA)", () => {
-  for (const theme of [light, dark, darkAuto]) {
+  for (const theme of themed) {
     for (const [ground, text] of [["--brand", "--on-brand"], ["--danger", "--on-danger"], ["--primary", "--on-primary"]] as const) {
       const ratio = contrast(theme.get(ground) ?? light.get(ground)!, theme.get(text) ?? light.get(text)!);
       assert.ok(ratio >= 4.5, `${ground} on ${text}: ${ratio.toFixed(2)}`);
     }
   }
-  assert.deepEqual([...dark].filter(([name]) => name.startsWith("--on-") || name === "--primary"),
-    [...darkAuto].filter(([name]) => name.startsWith("--on-") || name === "--primary"), "both dark blocks agree");
+
 });
 
 test("CLI-07 a keyboard row never wraps, and its buttons share the width", () => {
@@ -66,20 +70,34 @@ test("CLI-58 each line of a message and of a blockquote takes its own direction;
   assert.match(css, /\.messages pre \{[^}]*unicode-bidi: isolate;[^}]*direction: ltr;[^}]*text-align: left;/);
 });
 
-test("CLI-71 plain buttons have a visible border in the light theme", () => {
-  const edge = light.get("--control-line")!;
-  assert.ok(contrast(edge, light.get("--surface")!) >= 3, "against --surface");
-  assert.ok(contrast(edge, light.get("--bg")!) >= 3, "against --bg");
-  assert.match(css, /\nbutton, a\.button \{[^}]*border: 1px solid var\(--control-line\)/);
+test("CLI-71 plain buttons have a visible border in either theme", () => {
+  for (const theme of themed) {
+    const edge = theme.get("--control-line")!;
+    assert.ok(contrast(edge, theme.get("--surface")!) >= 3, "against --surface");
+    assert.ok(contrast(edge, theme.get("--bg")!) >= 3, "against --bg");
+    assert.notEqual(edge, theme.get("--line"));
+  }
+  assert.match(controls, /button, a\.button \{[^}]*border: 1px solid var\(--control-line\)/);
   assert.doesNotMatch(css, /\.login \.button\.way \{[^}]*border-color: var\(--line\)/);
-  assert.equal(dark.get("--control-line"), dark.get("--line"));
-  assert.equal(darkAuto.get("--control-line"), darkAuto.get("--line"));
+});
+
+test("CLI-175 client, console and standalone gates use canonical UI sources", () => {
+  assert.match(css, /^@import url\("tokens.css"\);\n@import url\("controls.css"\);/);
+  const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const console = read("agent/Dalan.Agent/Console/web/app.css");
+  assert.match(console, /^@import url\("tokens.css"\);\n@import url\("controls.css"\);/);
+  for (const sheet of [css, console]) {
+    assert.doesNotMatch(sheet, /--(?:bg|surface|text|muted|line|brand|control-line):/);
+  }
+  for (const file of ["agent/Dalan.Agent/Dalan.Agent.csproj", "src/Sites/Dalan.Sites/Dalan.Sites.csproj"]) {
+    assert.match(read(file), /ui\/tokens\.css;[^"]*ui\/controls\.css/);
+  }
 });
 
 test("CLI-76 section labels and small text on public pages are readable, with tokens for both languages", () => {
-  assert.equal(light.get("--text-label"), "14px");
-  assert.equal(light.get("--text-small"), "13px");
-  const fa = tokens(":lang(fa)");
+  assert.equal(canonical.get("--text-label"), "14px");
+  assert.equal(canonical.get("--text-small"), "13px");
+  const fa = tokens(":lang(fa)", shared);
   assert.equal(fa.get("--text-label"), "15px");
   assert.equal(fa.get("--text-small"), "14px");
   for (const selector of [".label", ".soon", ".tag", ".frame-label", "ul.guards", ".branch .box"]) {
@@ -97,10 +115,7 @@ test("CLI-76 section labels and small text on public pages are readable, with to
 });
 
 test("CLI-94 the accent line of a big title is a five-colour gradient that moves slowly; still with reduced motion", () => {
-  for (const selector of [":root", ":root[data-theme=\"dark\"]"]) {
-    const rainbow = tokens(selector).get("--rainbow") ?? "";
-    assert.equal(rainbow.split(",").length, 5, `${selector} --rainbow: ${rainbow}`);
-  }
+  assert.equal((light.get("--rainbow")?.match(/light-dark\(/g) ?? []).length, 5);
   const accent = /\.accent \{([^}]*)\}/.exec(css)?.[1] ?? "";
   assert.match(accent, /background-clip: text;/);
   assert.match(accent, /color: transparent;/);
@@ -134,9 +149,7 @@ test("CLI-104 a card's colour drives its badge, label and picture; hover tints t
   const tones = [...css.matchAll(/\.tone-(\w+) \{ --tone: var\(--(\w+)\); \}/g)].map(m => m[2]);
   assert.ok(tones.length >= 4, "four tones");
   assert.equal(new Set(tones).size, tones.length);
-  for (const selector of [":root", ":root[data-theme=\"dark\"]"]) {
-    for (const tone of tones) assert.ok(tokens(selector).get(`--${tone}`), `${selector} --${tone}`);
-  }
+  for (const tone of tones) assert.ok(canonical.get(`--${tone}`));
   assert.match(css, /\.badge-icon \{[^}]*color: var\(--tone, var\(--brand\)\)/);
   assert.match(css, /\.wire \{[^}]*var\(--tone, var\(--brand\)\)/);
   assert.match(css, /\.product:hover \{[^}]*color-mix\(in srgb, var\(--tone/);

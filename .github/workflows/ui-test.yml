@@ -1,0 +1,109 @@
+name: ui-test
+
+# Advisory Chromium screenshots. The separate ci workflow owns functional tests and deployment.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ui/**'
+      - 'client/**'
+      - 'agent/Dalan.Agent/Console/web/**'
+      - 'agent/Dalan.Agent/Dalan.Agent.csproj'
+      - 'src/Dalan.Host/ClientApp.cs'
+      - 'src/Sites/Dalan.Sites/**'
+      - 'tests/client-e2e/**'
+      - '.github/workflows/ui-test.yml'
+  workflow_dispatch:
+    inputs:
+      area:
+        description: UI area to capture
+        type: choice
+        default: auto
+        options: [auto, public, dashboard, auth, guides, chat, console, gates, gallery]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Select affected screens
+        id: scope
+        env:
+          DALAN_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          DALAN_UI_AREA: ${{ inputs.area || 'auto' }}
+        run: |
+          head=$(git rev-parse HEAD)
+          base=$(git merge-base "${DALAN_PR_BASE:-origin/main}" "$head")
+          if [ "$base" = "$head" ]; then base=$(git rev-parse HEAD^); fi
+          cases=$(node tests/client-e2e/visual-scope.mjs "$base" "$head" "$DALAN_UI_AREA")
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "cases=$cases" >> "$GITHUB_OUTPUT"
+          case ",$cases," in
+            *,passkey-*,*|*,site-offline,*|*,site-missing,*) echo "gates=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "Visual cases: ${cases:-none}"
+          node --test tests/client-e2e/visual-scope.test.mjs
+      - uses: actions/setup-dotnet@v6
+        if: steps.scope.outputs.gates == 'true'
+        with:
+          global-json-file: global.json
+      - name: Build both revisions
+        if: steps.scope.outputs.cases != ''
+        env:
+          DALAN_BASELINE_REVISION: ${{ steps.scope.outputs.base }}
+          DALAN_UI_GATES_SELECTED: ${{ steps.scope.outputs.gates }}
+        run: |
+          baseline="$RUNNER_TEMP/dalan-before"
+          git worktree add --detach "$baseline" "$DALAN_BASELINE_REVISION"
+          (cd "$baseline/client" && npm ci && npm run build)
+          (cd client && npm ci && npm run build)
+          if [ "$DALAN_UI_GATES_SELECTED" = true ]; then
+            dotnet run --project tests/client-e2e/gate-fixtures -p:UiSource="$baseline" -- "$RUNNER_TEMP/gates-before"
+            dotnet run --project tests/client-e2e/gate-fixtures -- "$RUNNER_TEMP/gates-after"
+          fi
+      - name: Install Chromium and comparison tools
+        if: steps.scope.outputs.cases != ''
+        working-directory: tests/client-e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps --only-shell chromium
+          python3 -m venv "$RUNNER_TEMP/dalan-visual"
+          "$RUNNER_TEMP/dalan-visual/bin/pip" install 'Pillow==13.0.0'
+      - name: Capture before and after
+        if: steps.scope.outputs.cases != ''
+        working-directory: tests/client-e2e
+        env:
+          DALAN_UI_CASES: ${{ steps.scope.outputs.cases }}
+          DALAN_BASELINE_REVISION: ${{ steps.scope.outputs.base }}
+          DALAN_HEAD_REVISION: ${{ steps.scope.outputs.head }}
+        run: |
+          DALAN_UI_SOURCE="$RUNNER_TEMP/dalan-before" DALAN_UI_REVISION="$DALAN_BASELINE_REVISION" \
+          DALAN_UI_GATES="$RUNNER_TEMP/gates-before" DALAN_UI_CAPTURE=ui-evidence/before DALAN_UI_OUTPUT=ui-evidence/before-results \
+            npx playwright test -c playwright.visual.config.ts --workers 2
+          DALAN_UI_REVISION="$DALAN_HEAD_REVISION" DALAN_UI_GATES="$RUNNER_TEMP/gates-after" \
+          DALAN_UI_CAPTURE=ui-evidence/after DALAN_UI_OUTPUT=ui-evidence/after-results \
+            npx playwright test -c playwright.visual.config.ts --workers 2
+          "$RUNNER_TEMP/dalan-visual/bin/python" compare-ui.py ui-evidence
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.scope.outputs.cases != ''
+        with:
+          name: ui-visual
+          path: tests/client-e2e/ui-evidence
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,6 +15,31 @@ public class ClientAppTests(PostgresServer postgres)
         var app = new DalanApp(await postgres.NewDatabaseAsync(), settings.ToDictionary(s => s.Key, s => s.Value));
         await app.ReadyAsync();
         return app;
+    }
+
+    [Theory]
+    [Trait("Rule", "CLI-176")]
+    [InlineData("Development", HttpStatusCode.OK)]
+    [InlineData("Production", HttpStatusCode.NotFound)]
+    public async Task CLI176_design_gallery_requires_development(string environment, HttpStatusCode status)
+    {
+        await using var app = new DalanApp(await postgres.NewDatabaseAsync(),
+            configure: builder => builder.UseEnvironment(environment).UseSetting("Identity:DevLogin", "false"));
+        await app.ReadyAsync();
+
+        using var response = await app.CreateClient().GetAsync("/design-system", Cancel);
+        Assert.Equal(status, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync(Cancel);
+        if (status == HttpStatusCode.OK)
+        {
+            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+            Assert.Contains("name=\"dalan-design-system\"", html, StringComparison.Ordinal);
+        }
+        else Assert.DoesNotContain("dalan-design-system", html, StringComparison.Ordinal);
+
+        using var entry = await app.CreateClient().GetAsync("/design-system.js", Cancel);
+        Assert.Equal(status, entry.StatusCode);
+        if (status == HttpStatusCode.OK) Assert.Equal("no-store", entry.Headers.CacheControl?.ToString());
     }
 
     [Theory]

@@ -37,8 +37,8 @@ test("CLI-128 screens with their own frame use the insets too", () => {
 });
 
 test("CLI-128 the bar colours are the page backgrounds of the themes", () => {
-  assert.match(css, /:root \{\s*color-scheme: light;\s*--bg: #fafafa;/);
-  assert.match(css, /:root\[data-theme="dark"\] \{\s*color-scheme: dark;\s*--bg: #141716;/);
+  const tokens = read("../../ui/tokens.css");
+  assert.ok(tokens.includes(`--bg: light-dark(${barColors.light}, ${barColors.dark})`));
   assert.deepEqual(barColors, { light: "#fafafa", dark: "#141716" });
   assert.match(html, /<meta name="theme-color" content="#fafafa" media="\(prefers-color-scheme: light\)">/);
   assert.match(html, /<meta name="theme-color" content="#141716" media="\(prefers-color-scheme: dark\)">/);

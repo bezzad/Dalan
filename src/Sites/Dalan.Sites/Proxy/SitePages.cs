@@ -35,8 +35,6 @@ internal static class SitePages
     /// <summary>SITE-58: pages of a site that may answer next time get a "Try again" button (an installed app has no reload).</summary>
     private static readonly string[] Retry = ["site_offline", "site_timeout", "bad_answer", "too_many_requests"];
 
-    private const string RetryStyle = "button{font:inherit;color:inherit;background:transparent;border:1px solid #5b626b;border-radius:999px;min-height:40px;padding:0 20px;margin-top:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}button:hover{background:#171b20}";
-
     private static readonly string[] WithTunnel = ["site_not_found", "demo_not_found"];
 
     /// <summary>The same title as the not-found page of the client (CLI-40).</summary>
@@ -47,13 +45,19 @@ internal static class SitePages
     internal static bool PersianFirst(string? acceptLanguage) =>
         (acceptLanguage ?? "").Split(',')[0].Trim().StartsWith("fa", StringComparison.OrdinalIgnoreCase);
 
+    internal static bool EnglishFirst(string? acceptLanguage) =>
+        (acceptLanguage ?? "").Split(',')[0].Trim().StartsWith("en", StringComparison.OrdinalIgnoreCase);
+
     public static string Render(string code, string? acceptLanguage = null)
     {
         var (fa, en) = Texts[code];
+        var english = EnglishFirst(acceptLanguage);
+        var retryText = english ? """Try again · <bdi lang="fa" dir="rtl">دوباره تلاش کنید</bdi>"""
+            : """دوباره تلاش کنید · <bdi lang="en" dir="ltr">Try again</bdi>""";
         var retry = Retry.Contains(code)
-            ? """<p><button type="button" onclick="location.reload()">دوباره تلاش کنید · Try again</button></p>"""
+            ? $$"""<p><button type="button" onclick="location.reload()"><span>{{retryText}}</span></button></p>"""
             : "";
-        const string style = "body{font-family:system-ui,sans-serif;background:#0b0d10;color:#e6e8eb;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;text-align:center}p{max-width:32rem;line-height:1.8}small{color:#8a9099}";
+        const string style = "*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;place-items:center;min-height:100vh;margin:0;padding:var(--space-m);text-align:center}p{max-width:32rem;line-height:1.8;color:var(--muted)}small{color:var(--muted)}button{font:inherit;color:var(--text)}";
         if (WithTunnel.Contains(code))
         {
             // SITE-57: the look of the not-found page of the client: the tunnel, a title and one sentence, in one language.
@@ -63,16 +67,16 @@ internal static class SitePages
                 <!doctype html>
                 <html lang="{{(persian ? "fa" : "en")}}" dir="{{(persian ? "rtl" : "ltr")}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
                 <title>Dalan</title>
-                <style>{{style}}.tunnel{width:min(320px,80vw);height:auto;color:#e6e8eb}h1{font-size:1.6rem;margin:1rem 0 .25rem}p{color:#8a9099}</style>
+                <style>{{UiStyles.Tokens}}{{style}}.tunnel{width:min(320px,80vw);height:auto;color:var(--text)}h1{font-size:1.6rem;margin:var(--space-m) 0 .25rem}</style>
                 </head><body><main>{{picture}}<h1>{{(persian ? TitleFa : TitleEn)}}</h1><p>{{WebUtility.HtmlEncode(persian ? fa : en)}}</p></main></body></html>
                 """;
         }
         return $$"""
             <!doctype html>
-            <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <html lang="{{(english ? "en" : "fa")}}" dir="{{(english ? "ltr" : "rtl")}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Dalan</title>
-            <style>{{style}}{{(retry.Length > 0 ? RetryStyle : "")}}</style>
-            </head><body><main><p>{{WebUtility.HtmlEncode(fa)}}</p><p dir="ltr">{{WebUtility.HtmlEncode(en)}}</p>{{retry}}<small dir="ltr">{{code}} · Dalan</small></main></body></html>
+            <style>{{UiStyles.Tokens}}{{(retry.Length > 0 ? UiStyles.Controls : "")}}{{style}}</style>
+            </head><body><main><p>{{WebUtility.HtmlEncode(english ? en : fa)}}</p><p lang="{{(english ? "fa" : "en")}}" dir="{{(english ? "rtl" : "ltr")}}">{{WebUtility.HtmlEncode(english ? fa : en)}}</p>{{retry}}<small dir="ltr">{{code}} · Dalan</small></main></body></html>
             """;
     }
 }

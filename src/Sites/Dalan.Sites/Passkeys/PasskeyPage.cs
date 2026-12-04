@@ -17,9 +17,12 @@ internal static class PasskeyPage
 
     /// <param name="mark">This browser has the device mark (SITE-54): a failed login stays on the page.</param>
     /// <param name="passkeySite">The site is in mode passkey: the add page logs in with a passkey the browser already has (SITE-56).</param>
-    public static string Render(string kind, string site, string nonce, bool fresh, bool mark = false, bool passkeySite = true)
+    public static string Render(string kind, string site, string nonce, bool fresh, bool mark = false, bool passkeySite = true, string? acceptLanguage = null)
     {
         var register = kind == Register;
+        var english = Proxy.SitePages.EnglishFirst(acceptLanguage);
+        var (lang, direction) = english ? ("en", "ltr") : ("fa", "rtl");
+        var (otherLang, otherDirection) = english ? ("fa", "rtl") : ("en", "ltr");
         var (titleFa, titleEn) = register
             ? ("افزودن کلید عبور برای این دستگاه", "Add a passkey for this device")
             : ("ورود با کلید عبور", "Log in with your passkey");
@@ -30,31 +33,33 @@ internal static class PasskeyPage
                 ? ("این بخش حساس است؛ دوباره با کلید عبور تأیید کنید.", "This part is sensitive. Confirm with your passkey again.")
                 : ("این سایت فقط برای صاحب آن است. با Face ID، Touch ID یا قفل دستگاه وارد شوید.",
                     "This site is only for its owner. Log in with Face ID, Touch ID or your device lock.");
-        var button = register ? "ساختن کلید عبور · Make the passkey" : "ورود · Log in";
+        var button = register ? Paired("ساختن کلید عبور", "Make the passkey", english) : Paired("ورود", "Log in", english);
         var nameField = register
-            ? """<label>نام این دستگاه · Name of this device<input id="name" maxlength="60" dir="auto" autocomplete="off"></label>"""
+            ? $"""<label><span>{Paired("نام این دستگاه", "Name of this device", english)}</span><input id="name" maxlength="60" dir="auto" autocomplete="off"></label>"""
             : "";
-        // SITE-55: the login page has no "Add this device"; only after a failed try does it offer Dalan's login.
-        var second = register ? "" : """<a id="add" class="second" href="/.dalan/passkey/add" hidden>ورود با حساب دالان · Log in with Dalan</a>""";
+        // SITE-55: the login page offers account sign-in only after a failed passkey attempt.
+        var second = register ? "" : $"""<a id="add" class="button second" href="/.dalan/passkey/add" hidden><span>{Paired("ورود با حساب دالان", "Log in with Dalan", english)}</span></a>""";
         return $$$"""
             <!doctype html>
-            <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <html lang="{{{lang}}}" dir="{{{direction}}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <meta name="referrer" content="no-referrer"><title>Dalan · {{{WebUtility.HtmlEncode(site)}}}</title>
             <style nonce="{{{nonce}}}">
-            :root{color-scheme:light dark;--bg:#f6f7f9;--fg:#15181c;--card:#fff;--muted:#5d6670;--line:#dde1e6;--accent:#1f6feb;--bad:#c62828}
-            @media (prefers-color-scheme:dark){:root{--bg:#0b0d10;--fg:#e6e8eb;--card:#14181d;--muted:#8a9099;--line:#262c33;--accent:#4c8dff;--bad:#ff6b6b}}
-            *{box-sizing:border-box}[hidden]{display:none!important}body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--fg);display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
-            main{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:26rem;width:100%;display:grid;gap:14px;text-align:center}
-            h1{font-size:1.25rem;margin:0}p{margin:0;line-height:1.8}.en{direction:ltr;color:var(--muted);font-size:.92rem}
-            label{display:grid;gap:6px;text-align:start;font-size:.92rem}input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
-            button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
-            #error{color:var(--bad);min-height:1.5em}small{color:var(--muted);direction:ltr}
-            .second{font:inherit;font-weight:600;padding:12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--accent);text-decoration:none}
+            {{{UiStyles.Tokens}}}
+            {{{UiStyles.Controls}}}
+            *{box-sizing:border-box}[hidden]{display:none!important}
+            body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);display:grid;place-items:center;min-height:100vh;margin:0;padding:var(--space-m)}
+            main{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-m);padding:clamp(var(--space-m),5vw,var(--space-l));max-width:26rem;width:100%;display:grid;gap:var(--space-m);text-align:center;box-shadow:var(--shadow)}
+            h1{font-size:1.25rem;margin:0}p{margin:0;line-height:1.8}.translation{color:var(--muted);font-size:.92rem}
+            label{display:grid;gap:var(--field-gap);text-align:start;font-size:.92rem}
+            input{font:inherit;font-size:1rem;min-width:0;padding:10px 12px;border-radius:var(--field-radius);border:1px solid var(--control-line);background:var(--surface);color:var(--text)}
+            button,a.button{font:inherit;white-space:normal;padding-block:var(--space-s)}button:disabled{opacity:.6;cursor:wait}
+            #error{color:var(--danger);min-height:1.5em}small{color:var(--muted);direction:ltr}
+            .second{color:var(--text);text-decoration:none}
             </style></head><body><main data-kind="{{{kind}}}" data-mark="{{{(mark ? "1" : "0")}}}" data-login="{{{(passkeySite ? "1" : "0")}}}">
-            <h1>{{{titleFa}}}<br><span class="en">{{{titleEn}}}</span></h1>
-            <p>{{{noteFa}}}</p><p class="en">{{{noteEn}}}</p>
+            <h1>{{{(english ? titleEn : titleFa)}}}<br><span class="translation" lang="{{{otherLang}}}" dir="{{{otherDirection}}}">{{{(english ? titleFa : titleEn)}}}</span></h1>
+            <p>{{{(english ? noteEn : noteFa)}}}</p><p class="translation" lang="{{{otherLang}}}" dir="{{{otherDirection}}}">{{{(english ? noteFa : noteEn)}}}</p>
             {{{nameField}}}
-            <button id="go" type="button">{{{button}}}</button>
+            <button id="go" type="button" class="primary"><span>{{{button}}}</span></button>
             <p id="error" role="alert"></p>
             {{{second}}}
             <small dir="ltr">{{{WebUtility.HtmlEncode(site)}}} · Dalan</small>
@@ -64,6 +69,10 @@ internal static class PasskeyPage
             </script></body></html>
             """;
     }
+
+    private static string Paired(string fa, string en, bool english) => english
+        ? $"""{en} · <bdi lang="fa" dir="rtl">{fa}</bdi>"""
+        : $"""{fa} · <bdi lang="en" dir="ltr">{en}</bdi>""";
 
     private static string Read()
     {

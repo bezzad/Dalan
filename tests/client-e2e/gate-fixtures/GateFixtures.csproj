@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UiSource Condition="'$(UiSource)' == ''">../../..</UiSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="xunit.v3" />
+    <Using Remove="Xunit" />
+    <Compile Include="$(UiSource)/src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs" />
+    <Compile Include="$(UiSource)/src/Sites/Dalan.Sites/Proxy/SitePages.cs" />
+    <Compile Include="$(UiSource)/src/Sites/Dalan.Sites/UiStyles.cs" Condition="Exists('$(UiSource)/src/Sites/Dalan.Sites/UiStyles.cs')" />
+    <EmbeddedResource Include="$(UiSource)/src/Sites/Dalan.Sites/Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
+    <EmbeddedResource Include="$(UiSource)/ui/tokens.css;$(UiSource)/ui/controls.css"
+                      LogicalName="Dalan.Sites.Ui.%(Filename)%(Extension)" Condition="Exists('$(UiSource)/ui/tokens.css')" />
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('$(UiSource)/ui/tokens.css')">
+    <DefineConstants>$(DefineConstants);CANONICAL_UI</DefineConstants>
+  </PropertyGroup>
+</Project>

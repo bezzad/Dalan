@@ -27,9 +27,12 @@ Areas: `OPS` operations, `ARC` architecture, `DEL` delivery, `Q` bot queue, `REL
 | Integration | xUnit v3 + `WebApplicationFactory` + real PostgreSQL (Testcontainers) | HTTP endpoints, database, outbox. Never an in-memory database fake; `jsonb` and locking must be real. Each test gets a new database (`tests/Shared`). Without Docker, set `DALAN_TEST_POSTGRES` to the connection string of a server where the tests may create databases |
 | Contract | xUnit v3 + JSON files + the `Telegram.Bot` package | Telegram adapter answers compared with saved examples of the pinned Bot API version (`tests/Dalan.Telegram.Tests/Examples`); one test drives the real `Telegram.Bot` client against the test server |
 | Architecture | xUnit v3 + reflection on assemblies | Dependency rules `ARC-*` |
-| Client | Node test runner (`node --test`), TypeScript run directly, no test package | Pure client logic: message list, sync, reply buttons, reconnect wait, languages; a scan of the built files for foreign hosts. No browser test in the gate yet: the screens are checked by hand in a real browser |
+| Client | Node test runner (`node --test`), TypeScript run directly, no test package | Pure client logic: message list, sync, reply buttons, reconnect wait, languages; a scan of the built files for foreign hosts. |
 | Shell | bash | Deploy, server setup, backup, restore and drill scripts with fake system commands and a fake server folder |
+| Browser | Playwright and the production client build | Functional Chromium suite in CI. The advisory `ui-test` workflow compares representative screenshots of affected areas in Chromium. It uses English light on desktop and Persian dark on mobile. Artifacts include layout metadata and a comparison report and expire after seven days. |
 | Load | chosen when the first load test is written | Target in `docs/ARCHITECTURE.md` section 8; run before each release to the Iran server, not on every push |
+
+The visual workflow runs on PRs that touch UI paths. Feature files select their own examples, and shared client or token changes select a small set of representative screens. It compares the PR head with its merge base. For a dashboard-only change in shared CSS, use **Actions → ui-test → Run workflow → dashboard**. That mode captures three screens, six before and six after. The full browser matrix recorded in UI-AUDIT is historical evidence for the design system migration.
 
 ## 4. Rules for writing tests
 

@@ -14,16 +14,31 @@ public static class ClientApp
     private static readonly ManifestEmbeddedFileProvider Files = new(typeof(ClientApp).Assembly, "wwwroot");
 
     /// <summary>Scripts, styles, font, icons, manifest and service worker.</summary>
-    public static void UseClientFiles(this WebApplication app) => app.UseStaticFiles(new StaticFileOptions
+    public static void UseClientFiles(this WebApplication app)
     {
-        FileProvider = Files,
-        // The browser asks every time and gets "not changed" (ETag), so a new release is seen at the next open.
-        OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = NoCache,
-    });
+        if (!app.Environment.IsDevelopment())
+        {
+            app.Use(async (http, next) =>
+            {
+                if (http.Request.Path.Equals("/design-system.js", StringComparison.OrdinalIgnoreCase))
+                    http.Response.StatusCode = StatusCodes.Status404NotFound;
+                else await next(http);
+            });
+        }
+
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = Files,
+            // The browser checks ETag on every visit. The gallery entry is development-only.
+            OnPrepareResponse = context => context.Context.Response.Headers.CacheControl =
+                context.File.Name == "design-system.js" ? "no-store" : NoCache,
+        });
+    }
 
     /// <summary>The page itself (CLI-51: one address per screen). Only these addresses exist; any other unknown path is a real 404.</summary>
     public static void MapClientPage(this WebApplication app)
     {
+        if (app.Environment.IsDevelopment()) app.MapGet("/design-system", DesignSystem);
         foreach (var path in (string[])["/", "/chats", "/bots", "/bots/new", "/bots/{username}", "/account", "/account/profile", "/account/security", "/account/notifications", "/account/preferences", "/account/builder", "/account/keys", "/admin", "/apps", "/privacy", "/privacy-preferences", "/faq", "/about", "/contact", "/changelog", "/showcase", "/guide", "/guide/bot", "/guide/site", "/guide/domain", "/guide/console", "/guide/login",
             // AUTH-41: the login and consent screen of "Login with Dalan"; the page posts its query to POST /oauth/authorize.
             "/oauth/authorize", "/@{username}",
@@ -34,6 +49,18 @@ public static class ClientApp
             // CLI-81: the dashboard; the client decides what each address under it shows, and says "Not found" itself.
             "/dashboard", "/dashboard/{**rest}"])
             app.MapGet(path, Page).DisableRateLimiting();
+    }
+
+    private static IResult DesignSystem(HttpContext http)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["X-Robots-Tag"] = "noindex";
+        using var reader = new StreamReader(Files.GetFileInfo("index.html").CreateReadStream());
+        var page = reader.ReadToEnd().Replace(
+            """<script type="module" src="/main.js"></script>""",
+            """<meta name="dalan-design-system" content="development"><script type="module" src="/design-system.js"></script>""",
+            StringComparison.Ordinal);
+        return Results.Text(page, "text/html; charset=utf-8");
     }
 
     private const string MainManifest = "href=\"/manifest.webmanifest\"";

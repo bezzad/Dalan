@@ -1,15 +1,25 @@
 # UI design system
 
-Every screen follows this page. The reference is ngrok: clean and simple, neutral greys, one green (owner, 2026-11-18). Its principles only, never its brand or words: few words, much space (owner, 2026-11-22). The home page follows ngrok's home page more closely (owner, 2026-11-28): serif titles, a coloured title line, one soft still cloud behind the hero, a colour per card. Change this page first when a rule changes.
+This is the canonical design system for Dalan. Use ngrok's public site and dashboard as references for visual hierarchy, grouped navigation, compact forms and data tables. Keep Dalan's identity, Persian and English copy, and product flows.
 
-## Theme
-- Light and dark. The first open follows the device; the theme button switches light and dark only and keeps the choice (CLI-35).
-- Colours only from the tokens in `client/public/app.css` (`--bg`, `--surface`, `--line`, `--text`, `--muted`, `--brand`, `--danger`). The dark tokens are set twice (media query and `[data-theme="dark"]`); keep both in sync.
+## Foundations
+
+- `ui/tokens.css` defines semantic colors, type, spacing, control sizes, corner radii and shadows. `ui/controls.css` supplies shared controls. The client copies both files into its build, the agent embeds both in its Native AOT executable, and standalone site pages include the needed CSS in their HTML.
+- Use `--bg` for the canvas, `--surface` for panels and `--surface-2` for inset surfaces. Use `--line` for decoration and `--control-line` where a boundary identifies a control. Use `--brand` for the main action or focus, `--brand-soft` for selection, and `--danger` for error or destructive actions. Keep signal colors paired with a label or icon.
+- An explicit theme sets `color-scheme`. With no override, colors follow the device. Changing a semantic color means editing its one `light-dark()` declaration and checking both themes. Browser theme-color metadata uses the same canvas colors.
+- Base spacing is 8, 16, 32 and 64px. Standard controls are 40px, compact actions 32px, header icon buttons 36px and composer rows 44px. Keep feature-specific measurements in the surface stylesheet where their use is visible.
+- Navigation changes at 760px. Use flexible columns that can shrink and let content wrap. Use logical properties for layout and isolate machine addresses, keys and code in their natural direction. Check 320px portrait and 740×360 landscape with zoom available.
 - Nothing from another host: fonts and icons are in the page (rule 7).
 - Font: Inter for Latin letters, Vazirmatn for Persian (both OFL, copied from npm by `client/build.mjs`).
 - Display font (CLI-103), only for the big titles of the home page (`--display`): Source Serif 4 for Latin letters, Noto Naskh Arabic for Persian (both OFL, from npm). Monospace is the system's own (`--mono`).
 - Small text on public pages (CLI-76): section labels (`.label`) use `--text-label`, 14px (15px in Persian); diagram and tag text (`.frame-label`, `ul.guards`, `.branch .box`, `.tag`, `.soon`) uses `--text-small`, 13px (14px in Persian). Nothing on a public page is smaller; code blocks keep their own size.
 - Logo: the Dalan gate (`client/src/logo.ts`), an outer arch around a door. The favicon is the round version (`public/icons/icon.svg`); the app icons are square. The not-found page (CLI-40) shows the gate closed.
+
+## Reuse and review
+
+- Use the production factories for buttons and links (`buttons.ts`), labeled fields (`field.ts`), data tables (`table.ts`), confirmations (`ask.ts`), notifications (`toast.ts`), settings and badges (`settings/row.ts`), and guide status (`readyView` in `flow.ts`). Use the console's local helpers in `Console/web/ui.js` with the shared CSS. Console terminal fonts, embedded gate markup, message content and artwork have their own presentation requirements.
+- Open `/design-system` on a Development host to check production components, states, themes and directions. The gallery uses synthetic examples, an independent entry point and a server-issued HTML marker.
+- Add an example or a fixture for new reusable variants. Verify focus, labels, contrast and wrapping in both languages and themes. Review the affected area’s before and after images from the advisory `ui-test` workflow. For a dashboard-only edit in shared CSS, dispatch it with `area=dashboard`. Record intentional changes and findings in the PR and keep applicable OpenSpec requirements current.
 
 ## Page frame
 - **Header on every page**: logo and "دالان" on one line, a link to `/`, at the start. At the end the same tools (`headerTools`): the round language button (only a globe; one click switches Persian and English, Persian first), the round theme button of the same size (36px), the bell for a signed-in user, then "Log in" or the user menu. No page drops it; language never sits among the menu links.
@@ -58,7 +68,7 @@ Every screen follows this page. The reference is ngrok: clean and simple, neutra
 - Public pages draw `a.button` as a round pill (ngrok's look); app pages use the 10px corner. Same variants on both.
 - **Parts that are an `<a>` but not a button** (each has its own style, the text colour, no underline): a header, side menu or footer item (`a.nav`), an item of a drop-down (`a.item`), a whole row of a list or table (`a.line`, `a.row-open`), a whole card (`a.card`), the logo (`a.home`) and the cookie gear (`a.round`). Nothing else.
 - Only the text of a bot's own message (`.messages`, CLI-54) and of the console AI's answer keeps the look of a link: it is their content, not our page.
-- Plain buttons have the `--control-line` border (3:1 against the page, WCAG 1.4.11); cards, rows and dividers keep the soft `--line` (CLI-71).
+- Plain buttons have a `--control-line` boundary at 3:1 or better against the canvas and panel in both themes. Cards, rows and dividers use `--line` (CLI-71, WCAG 2.2 1.4.11).
 - A step that cannot be undone (new token, delete) asks first, in Dalan's own box (`ask()` in `client/src/ask.ts`, CLI-143): the text, then Cancel and the step's own word, red when it removes something. Never the browser's `confirm()` or `alert()`.
 
 ## Note and status boxes (CLI-174)
@@ -80,9 +90,10 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - **Console** (CLI-162): My apps has `button.console-open` (terminal glyph, plain) after With AI, also in the empty state; it opens `/guide/console`. Its last step shows **Open console** as a primary button, never a text link.
 
 ## Addresses
-- Access keys for AI assistants live in the settings area (`/account/keys`, CLI-30, CLI-77). A page never links to another page that the side menu already has (CLI-30, CLI-77).
-- One address per screen (CLI-51): `/chats`, `/@<username>` (a chat), `/bots` (My bots), `/bots/new`, `/bots/<username>` (one bot's page), `/account` and `/account/<section>` (the settings area, CLI-77), `/admin`, `/apps`. No screen hides behind another's address; reload and Back show the same screen.
-- A bot's page shows only that bot's values; a token shows only right after create or New token.
+
+- The dashboard and its sections use `/dashboard/…`, including `/dashboard/keys` for access keys. Keep earlier addresses as redirects for saved links. Chat opens at `/@<username>` with its own frame.
+- Keep one canonical address per screen (CLI-51). Reload and Back return to the same screen. A bot's page shows its own values. The token is shown immediately after create or New token.
+- Use [docs/PAGES.md](PAGES.md) for the routes and their access rules.
 
 ## Chat (like Telegram)
 - Message text 14px, line 1.35, time 12px: the `--message-*` tokens (CLI-48).
@@ -126,7 +137,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 
 ## Language
 - Persian (right to left) and English. Use logical CSS properties only (inline-start, inline-end). Latin names inside Persian text go in `<bdi>`.
-- Persian is the mirror of English, never centred (CLI-101). The scroller (`main > .scroller`) is left to right for its scrollbar, so a child narrower than it must push itself to the right in Persian (`margin-inline-end: auto`), like `.page .content`.
+- Mirror direction-sensitive layouts in Persian (CLI-101). Use the same centered alignment for symmetric layouts such as the sign-in card. The scroller (`main > .scroller`) is left to right for its scrollbar, so a child narrower than it must push itself to the right in Persian (`margin-inline-end: auto`), like `.page .content`.
 - Short, plain words.
 - A title, heading, label or button never ends with a full stop (CLI-44). Sentences in paragraphs, notes and toasts keep theirs.
 - Persian is a little formal and uses the common word, never a literal translation (CLI-43). Glossary: «بات» (not «ربات»), «اتصال بات» (not «رله»), «برنامه» (not «اپ»), «برنامه‌ی رابط دالان» (not «ایجنت»), «توسعه‌دهنده» for the builder role, «مدیر» (not «ادمین»), «رمز عبور», «جدید» (not «تازه»), «طرح‌ها» (not «پلن»), «گزارش» (not «لاگ»), «پوسته» (not «تم»), «پرسش‌های متداول», «گفت‌وگو». «می‌» and «ها» always with a zero-width non-joiner.
@@ -136,8 +147,8 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 After ngrok's login card, its principles only (owner, 2026-11-28).
 - **Corner**: the round language and theme buttons (36px) in the top corner at the end side, so a visitor picks them before the login.
 - **Head**: the Dalan gate (56px) and the name (26px, 700) in the middle, a link home; then one card.
-- **Card** (`.login .card`, 400px): 1px `--line`, 12px corners, `--shadow`, 28px inside (20px on a phone).
-- **Fields** (`.field`): a label (14px, 500) over its box, 6px between them, 16px between fields. Boxes are 44px, 8px corners, `--control-line` border; on focus `--brand` with a soft ring.
+- **Card** (`.login .card`, 400px): 1px `--line`, 12px corners, `--shadow`, 24px inside (20px inline on a phone).
+- **Fields** (`.field`): a label (14px, 500) over its box, 6px between them, 16px between fields. Boxes are 44px, 8px corners, `--control-line` border; on focus `--brand` with a visible focus ring.
 - **Password**: an eye button inside the box at the end side (shows or hides it; its name says which); "Forgot password?" small and grey at the end of the label's line. There is no reset by email: it opens the SMS login, and the password is set again in Login and security.
 - **Buttons**: one solid primary (44px, full width). "or" on a thin line. The other ways (SMS with a phone, email with an envelope, GitHub with its mark, in the order of CLI-36) are equal full-width outline buttons, 44px, 12px apart, weight 500. Back, Send again and the like are small buttons under the primary button, in the middle.
 - **Footer row** (`.card-foot`, first card only): on `--bg` under a line, "No account yet?" and a small "Sign up with your mobile number" button (opens the SMS login). The development login is a small button in the card; "Home" a small Back button under it.
@@ -180,7 +191,7 @@ The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered s
 - After the proof finds another account, the merge card comes first: the question, one line per account (what it has, whether it stays), a note, then "Merge" (primary) and "Cancel" (plain). A refusal shows its reason and no "Merge" button.
 
 ## Dashboard (CLI-81 to CLI-83, CLI-92)
-- **One frame** for every signed-in page but a bot's chat, at `/dashboard/...`: the settings frame below with four groups: Workspace (Chats, My bots, My apps, for every user), Account, Building (Access keys, only for a builder or an admin), and Admin (only for an admin: Overview, Requests, Users, Bots, Messages, Settings, Access log, Audit log, Backup). Every page is listed in `docs/PAGES.md`. The old addresses (`/chats`, `/bots`, `/apps`, `/account/...`, `/admin`) move there in the page. An admin address for anyone else shows "Not found".
+- **One frame** for every signed-in page but a bot's chat, at `/dashboard/...`: the settings frame below with four groups: Workspace (Chats, My bots, My apps, for every user), Account, Building (Access keys, only for a builder or an admin), and Admin (only for an admin: Overview, Requests, Users, Bots, Messages, Settings, Access log, Audit log, Backup). Every page is listed in `docs/PAGES.md`. The old addresses (`/chats`, `/bots`, `/apps`, `/account/...`, `/admin`) move there in the page. An admin address for anyone else shows "Not found". Wide screens use a dashboard frame up to 1160px, with a divider at the inline end of the side menu.
 - **Workspace pages** keep their own screen and title row inside the frame.
 - **Overview** (`.stats`): a grid of cards, each one big number, its name and a grey line, a link to its page.
 - **Admin settings**: grouped by service; each a setting row with the name and help in the page language, the key small and grey, the control with its unit and range, "Changed" (with the start value) and Reset, "Needs restart"; a search box on top; a risky setting asks with the old and new value.
@@ -194,7 +205,7 @@ The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered s
 - Dates in the page's calendar (CLI-79); numbers with `language.number`.
 
 ## Settings (CLI-77, CLI-78)
-- **Settings frame**: the site header on top; under it a side menu (240px, at the start side) and the section (up to 720px). Below 760px there is no side menu: `/dashboard` is the menu list, and each page starts with "‹ Dashboard".
+- **Settings frame**: the site header on top; under it a side menu (184–224px, at the start side) and the section (up to 880px). Below 760px there is no side menu: `/dashboard` is the menu list, and each page starts with the Dashboard Back button.
 - **Sections**, one address each: Profile, Login and security, Notifications, Preferences (group Account); Access keys (group Building, only for an approved builder or an admin). There is no Builder page: My bots and My apps show a user who cannot build yet the next step (CLI-23). A new section is one entry in `settings/model.ts` and one in `settings/index.ts`.
 - **Side menu**: group titles as `.label` (CLI-76), items as 36px rows with an 18px icon and the name; the current item has `--brand-soft` background; hover has a light `--line` background. On a phone: 48px rows with a › at the end.
 - **Breadcrumb**: small grey text, `Dashboard › <section>`, no link (the side menu is beside it). Not shown on a phone, where the page starts with the Back button "Dashboard".

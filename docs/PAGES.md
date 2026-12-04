@@ -48,6 +48,12 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 
 An admin without 2FA sees only its set-up on admin pages (SEC-15). An admin address for anyone else is "Not found".
 
+## Development
+
+| Address | Page | Who |
+|---|---|---|
+| `/design-system` | Production UI examples, themes and directions | Development hosts and the browser fixture server |
+
 ## Old addresses (kept only as redirects, for bookmarks and old links)
 
 `/chats`, `/bots...`, `/apps`, `/account`, `/account/<section>`, `/admin` move into `/dashboard/...` (CLI-81).

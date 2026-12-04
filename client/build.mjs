@@ -13,6 +13,7 @@ const path = (...parts) => root + parts.join("/");
 rmSync(path("dist"), { recursive: true, force: true });
 execFileSync(process.execPath, [path("node_modules/typescript/bin/tsc"), "-p", path("tsconfig.build.json")], { stdio: "inherit" });
 cpSync(path("public"), path("dist"), { recursive: true });
+for (const file of ["tokens.css", "controls.css"]) cpSync(path("../ui", file), path("dist", file));
 
 // The fonts come from npm packages and is served by us, never by a foreign host (CLAUDE.md rule 7).
 mkdirSync(path("dist/fonts"), { recursive: true });

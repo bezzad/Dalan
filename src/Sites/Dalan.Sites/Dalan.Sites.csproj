@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Downloads/install.sh;Downloads/install.ps1;Downloads/agent.Dockerfile" />
+    <EmbeddedResource Include="../../../ui/tokens.css;../../../ui/controls.css" LogicalName="Dalan.Sites.Ui.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
   </ItemGroup>
   <ItemGroup>

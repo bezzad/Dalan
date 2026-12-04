@@ -931,20 +931,14 @@ The account screen SHALL show a refused user the note that the admin refused, wi
 - **WHEN** the contact page is drawn
 - **THEN** the email field holds `sara@example.com` and is read only
 
-### Requirement: CLI-71 Plain buttons are visible in the light theme
-In the light theme the border of a plain button (`button`, `a.button`, the login way buttons) SHALL use the colour `--control-line`, with a contrast of at least 3:1 against `--surface` and against `--bg` (WCAG 2.2, 1.4.11). Cards, rows and dividers SHALL keep `--line`. Primary, link and coloured buttons, and the dark theme, SHALL NOT change.
+### Requirement: CLI-71 Plain button boundaries are visible in both themes
 
-#### Scenario: Border contrast
-- **WHEN** the light `:root` colours of `app.css` are read
-- **THEN** the contrast of `--control-line` against `--surface` and against `--bg` is each at least 3:1
+Plain button boundaries SHALL use the canonical control border and reach 3:1 contrast against the page and surface in both themes. Decorative borders SHALL use the decorative line token.
 
-#### Scenario: Buttons use the strong border
-- **WHEN** the login screen opens in the light theme
-- **THEN** the SMS, GitHub and email buttons and every plain button have a border of `--control-line`, and the card keeps its `--line` border
+#### Scenario: Explicit and device themes
 
-#### Scenario: Dark theme unchanged
-- **WHEN** the theme is dark
-- **THEN** plain buttons look as before (`--control-line` is the dark `--line`)
+- **WHEN** a visitor uses either explicit theme or follows the device
+- **THEN** the plain button boundary meets the contrast target without strengthening decorative borders
 
 ### Requirement: CLI-46 Record a voice
 While the input is empty, a 🎤 button SHALL take Send's place when the browser can record. A tap SHALL record and show the time and Cancel; the send button SHALL stop and send it as a voice (REL-28). The voice SHALL be OGG/Opus: recorded so, or WebM/Opus rewritten on the device, else the browser's own format with its real type. Cancel or leaving the chat SHALL stop the microphone and send nothing. At `max_file_size_mb` it SHALL stop and send.
@@ -2447,3 +2441,26 @@ The login screen SHALL show an error text only for a real text key. A button tha
 - **GIVEN** `?next=//evil.example`
 - **WHEN** the login finishes
 - **THEN** the address is ignored (CLI-63)
+
+### Requirement: CLI-175 Canonical shared UI styles
+
+The client and embedded console SHALL use the same source for shared tokens and basic control styles. Standalone site pages SHALL embed their shared tokens locally.
+
+#### Scenario: Self-contained rendering
+
+- **WHEN** the client, console or gate renders
+- **THEN** the browser can resolve its canonical tokens without fetching resources from another host
+
+### Requirement: CLI-176 Development gallery
+
+The host SHALL expose /design-system only in Development. The gallery SHALL use production primitives and support both themes and languages without business-data requests.
+
+#### Scenario: Developer checks variants
+
+- **WHEN** the developer opens the gallery and switches theme and language
+- **THEN** the production variants render with the chosen theme and direction
+
+#### Scenario: Production request or cached navigation
+
+- **WHEN** /design-system is requested outside Development or through the offline service worker
+- **THEN** no gallery document is served

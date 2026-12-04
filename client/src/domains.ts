@@ -5,6 +5,7 @@ import { linkButton } from "./buttons.ts";
 import { api, type Domain, type DomainCheck, type DomainRecord, type Site, type SiteDomains } from "./api.ts";
 import { errorText } from "./app.ts";
 import { ask } from "./ask.ts";
+import { dataTable } from "./table.ts";
 import { h } from "./dom.ts";
 import { chooser, command, flow, type FlowStep } from "./flow.ts";
 import type { TextKey } from "./i18n.ts";
@@ -414,9 +415,8 @@ export function adminDomainsSection(t: T, when: (iso: string | null) => string, 
         inner.replaceChildren(h("p", { class: "note" }, t("adminDomainsEmpty")));
         return;
       }
-      inner.replaceChildren(h("div", { class: "table-wrap" }, h("table", { class: "admin-table" },
-        h("thead", {}, h("tr", {}, ...(["domainField", "adminDomainSite", "adminDomainOwner", "adminDomainState", "adminDomainChecked"] as const)
-          .map(key => h("th", {}, t(key))), h("th", {}))),
+      const headings = ["domainField", "adminDomainSite", "adminDomainOwner", "adminDomainState", "adminDomainChecked", "colActions"] as const;
+      inner.replaceChildren(dataTable(t("adminDomains"), headings.map(t),
         h("tbody", {}, ...domains.map(domain => h("tr", {},
           h("td", { dir: "ltr" }, domain.host),
           h("td", { dir: "ltr" }, domain.site),
@@ -434,7 +434,7 @@ export function adminDomainsSection(t: T, when: (iso: string | null) => string, 
                 toast(t(errorText(failure)), "error");
               }
             },
-          }, t("delete")))))))));
+          }, t("delete"))))))));
     } catch (failure) {
       inner.replaceChildren(h("p", { class: "error" }, t(errorText(failure))));
     }
