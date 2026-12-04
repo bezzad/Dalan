@@ -313,11 +313,13 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     const card = h("div", { class: message.read ? "card" : "card unread" });
     card.append(
       h("div", { class: "row wrap" }, h("strong", { dir: "ltr" }, message.email), linkButton(`mailto:${message.email}`, t("reply"), { small: true, glyph: "mail" })),
+      // CLI-177: who wrote: a user's message opens that user's admin page.
+      ...(message.user_id ? [h("div", { class: "row wrap" },
+        linkButton(adminDetailPath("users", message.user_id), `${t("userWord")} #${message.user_id}`, { go: app.go, small: true, glyph: "profile" }))] : []),
       h("span", { class: "note", dir: "ltr" }, [
-        message.user_id ? `${t("userWord")} #${message.user_id}` : "",
         message.port ? `${message.address}:${message.port}` : message.address,
         local(message.at),
-      ].filter(Boolean).join(" · ")),
+      ].join(" · ")),
       h("p", { dir: "auto", class: "text" }, message.text),
       h("div", { class: "row wrap" },
         action(message.read ? "markUnread" : "markRead", async () =>

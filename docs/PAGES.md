@@ -42,7 +42,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
-| Admin | `/dashboard/admin/messages` | contact messages | admin |
+| Admin | `/dashboard/admin/messages` | contact messages, who wrote (CLI-177); each new one is a bell notice (ADM-34) | admin |
 | Admin | `/dashboard/admin/settings` | every setting (CLI-83) | admin |
 | Admin | `/dashboard/admin/access`, `/audit`, `/backup` | access log, audit log, backups (download, restore, delete, what the daily backup keeps) | admin |
 

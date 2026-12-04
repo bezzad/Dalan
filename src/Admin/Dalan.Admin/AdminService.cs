@@ -35,6 +35,7 @@ public static class AdminService
         services.AddSingleton<SettingsCatalog>();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ViewCounter>();
+        services.AddSingleton<ContactNotice>();
         return services;
     }
 

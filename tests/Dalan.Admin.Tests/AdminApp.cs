@@ -13,10 +13,11 @@ internal static class AdminApp
 
     public static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    /// <summary>A server where <see cref="AdminPhone"/> is an admin (AUTH-18).</summary>
+    /// <summary>A server where <see cref="AdminPhone"/> is an admin (AUTH-18), unless the settings name other admins.</summary>
     public static async Task<DalanApp> StartAsync(PostgresServer postgres, params (string Key, string Value)[] settings)
     {
-        var all = settings.Append(("Identity:AdminPhones", AdminPhone)).ToDictionary(s => s.Item1, s => s.Item2);
+        var all = new Dictionary<string, string> { ["Identity:AdminPhones"] = AdminPhone };
+        foreach (var (key, value) in settings) all[key] = value;
         var app = new DalanApp(await postgres.NewDatabaseAsync(), all);
         await app.ReadyAsync();
         return app;

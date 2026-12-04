@@ -31,7 +31,7 @@ internal static class ContactEndpoints
 
     private static async Task<IResult> SendAsync(
         HttpContext http, IDbContextFactory<AdminDb> dbFactory, IUserAdmin users, IAccessLog accessLog,
-        IOptionsMonitor<AdminOptions> options, TimeProvider time)
+        IOptionsMonitor<AdminOptions> options, TimeProvider time, ContactNotice notice)
     {
         var request = await AdminJson.ReadAsync<ContactRequest>(http);
         var address = http.Connection.RemoteIpAddress;
@@ -67,6 +67,7 @@ internal static class ContactEndpoints
         var message = new ContactMessage { UserId = userId, Email = email, Text = text, Address = address, Port = port, At = now };
         db.ContactMessages.Add(message);
         await db.SaveChangesAsync(http.RequestAborted);
+        await notice.TellAdminsAsync(userId, email, text, http.RequestAborted);
         return Results.Json(new { message.Id }, AdminJson.Options, statusCode: StatusCodes.Status201Created);
     }
 
