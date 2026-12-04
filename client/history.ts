@@ -1,5 +1,5 @@
 // CLI-145, OPS-17: the commits of main (first parent), oldest first, for the changelog: sha, time, title, the files each
-// changed against its first parent (as deploy/version.sh reads them), and the text of VERSION where it changed.
+// changed against its first parent, the body of an old merge commit (as deploy/version.sh reads them), and the text of VERSION where it changed.
 // Runs in Node at build time only (build.mjs); it is not part of the built client. Throws without git history.
 import { execFileSync } from "node:child_process";
 import type { Commit } from "./src/changelog.ts";
@@ -11,9 +11,12 @@ export function readCommits(root: string, ref = "HEAD"): (Commit & { sha: string
   return log.split("\x1e").filter(Boolean).map(block => {
     const [head = "", ...files] = block.split("\n").filter(Boolean);
     const [sha = "", date = "", title = ""] = head.split("\x1f");
-    if (!changed.has(sha)) return { sha, date, title, files };
+    // An old merge commit names a branch; its body holds the pull request's title (publicTitle).
+    const body = title.startsWith("Merge pull request #") ? git("log", "-1", "--format=%b", sha) : undefined;
+    const commit = { sha, date, title, files, ...body === undefined ? {} : { body } };
+    if (!changed.has(sha)) return commit;
     let versionFile = "";
     try { versionFile = git("show", `${sha}:VERSION`); } catch { /* VERSION was deleted */ }
-    return { sha, date, title, files, versionFile };
+    return { ...commit, versionFile };
   });
 }
