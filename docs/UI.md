@@ -17,7 +17,10 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 
 ## Reuse and review
 
-- Use the production factories for buttons and links (`buttons.ts`), labeled fields (`field.ts`), data tables (`table.ts`), confirmations (`ask.ts`), notifications (`toast.ts`), settings and badges (`settings/row.ts`), and guide status (`readyView` in `flow.ts`). Use the console's local helpers in `Console/web/ui.js` with the shared CSS. Console terminal fonts, embedded gate markup, message content and artwork have their own presentation requirements.
+- Follow this guide for every product UI change. The root `CLAUDE.md` imports it for Claude Code and `AGENTS.md` directs other agents here. Record reused primitives, verification and any necessary exception in the PR.
+- The existing client CI checks the instruction wiring and canonical token sources in `style.test.ts`, and the links and button variants in `links.test.ts`. Review new component choices, layout and untested states against this guide and the affected screenshots.
+
+- Use the production factories for buttons and links (`buttons.ts`), labeled fields (`field.ts`), data tables (`table.ts`), confirmations (`ask.ts`), notifications (`toast.ts`), settings and badges (`settings/row.ts`), and guide status (`readyView` in `flow.ts`). Use the console's local helpers in `Console/web/ui.js` with the shared CSS. Console terminal fonts, embedded gate markup, message content and artwork have their own presentation requirements. The console keeps its existing compact radius overrides (`--field-radius` and `--radius-s/m/l`).
 - Open `/design-system` on a Development host to check production components, states, themes and directions. The gallery uses synthetic examples, an independent entry point and a server-issued HTML marker.
 - Add an example or a fixture for new reusable variants. Verify focus, labels, contrast and wrapping in both languages and themes. Review the affected area’s before and after images from the advisory `ui-test` workflow. For a dashboard-only edit in shared CSS, dispatch it with `area=dashboard`. Record intentional changes and findings in the PR and keep applicable OpenSpec requirements current.
 

@@ -70,14 +70,13 @@ Use docs/PAGES.md as the source inventory, checking client/src/pages.ts, setting
 
 ## Delivery status
 
-- [x] Initial repository source audit and component inventory.
-- [x] Existing standards, testing and candidate drift identified.
-- [ ] Live and fixture screenshots / verified layout defects.
-- [ ] Owner review of proposed milestones and internal gallery access.
-- [ ] OpenSpec deltas and tests; implementation.
-- [ ] Before/after review, CI green, merge and deploy.
-
-This draft makes no production changes and must not be used to approve or update screenshot baselines.
+| Phase | Verified status |
+|---|---|
+| Baseline and visual audit | Repository inventory, live public spot checks and full fixture evidence are recorded below. The signed-in ngrok dashboard was unavailable. |
+| Canonical system and gallery | Shared styles, production component reuse, specs and the Development-only gallery landed in [PR #300](https://github.com/bezzad/Dalan/pull/300). |
+| Visual and functional verification | The final PR revision passed [CI](https://github.com/bezzad/Dalan/actions/runs/47298483945) and [the scoped visual workflow](https://github.com/bezzad/Dalan/actions/runs/47298493310). Routine visual runs now capture affected Chromium cases. |
+| Contributor instructions | PR #300 added the UI guide references. The governance follow-up adds the Claude Code import and extends CI checks for instruction wiring and shared token overrides. Review still checks component reuse and visual details. |
+| Follow-up defects | The guide button contrast and card header layout are tracked on `codex/fix-guide-button-contrast`. |
 
 ## Owner clarification (2026-12-03)
 The consolidated design system SHALL supersede the previous design system, not coexist with it. Update docs/UI.md in place as the single normative visual reference; reconcile existing OpenSpec requirements and agent instructions with it. Migrate all consumers incrementally, then remove obsolete duplicate tokens, component implementations and conflicting rules only after equivalent behavior and visual regression checks. Preserve approved visual values, semantic variants and isolated runtime packaging. The /design-system gallery must consume the same production primitives, never a parallel theme. This clarification does not authorize a redesign or bypass the browser baseline gate.

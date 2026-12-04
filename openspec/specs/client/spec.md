@@ -2451,6 +2451,11 @@ The client and embedded console SHALL use the same source for shared tokens and 
 - **WHEN** the client, console or gate renders
 - **THEN** the browser can resolve its canonical tokens without fetching resources from another host
 
+#### Scenario: Repository instructions for UI contributors
+
+- **WHEN** a contributor or coding agent changes a product UI surface
+- **THEN** the repository instructions require the canonical UI guide, Claude Code imports it from the root instructions, and any necessary exception is documented for review
+
 ### Requirement: CLI-176 Development gallery
 
 The host SHALL expose /design-system only in Development. The gallery SHALL use production primitives and support both themes and languages without business-data requests.

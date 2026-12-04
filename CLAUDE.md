@@ -7,14 +7,17 @@ Read first:
 - `docs/ARCHITECTURE.md`: services, communication, data, scale, decisions log.
 - `docs/TESTING.md`: rule IDs, test-first workflow, test kinds.
 - `docs/SERVER.md`: Iran server setup, deploy, backup, shutdown drill.
-- `docs/UI.md`: the canonical design system. Reuse `ui/tokens.css`, `ui/controls.css` and the production factories listed there. Check variants in the Development gallery and review the advisory Playwright evidence.
 - `docs/CONSOLE.md`: `dalan console` (the web console for Claude Code): user guide, commands, security, endpoints.
 - `docs/PAGES.md`: every page of the web app, its address, its file and who sees it. Read it before touching a screen.
 - `openspec/specs/`: current rules. `openspec/changes/`: work in progress, one change per milestone.
 
 ## UI changes
 
-Read `docs/UI.md` before changing UI. It is the canonical guide for tokens, components, layout, themes, and RTL. Use its production primitives and the Development gallery.
+@docs/UI.md
+
+All product UI changes must follow the imported design system. Before editing, identify the affected surfaces and reuse their documented production components, shared tokens and control styles. Add reusable variants to the canonical sources and document them in `docs/UI.md`. Record the reused primitives and verification in the PR. Document any necessary exception against the applicable rule for review.
+
+From the Dalan checkout, use `/context all` in Claude Code and check **Memory files** to confirm that `CLAUDE.md` and its UI guide loaded.
 
 The advisory `ui-test` workflow captures the affected UI areas in Chromium. For dashboard-only work that edits the shared stylesheet, run it manually with `area=dashboard`.
 
