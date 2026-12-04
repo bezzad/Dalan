@@ -77,8 +77,10 @@ class SSE:
         self.r = self.c.getresponse()
         self.status = self.r.status
 
-    def recv(self):
+    def recv(self, end=None):
         while True:
+            if end and time.time() > end:  # only keep-alive lines came: the wait is over
+                raise AssertionError("no event in time")
             line = self.r.fp.readline()
             if not line:
                 raise EOFError
@@ -99,7 +101,7 @@ class SSE:
     def until(self, pred, timeout=15):
         end, seen = time.time() + timeout, []
         while time.time() < end:
-            ev = self.recv()
+            ev = self.recv(end)
             seen.append(ev)
             if pred(ev):
                 return ev, seen
