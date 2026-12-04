@@ -64,3 +64,35 @@ test("CLI-102 on a phone the steps are cards one under another, as wide as the p
   expect(card.right - card.left).toBeGreaterThan((await page.evaluate(() => innerWidth)) - 40);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`CLI-38 the guide menu opens plan buttons with readable primary labels (${theme})`, async ({ page }) => {
+    const lang = theme === "light" ? "fa" : "en";
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript(value => localStorage.setItem("dalan.theme", value), theme);
+    await open(page, "/", lang);
+    await page.locator('header nav.links a[href="/guide"]').click();
+
+    const buttons = page.locator(".choices").getByRole("link", { name: lang === "fa" ? "شروع کنید" : "Get started", exact: true });
+    await expect(buttons).toHaveCount(2);
+    const reference = await page.evaluate(() => {
+      const probe = document.createElement("a");
+      probe.className = "button primary";
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const colors = [style.color, style.backgroundColor];
+      probe.remove();
+      return colors;
+    });
+
+    for (const [index, path] of ["/guide/bot", "/guide/site"].entries()) {
+      const button = buttons.nth(index);
+      await expect(button).toBeVisible();
+      await expect(button).toHaveAttribute("href", path);
+      expect(await button.evaluate(element => {
+        const style = getComputedStyle(element);
+        return [style.color, style.backgroundColor];
+      })).toEqual(reference);
+    }
+  });
+}
