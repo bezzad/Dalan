@@ -1,4 +1,4 @@
-// Rules: CON-63, CON-64, CON-65, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -147,7 +147,8 @@ async function openWithSpeech(page: Page, language: "en" | "fa", supported = tru
     localStorage.setItem("dalan.lang", lang);
     if (!ok) { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { value: undefined, configurable: true }); return; }
     class Fake { lang = ""; continuous = false; interimResults = false; onresult: any; onend: any; onerror: any;
-      start() { (window as any).rec = this; (window as any).recLang = this.lang; } stop() { setTimeout(() => this.onend?.(), 0); } }
+      start() { (window as any).rec = this; (window as any).recLang = this.lang; (window as any).starts = ((window as any).starts || 0) + 1; }
+      stop() { if ((window as any).slowStop) { (window as any).stopped = this; return; } setTimeout(() => this.onend?.(), 0); } abort() { this.onend?.(); } }
     (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
     (window as any).say = (...parts: string[]) => (window as any).rec.onresult({ results: parts.map(p => [{ transcript: p }]) });
   }, [language, supported] as const);
@@ -452,6 +453,42 @@ test("CON-53 up to date: the button says so and comes back; no button when the c
   await expect(page.locator("#btn-update")).toHaveCount(0);
 });
 
+
+// CON-60: a stopped recognition may still be ending; the next start waits for it, and its late words are ignored.
+test("CON-60 stop, edit and start again: new words follow the edit, late words of the old one are ignored", async ({ page }) => {
+  await openWithSpeech(page, "en");
+  const mic = page.locator("#btn-mic"), input = page.locator("#input");
+  await mic.click();
+  await page.evaluate(() => (window as any).say("hello", "hello world"));  // a browser that repeats the phrase: once
+  await expect(input).toHaveValue("hello world");
+  await page.evaluate(() => { (window as any).slowStop = true; });
+  await mic.click();  // stop: the old one has not ended yet
+  await input.fill("hello there");
+  await mic.click();  // start again: it waits for the old one
+  await expect(mic).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => (window as any).starts)).toBe(1);
+  await page.evaluate(() => (window as any).stopped.onresult({ results: [[{ transcript: "late words" }]] }));
+  await expect(input).toHaveValue("hello there");
+  await page.evaluate(() => { (window as any).slowStop = false; (window as any).stopped.onend(); });
+  await expect.poll(() => page.evaluate(() => (window as any).starts)).toBe(2);
+  await page.evaluate(() => (window as any).say("again"));
+  await expect(input).toHaveValue("hello there again");
+  await mic.click();
+  await expect(mic).toHaveAttribute("aria-pressed", "false");
+});
+
+// CON-61: the session's stream drops; a message sent meanwhile reconnects it at once and goes out when it is back.
+test("CON-61 a message sent while the stream is down is sent after it reconnects", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await page.evaluate("S.ws.close()");  // the page's own state (a const, not on window)
+  await page.locator("#input").fill("after the drop");
+  const sent = page.waitForRequest(r => r.url().endsWith("/console/api/stream") && (r.postData() ?? "").includes("after the drop"));
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect(page.locator("#messages")).toContainText("Reconnecting");
+  await expect(page.locator("#messages")).not.toContainText("not connected");
+  await sent;
+  await expect(page.locator("#input")).toHaveValue("");
+});
 
 // CON-54: a photo shows as a thumbnail before sending and goes as a photo, not a path; in a bubble a tap opens it large.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
