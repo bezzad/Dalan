@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { changelogEntries, changelogHead, isDocsOnly, isFix, versions, type ChangelogEntry, type Commit } from "../src/changelog.ts";
+import { changelogEntries, changelogHead, isDocsOnly, isFix, publicTitle, versions, type ChangelogEntry, type Commit } from "../src/changelog.ts";
 import { readCommits } from "../history.ts";
 import { pageFor } from "../src/pages.ts";
 
@@ -61,6 +61,20 @@ test("CLI-145 CLI-41 a title that names Iran says the country instead", () => {
   assert.doesNotMatch(JSON.stringify(entry), /iran/i);
 });
 
+test("CLI-145 an old merge commit shows its pull request's title, never the branch", () => {
+  const [entry] = changelogEntries([{ ...commit("Merge pull request #9 from bezzad/claude/project-thread-ul6y2y", code),
+    body: "Record real client addresses for legal complaints\n\nCo-authored-by: Claude <noreply@anthropic.com>\n" }]);
+  assert.equal(entry!.title, "Record real client addresses for legal complaints");
+  assert.equal(entry!.pr, 9);
+  assert.equal(publicTitle({ title: "Merge pull request #3 from bezzad/docs/design" }), "Pull request (#3)");
+});
+
+test("CLI-145 a title never shows a private name", () => {
+  assert.equal(publicTitle({ title: "CLAUDE.md: merge after CI passes" }), "project rules: merge after CI passes");
+  assert.equal(publicTitle({ title: "Console wording: remove Claude Code from the guide (#275)" }), "Console wording: remove the AI tool from the guide (#275)");
+  assert.equal(publicTitle({ title: "Ask Claude, then bezzad" }), "Ask AI, then the owner");
+});
+
 test("CLI-145 the head is the version and the time in Tehran, Latin digits", () => {
   const entry: ChangelogEntry = { version: "v1.88.0", date: "2026-11-30T15:56:12Z", title: "x", fix: false };
   assert.equal(changelogHead(entry), "v1.88.0 / 2026-11-30 19:26");
@@ -80,6 +94,8 @@ test("CLI-145 the build writes changelog.json and leaves it out of the service w
   const entries = JSON.parse(readFileSync(file, "utf8")) as ChangelogEntry[];
   assert.ok(Array.isArray(entries));
   assert.ok(entries.every(entry => entry.version.endsWith(".0")), "a revision is listed");
+  const named = entries.filter(entry => /merge pull request|bezzad|behzad|claude|project-thread/i.test(entry.title));
+  assert.deepEqual(named, [], "a title shows a branch or a private name");
 });
 
 test("OPS-17 CLI-145 the client counts each of the last commits as deploy/version.sh does", t => {
