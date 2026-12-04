@@ -29,7 +29,7 @@ site="${2:?site domain is required}"
 api="${3:?api domain is required}"
 key="${4:?public key file of the CI deploy user is required}"
 here="$(cd "$(dirname "$0")" && pwd)"
-version="${CADDY_VERSION:-$(sed -nE 's/^ *CADDY_VERSION: "(.*)"/\1/p' "$here/../.github/workflows/ci.yml")}"
+version="${CADDY_VERSION:-$(sed -nE 's/^ *CADDY_VERSION: "(.*)"/\1/p' "$here/../.github/workflows/pr-checks.yml")}"
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 cache="${DALAN_CACHE:-$HOME/.cache/dalan-install}"
@@ -80,7 +80,7 @@ if [ "${PULL_DEPLOY:-}" = 1 ]; then
   bash "$cache/dotnet-install.sh" --channel "$sdk" --install-dir "$cache/dotnet-$sdk" --no-path >/dev/null
   sdk_version=$(ls "$cache/dotnet-$sdk/sdk" | sort -V | tail -n 1)
   ! send dotnet "$sdk_version" || cp -a "$cache/dotnet-$sdk" "$work/dalan-setup/dotnet"
-  node=$(sed -nE 's/^ *node-version: ([0-9]+).*/\1/p' "$here/../.github/workflows/ci.yml" | head -n 1)
+  node=$(sed -nE 's/^ *node-version: ([0-9]+).*/\1/p' "$here/../.github/workflows/pr-checks.yml" | head -n 1)
   echo "Node $node"
   base="https://nodejs.org/dist/latest-v$node.x"
   curl -fsSL -o "$cache/node_SHASUMS256.txt" "$base/SHASUMS256.txt"

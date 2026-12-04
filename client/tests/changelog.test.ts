@@ -31,7 +31,7 @@ test("OPS-17 a code commit raises major, a docs-only commit raises revision, a n
 
 test("OPS-17 only openspec/, docs/ and *.md files make a docs-only commit", () => {
   assert.equal(isDocsOnly(["openspec/specs/client/spec.md", "docs/SERVER.md", "README.md", "client/README.md"]), true);
-  for (const files of [[], ["VERSION"], ["client/public/llms.txt"], ["docs/SERVER.md", "deploy/version.sh"], [".github/workflows/ci.yml"]])
+  for (const files of [[], ["VERSION"], ["client/public/llms.txt"], ["docs/SERVER.md", "deploy/version.sh"], [".github/workflows/pr-checks.yml"]])
     assert.equal(isDocsOnly(files), false, files.join(", "));
 });
 

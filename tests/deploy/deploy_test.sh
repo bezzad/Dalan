@@ -52,6 +52,20 @@ if bash "$deploy" "$tmp/pkg" v2 >/dev/null 2>&1; then fail "broken deploy exited
 [ "$(grep -c 'restart dalan' "$tmp/systemctl.log")" -eq 4 ] || fail "want 4 restarts (v1, v1b, v2, rollback)"
 echo "PASS DEL-04 broken release rolls back"
 
+# Rule: DEL-06 a release with no signed agent files (built on the owner's computer) keeps the running release's ones
+setup
+touch "$tmp/ready"
+mkdir -p "$tmp/pkg/agent" && echo signed > "$tmp/pkg/agent/dalan-macos-arm64" && echo '{"version":"2.1.0"}' > "$tmp/pkg/agent/manifest.json"
+bash "$deploy" "$tmp/pkg" s1 >/dev/null || fail "deploy with signed agent files failed"
+rm -rf "$tmp/pkg/agent" && mkdir "$tmp/pkg/agent" && echo own > "$tmp/pkg/agent/dalan-linux-x64"
+bash "$deploy" "$tmp/pkg" s2 >/dev/null || fail "deploy without signed agent files failed"
+[ -f "$tmp/server/releases/s2/agent/manifest.json" ] && [ -f "$tmp/server/releases/s2/agent/dalan-macos-arm64" ] || fail "the signed agent files did not stay"
+[ ! -e "$tmp/server/releases/s2/agent/dalan-linux-x64" ] || fail "an unsigned agent file came next to the signed ones"
+echo '{"version":"2.2.0"}' > "$tmp/pkg/agent/manifest.json"
+bash "$deploy" "$tmp/pkg" s3 >/dev/null || fail "deploy with new signed agent files failed"
+grep -q 2.2.0 "$tmp/server/releases/s3/agent/manifest.json" || fail "new signed agent files were replaced by the old ones"
+echo "PASS DEL-06 the signed agent files stay"
+
 # Rule: DEL-05 keep the newest releases
 setup
 touch "$tmp/ready"
@@ -134,9 +148,13 @@ bash "$src/deploy/deploy.sh" "$tmp/pkg" "${sha::11}" "2026.11.20-old" >/dev/null
 grep -qx "Dalan__Version=2026.11.20-old" "$tmp/server/releases/${sha::11}/version.env" || fail "a checkout on a branch changed the given text"
 echo "PASS OPS-17 deploy.sh works out the shown version when an old installed pull-deploy.sh passes none"
 
-# Rule: OPS-28 the CI deploy step gives the shown version (and the full history to count it), so the footer is never empty
-ci="$(dirname "$deploy")/../.github/workflows/ci.yml"
-step=$(awk '/^  deploy:/{on=1} on' "$ci")
-echo "$step" | grep -q 'fetch-depth: 0' || fail "the deploy job does not fetch the full history"
-echo "$step" | grep -q 'deploy.sh out "${GITHUB_SHA::12}" "$(bash deploy/version.sh' || fail "the deploy step does not pass the shown version"
-echo "PASS OPS-28 the CI deploy passes the shown version"
+# Rule: OPS-28 every deploy path passes the shown version: the server's own build and the fallback of docs/SERVER.md
+root_dir="$(dirname "$deploy")/.."
+grep -qF 'bash "$src/deploy/deploy.sh" "$out" "$version" "$shown"' "$root_dir/deploy/pull-deploy.sh" || fail "the server build does not pass the shown version"
+grep -qF 'bash deploy/deploy.sh out manual-<name> "$(bash deploy/version.sh . HEAD)"' "$root_dir/docs/SERVER.md" || fail "the fallback command does not pass the shown version"
+echo "PASS OPS-28 every deploy path passes the shown version"
+
+# Rule: DEL-06 no GitHub workflow deploys the site: the server builds main itself (OPS-16)
+workflows="$(dirname "$deploy")/../.github/workflows"
+if grep -l 'deploy/deploy.sh' "$workflows"/*.yml; then fail "a workflow deploys the site"; fi
+echo "PASS DEL-06 no workflow deploys the site"

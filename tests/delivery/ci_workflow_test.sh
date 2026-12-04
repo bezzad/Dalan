@@ -3,12 +3,22 @@
 # Rule: DEL-06
 # Rule: DEL-08
 # Rule: DEL-10
+# Rule: DEL-11
+# Rule: DEL-12
+# Rule: DEL-13
+# Rule: DEL-14
+# Rule: DEL-17
+# Rule: DEL-18
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps, only by hand.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-ci="$root/.github/workflows/ci.yml"
+ci="$root/.github/workflows/pr-checks.yml"
+release="$root/.github/workflows/agent-release.yml"
+systems="$root/.github/agent-systems.json"
+scope="$root/scripts/ci-scope.sh"
 local_ci="$root/scripts/ci.sh"
 fail() { echo "FAIL: $*"; exit 1; }
+tmp_both=$(mktemp); trap 'rm -f "$tmp_both"' EXIT
 
 [ -f "$local_ci" ] || fail "scripts/ci.sh is missing"
 # The steps both must run, word for word.
@@ -19,16 +29,17 @@ for gate in 'npm ci' 'npm run check' 'npm run build' 'npm test' 'dotnet build Da
 done
 # Every script either one runs, the other runs too; every test script in tests/ is in both.
 scripts() { grep -oE '(tests|scripts)/[A-Za-z0-9_./-]+\.sh' "$1" | sort -u; }
-[ "$(scripts "$ci")" = "$(scripts "$local_ci")" ] ||
-  fail "the workflow and scripts/ci.sh run different scripts: $(diff <(scripts "$ci") <(scripts "$local_ci") | grep '^[<>]' | tr '\n' ' ')"
+both="$tmp_both"; cat "$ci" "$release" > "$both"
+[ "$(scripts "$both")" = "$(scripts "$local_ci")" ] ||
+  fail "the workflows and scripts/ci.sh run different scripts: $(diff <(scripts "$both") <(scripts "$local_ci") | grep '^[<>]' | tr '\n' ' ')"
 for test in "$root"/tests/*/*_test.sh; do
   file="${test#"$root/"}"
   scripts "$local_ci" | grep -qx "$file" || fail "scripts/ci.sh does not run $file"
 done
-# The test jobs run the projects in their lists, ci.sh runs the solution: a new test project must be in both.
+# The test jobs run the groups of scripts/ci-scope.sh, ci.sh runs the solution: a new test project must be in both.
 for project in "$root"/tests/Dalan.*.Tests; do
   name=$(basename "$project")
-  grep -qE "^          - (.* )?$name( .*)?\$" "$ci" || fail "the workflow does not test $name"
+  : | bash "$scope" | grep '^tests=' | grep -qE "[\" ]$name[\" ]" || fail "pr-checks does not test $name"
   grep -qF "tests/$name/$name.csproj" "$root/Dalan.slnx" || fail "Dalan.slnx (scripts/ci.sh) does not test $name"
 done
 grep -qF 'dotnet test' "$local_ci" || fail "scripts/ci.sh does not run the .NET tests"
@@ -37,7 +48,7 @@ grep -qx 'set -euo pipefail' "$local_ci" || fail "scripts/ci.sh does not stop on
 echo "PASS DEL-01 the workflow and scripts/ci.sh run the same gates"
 
 # ci.sh with fake tools: a missing tool fails at once by name; a failing step prints FAIL and stops the run.
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d); trap 'rm -rf "$tmp" "$tmp_both"' EXIT
 mkdir "$tmp/bin"
 for tool in bash env dirname date cat grep sed head cut mktemp rm; do ln -s "$(command -v "$tool")" "$tmp/bin/$tool"; done
 printf '#!/bin/bash\necho 11.0.100\n' > "$tmp/bin/dotnet"
@@ -55,71 +66,88 @@ grep -q '^FAIL client' <<< "$out" || fail "ci.sh does not say which step failed:
 [ "$(cat "$tmp/npm.log")" = "npm ci" ] || fail "ci.sh went on after a failing step: $(cat "$tmp/npm.log")"
 echo "PASS DEL-01 scripts/ci.sh fails on a missing tool and stops at the first failing step"
 
-# No push, pull request or merge starts GitHub CI or a deploy; a run by hand deploys only with deploy on.
-grep -qE '^  (push|pull_request|pull_request_target|schedule):' "$ci" && fail "the workflow starts by itself"
-grep -qE '^  workflow_dispatch:' "$ci" || fail "the workflow cannot run by hand"
-grep -qxF '    if: inputs.deploy' "$ci" || fail "the deploy does not wait for deploy to be ticked"
-echo "PASS DEL-06 the server builds main; GitHub deploys only when run by hand"
+# No push, pull request or merge starts pr-checks, and it deploys nothing (DEL-06: the server builds main itself).
+grep -qE '^  (push|pull_request|pull_request_target|schedule):' "$ci" && fail "pr-checks starts by itself"
+grep -qE '^  workflow_dispatch:' "$ci" || fail "pr-checks cannot run by hand"
+grep -qE 'deploy\.sh|secrets\.' "$ci" && fail "pr-checks deploys or reads a secret"
+echo "PASS DEL-06 pr-checks deploys nothing; the server builds main"
 
-# DEL-08: every agent file the server offers (AGT-10) is built by a run by hand, and the deploy puts them in the release's agent folder.
-for file in dalan-linux-x64 dalan-linux-arm64 dalan-windows-x64.exe dalan-macos-arm64 dalan-macos-x64; do
-  grep -qF "$file" "$ci" || fail "CI does not build $file"
+# DEL-08 and DEL-12: every agent file the server offers (AGT-10) is built by agent-release, each on its own system.
+for file in dalan-linux-x64 dalan-linux-arm64 dalan-windows-x64.exe dalan-windows-arm64.exe dalan-macos-arm64 dalan-macos-x64; do
+  jq -e --arg f "$file" 'any(.[]; .file == $f)' "$systems" > /dev/null || fail "agent-release does not build $file"
   grep -qF "\"$file\"" "$root/src/Sites/Dalan.Sites/Downloads/AgentDownloads.cs" || fail "the server does not offer $file"
 done
-grep -qE '^    needs: \[.*agent.*\]' "$ci" || fail "the deploy does not wait for the agent files"
-grep -qF 'mv agent-files/* out/agent/' "$ci" || fail "the deploy does not put the agent files in the release"
+[ "$(jq -r '.[] | select(.rid == "win-arm64") | .os' "$systems")" = windows-11-arm ] || fail "dalan-windows-arm64.exe is not built on ARM64 Windows"
+[ "$(jq -r '.[] | select(.rid == "linux-arm64") | .os' "$systems")" = ubuntu-24.04-arm ] || fail "dalan-linux-arm64 is not built on ARM64 Linux"
+[ "$(jq -r '.[] | select(.rid == "osx-x64") | .os' "$systems")" = macos-26-intel ] || fail "dalan-macos-x64 is not built on an Intel Mac"
+grep -qF 'include: ${{ fromJSON(needs.plan.outputs.systems) }}' "$release" || fail "agent-release does not build the systems of agent-systems.json"
 grep -qF '"AgentFolder": "agent"' "$root/src/Dalan.Host/appsettings.json" || fail "Sites:AgentFolder is not the release's agent folder"
-echo "PASS DEL-08 the agent for every system is built and deployed"
+echo "PASS DEL-08 the agent for every system is built by agent-release"
 
-# DEL-12: Windows on ARM, built and run on GitHub's ARM64 Windows machine, offered by the server.
-grep -qF '{ os: windows-11-arm, rid: win-arm64, from: dalan.exe, file: dalan-windows-arm64.exe }' "$ci" || fail "CI does not build dalan-windows-arm64.exe on ARM64 Windows"
-grep -qF '"dalan-windows-arm64.exe"' "$root/src/Sites/Dalan.Sites/Downloads/AgentDownloads.cs" || fail "the server does not offer dalan-windows-arm64.exe"
-echo "PASS DEL-12 the agent for Windows on ARM is built and offered"
+# DEL-11: the agent release signs the files with the repository secret, in one step.
+grep -qF 'AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}' "$release" || fail "agent-release does not get the signing key"
+grep -qF 'bash scripts/sign-agent.sh agent "$VERSION"' "$release" || fail "agent-release does not sign the agent files"
+[ "$(cat "$root"/.github/workflows/*.yml | grep -c 'secrets.AGENT_SIGNING_KEY')" = 1 ] || fail "the signing key reaches more than one step"
+echo "PASS DEL-11 the agent release signs the agent files"
 
-# DEL-11: the release signs the agent files with the repository secret, in a step of its own, before the deploy.
-grep -qF 'AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}' "$ci" || fail "the release does not get the signing key"
-grep -qF 'bash scripts/sign-agent.sh out/agent' "$ci" || fail "the release does not sign the agent files"
-[ "$(grep -c 'secrets.AGENT_SIGNING_KEY' "$ci")" = 1 ] || fail "the signing key reaches more than one step"
-echo "PASS DEL-11 the release signs the agent files"
-
-# DEL-13: in a release every agent file has the release commit's version (deploy/version.sh, OPS-17).
-[ "$(grep -c 'DALAN_AGENT_VERSION: ${{ inputs.deploy && steps.version.outputs.version || '"''"' }}' "$ci")" = 2 ] \
-  || fail "the release does not give both agent builds its version"
-[ "$(grep -c 'run: version=$(bash deploy/version.sh . HEAD) \&\& echo "version=${version#v}" >> "$GITHUB_OUTPUT"' "$ci")" = 2 ] \
-  || fail "the agent builds do not compute the release version"
+# DEL-13: every agent file has the agent's own version (DEL-16).
+grep -qF 'version=$(bash deploy/version.sh . HEAD agent)' "$release" || fail "agent-release does not compute the agent's version"
+grep -qF 'DALAN_AGENT_VERSION: ${{ needs.plan.outputs.version }}' "$release" || fail "agent-release does not give the agent its version"
 grep -qF 'DALAN_AGENT_VERSION' "$root/tests/delivery/agent_smoke_test.sh" || fail "the agent smoke test does not take DALAN_AGENT_VERSION"
-echo "PASS DEL-13 a release builds the agent with its version"
+grep -q 'DALAN_AGENT_VERSION' "$ci" && fail "pr-checks gives the agent a release version"
+echo "PASS DEL-13 the agent release builds the agent with its version"
 
-# DEL-10: a private repository pays for minutes. Mac, Windows and ARM machines, the Docker image and the release files
-# only in a release (deploy on); a normal run is Linux only.
+# DEL-18: a system with no file is built once more on its fallback image; the files go out only when all are there.
+for job in missing retry; do grep -qE "^  $job:" "$release" || fail "agent-release has no $job job"; done
+grep -qF 'runs-on: ${{ matrix.fallback }}' "$release" || fail "the second try does not use the fallback image"
+grep -qF 'include: ${{ fromJSON(needs.missing.outputs.systems) }}' "$release" || fail "the second try does not build only the missing systems"
+jq -e 'all(.[]; .fallback != null)' "$systems" > /dev/null || fail "a system has no fallback image"
+[ "$(jq -r '.[] | select(.rid == "osx-arm64") | .fallback' "$systems")" != macos-26 ] || fail "macOS arm64 has no other image to fall back on"
+grep -qF 'Every system is there' "$release" || fail "the release does not check that every file is there"
+echo "PASS DEL-18 a failed system is built again"
+
+# DEL-10: pr-checks uses Linux machines only; the tests file is deleted after the tests.
 job() { awk -v name="  $1:" '$0 == name { on = 1; print; next } on && /^  [a-z]/ { exit } on' "$ci"; }
-for name in agent docker; do
-  job "$name" | grep -qxF '    if: inputs.deploy' || fail "job $name runs without a release"
-done
-other_jobs=$(awk '/^  agent:/ { skip = 1; next } /^  [a-z]/ { skip = 0 } !skip' "$ci")
-grep -qE 'macos|windows|-arm' <<< "$other_jobs" && fail "a job outside the release builds on Mac, Windows or ARM"
-[ "$(job build | grep -c -- '- if: inputs.deploy')" = 2 ] || fail "the build keeps the release files without a release"
-for name in build e2e; do
-  job "$name" | grep -qxF "    if: needs.scope.outputs.code == 'true'" || fail "job $name runs for a change of only docs"
-done
-job checks | grep -qxF '    needs: scope' || fail "the checks do not know the scope"
-job checks | grep -qF "if: needs.scope.outputs.code != 'true'" || fail "a change of only docs does not run the client tests"
-job checks | grep -qF 'run: npm ci && npm run build && npm test' || fail "the client tests of a docs-only run have no built client"
+grep -qE 'macos|windows|-arm' "$ci" && fail "pr-checks starts a Mac, Windows or ARM machine"
 job cleanup | grep -qF 'select(.name == "tests")' || fail "the tests file is not deleted after the tests"
 job cleanup | grep -qF 'gh api -X DELETE' || fail "the tests file is not deleted after the tests"
+echo "PASS DEL-10 pr-checks uses Linux only"
 
-# The scope step itself, on a small repository: docs only, code, a release and main itself.
-scope=$(job scope | sed -n '/code=true/,/>> "$GITHUB_OUTPUT"/p' | sed 's/^          //')
-[ -n "$scope" ] || fail "the scope job has no scope step"
-repo="$tmp/repo"; git init -q -b main "$repo"
-(cd "$repo" && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m start && git update-ref refs/remotes/origin/main HEAD)
-run_scope() { (cd "$repo" && GITHUB_OUTPUT="$tmp/out" RELEASE="$1" bash -euo pipefail -c "$scope" > /dev/null && cat "$tmp/out"); }
-change() { (cd "$repo" && git checkout -q -B "b$RANDOM" origin/main && for f in "$@"; do mkdir -p "$(dirname "$f")"; echo x > "$f"; done &&
-  git add -A && git -c user.email=t@t -c user.name=t commit -q -m change); }
-rm -f "$tmp/out"; [ "$(run_scope false)" = code=true ] || fail "a run on main is not a full run"
-change docs/UI.md docs/images/a.png openspec/specs/a/spec.md README.md
-rm -f "$tmp/out"; [ "$(run_scope false)" = code=false ] || fail "a change of only docs is a full run"
-rm -f "$tmp/out"; [ "$(run_scope true)" = code=true ] || fail "a release of a docs change is not a full run"
-change docs/UI.md client/src/app.ts
-rm -f "$tmp/out"; [ "$(run_scope false)" = code=true ] || fail "a code change is not a full run"
-echo "PASS DEL-10 Mac, Windows and ARM only in a release; a change of only docs runs only the checks"
+# DEL-14: each job runs for its parts only.
+job build | grep -qxF "    if: needs.scope.outputs.build == 'true'" || fail "the build does not follow the parts"
+job build | grep -qF "if: needs.scope.outputs.agent == 'true'" || fail "the agent is built when the agent did not change"
+job build | grep -qF "if: needs.scope.outputs.server == 'true'" || fail "the release smoke test runs when the server did not change"
+job test | grep -qF 'projects: ${{ fromJSON(needs.scope.outputs.tests) }}' || fail "the tests do not follow the parts"
+job e2e | grep -qxF "    if: needs.scope.outputs.web == 'true' || needs.scope.outputs.server == 'true'" || fail "the browser tests do not follow the parts"
+job docker | grep -qxF "    if: needs.scope.outputs.server == 'true'" || fail "the Docker image does not follow the server"
+job checks | grep -qxF '    needs: scope' || fail "the checks do not run always"
+job checks | grep -qF "if: needs.scope.outputs.build != 'true'" || fail "a run with no other part does not run the client tests"
+job scope | grep -qF 'bash scripts/ci-scope.sh' || fail "the scope job does not use scripts/ci-scope.sh"
+parts() { printf '%s\n' "$@" | bash "$scope" | grep -v '^tests=' | tr '\n' ' '; }
+tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
+[ "$(parts client/src/pages/not-found.ts)" = "web=true server=false agent=false " ] || fail "client only: $(parts client/src/pages/not-found.ts)"
+[ "$(tests client/src/pages/not-found.ts)" = '["Dalan.Host.Tests"]' ] || fail "client only tests: $(tests client/src/pages/not-found.ts)"
+[ "$(parts agent/Dalan.Agent/Updater.cs)" = "web=false server=false agent=true " ] || fail "agent only: $(parts agent/Dalan.Agent/Updater.cs)"
+[ "$(tests agent/Dalan.Agent/Updater.cs)" = '["Dalan.Sites.Tests"]' ] || fail "agent only tests: $(tests agent/Dalan.Agent/Updater.cs)"
+[ "$(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)" = "web=false server=true agent=false " ] || fail "server: $(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)"
+[ "$(tests src/Relay/Dalan.Relay/Bots/BotEndpoints.cs | jq length)" = 5 ] || fail "a server change does not run every test group"
+[ "$(parts docs/UI.md openspec/specs/client/spec.md README.md)" = "web=false server=false agent=false " ] || fail "docs only runs a part"
+[ "$(tests docs/UI.md)" = '[]' ] || fail "docs only runs .NET tests"
+[ "$(parts deploy/deploy.sh tests/deploy/deploy_test.sh .github/workflows/ui-test.yml)" = "web=false server=false agent=false " ] || fail "scripts only runs a part"
+[ "$(parts nuget.config)" = "web=true server=true agent=true " ] || fail "an unknown file does not run every part"
+[ "$(parts)" = "web=true server=true agent=true " ] || fail "a run on main itself does not run every part"
+[ "$(parts .github/workflows/pr-checks.yml)" = "web=true server=true agent=true " ] || fail "a change of pr-checks does not run every part"
+[ "$(parts scripts/publish.sh)" = "web=false server=true agent=false " ] || fail "a change of the release build is not Server"
+[ "$(parts tests/console/test_dalan_console.py)" = "web=false server=false agent=true " ] || fail "the console tests are not Agent"
+echo "PASS DEL-14 pr-checks runs only the changed parts"
+
+# DEL-17: one result job reads every part.
+job result | grep -qxF '    needs: [scope, build, test, checks, e2e, docker]' || fail "the result does not read every part"
+job result | grep -qxF '    if: always()' || fail "the result does not always run"
+result=$(job result | sed -n '/^        run: |/,$p' | sed '1d; s/^          //')
+check() { NEEDS="$1" bash -euo pipefail -c "$result" > /dev/null 2>&1; }
+check '{"scope":{"result":"success"},"build":{"result":"skipped"},"checks":{"result":"success"}}' || fail "skipped parts fail the result"
+check '{"scope":{"result":"success"},"e2e":{"result":"failure"},"checks":{"result":"success"}}' && fail "a failed part passes the result"
+check '{"scope":{"result":"success"},"test":{"result":"cancelled"}}' && fail "a cancelled part passes the result"
+check '{"scope":{"result":"failure"},"checks":{"result":"success"}}' && fail "a failed scope passes the result"
+echo "PASS DEL-17 the result fails only when a part that ran failed"
