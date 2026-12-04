@@ -19,9 +19,12 @@ internal sealed partial class ContactNotice(
         {
             var admins = await users.AdminIdsAsync(cancellationToken);
             if (admins.Count == 0) return;
-            var who = userId is { } id
-                ? string.Create(CultureInfo.InvariantCulture, $"کاربر: {(await users.FindAsync(id, cancellationToken))?.DisplayName ?? "?"} (شناسه {id})")
-                : "مهمان";
+            var who = "مهمان";
+            if (userId is { } id)
+            {
+                var name = (await users.FindAsync(id, cancellationToken))?.DisplayName ?? "?";
+                who = string.Create(CultureInfo.InvariantCulture, $"کاربر: {name} (شناسه {id})");
+            }
             var length = Math.Max(1, options.CurrentValue.ContactNoticeLength);
             var start = message.Length > length ? $"{message[..length]}…" : message;
             foreach (var admin in admins)
