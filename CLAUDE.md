@@ -12,6 +12,12 @@ Read first:
 - `docs/PAGES.md`: every page of the web app, its address, its file and who sees it. Read it before touching a screen.
 - `openspec/specs/`: current rules. `openspec/changes/`: work in progress, one change per milestone.
 
+## UI changes
+
+Read `docs/UI.md` before changing UI. It is the canonical guide for tokens, components, layout, themes, and RTL. Use its production primitives and the Development gallery.
+
+The advisory `ui-test` workflow captures the affected UI areas in Chromium. For dashboard-only work that edits the shared stylesheet, run it manually with `area=dashboard`.
+
 ## Commands
 
 ```bash
