@@ -50,7 +50,7 @@ test("CLI-45 the chat header shows only the bot's icon and name, then search, th
   assert.equal(text, "AArcane");
   assert.doesNotMatch(text, /@mofid|online/);
   const buttons = all(element).filter(child => child.tag === "button").map(child => child.className);
-  assert.deepEqual(buttons.filter(name => name !== "round close"), ["bot-info", "round search", "round console", "menu bell", "menu user", "home"]);
+  assert.deepEqual(buttons.filter(name => name !== "round close"), ["bot-info", "round search", "menu bell", "menu user", "round console", "home"]);
   assert.ok(!all(element).some(child => child.className.includes("theme")), "no theme button");
   assert.doesNotMatch(text, /Back|بازگشت/);
   assert.ok(!all(element).some(child => child.className.includes("lang")), "no language button");

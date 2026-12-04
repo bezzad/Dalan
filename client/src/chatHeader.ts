@@ -1,4 +1,4 @@
-// CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the console, the bell, the user menu
+// CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the bell, the user menu, the console
 // and the Dalan mark. No Back button: the browser and the Dalan mark go back. CLI-115: the rest is in the bot's details.
 import { h } from "./dom.ts";
 import { statusLight, type LightKey } from "./light.ts";
@@ -98,7 +98,7 @@ export function chatHeader(options: {
   t: (key: "search" | "close" | "botInfo" | "console" | LightKey) => string;
   onSearch: (query: string) => void;
   onInfo: () => void;
-  /** The bell, the user menu and the Dalan mark, in this order. */
+  /** The bell, the user menu and the Dalan mark, in this order; the console goes before the last one (CLI-153). */
   tools: HTMLElement[];
 }): ChatHeader {
   const { username, t, onSearch } = options;
@@ -137,7 +137,7 @@ export function chatHeader(options: {
   close.addEventListener("click", closeSearch);
 
   return {
-    element: h("header", { class: "bot" }, who, box, open, consoleButton, ...options.tools),
+    element: h("header", { class: "bot" }, who, box, open, ...options.tools.slice(0, -1), consoleButton, ...options.tools.slice(-1)),
     status,
     clearSearch: () => { if (!box.hidden) closeSearch(); },
     showStatus: light.update,
