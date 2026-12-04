@@ -1,6 +1,7 @@
 """Black-box tests of `dalan console` in the built agent (the behaviour checklist in CHECKLIST.md): a fake `claude`,
 temp folders, a temp HOME; nothing real is touched. Run: tests/run (it builds the binary first)."""
 import base64
+import faulthandler
 import http.client
 import http.server
 import json
@@ -15,6 +16,8 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "300")), exit=True)
 BIN = os.environ.get("DALAN_BIN") or str(HERE.parent.parent / "out/dalan")
 CMD = [BIN, "console"]
 TMP = Path(tempfile.mkdtemp())
