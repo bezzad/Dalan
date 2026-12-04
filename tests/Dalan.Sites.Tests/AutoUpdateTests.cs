@@ -344,4 +344,47 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
         Assert.Null(exit);
         Assert.False(Directory.Exists(Path.Combine(_versions, "2.6.0")));
     }
+
+    [Fact]
+    [Trait("Rule", "CON-67")]
+    public async Task CON67_the_server_offered_update_waits_while_the_console_is_in_use()
+    {
+        await ReleaseAsync("1.120.0", "agent 1.120.0");
+        await using var app = await StartAsync();
+        var time = new FakeTime();
+        var last = time.GetUtcNow();
+        var waits = new List<TimeSpan>();
+        var asked = 0;
+        var restarted = false;
+        var auto = new AutoUpdate(Updater(app), _versions, "1.110.0", () => last, () => restarted = true, _printed)
+        {
+            Time = time,
+            Delay = (wait, _) =>
+            {
+                waits.Add(wait);
+                time.Advance(wait);
+                return Task.CompletedTask;
+            },
+            MayRestart = () => ++asked > 2,   // Claude works, then the owner types, then all is idle
+        };
+
+        await auto.OnUpdateAsync(new AgentUpdate("1.120.0", null, 120, 45), Cancel);
+
+        Assert.Equal([TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)], waits);
+        Assert.True(restarted && auto.Ready);
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-67")]
+    [InlineData(false, 900, new string[0], true)]
+    [InlineData(false, 900, new[] { "idle", "stopped" }, true)]
+    [InlineData(false, 60, new string[0], false)]                  // the owner typed a minute ago
+    [InlineData(true, 900, new string[0], false)]                  // a chat's Claude answers or waits for the owner
+    [InlineData(false, 900, new[] { "idle", "busy" }, false)]      // a Claude session on the PC works
+    [InlineData(false, 900, new[] { "waiting" }, false)]
+    public void CON67_the_console_is_idle_only_when_nothing_works_and_nobody_uses_it(bool chat, int sinceUse, string[] pc, bool idle)
+    {
+        var why = Dalan.WebConsole.Idle.Why(chat, TimeSpan.FromSeconds(sinceUse), TimeSpan.FromSeconds(600), () => pc);
+        Assert.Equal(idle, why.Length == 0);
+    }
 }
