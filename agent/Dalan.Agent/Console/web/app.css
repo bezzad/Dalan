@@ -63,7 +63,7 @@ input, select, textarea {
   border-radius: var(--field-radius); background: var(--surface); color: var(--text);
 }
 textarea { resize: none; line-height: 1.6; }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 /* select: one app-wide chevron with room on the end side, so no select ever has its arrow on the border */
 select:not([multiple]) {
   appearance: none; -webkit-appearance: none; cursor: pointer; padding-inline-end: 38px;
@@ -291,7 +291,7 @@ body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-49) */
 
 /* ---- Sessions tab ---- */
 .list-head { display: flex; align-items: center; gap: 6px; padding: 10px 16px; }
-.list-head #search { flex: 1; min-width: 0; height: var(--header-btn); min-height: var(--header-btn); border-color: var(--line); border-radius: var(--radius-m); }
+.list-head #search { flex: 1; min-width: 0; height: var(--header-btn); min-height: var(--header-btn); border-radius: var(--radius-m); }
 .list-head .icon-btn.square { flex: none; width: var(--header-btn); height: var(--header-btn); min-height: var(--header-btn); border-radius: var(--radius-m); }
 .list-head .icon-btn.square.on { color: var(--brand); border-color: var(--brand); }
 .list-head .icon-btn.brand { color: var(--brand); }

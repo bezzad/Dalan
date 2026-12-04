@@ -27,12 +27,12 @@ internal static class PasskeyPage
             ? ("افزودن کلید عبور برای این دستگاه", "Add a passkey for this device")
             : ("ورود با کلید عبور", "Log in with your passkey");
         var (noteFa, noteEn) = register
-            ? ("با Face ID، Touch ID یا قفل دستگاه یک کلید عبور روی همین دستگاه بسازید. از این پس سایت‌های شما در دالان با همین کلید باز می‌شوند.",
-                "Make a passkey on this device with Face ID, Touch ID or your device lock. From now on it opens your sites on Dalan.")
+            ? ("با Face ID، Touch ID یا قفل صفحه یک کلید عبور به این دستگاه اضافه کنید. بعد از آن می‌توانید با همین کلید وارد سایت‌های خود در دالان شوید.",
+                "Use Face ID, Touch ID or your screen lock to add a passkey on this device. You can then use it to sign in to your Dalan sites.")
             : fresh
-                ? ("این بخش حساس است؛ دوباره با کلید عبور تأیید کنید.", "This part is sensitive. Confirm with your passkey again.")
-                : ("این سایت فقط برای صاحب آن است. با Face ID، Touch ID یا قفل دستگاه وارد شوید.",
-                    "This site is only for its owner. Log in with Face ID, Touch ID or your device lock.");
+                ? ("برای ادامه، هویت خود را دوباره با کلید عبور تأیید کنید.", "Confirm your identity with your passkey again to continue.")
+                : ("این سایت فقط برای صاحب آن است. با Face ID، Touch ID یا قفل صفحه وارد شوید.",
+                    "This site is only for its owner. Use Face ID, Touch ID or your screen lock to sign in.");
         var button = register ? Paired("ساختن کلید عبور", "Make the passkey", english) : Paired("ورود", "Log in", english);
         var nameField = register
             ? $"""<label><span>{Paired("نام این دستگاه", "Name of this device", english)}</span><input id="name" maxlength="60" dir="auto" autocomplete="off"></label>"""

@@ -7,8 +7,8 @@ internal static class SitePages
 {
     private static readonly Dictionary<string, (string Fa, string En)> Texts = new()
     {
-        ["site_offline"] = ("کامپیوتر این سایت در حال حاضر خاموش است یا به دالان متصل نیست. کمی بعد دوباره تلاش کنید.",
-            "The computer of this site is off or not connected to Dalan. Try again a little later."),
+        ["site_offline"] = ("دستگاهی که این سایت روی آن اجرا می‌شود، به دالان متصل نیست. کمی بعد دوباره تلاش کنید.",
+            "The device hosting this site is not connected to Dalan. Try again in a moment."),
         ["site_not_found"] = ("سایتی با این نام در دالان وجود ندارد.", "There is no site with this name on Dalan."),
         ["site_timeout"] = ("این سایت به‌موقع پاسخ نداد. دوباره تلاش کنید.", "This site did not answer in time. Try again."),
         ["request_too_large"] = ("حجم این درخواست برای این سایت بیش از حد مجاز است.", "This request is too large for this site."),
@@ -18,7 +18,7 @@ internal static class SitePages
         ["bad_answer"] = ("پاسخ این سایت معتبر نبود.", "This site sent an answer that is not valid."),
         ["login_required"] = ("این سایت ورود با دالان را لازم دارد. صفحه را دوباره باز کنید تا وارد شوید.",
             "This site needs you to log in with Dalan. Open the page again to log in."),
-        ["login_failed"] = ("ورود کامل نشد یا مهلت آن تمام شد. صفحه‌ی سایت را دوباره باز کنید.",
+        ["login_failed"] = ("ورود کامل نشد یا مهلت آن تمام شد. برای تلاش دوباره، صفحه را باز کنید.",
             "The login did not finish, or it took too long. Open the site's page again."),
         ["login_denied"] = ("شما اجازه ندادید؛ بدون ورود نمی‌توانید این سایت را ببینید.", "You did not allow it. This site needs a login."),
         ["logged_out"] = ("از این سایت خارج شدید.", "You logged out of this site."),
