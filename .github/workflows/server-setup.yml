@@ -1,7 +1,7 @@
 name: server-setup
 
 # OPS-21: runs deploy/install.sh from GitHub, so the owner's computer is not needed. A merge to main that changes the
-# server setup (deploy/, global.json, the tool versions in ci.yml) runs it; "Run workflow" runs it by hand.
+# server setup (deploy/, global.json, the tool versions in pr-checks.yml) runs it; "Run workflow" runs it by hand.
 # The code itself still reaches the server by the server's own build of main (OPS-16).
 # Secrets (repository, or environment production): SERVER_ROOT_SSH_KEY, DEPLOY_KNOWN_HOSTS, ARVAN_API_KEY, and DEPLOY_HOST
 # (deploy@<server>): root logs in to the same server. Variables (optional): SITE_DOMAIN, API_DOMAIN, SITES_DOMAIN.
@@ -12,7 +12,7 @@ on:
     paths:
       - deploy/**
       - global.json
-      - .github/workflows/ci.yml
+      - .github/workflows/pr-checks.yml
       - .github/workflows/server-setup.yml
   workflow_dispatch:
 
