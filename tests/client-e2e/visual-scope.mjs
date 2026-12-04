@@ -7,7 +7,7 @@ const casesByArea = {
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide"],
   chat: ["chat", "chat-offline"],
-  console: ["console-chat", "console-settings"],
+  console: ["console-chat", "console-settings", "gallery-console"],
   gates: ["passkey-login", "passkey-register", "site-offline", "site-missing"],
   gallery: ["gallery"],
 };
@@ -19,7 +19,7 @@ const featurePaths = {
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
   guides: /^client\/src\/(setup\w*|consoleGuide|loginGuide|flow|osPicker)\.ts$/,
   chat: /^client\/src\/(chat\w*|compose|messages|format|viewer|reply\w*)\.ts$/,
-  console: /^agent\/Dalan\.Agent\/(Console\/web\/|Dalan\.Agent\.csproj$)/,
+  console: /^(?:agent\/Dalan\.Agent\/(?:Console\/web\/|Dalan\.Agent\.csproj$)|tests\/client-e2e\/console\.spec\.ts$)/,
   gates: /^src\/Sites\/Dalan\.Sites\/(Passkeys\/(?:PasskeyPage\.cs|passkey\.js)$|Proxy\/SitePages\.cs$|UiStyles\.cs$|Dalan\.Sites\.csproj$)/,
   gallery: /^client\/src\/design-system\.ts$/,
 };

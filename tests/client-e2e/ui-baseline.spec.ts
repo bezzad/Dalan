@@ -8,7 +8,7 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; open?: string };
 
 const cases: Example[] = [
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
@@ -25,11 +25,13 @@ const cases: Example[] = [
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
+  { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
+    baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
   ...["passkey-login", "passkey-register", "site-offline", "site-missing"].map(name => ({
     name, path: `/ui-gate/${name}`, ready: "main", gate: true,
     status: name === "site-offline" ? 502 : name === "site-missing" ? 404 : 200,
   })),
-  { name: "gallery", path: "/design-system", ready: ".design-system" },
+  { name: "gallery", path: "/design-system", ready: ".design-system", baselineFile: "client/dist/design-system.js" },
 ];
 
 for (const name of selected) {
@@ -39,11 +41,15 @@ for (const name of selected) {
 test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
-  for (const [size, lang, theme] of [["desktop", "en", "light"], ["mobile", "fa", "dark"]] as const) {
-    test(`${entry.name} ${lang} ${theme}`, async ({ page, context }, info) => {
+  const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
+  if (entry.name.startsWith("console-") || entry.name === "gallery-console") {
+    variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
+  }
+  for (const [size, lang, theme] of variants) {
+    test(`${entry.name} ${size} ${lang} ${theme}`, async ({ page, context }, info) => {
       test.skip(!capture, "Set DALAN_UI_CAPTURE to save screenshots");
       test.skip(info.project.name !== `chromium-${size}`, "One locale and theme per viewport");
-      test.skip(!!beforeRoot && entry.name.startsWith("gallery") && !existsSync(join(beforeRoot, "client/dist/design-system.js")),
+      test.skip(!!beforeRoot && !!entry.baselineFile && !existsSync(join(beforeRoot, entry.baselineFile ?? "")),
         "New route has no before image");
       test.skip(entry.gate && !process.env.DALAN_UI_GATES, "Build the production gate renderer fixtures");
       await page.clock.setFixedTime(new Date("2026-12-03T17:00:00Z"));
@@ -58,6 +64,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator("#btn-settings").click();
       await expect(page.locator(entry.ready).first()).toBeVisible();
+      if (entry.open) await page.locator(entry.open).click();
       if (!entry.gate) await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       // The old standalone gates defaulted to Persian when presenting bilingual content.
       if (!entry.gate || !beforeRoot || existsSync(join(beforeRoot, "ui/tokens.css")) || entry.name === "site-missing") {

@@ -447,9 +447,9 @@ test("CON-54 a photo is a thumbnail before sending and is sent as a photo, not a
   await page.route("**/console/api/stream", async route => { sent.push(...JSON.parse(route.request().postData() || "{}").msgs); await route.fulfill({ json: { ok: true } }); });
   await openNewSession(page, "en", "light");
   await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
-  const thumb = page.locator("#attach .chip.thumb img");
+  const thumb = page.locator("#attach .tile img");
   await expect(thumb).toBeVisible();
-  await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1);   // the photo itself, loaded
+  await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);   // the photo itself, loaded
   await expect(page.locator("#attach")).not.toContainText("paste.png");
   await page.locator("#input").fill("look");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
@@ -475,3 +475,113 @@ test("CON-54 the photos of a message show in its bubble, and a tap opens one lar
   await page.locator("dialog.modal button.primary").click();
   await expect(page.locator("dialog.modal")).toHaveCount(0);
 });
+
+/** Width and height of a JPEG, from its SOF0 or SOF2 part. */
+function jpegSize(b: Buffer) {
+  for (let i = 2; i < b.length - 9;) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m === 0xc0 || m === 0xc2) return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+// CON-54 (m142): a phone's big screenshot shows at once as a square tile with its percent, and goes up as a JPEG of at most 1568 px.
+test("CON-54 a big screenshot shows at once with its percent and goes up smaller, as a JPEG", async ({ page }) => {
+  let release!: () => void; const held = new Promise<void>(done => { release = done; });
+  let body: Buffer | null = null;
+  await page.route("**/console/api/upload**", async route => { body = route.request().postDataBuffer(); await held; await route.fulfill({ json: { image: "api/image?id=t2", name: "shot.jpg", size: 1 } }); });
+  await page.route("**/console/api/image**", route => route.fulfill({ body: PNG, contentType: "image/png" }));
+  await openNewSession(page, "fa", "dark");
+  const big = await page.evaluate(async () => {   // a 1179×2556 screenshot, drawn as a PNG in the browser
+    const c = document.createElement("canvas"); c.width = 1179; c.height = 2556;
+    const g = c.getContext("2d")!; for (let y = 0; y < 2556; y += 40) { g.fillStyle = `hsl(${y % 360} 60% 50%)`; g.fillRect(0, y, 1179, 40); }
+    g.fillStyle = "#000"; g.font = "48px sans-serif"; for (let y = 60; y < 2556; y += 120) g.fillText("Dalan console " + y, 40, y);
+    const blob: Blob = await new Promise(done => c.toBlob(b => done(b!), "image/png"));
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  const png = Buffer.from(big);
+  await page.locator("#file").setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: png });
+  const tile = page.locator("#attach .tile");
+  await expect(tile.locator("img")).toBeVisible();          // the photo, before the upload ends
+  await expect(tile.locator(".pct")).toContainText("٪");     // the percent, in Persian digits
+  const box = await tile.boundingBox();
+  expect(Math.round(box!.width)).toBe(Math.round(box!.height));   // square
+  await expect.poll(() => body?.length ?? 0).toBeGreaterThan(0);
+  expect([body![0], body![1]]).toEqual([0xff, 0xd8]);       // a JPEG
+  expect(body!.length).toBeLessThan(png.length);
+  const size = jpegSize(body!)!;
+  expect(Math.max(size.width, size.height)).toBe(1568);
+  expect(size.width).toBe(Math.round(1179 * 1568 / 2556));
+  release();
+  await expect(tile.locator(".pct")).toHaveCount(0);
+  await expect(tile.locator("button.photo img")).toBeVisible();
+});
+
+test("CON-54 an upload that hangs stops after 90 s with an error, and its tile goes away", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/console/api/upload**", () => { /* never answers */ });
+  await openNewSession(page, "en", "light");
+  await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.locator("#attach .tile")).toBeVisible();
+  await page.clock.runFor(91_000);
+  await expect(page.locator("#attach .tile")).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("took too long");
+});
+
+for (const lang of ["en", "fa"]) {
+  for (const theme of ["light", "dark"]) {
+    test(`CON-66 component gallery ${lang} ${theme} fits a narrow phone and supports keyboard selection`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.addInitScript(({ lang, theme }) => {
+        localStorage.setItem("dalan.lang", lang);
+        localStorage.setItem("dalan.theme", theme);
+      }, { lang, theme });
+      await page.goto("/console/#gallery");
+      const gallery = page.locator("#view-gallery");
+      await expect(gallery).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const primary = gallery.locator(".button.primary");
+      const centers = await primary.evaluate(el => [...el.children].map(child => {
+        const { top, bottom } = child.getBoundingClientRect();
+        return (top + bottom) / 2;
+      }));
+      expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
+      const pills = await gallery.locator(".status-pill").evaluateAll(items => items.map(el => {
+        const [dot, label] = [...el.children].map(child => child.getBoundingClientRect());
+        const luminance = (color: string) => {
+          const rgb = color.match(/\d+/g)!.slice(0, 3).map(x => Number(x) / 255)
+            .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+          return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        };
+        const sorted = [luminance(getComputedStyle(el).color), luminance(getComputedStyle(el.closest(".card")!).backgroundColor)]
+          .sort((a, b) => b - a);
+        return { dotOnRight: dot.left > label.left, contrast: (sorted[0] + 0.05) / (sorted[1] + 0.05) };
+      }));
+      for (const pill of pills) {
+        expect(pill.dotOnRight).toBe(lang === "fa");
+        expect(pill.contrast).toBeGreaterThanOrEqual(4.5);
+      }
+      const toggle = gallery.locator("#gallery-toggle");
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const panel = gallery.locator(".popover");
+      const rows = panel.locator(".selection-row");
+      await page.keyboard.press("Tab");
+      await expect(rows.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(rows.first()).toHaveAttribute("aria-pressed", "false");
+      const box = await panel.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(toggle).toBeFocused();
+    });
+  }
+}
