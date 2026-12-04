@@ -208,7 +208,7 @@ test("CON-46 CON-51 Persian on an iPhone Home Screen app is a missing language, 
   await expect(box).not.toContainText("صفحهٔ اصلی");
   await expect(box).toContainText("service-not-allowed · fa-IR");
   await box.getByRole("button", { name: "گفتن به انگلیسی" }).click();
-  expect(await page.evaluate(() => (window as any).recLang)).toBe("en-US");
+  await expect.poll(() => page.evaluate(() => (window as any).recLang)).toBe("en-US");  // starts once the box has closed
   await expect(page.locator("#mic-lang")).toHaveText("EN");
   await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "true");
 });
