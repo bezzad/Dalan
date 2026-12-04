@@ -1,0 +1,4 @@
+- [x] 1. Spec AGT-32
+- [x] 2. Test first (AutoUpdateTests, LauncherTests)
+- [x] 3. Launcher.InstalledVersion, Updater message
+- [ ] 4. CI green, merge, archive
