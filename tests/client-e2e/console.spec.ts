@@ -1,4 +1,4 @@
-// Rules: CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
+// Rules: CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -269,4 +269,27 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   const edit = page.locator("#card-accounts form.edit-form");
   await expect(edit.locator("[name=label]")).toHaveValue("Work");
   await expect(edit.locator("[name=note]")).toHaveValue("main");
+});
+
+// CON-47: no language or theme button in the top bar; Settings → General has them and keeps them after a reload.
+test("CON-47 language and theme are set in Settings → General, not in the top bar", async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", "light"); sessionStorage.setItem("seeded", "1"); } });
+  await page.goto("/console/#settings");
+  await expect(page.locator("header.top #btn-lang, header.top #btn-theme")).toHaveCount(0);
+  await expect(page.locator("#settings > details").first()).toHaveId("card-general");
+  await expect(page.locator("#card-display, #card-sessions")).toHaveCount(0);
+  const general = page.locator("#card-general");
+  if (!(await general.evaluate(el => (el as HTMLDetailsElement).open))) await general.locator("summary").click();
+  await expect(general.locator("input[name=tabLabels]")).toBeVisible();
+  await expect(general.locator("input[name=showOutside]")).toBeVisible();
+  await page.locator("#set-theme").selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.locator("#set-lang").selectOption("en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("#card-general summary")).toContainText("General");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("#set-lang")).toHaveValue("en");
+  await expect(page.locator("#set-theme")).toHaveValue("dark");
 });
