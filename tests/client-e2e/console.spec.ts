@@ -197,15 +197,20 @@ test("CON-44 CON-46 a refused microphone explains what to do, step by step, and 
   await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("CON-46 on an iPhone home-screen app the page says iOS does not allow it there and points to the keyboard microphone", async ({ page }) => {
+test("CON-46 CON-51 Persian on an iPhone Home Screen app is a missing language, not a refused permission, and English is one press away", async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", configurable: true }); Object.defineProperty(navigator, "standalone", { value: true, configurable: true }); });
   await openWithSpeech(page, "fa");
   await page.locator("#btn-mic").click();
   await page.evaluate(() => (window as any).rec.onerror({ error: "service-not-allowed" }));
   const box = page.locator("dialog.modal");
-  await expect(box.locator("ol.mic-help li")).toHaveCount(1);
-  await expect(box).toContainText("Safari");
-  await expect(box).toContainText("صفحه‌کلید");
+  await expect(box).toContainText("زبان فارسی را ندارد");
+  await expect(box).not.toContainText("اجازهٔ میکروفون داده نشد");
+  await expect(box).not.toContainText("صفحهٔ اصلی");
+  await expect(box).toContainText("service-not-allowed · fa-IR");
+  await box.getByRole("button", { name: "گفتن به انگلیسی" }).click();
+  expect(await page.evaluate(() => (window as any).recLang)).toBe("en-US");
+  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("CON-46 on an iPhone in the browser the steps are Settings, Dictation, and open it again", async ({ page }) => {
@@ -320,8 +325,8 @@ test("CON-51 language-not-supported is not called a permission problem, and show
   await page.locator("#btn-mic").click();
   await page.evaluate(() => (window as any).rec.onerror({ error: "language-not-supported" }));
   const box = page.locator("dialog.modal");
-  await expect(box).toContainText("سرویس گفتار");
-  await expect(box).not.toContainText("اجازهٔ میکروفون");
+  await expect(box).toContainText("تشخیص گفتار این دستگاه");
+  await expect(box).not.toContainText("اجازهٔ میکروفون داده نشد");
   await expect(box).toContainText("language-not-supported · fa-IR");
   await expect(box.locator("ol.mic-help")).toHaveCount(0);
 });
