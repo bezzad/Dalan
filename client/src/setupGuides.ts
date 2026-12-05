@@ -16,7 +16,8 @@ import { commandPill, osPicker } from "./osPicker.ts";
 import { builderView, guideToken, type BuilderBot, type BuilderState } from "./panels.ts";
 import type { PublicNumbers } from "./pages.ts";
 import {
-  botPrompt, botService, devices, follower, guessDevice, guideQuery, keyCommands, sdks, siteCommands, siteName, sitePrompt, tokenCommands,
+  botPrompt, botSecretSetup, botService, botServiceCheck, devices, enableLinger, follower, guessDevice, guideQuery,
+  keyCommands, sdks, siteCommands, siteName, sitePrompt, tokenCommands, webServiceExample, webServiceStart,
   type Device, type GuideKind,
 } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -110,7 +111,8 @@ export function siteFlow(context: FlowContext): HTMLElement {
     mine = await api.mySites();
     const online = mine.sites.find(each => each.name === site && each.online);
     if (!online) return null;
-    return readyView([h("strong", { dir: "ltr" }, online.name), " ", t("isOnline")], linkButton(online.url, online.url, { external: true, small: true }));
+    return readyView([h("strong", { dir: "ltr" }, online.name), " · ", t("tunnelConnected")],
+      linkButton(online.url, online.url, { external: true, small: true }));
   });
   const watchTraffic = () => trafficTable(t, context.time, n, async query => {
     const site = siteOf(mine);
@@ -179,19 +181,31 @@ export function siteFlow(context: FlowContext): HTMLElement {
       return;
     }
     const c = commands();
+    const linux = device === "linux" || device === "pi";
+    const container = device === "docker" || device === "kiri";
+    const autoStart = c.keep
+      ? [note(t("keepNote")), command(c.keep, t),
+        ...(linux ? [note(t("agentBootCheck")), command("dalan service status", t)] : [command(serviceCommands.status, t)])]
+      : [note(t(device === "kiri" ? "kiriKeepNote" : "dockerKeepNote")),
+        ...(device === "docker" ? [codeBox("systemctl is-enabled docker.service\nsystemctl is-active docker.service", t)] : []),
+        command(`${device} logs dalan`, t)];
     page(element, t, n, mode, switchTo, [
       { title: t("flowInstall"), body: [osPicker(t, devices, device, picked => {
         device = picked;
         draw();
-      }), ...(deviceNote[device] ? [note(t(deviceNote[device]!))] : []), commandPill(c.install, t, { powershell: device === "windows" })] },
+      }), ...(deviceNote[device] ? [note(t(deviceNote[device]!))] : []),
+        ...(linux ? [note(t("agentInstallOnly"))] : []), commandPill(c.install, t, { powershell: device === "windows" })] },
       { title: t("flowKey"), body: key
         ? [command(c.login, t, key), note(t("keyOnce"))]
         : [h("p", {}, t("flowKeyText")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: makeKey }, t("makeKey")))] },
       { title: t("flowStart"), body: [...pickPart(), runBox, note(t("portNote")), live] },
-      { title: t("flowKeep"), body: c.keep
-        ? [command(c.keep, t), note(t("keepNote")), ...(device === "windows" ? [note(t("serviceWindowsNote"))] : []),
-          command(serviceCommands.status, t)]
-        : [note(t(device === "kiri" ? "kiriKeepNote" : "dockerKeepNote"))] },
+      { title: t("flowKeep"), id: "boot", body: [...autoStart,
+        ...(device === "windows" ? [note(t("serviceWindowsNote"))] : []),
+        note(t("siteWorkloadNote")),
+        ...(linux || container ? [note(t("siteUnitNote")),
+          command("mkdir -p ~/.config/systemd/user", t),
+          codeBox(webServiceExample, t), codeBox(webServiceStart, t)] : []),
+        note(t("siteRebootCheck")), note(t("powerRestoreNote"))] },
       { title: t("flowTraffic"), body: [traffic, ...seeAll()] },
     ]);
   }
@@ -363,8 +377,10 @@ export function botFlow(context: FlowContext): HTMLElement {
       { title: t("botFlowStart"), body: [command(sdk.run, t), ...(current ? [live(String(current.id))] : [])] },
       { title: t("botFlowTalk"), body: [command(link, t),
         note(t("talkNote").replace("{n}", n(numbers.update_expiry_seconds)))] },
-      // CLI-148: the token made above goes in here too, and the start line follows the library.
-      { title: t("botFlowKeep"), body: [note(t("keepBotNote")), codeBox(botService(token ?? "<token>", sdk.run), t, token ?? "")] },
+      { title: t("botFlowKeep"), body: [note(t("keepBotNote")), note(t("botSecretNote")),
+        codeBox(botSecretSetup, t), codeBox(botService(sdk.run), t), note(t("botLingerNote")),
+        command('loginctl --no-ask-password enable-linger "$(id -un)"', t), command(enableLinger, t),
+        codeBox(botServiceCheck, t), note(t("botRebootCheck")), note(t("powerRestoreNote"))] },
     ]);
   }
 

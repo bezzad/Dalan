@@ -237,21 +237,21 @@ for (const lang of ["en", "fa"] as const) {
     await expect(steps.nth(2).locator(".command-line pre")).toHaveText("dalan http 3000 --name mysite");
   });
 
-  test(`CLI-148 the token fills the keep-running file, as dots until the eye, with the library's start line (${lang})`, async ({ page }) => {
+  test(`CLI-148 CLI-178 the bot unit uses a private token file and the library's start line (${lang})`, async ({ page }) => {
     await open(page, "/guide/bot", lang, true);
     const steps = page.locator("ol.flow > li.flow-step");
     await page.locator(".picker .pick", { hasText: "grammY" }).click();
-    const file = steps.nth(4).locator(".code pre");
-    await expect(file).toContainText("BOT_TOKEN=<token>");
+    const boot = steps.nth(4);
+    const file = boot.locator(".code pre", { hasText: "EnvironmentFile=" });
+    await expect(file).toContainText("EnvironmentFile=%h/.config/my-bot.env");
     await expect(file).toContainText("ExecStart=/usr/bin/env node bot.mjs");
     await steps.nth(1).locator(".chooser .choice.new").click();
     await steps.nth(1).locator("input#flow-bot-username").fill("weather_bot");
     await steps.nth(1).locator("input#flow-bot-name").fill("Weather");
     await steps.nth(1).locator("button.primary").click();
-    await expect(file).toContainText("BOT_TOKEN=••••");
-    await expect(file).not.toContainText("7:newbottoken");
-    await steps.nth(4).locator(".code .eye").click();
-    await expect(file).toContainText("BOT_TOKEN=7:newbottoken");
+    await expect(boot).not.toContainText("7:newbottoken");
+    await expect(boot.locator(".code .eye")).toHaveCount(0);
+    await expect(boot.locator(".code pre", { hasText: "--property=Linger" })).toContainText("is-active my-bot.service");
   });
 
   test(`CLI-149 With AI: three steps, the token line and a prompt with no token; the switch keeps the work (${lang})`, async ({ page }) => {

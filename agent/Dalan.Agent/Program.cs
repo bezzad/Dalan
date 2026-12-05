@@ -40,15 +40,23 @@ try
                 // The service reads only the config file: a server given now (--server, DALAN_SERVER) is saved in it.
                 var server = CommandLine.ServerOf(command, config, Environment.GetEnvironmentVariable("DALAN_SERVER"));
                 if (config.Key is not null && server != (config.Server ?? CommandLine.DefaultServer).TrimEnd('/'))
+                {
+                    installer.RequireServiceUser();
                     file.Save(config = config with { Server = server });
-                installer.Install(config);
+                }
+                return installer.Install(config) ? 0 : 1;
             }
-            else if (command.Action == "restart") installer.Restart();
+            if (command.Action == "status")
+            {
+                Console.WriteLine(installer.Status(out var ready));
+                return ready ? 0 : 1;
+            }
+            if (command.Action == "restart") installer.Restart();
             else installer.Uninstall();
             return 0;
 
         case CommandKind.Status:
-            Console.WriteLine(Installer(file).Status());
+            Console.WriteLine(Installer(file).Status(out _));
             // AGT-27: an update an antivirus may have removed.
             if (UpdateReports.BlockedWarning(Launcher.DefaultFolder) is { } blocked) Console.WriteLine(blocked);
             return await StatusAsync(command, config);
@@ -116,6 +124,8 @@ static async Task<int> SetupAsync(string[] args)
         throw new AgentStopException("\"dalan console setup\" works on Linux for now. On macOS and Windows see docs/CONSOLE.md (auth proxy).");
     if (Dalan.WebConsole.Libc.GetEUid() == 0) throw new AgentStopException("Run it as your own user, not as root.");
     var file = ConfigFile.Default();
+    var installer = Installer(file);
+    if (service) installer.RequireServiceUser();
     var config = file.Load();
     if (config.Key is null) throw new AgentStopException("Log in first: dalan login <key> (make a key in \"My apps\" on Dalan).");
     name ??= ConsoleSetup.SavedName(config) ?? throw new AgentStopException("Name the console site once: dalan console setup --name <name>");
@@ -136,12 +146,12 @@ static async Task<int> SetupAsync(string[] args)
     file.Save(config);
     Console.WriteLine($"The console site is {ready.Site.Url} (only you, with your passkey).");
     if (project.Length > 0) Console.WriteLine($"Project \"{project}\": {Environment.CurrentDirectory} (more: dalan console projects add <name> <folder>)");
-    if (service) Installer(file).Install(config);
-    else Console.WriteLine("Start it with: dalan start (or dalan service install)");
+    var readyForBoot = !service || installer.Install(config);
+    if (!service) Console.WriteLine("Start it with: dalan start (or dalan service install)");
     if (ready.PasskeyLink is { } link)
         Console.WriteLine($"Add your passkey once, on your phone (the link works once, for a few minutes):{Environment.NewLine}{link}");
     Console.WriteLine($"Then open {ready.Site.Url}");
-    return 0;
+    return readyForBoot ? 0 : 1;
 }
 
 // AGT-26: "dalan update": the newest checked version becomes current for the launcher.
@@ -180,6 +190,7 @@ static async Task<int> StatusAsync(Command command, AgentConfig config)
     if (config.Key is null) throw new AgentStopException("Log in first: dalan login <key> (make a key in \"My apps\" on Dalan).");
     var server = CommandLine.ServerOf(command, config, Environment.GetEnvironmentVariable("DALAN_SERVER"));
     using var http = Client(server, TimeSpan.FromSeconds(20), config);
+    Console.WriteLine("Site tunnel status. Check the public URL to verify that the web app responds.");
     Console.WriteLine(await TunnelClient.StatusAsync(http, config.Key, [.. config.Sites.Select(s => s.Name)]));
     return 0;
 }

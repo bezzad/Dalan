@@ -120,30 +120,89 @@ public class AgentServiceTests(PostgresServer postgres)
     {
         using var setup = new Setup(ServiceSystem.Linux);
 
-        setup.Installer.Install(Saved);
+        Assert.True(setup.Installer.Install(Saved));
         var unit = File.ReadAllText(setup.Installer.LinuxUnitFile);
 
         Assert.Contains("ExecStart=\"/opt/dalan/dalan\" start", unit, StringComparison.Ordinal);
         Assert.Contains($"Environment=\"DALAN_CONFIG={setup.Config}\"", unit, StringComparison.Ordinal);
+        Assert.DoesNotContain("User=", unit, StringComparison.Ordinal);
         Assert.Contains("Restart=always", unit, StringComparison.Ordinal);
         Assert.Contains("WantedBy=default.target", unit, StringComparison.Ordinal);
-        Assert.Equal(["systemctl --user daemon-reload", "systemctl --user enable dalan", "systemctl --user restart dalan",
-            $"loginctl enable-linger {Environment.UserName}"], setup.Calls);
-        Assert.Contains("dalan status", setup.Output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("systemctl --user enable dalan", setup.Calls);
+        Assert.Contains("systemctl --user restart dalan", setup.Calls);
+        Assert.Contains("Ready for boot without login", setup.Output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Trait("Rule", "AGT-34")]
+    [InlineData(1, "no")]
+    [InlineData(0, "no")]
+    [InlineData(0, "")]
+    public void AGT34_linger_must_be_verified_and_status_can_recheck(int enableCode, string linger)
+    {
+        using var setup = Setup.Linux((file, args) => file switch
+        {
+            "loginctl" when args.Contains("enable-linger") => (enableCode, ""),
+            "loginctl" => (0, linger),
+            _ => Setup.LinuxAnswer(file, args),
+        });
+
+        Assert.False(setup.Installer.Install(Saved));
+        var output = setup.Output.ToString();
+        Assert.Contains("Service: installed, active, enabled", output, StringComparison.Ordinal);
+        Assert.Contains("Boot without login: not ready", output, StringComparison.Ordinal);
+        Assert.Contains($"\nsudo loginctl enable-linger '{Environment.UserName}'", output, StringComparison.Ordinal);
+        Assert.Contains("\ndalan service status", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ready for boot without login", output, StringComparison.Ordinal);
+        Assert.Contains("Boot without login: not ready", setup.Installer.Status(out var ready), StringComparison.Ordinal);
+        Assert.False(ready);
+        linger = "yes";
+        Assert.Contains("Ready for boot without login", setup.Installer.Status(out ready), StringComparison.Ordinal);
+        Assert.True(ready);
+        setup.Installer.Uninstall();
+        Assert.False(File.Exists(setup.Installer.LinuxUnitFile));
+        Assert.Contains("systemctl --user disable --now dalan", setup.Calls);
+    }
+
+    [Theory]
+    [Trait("Rule", "AGT-34")]
+    [InlineData("inactive", "enabled")]
+    [InlineData("active", "enabled-runtime")]
+    public void AGT34_linger_alone_does_not_make_an_inactive_or_runtime_only_service_ready(string active, string enabled)
+    {
+        using var setup = Setup.Linux((file, args) => args.ElementAtOrDefault(1) switch
+        {
+            "is-active" => (active == "active" ? 0 : 3, active),
+            "is-enabled" => (0, enabled),
+            _ => Setup.LinuxAnswer(file, args),
+        });
+        Assert.False(setup.Installer.Install(Saved));
+        Assert.Contains("Boot without login: not ready", setup.Output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
-    [Trait("Rule", "AGT-14")]
-    public void AGT14_linux_without_linger_says_so_and_uninstall_removes_the_unit()
+    [Trait("Rule", "AGT-34")]
+    public void AGT34_reinstall_keeps_one_unit_and_does_not_touch_the_saved_config()
     {
-        using var setup = new Setup(ServiceSystem.Linux, (file, _) => file == "loginctl" ? 1 : 0);
+        using var setup = new Setup(ServiceSystem.Linux);
+        Directory.CreateDirectory(Path.GetDirectoryName(setup.Config)!);
+        File.WriteAllText(setup.Config, "saved sites, accounts, key and settings");
 
-        setup.Installer.Install(Saved);
-        setup.Installer.Uninstall();
+        Assert.True(setup.Installer.Install(Saved));
+        Assert.True(setup.Installer.Install(Saved));
 
-        Assert.Contains("only while you are logged in", setup.Output.ToString(), StringComparison.Ordinal);
+        Assert.Equal("saved sites, accounts, key and settings", File.ReadAllText(setup.Config));
+        Assert.Equal(setup.Installer.LinuxUnitFile, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(setup.Installer.LinuxUnitFile)!)));
+        Assert.DoesNotContain(setup.Calls, call => call.Contains("enable-linger", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-34")]
+    public void AGT34_refuses_root_before_writing_a_unit()
+    {
+        using var setup = Setup.Linux((file, args) => file == "id" ? (0, "0") : Setup.LinuxAnswer(file, args));
+        Assert.Contains("without sudo", Assert.Throws<AgentStopException>(() => setup.Installer.Install(Saved)).Message, StringComparison.Ordinal);
         Assert.False(File.Exists(setup.Installer.LinuxUnitFile));
-        Assert.Contains("systemctl --user disable --now dalan", setup.Calls);
     }
 
     [Fact]
@@ -160,7 +219,7 @@ public class AgentServiceTests(PostgresServer postgres)
 
         Assert.Empty(none.Calls);
         Assert.Contains("not installed", none.Output.ToString(), StringComparison.Ordinal);
-        Assert.Equal(["systemctl --user restart dalan"], installed.Calls);
+        Assert.Equal(["systemctl --user restart dalan", "systemctl --user is-active dalan"], installed.Calls);
         Assert.Equal("restart", CommandLine.Parse(["service", "restart"]).Action);
     }
 
@@ -244,7 +303,7 @@ public class AgentServiceTests(PostgresServer postgres)
         using var setup = Setup.Windows((file, arguments) => file == "reg" && arguments[0] == "delete" ? (1, "ERROR: Access is denied.") : (0, ""));
         setup.Running.Add((12, @"C:\Tools\dalan.exe"));
 
-        var status = setup.Installer.Status();
+        var status = setup.Installer.Status(out _);
         var stop = Assert.Throws<AgentStopException>(setup.Installer.Uninstall);
 
         Assert.Equal("Service: installed, not running", status);
@@ -275,7 +334,7 @@ public class AgentServiceTests(PostgresServer postgres)
 
         Assert.Contains("dalan http <port> --name <name>", noSite.Message, StringComparison.Ordinal);
         Assert.Contains("dalan login", noKey.Message, StringComparison.Ordinal);
-        Assert.Empty(setup.Calls);
+        Assert.All(setup.Calls, call => Assert.Equal("id -u", call));
     }
 
     [Fact]
@@ -285,6 +344,7 @@ public class AgentServiceTests(PostgresServer postgres)
         Assert.Equal(("install", CommandKind.Service), Kind(CommandLine.Parse(["service", "install"])));
         Assert.Equal(("uninstall", CommandKind.Service), Kind(CommandLine.Parse(["service", "uninstall"])));
         Assert.Equal(CommandKind.Status, CommandLine.Parse(["status"]).Kind);
+        Assert.Equal(("status", CommandKind.Service), Kind(CommandLine.Parse(["service", "status"])));
         Assert.True(CommandLine.Parse(["start", "--background"]).Background);
         Assert.Equal(WindowsConfig, CommandLine.Parse(["start", "--background", "--config", WindowsConfig]).Config);
         Assert.Throws<AgentStopException>(() => CommandLine.Parse(["start", "--config"]));
@@ -309,7 +369,7 @@ public class AgentServiceTests(PostgresServer postgres)
         using var setup = new Setup(ServiceSystem.Linux);
 
         var sites = await TunnelClient.StatusAsync(app.CreateClient(), key);
-        var service = setup.Installer.Status();
+        var service = setup.Installer.Status(out _);
 
         Assert.Contains($"mysite  https://mysite.{Domain}  online", sites, StringComparison.Ordinal);
         Assert.Contains($"shop  https://shop.{Domain}  offline", sites, StringComparison.Ordinal);
@@ -436,8 +496,8 @@ public class AgentServiceTests(PostgresServer postgres)
     {
         private readonly string _home = Path.Combine(Path.GetTempPath(), "dalan-tests", Guid.NewGuid().ToString("N"));
 
-        public Setup(ServiceSystem system, Func<string, string[], int>? exitCode = null)
-            : this(system, "/opt/dalan/dalan", null, (file, arguments) => (exitCode?.Invoke(file, arguments) ?? 0, file == "id" ? "0" : ""))
+        public Setup(ServiceSystem system)
+            : this(system, "/opt/dalan/dalan", null, system == ServiceSystem.Linux ? LinuxAnswer : (_, _) => (0, "0"))
         {
         }
 
@@ -467,6 +527,18 @@ public class AgentServiceTests(PostgresServer postgres)
         /// <summary>Windows, with the agent in a folder whose name has a space.</summary>
         public static Setup Windows(Func<string, string[], (int, string)>? answer = null) =>
             new(ServiceSystem.Windows, WindowsAgent, WindowsConfig, answer ?? ((_, _) => (0, "")));
+
+        public static Setup Linux(Func<string, string[], (int, string)> answer) =>
+            new(ServiceSystem.Linux, "/opt/dalan/dalan", null, answer);
+
+        public static (int, string) LinuxAnswer(string file, string[] arguments) => file switch
+        {
+            "id" => (0, "1000"),
+            "loginctl" when arguments.Contains("show-user") => (0, "yes"),
+            "systemctl" when arguments[1] == "is-active" => (0, "active"),
+            "systemctl" when arguments[1] == "is-enabled" => (0, "enabled"),
+            _ => (0, ""),
+        };
 
         public string Config { get; }
         public ServiceInstaller Installer { get; }

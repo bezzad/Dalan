@@ -24,12 +24,16 @@ node scripts/demo-bot.mjs 1
 
 Then open <http://localhost:5000/@demo> in Chrome or Firefox, log in with any Iranian mobile number, and press Start. On your machine no SMS is sent: the login code is written to the server log (`Notification:SmsProvider` is `log`), or use the development login link under the form.
 
+## Start the Agent, a site or a bot at boot
+
+See the [Linux startup guide](docs/LINUX-STARTUP.md#english) · [راهنمای فارسی](docs/LINUX-STARTUP.md#فارسی).
+
 ## Run a web app with a passkey
 
 The `dalan` agent shows an app from your computer at `https://<name>.dalans.ir`. A site can be open only to you, with a passkey (Face ID, Touch ID or a device lock; it syncs with iCloud Keychain):
 
+```sh
 curl -fsSL https://dalanet.ir/install.sh | sh      # or https://dalans.ir/install.sh (AGT-29)
-curl -fsSL https://dalanet.ir/install.sh | sh
 dalan login <access key>
 dalan http 3000 --name mysite
 dalan passkey on mysite --fresh /admin   # only you; /admin asks for the passkey again after a few minutes

@@ -1,0 +1,3 @@
+- [ ] Verify and report Linux Agent startup prerequisites, with failure and reinstall coverage.
+- [ ] Update the site, bot and console setup guides in both languages.
+- [ ] Record local, CI and reboot verification in the PR.
