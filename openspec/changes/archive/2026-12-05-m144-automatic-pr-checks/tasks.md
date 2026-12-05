@@ -1,0 +1,6 @@
+- [x] 1.1 Owner asks for automatic PR checks (2026-12-05)
+- [x] 1.2 DEL-01, DEL-17, DEL-19 in the delivery spec
+- [x] 1.3 Failing tests: tests/delivery/ci_workflow_test.sh, tests/delivery/pr_merge_test.sh
+- [x] 1.4 pr-checks on pull_request with cancel per PR; scripts/pr-merge.sh
+- [x] 1.5 CLAUDE.md, AGENTS.md, docs/TESTING.md, docs/ARCHITECTURE.md
+- [x] 1.6 This PR's own pr-checks started by itself and passed; merged with scripts/pr-merge.sh

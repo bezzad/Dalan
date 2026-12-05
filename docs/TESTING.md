@@ -43,7 +43,7 @@ The visual workflow runs on PRs that touch UI paths. Feature files select their 
 
 ## 5. Commands
 
-The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs every step of `.github/workflows/pr-checks.yml`, prints PASS or FAIL for each, and stops at the first failure. GitHub's `pr-checks` runs only by hand, once for each pull request (`gh api -X POST repos/bezzad/Dalan/actions/workflows/pr-checks.yml/dispatches -f ref=<branch>`), and only the parts the branch changes (DEL-14, `scripts/ci-scope.sh`):
+The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs every step of `.github/workflows/pr-checks.yml`, prints PASS or FAIL for each, and stops at the first failure. GitHub's `pr-checks` starts by itself when a pull request to main is opened, reopened or gets a new commit; a newer commit cancels the older run of the same pull request (DEL-01, DEL-19). "Run workflow" is only for recovery. It runs only the parts the branch changes (DEL-14, `scripts/ci-scope.sh`):
 
 | Part | Files | Runs |
 |---|---|---|
@@ -52,7 +52,7 @@ The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs eve
 | Agent | `agent/`, `tests/console/` | linux-x64 agent, `dalan console` tests, `Dalan.Sites.Tests` |
 | Specs and scripts | always | OpenSpec, rule check, delivery and deploy script tests, proxy test (and the client tests when no other part runs) |
 
-Docs, `deploy/`, other scripts and other workflows add no part; any other file runs every part. Read only the last job, **Result** (DEL-17): it is green when every part that ran passed. The advisory `ui-test` workflow is separate and does not block a merge.
+Docs, `deploy/`, other scripts and other workflows add no part; any other file runs every part. Read only the last job, **Result** (DEL-17): it is green when every part that ran passed. Merge with `scripts/pr-merge.sh <pr>`: it merges only when the latest `pr-checks` run of the head commit finished green. The advisory `ui-test` workflow is separate and does not block a merge.
 
 The agent for every system is built only by `agent-release` (DEL-15): it starts by itself when a merge to main changes `agent/` (not `.md`), builds the six files each on its own system, builds a failed or stuck one once more (macOS on `macos-15`), signs them and puts them in the server's agent folder, and tags `agent-vX.Y.0`. Its version is its own (DEL-16): `agent/VERSION` (2) and the number of merges that changed the agent. The site's version (`v1.N.M`) does not wait for it.
 

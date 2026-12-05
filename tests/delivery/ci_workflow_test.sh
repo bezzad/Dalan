@@ -9,7 +9,8 @@
 # Rule: DEL-14
 # Rule: DEL-17
 # Rule: DEL-18
-# The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps, only by hand.
+# Rule: DEL-19
+# The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps by itself for each pull request.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 ci="$root/.github/workflows/pr-checks.yml"
@@ -66,11 +67,47 @@ grep -q '^FAIL client' <<< "$out" || fail "ci.sh does not say which step failed:
 [ "$(cat "$tmp/npm.log")" = "npm ci" ] || fail "ci.sh went on after a failing step: $(cat "$tmp/npm.log")"
 echo "PASS DEL-01 scripts/ci.sh fails on a missing tool and stops at the first failing step"
 
-# No push, pull request or merge starts pr-checks, and it deploys nothing (DEL-06: the server builds main itself).
-grep -qE '^  (push|pull_request|pull_request_target|schedule):' "$ci" && fail "pr-checks starts by itself"
-grep -qE '^  workflow_dispatch:' "$ci" || fail "pr-checks cannot run by hand"
+# DEL-01: pr-checks starts by itself for each pull request to main (opened, reopened, a new commit), with no path filter,
+# so the Result check is never missing. A newer commit cancels the older run of the same PR. A branch push alone does not
+# start it, and it never runs code of a fork with secrets (pull_request_target).
+on_block() { awk '/^on:/ { on = 1; next } on && /^[a-z]/ { exit } on' "$1"; }
+triggers=$(on_block "$ci")
+grep -qxF '  pull_request:' <<< "$triggers" || fail "pr-checks does not start by itself for a pull request"
+grep -qxF '    branches: [main]' <<< "$triggers" || fail "pr-checks does not run for pull requests to main"
+grep -qxF '    types: [opened, reopened, synchronize]' <<< "$triggers" || fail "pr-checks does not run on open, reopen and new commits"
+grep -qE '^    paths' <<< "$triggers" && fail "a path filter on pr-checks leaves a pull request with no Result check"
+grep -qE '^  (push|pull_request_target|schedule):' <<< "$triggers" && fail "pr-checks starts on a push, schedule or pull_request_target"
+grep -qxF '  group: pr-checks-${{ github.event.pull_request.number || github.ref }}' "$ci" || fail "runs of one PR do not share a concurrency group"
+grep -qxF '  cancel-in-progress: true' "$ci" || fail "a new commit does not cancel the old pr-checks run"
+echo "PASS DEL-01 pr-checks starts by itself for every pull request revision and cancels the old run"
+
+# pr-checks deploys nothing (DEL-06: the server builds main itself).
 grep -qE 'deploy\.sh|secrets\.' "$ci" && fail "pr-checks deploys or reads a secret"
 echo "PASS DEL-06 pr-checks deploys nothing; the server builds main"
+
+# DEL-19: automation first. Every routine workflow starts by itself; "Run workflow" is only for recovery.
+# Only server-move (a move to a new server, which needs its address) runs by hand.
+for wf in "$root"/.github/workflows/*.yml; do
+  name=$(basename "$wf" .yml)
+  t=$(on_block "$wf")
+  if [ "$name" = server-move ]; then
+    grep -qE '^  (push|pull_request|schedule):' <<< "$t" && fail "server-move starts by itself"
+    continue
+  fi
+  grep -qE '^  (push|pull_request):' <<< "$t" || fail "workflow $name runs only by hand"
+done
+grep -qE '^  push:' <<< "$(on_block "$release")" || fail "agent-release does not start after a merge"
+grep -qE '^  push:' <<< "$(on_block "$root/.github/workflows/server-setup.yml")" || fail "server-setup does not start after a merge"
+# No instruction for agents or the owner says to start pr-checks by hand.
+for doc in CLAUDE.md AGENTS.md docs/TESTING.md docs/CONSOLE.md docs/SERVER.md docs/ARCHITECTURE.md openspec/specs/delivery/spec.md; do
+  [ -f "$root/$doc" ] || continue
+  grep -nE 'gh workflow run pr-checks|workflows/pr-checks\.yml/dispatches|pr-checks` runs only by hand|pr-checks` SHALL run only by hand|runs only by hand, once for each pull request' "$root/$doc" &&
+    fail "$doc says to start pr-checks by hand"
+done
+grep -qF 'Automation first' "$root/CLAUDE.md" || fail "CLAUDE.md has no automation-first rule"
+grep -qF 'scripts/pr-merge.sh' "$root/CLAUDE.md" || fail "CLAUDE.md does not merge with scripts/pr-merge.sh"
+grep -qF 'Automation first' "$root/AGENTS.md" || fail "AGENTS.md has no automation-first rule"
+echo "PASS DEL-19 every routine workflow starts by itself; no doc asks for a manual pr-checks run"
 
 # DEL-08 and DEL-12: every agent file the server offers (AGT-10) is built by agent-release, each on its own system.
 for file in dalan-linux-x64 dalan-linux-arm64 dalan-windows-x64.exe dalan-windows-arm64.exe dalan-macos-arm64 dalan-macos-x64; do
