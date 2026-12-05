@@ -59,7 +59,9 @@ service (`dalan service restart` does it by hand). An open page checks the build
 banner when a draft is typed. Files are sent with `no-cache`. ⚙︎ Settings → Console has **Restart** and **Hard refresh**
 (removes the app's service worker and cache, then loads the page again). Under `dalan start` or the service it also has
 **Check for update** (CON-53): the same signed download as `dalan update`, its steps and the old → new version on the button,
-then the agent restarts into the new version by itself and the page loads again.
+then the agent restarts into the new version by itself and the page loads again. `dalan update`, the service's start and
+each automatic update also replace an older `dalan` file you type (e.g. `~/.local/bin/dalan`) with the new one (AGT-33), so
+the next `dalan update` says "Already up to date".
 **Automatic update** (CON-67, on by default) checks every `auto_update_check` seconds (3600) and installs only when the
 console is idle: no chat works or waits for an answer, no Claude session on the PC is busy (`claude agents`), and nobody
 used the page or a terminal (nor did a Claude or Codex terminal print) for `auto_update_quiet` seconds (600). Until then
