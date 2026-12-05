@@ -1,7 +1,7 @@
 // The admin pages of the dashboard (CLI-81): overview (CLI-82), requests (showcase and builder, CLI-118), users, bots, contact
 // messages (ADM-18), settings (CLI-83), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
 import { backButton, linkButton } from "./buttons.ts";
-import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ContactMessage, type ShowcaseRequest } from "./api.ts";
+import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ShowcaseRequest } from "./api.ts";
 import { errorText, type App } from "./app.ts";
 import { ask } from "./ask.ts";
 import { dataTable } from "./table.ts";
@@ -13,6 +13,7 @@ import type { TextKey } from "./i18n.ts";
 import { categoryName, initial } from "./pages.ts";
 import { cleanValue, settingGroups, settingMatches, settingName, utc, type Setting } from "./panels.ts";
 import { adminDetailPath, sectionPath, type SectionId } from "./settings/model.ts";
+import { supportList, supportThread } from "./support.ts";
 import { agentUpdateCells, backupDetail, backupKept, backupStatus, botCells, restoreAllowed, restoreWord, retentionValue, userCells } from "./adminTables.ts";
 
 /** The admin sections of the dashboard (settings/model.ts). */
@@ -308,39 +309,11 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     return card;
   }
 
-  // ---- contact messages (ADM-18) ----
-  function messageCard(message: ContactMessage): HTMLElement {
-    const card = h("div", { class: message.read ? "card" : "card unread" });
-    card.append(
-      h("div", { class: "row wrap" }, h("strong", { dir: "ltr" }, message.email), linkButton(`mailto:${message.email}`, t("reply"), { small: true, glyph: "mail" })),
-      // CLI-177: who wrote: a user's message opens that user's admin page.
-      ...(message.user_id ? [h("div", { class: "row wrap" },
-        linkButton(adminDetailPath("users", message.user_id), `${t("userWord")} #${message.user_id}`, { go: app.go, small: true, glyph: "profile" }))] : []),
-      h("span", { class: "note", dir: "ltr" }, [
-        message.port ? `${message.address}:${message.port}` : message.address,
-        local(message.at),
-      ].join(" · ")),
-      h("p", { dir: "auto", class: "text" }, message.text),
-      h("div", { class: "row wrap" },
-        action(message.read ? "markUnread" : "markRead", async () =>
-          card.replaceWith(messageCard(await api.markMessage(message.id, !message.read))))));
-    return card;
-  }
-
-  async function showMessages(): Promise<void> {
-    const list = h("div", { class: "column" });
-    const more = h("button", { type: "button" }, t("olderRows"));
-    let before: number | undefined;
-    async function page(): Promise<void> {
-      const rows = await api.contactMessages(before);
-      list.append(...rows.map(messageCard));
-      if (list.childElementCount === 0) list.append(h("p", { class: "note" }, t("noMessages")));
-      before = rows.at(-1)?.id;
-      more.hidden = rows.length === 0;
-    }
-    more.addEventListener("click", () => void page().catch(failed));
-    await page();
-    body.replaceChildren(list, more);
+  // ---- support conversations (ADM-18) ----
+  function showMessages(): void {
+    const context = { language: app.language, loggedIn: true, email: app.user.email, go: app.go };
+    if (sub) body.replaceChildren(backButton(t("tabMessages"), () => app.go(sectionPath("messages"))), supportThread(context, Number(sub), true));
+    else body.replaceChildren(supportList(context, true));
   }
 
   // ---- access log (ADM-10) ----

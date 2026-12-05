@@ -28,6 +28,17 @@ const answers = {
   // The app's own numbers: their defaults are enough here.
   "/api/settings": {},
   "/api/auth/settings": {},
+  "/api/admin/support": { rows: [
+    { id: 8, subject: "Install mysite", email: "guest@example.com", user_id: 11,
+      preview: "The site does not open after setup.", updated_at: "2026-12-03T16:00:00Z", unread: true, resolved: false },
+  ] },
+  "/api/admin/support/8": { id: 8, subject: "Install mysite", read: true, resolved: false, before: null,
+    sender: { user_id: 11, email: "guest@example.com", guest_verified_at: null },
+    messages: [
+      { id: null, text: "The site does not open after setup.", at: "2026-12-03T16:00:00Z", from_support: false },
+      { id: 15, text: "We updated the settings. Please try again.", at: "2026-12-03T16:15:00Z", from_support: true },
+    ],
+  },
   "/api/inbox": { notices: [], unread: 0 },
   // CLI-115, CLI-116: the chat of @mofidbot, with a reply keyboard, so the header, the box and its buttons are drawn.
   "/api/bots/by-username/mofidbot": { id: 4, username: "mofidbot", name: "Mofid", icon_version: 0, started: true, suspended: false },
@@ -300,7 +311,7 @@ createServer((request, response) => {
   const app = gallery || unavailable || [
     "/", "/showcase", "/guide", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login",
     "/faq", "/about", "/contact", "/privacy", "/changelog", "/privacy-preferences", "/verify-email", "/revoke", "/oauth/authorize", "/dashboard",
-  ].includes(path) || path.startsWith("/dashboard/") || path.startsWith("/@");
+  ].includes(path) || path.startsWith("/dashboard/") || /^\/support(?:\/(?:verify|[0-9]+))?$/.test(path) || path.startsWith("/@");
   if (gallery) {
     const html = readFileSync(join(dist, "index.html"), "utf8")
       .replace('<script type="module" src="/main.js"></script>',

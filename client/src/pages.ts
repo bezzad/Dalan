@@ -18,6 +18,7 @@ export interface PublicNumbers {
   bot_api_url: string;
   /** ADM-17: the longest contact message. */
   contact_max_length: number;
+  support_subject_max_length?: number;
   /** CLI-72: the running version, like v1.1.3 (OPS-17); "dev" on a local run. */
   version?: string;
   /** CLI-97: the sites domain (empty: sites are off), for the guide of Login with Dalan. */
@@ -26,7 +27,7 @@ export interface PublicNumbers {
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
 export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "login"
-  | "verifyEmail" | "revoke"
+  | "verifyEmail" | "revoke" | "support"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
 
@@ -52,6 +53,7 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   if (path === "/guide/login") return "guideLogin";
   // CLI-119: the email proof link (AUTH-49) works logged in or not.
   if (path === "/verify-email") return "verifyEmail";
+  if (/^\/support(?:\/(?:verify|[1-9][0-9]*))?$/.test(path)) return "support";
   // CLI-160, NTF-16: the revoke link of a security alert works logged in or not.
   if (path === "/revoke") return "revoke";
   // CLI-132: the privacy preferences of the cookie pill.

@@ -16,6 +16,9 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<SupportReply> SupportReplies => Set<SupportReply>();
+    public DbSet<SupportChallenge> SupportChallenges => Set<SupportChallenge>();
+    public DbSet<SupportGuestLink> SupportGuestLinks => Set<SupportGuestLink>();
+    public DbSet<SupportJob> SupportJobs => Set<SupportJob>();
     public DbSet<PageView> PageViews => Set<PageView>();
     public DbSet<SiteDay> SiteDays => Set<SiteDay>();
 
@@ -61,6 +64,32 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
         {
             reply.ToTable("support_replies");
             reply.HasIndex(r => new { r.ConversationId, r.Id });
+            reply.HasIndex(r => new { r.ConversationId, r.AdminId, r.RequestId }).IsUnique();
+        });
+
+        modelBuilder.Entity<SupportChallenge>(challenge =>
+        {
+            challenge.ToTable("support_challenges");
+            challenge.HasIndex(c => new { c.Address, c.CreatedAt });
+            challenge.HasIndex(c => c.CreatedAt);
+        });
+
+        modelBuilder.Entity<SupportGuestLink>(link =>
+        {
+            link.ToTable("support_guest_links");
+            link.HasOne<ContactMessage>().WithMany().HasForeignKey(l => l.ConversationId);
+            link.HasIndex(l => l.TokenHash).IsUnique();
+            link.HasIndex(l => new { l.Email, l.CreatedAt });
+            link.HasIndex(l => new { l.Address, l.CreatedAt });
+            link.HasIndex(l => l.NextAttemptAt).HasFilter("protected_token IS NOT NULL");
+        });
+
+        modelBuilder.Entity<SupportJob>(job =>
+        {
+            job.ToTable("support_jobs");
+            job.HasOne<ContactMessage>().WithMany().HasForeignKey(j => j.ConversationId);
+            job.HasIndex(j => j.NextAttemptAt);
+            job.HasIndex(j => j.ReplyId);
         });
 
         // ADM-23, ADM-24: only days, paths and numbers.

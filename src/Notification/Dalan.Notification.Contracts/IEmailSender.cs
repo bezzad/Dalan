@@ -14,4 +14,6 @@ public interface IEmailSender
 
     /// <summary>NTF-15: a security alert with its revoke link, when no push device took it.</summary>
     Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken);
+    /// <summary>A support verification link, or a reply and conversation link, sent as Dalan Support.</summary>
+    Task<bool> SendSupportAsync(string email, string? reply, string link, CancellationToken cancellationToken);
 }

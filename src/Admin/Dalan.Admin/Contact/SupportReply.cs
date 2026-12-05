@@ -8,4 +8,5 @@ public sealed class SupportReply
     public required string Text { get; set; }
     public DateTimeOffset At { get; set; }
     public long? AdminId { get; set; }
+    public Guid? RequestId { get; set; }
 }

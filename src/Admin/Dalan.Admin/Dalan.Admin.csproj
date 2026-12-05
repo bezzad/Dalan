@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="PublicPages/llms.txt" LogicalName="Dalan.Admin.llms.txt" />
+    <EmbeddedResource Include="Contact/Audio/*.pcm" LogicalName="Dalan.Support.Audio.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Settings/settings.json" LogicalName="Dalan.Admin.settings.json" />
   </ItemGroup>
   <ItemGroup>

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Admin.Contact;
 
-internal sealed record ContactRequest(string? Email, string? Text, string? Subject);
+internal sealed record ContactRequest(string? Email, string? Text, string? Subject, Guid? ChallengeId, string? ChallengeAnswer);
 
 internal sealed record ReadRequest(bool? Read);
 
@@ -32,10 +32,10 @@ internal static class ContactEndpoints
 
     private static async Task<IResult> SendAsync(
         HttpContext http, IDbContextFactory<AdminDb> dbFactory, IUserAdmin users, IAccessLog accessLog,
-        IOptionsMonitor<AdminOptions> options, TimeProvider time, ContactNotice notice)
+        IOptionsMonitor<AdminOptions> options, TimeProvider time, SupportDispatch dispatch, SupportChallenges challenges, SupportGuestAccess guest)
     {
         var request = await AdminJson.ReadAsync<ContactRequest>(http);
-        var address = http.Connection.RemoteIpAddress;
+        var address = SupportChallenges.AddressOf(http);
         var port = http.Connection.RemotePort;
         var limits = options.CurrentValue;
 
@@ -60,24 +60,49 @@ internal static class ContactEndpoints
             return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_text",
                 $"The text must have 1 to {limits.ContactMaxLength} characters.");
         if (address is null) return AdminJson.BadRequest("The address of the connection is unknown.");
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (userId is null && !await challenges.SpendAsync(request?.ChallengeId, request?.ChallengeAnswer, address, http.RequestAborted))
+            return AdminJson.Error(400, "bad_challenge", "Complete the verification challenge.");
 
         var now = time.GetUtcNow();
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        await using var transaction = await db.Database.BeginTransactionAsync(http.RequestAborted);
+        await SupportChallenges.LockAsync(db, $"support-contact:{address}", http.RequestAborted);
         var since = now.AddDays(-1);
         if (await db.ContactMessages.CountAsync(m => m.Address == address && m.At > since, http.RequestAborted) >= limits.ContactPerAddressPerDay)
             return AdminJson.Error(StatusCodes.Status429TooManyRequests, "too_many_messages",
                 "This address sent too many messages today. Try again tomorrow.");
 
+        if (string.IsNullOrEmpty(subject))
+        {
+            var firstLine = text.Split(['\r', '\n'], 2)[0];
+            var length = Math.Min(limits.SupportSubjectMaxLength, firstLine.Length);
+            if (length > 0 && char.IsHighSurrogate(firstLine[length - 1])) length--;
+            subject = firstLine[..length].TrimEnd();
+        }
+
         var message = new ContactMessage
         {
             UserId = userId, Email = email, Text = text, Address = address, Port = port, At = now,
-            Subject = string.IsNullOrEmpty(subject) ? null : subject,
+            Subject = string.IsNullOrEmpty(subject) ? null : subject, AwaitingGuestProof = userId is null,
         };
         db.ContactMessages.Add(message);
         await db.SaveChangesAsync(http.RequestAborted);
-        await notice.TellAdminsAsync(userId, email, text, http.RequestAborted);
-        return Results.Json(new { message.Id }, AdminJson.Options, statusCode: StatusCodes.Status201Created);
+        SupportGuestLink? link = null;
+        if (message.AwaitingGuestProof)
+        {
+            link = await guest.QueueAsync(db, message.Id, email, address, port, http.RequestAborted);
+            if (link is null) return AdminJson.Error(429, "support_email_limit", "Too many verification emails. Try again later.");
+        }
+        SupportJob? notice = null;
+        if (link is null)
+        {
+            notice = SupportDispatch.Queue(db, message.Id, null, SupportJobKind.AdminNotice, now);
+            await db.SaveChangesAsync(http.RequestAborted);
+        }
+        await transaction.CommitAsync(http.RequestAborted);
+        if (link != null) await guest.DeliverAsync(link.Id, http.RequestAborted);
+        if (notice != null) await dispatch.TryAsync(notice.Id, http.RequestAborted);
+        return Results.Json(new { message.Id, Pending = message.AwaitingGuestProof }, AdminJson.Options, statusCode: StatusCodes.Status201Created);
     }
 
     /// <summary>Newest first; "before" gives the next page.</summary>
@@ -94,7 +119,7 @@ internal static class ContactEndpoints
 
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var rows = await db.ContactMessages.AsNoTracking()
-            .Where(m => before == null || m.Id < before)
+            .Where(m => !m.AwaitingGuestProof && (before == null || m.Id < before))
             .OrderByDescending(m => m.Id)
             .Take(options.CurrentValue.PageSize)
             .ToListAsync(http.RequestAborted);
@@ -107,7 +132,7 @@ internal static class ContactEndpoints
             return AdminJson.BadRequest("""Send JSON like {"read": true}.""");
 
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
-        if (await db.ContactMessages.FindAsync([id], http.RequestAborted) is not { } message)
+        if (await db.ContactMessages.FindAsync([id], http.RequestAborted) is not { AwaitingGuestProof: false } message)
             return AdminJson.NotFound("message_not_found", "There is no message with this id.");
         message.Read = read;
         await db.SaveChangesAsync(http.RequestAborted);

@@ -35,6 +35,8 @@ Reuse the existing ContactMaxLength, ContactPerAddressPerDay, ContactNoticeLengt
 | `Admin:SupportPendingDays` | 7 |
 | `Admin:SupportVerifyPerRecipientPerDay` | 5 |
 | `Admin:SupportVerifyPerAddressPerDay` | 20 |
+| `Admin:SupportRepliesPerTopicPerDay` | 50 messages |
+| `Admin:SupportMailRetrySeconds` | 60 seconds |
 | `Notification:SupportFromAddress` | `support@dalanet.ir` subject to SMTP sender setup |
 
 ## Risks / Trade-offs

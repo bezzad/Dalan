@@ -124,6 +124,12 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - A pressed inline button shows a moving skeleton; the buttons of its message are locked until the bot answers (CLI-53).
 - Bot formatting is drawn from entities, never as HTML: bold, italic, code, spoiler (tap to show), quotes (CLI-54).
 
+## Support (SUP-05)
+
+- The Support bubble appears on login, install guides and dashboard screens. It uses the shared button and chat glyph. The panel uses `dialog.modal`, cards and the standard buttons. Keep it inside the screen and above phone navigation.
+- Use the existing FAQ and guide text. Leave the send action visible when a guide matches. Carry the question and visible install context into the message form.
+- A support thread uses the shared `.messages` layout and labels each reply. In the admin inbox, use a card with the sender, latest message and status. The Development gallery shows the production launcher.
+
 ## Toasts
 - **Every action the user takes ends in a toast**: saved, created, copied, sent, deleted, and every error. Use `toast(text, kind)` from `client/src/toast.ts`; kind `ok` (green dot), `error` (red dot, stays longer), `info` (grey dot).
 - One short sentence, what happened and, if needed, what to do next ("Bot created. Copy the token now.").

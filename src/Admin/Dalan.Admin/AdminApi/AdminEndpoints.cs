@@ -111,7 +111,7 @@ internal static class AdminEndpoints
         var userCounts = await users.CountAsync(time.GetUtcNow() - NewUserTime, cancel);
         var botCounts = await bots.CountAsync(cancel);
         await using var db = await dbFactory.CreateDbContextAsync(cancel);
-        var unread = await db.ContactMessages.CountAsync(m => !m.Read, cancel);
+        var unread = await db.ContactMessages.CountAsync(m => !m.Read && !m.AwaitingGuestProof, cancel);
         return AdminJson.Ok(new OverviewJson(
             userCounts.Users, userCounts.NewUsers, botCounts.Bots, botCounts.Online, userCounts.BuilderRequests,
             botCounts.ShowcaseRequests, unread, sites.CountOnline()));

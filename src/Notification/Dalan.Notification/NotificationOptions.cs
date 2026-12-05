@@ -14,6 +14,8 @@ public sealed class NotificationOptions
     /// <summary>"smtp", "log" or empty: no email can be sent (NTF-10).</summary>
     public string? EmailProvider { get; set; }
 
+    public string SupportFromAddress { get; set; } = "";
+
     /// <summary>NTF-10: outside Development the "log" sender works only for these addresses (comma separated).</summary>
     public string? LogEmailAddresses { get; set; }
 

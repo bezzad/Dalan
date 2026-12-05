@@ -203,6 +203,173 @@ namespace Dalan.Admin.Data.Migrations
                     b.ToTable("contact_messages", "admin");
                 });
 
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<IPAddress>("Address")
+                        .IsRequired()
+                        .HasColumnType("inet")
+                        .HasColumnName("address");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("ProtectedAnswer")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_answer");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_challenges");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_support_challenges_created_at");
+
+                    b.HasIndex("Address", "CreatedAt")
+                        .HasDatabaseName("ix_support_challenges_address_created_at");
+
+                    b.ToTable("support_challenges", "admin");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportGuestLink", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<IPAddress>("Address")
+                        .HasColumnType("inet")
+                        .HasColumnName("address");
+
+                    b.Property<long>("ConversationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<int?>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("port");
+
+                    b.Property<string>("ProtectedToken")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_token");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_guest_links");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_support_guest_links_conversation_id");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("ix_support_guest_links_next_attempt_at")
+                        .HasFilter("protected_token IS NOT NULL");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_support_guest_links_token_hash");
+
+                    b.HasIndex("Address", "CreatedAt")
+                        .HasDatabaseName("ix_support_guest_links_address_created_at");
+
+                    b.HasIndex("Email", "CreatedAt")
+                        .HasDatabaseName("ix_support_guest_links_email_created_at");
+
+                    b.ToTable("support_guest_links", "admin");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportJob", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ConversationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("GuestLink")
+                        .HasColumnType("text")
+                        .HasColumnName("guest_link");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<long?>("ReplyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reply_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_jobs");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_support_jobs_conversation_id");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("ix_support_jobs_next_attempt_at");
+
+                    b.HasIndex("ReplyId")
+                        .HasDatabaseName("ix_support_jobs_reply_id");
+
+                    b.ToTable("support_jobs", "admin");
+                });
+
             modelBuilder.Entity("Dalan.Admin.Contact.SupportReply", b =>
                 {
                     b.Property<long>("Id")
@@ -224,6 +391,10 @@ namespace Dalan.Admin.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("conversation_id");
 
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text")
@@ -234,6 +405,10 @@ namespace Dalan.Admin.Data.Migrations
 
                     b.HasIndex("ConversationId", "Id")
                         .HasDatabaseName("ix_support_replies_conversation_id_id");
+
+                    b.HasIndex("ConversationId", "AdminId", "RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_support_replies_conversation_id_admin_id_request_id");
 
                     b.ToTable("support_replies", "admin");
                 });
@@ -297,6 +472,26 @@ namespace Dalan.Admin.Data.Migrations
                         .HasName("pk_site_days");
 
                     b.ToTable("site_days", "admin");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportGuestLink", b =>
+                {
+                    b.HasOne("Dalan.Admin.Contact.ContactMessage", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_support_guest_links_contact_messages_conversation_id");
+                });
+
+            modelBuilder.Entity("Dalan.Admin.Contact.SupportJob", b =>
+                {
+                    b.HasOne("Dalan.Admin.Contact.ContactMessage", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_support_jobs_contact_messages_conversation_id");
                 });
 
             modelBuilder.Entity("Dalan.Admin.Contact.SupportReply", b =>

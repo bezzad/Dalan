@@ -36,6 +36,10 @@ namespace Dalan.Notification.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DeliveryKey")
+                        .HasColumnType("text")
+                        .HasColumnName("delivery_key");
+
                     b.Property<string>("Link")
                         .HasColumnType("text")
                         .HasColumnName("link");
@@ -67,6 +71,10 @@ namespace Dalan.Notification.Data.Migrations
 
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_inbox_created_at");
+
+                    b.HasIndex("DeliveryKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_inbox_delivery_key");
 
                     b.HasIndex("UserId", "Id")
                         .HasDatabaseName("ix_inbox_user_id_id");

@@ -24,4 +24,4 @@ Today the contact form stores a single message and the admin Reply button opens 
 
 ## Impact
 
-Admin contact records and access logs, Identity's verified-email lookup, Notification's SMTP, inbox and push, and the PWA. Existing contact messages and bell links stay reachable. See the separate onboarding follow-up change for future reminders.
+Admin contact records and access logs, Identity's verified-email lookup, Notification's SMTP, inbox and push, and the PWA. Existing contact messages and bell links stay reachable. Future reminders are tracked in the separate [onboarding follow-up change](https://github.com/bezzad/Dalan/tree/codex/support-openspec/openspec/changes/m142-onboarding-follow-up).

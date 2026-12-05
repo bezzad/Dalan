@@ -205,6 +205,7 @@ test("CLI-92 the new refusals have their own words: admin merge, admin without t
 });
 
 test("CLI-177 a contact message from a user has a small button to the user's admin page", () => {
-  const admin = source("../src/admin.ts");
-  assert.match(admin, /message\.user_id \? \[h\("div", \{ class: "row wrap" \},\s*linkButton\(adminDetailPath\("users", message\.user_id\), `\$\{t\("userWord"\)\} #\$\{message\.user_id\}`, \{ go: app\.go, small: true, glyph: "profile" \}\)\)\] : \[\]/);
+  const support = source("../src/support.ts");
+  assert.match(support, /linkButton\(`\/dashboard\/admin\/users\/\$\{sender\.user_id\}`, `\$\{t\("userWord"\)\} #\$\{sender\.user_id\}`, \{ go: context\.go, small: true, glyph: "profile" \}\)/);
+  assert.match(support, /supportReply\(id, admin, guest,/);
 });

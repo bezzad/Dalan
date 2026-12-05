@@ -23,6 +23,10 @@ const cases: Example[] = [
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
   { name: "dashboard-preferences", path: "/dashboard/preferences", ready: ".radio-card" },
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
+  { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
+    cookies: { guest: "1" }, baselineFile: "client/src/support.ts" },
+  { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
+    cookies: { persona: "admin" }, baselineFile: "client/src/support.ts" },
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
@@ -42,7 +46,7 @@ test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
-  if (entry.name.startsWith("console-") || entry.name === "gallery-console") {
+  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-")) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
   for (const [size, lang, theme] of variants) {
