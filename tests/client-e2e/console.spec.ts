@@ -688,7 +688,7 @@ for (const lang of ["en", "fa"] as const) {
         const details = page.locator("#btn-session-details");
         const account = page.locator("#chat-acct");
         await expect(details).toBeVisible();
-        await expect(settings).toBeHidden();
+        await expect(settings).toBeVisible();
         await expect(account).toBeVisible();
         await page.locator("#mic-anchor").evaluate(el => ((el as HTMLElement).hidden = false));
         await expect(page.locator("#btn-stop")).toBeVisible();
@@ -737,10 +737,48 @@ for (const lang of ["en", "fa"] as const) {
         await page.keyboard.press("Escape");
         await expect(details).toBeFocused();
         await details.click();
-        await page.locator("#btn-session-settings").click();
+        await settings.click();
         await expect(settings).toBeVisible();
         await expect(page.locator("#view-settings")).toBeVisible();
       });
     }
   }
+}
+
+for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], ["fa", "dark"]] as const) {
+  test(`CON-69 Claude account picker shows both windows and full labels in ${lang} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.clock.setFixedTime(new Date("2026-12-05T09:00:00Z"));
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "pqpgy work" }, { name: "part", label: "Partial account" });
+      state.default_account = "work";
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "not signed in" },
+      { name: "work", five_hour: { used: 0, resets_at: "2026-12-05T14:00:00Z" },
+        seven_day: { used: 100, resets_at: "2026-12-06T10:00:00Z" } },
+      { name: "part", five_hour: { used: 12, resets_at: null } },
+    ] }));
+    await openNewSession(page, lang, theme);
+    const header = page.locator(".top");
+    await expect(header.locator("#btn-settings")).toBeVisible();
+    await expect(header.locator(".build")).toBeVisible();
+    await expect(header.locator("#btn-usage")).toBeVisible();
+    await expect(header.locator("#btn-usage")).not.toContainText("%");
+    await page.locator("#chat-acct").click();
+    const work = page.locator("#acct-pop .account-option").filter({ hasText: "pqpgy work" });
+    await expect(work.locator('[role="meter"]')).toHaveCount(2);
+    await expect(work.locator('[role="meter"]').first()).toHaveAttribute("aria-valuenow", "0");
+    await expect(work.locator('[role="meter"]').last()).toHaveAttribute("aria-valuenow", "100");
+    await expect(work.locator(".meter small")).toHaveCount(2);
+    const label = work.locator(".acct-label");
+    const trim = await label.evaluate(el => getComputedStyle(el).getPropertyValue("text-box-trim"));
+    expect(trim).toBe("none");
+    const partial = page.locator("#acct-pop .account-option").filter({ hasText: "Partial account" });
+    await expect(partial.locator(".meter.none")).toContainText(lang === "fa" ? "داده‌ای در دسترس نیست" : "Data unavailable");
+    await expect(partial.locator(".meter small")).toContainText(lang === "fa" ? "زمان بازنشانی در دسترس نیست" : "Reset time unavailable");
+    await expect(page.locator("#acct-pop .account-option").first().locator('[role="meter"]')).toHaveCount(0);
+  });
 }
