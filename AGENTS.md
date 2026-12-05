@@ -8,4 +8,6 @@ For the embedded agent console, follow [docs/CONSOLE-UI.md](docs/CONSOLE-UI.md).
 
 Verify UI changes in English LTR and Persian RTL, in both themes and on narrow screens. Use the Development gallery and the advisory Playwright evidence workflow. Keep the baseline revision and capture settings with the comparison. Record the reused primitives, any necessary exception and the verification in the PR.
 
-GitHub does not block a merge or release for UI problems (owner, 2026-12-04); you do. Before a merge, read the PR's `ui-test` evidence and the design-system tests in `pr-checks`. On a real UI problem (layout, RTL, contrast, a failed design-system test), do not merge or release: fix, push and run again. If it is only noise, say why in the PR first.
+GitHub does not block a merge or release for UI problems (owner, 2026-12-04); you do. Before a merge, read the PR's `ui-test` evidence and the design-system tests in `pr-checks`. On a real UI problem (layout, RTL, contrast, a failed design-system test), do not merge or release: fix and push (checks run again by themselves). If it is only noise, say why in the PR first.
+
+Automation first (DEL-19, rule 15 in CLAUDE.md): `pr-checks` starts by itself for every PR to main and every new commit; never start it by hand and never ask the owner to run `gh`, press "Run workflow" or start a test. Merge only with `scripts/pr-merge.sh <pr>`, which needs a finished, green `pr-checks` run of the head commit.
