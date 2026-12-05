@@ -20,8 +20,15 @@ export function supportGuides(question: string, path: string): Guide[] {
   return current ? [current] : guides.slice(0, 2);
 }
 
+const common = new Set([
+  "how", "what", "does", "the", "can", "with", "and", "for", "you", "this", "that", "would",
+  "چطور", "چگونه", "برای", "کنم", "شود", "شده", "آیا", "است", "میشه", "میتونم", "کدام",
+]);
+
 export function supportFaq<T extends { question: string }>(question: string, items: T[]): T[] {
-  const words = normalize(question.trim()).match(/[\p{L}\p{N}]{3,}/gu) ?? [];
-  if (words.length === 0) return [];
-  return items.filter(item => words.some(word => normalize(item.question).includes(word))).slice(0, 2);
+  const words = (normalize(question).match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(word => !common.has(word));
+  return items.filter(item => {
+    const title = normalize(item.question);
+    return words.some(word => title.includes(word));
+  }).slice(0, 2);
 }

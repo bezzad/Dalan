@@ -127,9 +127,9 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 
 ## Support (SUP-05)
 
-- The Support bubble appears on login, install guides and dashboard screens. It uses the shared button and chat glyph. The panel uses `dialog.modal`, cards and the standard buttons. Keep it inside the screen and above phone navigation.
-- Use the existing FAQ and guide text. Leave the send action visible when a guide matches. Carry the question and visible install context into the message form.
-- A support thread uses the shared `.messages` layout and labels each reply. In the admin inbox, use a card with the sender, latest message and status. The Development gallery shows the production launcher.
+- The icon-only Support bubble appears at the bottom left in Persian and the bottom right in English on login, install guides and dashboard screens. Its translated name is available to assistive technology. The panel opens on the same side. Its viewport-sized dialog captures all input while the panel is open and restores the page scroll on close.
+- Use the message field to suggest answers from the FAQ and guides. Expand answers inside the panel and keep Send visible. Show any install context before send.
+- A support thread uses the shared `.messages` layout to display the whole exchange in chronological order. Support lists fetch more topic cards as the reader scrolls. In the admin inbox, use a card with the sender, latest message and status. The Development gallery shows the production launcher.
 
 ## Toasts
 - **Every action the user takes ends in a toast**: saved, created, copied, sent, deleted, and every error. Use `toast(text, kind)` from `client/src/toast.ts`; kind `ok` (green dot), `error` (red dot, stays longer), `info` (grey dot).
