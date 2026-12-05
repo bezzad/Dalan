@@ -8,7 +8,7 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; open?: string };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; open?: string; activeConsole?: boolean };
 
 const cases: Example[] = [
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
@@ -28,6 +28,8 @@ const cases: Example[] = [
   { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
     cookies: { persona: "admin" }, baselineFile: "client/src/support.ts" },
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
+  { name: "console-account", path: "/console/", ready: "#home-field button", activeConsole: true, open: "#chat-acct" },
+  { name: "console-active", path: "/console/", ready: "#home-field button", activeConsole: true },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
     baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
@@ -64,10 +66,30 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }, { lang, theme });
       await context.addCookies(Object.entries(entry.cookies ?? {}).map(([name, value]) => ({ name, value, url: "http://localhost:4173" })));
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      if (entry.activeConsole) await page.route("**/console/api/state", async route => {
+        const response = await route.fetch();
+        const state = await response.json();
+        state.accounts.push({ name: "work", label: lang === "fa" ? "اکانت کاری" : "Work account", added: "", note: "" });
+        state.default_account = "work";
+        await route.fulfill({ json: state });
+      });
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator("#btn-settings").click();
       await expect(page.locator(entry.ready).first()).toBeVisible();
+      if (entry.activeConsole) {
+        await page.locator(entry.ready).first().click();
+        await page.locator("#input").fill(lang === "fa" ? "چیدمان موبایل را بررسی کن." : "Review the mobile layout.");
+        await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+        await expect(page.locator("#chat-title .badge")).toBeVisible();
+        await page.evaluate(() => {
+          const console = window as any;
+          console.onEvent({ t: "state", busy: true, sid: "fixture" });
+          console.onEvent({ t: "tool", name: "Read", summary: "docs/CONSOLE-UI.md", id: "read", input: {} });
+          console.onEvent({ t: "result", id: "read", text: "OK" });
+          console.onEvent({ t: "tool", name: "Bash", summary: "npm test", id: "bash", input: { command: "npm test" } });
+        });
+      }
       if (entry.open) await page.locator(entry.open).click();
       if (!entry.gate) await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       // The old standalone gates defaulted to Persian when presenting bilingual content.

@@ -1,4 +1,4 @@
-// Rules: CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -277,6 +277,58 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   await expect(edit.locator("[name=note]")).toHaveValue("main");
 });
 
+// CON-63..57: the Codex accounts card: the default one, add with a ChatGPT sign-in (the address as a button, the code with a
+// copy button), edit; it stays open through a redraw.
+test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in code, edit", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as any).copied = text; } }, configurable: true });
+  });
+  await page.route("**/console/api/state", async route => {
+    const real = await route.fetch(); const body = await real.json();
+    body.models = { ...body.models, codex_installed: true };
+    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "work", label: "Work", added: "2026-12-04", note: "main", ready: true }];
+    body.default_codex_account = "pc";
+    await route.fulfill({ json: body });
+  });
+  const posted: any[] = [];
+  await page.route("**/console/api/codex-accounts/add", async route => {
+    posted.push(route.request().postDataJSON());
+    await route.fulfill({ json: { state: "waiting", url: "https://auth.example.test/codex/device", code: "ABCD-12345" } });
+  });
+  await page.route("**/console/api/codex-accounts/login*", route => route.fulfill({ json: { state: "waiting", url: "", code: "" } }));
+  await page.route("**/console/api/settings", async route => {
+    posted.push(route.request().postDataJSON());
+    await route.fulfill({ json: { default_codex_account: "work" } });
+  });
+  await page.goto("/console/#settings");
+  const card = page.locator("#card-codex");
+  await expect(card.locator(".acct-row")).toHaveCount(2);
+  // CON-64: the default of new Codex chats
+  await card.locator("input[value=work]").check();
+  await expect.poll(() => posted.some(p => p.default_codex_account === "work")).toBe(true);
+  // CON-63: the API key field only for an API key
+  await card.locator("[data-icon=plus]").click();
+  const form = card.locator("form.add-form:not(.edit-form)");
+  await expect(form.locator(".key-field")).toBeHidden();
+  await form.locator("select[name=way]").selectOption("key");
+  await expect(form.locator(".key-field")).toBeVisible();
+  await form.locator("select[name=way]").selectOption("chatgpt");
+  await form.locator("[name=name]").fill("pers");
+  await form.locator("button[type=submit]").click();
+  const box = card.locator(".login-box");
+  await expect(box.locator(".login-code")).toHaveText("ABCD-12345");
+  await expect(box.locator("a.button")).toHaveAttribute("href", "https://auth.example.test/codex/device");
+  await box.locator("button.icon-btn").click();
+  expect(await page.evaluate(() => (window as any).copied)).toBe("ABCD-12345");
+  expect(posted.find(p => p.name === "pers")).toMatchObject({ way: "chatgpt", key: "" });
+  await page.evaluate(() => (window as any).renderCodex());   // a redraw keeps the sign-in box
+  await expect(box.locator(".login-code")).toBeVisible();
+  // CON-65: edit opens with the current display name and note
+  await card.locator(".acct-row").nth(1).locator("button.edit-account").click();
+  await expect(card.locator("form.edit-form [name=label]")).toHaveValue("Work");
+  await expect(card.locator("form.edit-form [name=note]")).toHaveValue("main");
+});
+
 // CON-47: no language or theme button in the top bar; Settings → General has them and keeps them after a reload.
 test("CON-47 language and theme are set in Settings → General, not in the top bar", async ({ page }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", "light"); sessionStorage.setItem("seeded", "1"); } });
@@ -358,6 +410,7 @@ test("CON-53 check for update shows each step on its button and the new version 
   let started = false;
   await page.route("**/console/api/update", async route => {
     if (route.request().method() === "POST") { started = true; await route.fulfill({ json: { state: "checking", from: "2.5.0", to: "", percent: -1, error: "" } }); return; }
+    if (!started) { await route.fulfill({ json: { state: "idle", from: "", to: "", percent: -1, error: "" } }); return; }  // the card's first look (CON-67)
     const step = steps.length > 1 ? steps.shift()! : steps[0];
     if (step.state === "ready") version = "2.6.0";   // the agent restarts into the new version
     await route.fulfill({ json: step });
@@ -377,6 +430,32 @@ test("CON-53 check for update shows each step on its button and the new version 
   expect(texts.join("\n")).toContain("Checking signature and file…");
   expect(texts.join("\n")).toContain("2.5.0 → 2.6.0 · Restarting…");
   await expect(page.locator(".toast").filter({ hasText: "Updated: 2.5.0 → 2.6.0" })).toBeVisible();
+});
+
+// CON-67: the Automatic update switch under the Console card's notes, and a downloaded update that waits for an idle console.
+test("CON-67 automatic update switch saves, and a waiting update shows on the button", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/console/api/state", async route => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, can_update: true, inside_agent: true, auto_update: true, server_version: "2.5.0" } });
+  });
+  await page.route("**/console/api/update", route => route.fulfill({ json: { state: "waiting", from: "2.5.0", to: "2.6.0", percent: -1, error: "" } }));
+  let saved: unknown = null;
+  await page.route("**/console/api/settings", async route => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ json: { auto_update: false } });
+  });
+  await page.goto("/console/#settings");
+  await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
+  await expect(page.locator("#btn-update")).toContainText("2.5.0 → 2.6.0 · installs when idle; press to install now");
+  await expect(page.locator("#btn-update")).toBeEnabled();
+  const box = page.locator('#card-console label.check input[name="auto_update"]');
+  await expect(box).toBeChecked();
+  await expect(page.locator("#card-console label.check")).toContainText("Automatic update");
+  await box.uncheck();
+  await expect(page.locator(".toast").filter({ hasText: "Saved" })).toBeVisible();
+  expect(saved).toEqual({ auto_update: false });
+  await expect(box).not.toBeChecked();
 });
 
 test("CON-53 up to date: the button says so and comes back; no button when the console runs by hand", async ({ page }) => {
@@ -583,5 +662,85 @@ for (const lang of ["en", "fa"]) {
       await expect(panel).toBeHidden();
       await expect(toggle).toBeFocused();
     });
+  }
+}
+
+for (const lang of ["en", "fa"] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    for (const viewport of [{ width: 320, height: 740 }, { width: 740, height: 360 }]) {
+      test(`CON-68 session header and composer at ${viewport.width}×${viewport.height} in ${lang} ${theme}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.route("**/console/api/state", async route => {
+          const response = await route.fetch();
+          const state = await response.json();
+          state.accounts.push({ name: "work", label: "A very long account name for this session", added: "", note: "" });
+          state.default_account = "work";
+          await route.fulfill({ json: state });
+        });
+        await openNewSession(page, lang, theme);
+        await page.evaluate(`S.title = "A long session title that cannot fit on a narrow phone ".repeat(3);
+          onEvent({ t: "state", busy: true, sid: "fixture" });`);
+        if (viewport.width === 320) {
+          const label = page.locator("#chat-title .title-text");
+          await expect.poll(() => label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+        }
+        const settings = page.locator("#btn-settings");
+        const details = page.locator("#btn-session-details");
+        const account = page.locator("#chat-acct");
+        await expect(details).toBeVisible();
+        await expect(settings).toBeHidden();
+        await expect(account).toBeVisible();
+        await page.locator("#mic-anchor").evaluate(el => ((el as HTMLElement).hidden = false));
+        await expect(page.locator("#btn-stop")).toBeVisible();
+        const bounds = await page.locator("#composer").evaluate(form => ({
+          width: document.documentElement.scrollWidth,
+          controls: [...form.querySelectorAll("button.round, textarea")].map(el => {
+            const box = el.getBoundingClientRect();
+            return { left: box.left, right: box.right, height: box.height, bottom: box.bottom };
+          }),
+        }));
+        expect(bounds.width).toBe(viewport.width);
+        expect(bounds.controls).toHaveLength(5);
+        for (const control of bounds.controls) {
+          expect(control.left).toBeGreaterThanOrEqual(0);
+          expect(control.right).toBeLessThanOrEqual(viewport.width);
+          expect(control.height).toBe(bounds.controls[0].height);
+          expect(control.bottom).toBe(bounds.controls[0].bottom);
+        }
+        await account.click();
+        const accountPanel = page.locator("#acct-pop");
+        const panel = page.locator("#session-details");
+        await expect(accountPanel).toBeVisible();
+        await details.click();
+        await expect(accountPanel).toBeHidden();
+        await expect(panel).toBeVisible();
+        await expect(panel.locator("#btn-end")).toBeVisible();
+        await expect(panel.locator("#btn-archive")).toBeVisible();
+        await expect(panel.locator("#session-build")).toContainText("v2.1.0");
+        for (const selector of ["#session-details", "#acct-pop"]) {
+          if (selector === "#acct-pop") await account.click();
+          const header = (await page.locator(".chat-bar").boundingBox())!;
+          const box = (await page.locator(selector).boundingBox())!;
+          const messages = (await page.locator("#messages").boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+          expect(messages.y).toBeGreaterThanOrEqual(box.y + box.height);
+          const composer = (await page.locator("#composer").boundingBox())!;
+          expect(composer.y).toBeGreaterThanOrEqual(box.y + box.height);
+          expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        }
+        await page.keyboard.press("Escape");
+        await expect(accountPanel).toBeHidden();
+        await expect(account).toBeFocused();
+        await details.click();
+        await page.keyboard.press("Escape");
+        await expect(details).toBeFocused();
+        await details.click();
+        await page.locator("#btn-session-settings").click();
+        await expect(settings).toBeVisible();
+        await expect(page.locator("#view-settings")).toBeVisible();
+      });
+    }
   }
 }

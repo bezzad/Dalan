@@ -385,7 +385,7 @@ When the session's event stream is down but the session is not ended, a sent mes
 - **THEN** the page says it is reconnecting, and the message reaches the session after the stream is back
 
 ### Requirement: CON-54 A photo is shown, not a path
-A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) up to `image_mb` SHALL be kept only in memory, at most an hour, and SHALL go to Claude as an image block, with no path in the text. The message box SHALL show its thumbnail before sending; the user bubble SHALL show it, live and from the transcript, and a tap SHALL open it large. Only a signed-in page SHALL get a photo. Other files SHALL be saved and sent as a path.
+A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) SHALL be made smaller in the browser, then kept only in memory (an hour) and sent to Claude as an image block, with no path in the text. The message box SHALL show it at once as a tile with the upload percent; the user bubble SHALL show it, live and from the transcript, and a tap SHALL open it large. Only a signed-in page SHALL get a photo. Other files, or a photo over `image_mb`, SHALL be saved and sent as a path.
 
 #### Scenario: Paste a screenshot
 - **WHEN** the owner pastes a screenshot into the message box
@@ -407,6 +407,14 @@ A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) up to `ima
 - **WHEN** the owner attaches a PDF, or a photo bigger than `image_mb`
 - **THEN** it is saved to the uploads folder and its path goes in the text, as before
 
+#### Scenario: A big screenshot on a phone
+- **WHEN** the owner pastes a 1179×2556 PNG screenshot
+- **THEN** its square tile shows at once with the upload percent, and the upload is a JPEG of at most 1568 px on its longest side (Claude's own limit); a GIF, or a photo the change would not make smaller, goes as it is
+
+#### Scenario: The upload hangs
+- **WHEN** an upload has not finished after 90 s
+- **THEN** it stops, the tile goes away, and an error says to try again
+
 ### Requirement: CON-66 Console design system
 The embedded console SHALL use Dalan's shared CSS and its own tokens and component styles. Its actions SHALL use the console Button or the same component class in static markup.
 
@@ -418,3 +426,105 @@ The embedded console SHALL use Dalan's shared CSS and its own tokens and compone
 #### Scenario: Review the components
 - **WHEN** a reviewer opens the console component gallery in Persian or English
 - **THEN** buttons, icon buttons, status pills, popovers, cards and selection rows SHALL be available to inspect in both themes and on a narrow phone
+
+### Requirement: CON-67 Automatic update only when the console is idle
+Under the agent's launcher, ⚙︎ Settings → Console SHALL have an **Automatic update** switch (`auto_update`, on by default, audited). When on, the console SHALL check for an update (CON-53) every `auto_update_check` seconds, and the agent SHALL switch to a new version (CON-53 or AGT-26) only when the console is idle. When off, nothing SHALL be checked or switched by itself.
+
+#### Scenario: Idle
+- **WHEN** no chat works or waits for an answer, no Claude session on the PC is busy, and for `auto_update_quiet` seconds nobody used the page or a terminal and no Claude or Codex terminal printed anything
+- **THEN** the console is idle, and a downloaded update is switched to
+
+#### Scenario: Claude is working
+- **GIVEN** automatic update is on and a newer release is out
+- **WHEN** a chat's Claude is answering, or a Claude session on the PC is busy
+- **THEN** the console does not restart; it switches only after all of it has been idle for `auto_update_quiet` seconds
+
+#### Scenario: The owner types
+- **GIVEN** a downloaded update waits
+- **WHEN** the owner typed in a terminal a minute ago
+- **THEN** the agent keeps running the old version, and the button says the update installs when idle
+
+#### Scenario: Switch off
+- **WHEN** the owner turns Automatic update off
+- **THEN** the console checks nothing by itself, and an update the server offers is not switched to until the owner presses Check for update
+
+#### Scenario: Install now
+- **GIVEN** a downloaded update waits for an idle console
+- **WHEN** the owner presses the button
+- **THEN** the agent switches at once, as in CON-53
+
+### Requirement: CON-62 Codex accounts
+The console SHALL know Codex accounts: "This PC" (`pc`, the PC's own `codex login`) and named accounts. Codex SHALL
+run on a named account with `CODEX_HOME` set to the account's own 0700 folder inside the console's folder, which holds
+its own `auth.json`; every other entry of the PC's Codex folder SHALL be linked into it, so a thread goes on on any
+account. A run on `pc` SHALL get no `CODEX_HOME` from the console.
+
+#### Scenario: A run on a named account
+- **GIVEN** the Codex account `work`
+- **WHEN** a chat on `work` sends a Codex message
+- **THEN** Codex runs with `CODEX_HOME` set to `work`'s folder, whose `sessions` is a link to the PC's Codex sessions
+
+#### Scenario: A run on this PC
+- **GIVEN** a chat on the Codex account `pc`
+- **WHEN** it sends a Codex message
+- **THEN** Codex runs without a `CODEX_HOME` set by the console
+
+### Requirement: CON-63 Add a Codex account
+⚙︎ Settings → Codex accounts SHALL add an account with a name, a display name, a note and one way: sign in with
+ChatGPT (`codex login --device-auth`; the page shows the sign-in address as a button and the code with a copy button)
+or an API key (`codex login --with-api-key`, the key on stdin only). The account SHALL be saved only after the sign-in
+worked. `dalan console codex-accounts add NAME [--api-key]` SHALL do the same on the PC.
+
+#### Scenario: Sign in with ChatGPT
+- **GIVEN** the add form with the name `work` and "Sign in with ChatGPT"
+- **WHEN** the owner adds it
+- **THEN** the page shows the address and the code, and when the sign-in ends well, `work` is in the list
+
+#### Scenario: API key
+- **GIVEN** the add form with the name `team` and an API key
+- **WHEN** the owner adds it
+- **THEN** `team` is in the list, and the key reached Codex only on stdin
+
+#### Scenario: A failed sign-in
+- **GIVEN** a sign-in that Codex ends with an error
+- **WHEN** it ends
+- **THEN** the page says it failed and no account is added
+
+### Requirement: CON-64 The default Codex account and one chat's account
+⚙︎ Settings SHALL set the default Codex account, which new Codex chats use. A chat on Codex SHALL show its Codex
+account beside its state, as a button that lists the Codex accounts; a pick SHALL switch only that chat, from its next
+message, and SHALL also become the default Codex account. A chat SHALL reopen on the Codex account it last ran on.
+
+#### Scenario: Default
+- **GIVEN** the Codex accounts `pc` and `work`
+- **WHEN** ⚙︎ Settings makes `work` the default Codex account
+- **THEN** a new Codex chat runs on `work`
+
+#### Scenario: One chat
+- **GIVEN** a Codex chat on `pc`
+- **WHEN** the page switches it to `work`
+- **THEN** its next message runs on `work`, and `work` is the default Codex account
+
+### Requirement: CON-65 Edit and remove a Codex account
+Every Codex account but "This PC" SHALL have an edit button for its display name and note, and a remove button that
+asks first. Removing SHALL delete only the account's own folder (its sign-in and the links), never the PC's Codex
+files the links point to; chats on it go on on `pc`. The CLI has `codex-accounts edit NAME [--label T] [--note T]`,
+`remove NAME` and `default NAME`. Every change is in the audit log.
+
+#### Scenario: Remove keeps the PC's files
+- **GIVEN** the Codex account `work`
+- **WHEN** the owner removes it
+- **THEN** its folder is gone, and the PC's Codex sessions are still there
+
+### Requirement: CON-68 Session header and composer alignment
+Outside an active chat the console SHALL show its Settings button in the app header. Inside an active chat the console SHALL group the title, project, status and session account. An accessible details button SHALL open the agent and engine information, settings, end and archive actions. The account and details panels SHALL appear below the session header in the page flow.
+
+#### Scenario: Narrow active chat
+- **WHEN** a session is displayed on a narrow phone in Persian or English
+- **THEN** its title and account can shorten to fit, its status stays visible, and the composer actions align with the message field
+- **AND** opening a panel leaves the header, chat and composer available without horizontal scrolling
+
+#### Scenario: Session details and settings
+- **WHEN** the owner opens Session details
+- **THEN** the panel has the available secondary actions and Escape restores focus to its button
+- **AND** the app Settings button is visible again when the owner leaves the active chat view
