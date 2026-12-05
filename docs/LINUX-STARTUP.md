@@ -19,7 +19,7 @@ dalan service install
 dalan service status
 ```
 
-Example of successful local checks:
+A successful local check reports the following status.
 
 ```text
 Service: installed, active, enabled. Linger: yes.
@@ -135,7 +135,7 @@ dalan service install
 dalan service status
 ```
 
-نمونهٔ خروجی موفق بررسی محلی:
+پس از موفقیت بررسی محلی، این وضعیت را می‌بینید.
 
 ```text
 Service: installed, active, enabled. Linger: yes.
