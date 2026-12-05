@@ -6,7 +6,7 @@ On phones the support overlay can let gestures reach the page behind it. The sep
 
 ## What changes
 
-- Use a small, quiet chat icon at the bottom right.
+- Use a small, quiet chat icon at the bottom left in Persian and the bottom right in English.
 - Keep a single message composer, a visible Send button and expandable help inside the panel.
 - Keep taps, scrolling and focus inside the panel until it closes. Restore the page position afterwards.
 

@@ -127,7 +127,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 
 ## Support (SUP-05)
 
-- The icon-only Support bubble appears at the bottom right on login, install guides and dashboard screens. Its translated name is available to assistive technology. A viewport-sized dialog captures all input while the panel is open and restores the page scroll on close.
+- The icon-only Support bubble appears at the bottom left in Persian and the bottom right in English on login, install guides and dashboard screens. Its translated name is available to assistive technology. The panel opens on the same side. Its viewport-sized dialog captures all input while the panel is open and restores the page scroll on close.
 - Use the message field to suggest answers from the FAQ and guides. Expand answers inside the panel and keep Send visible. Show any install context before send.
 - A support thread uses the shared `.messages` layout and labels each reply. In the admin inbox, use a card with the sender, latest message and status. The Development gallery shows the production launcher.
 

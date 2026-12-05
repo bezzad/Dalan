@@ -1,5 +1,29 @@
 import { expect, test } from "@playwright/test";
 
+for (const [language, name] of [["fa", "پشتیبانی"], ["en", "Support"]] as const) {
+  test(`SUP-05 mirrors the launcher and panel with the language (${language})`, async ({ page }) => {
+    await page.addInitScript(lang => localStorage.setItem("dalan.lang", lang), language);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/guide/console");
+    const launcher = page.getByRole("button", { name, exact: true });
+    await expect(launcher).toBeVisible();
+    const launcherEdge = await launcher.evaluate(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return left < innerWidth - right ? "left" : "right";
+    });
+    const expectedEdge = language === "fa" ? "left" : "right";
+    expect(launcherEdge).toBe(expectedEdge);
+
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await launcher.click();
+    const panelEdge = await page.locator(".support-panel").evaluate(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return left < innerWidth - right ? "left" : "right";
+    });
+    expect(panelEdge).toBe(expectedEdge);
+  });
+}
+
 test("SUP-05 opens a relevant answer in place and sends the same draft", async ({ page }) => {
   await page.goto("/guide/bot?bot=samplebot");
   const launcher = page.getByRole("button", { name: "پشتیبانی", exact: true });

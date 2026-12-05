@@ -4,7 +4,11 @@
 
 ### Requirement: SUP-05 Support bubble and help suggestions
 
-The install, sign-in and dashboard screens SHALL show a small icon-only support launcher near the bottom right. Its accessible name SHALL be translated. The panel SHALL put the message and Send action on one screen. Relevant FAQ and guide answers SHALL expand inside the panel. Taps, focus and scroll SHALL stay in the overlay until it closes, and the page position SHALL be restored. Visible install context SHALL be limited to the app name and error code. The conversation list and guest verification SHALL remain accessible.
+The install, sign-in and dashboard screens SHALL show a small icon-only support launcher at the bottom left in Persian and the bottom right in English. Its accessible name SHALL be translated. The panel SHALL align to the same side and put the message and Send action on one screen. Relevant FAQ and guide answers SHALL expand inside the panel. Taps, focus and scroll SHALL stay in the overlay until it closes, and the page position SHALL be restored. Visible install context SHALL be limited to the app name and error code. The conversation list and guest verification SHALL remain accessible.
+
+#### Scenario: The interface changes language
+- **WHEN** the user selects Persian or English
+- **THEN** the launcher and panel are placed on the left in Persian and on the right in English
 
 #### Scenario: A guide matches the question
 - **WHEN** a visitor types a bot setup question and opens a matching answer
