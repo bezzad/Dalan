@@ -889,7 +889,7 @@ footer.site .copyright { margin: 0; font: var(--text-small)/1.6 var(--mono); col
 /* CLI-170: a footer item has the box of a header item: padding and a soft background under the mouse. */
 footer.site a.nav { align-self: flex-start; margin-inline: -8px; padding: 0 8px; border-radius: var(--radius-s); color: var(--muted); }
 footer.site a.nav:hover { color: var(--text); background: var(--surface); }
-.wordmark { margin-block-end: -.32em; font-size: clamp(90px, 22vw, 240px); font-weight: 900; line-height: 1; color: color-mix(in srgb, var(--text) 6%, var(--bg)); text-align: end; user-select: none; }
+footer.site .wordmark { margin-block-end: -.32em; font-size: clamp(80px, 22vw, 240px); font-weight: 900; line-height: 1; color: color-mix(in srgb, var(--text) 6%, var(--bg)); text-align: start; user-select: none; }
 .avatar {
   flex: none;
   display: grid;
