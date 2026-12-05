@@ -30,6 +30,7 @@ public sealed class NotificationDb(DbContextOptions<NotificationDb> options) : D
             // NTF-12: a user's page, newest first; NTF-13: the SMS of the last day.
             notice.HasIndex(n => new { n.UserId, n.Id });
             notice.HasIndex(n => n.CreatedAt);
+            notice.HasIndex(n => n.DeliveryKey).IsUnique();
         });
     }
 }

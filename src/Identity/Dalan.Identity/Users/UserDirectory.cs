@@ -35,9 +35,6 @@ internal sealed class UserDirectory(IDbContextFactory<IdentityDb> dbFactory, Use
     }
 
     /// <summary>NTF-15: the email is set only once proven (AUTH-48).</summary>
-    public async Task<string?> EmailAsync(long userId, CancellationToken cancellationToken)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Users.Where(u => u.Id == userId && u.EmailVerifiedAt != null).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
-    }
+    public Task<string?> EmailAsync(long userId, CancellationToken cancellationToken) =>
+        users.VerifiedEmailAsync(userId, cancellationToken);
 }

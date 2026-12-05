@@ -38,7 +38,7 @@ public class OverviewTests(PostgresServer postgres)
 
         // Support: two messages, one read.
         foreach (var text in new[] { "First", "Second" })
-            (await DalanApp.From(app.Browser(), "203.0.113.9:40000").PostAsJsonAsync("/api/contact", new { email = "ali@example.com", text }, Cancel)).EnsureSuccessStatusCode();
+            (await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.9:40000"), "ali@example.com", text)).EnsureSuccessStatusCode();
         var first = (await admin.JsonAsync("/api/admin/contact")).Rows()[^1].GetProperty("id").GetInt64();
         (await admin.PostAsJsonAsync($"/api/admin/contact/{first}/read", new { read = true }, Cancel)).EnsureSuccessStatusCode();
 

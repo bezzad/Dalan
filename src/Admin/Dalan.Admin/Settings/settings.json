@@ -109,6 +109,198 @@
     "risky": false,
     "restart": false
   },
+  "Admin:SupportChallengeDigits": {
+    "group": "Admin",
+    "name": {
+      "fa": "تعداد رقم‌های چالش پشتیبانی",
+      "en": "Support challenge digits"
+    },
+    "help": {
+      "fa": "تعداد رقم‌های چالش پشتیبانی",
+      "en": "Support challenge digits"
+    },
+    "unit": "digits",
+    "min": 4,
+    "max": 10,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportChallengeMinutes": {
+    "group": "Admin",
+    "name": {
+      "fa": "زمان اعتبار چالش پشتیبانی",
+      "en": "Support challenge duration"
+    },
+    "help": {
+      "fa": "زمان اعتبار چالش پشتیبانی",
+      "en": "Support challenge duration"
+    },
+    "unit": "minutes",
+    "min": 1,
+    "max": 30,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportChallengeAttempts": {
+    "group": "Admin",
+    "name": {
+      "fa": "تعداد تلاش برای پاسخ به چالش پشتیبانی",
+      "en": "Support challenge attempts"
+    },
+    "help": {
+      "fa": "تعداد تلاش برای پاسخ به چالش پشتیبانی",
+      "en": "Support challenge attempts"
+    },
+    "unit": "tries",
+    "min": 1,
+    "max": 10,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportChallengePerAddressPerDay": {
+    "group": "Admin",
+    "name": {
+      "fa": "تعداد چالش روزانهٔ پشتیبانی برای هر نشانی",
+      "en": "Daily support challenges per address"
+    },
+    "help": {
+      "fa": "تعداد چالش روزانهٔ پشتیبانی برای هر نشانی",
+      "en": "Daily support challenges per address"
+    },
+    "unit": "requests",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportVerifyLinkMinutes": {
+    "group": "Admin",
+    "name": {
+      "fa": "زمان اعتبار پیوند تأیید پشتیبانی",
+      "en": "Support verification link duration"
+    },
+    "help": {
+      "fa": "زمان اعتبار پیوند تأیید پشتیبانی",
+      "en": "Support verification link duration"
+    },
+    "unit": "minutes",
+    "min": 2,
+    "max": 1440,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportGuestSessionDays": {
+    "group": "Admin",
+    "name": {
+      "fa": "زمان اعتبار نشست مهمان پشتیبانی",
+      "en": "Support guest session duration"
+    },
+    "help": {
+      "fa": "زمان اعتبار نشست مهمان پشتیبانی",
+      "en": "Support guest session duration"
+    },
+    "unit": "days",
+    "min": 1,
+    "max": 90,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportPendingDays": {
+    "group": "Admin",
+    "name": {
+      "fa": "مدت نگهداری پیام تأییدنشدهٔ پشتیبانی",
+      "en": "Unverified support message retention"
+    },
+    "help": {
+      "fa": "مدت نگهداری پیام تأییدنشدهٔ پشتیبانی",
+      "en": "Unverified support message retention"
+    },
+    "unit": "days",
+    "min": 2,
+    "max": 90,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportVerifyPerRecipientPerDay": {
+    "group": "Admin",
+    "name": {
+      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر گیرنده در روز",
+      "en": "Daily support verification emails per recipient"
+    },
+    "help": {
+      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر گیرنده در روز",
+      "en": "Daily support verification emails per recipient"
+    },
+    "unit": "messages",
+    "min": 1,
+    "max": 100,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportVerifyPerAddressPerDay": {
+    "group": "Admin",
+    "name": {
+      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر نشانی در روز",
+      "en": "Daily support verification emails per address"
+    },
+    "help": {
+      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر نشانی در روز",
+      "en": "Daily support verification emails per address"
+    },
+    "unit": "messages",
+    "min": 1,
+    "max": 500,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportMailRetrySeconds": {
+    "group": "Admin",
+    "name": {
+      "fa": "فاصلهٔ تلاش دوباره برای ایمیل پشتیبانی",
+      "en": "Support mail retry interval"
+    },
+    "help": {
+      "fa": "فاصلهٔ تلاش دوباره برای ایمیل پشتیبانی",
+      "en": "Support mail retry interval"
+    },
+    "unit": "seconds",
+    "min": 10,
+    "max": 3600,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportRepliesPerTopicPerDay": {
+    "group": "Admin",
+    "name": {
+      "fa": "تعداد پاسخ روزانه در گفت‌وگوی پشتیبانی",
+      "en": "Daily support replies per conversation"
+    },
+    "help": {
+      "fa": "بیشترین تعداد پیام‌های کاربر در یک گفت‌وگو در روز.",
+      "en": "How many messages a user can add to one conversation per day."
+    },
+    "unit": "messages",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:SupportSubjectMaxLength": {
+    "group": "Admin",
+    "name": {
+      "fa": "طول عنوان گفت‌وگوی پشتیبانی",
+      "en": "Support conversation subject length"
+    },
+    "help": {
+      "fa": "بیشترین طول عنوان گفت‌وگوی پشتیبانی.",
+      "en": "The longest title for a support conversation."
+    },
+    "unit": "characters",
+    "min": 10,
+    "max": 500,
+    "risky": false,
+    "restart": false
+  },
   "Admin:ContactPerAddressPerDay": {
     "group": "Admin",
     "name": {
@@ -1383,6 +1575,20 @@
     "min": 1,
     "max": 120,
     "risky": false,
+    "restart": false
+  },
+  "Notification:SupportFromAddress": {
+    "group": "Notification",
+    "name": {
+      "fa": "فرستندهٔ ایمیل پشتیبانی",
+      "en": "Support email sender"
+    },
+    "help": {
+      "fa": "نشانی فرستنده‌ای که سرویس ایمیل دالان برای پشتیبانی پذیرفته است.",
+      "en": "The sender address allowed by the Dalan SMTP provider for support."
+    },
+    "unit": "",
+    "risky": true,
     "restart": false
   },
   "Notification:Smtp:TimeoutSeconds": {

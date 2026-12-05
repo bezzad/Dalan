@@ -26,7 +26,8 @@ public class ContactNoticeTests(PostgresServer postgres)
         var (admin, _) = await app.AdminAsync();
         var (second, _) = await app.LoginAsync("Second", SecondAdminPhone);
 
-        (await SendAsync(DalanApp.From(app.Browser(), "203.0.113.9:40000"), "ali@example.com", "How much is it?")).EnsureSuccessStatusCode();
+        using var message = await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.9:40000"), "ali@example.com", "How much is it?");
+        var id = (await message.JsonAsync()).GetProperty("id").GetInt64();
 
         foreach (var browser in new[] { admin, second })
         {
@@ -35,7 +36,7 @@ public class ContactNoticeTests(PostgresServer postgres)
             var text = notice.GetProperty("text").GetString();
             Assert.Contains("How much i", text, StringComparison.Ordinal);
             Assert.DoesNotContain("How much is", text, StringComparison.Ordinal);
-            Assert.Equal("/dashboard/admin/messages", notice.GetProperty("link").GetString());
+            Assert.Equal($"/dashboard/admin/messages/{id}", notice.GetProperty("link").GetString());
         }
     }
 
@@ -62,11 +63,11 @@ public class ContactNoticeTests(PostgresServer postgres)
         await using var app = await AdminApp.StartAsync(postgres, ("Admin:ContactPerAddressPerDay", "1"));
         var (admin, _) = await app.AdminAsync();
         var visitor = DalanApp.From(app.Browser(), "203.0.113.9:40000");
-        (await SendAsync(visitor, "ali@example.com", "Hi")).EnsureSuccessStatusCode();
+        (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "Hi")).EnsureSuccessStatusCode();
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(visitor, "bad", "Hi")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(visitor, "ali@example.com", " ")).StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await SendAsync(visitor, "ali@example.com", "Again")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SupportGuestTests.SendGuestAsync(app, visitor, "bad", "Hi")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", " ")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "Again")).StatusCode);
 
         Assert.Single(await NoticesAsync(admin));
     }

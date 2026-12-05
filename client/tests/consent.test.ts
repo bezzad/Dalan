@@ -77,6 +77,7 @@ const client = files("client/src/", ".ts").join("\n");
 test("CLI-132 every listed cookie and key is one the code really sets", () => {
   for (const name of listed) {
     if (name.startsWith("__Host-")) assert.ok(server.includes(`"${name}"`), `${name} is not a cookie of the server`);
+    else if (name === "dalan.support.*") assert.match(read("src/Admin/Dalan.Admin/Contact/SupportGuestAccess.cs"), /"dalan\.support\.\{IdText\(id\)\}"/);
     else if (name === "Cache") assert.match(read("client/public/sw.js"), /caches\.open\(/);
     else assert.ok(client.includes(`"${name.replace("*", "")}"`), `${name} is not a key of the client`);
   }

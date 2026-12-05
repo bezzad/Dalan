@@ -43,7 +43,7 @@ public static class ClientApp
             // AUTH-41: the login and consent screen of "Login with Dalan"; the page posts its query to POST /oauth/authorize.
             "/oauth/authorize", "/@{username}",
             // CLI-119, AUTH-49: the page of the email proof link.
-            "/verify-email",
+            "/verify-email", "/support", "/support/{id:long}", "/support/verify",
             // CLI-160, NTF-16: the page of a security alert's revoke link.
             "/revoke",
             // CLI-81: the dashboard; the client decides what each address under it shows, and says "Not found" itself.

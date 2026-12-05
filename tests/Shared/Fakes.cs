@@ -71,6 +71,17 @@ public sealed class FakeEmailSender : IEmailSender
         return Task.FromResult(true);
     }
 
+    public Task<bool> SendSupportAsync(string email, string? reply, string link, CancellationToken cancellationToken)
+    {
+        if (Fails) return Task.FromResult(false);
+        if (reply is null) _links.Enqueue((email, link));
+        else _supportReplies.Enqueue((email, reply, link));
+        return Task.FromResult(true);
+    }
+
+    private readonly ConcurrentQueue<(string Email, string Text, string Link)> _supportReplies = new();
+    public IReadOnlyList<(string Email, string Text, string Link)> SupportReplies => [.. _supportReplies];
+
     private readonly ConcurrentQueue<(string Email, string Title, string Link)> _alerts = new();
 
     /// <summary>NTF-15: the security alerts sent by email, oldest first.</summary>

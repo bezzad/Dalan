@@ -18,6 +18,7 @@ export interface PublicNumbers {
   bot_api_url: string;
   /** ADM-17: the longest contact message. */
   contact_max_length: number;
+  support_subject_max_length?: number;
   /** CLI-72: the running version, like v1.1.3 (OPS-17); "dev" on a local run. */
   version?: string;
   /** CLI-97: the sites domain (empty: sites are off), for the guide of Login with Dalan. */
@@ -26,7 +27,7 @@ export interface PublicNumbers {
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
 export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "login"
-  | "verifyEmail" | "revoke"
+  | "verifyEmail" | "revoke" | "support"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
 
@@ -52,6 +53,7 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   if (path === "/guide/login") return "guideLogin";
   // CLI-119: the email proof link (AUTH-49) works logged in or not.
   if (path === "/verify-email") return "verifyEmail";
+  if (/^\/support(?:\/(?:verify|[1-9][0-9]*))?$/.test(path)) return "support";
   // CLI-160, NTF-16: the revoke link of a security alert works logged in or not.
   if (path === "/revoke") return "revoke";
   // CLI-132: the privacy preferences of the cookie pill.
@@ -373,7 +375,7 @@ export function footerLine(lang: Lang, version: string | null | undefined, now: 
 export interface CookieItem {
   title: string;
   text: string;
-  keeps: { name: string; what: string }[];
+  keeps: { name: string; what: string; cookie?: boolean }[];
 }
 
 /** CLI-131, CLI-132: the words of the cookie pill and of `/privacy-preferences`. The audit is in openspec change m70. */
@@ -408,6 +410,7 @@ export const privacyPrefs: Record<Lang, {
       { title: "ورود به حساب", text: "شما را در این مرورگر وارد نگه می‌دارد.", keeps: [
         { name: "__Host-dalan_session", what: "نشست ورود؛ جاوااسکریپت به آن دسترسی ندارد." },
         { name: "__Host-dalan_refresh", what: "نشست را بدون ورود دوباره تمدید می‌کند." },
+        { name: "dalan.support.*", what: "دسترسی موقت به گفت‌وگوی پشتیبانی مهمان پس از تأیید ایمیل.", cookie: true },
       ] },
       { title: "امنیت", text: "حساب شما را در برابر ورود جعلی حفظ می‌کند.", keeps: [
         { name: "__Host-dalan_trusted", what: "فقط اگر «در این دستگاه دیگر کد نخواه» را انتخاب کنید." },
@@ -452,6 +455,7 @@ export const privacyPrefs: Record<Lang, {
       { title: "Sign-in", text: "Keeps you signed in on this browser.", keeps: [
         { name: "__Host-dalan_session", what: "Your sign-in; scripts cannot read it." },
         { name: "__Host-dalan_refresh", what: "Renews your sign-in without logging in again." },
+        { name: "dalan.support.*", what: "Temporary access to a guest support conversation after email verification.", cookie: true },
       ] },
       { title: "Security", text: "Keeps your account safe from forged logins.", keeps: [
         { name: "__Host-dalan_trusted", what: "Only if you choose \"Don't ask for the code on this device\"." },

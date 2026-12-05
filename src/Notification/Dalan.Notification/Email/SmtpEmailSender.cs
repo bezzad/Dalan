@@ -45,10 +45,20 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
             {link}
             """, cancellationToken);
 
-    private async Task<bool> SendAsync(string email, string subject, string body, CancellationToken cancellationToken)
+    public Task<bool> SendSupportAsync(string email, string? reply, string link, CancellationToken cancellationToken)
+    {
+        var subject = reply is null ? "Confirm your support email | تأیید ایمیل پشتیبانی" : "Dalan Support replied | پاسخ پشتیبانی دالان";
+        var body = reply is null
+            ? $"برای باز کردن گفت‌وگوی پشتیبانی، این پیوند را باز کنید. اگر پیام را شما نفرستادید، این ایمیل را نادیده بگیرید.\n\nOpen your support conversation. If you did not ask for support, ignore this email.\n{link}"
+            : $"{reply}\n\nادامهٔ گفت‌وگو در دالان | Continue the conversation\n{link}";
+        var settings = options.CurrentValue;
+        return SendAsync(email, subject, body, cancellationToken, new MailAddress(settings.SupportFromAddress, "پشتیبانی دالان | Dalan Support"));
+    }
+
+    private async Task<bool> SendAsync(string email, string subject, string body, CancellationToken cancellationToken, MailAddress? from = null)
     {
         var smtp = options.CurrentValue.Smtp;
-        using var message = new MailMessage(smtp.From, email) { Subject = subject, Body = body };
+        using var message = new MailMessage(from ?? new MailAddress(smtp.From), new MailAddress(email)) { Subject = subject, Body = body };
         using var client = new SmtpClient(smtp.Host, smtp.Port)
         {
             EnableSsl = smtp.StartTls,

@@ -16,7 +16,9 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-161) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
 | `/guide/console` | Console guide: install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, then a live box with Open console (CLI-162) | `consoleGuide.ts`; needs login and a builder; the Console button and the Documentation menu of My apps |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
-| `/faq`, `/about`, `/contact`, `/privacy` | text pages, contact form | |
+| `/faq`, `/about`, `/privacy` | text pages | |
+| `/contact` | start a support conversation through the footer | visitor or signed in |
+| `/support`, `/support/{id}`, `/support/verify` | conversation list, one conversation, guest email proof | owner or verified guest for a thread |
 | `/changelog` | Changelog: every release of main, newest first, fixes tagged | `public.ts`; `changelog.json` made by `client/build.mjs` from the code history (CLI-145); footer, Resources |
 | `/privacy-preferences` | Privacy preferences: Reject all, Accept all, what each cookie and key keeps | `consent.ts` (CLI-132); the cookie pill's gear and the footer link here |
 | `/oauth/authorize` | Login with Dalan consent | `authorize.ts` (AUTH-41) |
@@ -42,7 +44,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
-| Admin | `/dashboard/admin/messages` | contact messages, who wrote (CLI-177); each new one is a bell notice (ADM-34) | admin |
+| Admin | `/dashboard/admin/messages`, `/dashboard/admin/messages/{id}` | support inbox and conversation reply (CLI-177); each bell notice opens its conversation (ADM-34) | admin |
 | Admin | `/dashboard/admin/settings` | every setting (CLI-83) | admin |
 | Admin | `/dashboard/admin/access`, `/audit`, `/backup` | access log, audit log, backups (download, restore, delete, what the daily backup keeps) | admin |
 

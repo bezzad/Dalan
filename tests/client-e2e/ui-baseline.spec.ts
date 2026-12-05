@@ -8,7 +8,7 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; open?: string; activeConsole?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; activeConsole?: boolean };
 
 const cases: Example[] = [
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
@@ -23,6 +23,10 @@ const cases: Example[] = [
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
   { name: "dashboard-preferences", path: "/dashboard/preferences", ready: ".radio-card" },
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
+  { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
+    cookies: { guest: "1" }, before: { path: "/guide/bot", ready: ".public h2" } },
+  { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
+    cookies: { persona: "admin" }, before: { path: "/dashboard/admin/messages", ready: ".admin .card" } },
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
   { name: "console-account", path: "/console/", ready: "#home-field button", activeConsole: true, open: "#chat-acct" },
   { name: "console-active", path: "/console/", ready: "#home-field button", activeConsole: true },
@@ -44,7 +48,7 @@ test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
-  if (entry.name.startsWith("console-") || entry.name === "gallery-console") {
+  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-")) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
   for (const [size, lang, theme] of variants) {
@@ -69,10 +73,11 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         state.default_account = "work";
         await route.fulfill({ json: state });
       });
-      const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : entry.path);
+      const before = beforeRoot ? entry.before : undefined;
+      const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator("#btn-settings").click();
-      await expect(page.locator(entry.ready).first()).toBeVisible();
+      await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
       if (entry.activeConsole) {
         await page.locator(entry.ready).first().click();
         await page.locator("#input").fill(lang === "fa" ? "چیدمان موبایل را بررسی کن." : "Review the mobile layout.");
@@ -86,7 +91,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           console.onEvent({ t: "tool", name: "Bash", summary: "npm test", id: "bash", input: { command: "npm test" } });
         });
       }
-      if (entry.open) await page.locator(entry.open).click();
+      if (!before && entry.open) await page.locator(entry.open).click();
       if (!entry.gate) await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       // The old standalone gates defaulted to Persian when presenting bilingual content.
       if (!entry.gate || !beforeRoot || existsSync(join(beforeRoot, "ui/tokens.css")) || entry.name === "site-missing") {

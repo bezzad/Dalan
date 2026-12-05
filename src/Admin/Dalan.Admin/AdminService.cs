@@ -35,7 +35,11 @@ public static class AdminService
         services.AddSingleton<SettingsCatalog>();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ViewCounter>();
-        services.AddSingleton<ContactNotice>();
+        services.AddSingleton<SupportDispatch>();
+        services.AddSingleton<SupportChallenges>();
+        services.AddSingleton<SupportGuestAccess>();
+        services.AddSingleton<SupportGuestMail>();
+        services.AddHostedService(provider => provider.GetRequiredService<SupportGuestMail>());
         return services;
     }
 
