@@ -19,9 +19,10 @@ dalan console setup --name mypc                        # once (CON-28)
 
 `setup` keeps the site `mypc`, sets it to "only me, with my passkey", turns the console on with `auth dalan` and the
 site's address, adds the current folder as a project when there is none, saves `mypc` as the console site and
-installs the Dalan service. The service runs the console inside the agent (CON-29): no `dalan console serve`, no
-second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link: open it on
-your phone. Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
+installs the Dalan service. The service runs the console inside the agent (CON-29). Check whether the Agent is
+ready to start before login and recover from a linger failure using the shared [Linux startup guide](LINUX-STARTUP.md#install-the-agent-and-enable-automatic-startup)
+([راهنمای فارسی](LINUX-STARTUP.md#نصب-agent-و-تنظیم-اجرای-خودکار)). With no passkey yet, it prints a one-time link
+to open on your phone. Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
 any time (the site stays); `--no-service` skips the service (then `dalan start`).
 
 By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second

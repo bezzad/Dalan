@@ -15,14 +15,25 @@ esac
 
 dir="${DALAN_INSTALL:-$HOME/.local/bin}"
 mkdir -p "$dir"
+download=$(mktemp "$dir/dalan.XXXXXX")
+trap 'rm -f "$download"' EXIT
 echo "Downloading $file"
-curl -fSL --progress-bar -o "$dir/dalan.new" "__DALAN_URL__/downloads/$file" \
-  || { rm -f "$dir/dalan.new"; echo "This server has no agent for $(uname -s) $(uname -m) yet." >&2; exit 1; }
-chmod +x "$dir/dalan.new"
-mv -f "$dir/dalan.new" "$dir/dalan"
-echo "Installed: $dir/dalan ($("$dir/dalan" version))"
-# AGT-31: a service that runs already is started again, so the new version runs now (it says so when none is installed)
-"$dir/dalan" service restart 2>/dev/null | grep -v "not installed" || true
+curl -fSL --progress-bar -o "$download" "__DALAN_URL__/downloads/$file" \
+  || { echo "This server has no agent for $(uname -s) $(uname -m) yet." >&2; exit 1; }
+chmod +x "$download"
+mv -f "$download" "$dir/dalan"
+version=$("$dir/dalan" version)
+echo "Installed: $dir/dalan ($version)"
+# AGT-31: refresh an existing service. Initial boot setup is a separate command (AGT-34).
+if restart=$("$dir/dalan" service restart 2>&1); then
+  case "$restart" in
+    *"service is not installed"*) echo "Automatic startup is a separate step. After login and a saved site, run:"; echo "dalan service install" ;;
+    *) [ -z "$restart" ] || printf '%s\n' "$restart" ;;
+  esac
+else
+  printf '%s\n' "The executable is installed, but restarting the existing service failed." "$restart" >&2
+  exit 1
+fi
 
 case ":$PATH:" in
   *":$dir:"*) ;;

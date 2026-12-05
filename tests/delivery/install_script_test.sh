@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rule: AGT-10
 # Rule: AGT-18
+# Rule: AGT-34
 # The one-line install script picks the agent file for the user's system (fake uname and curl, no network).
 set -euo pipefail
 script="$(cd "$(dirname "$0")/../.." && pwd)/src/Sites/Dalan.Sites/Downloads/install.sh"
@@ -16,7 +17,20 @@ install() {
 #!/bin/sh
 while [ \$# -gt 1 ]; do [ "\$1" = -o ] && out="\$2"; shift; done
 echo "\$1" > "$tmp/url"
-printf '#!/bin/sh\necho dalan 1.0\n' > "\$out"
+cat > "\$out" <<'AGENT'
+#!/bin/sh
+case "\$*" in
+  version) echo "dalan 1.0" ;;
+  "service restart")
+    if [ "\${RESTART_FAIL:-0}" = 1 ]; then
+      echo "systemctl could not restart dalan" >&2
+      exit 1
+    fi
+    echo "The Dalan service is not installed: nothing to restart (dalan service install)."
+    ;;
+  *) exit 99 ;;
+esac
+AGENT
 SH
   chmod +x "$tmp/bin/uname" "$tmp/bin/curl"
   rm -f "$tmp/url"
@@ -29,6 +43,7 @@ for case in 'Linux x86_64 dalan-linux-x64' 'Linux aarch64 dalan-linux-arm64' 'Da
   install "$1" "$2" || fail "install on $1 $2 failed: $(cat "$tmp/out")"
   [ "$(cat "$tmp/url")" = "https://dalan.test/downloads/$3" ] || fail "$1 $2 downloaded $(cat "$tmp/url"), not $3"
   [ -x "$tmp/home/.local/bin/dalan" ] || fail "$1 $2: dalan not installed"
+  grep -q '^dalan service install$' "$tmp/out" || fail "initial service setup must be a separate command"
 done
 echo "PASS AGT-10 AGT-18 the install script takes the Linux (x64 or ARM64, Raspberry Pi) or the Mac file (Apple or Intel CPU)"
 
@@ -41,3 +56,8 @@ install FreeBSD amd64 && fail "an unknown system must fail"
 grep -q 'no Dalan agent for FreeBSD amd64' "$tmp/out" || fail "no clear message: $(cat "$tmp/out")"
 [ ! -e "$tmp/url" ] && [ ! -e "$tmp/home/.local/bin/dalan" ] || fail "an unknown system downloaded or installed something"
 echo "PASS AGT-10 another system gets a clear message and nothing is installed"
+
+RESTART_FAIL=1 install Linux x86_64 && fail "an existing service restart failure must be reported"
+[ -x "$tmp/home/.local/bin/dalan" ] || fail "the downloaded executable was lost"
+grep -q 'executable is installed, but restarting the existing service failed' "$tmp/out" || fail "service restart failure is hidden"
+echo "PASS AGT-34 the executable install and existing service refresh are reported separately"

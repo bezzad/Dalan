@@ -11,7 +11,7 @@ import { toast } from "./toast.ts";
 
 type T = (key: TextKey) => string;
 
-export interface FlowStep { title: string; body: (Node | string)[] }
+export interface FlowStep { title: string; body: (Node | string)[]; id?: string }
 
 /** What the person last pressed or typed in in each flow page, so a redraw keeps its place (keepPlace). */
 const touched = new WeakMap<HTMLElement, EventTarget | null>();
@@ -48,7 +48,7 @@ export function keepPlace(element: HTMLElement, redraw: () => void): void {
 
 /** The steps, numbered, one under another, joined by a line. */
 export function flow(steps: FlowStep[], n: (value: number) => string): HTMLOListElement {
-  return h("ol", { class: "flow" }, ...steps.map((step, i) => h("li", { class: "flow-step" },
+  return h("ol", { class: "flow" }, ...steps.map((step, i) => h("li", { class: "flow-step", ...(step.id ? { id: step.id } : {}) },
     h("span", { class: "flow-num", "aria-hidden": "true" }, n(i + 1)),
     h("div", { class: "flow-body" }, h("h3", {}, step.title), ...step.body))));
 }

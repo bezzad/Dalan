@@ -4,17 +4,20 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts } from "../src/i18n.ts";
 import { loginTarget } from "../src/next.ts";
-import { botPrompt, botService, follower, guidePath, guideQuery, keyCommands, sdks, sitePrompt } from "../src/setupFlow.ts";
+import { botPrompt, botSecretSetup, botService, botServiceCheck, follower, guidePath, guideQuery, keyCommands, sdks, sitePrompt } from "../src/setupFlow.ts";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
-test("CLI-148 the keep-running file holds the token and starts the chosen library", () => {
-  const file = botService("7:Xy", "node bot.mjs");
-  assert.match(file, /^echo "BOT_TOKEN=7:Xy" > ~\/\.config\/my-bot\.env/m);
-  assert.match(file, /^ExecStart=\/usr\/bin\/env node bot\.mjs$/m);
-  assert.match(botService("<token>", "python bot.py"), /^ExecStart=\/usr\/bin\/env python3 bot\.py$/m);
-  assert.match(botService("<token>", "dotnet run"), /^ExecStart=\/usr\/bin\/env dotnet run$/m);
-  for (const sdk of sdks("https://api.example.ir")) assert.ok(botService("<token>", sdk.run).includes(`ExecStart=/usr/bin/env `), sdk.name);
+test("CLI-148 CLI-178 the bot unit reads a private token file and boot checks require linger", () => {
+  const file = botService("node bot.mjs");
+  assert.doesNotMatch(file, /BOT_TOKEN=/);
+  assert.match(file, /^EnvironmentFile=%h\/\.config\/my-bot.env$/m);
+  assert.match(file, /^ExecStart=\/usr\/bin\/env node bot.mjs$/m);
+  assert.match(botService("python bot.py"), /^ExecStart=\/usr\/bin\/env python3 bot\.py$/m);
+  assert.match(botService("dotnet run"), /^ExecStart=\/usr\/bin\/env dotnet run$/m);
+  assert.match(botSecretSetup, /umask 077/);
+  assert.match(botSecretSetup, /read -rsp .*<\/dev\/tty/);
+  assert.match(botServiceCheck, /is-enabled[\s\S]*is-active[\s\S]*--property=Linger --value/);
 });
 
 test("CLI-149 the key goes in DALAN_KEY", () => {

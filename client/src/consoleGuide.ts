@@ -3,6 +3,7 @@
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
 import { installCommands, loginCommand } from "./appGuide.ts";
+import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { command, flow, keepPlace, readyView, waiting } from "./flow.ts";
 import type { TextKey } from "./i18n.ts";
@@ -92,7 +93,8 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
         : [h("p", {}, t("flowKeyText")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: makeKey }, t("makeKey")))] },
       { title: t("consoleStepSetup"), body: [
         h("div", { class: "field" }, h("label", { for: "console-name" }, t("siteName")), nameInput, nameNote),
-        note("consoleFolderNote"), setupBox, note("consoleSetupNote")] },
+        note("consoleFolderNote"), setupBox, note("consoleSetupNote"),
+        linkButton("/guide/site#boot", t("agentBootGuide"))] },
       { title: t("consoleStepPasskey"), body: [note("consolePasskeyNote")] },
       { title: t("consoleStepOpen"), body: [live] },
     ], n)));

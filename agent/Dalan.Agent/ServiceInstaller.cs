@@ -91,8 +91,17 @@ public sealed class ServiceInstaller(
         return list;
     };
 
-    public void Install(AgentConfig config)
+    public void RequireServiceUser()
     {
+        if (system != ServiceSystem.Linux) return;
+        var (code, uid) = run("id", "-u");
+        if (code != 0 || !uint.TryParse(uid, NumberStyles.None, CultureInfo.InvariantCulture, out var userId) || userId == 0)
+            throw new AgentStopException("Run the Dalan service setup from your normal Linux account, without sudo.");
+    }
+
+    public bool Install(AgentConfig config)
+    {
+        RequireServiceUser();
         if (config.Key is null) throw new AgentStopException("Log in first: dalan login <key> (make a key in \"My apps\" on Dalan).");
         if (config.Sites.Count == 0)
             throw new AgentStopException("No site saved yet. Try your app once: dalan http <port> --name <name>, then Ctrl+C, then this command.");
@@ -100,14 +109,7 @@ public sealed class ServiceInstaller(
         switch (system)
         {
             case ServiceSystem.Linux:
-                Write(LinuxUnitFile, LinuxUnit());
-                Must("systemctl", "--user", "daemon-reload");
-                Must("systemctl", "--user", "enable", Name);
-                Must("systemctl", "--user", "restart", Name);
-                // Without linger, user services stop at logout and start only at login.
-                if (run("loginctl", "enable-linger", Environment.UserName).ExitCode != 0)
-                    output.WriteLine("Note: the sites run only while you are logged in. To run them after a restart with no login: sudo loginctl enable-linger " + Environment.UserName);
-                break;
+                return InstallLinux();
 
             case ServiceSystem.MacOs:
                 Write(MacPlistFile, MacPlist());
@@ -118,12 +120,27 @@ public sealed class ServiceInstaller(
 
             default:
                 InstallWindows();
-                return;
+                return true;
         }
 
-        output.WriteLine("Done: your sites now run in the background and start again after a restart.");
-        output.WriteLine(system == ServiceSystem.Linux ? "Log: journalctl --user -u " + Name : "Log: " + MacLogFile);
+        output.WriteLine("The Dalan LaunchAgent starts when you log in to macOS.");
+        output.WriteLine("Log: " + MacLogFile);
         output.WriteLine("Stop any \"dalan http\" still open in a terminal (Ctrl+C). Check with: dalan status");
+        return true;
+    }
+
+    private bool InstallLinux()
+    {
+        Write(LinuxUnitFile, LinuxUnit());
+        Must("systemctl", "--user", "daemon-reload");
+        Must("systemctl", "--user", "enable", Name);
+        Must("systemctl", "--user", "restart", Name);
+
+        var enableFailed = Linger() != "yes"
+            && run("loginctl", "--no-ask-password", "enable-linger", Environment.UserName).ExitCode != 0;
+        output.WriteLine(LinuxStatus(out var ready, enableFailed));
+        output.WriteLine("Agent log: journalctl --user -u dalan");
+        return ready;
     }
 
     /// <summary>AGT-31: starts the installed service again, so it runs the newest file. False when no service is installed.</summary>
@@ -134,7 +151,9 @@ public sealed class ServiceInstaller(
             case ServiceSystem.Linux:
                 if (!File.Exists(LinuxUnitFile)) break;
                 Must("systemctl", "--user", "restart", Name);
-                output.WriteLine("The Dalan service was restarted: the newest version runs now.");
+                if (LinuxActive() != "active")
+                    throw new AgentStopException("The Dalan service was restarted but is not active. Check: journalctl --user -u dalan");
+                output.WriteLine("The Dalan service was restarted and is active.");
                 return true;
 
             case ServiceSystem.MacOs:
@@ -194,14 +213,16 @@ public sealed class ServiceInstaller(
         output.WriteLine("The service is removed. Your sites are offline until you run \"dalan start\".");
     }
 
-    /// <summary>AGT-15: one line about the service.</summary>
-    public string Status()
+    /// <summary>AGT-15 and AGT-34: local service status, including verified Linux boot readiness.</summary>
+    public string Status(out bool ready)
     {
+        ready = true;
         switch (system)
         {
             case ServiceSystem.Linux:
-                if (!File.Exists(LinuxUnitFile)) return "Service: not installed (dalan service install)";
-                return $"Service: installed, {run("systemctl", "--user", "is-active", Name).Output}";
+                if (File.Exists(LinuxUnitFile)) return LinuxStatus(out ready);
+                ready = false;
+                return "Service: not installed (dalan service install)";
 
             case ServiceSystem.MacOs:
                 if (!File.Exists(MacPlistFile)) return "Service: not installed (dalan service install)";
@@ -214,12 +235,58 @@ public sealed class ServiceInstaller(
         }
     }
 
+    private string LinuxActive()
+    {
+        var (code, state) = run("systemctl", "--user", "is-active", Name);
+        return (code, state) switch
+        {
+            (0, "active") => "active",
+            (_, "inactive" or "failed" or "activating" or "deactivating") => state,
+            _ => "activity unverified",
+        };
+    }
+
+    private string Linger()
+    {
+        var (code, value) = run("loginctl", "show-user", Environment.UserName, "--property=Linger", "--value");
+        return code == 0 && value is "yes" or "no" ? value : "unverified";
+    }
+
+    private string LinuxStatus(out bool ready, bool enableFailed = false)
+    {
+        var active = LinuxActive();
+        var (code, state) = run("systemctl", "--user", "is-enabled", Name);
+        var enabled = (code, state) switch
+        {
+            (0, "enabled") => "enabled",
+            (_, "enabled-runtime") => "enabled for this boot only",
+            (_, "disabled" or "masked" or "static") => state,
+            _ => "enablement unverified",
+        };
+        var linger = Linger();
+        var status = $"Service: installed, {active}, {enabled}. Linger: {linger}.";
+        ready = active == "active" && enabled == "enabled" && linger == "yes" && !enableFailed;
+        if (ready) return status + "\nReady for boot without login (Dalan Agent).";
+
+        status += "\nBoot without login: not ready.";
+        if (active != "active" || enabled != "enabled")
+            status += "\nCheck the user service, then retry setup:\njournalctl --user -u dalan\ndalan service install";
+        if (linger != "yes" || enableFailed)
+        {
+            var user = Environment.UserName.Replace("'", "'\\''", StringComparison.Ordinal);
+            status += "\nLinger could not be enabled or verified. Ask an administrator to run:\n" +
+                $"sudo loginctl enable-linger '{user}'\n";
+        }
+        return status.TrimEnd() + "\nRecheck as your normal user:\ndalan service status";
+    }
+
     public string LinuxUnit() => $"""
         [Unit]
         Description=Dalan agent: your sites on Dalan
         After=network-online.target
 
         [Service]
+        Type=exec
         ExecStart="{agentFile}" start
         Environment="DALAN_CONFIG={configFile}"
         Restart=always
@@ -296,7 +363,16 @@ public sealed class ServiceInstaller(
     private static void Write(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, text);
+        var temporary = path + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllText(temporary, text);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     /// <summary>Windows: the other running agents of this same file (not this one, not another copy elsewhere).</summary>
