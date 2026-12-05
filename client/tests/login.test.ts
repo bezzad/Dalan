@@ -77,6 +77,8 @@ test("CLI-62 the card opens with the password form and the other ways come under
 test("CLI-62 the gate is above the card and the password form is not behind a button", () => {
   const source = readFileSync(new URL("../src/login.ts", import.meta.url), "utf8");
   assert.match(source, /gate\(\)/);
+  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  assert.match(css, /\.login-logo \{[^}]*background: var\(--brand\);[^}]*color: var\(--on-brand\);/);
   assert.doesNotMatch(source, /"byPassword"/);
   assert.match(source, /password\(\),/);
   assert.ok(texts.fa.or.length > 0 && texts.en.or.length > 0);

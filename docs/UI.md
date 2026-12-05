@@ -13,7 +13,7 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 - Font: Inter for Latin letters, Vazirmatn for Persian (both OFL, copied from npm by `client/build.mjs`).
 - Display font (CLI-103), only for the big titles of the home page (`--display`): Source Serif 4 for Latin letters, Noto Naskh Arabic for Persian (both OFL, from npm). Monospace is the system's own (`--mono`).
 - Small text on public pages (CLI-76): section labels (`.label`) use `--text-label`, 14px (15px in Persian); diagram and tag text (`.frame-label`, `ul.guards`, `.branch .box`, `.tag`, `.soon`) uses `--text-small`, 13px (14px in Persian). Nothing on a public page is smaller; code blocks keep their own size.
-- Logo: the Dalan gate (`client/src/logo.ts`), an outer arch around a door. The favicon is the round version (`public/icons/icon.svg`); the app icons are square. The not-found page (CLI-40) shows the gate closed.
+- Logo: the Dalan gate (`client/src/logo.ts`), an outer arch around a door. The favicon is the round version (`public/icons/icon.svg`); the app icons are square. Wherever the gate stands for Dalan (site header `.mark`, login `.login-logo`) it is white on the green `--brand` tile, never bare. The not-found page (CLI-40) shows the gate closed.
 
 ## Reuse and review
 
