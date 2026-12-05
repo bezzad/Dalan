@@ -38,6 +38,70 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal("1.5.0", Launcher.InstalledVersion(Path.Combine(_root, "none"), "1.5.0"));
     }
 
+    [Fact]
+    [Trait("Rule", "AGT-33")]
+    public void AGT33_an_old_first_copy_becomes_the_current_version()
+    {
+        var self = Self("agent 1.116.0");
+        Directory.CreateDirectory(Path.Combine(Versions, "2.9.0"));
+        File.WriteAllText(Path.Combine(Versions, "2.9.0", "dalan"), "agent 2.9.0");
+        Launcher.MakeCurrent(Versions, "2.9.0");
+
+        Assert.True(Launcher.RefreshFile(Versions, self, "1.116.0", _output));
+
+        Assert.Equal("agent 2.9.0", File.ReadAllText(self));
+        if (!OperatingSystem.IsWindows())
+            Assert.True(File.GetUnixFileMode(self).HasFlag(UnixFileMode.UserExecute));
+        Assert.False(File.Exists(self + ".new"));
+        Assert.Contains("2.9.0", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Trait("Rule", "AGT-33")]
+    [InlineData("2.9.0")]
+    [InlineData("2.10.0")]
+    public void AGT33_a_file_that_is_not_older_is_not_touched(string own)
+    {
+        var self = Self("agent " + own);
+        Directory.CreateDirectory(Path.Combine(Versions, "2.9.0"));
+        File.WriteAllText(Path.Combine(Versions, "2.9.0", "dalan"), "agent 2.9.0");
+        Launcher.MakeCurrent(Versions, "2.9.0");
+
+        Assert.False(Launcher.RefreshFile(Versions, self, own, _output));
+        Assert.Equal("agent " + own, File.ReadAllText(self));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-33")]
+    public void AGT33_a_file_in_the_versions_folder_or_a_missing_version_is_not_touched()
+    {
+        var inside = Path.Combine(Versions, "1.0.0", "dalan");
+        Directory.CreateDirectory(Path.GetDirectoryName(inside)!);
+        File.WriteAllText(inside, "agent 1.0.0");
+        Launcher.MakeCurrent(Versions, "2.9.0");
+
+        Assert.False(Launcher.RefreshFile(Versions, inside, "1.0.0", _output));
+        Assert.False(Launcher.RefreshFile(Versions, Self("agent 1.0.0"), "1.0.0", _output)); // no 2.9.0 file
+        Assert.Equal("agent 1.0.0", File.ReadAllText(inside));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-33")]
+    public async Task AGT33_a_healthy_switch_updates_the_launcher_file_and_a_rollback_does_not()
+    {
+        await Switching(file =>
+        {
+            Launcher.MarkHealthy(file);
+            return 0;
+        }).RunAsync([], Cancel);
+        Assert.Equal("agent 1.5.0", await File.ReadAllTextAsync(Path.Combine(_root, "bin", "dalan"), Cancel));
+
+        Directory.Delete(_root, recursive: true);
+        Directory.CreateDirectory(_root);
+        await Switching(_ => 1, 0).RunAsync([], Cancel);
+        Assert.Equal("agent 1.4.0", await File.ReadAllTextAsync(Path.Combine(_root, "bin", "dalan"), Cancel));
+    }
+
     private string Versions => Path.Combine(_root, "versions");
 
     private string Self(string text = "agent 1.4.0", string name = "dalan")
