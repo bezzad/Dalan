@@ -17,7 +17,9 @@ test("CLI-148 CLI-178 the bot unit reads a private token file and boot checks re
   assert.match(botService("dotnet run"), /^ExecStart=\/usr\/bin\/env dotnet run$/m);
   assert.match(botSecretSetup, /umask 077/);
   assert.match(botSecretSetup, /read -rsp .*<\/dev\/tty/);
+  assert.ok(botSecretSetup.includes(String.raw`printf 'BOT_TOKEN=%s\n'`));
   assert.match(botServiceCheck, /is-enabled[\s\S]*is-active[\s\S]*--property=Linger --value/);
+  assert.ok(botServiceCheck.includes(String.raw`printf '%s\n'`));
 });
 
 test("CLI-149 the key goes in DALAN_KEY", () => {

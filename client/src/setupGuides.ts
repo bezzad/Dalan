@@ -203,7 +203,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
         ...(device === "windows" ? [note(t("serviceWindowsNote"))] : []),
         note(t("siteWorkloadNote")),
         ...(linux || container ? [note(t("siteUnitNote")),
-          command("mkdir -p ~/.config/systemd/user", t), command("~/.config/systemd/user/my-site.service", t),
+          command("mkdir -p ~/.config/systemd/user", t),
           codeBox(webServiceExample, t), codeBox(webServiceStart, t)] : []),
         note(t("siteRebootCheck")), note(t("powerRestoreNote"))] },
       { title: t("flowTraffic"), body: [traffic, ...seeAll()] },

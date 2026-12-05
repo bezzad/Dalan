@@ -113,7 +113,8 @@ export function masked(command: string, secret: string): string {
 }
 
 /** CLI-178: run the existing web app under its own user unit if it has no service already. */
-export const webServiceExample = `[Service]
+export const webServiceExample = `# ~/.config/systemd/user/my-site.service
+[Service]
 WorkingDirectory=%h/my-site
 ExecStart=/usr/bin/python3 -m http.server 3000 --bind 127.0.0.1
 Restart=always
@@ -130,7 +131,7 @@ systemctl --user is-active my-site.service`;
 export const enableLinger = 'sudo loginctl enable-linger "$(id -un)"';
 
 /** CLI-148: read the token from the terminal without echoing it, and keep an existing private file on reruns. */
-export const botSecretSetup = `bash <<'DALAN_BOT_ENV'
+export const botSecretSetup = String.raw`bash <<'DALAN_BOT_ENV'
 set -euC
 umask 077
 dir="$HOME/.config"
@@ -166,7 +167,7 @@ systemctl --user enable my-bot.service &&
 systemctl --user restart my-bot.service`;
 }
 
-export const botServiceCheck = `test "$(systemctl --user is-enabled my-bot.service)" = enabled &&
+export const botServiceCheck = String.raw`test "$(systemctl --user is-enabled my-bot.service)" = enabled &&
 systemctl --user is-active my-bot.service &&
 test "$(loginctl show-user "$(id -un)" --property=Linger --value)" = yes &&
 printf '%s\n' 'Bot service ready for boot without login'`;
