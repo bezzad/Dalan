@@ -664,3 +664,83 @@ for (const lang of ["en", "fa"]) {
     });
   }
 }
+
+for (const lang of ["en", "fa"] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    for (const viewport of [{ width: 320, height: 740 }, { width: 740, height: 360 }]) {
+      test(`CON-68 session header and composer at ${viewport.width}×${viewport.height} in ${lang} ${theme}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.route("**/console/api/state", async route => {
+          const response = await route.fetch();
+          const state = await response.json();
+          state.accounts.push({ name: "work", label: "A very long account name for this session", added: "", note: "" });
+          state.default_account = "work";
+          await route.fulfill({ json: state });
+        });
+        await openNewSession(page, lang, theme);
+        await page.evaluate(`S.title = "A long session title that cannot fit on a narrow phone ".repeat(3);
+          onEvent({ t: "state", busy: true, sid: "fixture" });`);
+        if (viewport.width === 320) {
+          const label = page.locator("#chat-title .title-text");
+          await expect.poll(() => label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+        }
+        const settings = page.locator("#btn-settings");
+        const details = page.locator("#btn-session-details");
+        const account = page.locator("#chat-acct");
+        await expect(details).toBeVisible();
+        await expect(settings).toBeHidden();
+        await expect(account).toBeVisible();
+        await page.locator("#mic-anchor").evaluate(el => ((el as HTMLElement).hidden = false));
+        await expect(page.locator("#btn-stop")).toBeVisible();
+        const bounds = await page.locator("#composer").evaluate(form => ({
+          width: document.documentElement.scrollWidth,
+          controls: [...form.querySelectorAll("button.round, textarea")].map(el => {
+            const box = el.getBoundingClientRect();
+            return { left: box.left, right: box.right, height: box.height, bottom: box.bottom };
+          }),
+        }));
+        expect(bounds.width).toBe(viewport.width);
+        expect(bounds.controls).toHaveLength(5);
+        for (const control of bounds.controls) {
+          expect(control.left).toBeGreaterThanOrEqual(0);
+          expect(control.right).toBeLessThanOrEqual(viewport.width);
+          expect(control.height).toBe(bounds.controls[0].height);
+          expect(control.bottom).toBe(bounds.controls[0].bottom);
+        }
+        await account.click();
+        const accountPanel = page.locator("#acct-pop");
+        const panel = page.locator("#session-details");
+        await expect(accountPanel).toBeVisible();
+        await details.click();
+        await expect(accountPanel).toBeHidden();
+        await expect(panel).toBeVisible();
+        await expect(panel.locator("#btn-end")).toBeVisible();
+        await expect(panel.locator("#btn-archive")).toBeVisible();
+        await expect(panel.locator("#session-build")).toContainText("v2.1.0");
+        for (const selector of ["#session-details", "#acct-pop"]) {
+          if (selector === "#acct-pop") await account.click();
+          const header = (await page.locator(".chat-bar").boundingBox())!;
+          const box = (await page.locator(selector).boundingBox())!;
+          const messages = (await page.locator("#messages").boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+          expect(messages.y).toBeGreaterThanOrEqual(box.y + box.height);
+          const composer = (await page.locator("#composer").boundingBox())!;
+          expect(composer.y).toBeGreaterThanOrEqual(box.y + box.height);
+          expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        }
+        await page.keyboard.press("Escape");
+        await expect(accountPanel).toBeHidden();
+        await expect(account).toBeFocused();
+        await details.click();
+        await page.keyboard.press("Escape");
+        await expect(details).toBeFocused();
+        await details.click();
+        await page.locator("#btn-session-settings").click();
+        await expect(settings).toBeVisible();
+        await expect(page.locator("#view-settings")).toBeVisible();
+      });
+    }
+  }
+}
