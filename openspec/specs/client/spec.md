@@ -2,7 +2,9 @@
 
 ## Purpose
 The web app people use: a small PWA in plain TypeScript, Persian first, served by the same process, that loads nothing from a foreign host.
+
 ## Requirements
+
 ### Requirement: CLI-01 The server serves the client
 The server SHALL serve the PWA page at `/`, `/bots`, `/apps`, `/privacy`, `/faq`, `/showcase`, `/guide`, `/guide/bot`, `/guide/site` and `/@<bot username>`, and its files (scripts, styles, font, icons) from the same origin. The page SHALL be sent with `Cache-Control: no-cache`, so a new release is seen at the next open. Any other unknown path SHALL get 404.
 
@@ -922,16 +924,28 @@ The account screen SHALL show a refused user the note that the admin refused, wi
 - **THEN** both get the about page and the contact page, and the server gives the page at both addresses
 
 ### Requirement: CLI-57 Contact page
-`/contact` SHALL be a public page with an email field and a text box (at most `contact_max_length` characters, ADM-17) and a send button. For a visitor, or a logged-in user with no email, the email field SHALL be empty and required. For a logged-in user with an email it SHALL hold that email and be read only. After a send that works the text box SHALL be emptied and a short "sent" note shown; a failure SHALL show its error.
+
+`/contact` SHALL remain a public entry from the footer and SHALL start a conversation through the same service as the support bubble. The form SHALL use the configured text limit and show a useful success or error state. Visitors SHALL be prompted to verify their email. A signed-in user SHALL see their verified email as read only. A guest or user without a verified email SHALL have an editable, required email field and be prompted to verify it.
 
 #### Scenario: Visitor
 - **WHEN** a visitor opens the contact page
-- **THEN** the email field is empty, required and not read only
+- **THEN** the email field is empty, required and editable
+
+#### Scenario: Visitor uses Contact us
+- **WHEN** a visitor enters from the footer and submits a valid message
+- **THEN** the page shows the email verification step for the new conversation
 
 #### Scenario: User with an email
-- **GIVEN** the user logged in with `sara@example.com`
-- **WHEN** the contact page is drawn
-- **THEN** the email field holds `sara@example.com` and is read only
+- **WHEN** an account with `sara@example.com` verified opens the contact page
+- **THEN** the email field shows that address and is read only
+
+#### Scenario: Signed-in contact
+- **WHEN** an account with a verified email sends a message from Contact us
+- **THEN** the page uses that email and opens the stored conversation
+
+#### Scenario: Failure
+- **WHEN** a field is invalid or the request fails
+- **THEN** the page keeps the draft and explains how to continue
 
 ### Requirement: CLI-71 Plain button boundaries are visible in both themes
 
@@ -2481,9 +2495,13 @@ The host SHALL expose /design-system only in Development. The gallery SHALL use 
 - **THEN** no gallery document is served
 
 ### Requirement: CLI-177 Who wrote a contact message
-On the admin Messages page (ADM-18), a message from a logged-in user SHALL show "User #<id>" as a small button to that user's admin page `/dashboard/admin/users/<id>`, so the admin sees who wrote. A message from a visitor SHALL show no such button.
+
+In admin Messages, a conversation with a linked user SHALL show a small button marked "User #<id>" opening `/dashboard/admin/users/<id>`. A visitor conversation SHALL be labelled as such. The reply composer SHALL send inside the open conversation.
 
 #### Scenario: From a user
-- **WHEN** the admin opens Messages and a message has `user_id` 11
-- **THEN** its card has a small button "User #11" that opens `/dashboard/admin/users/11`
+- **WHEN** the admin opens a conversation with `user_id` 11
+- **THEN** the card links to `/dashboard/admin/users/11` and the reply opens a composer inside the page
 
+#### Scenario: From a visitor
+- **WHEN** the admin opens a guest conversation with no linked account
+- **THEN** the sender is labelled as a visitor and the same composer is available

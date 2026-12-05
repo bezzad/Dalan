@@ -19,7 +19,7 @@
 
 - [x] 4.1 Write failing SUP-05 and CLI-57 UI tests, then build the bubble, panel and the shared Contact us entry. Check that a guest can start from sign-in, a signed-in user can start from install or dashboard, and a user can open history or start a separate topic. Update `docs/PAGES.md` and document reused variants in `docs/UI.md`.
 - [x] 4.2 Write failing SUP-05 tests, then use the FAQ and guides for local suggestions. Check app context review, matched and unmatched questions, preserved draft text and a visible contact action in both languages.
-- [ ] 4.3 Exercise the guest and signed-in exchanges from start to admin reply, including the bell links and return to history after sign-in. Run the required rule checks and review the PR's UI captures in Persian RTL, English LTR, both themes and narrow viewports.
+- [x] 4.3 Exercise the guest and signed-in exchanges from start to admin reply, including the bell links and return to history after sign-in. Run the required rule checks and review the PR's UI captures in Persian RTL, English LTR, both themes and narrow viewports.
 
 ## Workflow follow-up
 
