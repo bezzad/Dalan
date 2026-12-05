@@ -146,9 +146,12 @@ main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 .chat-state::before { content: "● "; }
 .chat-state.ok, .chat-state.busy { color: var(--brand); }
 .chat-state.think { color: var(--think); }
-#acct-anchor { min-inline-size: 0; flex: 0 1 auto; }
-.acct-chip { min-inline-size: 0; min-block-size: var(--header-btn); padding-inline: var(--space-s); font-size: var(--text-small); }
-.acct-chip[aria-expanded="true"], #btn-session-details[aria-expanded="true"] { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+.session-pickers { flex: 1; min-inline-size: 0; max-inline-size: var(--console-size-320); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-s); }
+.session-pickers:has(#acct-anchor[hidden]):not(:has(#chat-model:not([hidden]))) { display: none; }
+#acct-anchor { min-inline-size: 0; }
+.session-picker { inline-size: 100%; min-inline-size: 0; min-block-size: var(--header-btn); padding-inline: var(--space-s); font-size: var(--text-small); }
+.session-picker .acct-label { flex: 1; text-align: start; }
+.session-picker[aria-expanded="true"], #btn-session-details[aria-expanded="true"] { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
 .session-panel {
   position: static; flex: 0 1 auto; min-block-size: 0; align-self: flex-start; margin: var(--space-s) var(--space-m);
   inline-size: min(calc(100% - 2 * var(--space-m)), var(--console-size-640));
@@ -156,7 +159,8 @@ main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 }
 .session-details-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
 .session-details-usage { display: grid; gap: var(--space-s); }
-.acct-chip .acct-label, .acct-menu .acct-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-picker .acct-label, .acct-menu .acct-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-options .selection-row { overflow-wrap: anywhere; }
 .acct-menu { display: grid; gap: var(--space-s); }
 .account-option {
   min-inline-size: 0; display: grid; gap: var(--space-s);

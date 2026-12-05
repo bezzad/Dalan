@@ -5,13 +5,23 @@
 const MODES = ["default", "auto", "acceptEdits", "plan", "bypassPermissions"];
 
 /* ---- engine / model / effort / permissions: the pickers live in the Chat card, with a summary in the header or session details ---- */
-function renderPicks() {
+function defaultModel(engine) {
+  const saved = store.get("model." + engine, "default");
+  return S.st?.models?.[engine]?.includes(saved) ? saved : "default";
+}
+
+function loadDefaultPicks() {
+  S.engine = store.get("engine", "claude");
+  S.mode = store.get("mode", "auto");
   const m = S.st?.models; if (!m) return;
   if (S.engine === "codex" && !m.codex_installed) S.engine = "claude";
-  const ms = m[S.engine] || ["default"];
-  S.model = store.get("model." + S.engine, "default"); if (!ms.includes(S.model)) S.model = "default";
+  S.model = defaultModel(S.engine);
   const es = ["default", ...(m.efforts[S.engine] || [])];
   S.effort = store.get("effort." + S.engine, "default"); if (!es.includes(S.effort)) S.effort = "default";
+}
+
+function renderPicks() {
+  if (!S.st?.models) return;
   // what the chat runs on, in short: the defaults are left out ("🤖 Claude · opus · high")
   const setup = [`${MODE_ICON[S.mode] || ""} ${ENGINE_NAME[S.engine]}`,
     S.model !== "default" && modelLabel(S.model), S.effort !== "default" && S.effort].filter(Boolean).join(" · ");
@@ -22,7 +32,7 @@ function renderPicks() {
   if (S.view === "settings") renderChatCard();
 }
 function pickChanged() {
-  store.set("engine", S.engine); store.set("model." + S.engine, S.model); store.set("effort." + S.engine, S.effort); store.set("mode", S.mode);
+  store.set("engine", S.engine); store.set("effort." + S.engine, S.effort); store.set("mode", S.mode);
   renderPicks();
   if (S.ws) send({ t: "config", engine: S.engine, model: S.model, effort: S.effort, mode: S.mode });
   toast(t("saved"));
@@ -31,8 +41,13 @@ function renderChatCard() {
   const m = S.st.models;
   const box = h("div", { class: "grid" },
     field(t("engine"), choice([["claude", "Claude"], ["codex", "Codex", !m.codex_installed]], S.engine, (v) => {
-      S.engine = v; S.model = store.get("model." + v, "default"); S.effort = store.get("effort." + v, "default"); pickChanged(); })),
-    field(t("model"), choice((m[S.engine] || ["default"]).map((x) => [x, modelLabel(x)]), S.model, (v) => { S.model = v; pickChanged(); })),
+      S.engine = v; S.model = defaultModel(v); S.effort = store.get("effort." + v, "default"); pickChanged(); })),
+    field(t("model"), choice((m[S.engine] || ["default"]).map((x) => [x, modelLabel(x)]),
+      defaultModel(S.engine), (v) => {
+        store.set("model." + S.engine, v);
+        if (!S.cwd) { S.model = v; renderPicks(); }
+        toast(t("saved"));
+      })),
     field(t("effort"), choice(["default", ...(m.efforts[S.engine] || [])].map((x) => [x, effortLabel(x)]), S.effort, (v) => { S.effort = v; pickChanged(); })),
     field(t("permissions"), choice(MODES.map((x) => [x, `${MODE_ICON[x]} ${t("mode_" + x)}`]), S.mode, async (v) => {
       if (v === "bypassPermissions" && !await ask(t("bypassAsk"), t("mode_bypassPermissions"), true)) { renderChatCard(); return; }

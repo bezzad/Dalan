@@ -8,7 +8,7 @@ const chatQuery = (extra) => ({ sid: S.sid || "", account: S.account, codex_acco
 function modelLabel(m) {
   if (m === "default") return t("default");
   if (m.startsWith("ollama:")) return "💻 " + m.slice(7) + " (local)";
-  return m.replace(/^claude-/, "");
+  return ({ opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" })[m] || m.replace(/^claude-/, "");
 }
 const effortLabel = (e) => e === "default" ? t("default") : e;
 function acctLabel(name) {  // the account's label (often the email), else the id; "pc" is this PC's own sign-in
@@ -38,11 +38,13 @@ function popSessionDetails(open) {
 }
 function closeSessionPanels() {
   popAcct(false);
+  popModel(false);
   popSessionDetails(false);
 }
 $("#btn-session-details").onclick = (e) => {
   e.stopPropagation();
   popAcct(false);
+  popModel(false);
   const open = $("#session-details").hidden;
   popSessionDetails(open);
   if (open) $("#session-details-title").focus({ preventScroll: true });
@@ -66,12 +68,13 @@ function chatBar() {
   st.className = "chat-state " + (S.busy ? (S.thinking ? "think" : "busy") : S.ws ? "ok" : "");
   $("#btn-stop").hidden = !S.busy;
   acctChip();
-  $(".chat-bar").hidden = home && $("#acct-anchor").hidden;
+  modelChip();
+  $(".chat-bar").hidden = home && $("#acct-anchor").hidden && $("#chat-model").hidden;
 }
 /* ---- CON-32: the session's own account, beside its state; a pick switches only this session ---- */
 function acctChip() {
   const b = $("#chat-acct");
-  $("#acct-anchor").hidden = !(usesAccount() || onCodex()) || !(chipAccounts().length > 1);
+  $("#acct-anchor").hidden = !(usesAccount() || onCodex()) || !chipAccounts().length;
   if ($("#acct-anchor").hidden) popAcct(false);
   const cur = chipAccount();
   b.replaceChildren(icon(cur === "pc" ? "monitor" : "user", 16), h("span", { class: "acct-label", dir: "auto" }, chipLabel(cur)), icon("down", 14));
@@ -100,36 +103,63 @@ function popAcct(open) {
 function pickAccount(name) {
   popAcct(false);
   $("#chat-acct").focus({ preventScroll: true });
-  if (onCodex()) { pickCodexAccount(name); return; }
-  if (name === S.account) return;
-  S.st = { ...S.st, default_account: name };  // CON-32: the pick is also the default of new sessions
-  if (!S.cwd) {
-    S.account = name; chatBar(); usageRing(); toast(t("acctNew", { name: acctLabel(name) }));
-    api("/api/settings", { default_account: name }).then((st) => { S.st = { ...S.st, ...st }; }).catch((e) => toast(e.message, "error"));
+  if (name === chipAccount()) return;
+  if (S.cwd) {
+    send({ t: onCodex() ? "codex_account" : "account", name });
+    if (!onCodex() && S.busy) toast(t("acctAfter", { name: acctLabel(name) }), "info");
     return;
   }
-  send({ t: "account", name });  // the server answers with the new state (after the current answer, when busy) and saves the default
-  toast(t(S.busy ? "acctAfter" : "acctSwitched", { name: acctLabel(name) }), "info");
-}
-/* CON-64: a chat's Codex account, from its next message; also the default of new Codex chats */
-function pickCodexAccount(name) {
-  if (name === S.codexAccount) return;
-  S.codexAccount = name;
-  S.st = { ...S.st, default_codex_account: name };
-  chatBar(); toast(t("codexSet", { name: codexLabel(name) }), "info");
-  if (S.cwd && S.ws) send({ t: "codex_account", name });
-  else api("/api/settings", { default_codex_account: name }).then((st) => { S.st = { ...S.st, ...st }; }).catch((e) => toast(e.message, "error"));
+  if (onCodex()) S.codexAccount = name;
+  else S.account = name;
+  chatBar(); usageRing();
+  toast(t("acctNew", { name: chipLabel(name) }));
 }
 $("#chat-acct").onclick = (e) => {
   e.stopPropagation();
   popSessionDetails(false);
+  popModel(false);
   popAcct($("#acct-pop").hidden);
 };
+
+function modelChip() {
+  const b = $("#chat-model");
+  b.hidden = onCodex() || !S.st?.models?.claude?.length;
+  if (b.hidden) popModel(false);
+  b.replaceChildren(icon("terminal", 16), h("span", { class: "acct-label" }, h("bdi", {}, modelLabel(S.model))), icon("down", 14));
+  b.setAttribute("aria-label", `${t("sessionModel")}: ${modelLabel(S.model)}`);
+  $("#model-busy")?.toggleAttribute("hidden", !S.busy);
+  $$("#model-pop .selection-row").forEach(row => { row.disabled = S.busy; });
+}
+function popModel(open) {
+  const pop = $("#model-pop"), trigger = $("#chat-model");
+  setPopover(trigger, pop, open);
+  if (!open) return;
+  const options = S.st.models.claude.map(model => button({
+    class: "selection-row", "aria-pressed": String(model === S.model), disabled: S.busy,
+    onclick: () => {
+      popModel(false);
+      trigger.focus({ preventScroll: true });
+      if (model === S.model || S.busy) return;
+      if (S.cwd) send({ t: "session_model", model });
+      else { S.model = model; renderPicks(); }
+    },
+  }, h("bdi", {}, modelLabel(model))));
+  pop.replaceChildren(h("h2", { id: "session-model-title", class: "card-title" }, t("sessionModel")),
+    h("p", { id: "model-busy", class: "note", hidden: !S.busy }, t("modelBusy")),
+    h("div", { class: "acct-menu model-options" }, ...options));
+}
+$("#chat-model").onclick = (e) => {
+  e.stopPropagation();
+  popSessionDetails(false);
+  popAcct(false);
+  popModel($("#model-pop").hidden);
+};
+$("#model-pop").onclick = (e) => e.stopPropagation();
 $("#acct-pop").onclick = (e) => e.stopPropagation();
 document.addEventListener("click", closeSessionPanels);
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  const trigger = !$("#acct-pop").hidden ? "#chat-acct" : !$("#session-details").hidden ? "#btn-session-details" : null;
+  const trigger = !$("#acct-pop").hidden ? "#chat-acct" : !$("#model-pop").hidden ? "#chat-model" : !$("#session-details").hidden ? "#btn-session-details" : null;
   if (trigger) {
     closeSessionPanels();
     $(trigger).focus({ preventScroll: true });
@@ -291,8 +321,10 @@ function onEvent(ev) {
     case "activity": if (!S.thinking) { S.thinking = true; chatBar(); } break;
     case "state": S.busy = ev.busy; if (!ev.busy) S.thinking = false; if (ev.sid) S.sid = ev.sid; S.cwd = ev.cwd || S.cwd; S.project = ev.project || S.project;
       if (ev.engine && (ev.engine !== S.engine || ev.model !== S.model || ev.effort !== S.effort)) {
-        S.engine = ev.engine; store.set("engine", S.engine); if (ev.mode) { S.mode = ev.mode; store.set("mode", S.mode); }
-        store.set("model." + S.engine, ev.model); store.set("effort." + S.engine, ev.effort); renderPicks(); }
+        S.engine = ev.engine; S.model = ev.model; S.effort = ev.effort;
+        if (ev.mode) S.mode = ev.mode;
+        renderPicks();
+      }
       if (ev.codex_account) S.codexAccount = ev.codex_account;
       if (ev.account && ev.account !== S.account) { S.account = ev.account; usageRing(); if (S.sid) toast(t("acctSwitched", { name: acctLabel(ev.account) })); }
       chatBar(); break;
@@ -327,7 +359,7 @@ function flush() { const q = S.outbox || []; S.outbox = []; q.forEach(send); }
 function connectChat(q, fresh) {
   S.fresh = fresh; S.closing = false;
   const w = socket("/ws/chat", q); S.ws = w;
-  w.onmessage = (e) => onEvent(JSON.parse(e.data));
+  w.onmessage = (e) => { if (S.ws === w) onEvent(JSON.parse(e.data)); };
   w.onopen = () => { S.why = ""; chatBar(); flush(); };
   w.onclose = () => {
     if (S.ws !== w) return;
@@ -380,6 +412,8 @@ function renderHome() {
 function goHome(view) {
   if (S.ws) { S.closing = true; const old = S.ws; S.ws = null; old.close(); }
   Object.assign(S, { sid: null, cwd: null, project: null, title: "", tools: {}, perms: {}, stream: null, busy: false, why: "", ctx: null, account: S.st?.default_account || "pc", codexAccount: S.st?.default_codex_account || "pc" });
+  S.outbox = [];
+  loadDefaultPicks();
   $("#messages").innerHTML = ""; store.set("last", null);
   renderPicks(); show(view === "sessions" ? "sessions" : "chat");
 }
@@ -387,6 +421,12 @@ $("#btn-home").onclick = () => goHome();
 async function openSession(s) {
   closeSessionPanels();
   if (S.ws) { const old = S.ws; S.ws = null; old.close(); }
+  S.outbox = [];
+  if (s.id) {
+    loadDefaultPicks();
+    if (!onCodex() && s.model) S.model = s.model;
+    S.codexAccount = s.codex_account || S.st?.default_codex_account || "pc";
+  }
   closeTerm();
   Object.assign(S, { sid: s.id, cwd: s.cwd, project: s.project || null, title: s.title, tools: {}, perms: {}, stream: null, lastSeq: 0, busy: false, ctx: null,
     account: s.id ? s.account || S.st?.default_account || "pc" : S.account });  // CON-32: a session reopens on its own account

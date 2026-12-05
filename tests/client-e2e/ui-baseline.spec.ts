@@ -29,6 +29,8 @@ const cases: Example[] = [
     cookies: { persona: "admin" }, before: { path: "/dashboard/admin/messages", ready: ".admin .card" } },
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
   { name: "console-account", path: "/console/", ready: "#home-field button", activeConsole: true, open: "#chat-acct" },
+  { name: "console-model", path: "/console/", ready: "#home-field button", activeConsole: true, open: "#chat-model",
+    before: { path: "/console/", ready: "#home-field button" } },
   { name: "console-active", path: "/console/", ready: "#home-field button", activeConsole: true },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
@@ -72,6 +74,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         state.accounts.push({ name: "work", label: "pqpgy work", added: "", note: "" },
           { name: "personal", label: lang === "fa" ? "شخصی" : "Personal", added: "", note: "" });
         state.default_account = "work";
+        state.models.claude = ["default", "sonnet", "opus", "haiku", "claude-fable-5-2"];
         await route.fulfill({ json: state });
       });
       if (entry.activeConsole) await page.route("**/console/api/usage*", route => route.fulfill({ json: [
@@ -90,13 +93,13 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.locator("#input").fill(lang === "fa" ? "چیدمان موبایل را بررسی کن." : "Review the mobile layout.");
         await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
         await expect(page.locator("#chat-title .badge")).toBeVisible();
-        await page.evaluate(() => {
+        await page.evaluate(busy => {
           const console = window as any;
-          console.onEvent({ t: "state", busy: true, sid: "fixture" });
+          console.onEvent({ t: "state", busy, sid: "fixture" });
           console.onEvent({ t: "tool", name: "Read", summary: "docs/CONSOLE-UI.md", id: "read", input: {} });
           console.onEvent({ t: "result", id: "read", text: "OK" });
           console.onEvent({ t: "tool", name: "Bash", summary: "npm test", id: "bash", input: { command: "npm test" } });
-        });
+        }, entry.name !== "console-model");
       }
       if (entry.activeConsole) await page.waitForFunction("S.usage.some(a => a.name === 'work')");
       if (!before && entry.open) await page.locator(entry.open).click();

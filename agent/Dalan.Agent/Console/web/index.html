@@ -36,8 +36,11 @@
       <div class="chat-bar">
         <div class="session-controls">
           <span id="chat-state" class="chat-state" role="status"></span>
-          <div class="anchor" id="acct-anchor">
-            <button id="chat-acct" class="button acct-chip" type="button" aria-controls="acct-pop" aria-expanded="false"></button>
+          <div class="session-pickers">
+            <div class="anchor" id="acct-anchor">
+              <button id="chat-acct" class="button session-picker" type="button" aria-controls="acct-pop" aria-expanded="false"></button>
+            </div>
+            <button id="chat-model" class="button session-picker" type="button" aria-controls="model-pop" aria-expanded="false" hidden></button>
           </div>
         </div>
         <div class="chat-what">
@@ -47,6 +50,7 @@
         </div>
       </div>
       <section id="acct-pop" class="popover session-panel" aria-labelledby="session-account-title" hidden></section>
+      <section id="model-pop" class="popover session-panel" aria-labelledby="session-model-title" hidden></section>
       <section id="session-details" class="popover session-panel" aria-labelledby="session-details-title" hidden>
         <h2 id="session-details-title" class="card-title" tabindex="-1" data-t="sessionDetails"></h2>
         <div class="session-details-meta">

@@ -76,14 +76,6 @@ static partial class Accounts
     /// <summary>The account of new sessions: the saved one when it still exists, else pc.</summary>
     public static string Default(Cfg cfg) => cfg.Raw.Str("default_account", PC) is var n && Exists(n) ? n : PC;
 
-    public static void SetDefault(string name)
-    {
-        if (!Exists(name) || Default(Cfg.Load()) == name) return;
-        Cfg.Set(c => c["default_account"] = name);
-        Audit.Write("settings_changed", ("user", "chat"), ("default_account", name));
-    }
-
-    // ---- what a spawned Claude gets -----------------------------------------------------------------------------
     public const string Local = "ollama:";  // a model id starting with this runs on the local Ollama (no account)
     public static readonly string[] ClaudeModels = ["default", "claude-fable-5-2", "opus", "sonnet", "haiku"];
     public static readonly string[] ClaudeEfforts = ["low", "medium", "high", "xhigh", "max"];
@@ -168,6 +160,10 @@ static partial class Accounts
             ["codex_installed"] = Proc.Which(cfg.Codex) != null,
         };
     }
+
+    public static bool IsClaudeModel(Cfg cfg, string model) =>
+        ClaudeModels.Contains(model) || cfg.Raw.Strings("claude_models").Contains(model) ||
+        (model.StartsWith(Local, StringComparison.Ordinal) && LocalModels(cfg).Contains(model));
 
     static List<string> LocalModels(Cfg cfg)
     {

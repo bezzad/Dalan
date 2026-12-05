@@ -502,8 +502,8 @@ class Console(unittest.TestCase):
         started = [x for x in fake_log() if "argv" in x and x["token"] == TOKEN][-1]
         self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], a)  # only a moved, the same session
         self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
-        # CON-32: the pick in the chat is also the default of new sessions; the other open chat keeps its own
-        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "work")
+        # CON-32: the pick in the chat leaves the configured default alone.
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")
         self.assertEqual(chats()[b], "pc")
         # the default set in Settings changes no open chat
         self.post("/api/settings", {"default_account": "pc"})
@@ -518,6 +518,37 @@ class Console(unittest.TestCase):
         self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["account"], "work")
         sa.send({"t": "close"})
         sa.close()
+
+    # Rule: CON-70
+    def test_one_session_one_claude_model(self):
+        a = "aa200000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        b = "bb200000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(a, WORK, "model history")
+        transcript(b, WORK, "other conversation")
+        sa, _, _ = self.chat(sid=a, model="sonnet")
+        sb, _, _ = self.chat(sid=b, model="haiku")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["model"], "sonnet")
+        self.assertEqual(sb.until(lambda e: e.get("t") == "state")[0]["model"], "haiku")
+        sa.send({"t": "session_model", "model": "unknown-model"})
+        self.assertIn("unavailable", sa.until(lambda e: e.get("t") == "error")[0]["text"])
+        sa.send({"t": "session_model", "model": "opus"})
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state" and e.get("model") == "opus")[0]["sid"], a)
+        sa.send({"t": "send", "text": "same conversation"})
+        sa.until(lambda e: e.get("t") == "done")
+        runs = [x["argv"] for x in fake_log() if "--resume" in x.get("argv", []) and "opus" in x.get("argv", [])]
+        self.assertTrue(any(args[args.index("--resume") + 1] == a for args in runs))
+        sb.send({"t": "send", "text": "other conversation"})
+        self.assertEqual(sb.until(lambda e: e.get("t") == "state" and e.get("busy"))[0]["model"], "haiku")
+        sb.until(lambda e: e.get("t") == "done")
+        sa.send({"t": "close"})
+        sa.close()
+        time.sleep(0.3)
+        reopened, _, _ = self.chat(sid=a, model="sonnet")
+        state = reopened.until(lambda e: e.get("t") == "state")[0]
+        self.assertEqual((state["sid"], state["model"]), (a, "opus"))
+        for stream in (reopened, sb):
+            stream.send({"t": "close"})
+            stream.close()
 
     # -- Codex accounts (CON-62..65) ---------------------------------------------------------------------------------
     def codex_accounts(self, st=None):
@@ -612,7 +643,7 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"default_codex_account": "ghost"})[0], 400)
         run, st = self.codex_run()  # the page sends no Codex account: the default one
         self.assertEqual((st["codex_account"], run["home"]), ("cd", str(CONSOLE / "codex" / "cd")))
-        # one chat switches; it is also the default of new Codex chats; the next message runs on it
+        # one chat switches from its next message and keeps the configured default
         (TMP / "codex.log").write_text("")
         s, h, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="cd")
         s.until(lambda e: e.get("t") == "state")
@@ -620,7 +651,7 @@ class Console(unittest.TestCase):
         s.until(lambda e: e.get("t") == "done")
         s.send({"t": "codex_account", "name": "pc"})
         self.assertEqual(s.until(lambda e: e.get("t") == "state" and e.get("codex_account") == "pc")[0]["codex_account"], "pc")
-        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_codex_account"], "pc")
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_codex_account"], "cd")
         s.send({"t": "send", "text": "two"})
         s.until(lambda e: e.get("t") == "done")
         homes = [x["home"] for x in codex_log() if "prompt" in x]
