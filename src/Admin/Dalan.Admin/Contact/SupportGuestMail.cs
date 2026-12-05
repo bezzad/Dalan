@@ -10,11 +10,22 @@ internal sealed partial class SupportGuestMail(
     IDbContextFactory<AdminDb> dbFactory, SupportGuestAccess access, SupportDispatch dispatch, IOptionsMonitor<AdminOptions> options,
     TimeProvider time, ILogger<SupportGuestMail> logger) : BackgroundService
 {
+    private volatile TaskCompletionSource _wake = NewSignal();
+
+    public void Wake() => _wake.TrySetResult();
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            await Task.Delay(TimeSpan.FromSeconds(options.CurrentValue.SupportMailRetrySeconds), time, stoppingToken);
+            try
+            {
+                await _wake.Task.WaitAsync(TimeSpan.FromSeconds(options.CurrentValue.SupportMailRetrySeconds), time, stoppingToken);
+            }
+            catch (TimeoutException) { }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+
+            _wake = NewSignal();
             try
             {
                 await using var db = await dbFactory.CreateDbContextAsync(stoppingToken);
@@ -40,6 +51,8 @@ internal sealed partial class SupportGuestMail(
             }
         }
     }
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [LoggerMessage(LogLevel.Warning, "Support mail delivery will retry ({Error}).")]
     private partial void LogWorkerFailed(string error);

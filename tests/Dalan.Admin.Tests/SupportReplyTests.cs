@@ -31,6 +31,7 @@ public class SupportReplyTests(PostgresServer postgres)
         app.Time.Advance(TimeSpan.FromMinutes(2));
         using var retry = await admin.PostAsJsonAsync(endpoint, new { text = "Please try again", request_id = requestId }, AdminApp.Cancel);
         retry.EnsureSuccessStatusCode();
+        await SupportGuestTests.WaitForMailAsync(() => app.Email.SupportReplies.Count > 0);
         var sent = Assert.Single(app.Email.SupportReplies);
         Assert.Equal("owner@example.com", sent.Email);
         Assert.EndsWith($"/support/{id}", sent.Link, StringComparison.Ordinal);

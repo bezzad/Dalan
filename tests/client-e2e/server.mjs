@@ -28,6 +28,10 @@ const answers = {
   // The app's own numbers: their defaults are enough here.
   "/api/settings": {},
   "/api/auth/settings": {},
+  "/api/admin/contact": { rows: [
+    { id: 8, user_id: 11, email: "guest@example.com", text: "The site does not open after setup.",
+      address: "203.0.113.8", port: 42000, at: "2026-12-03T16:00:00Z", read: false },
+  ] },
   "/api/admin/support": { rows: [
     { id: 8, subject: "Install mysite", email: "guest@example.com", user_id: 11,
       preview: "The site does not open after setup.", updated_at: "2026-12-03T16:00:00Z", unread: true, resolved: false },

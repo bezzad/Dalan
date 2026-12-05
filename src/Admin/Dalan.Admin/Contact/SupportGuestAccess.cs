@@ -156,7 +156,7 @@ internal sealed partial class SupportGuestAccess(
         return AdminJson.Ok(new { topic.Id });
     }
 
-    public async Task<IResult> ResendAsync(HttpContext http)
+    public async Task<IResult> ResendAsync(HttpContext http, SupportGuestMail mailWorker)
     {
         http.Response.Headers.CacheControl = "no-store";
         var request = await AdminJson.ReadAsync<ResendRequest>(http);
@@ -176,7 +176,7 @@ internal sealed partial class SupportGuestAccess(
             if (link != null)
             {
                 await transaction.CommitAsync(cancellation);
-                await DeliverAsync(link.Id, cancellation);
+                mailWorker.Wake();
             }
         }
         return Results.Accepted();

@@ -120,16 +120,29 @@ export function supportForm(context: Context, draft = "", compact = false): HTML
   return form;
 }
 
+export function supportLauncher(t: Translate, open: () => void): HTMLButtonElement {
+  return h("button", { type: "button", class: "support-launch", "aria-haspopup": "dialog", onclick: open },
+    glyph("chats"), t("supportTitle"));
+}
+
 export function supportBubble(context: Context, path: string, install: () => { name?: string; error?: string } = () => ({})): HTMLElement {
   const t = context.language.t.bind(context.language);
   const dialog = h("dialog", { class: "modal support-panel", "aria-label": t("supportTitle") });
-  const launch = h("button", { type: "button", class: "support-launch", "aria-haspopup": "dialog",
-    onclick: () => { dialog.showModal(); } }, glyph("chats"), t("supportTitle"));
+  const launch = supportLauncher(t, () => {
+    dialog.showModal();
+    if (loadedFaq) return;
+    loadedFaq = true;
+    void api.publicSettings().then(numbers => {
+      faq = faqItems(context.language.current, numbers, value => context.language.number(value));
+      if (!started) suggestions();
+    }, () => { loadedFaq = false; });
+  });
   const area = h("div", { class: "column support-panel-body" });
   const question = h("input", { type: "search", placeholder: t("supportAsk"), "aria-label": t("supportAsk") });
   const results = h("div", { class: "column support-suggestions", "aria-live": "polite" });
   let faq: { question: string; answer: string }[] = [];
   let started = false;
+  let loadedFaq = false;
 
   function suggestions(): void {
     results.replaceChildren(...supportGuides(question.value, path).map(guide => h("section", { class: "card column" },
@@ -152,10 +165,6 @@ export function supportBubble(context: Context, path: string, install: () => { n
       h("button", { type: "button", class: "primary", onclick: start }, t("supportWrite")),
       linkButton("/support", t("supportMine"), { go: context.go })));
   suggestions();
-  void api.publicSettings().then(numbers => {
-    faq = faqItems(context.language.current, numbers, value => context.language.number(value));
-    if (!started) suggestions();
-  }, () => {});
   dialog.append(h("div", { class: "row support-panel-head" }, glyph("chats"), h("h2", {}, t("supportTitle")),
     h("button", { type: "button", class: "round", title: t("close"), "aria-label": t("close"),
       onclick: () => dialog.close() }, glyph("x"))), area);

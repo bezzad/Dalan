@@ -38,7 +38,8 @@ public static class AdminService
         services.AddSingleton<SupportDispatch>();
         services.AddSingleton<SupportChallenges>();
         services.AddSingleton<SupportGuestAccess>();
-        services.AddHostedService<SupportGuestMail>();
+        services.AddSingleton<SupportGuestMail>();
+        services.AddHostedService(provider => provider.GetRequiredService<SupportGuestMail>());
         return services;
     }
 

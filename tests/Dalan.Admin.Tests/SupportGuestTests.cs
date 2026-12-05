@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using Dalan.Testing;
@@ -84,7 +85,15 @@ public class SupportGuestTests(PostgresServer postgres)
         using var resent = await visitor.PostAsJsonAsync("/api/support/guest/resend",
             new { id, email = "guest@example.com", challenge_id = challenge.Id, challenge_answer = challenge.Answer }, AdminApp.Cancel);
         Assert.Equal(HttpStatusCode.Accepted, resent.StatusCode);
+        await WaitForMailAsync(() => app.Email.Links.Count > 0);
         Assert.Single(app.Email.Links);
+    }
+
+    internal static async Task WaitForMailAsync(Func<bool> delivered)
+    {
+        var wait = Stopwatch.StartNew();
+        while (!delivered() && wait.Elapsed < TimeSpan.FromSeconds(5))
+            await Task.Delay(20, AdminApp.Cancel);
     }
 
     internal static async Task<(Guid Id, string Answer)> ChallengeAsync(DalanApp app, HttpClient visitor)

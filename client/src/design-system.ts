@@ -9,7 +9,7 @@ import { keepMenusInside } from "./menuFit.ts";
 import { headerTools, siteBrand } from "./public.ts";
 import { badge, methodCard, settingRow } from "./settings/row.ts";
 import { dataTable } from "./table.ts";
-import { supportBubble } from "./support.ts";
+import { supportLauncher } from "./support.ts";
 import { Theme } from "./theme.ts";
 import { toast, toastRegion } from "./toast.ts";
 
@@ -93,7 +93,7 @@ function start(): void {
             smallButton(word("Success", "موفقیت"), notify),
             smallButton(word("Information", "اطلاع‌رسانی"), () => toast(word("Example notice.", "اعلان نمونه."), "info")),
             smallButton(word("Error", "خطا"), () => toast(word("Example failed.", "نمونه ناموفق بود."), "error"))))),
-      ), toastRegion(), supportBubble({ language, loggedIn: true, email: "test@example.com", go: notify }, "/guide/bot"));
+      ), toastRegion(), supportLauncher(t, notify));
   }
 
   keepMenusInside();

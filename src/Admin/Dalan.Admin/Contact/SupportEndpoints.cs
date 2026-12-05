@@ -47,7 +47,7 @@ internal static class SupportEndpoints
 
         var guest = support.MapGroup("/guest");
         guest.MapPost("/verify", (HttpContext http, SupportGuestAccess access, SupportDispatch dispatch) => access.VerifyAsync(http, dispatch));
-        guest.MapPost("/resend", (HttpContext http, SupportGuestAccess access) => access.ResendAsync(http));
+        guest.MapPost("/resend", (HttpContext http, SupportGuestAccess access, SupportGuestMail mail) => access.ResendAsync(http, mail));
         guest.MapGet("/{id:long}", ReadGuestAsync);
         guest.MapPost("/{id:long}/replies", ReplyGuestAsync);
 
