@@ -10,3 +10,5 @@ The embedded `dalan console` uses Dalan's [UI foundations](UI.md). The agent ser
 In an active chat, keep the title and project beside New session, with the status and account controls together. The app header keeps the same Settings button on every view. Session details sit beside the session title. Keep session panels in the page flow beneath the header. Composer icons use the composer row size and align with the message field.
 
 Keep full label line boxes so letters with descenders render in both writing directions. The Claude account picker uses the Settings quota meters for both windows, with a label for missing usage or reset data.
+
+Account and Claude model use the same Button sizing in the session row. Open one panel at a time below the header and show the current choice in its button.

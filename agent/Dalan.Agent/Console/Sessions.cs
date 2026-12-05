@@ -159,6 +159,8 @@ static partial class Sessions
             i["allowed"] = i.Str("cwd").Length > 0 && Policy.Inside(i.Str("cwd"), allowed);
             i["project"] = cfg.ProjectOf(i.Str("cwd"), picked.Str(id))?.Name;
             i["account"] = AccountOf(id);
+            i["codex_account"] = CodexAccounts.Of(id);
+            i["model"] = ModelOf(id);
             i["archived"] = arch.Contains(id);
             i["active"] = act.TryGetValue(id, out var a) ? a : now - i.Num("last_activity") < Recent ? "recent" : "";
             Named(cfg, i, name > 0);
@@ -234,6 +236,7 @@ static partial class Sessions
         lock (CacheGate) Cache.Remove(p);
         foreach (var d in new[] { p[..^".jsonl".Length], Path.Combine(Paths.Claude, "file-history", sid) })
             if (Directory.Exists(d) && new DirectoryInfo(d).LinkTarget == null) Directory.Delete(d, true);
+        if (ModelOf(sid) != null) Store.Update(d => ((JsonObject)d["session_models"]!).Remove(sid));
         if (Archived().Contains(sid)) SetArchived(sid, false);
         return "";
     }
@@ -262,6 +265,15 @@ static partial class Sessions
     {
         if (sid == null || Store.Doc.O("session_accounts").Str(sid) == name) return;
         Store.Update(d => ((JsonObject)d["session_accounts"]!)[sid] = name);
+    }
+
+    public static string? ModelOf(string? sid) =>
+        sid != null && Store.Doc.O("session_models").Str(sid) is { Length: > 0 } model ? model : null;
+
+    public static void SetModel(string? sid, string model)
+    {
+        if (sid == null || ModelOf(sid) == model) return;
+        Store.Update(d => ((JsonObject)d["session_models"]!)[sid] = model);
     }
 
     public static void SetProject(string sid, string? name)

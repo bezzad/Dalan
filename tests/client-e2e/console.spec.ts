@@ -782,3 +782,37 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     await expect(page.locator("#acct-pop .account-option").first().locator('[role="meter"]')).toHaveCount(0);
   });
 }
+
+for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], ["fa", "dark"]] as const) {
+  test(`CON-70 equal account and model buttons, session-only defaults in ${lang} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript(() => localStorage.setItem("ac.model.claude", '"sonnet"'));
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work account" });
+      state.models.claude = ["default", "sonnet", "opus", "haiku", "claude-custom"];
+      await route.fulfill({ json: state });
+    });
+    await openNewSession(page, lang, theme);
+    const account = page.locator("#chat-acct"), model = page.locator("#chat-model");
+    const a = (await account.boundingBox())!, b = (await model.boundingBox())!;
+    expect(Math.abs(a.width - b.width)).toBeLessThan(0.1);
+    expect(a.height).toBe(b.height);
+    expect(a.y).toBe(b.y);
+    await account.click();
+    await model.click();
+    await expect(page.locator("#acct-pop")).toBeHidden();
+    const panel = page.locator("#model-pop");
+    await expect(panel.getByRole("button", { name: "custom" })).toBeVisible();
+    await panel.getByRole("button", { name: "Opus" }).click();
+    await expect(panel).toBeHidden();
+    await expect(model).toBeFocused();
+    // Deliver the server's acknowledgement. It updates the active session's label only.
+    await page.evaluate(`onEvent({ t: "state", engine: "claude", model: "opus", effort: "default", busy: false });`);
+    await expect(model).toContainText("Opus");
+    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude"))).toBe('"sonnet"');
+    await page.locator("#btn-home").click();
+    await expect(model).toContainText("Sonnet");
+    await expect(account).not.toContainText("Work account");
+  });
+}

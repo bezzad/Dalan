@@ -422,6 +422,7 @@ sealed partial class Chat : Hub
         Sessions.Adopt(sid, "chat");
         Sessions.SetProject(sid, Project);
         Sessions.SetAccount(sid, Account);
+        if (Engine == "claude") Sessions.SetModel(sid, Model);
         CodexAccounts.SetOf(sid, CodexAccount);
         Audit.Write("session_created", ("sid", sid), ("cwd", Cwd), ("account", Account), ("who", Who), ("project", Project));
         var key = Fork == null ? newKey : null;  // a Codex thread started before the id moves to it
@@ -485,6 +486,12 @@ sealed partial class Chat : Hub
             {
                 case "send": Send(msg.Str("text").Trim(), msg.A("images").Select(i => i?.ToString() ?? "").Where(i => i.Length > 0).ToList()); break;
                 case "config": Configure(msg); break;
+                case "session_model":
+                    var model = msg.Str("model");
+                    if (Engine != "claude" || !Accounts.IsClaudeModel(cfg, model))
+                        Emit(new JsonObject { ["t"] = "error", ["text"] = "model is unavailable for this session" });
+                    else Configure(msg, sessionModel: true);
+                    break;
                 case "perm": Answer(msg.Str("id"), msg.Bool("allow")); break;
                 case "remember": Remember(msg.Str("id"), msg.Str("scope")); break;
                 case "end": End(msg.Bool("archive")); break;  // ⏻ End session / 🗄 Archive in the chat bar
@@ -496,7 +503,7 @@ sealed partial class Chat : Hub
                     Write(new JsonObject { ["type"] = "control_request", ["request_id"] = $"int-{DateTime.UtcNow.Ticks}", ["request"] = new JsonObject { ["subtype"] = "interrupt" } });
                     Audit.Write("interrupt", ("sid", Sid));
                     break;
-                case "codex_account":  // CON-64: from the next Codex message; also the default of new Codex chats
+                case "codex_account":  // CON-64: from the next message in this chat
                 {
                     var cn = msg.Str("name");
                     if (!CodexAccounts.Exists(cn)) { Emit(new JsonObject { ["t"] = "error", ["text"] = $"unknown Codex account {cn}" }); break; }
@@ -506,18 +513,13 @@ sealed partial class Chat : Hub
                         CodexAccount = cn;
                         CodexAccounts.SetOf(Sid, cn);
                     }
-                    CodexAccounts.SetDefault(cn);
                     Emit(State());
                     break;
                 }
                 case "account":
                     var name = msg.Str("name");
                     if (!Accounts.Exists(name)) Emit(new JsonObject { ["t"] = "error", ["text"] = $"unknown account {name}" });
-                    else
-                    {
-                        SwitchAccount(name);
-                        if (Engine == "claude") Accounts.SetDefault(name);  // CON-32: the pick is also the default of new sessions
-                    }
+                    else SwitchAccount(name);
                     break;
             }
         }
@@ -593,12 +595,13 @@ sealed partial class Chat : Hub
     }
 
     /// <summary>🔀 engine, model, effort, mode from the page: the next message uses them (a Claude restarts, --resume).</summary>
-    void Configure(JsonObject msg)
+    void Configure(JsonObject msg, bool sessionModel = false)
     {
-        var engine = msg.Str("engine") is "claude" or "codex" ? msg.Str("engine") : Engine;
+        var engine = !sessionModel && msg.Str("engine") is ("claude" or "codex") ? msg.Str("engine") : Engine;
         var model = msg.Str("model") is { Length: > 0 } m ? m : Model;
-        var effort = msg.Str("effort") is { Length: > 0 } e ? e : Effort;
-        var mode = Modes.Contains(msg.Str("mode")) ? msg.Str("mode") : Mode;
+        if (engine == "claude" && Engine != engine) model = Sessions.ModelOf(Sid) ?? model;
+        var effort = !sessionModel && msg.Str("effort") is { Length: > 0 } e ? e : Effort;
+        var mode = !sessionModel && Modes.Contains(msg.Str("mode")) ? msg.Str("mode") : Mode;
         if ((engine, model, effort, mode) == (Engine, Model, Effort, Mode)) return;
         if (Busy) { Emit(new JsonObject { ["t"] = "error", ["text"] = "answering now: stop it (■) before switching" }); return; }
         DenyAll("switch", "switch");
@@ -606,6 +609,7 @@ sealed partial class Chat : Hub
         Audit.Write("setup_switch", ("sid", Sid), ("old", SetupJson()),
             ("new", new JsonObject { ["engine"] = engine, ["model"] = model, ["effort"] = effort, ["mode"] = mode }));
         (Engine, Model, Effort, Mode) = (engine, model, effort, mode);
+        if (sessionModel) Sessions.SetModel(Sid, Model);
         Emit(State(false));
     }
 
@@ -840,7 +844,10 @@ sealed partial class Chat : Hub
             cwd = Policy.Real(cwd);
         }
         project = cfg.ProjectOf(cwd, project)?.Name;
-        var c = new Chat(cfg, cwd!, account, codexAccount, sid, who, setup.Str("engine") is { Length: > 0 } e ? e : "claude", setup.Str("model") is { Length: > 0 } m ? m : "default",
+        var engine = setup.Str("engine") is { Length: > 0 } e ? e : "claude";
+        var requestedModel = setup.Str("model") is { Length: > 0 } m ? m : "default";
+        var model = engine == "claude" ? Sessions.ModelOf(sid) ?? requestedModel : requestedModel;
+        var c = new Chat(cfg, cwd!, account, codexAccount, sid, who, engine, model,
             setup.Str("effort") is { Length: > 0 } f ? f : "default", setup.Str("mode") is { Length: > 0 } md ? md : "default", project) { Fork = source };
         if (sid != null) lock (All) All[sid] = c;
         Audit.Write("chat_opened", ("sid", sid ?? "(new)"), ("cwd", cwd), ("project", project), ("account", account), ("who", who), ("fork_of", source));

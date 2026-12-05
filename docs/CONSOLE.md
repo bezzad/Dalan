@@ -39,7 +39,7 @@ In the chat, every code block has a copy button at its top right (CON-30), and t
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
-same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
+same conversation. Settings sets the defaults for new sessions. Choices in a session leave the defaults and other open sessions unchanged. Use the model button beside the account in Claude chats to choose a model for that session. An idle session resumes the conversation on that model and remembers it when reopened (CON-70). In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
@@ -47,7 +47,7 @@ button and a one-time code; sign in on any device, enter the code, and the accou
 On the PC: `dalan console codex-accounts add work` (the same device code, in the terminal) or
 `printenv OPENAI_API_KEY | dalan console codex-accounts add team --api-key`. The radio button sets the default
 Codex account of new Codex chats; in a Codex chat, the account button beside its state switches only that chat, from
-its next message, and becomes the default too. Each named account has its own folder
+its next message. The configured default stays the same. Each named account has its own folder
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 

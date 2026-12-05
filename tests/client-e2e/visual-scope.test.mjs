@@ -27,7 +27,7 @@ test("public guide index is captured for public page edits and requested guide r
 
 
 test("console changes include the component gallery and keep the affected area scoped", () => {
-  const console = ["console-account", "console-active", "console-chat", "console-settings", "gallery-console"];
+  const console = ["console-account", "console-active", "console-chat", "console-model", "console-settings", "gallery-console"];
   assert.deepEqual(selectVisualCases(["agent/Dalan.Agent/Console/web/console-controls.css", "tests/client-e2e/console.spec.ts"]), console);
   assert.deepEqual(selectVisualCases([], "console"), console);
 });

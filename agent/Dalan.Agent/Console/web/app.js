@@ -12,6 +12,7 @@ async function loadState() {
   S.st = await api("/api/state");
   if (!S.cwd) S.account = S.st.default_account || "pc";
   if (!S.cwd) S.codexAccount = S.st.default_codex_account || "pc";  // CON-64
+  if (!S.cwd) loadDefaultPicks();
   renderPicks();
   if (S.view === "settings") renderSettings();
 }
