@@ -25,6 +25,9 @@ internal sealed partial class NoEmailSender(ILogger<NoEmailSender> logger) : IEm
     public Task<bool> SendAlertAsync(string email, string title, string text, string link, CancellationToken cancellationToken) =>
         Task.FromResult(false);
 
+    public Task<bool> SendSupportAsync(string email, string? reply, string link, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
+
     [LoggerMessage(LogLevel.Error, "A login email was asked for, but Notification:EmailProvider is not set. Nobody can log in by email.")]
     private static partial void LogNoProvider(ILogger logger);
 }
@@ -79,6 +82,9 @@ internal sealed partial class LogEmailSender(
         (options.CurrentValue.LogEmailAddresses ?? "")
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Contains(email, StringComparer.OrdinalIgnoreCase);
+
+    public Task<bool> SendSupportAsync(string email, string? reply, string link, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
 
     [LoggerMessage(LogLevel.Information, "Email (not sent, log sender): login code for {Email} is {Code}")]
     private static partial void LogCode(ILogger logger, string email, string code);

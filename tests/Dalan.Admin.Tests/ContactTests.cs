@@ -20,7 +20,7 @@ public class ContactTests(PostgresServer postgres)
         var (admin, _) = await app.AdminAsync();
         var visitor = DalanApp.From(app.Browser(), "203.0.113.9:40000");
 
-        var response = await SendAsync(visitor, "Ali@Example.com", "  How much is it?  ");
+        var response = await SupportGuestTests.SendGuestAsync(app, visitor, "Ali@Example.com", "  How much is it?  ");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var message = Assert.Single(await MessagesAsync(admin));
@@ -41,7 +41,7 @@ public class ContactTests(PostgresServer postgres)
 
         foreach (var email in new[] { "", "not-an-email" })
         {
-            var response = await SendAsync(DalanApp.From(app.Browser(), "203.0.113.42:43000"), email, "Hi");
+            var response = await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.42:43000"), email, "Hi");
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal("bad_email", await response.ErrorCodeAsync());
         }
@@ -88,21 +88,21 @@ public class ContactTests(PostgresServer postgres)
         await using var app = await AdminApp.StartAsync(postgres, ("Admin:ContactMaxLength", "10"), ("Admin:ContactPerAddressPerDay", "2"));
         var visitor = DalanApp.From(app.Browser(), "203.0.113.30:42000");
 
-        var tooLong = await SendAsync(visitor, "ali@example.com", "12345678901");
+        var tooLong = await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "12345678901");
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
         Assert.Equal("bad_text", await tooLong.ErrorCodeAsync());
-        Assert.Equal("bad_text", await (await SendAsync(visitor, "ali@example.com", "   ")).ErrorCodeAsync());
+        Assert.Equal("bad_text", await (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "   ")).ErrorCodeAsync());
 
-        Assert.Equal(HttpStatusCode.Created, (await SendAsync(visitor, "ali@example.com", "1234567890")).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await SendAsync(visitor, "ali@example.com", "Hi")).StatusCode);
-        var third = await SendAsync(visitor, "ali@example.com", "Hi");
+        Assert.Equal(HttpStatusCode.Created, (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "1234567890")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "Hi")).StatusCode);
+        var third = await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "Hi");
         Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
         Assert.Equal("too_many_messages", await third.ErrorCodeAsync());
 
         // Another address is not held back, and a day later this one may send again.
-        Assert.Equal(HttpStatusCode.Created, (await SendAsync(DalanApp.From(app.Browser(), "203.0.113.31:42000"), "b@example.com", "Hi")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.31:42000"), "b@example.com", "Hi")).StatusCode);
         app.Time.Advance(TimeSpan.FromHours(24));
-        Assert.Equal(HttpStatusCode.Created, (await SendAsync(visitor, "ali@example.com", "Hi")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SupportGuestTests.SendGuestAsync(app, visitor, "ali@example.com", "Hi")).StatusCode);
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public class ContactTests(PostgresServer postgres)
     {
         await using var app = await AdminApp.StartAsync(postgres);
         var (admin, adminId) = await app.AdminAsync();
-        (await SendAsync(DalanApp.From(app.Browser(), "203.0.113.41:43000"), "ali@example.com", "First")).EnsureSuccessStatusCode();
-        (await SendAsync(DalanApp.From(app.Browser(), "203.0.113.41:43001"), "ali@example.com", "Second")).EnsureSuccessStatusCode();
+        (await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.41:43000"), "ali@example.com", "First")).EnsureSuccessStatusCode();
+        (await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.41:43001"), "ali@example.com", "Second")).EnsureSuccessStatusCode();
         var messages = await MessagesAsync(admin);
         Assert.Equal(["Second", "First"], messages.Select(m => m.GetProperty("text").GetString()));
         var id = messages[1].GetProperty("id").GetInt64();

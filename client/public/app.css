@@ -957,7 +957,7 @@ main.login {
 .login-corner { position: absolute; inset-block-start: calc(16px + var(--safe-top)); inset-inline-end: 16px; display: flex; gap: var(--space-s); }
 .login-head { flex: none; margin: 0; font-size: inherit; overflow: visible; white-space: normal; }
 .login-head a { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
-.login-logo { display: flex; }
+.login-logo { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--brand); color: var(--on-brand); }
 .login-logo .gate { width: 56px; height: 56px; }
 .login-head .brand { font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
 :lang(fa) .login-head .brand { letter-spacing: 0; }
@@ -1551,3 +1551,56 @@ ol.changelog .what { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
 .gallery-title { font-size: var(--text-title); }
 .gallery-body input[aria-invalid="true"] { border-color: var(--danger); }
 .gallery-body .setting-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+
+/* Support uses the shared button, card, modal and message styles. */
+.support-launch {
+  position: fixed;
+  inset-block-end: max(var(--space-m), calc(var(--safe-bottom) + var(--space-s)));
+  inset-inline-end: max(var(--space-m), var(--safe-right));
+  z-index: 5;
+  gap: var(--space-s);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 18px rgb(0 0 0 / .16);
+}
+[dir="rtl"] .support-launch {
+  inset-inline-end: auto;
+  inset-inline-start: max(var(--space-m), var(--safe-right));
+}
+.support-launch svg, .support-panel-head > svg { inline-size: 20px; block-size: 20px; color: var(--brand); }
+dialog.modal.support-panel {
+  inset-block: auto max(var(--space-m), calc(var(--safe-bottom) + var(--space-s)));
+  inset-inline: auto max(var(--space-m), var(--safe-right));
+  margin: 0;
+  inline-size: min(390px, calc(100% - 32px));
+  max-block-size: min(640px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 48px));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+[dir="rtl"] dialog.modal.support-panel {
+  inset-inline: max(var(--space-m), var(--safe-right)) auto;
+}
+.support-panel-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface);
+  padding: var(--space-s) var(--space-m);
+  border-block-end: 1px solid var(--line);
+}
+.support-panel-head h2 { margin: 0; flex: 1; font-size: 1rem; }
+.support-panel-body { padding: var(--space-m); }
+.support-intro { font-size: 1.2rem; font-weight: 650; }
+.support-suggestions { max-block-size: 14rem; overflow: auto; }
+.support-suggestions .card { padding: var(--space-s); }
+.support-field { gap: var(--space-s); }
+.support-form textarea { resize: vertical; }
+.support-challenge img { inline-size: auto; max-inline-size: 100%; align-self: start; border-radius: var(--radius-s); }
+.support-preview { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.support-thread .messages { min-inline-size: 0; }
+@media (max-width: 560px) {
+  .support-launch { inset-block-end: max(68px, calc(var(--safe-bottom) + 52px)); }
+  dialog.modal.support-panel { inset-block-end: max(12px, var(--safe-bottom)); }
+}

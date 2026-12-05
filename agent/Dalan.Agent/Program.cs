@@ -152,8 +152,12 @@ static async Task<int> UpdateAsync(Command command, AgentConfig config, ConfigFi
     var folder = Launcher.DefaultFolder;
     if (await new Updater(http, folder, Path.GetFileName(Environment.ProcessPath!), Console.Out).DownloadAsync(Launcher.InstalledVersion(folder, AgentVersion.Current), default)
         is not { } version)
+    {
+        Launcher.RefreshFile(folder, Environment.ProcessPath!, AgentVersion.Current, Console.Out);  // AGT-33
         return 0;
+    }
     Launcher.MakeCurrent(folder, version);
+    Launcher.RefreshFile(folder, Environment.ProcessPath!, AgentVersion.Current, Console.Out);  // AGT-33
     Console.WriteLine($"Version {version} is ready.");
     if (!Installer(file).Restart()) Console.WriteLine("\"dalan start\" runs it from its next start.");  // AGT-31
     return 0;
@@ -231,6 +235,7 @@ static async Task<int> RunAsync(Command command, AgentConfig config, IReadOnlyLi
         auto = new AutoUpdate(updater, folder, client.Version, () => client.LastRequestAt, stop.Cancel, Console.Out)
         {
             Report = report => UpdateReports.PostAsync(http, key, report, stop.Token),
+            MayRestart = Dalan.WebConsole.Updates.MayRestart,  // CON-67: not while the console is in use or the switch is off
         };
         client.OnUpdate = update => auto.OnUpdateAsync(update, stop.Token);
         var self = Path.GetFileName(Path.GetDirectoryName(Environment.ProcessPath!))!;
@@ -249,7 +254,12 @@ static async Task<int> RunAsync(Command command, AgentConfig config, IReadOnlyLi
         {
             using var download = Client(server, TimeSpan.FromMinutes(10), config);
             return await ConsoleUpdate.RunAsync(new Updater(download, folder, Path.GetFileName(Environment.ProcessPath!), Console.Out),
-                folder, client.Version, report, code => _ = Task.Delay(1500).ContinueWith(_ => Environment.Exit(code), TaskScheduler.Default),
+                folder, client.Version, report, code => _ = Task.Run(async () =>
+                {
+                    await Task.Delay(1500);
+                    await Dalan.WebConsole.Updates.BeforeExit();  // CON-67: an automatic run waits for an idle console
+                    Environment.Exit(code);
+                }),
                 stop.Token);
         };
     ConsoleSetup.StartInside(sites, Console.Out);

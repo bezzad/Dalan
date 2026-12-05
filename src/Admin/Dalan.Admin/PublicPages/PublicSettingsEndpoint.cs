@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 namespace Dalan.Admin.PublicPages;
 
 internal sealed record PublicSettingsJson(
-    int HistoryMessages, int HistoryDays, int AccessLogDays, int FileDays, int UpdateExpirySeconds, string SiteUrl, string BotApiUrl, int ContactMaxLength,
+    int HistoryMessages, int HistoryDays, int AccessLogDays, int FileDays, int UpdateExpirySeconds, string SiteUrl, string BotApiUrl, int ContactMaxLength, int SupportSubjectMaxLength,
     string Version, string SitesDomain);
 
 /// <summary>
@@ -27,6 +27,7 @@ internal static class PublicSettingsEndpoint
             configuration["Admin:SiteUrl"] ?? "",
             configuration["Admin:BotApiUrl"] ?? "",
             configuration.GetValue<int>("Admin:ContactMaxLength"),
+            configuration.GetValue<int>("Admin:SupportSubjectMaxLength"),
             // CLI-72: the footer shows it. /health is private (OPS-06), so the page reads it here.
             configuration["Dalan:Version"] ?? "dev",
             // CLI-97: the guide of Login with Dalan prints the sites' addresses.

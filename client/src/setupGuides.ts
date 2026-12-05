@@ -3,7 +3,7 @@
 // CLI-147: both pick one of the builder's bots or sites from one list, or make a new one. CLI-148: a token or key fills
 // every command after it. CLI-149: "With AI" gives the same bot or site to an AI assistant, with a ready prompt.
 import { linkButton } from "./buttons.ts";
-import { api, type MySites, type Site } from "./api.ts";
+import { api, ApiError, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
 import { defaultSiteName, serviceCommands } from "./appGuide.ts";
 import { ask } from "./ask.ts";
@@ -40,7 +40,10 @@ const deviceNote: Partial<Record<Device, TextKey>> = { pi: "piNote", windows: "w
 export const guideRequests = 10;
 
 const note = (text: string) => h("p", { class: "note" }, text);
-const fail = (t: FlowContext["t"]) => (failure: unknown) => toast(t(errorText(failure)), "error");
+const fail = (t: FlowContext["t"], surface?: HTMLElement) => (failure: unknown) => {
+  if (surface && failure instanceof ApiError) surface.dataset.supportError = failure.code;
+  toast(t(errorText(failure)), "error");
+};
 
 /** The systems a terminal line (a token or a key) is set on; Windows sets it in PowerShell (CLI-135). */
 const shells: readonly Device[] = ["linux", "windows", "macos"];
@@ -119,6 +122,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
 
   /** The parts that follow the name as it is typed, without a redraw that would take the focus. */
   function drawName(): void {
+    element.dataset.supportApp = name();
     runBox.replaceChildren(command(commands().run, t));
     nameNote.textContent = t("siteNameNote").replace("{url}", address());
     // CLI-149: the key line and the prompt come with the first good name, as it is typed.
@@ -213,7 +217,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
       toast(t("loginKeyMade"));
       draw();
     } catch (failure) {
-      fail(t)(failure);
+      fail(t, element)(failure);
     }
   }
 
@@ -316,7 +320,7 @@ export function botFlow(context: FlowContext): HTMLElement {
         toast(t("botMade"));
         draw();
       } catch (failure) {
-        fail(t)(failure);
+        fail(t, element)(failure);
       } finally {
         create.disabled = false;
       }
@@ -330,6 +334,7 @@ export function botFlow(context: FlowContext): HTMLElement {
 
   function draw(): void {
     const current = bot();
+    element.dataset.supportApp = current?.username ?? "";
     if (mode === "ai") {
       page(element, t, n, mode, switchTo, [
         { title: t("aiStepPickBot"), body: pickPart() },
@@ -378,7 +383,7 @@ export function botFlow(context: FlowContext): HTMLElement {
       toast(t("tokenMade"));
       draw();
     } catch (failure) {
-      fail(t)(failure);
+      fail(t, element)(failure);
     }
   }
 

@@ -46,6 +46,7 @@ const ICONS = {
   image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 19"/>',
   paste: '<path d="M9 3h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
@@ -63,9 +64,19 @@ function icon(name, size = 20) {
   s.innerHTML = ICONS[name] || "";  // our own constants above
   return s;
 }
+/** An action using the shared console Button. Keep submit buttons explicit. */
+function button(props = {}, ...children) {
+  const { class: variant, ...attributes } = props;
+  const content = children.map(child => typeof child === "string" ? h("span", { class: "button-label" }, child) : child);
+  return h("button", { type: "button", ...attributes, class: "button" + (variant ? " " + variant : "") }, ...content);
+}
+function setPopover(trigger, panel, open) {
+  trigger.setAttribute("aria-expanded", String(open));
+  panel.hidden = !open;
+}
 /** A button with an icon only: its name is the tooltip and the screen reader's label. */
 function iconButton(name, label, onclick, cls = "") {
-  return h("button", { type: "button", class: "icon-btn " + cls, title: label, "aria-label": label, onclick }, icon(name));
+  return button({ class: "icon-btn " + cls, title: label, "aria-label": label, onclick }, icon(name));
 }
 /** Put the icons named in data-icon into static buttons (index.html). */
 function drawIcons(root = document) { $$("[data-icon]", root).forEach((el) => { if (!el.querySelector("svg")) el.prepend(icon(el.dataset.icon)); }); }
@@ -84,7 +95,7 @@ function toast(text, kind = "ok") {
 function dialog(body, buttons) {
   return new Promise((done) => {
     const d = h("dialog", { class: "modal" }, h("form", { method: "dialog" }, ...body,
-      h("div", { class: "actions" }, ...buttons.map((b) => h("button", { value: b.value, class: b.cls || "" }, b.label)))));
+      h("div", { class: "actions" }, ...buttons.map((b) => button({ type: "submit", value: b.value, class: b.cls || "" }, b.label)))));
     d.addEventListener("close", () => { const v = d.returnValue; d.remove(); done(v); });
     document.body.append(d); d.showModal();
   });
@@ -121,12 +132,13 @@ function card(title, ...parts) { return h("section", { class: "card" }, h("h2", 
 const level = (used) => used >= 85 ? "bad" : used >= 70 ? "warn" : "ok";
 /** A limit's bar: "42% used · resets in 2h 10m". v: {used, resets_at} or null. */
 function meter(label, v) {
-  if (!v) return h("div", { class: "meter none" }, h("span", { class: "meter-label" }, label), h("span", { class: "note" }, "—"));
+  if (!Number.isFinite(v?.used)) return h("div", { class: "meter none" }, h("span", { class: "meter-label" }, label), h("span", { class: "note" }, t("usageUnavailable")));
+  const reset = Date.parse(v.resets_at);
   return h("div", { class: "meter " + level(v.used) },
     h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), h("b", {}, t("usedPct", { n: L.num(v.used) }))),
     h("div", { class: "meter-bar", role: "meter", "aria-valuenow": v.used, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": label },
       h("i", { style: `inline-size:${Math.min(100, v.used)}%` })),
-    h("small", { class: "note" }, v.note ?? t("resetsIn", { t: L.left(v.resets_at) })));
+    h("small", { class: "note" }, v.note ?? (Number.isFinite(reset) ? t("resetsIn", { t: L.left(v.resets_at) }) : t("resetUnavailable"))));
 }
 /** Nested usage rings (outer to inner), each its own colour by its own level: used % or null (an empty grey track). */
 function ring(values) {

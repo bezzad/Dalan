@@ -211,6 +211,29 @@ export interface ContactMessage {
   read: boolean;
 }
 
+export interface SupportTopic {
+  id: number;
+  subject: string | null;
+  preview: string;
+  updated_at: string;
+  resolved: boolean;
+  unread: boolean;
+  user_id: number | null;
+  email: string | null;
+}
+
+export interface SupportMessage { id: number | null; text: string; at: string; from_support: boolean }
+export interface SupportHistory {
+  id: number;
+  subject: string | null;
+  read: boolean;
+  resolved: boolean;
+  before: number | null;
+  sender: { user_id: number | null; email: string; guest_verified_at: string | null } | null;
+  messages: SupportMessage[];
+}
+export interface SupportChallenge { id: string; image_url: string; audio_url: string }
+
 /** ADM-21: one archive of the server. */
 export interface Backup {
   name: string;
@@ -639,9 +662,19 @@ export const api = {
   /** CLI-72: the live version and commit. */
   publicSettings: () => call<PublicNumbers>("GET", "/api/public/settings"),
   /** ADM-17 */
-  contact: (email: string, text: string) => call<{ id: number }>("POST", "/api/contact", { email, text }),
-  contactMessages: async (before?: number) =>
-    (await call<{ rows: ContactMessage[] }>("GET", `/api/admin/contact${before ? `?before=${before}` : ""}`)).rows,
+  contact: (email: string, subject: string, text: string, challenge_id?: string, challenge_answer?: string) =>
+    call<{ id: number; pending: boolean }>("POST", "/api/contact", { email, subject, text, challenge_id, challenge_answer }),
+  supportChallenge: () => call<SupportChallenge>("POST", "/api/support/challenge", {}),
+  verifySupport: (token: string) => call<{ id: number }>("POST", "/api/support/guest/verify", { token }),
+  resendSupport: (id: number, email: string, challenge_id: string, challenge_answer: string) =>
+    call<unknown>("POST", "/api/support/guest/resend", { id, email, challenge_id, challenge_answer }),
+  supportList: async (admin = false, before?: number) =>
+    (await call<{ rows: SupportTopic[] }>("GET", `/api/${admin ? "admin/" : ""}support${before ? `?before=${before}` : ""}`)).rows,
+  supportHistory: (id: number, admin: boolean, guest: boolean, before?: number) =>
+    call<SupportHistory>("GET", `/api/${admin ? "admin/" : ""}support/${guest ? "guest/" : ""}${id}${before ? `?before=${before}` : ""}`),
+  supportReply: (id: number, admin: boolean, guest: boolean, text: string, request_id: string) =>
+    call<SupportMessage>("POST", `/api/${admin ? "admin/" : ""}support/${guest ? "guest/" : ""}${id}/replies`, { text, request_id }),
+  supportResolve: (id: number, resolved: boolean) => call<{ resolved: boolean }>("POST", `/api/admin/support/${id}/status`, { resolved }),
   markMessage: (id: number, read: boolean) => call<ContactMessage>("POST", `/api/admin/contact/${id}/read`, { read }),
   /** REL-43 */
   showcase: (category: string, after?: number) => {

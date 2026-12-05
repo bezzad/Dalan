@@ -3,7 +3,7 @@
 const ENGINE_NAME = { claude: "Claude", codex: "Codex" };
 const MODE_ICON = { default: "🔐", auto: "🤖", acceptEdits: "✏️", plan: "📝", bypassPermissions: "⚡" };
 const TOOL_ICON = { Bash: "⌘", Read: "📄", Edit: "✏️", Write: "📝", MultiEdit: "✏️", Grep: "🔎", Glob: "🗂", WebFetch: "🌐", WebSearch: "🌐", Task: "🤖", TodoWrite: "☑️" };
-const chatQuery = (extra) => ({ sid: S.sid || "", account: S.account, cwd: S.cwd, project: S.project || "", engine: S.engine, model: S.model, effort: S.effort, mode: S.mode, ...extra });
+const chatQuery = (extra) => ({ sid: S.sid || "", account: S.account, codex_account: S.codexAccount, cwd: S.cwd, project: S.project || "", engine: S.engine, model: S.model, effort: S.effort, mode: S.mode, ...extra });
 
 function modelLabel(m) {
   if (m === "default") return t("default");
@@ -17,11 +17,44 @@ function acctLabel(name) {  // the account's label (often the email), else the i
 }
 const unmark = (text) => String(text).replace(/[ \t]*\[\[console:remember\]\][^\n]*/g, "").replace(/\s*\[\[console:(end|archive)\]\]\s*/g, "\n").trim();  // the engines' markers
 const usesAccount = () => S.engine === "claude" && !S.model.startsWith("ollama:");
+/* CON-64: on Codex the chip is the chat's Codex account */
+const onCodex = () => S.engine === "codex";
+const chipAccounts = () => onCodex() ? (S.st?.codex_accounts || []) : (S.st?.accounts || []);
+const chipAccount = () => onCodex() ? S.codexAccount : S.account;
+function codexLabel(name) {
+  if (name === "pc") return t("thisPc");
+  return (S.st?.codex_accounts || []).find((x) => x.name === name)?.label || name;
+}
+const chipLabel = (name) => onCodex() ? codexLabel(name) : acctLabel(name);
+
+/* ---- CON-68: session details beside the title ---- */
+function updateSessionHeader() {
+  const active = S.view === "chat" && !!S.cwd;
+  $("#btn-session-details").hidden = !active;
+  if (!active) popSessionDetails(false);
+}
+function popSessionDetails(open) {
+  setPopover($("#btn-session-details"), $("#session-details"), open);
+}
+function closeSessionPanels() {
+  popAcct(false);
+  popSessionDetails(false);
+}
+$("#btn-session-details").onclick = (e) => {
+  e.stopPropagation();
+  popAcct(false);
+  const open = $("#session-details").hidden;
+  popSessionDetails(open);
+  if (open) $("#session-details-title").focus({ preventScroll: true });
+};
+$("#session-details").onclick = (e) => e.stopPropagation();
 
 /* ---- the bar on top of the Claude tab ---- */
 function chatBar() {
   const home = !S.cwd;
-  $("#chat-title").replaceChildren(...(home ? [] : [h("span", { class: "title-text" }, S.title || ""), S.project ? h("span", { class: "badge", dir: "auto" }, S.project) : ""]));  // the project is a badge (CON-33)
+  updateSessionHeader();
+  $(".chat-what").hidden = home;
+  $("#chat-title").replaceChildren(...(home ? [] : [h("span", { class: "title-text", dir: "auto" }, S.title || ""), S.project ? h("span", { class: "badge", dir: "auto" }, S.project) : ""]));  // the project is a badge (CON-33)
   $("#chat-title").title = home ? "" : [S.title, S.project, S.cwd].filter(Boolean).join("\n");  // the folder only on hover
   ctxPill();
   $("#btn-home").hidden = home;
@@ -33,37 +66,41 @@ function chatBar() {
   st.className = "chat-state " + (S.busy ? (S.thinking ? "think" : "busy") : S.ws ? "ok" : "");
   $("#btn-stop").hidden = !S.busy;
   acctChip();
+  $(".chat-bar").hidden = home && $("#acct-anchor").hidden;
 }
 /* ---- CON-32: the session's own account, beside its state; a pick switches only this session ---- */
 function acctChip() {
   const b = $("#chat-acct");
-  $("#acct-anchor").hidden = !usesAccount() || !(S.st?.accounts?.length > 1);
-  b.replaceChildren(icon(S.account === "pc" ? "monitor" : "user", 16), h("span", { class: "acct-label", dir: "auto" }, acctLabel(S.account)), icon("down", 14));
-  b.title = `${t("sessionAccount")}: ${acctLabel(S.account)}`;
+  $("#acct-anchor").hidden = !(usesAccount() || onCodex()) || !(chipAccounts().length > 1);
+  if ($("#acct-anchor").hidden) popAcct(false);
+  const cur = chipAccount();
+  b.replaceChildren(icon(cur === "pc" ? "monitor" : "user", 16), h("span", { class: "acct-label", dir: "auto" }, chipLabel(cur)), icon("down", 14));
+  b.title = `${t(onCodex() ? "codexAccount" : "sessionAccount")}: ${chipLabel(cur)}`;
   b.setAttribute("aria-label", b.title);
 }
 function popAcct(open) {
   const pop = $("#acct-pop"), b = $("#chat-acct");
-  pop.hidden = !open; b.setAttribute("aria-expanded", String(open));
+  setPopover(b, pop, open);
   if (!open) return;
-  const pct = (v) => v == null ? "–" : L.num(v) + "%";
+  const accounts = chipAccounts().map((a) => {
+    const selected = a.name === chipAccount();
+    const choose = button({ class: "selection-row", "aria-pressed": String(selected), onclick: () => pickAccount(a.name) },
+      icon(a.name === "pc" ? "monitor" : "user", 18), h("span", { class: "acct-label", dir: "auto" }, chipLabel(a.name)),
+      selected ? icon("check", 16) : null);
+    const windows = onCodex() ? null : h("div", { class: "account-windows", "data-account": a.name }, ...usageParts(a.name));
+    return h("div", { class: "account-option" }, choose, windows);
+  });
   pop.replaceChildren(
-    h("div", { class: "pop-head" }, h("b", {}, t("sessionAccount"))),
-    h("div", { class: "acct-menu", role: "menu" }, ...(S.st?.accounts || []).map((a) => h("button", {
-      type: "button", role: "menuitemradio", "aria-checked": String(a.name === S.account), class: a.name === S.account ? "on" : "",
-      onclick: () => pickAccount(a.name) },
-      icon(a.name === "pc" ? "monitor" : "user", 18), h("span", { class: "acct-label", dir: "auto" }, acctLabel(a.name)),
-      h("small", { class: "note", dir: "ltr", title: t("fiveHour") }, pct(usedOf(a.name, "five_hour")))))),
-    h("small", { class: "note" }, S.cwd ? t("acctPopNote") : t("acctPopNew")),
-    h("button", { type: "button", onclick: openAccounts }, t("manageAccounts")));
-  // under the chip, kept inside the screen (the bar is full on a phone)
-  const r = b.getBoundingClientRect(), w = Math.min(300, innerWidth - 32);
-  const x = document.documentElement.dir === "rtl" ? r.right - w : r.left;
-  Object.assign(pop.style, { position: "fixed", top: r.bottom + 6 + "px", left: Math.max(16, Math.min(x, innerWidth - 16 - w)) + "px", right: "auto", width: w + "px" });
-  pop.querySelector("[aria-checked=true]")?.focus();
+    h("h2", { id: "session-account-title", class: "card-title" }, t(onCodex() ? "codexAccount" : "sessionAccount")),
+    h("div", { class: "acct-menu" }, ...accounts),
+    h("small", { class: "note" }, onCodex() ? t("codexPopNote") : S.cwd ? t("acctPopNote") : t("acctPopNew")),
+    button({ type: "button", onclick: openAccounts }, t("manageAccounts")));
+  pop.querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
 }
 function pickAccount(name) {
   popAcct(false);
+  $("#chat-acct").focus({ preventScroll: true });
+  if (onCodex()) { pickCodexAccount(name); return; }
   if (name === S.account) return;
   S.st = { ...S.st, default_account: name };  // CON-32: the pick is also the default of new sessions
   if (!S.cwd) {
@@ -74,17 +111,37 @@ function pickAccount(name) {
   send({ t: "account", name });  // the server answers with the new state (after the current answer, when busy) and saves the default
   toast(t(S.busy ? "acctAfter" : "acctSwitched", { name: acctLabel(name) }), "info");
 }
-$("#chat-acct").onclick = (e) => { e.stopPropagation(); popAcct($("#acct-pop").hidden); };
+/* CON-64: a chat's Codex account, from its next message; also the default of new Codex chats */
+function pickCodexAccount(name) {
+  if (name === S.codexAccount) return;
+  S.codexAccount = name;
+  S.st = { ...S.st, default_codex_account: name };
+  chatBar(); toast(t("codexSet", { name: codexLabel(name) }), "info");
+  if (S.cwd && S.ws) send({ t: "codex_account", name });
+  else api("/api/settings", { default_codex_account: name }).then((st) => { S.st = { ...S.st, ...st }; }).catch((e) => toast(e.message, "error"));
+}
+$("#chat-acct").onclick = (e) => {
+  e.stopPropagation();
+  popSessionDetails(false);
+  popAcct($("#acct-pop").hidden);
+};
 $("#acct-pop").onclick = (e) => e.stopPropagation();
-document.addEventListener("click", () => { if (!$("#acct-pop").hidden) popAcct(false); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#acct-pop").hidden) { popAcct(false); $("#chat-acct").focus(); } });
+document.addEventListener("click", closeSessionPanels);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const trigger = !$("#acct-pop").hidden ? "#chat-acct" : !$("#session-details").hidden ? "#btn-session-details" : null;
+  if (trigger) {
+    closeSessionPanels();
+    $(trigger).focus({ preventScroll: true });
+  }
+});
 /** Claude's health as a small status pill: its version, green; orange or red with the reason when not ok. */
 function healthPill() {
   const v = S.st?.version, b = $("#health");
   b.hidden = !v || S.engine !== "claude";
   if (!v) return;
-  b.className = "status-pill " + (v.status === "ok" ? "ok" : v.status === "warn" ? "warn" : "bad");
-  b.replaceChildren(h("i", { class: "dot" }), v.installed ? `Claude ${v.installed}` : t("claudeMissing"));
+  b.className = "button status-pill " + (v.status === "ok" ? "ok" : v.status === "warn" ? "warn" : "bad");
+  b.replaceChildren(h("i", { class: "dot", "aria-hidden": "true" }), v.installed ? h("bdi", {}, `Claude ${v.installed}`) : t("claudeMissing"));
   b.title = v.status === "ok" ? t("healthOk") : v.message;
   b.onclick = () => toast(v.status === "ok" ? `${t("healthOk")} (Claude ${v.installed})` : v.message, v.status === "ok" ? "info" : "error");
 }
@@ -97,7 +154,7 @@ function usageParts(name) {
 /** Used % of an account's limit ("five_hour" or "seven_day"), or null. */
 function usedOf(name, key) {
   const u = S.usage.find((a) => a.name === name);
-  return u && !u.error && u[key] ? u[key].used : null;
+  return !u?.error && Number.isFinite(u?.[key]?.used) ? u[key].used : null;
 }
 /** Tokens in short: 45k, 1M, 1.5M. */
 const tokens = (n) => n >= 1e6 ? L.num(+(n / 1e6).toFixed(1)) + "M" : L.num(Math.round(n / 1000)) + "k";
@@ -106,7 +163,7 @@ function ctxOf() {
   const c = S.ctx;
   return c?.used ? { used: Math.round(c.used * 100 / c.max), note: t("ctxTokens", { n: tokens(c.used), m: tokens(c.max) }) } : null;
 }
-/** The session bar shows only how full its context is: a ring and "45k / 1M". */
+/** Session details include a small context ring when token counts are available. */
 function ctxPill() {
   const el = $("#ctx"), c = ctxOf();
   el.hidden = !S.cwd || !usesAccount() || !c;
@@ -116,15 +173,19 @@ function ctxPill() {
   el.title = `${t("context")}: ${c.note} (${L.num(c.used)}%)`;
   el.setAttribute("aria-label", el.title);
 }
-/** The account's limits in the app header (every tab): two rings, outer 5-hour, inner weekly; hover shows both,
-    a click opens ⚙︎ Settings → AI accounts to switch. */
+/** Show both account limit windows wherever the console presents usage. */
 function usageRing() {
   ctxPill();
   const b = $("#btn-usage"), h5 = usedOf(S.account, "five_hour"), wk = usedOf(S.account, "seven_day");
   const pct = (v) => v == null ? "–" : L.num(v) + "%";
-  b.className = "usage-btn " + (h5 == null ? "" : level(Math.max(h5, wk ?? 0)));
-  b.replaceChildren(ring([h5, wk]), h("span", { class: "usage-num", dir: "ltr" }, pct(h5)));
+  b.replaceChildren(ring([h5, wk]), h("span", { class: "usage-label" }, t("usage")));
   b.setAttribute("aria-label", `${t("usage")} (${acctLabel(S.account)}): ${t("fiveHour")} ${pct(h5)}, ${t("weekly")} ${pct(wk)}`);
+  const sessionUsage = $("#session-usage");
+  sessionUsage.hidden = !usesAccount();
+  sessionUsage.replaceChildren(h("h3", { class: "field-label" }, t("usage")), ...usageParts(S.account));
+  for (const windows of $$("#acct-pop .account-windows")) {
+    windows.replaceChildren(...usageParts(windows.dataset.account));
+  }
   $("#usage-pop").replaceChildren(
     h("div", { class: "pop-head" }, h("b", { dir: "auto" }, acctLabel(S.account)), h("span", { class: "note" }, t("activeAccount"))),
     ...usageParts(S.account),
@@ -132,14 +193,15 @@ function usageRing() {
 }
 function popUsage(open) {
   const pop = $("#usage-pop"), b = $("#btn-usage");
-  pop.hidden = !open; b.setAttribute("aria-expanded", String(open));
+  setPopover(b, pop, open);
 }
 /** ⚙︎ Settings with the AI accounts card open and in view. */
 function openAccounts() {
   popUsage(false); popAcct(false);
-  store.set("fold.accounts", true);
+  const k = onCodex() ? "codex" : "accounts";  // CON-64: on Codex, its own accounts
+  store.set("fold." + k, true);
   show("settings");
-  setTimeout(() => $("#card-accounts")?.scrollIntoView({ block: "start", behavior: "smooth" }), 0);
+  setTimeout(() => $("#card-" + k)?.scrollIntoView({ block: "start", behavior: "smooth" }), 0);
 }
 $("#btn-usage").onclick = (e) => { e.stopPropagation(); openAccounts(); };
 $("#usage-anchor").addEventListener("mouseenter", () => matchMedia("(pointer: fine)").matches && popUsage(true));
@@ -186,7 +248,7 @@ function addPerm(ev) {
   if (S.perms[ev.id]) return;
   const el = add(`<div class="q" dir="auto">🔐 ${esc(t("permAsk", { tool: "⁨" + ev.tool + "⁩" }))}${ev.description ? ": " + esc(ev.description) : ""}</div>
     <pre>${esc(toolDetail(ev.tool, ev.input) || ev.summary)}</pre>
-    <div class="actions"><button class="primary allow">${esc(t("allow"))}</button><button class="danger deny">${esc(t("deny"))}</button></div>`, "perm");
+    <div class="actions"><button class="button primary allow">${esc(t("allow"))}</button><button class="button danger deny">${esc(t("deny"))}</button></div>`, "perm");
   S.perms[ev.id] = el;
   $(".allow", el).onclick = () => send({ t: "perm", id: ev.id, allow: true });
   $(".deny", el).onclick = () => send({ t: "perm", id: ev.id, allow: false });
@@ -196,8 +258,8 @@ function addPerm(ev) {
 function addRemember(ev) {
   if (S.perms[ev.id]) return;
   const el = add(`<div class="q" dir="auto">🧠 ${esc(t("rememberAsk"))}</div><blockquote dir="auto">${esc(ev.text)}</blockquote>
-    <div class="actions">${ev.project ? `<button class="primary proj">${esc(t("rememberProject", { project: ev.project }))}</button>` : ""}
-    <button class="${ev.project ? "" : "primary "}all">${esc(t("rememberAll"))}</button><button class="no">${esc(t("rememberNo"))}</button></div>`, "perm remember");
+    <div class="actions">${ev.project ? `<button class="button primary proj">${esc(t("rememberProject", { project: ev.project }))}</button>` : ""}
+    <button class="button ${ev.project ? "" : "primary "}all">${esc(t("rememberAll"))}</button><button class="button no">${esc(t("rememberNo"))}</button></div>`, "perm remember");
   S.perms[ev.id] = el;
   $(".proj", el)?.addEventListener("click", () => send({ t: "remember", id: ev.id, scope: "project" }));
   $(".all", el).onclick = () => send({ t: "remember", id: ev.id, scope: "all" });
@@ -231,6 +293,7 @@ function onEvent(ev) {
       if (ev.engine && (ev.engine !== S.engine || ev.model !== S.model || ev.effort !== S.effort)) {
         S.engine = ev.engine; store.set("engine", S.engine); if (ev.mode) { S.mode = ev.mode; store.set("mode", S.mode); }
         store.set("model." + S.engine, ev.model); store.set("effort." + S.engine, ev.effort); renderPicks(); }
+      if (ev.codex_account) S.codexAccount = ev.codex_account;
       if (ev.account && ev.account !== S.account) { S.account = ev.account; usageRing(); if (S.sid) toast(t("acctSwitched", { name: acctLabel(ev.account) })); }
       chatBar(); break;
     case "init": if (ev.sid && !S.sid) { S.sid = ev.sid; store.set("last", { id: ev.sid, cwd: S.cwd, title: S.title }); } break;
@@ -275,7 +338,7 @@ function connectChat(q, fresh) {
 function lockBox(ev) {  // the session is busy on the PC: say so and offer what works
   const waiting = /waiting for your answer/.test(ev.text);
   const el = add(`<b>🔒 ${esc(t(waiting ? "lockedWaiting" : "locked"))}</b><div>${esc(t("lockedWhy"))}</div>
-    <div class="actions">${ev.stoppable ? `<button class="primary take">${esc(t("takeOver"))}</button>` : ""}<button class="fork">${esc(t("forkCopy"))}</button></div>
+    <div class="actions">${ev.stoppable ? `<button class="button primary take">${esc(t("takeOver"))}</button>` : ""}<button class="button fork">${esc(t("forkCopy"))}</button></div>
     <div class="why" dir="ltr">${esc(ev.text)}</div>`, "lockbox");
   const off = (on = true) => el.querySelectorAll("button").forEach((b) => (b.disabled = on));
   $(".fork", el).onclick = () => { off(); forkSession(); };
@@ -316,12 +379,13 @@ function renderHome() {
 /** Leave the session for the Claude tab's home, or (ended/archived) for the Sessions tab. */
 function goHome(view) {
   if (S.ws) { S.closing = true; const old = S.ws; S.ws = null; old.close(); }
-  Object.assign(S, { sid: null, cwd: null, project: null, title: "", tools: {}, perms: {}, stream: null, busy: false, why: "", ctx: null, account: S.st?.default_account || "pc" });
+  Object.assign(S, { sid: null, cwd: null, project: null, title: "", tools: {}, perms: {}, stream: null, busy: false, why: "", ctx: null, account: S.st?.default_account || "pc", codexAccount: S.st?.default_codex_account || "pc" });
   $("#messages").innerHTML = ""; store.set("last", null);
   renderPicks(); show(view === "sessions" ? "sessions" : "chat");
 }
 $("#btn-home").onclick = () => goHome();
 async function openSession(s) {
+  closeSessionPanels();
   if (S.ws) { const old = S.ws; S.ws = null; old.close(); }
   closeTerm();
   Object.assign(S, { sid: s.id, cwd: s.cwd, project: s.project || null, title: s.title, tools: {}, perms: {}, stream: null, lastSeq: 0, busy: false, ctx: null,
@@ -353,17 +417,44 @@ input.oninput = () => { input.style.height = "auto"; input.style.height = Math.m
 input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); $("#composer").requestSubmit(); } };
 function renderAttach() {
   const box = $("#attach"); box.hidden = !S.files.length;
-  box.replaceChildren(...S.files.map((f, i) => {
-    const drop = iconButton("x", t("remove"), () => { S.files.splice(i, 1); renderAttach(); }, "tiny");
-    if (f.image) return h("span", { class: "chip thumb" }, photo(f.image, f.name), drop);  // CON-54: see which photo goes
-    return h("span", { class: "chip", dir: "ltr" }, (f.busy ? "⏳ " : "📎 ") + f.name, drop);
+  box.replaceChildren(...S.files.map((f) => {
+    const drop = iconButton("x", t("remove"), () => { S.files = S.files.filter((x) => x !== f); renderAttach(); }, "tiny");
+    if (f.thumb || f.image)  // CON-54: a square tile with the photo itself at once, its percent while it goes up
+      return f.el = h("span", { class: "tile" + (f.busy ? " busy" : "") },
+        f.busy ? h("img", { src: f.thumb, alt: f.name }) : photo(f.thumb || f.image, f.name, f.image),
+        f.busy ? h("span", { class: "pct", "aria-live": "polite" }, pctText(f.pct)) : null, drop);
+    return f.el = h("span", { class: "chip", dir: "ltr" }, (f.busy ? "⏳ " : "📎 ") + f.name, drop);
   }));
 }
-/** CON-54: a photo as a button; a tap opens it large. */
-function photo(src, name) {
-  const b = h("button", { type: "button", class: "photo", "aria-label": t("photoOpen") }, h("img", { src, alt: name || t("photo"), loading: "lazy" }));
-  b.onclick = () => dialog([h("img", { class: "photo-large", src, alt: name || t("photo") })], [{ value: "", label: t("close"), cls: "primary" }]);
+/** An upload's percent, in the page's digits. */
+const pctText = (n) => new Intl.NumberFormat(L.lang === "fa" ? "fa-IR" : "en-GB", { style: "percent" }).format((n || 0) / 100);
+/** CON-54: a photo as a button; a tap opens it (or its big copy) large. */
+function photo(src, name, big = src) {
+  const b = button({ type: "button", class: "photo", "aria-label": t("photoOpen") }, h("img", { src, alt: name || t("photo"), loading: "lazy" }));
+  b.onclick = () => dialog([h("img", { class: "photo-large", src: big, alt: name || t("photo") })], [{ value: "", label: t("close"), cls: "primary" }]);
   return b;
+}
+/** CON-54: a photo made smaller before it goes up (a phone's screenshot is megabytes over a slow line): its longest
+    side at most 1568 px (Claude's own limit, so Claude loses nothing), JPEG. A GIF, or a result that is not smaller,
+    goes as it is. thumb: a small copy for the tile, shown at once. */
+const PHOTO_SIDE = 1568, THUMB_SIDE = 160;
+async function shrink(file) {
+  if (!/^image\//.test(file.type)) return { file };
+  let bmp; try { bmp = await createImageBitmap(file); } catch { return { file }; }
+  const draw = (side, type, q) => {
+    const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    return type ? new Promise((done) => c.toBlob(done, type, q)) : c.toDataURL("image/jpeg", 0.7);
+  };
+  const thumb = draw(THUMB_SIDE);
+  let out = file;
+  if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    const blob = await draw(PHOTO_SIDE, "image/jpeg", 0.85);
+    if (blob && blob.size < file.size) out = new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  }
+  bmp.close?.();
+  return { file: out, thumb };
 }
 /** A user bubble: the text, then its photos. */
 function addUser(text, images) {
@@ -372,8 +463,13 @@ function addUser(text, images) {
   return el;
 }
 async function upload(file) {
-  const f = { name: file.name || "paste.png", busy: true }; S.files.push(f); renderAttach();
-  try { const d = await putFile(file); Object.assign(f, d.image ? { image: d.image } : { path: d.path }, { busy: false }); }
+  const f = { name: file.name || "paste.png", busy: true, pct: 0 }; S.files.push(f); renderAttach();
+  try {
+    const s = await shrink(file);
+    if (s.thumb && S.files.includes(f)) { f.thumb = s.thumb; renderAttach(); }
+    const d = await putFile(s.file, (p) => { f.pct = Math.round(p * 100); const el = f.el && $(".pct", f.el); if (el) el.textContent = pctText(f.pct); });
+    Object.assign(f, d.image ? { image: d.image } : { path: d.path }, { busy: false });
+  }
   catch (e) { S.files = S.files.filter((x) => x !== f); toast(`📎 ${f.name}: ${e.message}`, "error"); }
   renderAttach();
 }

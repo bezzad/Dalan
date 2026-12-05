@@ -26,6 +26,8 @@ import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/mod
 import { Theme, themeButton } from "./theme.ts";
 import { sendView, viewCounter } from "./views.ts";
 import { keepMenusInside } from "./menuFit.ts";
+import { supportBubble } from "./support.ts";
+import { guideQuery } from "./setupFlow.ts";
 import { keepUpdated } from "./update.ts";
 
 const language = new Language(document.documentElement, localStorage);
@@ -36,6 +38,8 @@ let app: App | null = null;
 let live: Live | null = null;
 let screen: Screen | null = null;
 let auth: AuthSettings | null = null;
+const supportToken = location.pathname === "/support/verify" ? new URLSearchParams(location.hash.slice(1)).get("token") ?? "" : "";
+if (supportToken) history.replaceState(null, "", "/support/verify");
 // CLI-113: each page shown is counted once, with no cookie and no personal data (ADM-23).
 const countView = viewCounter(sendView);
 // CLI-75: the ring on the bot's icon in a chat, on the Dalan mark elsewhere.
@@ -61,6 +65,19 @@ function show(element: HTMLElement): void {
   document.querySelector("link[rel=apple-touch-icon]")?.setAttribute("href", links.appleIcon);
   document.body.replaceChildren(element, toastRegion(), connection.status);
   countView(location.pathname);
+  const path = location.pathname;
+  if (element.classList.contains("login") || /^\/guide\/(?:bot|site|domain|console|login)$/.test(path) || path === "/dashboard" || path.startsWith("/dashboard/")) {
+    const kind = path === "/guide/bot" ? "bot" : path === "/guide/site" ? "site" : null;
+    const guideName = kind ? guideQuery(kind, location.search).name : null;
+    const appName = /^\/dashboard\/(?:bots|apps)\/([a-z0-9][a-z0-9_-]*)$/i.exec(path)?.[1];
+    document.body.append(supportBubble({ language, loggedIn: app !== null, email: app?.user.email ?? null, go: navigate }, path, () => {
+      const rawName = element.querySelector<HTMLElement>("[data-support-app]")?.dataset.supportApp || guideName || appName;
+      const rawError = element.querySelector<HTMLElement>("[data-support-error]")?.dataset.supportError;
+      const name = rawName && /^[a-z0-9][a-z0-9_.-]*$/i.test(rawName) ? rawName : undefined;
+      const error = rawError && /^[a-z0-9_-]+$/i.test(rawError) ? rawError : undefined;
+      return { name, error };
+    }));
+  }
   // CLI-131: the cookie pill, until this browser has made a choice.
   if (showsNotice(location.pathname, consent.choice)) document.body.append(cookieNotice(consent, language.current, navigate));
   connection.apply();
@@ -185,6 +202,7 @@ function publicPage(page: PublicPage, loggedIn: boolean): HTMLElement {
     language,
     loggedIn,
     email: app?.user.email ?? null,
+    supportToken,
     user: app?.user ?? null,
     go: navigate,
     enter: loggedIn ? () => navigate("/chats") : () => showLogin(),

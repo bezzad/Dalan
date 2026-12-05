@@ -1,29 +1,33 @@
 /* Console: chat + terminal for AI chat and a terminal on this PC. No framework, nothing from another host.
    i18n.js has the words (Persian and English), ui.js the components; this file the header, the views and the start. */
 "use strict";
-const VIEWS = ["chat", "term", "sessions", "settings"];
+const VIEWS = ["chat", "term", "sessions", "settings", "gallery"];
 
 function banner(text, kind, reload) {
   const b = $("#banner"); b.hidden = !text; b.className = "banner " + (kind || ""); b.textContent = text || "";
-  if (reload) b.append(" ", h("button", { type: "button", class: "small", id: "banner-reload", onclick: reload }, t("reloadNow")));
+  if (reload) b.append(" ", button({ type: "button", class: "small", id: "banner-reload", onclick: reload }, t("reloadNow")));
 }
 
 async function loadState() {
   S.st = await api("/api/state");
   if (!S.cwd) S.account = S.st.default_account || "pc";
+  if (!S.cwd) S.codexAccount = S.st.default_codex_account || "pc";  // CON-64
   renderPicks();
   if (S.view === "settings") renderSettings();
 }
 
 /* ---- views ---- */
 function show(view) {
+  closeSessionPanels();
   S.view = view;
+  updateSessionHeader();
   for (const v of VIEWS) $("#view-" + v).hidden = v !== view;
   $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
   $("#btn-settings").classList.toggle("on", view === "settings");
   document.body.classList.toggle("term-open", view === "term");
   if (view === "sessions") loadSessions();
   if (view === "settings") { renderSettings(); loadUsage(false); }
+  if (view === "gallery") renderGallery();
   if (view === "term") openTerm();
   if (view === "chat") { renderHome(); setTimeout(() => $("#messages").scrollTop = 1e9, 0); }
   location.hash = view;
@@ -38,6 +42,7 @@ function setLanguage(lang) {
   if (S.view === "settings") renderSettings();
   if (S.view === "sessions") renderSessions();
   if (S.view === "chat") renderHome();
+  if (S.view === "gallery") renderGallery();
 }
 
 /* ---- the phone keyboard (CON-49): iOS lays it over the page and does not make the page smaller, so the app takes the
@@ -58,6 +63,7 @@ vv?.addEventListener("resize", () => fitKeyboard()); vv?.addEventListener("scrol
 codeCopy($("#messages"));
 (async function start() {
   tabLabels(); L.paint(); drawIcons();
+  $("#session-build").textContent = $(".build").textContent;
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
   // The installed app opened again from a link (a bot's 🖥 key): the window already open takes the link's view
   if ("launchQueue" in window) launchQueue.setConsumer((p) => { const v = p.targetURL && new URL(p.targetURL).hash.slice(1); if (VIEWS.includes(v)) show(v); });

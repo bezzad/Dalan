@@ -13,7 +13,7 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 - Font: Inter for Latin letters, Vazirmatn for Persian (both OFL, copied from npm by `client/build.mjs`).
 - Display font (CLI-103), only for the big titles of the home page (`--display`): Source Serif 4 for Latin letters, Noto Naskh Arabic for Persian (both OFL, from npm). Monospace is the system's own (`--mono`).
 - Small text on public pages (CLI-76): section labels (`.label`) use `--text-label`, 14px (15px in Persian); diagram and tag text (`.frame-label`, `ul.guards`, `.branch .box`, `.tag`, `.soon`) uses `--text-small`, 13px (14px in Persian). Nothing on a public page is smaller; code blocks keep their own size.
-- Logo: the Dalan gate (`client/src/logo.ts`), an outer arch around a door. The favicon is the round version (`public/icons/icon.svg`); the app icons are square. The not-found page (CLI-40) uses the owner-approved local WebP (not an icon). `ui/not-found.css` is shared by the client and standalone site pages. Its dark green artwork colours and gradient primary button are a scoped exception to theme colours; keep the existing header, native controls, localized text and reduced-motion support.
+- Logo: the Dalan gate (`client/src/logo.ts`), an outer arch around a door. The favicon is the round version (`public/icons/icon.svg`); the app icons are square. Wherever the gate stands for Dalan (site header `.mark`, login `.login-logo`) it is white on the green `--brand` tile, never bare. The not-found page (CLI-40) uses the owner-approved local WebP (not an icon). `ui/not-found.css` is shared by the client and standalone site pages. Its dark green artwork colours and gradient primary button are a scoped exception to theme colours; keep the existing header, native controls, localized text and reduced-motion support.
 
 ## Reuse and review
 
@@ -118,11 +118,18 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - The box grows with its text to `--compose-max-height` (about six lines, at most 30dvh, like Telegram), then scrolls; its buttons stay their size at the bottom; one row again after a send (CLI-86). Over 3 lines a small expand button (two diagonal arrows) sits in its corner and opens the big editor: the same box moved into a `dialog.modal`, full screen on a phone or under 600px, 80% in the middle otherwise; Send and Close; Esc keeps the text; Ctrl+B and Ctrl+I put `**` and `_` around the selection (CLI-87).
 - Each chat keeps its unsent text in this browser (`dalan.draft.<user>.<bot>`); a send removes it, logout removes all (CLI-88).
 - A photo, or a JPEG, PNG, GIF or WebP document, shows as a picture; a tap opens a black full-screen viewer with pinch, double tap and pan, Download and Close; Esc closes (CLI-89). SVG stays a download.
-- **Console photos** (CON-54): a photo in the console's message box is a 56px thumbnail chip with ✕ (other files stay a 📎 name chip); in a user bubble its photos follow the text, at most 240px, `--radius-s`; a tap (`button.photo`) opens it large in a `dialog.modal` with Close.
+- **Console switches** (CON-47, CON-67): an on/off setting in the console's ⚙︎ Settings is `label.check` (checkbox, then its words) with one grey `.note` under it. Automatic update sits last in the Console card, under the notes of its buttons; a downloaded update that waits shows on the Check for update button, filled, with "installs when idle".
+- **Console photos** (CON-54): a photo in the console's message box is a 64px square tile (`.attach .tile`, `--radius-s`) that shows the photo at once, its upload percent on a dark cover while it goes up (page digits), and ✕ in a dark round button at its top corner; the bar keeps 8px around its tiles and centres them (other files stay a 📎 name chip). The browser makes the photo at most 1568px on its longest side (JPEG) before it goes up; in a user bubble its photos follow the text, at most 240px, `--radius-s`; a tap (`button.photo`) opens it large in a `dialog.modal` with Close.
 - An HTML file is a card (name, size, Open, Download). Open shows it full screen in a frame from the view host (`sandbox="allow-scripts allow-popups"`, SEC-16), with Close, Download and Open in a new tab; on an iPhone a fixed layer inside the safe areas (CLI-90).
 - While the bot is offline, a plain bar above the input (red start edge, `--muted` text) says it won't answer now and that messages wait, then show "not delivered". It hides when the bot is online; a suspended bot shows its error instead (CLI-91).
 - A pressed inline button shows a moving skeleton; the buttons of its message are locked until the bot answers (CLI-53).
 - Bot formatting is drawn from entities, never as HTML: bold, italic, code, spoiler (tap to show), quotes (CLI-54).
+
+## Support (SUP-05)
+
+- The Support bubble appears on login, install guides and dashboard screens. It uses the shared button and chat glyph. The panel uses `dialog.modal`, cards and the standard buttons. Keep it inside the screen and above phone navigation.
+- Use the existing FAQ and guide text. Leave the send action visible when a guide matches. Carry the question and visible install context into the message form.
+- A support thread uses the shared `.messages` layout and labels each reply. In the admin inbox, use a card with the sender, latest message and status. The Development gallery shows the production launcher.
 
 ## Toasts
 - **Every action the user takes ends in a toast**: saved, created, copied, sent, deleted, and every error. Use `toast(text, kind)` from `client/src/toast.ts`; kind `ok` (green dot), `error` (red dot, stays longer), `info` (grey dot).

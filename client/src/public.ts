@@ -20,18 +20,20 @@ import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 import { changelogHead, type ChangelogEntry } from "./changelog.ts";
+import { supportForm, supportPage } from "./support.ts";
 import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "notFound";
+export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "support" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideConsole", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideConsole", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "support", "notFound"];
 
 export interface PublicContext {
   language: Language;
   loggedIn: boolean;
   /** CLI-57: the logged-in user's email, or null for a visitor or a user with none. */
   email: string | null;
+  supportToken?: string;
   /** CLI-64, CLI-66: the logged-in user for the guides, or null for a visitor. */
   user: GuideUser | null;
   /** Goes to an address of the site without a page load. */
@@ -260,7 +262,10 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         h("section", { class: "card" }, h("h2", {}, part.title), h("p", {}, part.text))));
       break;
     case "contact":
-      body.append(h("h2", { class: "title" }, t("contact")), contactForm());
+      body.append(h("h2", { class: "title" }, t("contact")), supportForm(context));
+      break;
+    case "support":
+      body.append(supportPage(context, location.pathname, context.supportToken ?? ""));
       break;
     case "verifyEmail": {
       // CLI-119, AUTH-49: the link of the email proves the address; it works on any device.
@@ -561,34 +566,6 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("span", { class: "box" }, icon("computer"), h("span", { dir: "ltr" }, branch.to))))),
         h("span", { class: "frame-label" }, product.frame)),
       link(product.guide, labels[lang].getStarted, "button learn"));
-  }
-
-  /** CLI-57: an email to answer to (the user's own, locked, when they have one) and the text. */
-  function contactForm(): HTMLElement {
-    const own = context.email;
-    const email = h("input", {
-      id: "contact-email", type: "email", dir: "ltr", autocomplete: "email", required: true, placeholder: "sara@example.com",
-      readonly: own !== null, value: own ?? "" });
-    const text = h("textarea", { id: "contact-text", dir: "auto", rows: "6", required: true });
-    withNumbers(values => text.setAttribute("maxlength", String(values.contact_max_length)));
-    const send = h("button", { type: "submit", class: "primary" }, t("send"));
-    const done = h("p", { class: "note", role: "status" });
-    return h("form", {
-      class: "card contact",
-      onsubmit: event => {
-        event.preventDefault();
-        error.textContent = done.textContent = "";
-        send.disabled = true;
-        api.contact(email.value.trim(), text.value).then(() => {
-          text.value = "";
-          done.textContent = t("contactSent");
-        }, failed).finally(() => { send.disabled = false; });
-      },
-    },
-    h("p", {}, t("contactNote")),
-    h("label", { for: "contact-email" }, t("email")), email,
-    h("label", { for: "contact-text" }, t("contactText")), text,
-    send, done);
   }
 
   // CLI-28: listed bots, a category filter and "more" while a full page came back.

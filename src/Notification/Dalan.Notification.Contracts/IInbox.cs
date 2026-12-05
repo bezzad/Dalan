@@ -9,4 +9,6 @@ public interface IInbox
     /// "/dashboard/admin/users/7", or null.
     /// </summary>
     Task AddAsync(long userId, string title, string text, string? link, CancellationToken cancellationToken);
+    /// <summary>Stores and pushes a support notice once for the supplied delivery key, with no SMS fallback.</summary>
+    Task AddSupportAsync(long userId, string title, string text, string link, string deliveryKey, CancellationToken cancellationToken);
 }

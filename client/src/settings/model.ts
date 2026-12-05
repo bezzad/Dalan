@@ -69,7 +69,7 @@ export function sectionPath(id: SectionId): string {
 const isAdminSection = (section: Section) => section.group === "admin";
 
 /** CLI-93: the address of one user's or one bot's page in the admin dashboard. */
-export function adminDetailPath(section: "users" | "adminBots", id: number): string {
+export function adminDetailPath(section: "users" | "adminBots" | "messages", id: number): string {
   return `${sectionPath(section)}/${id}`;
 }
 
@@ -116,8 +116,8 @@ export function dashboardTarget(path: string, search: string, user: SettingsUser
     return { section: "profile", path: sectionPath("profile") };
   }
   // CLI-93: a user's or a bot's page in the admin dashboard; the same "Not found" as every admin address for anyone else.
-  const detail = /^\/dashboard\/admin\/(users|bots)\/([1-9][0-9]*)$/.exec(path);
-  if (detail) return user.admin ? { section: detail[1] === "users" ? "users" : "adminBots", path, sub: detail[2]! } : { section: null, path, notFound: true };
+  const detail = /^\/dashboard\/admin\/(users|bots|messages)\/([1-9][0-9]*)$/.exec(path);
+  if (detail) return user.admin ? { section: detail[1] === "bots" ? "adminBots" : detail[1] === "messages" ? "messages" : "users", path, sub: detail[2]! } : { section: null, path, notFound: true };
   const bot = /^\/dashboard\/bots\/(new|[A-Za-z][A-Za-z0-9_]*)$/.exec(path)?.[1];
   if (bot) return builderView(user) === "bots" ? { section: "bots", path, sub: bot } : toBots;
   // CLI-140: an app's page; a site name is a-z, 0-9 and "-", not at either end (SITE-01).
