@@ -177,6 +177,8 @@ public sealed partial class Launcher(string folder, string self, string version,
         var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var target = Path.GetFullPath(self);
         if (target.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return false;
+        var old = target + ".old";
+        if (OperatingSystem.IsWindows()) TryDelete(old); // the file a past refresh moved aside: one dalan stays
         var path = Path.Combine(folder, "current");
         var named = File.Exists(path) ? File.ReadAllText(path).Trim() : "";
         var source = named.Length == 0 ? "" : Path.Combine(folder, Safe(named), Path.GetFileName(target));
@@ -187,8 +189,6 @@ public sealed partial class Launcher(string folder, string self, string version,
             File.Copy(source, temporary, overwrite: true);
             if (OperatingSystem.IsWindows())
             {
-                var old = target + ".old";
-                TryDelete(old);
                 if (File.Exists(target)) File.Move(target, old);
             }
             else
@@ -204,6 +204,7 @@ public sealed partial class Launcher(string folder, string self, string version,
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             TryDelete(temporary);
+            if (!File.Exists(target) && File.Exists(old)) File.Move(old, target);
             output.WriteLine($"{target} stays version {AgentVersion.Of(own)} ({exception.Message}).");
             return false;
         }
