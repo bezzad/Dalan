@@ -10,6 +10,7 @@ WORKDIR /src
 COPY global.json Dalan.slnx Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 COPY ui/ ui/
+COPY client/public/dalan-tunnel.webp client/public/dalan-tunnel.webp
 COPY --from=client /client/dist client/dist
 RUN dotnet publish src/Dalan.Host/Dalan.Host.csproj -c Release -o /app -p:StaticWebAssetsEnabled=false
 

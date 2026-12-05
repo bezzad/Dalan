@@ -235,6 +235,9 @@ public partial class DemoTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("demo_not_found", response.SiteError());
+        var html = await response.Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("<img class=\"tunnel\" src=\"data:image/webp;base64,", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
     }
 
     [Fact]

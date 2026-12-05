@@ -14,7 +14,7 @@ const dist = join(uiRoot, "client/dist");
 const appPort = Number(process.env.APP_PORT ?? 4173);
 const viewPort = Number(process.env.VIEW_PORT ?? 4174);
 const appOrigin = `http://localhost:${appPort}`;
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 
 // CLI-101, CLI-102: the answers of the app's /api calls for its own pages: a logged-in builder with no key and no site.
 // Served here, not by page.route: WebKit sends some of these calls past the route.

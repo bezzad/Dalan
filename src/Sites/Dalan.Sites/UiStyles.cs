@@ -5,6 +5,7 @@ internal static class UiStyles
 {
     internal static readonly string Tokens = Read("tokens.css");
     internal static readonly string Controls = Read("controls.css");
+    internal static readonly string NotFound = Read("not-found.css");
 
     private static string Read(string name)
     {

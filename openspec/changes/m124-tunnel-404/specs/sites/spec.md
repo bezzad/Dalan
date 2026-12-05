@@ -1,8 +1,14 @@
 ## ADDED Requirements
 
 ### Requirement: SITE-57 The pages of an unknown site show the tunnel
-The short Dalan page for `site_not_found` and `demo_not_found` SHALL look like the not-found page of the client (CLI-40): the tunnel picture drawn inside the page (no file from another host), the title and one sentence, in one language: Persian when the first language of `Accept-Language` is Persian, else English. The digits in the picture follow it (۴۰۴ or 404). The page SHALL NOT show the error code line. Other site pages (offline, timeout, login) SHALL NOT.
+For `site_not_found` and `demo_not_found`, the Dalan page SHALL match CLI-40: the same approved WebP embedded in HTML without an extra request, the title and one sentence, and no error code line. Other site pages (offline, timeout, login) SHALL NOT show the tunnel.
 
-#### Scenario: Unknown site
-- **WHEN** a visitor opens an address of a site that does not exist
-- **THEN** the 404 page holds the tunnel picture, the title and the message in that one language, with the digits of that language
+#### Scenario: Unknown site or demo
+- **WHEN** a visitor opens an address of a site or demo that does not exist
+- **THEN** the 404 page shows the tunnel, title and message in one language
+- **AND** the language is Persian when the first language of `Accept-Language` is Persian, else English
+- **AND** the artwork keeps its fixed 404, with accessible text of ۴۰۴ in Persian or 404 in English
+
+#### Scenario: Other site pages
+- **WHEN** a visitor receives an offline, timeout or login page
+- **THEN** the page does not show the tunnel artwork

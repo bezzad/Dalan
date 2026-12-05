@@ -1,5 +1,6 @@
 @import url("tokens.css");
 @import url("controls.css");
+@import url("not-found.css");
 
 /* One style sheet for both directions: only logical properties (inline-start, inline-end), no left or right. */
 /* Inter only for Latin letters, digits and punctuation; the joiners and direction marks (U+200C to U+200F) stay with
@@ -934,12 +935,6 @@ section.guide { display: flex; flex-direction: column; gap: var(--space-m); grid
 section.guide > .steps { display: contents; }
 section.guide > .card, section.guide > .steps > .card { max-width: none; width: 100%; }
 section.guide .code pre { max-height: none; }
-
-/* CLI-40: not found. The Dalan gate, drawn closed, big and quiet. */
-.not-found { grid-column: 1 / -1; width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-m); padding-block: var(--space-xl); text-align: center; }
-.not-found .tunnel { width: min(320px, 80vw); height: auto; color: var(--text); }
-.not-found h2 { font-size: var(--text-title); }
-.not-found p { max-width: 420px; color: var(--muted); }
 
 /* CLI-69: a field of 16px or more is never zoomed on focus; pinch and double tap zoom stay for people who need them. */
 input, textarea, select { font-size: 16px; }

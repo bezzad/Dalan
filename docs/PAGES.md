@@ -25,7 +25,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/verify-email` | The email proof link | `public.ts`; logged in or not (CLI-119, AUTH-49) |
 | `<site>/.dalan/passkey`, `<site>/.dalan/passkey/register#<token>` | Passkey login (asks for the passkey at once in every browser; when none is found, a browser with no device mark goes on to Dalan's login, `/.dalan/passkey/add`, SITE-39, SITE-54, SITE-55) and "Add a passkey for this device" (logs in instead when the password manager already has one, SITE-56), on a site's own host | served by the site proxy (`src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs`, script `passkey.js`), not the PWA (SITE-29 to SITE-31, SITE-39, SITE-54 to SITE-56) |
 | `/@<bot>` | Chat with a bot; a name with no bot shows the Not found page (CLI-173) | `chat.ts`, full screen, outside the dashboard |
-| any other | Not found: the tunnel with ۴۰۴ (CLI-40) | `public.ts` `notFoundSection`, `tunnel.ts` |
+| any other | Not found: the approved tunnel WebP with localized accessible 404 (CLI-40) | `public.ts` `notFoundSection`, `tunnel.ts` |
 
 ## Dashboard (`client/src/settings/index.ts`), signed in
 

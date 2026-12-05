@@ -85,7 +85,7 @@ export function notFoundSection(t: (key: TextKey) => string, go: (path: string) 
     tunnel(t("notFoundCode")),
     h("h2", {}, t("notFoundTitle")),
     h("p", {}, t(text)),
-    h("button", { type: "button", class: "primary", onclick: () => go("/") }, t("home")));
+    h("button", { type: "button", class: "primary", onclick: () => go("/") }, icon("home"), t("home")));
 }
 
 /** CLI-45: the Dalan mark alone, a link to the home page, at the end of the chat header. */

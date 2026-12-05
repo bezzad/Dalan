@@ -12,6 +12,8 @@
     <EmbeddedResource Include="$(UiSource)/src/Sites/Dalan.Sites/Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
     <EmbeddedResource Include="$(UiSource)/ui/tokens.css;$(UiSource)/ui/controls.css"
                       LogicalName="Dalan.Sites.Ui.%(Filename)%(Extension)" Condition="Exists('$(UiSource)/ui/tokens.css')" />
+    <EmbeddedResource Include="$(UiSource)/ui/not-found.css" LogicalName="Dalan.Sites.Ui.not-found.css" Condition="Exists('$(UiSource)/ui/not-found.css')" />
+    <EmbeddedResource Include="$(UiSource)/client/public/dalan-tunnel.webp" LogicalName="Dalan.Sites.Ui.dalan-tunnel.webp" Condition="Exists('$(UiSource)/client/public/dalan-tunnel.webp')" />
   </ItemGroup>
   <PropertyGroup Condition="Exists('$(UiSource)/ui/tokens.css')">
     <DefineConstants>$(DefineConstants);CANONICAL_UI</DefineConstants>
