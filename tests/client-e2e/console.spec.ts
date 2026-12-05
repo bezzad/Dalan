@@ -150,7 +150,11 @@ async function openWithSpeech(page: Page, language: "en" | "fa", supported = tru
       start() { (window as any).rec = this; (window as any).recLang = this.lang; (window as any).starts = ((window as any).starts || 0) + 1; }
       stop() { if ((window as any).slowStop) { (window as any).stopped = this; return; } setTimeout(() => this.onend?.(), 0); } abort() { this.onend?.(); } }
     (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
-    (window as any).say = (...parts: string[]) => (window as any).rec.onresult({ results: parts.map(p => [{ transcript: p }]) });
+    const sayResults = (resultIndex: number, ...parts: [string, boolean][]) => (window as any).rec.onresult({
+      resultIndex, results: parts.map(([transcript, isFinal]) => Object.assign([{ transcript }], { isFinal }))
+    });
+    (window as any).sayResults = sayResults;
+    (window as any).say = (...parts: string[]) => sayResults(0, ...parts.map(p => [p, true] as [string, boolean]));
   }, [language, supported] as const);
   await page.goto("/console/");
   await expect(page.locator("#home")).toBeVisible();
@@ -167,7 +171,7 @@ for (const language of ["en", "fa"] as const) {
     await expect(mic).toHaveAttribute("aria-pressed", "true");
     await page.evaluate(() => (window as any).say("سلام"));
     await expect(input).toHaveValue("hello سلام");
-    await page.evaluate(() => (window as any).say("سلام", " دنیا"));  // the whole transcript again, nothing doubled
+    await page.evaluate(() => (window as any).sayResults(1, ["سلام", true], [" دنیا", true]));
     await expect(input).toHaveValue("hello سلام دنیا");
     await mic.click();
     await expect(mic).toHaveAttribute("aria-pressed", "false");
@@ -486,7 +490,7 @@ test("CON-60 stop, edit and start again: new words follow the edit, late words o
   await openWithSpeech(page, "en");
   const mic = page.locator("#btn-mic"), input = page.locator("#input");
   await mic.click();
-  await page.evaluate(() => (window as any).say("hello", "hello world"));  // a browser that repeats the phrase: once
+  await page.evaluate(() => (window as any).sayResults(0, ["hello", false], ["hello world", true]));  // cumulative interim extension
   await expect(input).toHaveValue("hello world");
   await page.evaluate(() => { (window as any).slowStop = true; });
   await mic.click();  // stop: the old one has not ended yet
@@ -502,6 +506,50 @@ test("CON-60 stop, edit and start again: new words follow the edit, late words o
   await expect(input).toHaveValue("hello there again");
   await mic.click();
   await expect(mic).toHaveAttribute("aria-pressed", "false");
+});
+
+for (const [lang, first, second, expected] of [
+  ["en", "yes", " yes please", "yes yes please"],
+  ["en", "yes", " yes", "yes yes"],
+  ["en", "he", " hello", "he hello"],
+  ["fa", "بله", " بله لطفاً", "بله بله لطفاً"],
+] as const) {
+  test(`CON-60 independent final results preserve words (${first} / ${second.trim()})`, async ({ page }) => {
+    await openWithSpeech(page, lang);
+    const input = page.locator("#input");
+    await input.fill("draft");
+    await page.locator("#btn-mic").click();
+    await page.evaluate(first => (window as any).sayResults(0, [first, true]), first);
+    await expect(input).toHaveValue("draft " + first);
+    await page.evaluate(([first, second]) => (window as any).sayResults(1, [first, true], [second, true]), [first, second]);
+    await expect(input).toHaveValue("draft " + expected);
+  });
+}
+
+test("CON-60 cumulative snapshots replace interim text without duplicating final results", async ({ page }) => {
+  await openWithSpeech(page, "en");
+  const input = page.locator("#input");
+  await page.locator("#btn-mic").click();
+  await page.evaluate(() => (window as any).sayResults(0, ["hello", false]));
+  await expect(input).toHaveValue("hello");
+  await page.evaluate(() => (window as any).sayResults(0, ["hello world", false]));
+  await expect(input).toHaveValue("hello world");
+  await page.evaluate(() => (window as any).sayResults(0, ["hello world", true]));
+  await expect(input).toHaveValue("hello world");
+  await page.evaluate(() => (window as any).sayResults(1, ["hello world", true], [" again", false]));
+  await expect(input).toHaveValue("hello world again");
+  await page.evaluate(() => (window as any).sayResults(1, ["hello world", true], [" again", true]));
+  await expect(input).toHaveValue("hello world again");
+});
+
+test("CON-60 a cumulative chain of interim segments is displayed once", async ({ page }) => {
+  await openWithSpeech(page, "en");
+  const input = page.locator("#input");
+  await page.locator("#btn-mic").click();
+  await page.evaluate(() => (window as any).sayResults(0, ["hello", false], ["hello world", false], ["hello world again", true]));
+  await expect(input).toHaveValue("hello world again");
+  await page.evaluate(() => (window as any).sayResults(0, ["hello", false], ["hello world", false], ["hello world again", true]));
+  await expect(input).toHaveValue("hello world again");
 });
 
 // CON-61: the session's stream drops; a message sent meanwhile reconnects it at once and goes out when it is back.
