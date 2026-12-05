@@ -1557,55 +1557,116 @@ ol.changelog .what { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
 .gallery-body input[aria-invalid="true"] { border-color: var(--danger); }
 .gallery-body .setting-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 
-/* Support uses the shared button, card, modal and message styles. */
-.support-launch {
+/* Support reserves a small safe-area corner and keeps every touch in the open dialog. */
+button.round.support-launch {
   position: fixed;
-  inset-block-end: max(var(--space-m), calc(var(--safe-bottom) + var(--space-s)));
-  inset-inline-end: max(var(--space-m), var(--safe-right));
+  inset-block-end: calc(var(--safe-bottom) + var(--space-s));
+  inset-inline-end: max(var(--space-s), var(--safe-right));
   z-index: 5;
-  gap: var(--space-s);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 4px 18px rgb(0 0 0 / .16);
+  width: 42px;
+  height: 42px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--brand);
+  opacity: .76;
+  transition: opacity .18s ease, background .18s ease;
 }
-[dir="rtl"] .support-launch {
+[dir="rtl"] button.round.support-launch {
   inset-inline-end: auto;
-  inset-inline-start: max(var(--space-m), var(--safe-right));
+  inset-inline-start: max(var(--space-s), var(--safe-right));
 }
-.support-launch svg, .support-panel-head > svg { inline-size: 20px; block-size: 20px; color: var(--brand); }
-dialog.modal.support-panel {
-  inset-block: auto max(var(--space-m), calc(var(--safe-bottom) + var(--space-s)));
-  inset-inline: auto max(var(--space-m), var(--safe-right));
+button.round.support-launch:hover, button.round.support-launch:focus-visible {
+  opacity: 1;
+  background: var(--surface);
+}
+.support-launch svg, .support-panel-head > svg { inline-size: 21px; block-size: 21px; color: var(--brand); flex: none; }
+.support-page-locked { overflow: hidden; overscroll-behavior: none; }
+.support-page-locked body {
+  position: fixed;
+  inset-block-start: var(--support-page-top);
+  inline-size: 100%;
+}
+dialog.support-dialog[open] {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  inset: var(--support-viewport-top, 0px) 0 auto;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--support-viewport-height, 100dvh);
+  max-inline-size: none;
+  max-block-size: none;
   margin: 0;
-  inline-size: min(390px, calc(100% - 32px));
-  max-block-size: min(640px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 48px));
-  padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  padding: max(var(--space-s), var(--safe-top)) max(var(--space-m), var(--safe-right))
+    max(var(--space-s), var(--safe-bottom)) max(var(--space-m), var(--safe-left));
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: transparent;
+  border: 0;
+  color: var(--text);
 }
-[dir="rtl"] dialog.modal.support-panel {
-  inset-inline: max(var(--space-m), var(--safe-right)) auto;
+[dir="rtl"] dialog.support-dialog[open] { align-items: flex-start; }
+dialog.support-dialog::backdrop { background: transparent; }
+.support-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .28); }
+.support-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, 376px);
+  max-block-size: min(100%, 540px);
+  min-block-size: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: 0 12px 36px rgb(0 0 0 / .24);
 }
 .support-panel-head {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  background: var(--surface);
+  flex: none;
+  gap: var(--space-s);
   padding: var(--space-s) var(--space-m);
   border-block-end: 1px solid var(--line);
 }
 .support-panel-head h2 { margin: 0; flex: 1; font-size: 1rem; }
-.support-panel-body { padding: var(--space-m); }
-.support-intro { font-size: 1.2rem; font-weight: 650; }
-.support-suggestions { max-block-size: 14rem; overflow: auto; }
-.support-suggestions .card { padding: var(--space-s); }
+.support-panel-view, .support-compose { display: flex; flex-direction: column; min-block-size: 0; }
+.support-panel-scroll {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-m);
+}
+.support-panel-scroll button { flex-shrink: 0; }
+.support-suggestions[hidden] { display: none; }
+.support-suggestions { gap: var(--space-s); }
+.support-answer {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+.support-answer summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.support-answer summary::-webkit-details-marker { display: none; }
+.support-answer summary svg { inline-size: 16px; block-size: 16px; flex: none; color: var(--muted); }
+.support-answer[open] summary svg { transform: rotate(180deg); }
+.support-answer p { padding: 0 var(--space-m) var(--space-s); color: var(--muted); }
+.support-compose-footer { flex: none; gap: var(--space-s); padding: var(--space-s); border-block-start: 1px solid var(--line); }
+.support-compose-row { display: flex; align-items: end; gap: var(--space-s); }
+.support-compose-row textarea { flex: 1; min-inline-size: 0; resize: none; font-size: max(16px, 1rem); }
+.support-compose-row button { flex: none; white-space: nowrap; }
+.support-feedback:empty { display: none; }
+.support-context { overflow-wrap: anywhere; }
 .support-field { gap: var(--space-s); }
 .support-form textarea { resize: vertical; }
 .support-challenge img { inline-size: auto; max-inline-size: 100%; align-self: start; border-radius: var(--radius-s); }
 .support-preview { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .support-thread .messages { min-inline-size: 0; }
-@media (max-width: 560px) {
-  .support-launch { inset-block-end: max(68px, calc(var(--safe-bottom) + 52px)); }
-  dialog.modal.support-panel { inset-block-end: max(12px, var(--safe-bottom)); }
-}

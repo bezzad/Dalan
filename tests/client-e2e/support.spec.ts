@@ -1,18 +1,68 @@
 import { expect, test } from "@playwright/test";
 
-test("SUP-05 suggests a guide and carries the question into the form on Persian mobile", async ({ page }) => {
-  await page.context().addCookies([{ name: "guest", value: "1", url: "http://localhost:4173" }]);
-  await page.setViewportSize({ width: 390, height: 740 });
+test("SUP-05 opens a relevant answer in place and sends the same draft", async ({ page }) => {
   await page.goto("/guide/bot?bot=samplebot");
-  await page.getByRole("button", { name: "پشتیبانی", exact: true }).click();
+  const launcher = page.getByRole("button", { name: "پشتیبانی", exact: true });
+  await expect(launcher).toHaveText("");
+  await launcher.click();
   const panel = page.getByRole("dialog");
-  await panel.getByRole("searchbox").fill("چطور بات بسازم؟");
-  await expect(panel.getByRole("link", { name: "راهنمای راه‌اندازی بات" })).toBeVisible();
-  await panel.getByRole("button", { name: "حل نشد، پیام به پشتیبانی" }).click();
-  await expect(panel.getByRole("textbox", { name: "متن پیام" })).toHaveValue(/چطور بات بسازم؟/);
-  await expect(panel.getByRole("textbox", { name: "متن پیام" })).toHaveValue(/samplebot/);
-  await page.keyboard.press("Escape");
-  await expect(panel).not.toBeVisible();
+  const input = panel.getByRole("textbox", { name: "متن پیام" });
+  await input.fill("zxqvpt");
+  await expect(panel.locator("details")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "ارسال پیام", exact: true })).toBeVisible();
+  await input.fill("چطور بات بسازم؟");
+  await panel.getByText("راهنمای راه‌اندازی بات", { exact: true }).click();
+  await expect(panel.getByText(/یک پیام آزمایشی بفرستید/)).toBeVisible();
+  await expect(page).toHaveURL(/\/guide\/bot\?bot=samplebot$/);
+  await expect(input).toHaveValue("چطور بات بسازم؟");
+  await page.route("**/api/contact", async route => {
+    expect(route.request().postDataJSON()).toMatchObject({ text: expect.stringMatching(/چطور بات بسازم؟[\s\S]*samplebot/) });
+    await route.fulfill({ status: 201, json: { id: 8, pending: false } });
+  });
+  await page.route("**/api/support/8", route => route.fulfill({ json: {
+    id: 8, subject: "Bot setup", read: true, resolved: false, before: null, sender: null, messages: [],
+  } }));
+  await panel.getByRole("button", { name: "ارسال پیام", exact: true }).click();
+  await expect(panel.getByText("Bot setup", { exact: true })).toBeVisible();
+});
+
+test.describe("SUP-05 mobile overlay", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  test("blocks taps, wheel and keyboard focus on the underlying page", async ({ page }) => {
+    await page.goto("/guide/console");
+    const launcher = page.getByRole("button", { name: "پشتیبانی", exact: true });
+    await expect(launcher).toBeVisible();
+    await page.evaluate(() => {
+      window.scrollTo(0, 470);
+      const button = document.createElement("button");
+      button.id = "support-underneath";
+      button.textContent = "Make token";
+      button.style.cssText = "position:fixed;top:80px;left:40px;z-index:20";
+      button.onclick = () => { document.body.dataset.testUnderlying = "clicked"; };
+      document.body.append(button);
+    });
+    const initialScroll = await page.evaluate(() => window.scrollY);
+    expect(initialScroll).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.elementFromPoint(62, 95)?.id)).toBe("support-underneath");
+    await launcher.tap();
+    const panel = page.getByRole("dialog");
+    await page.touchscreen.tap(62, 95);
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 100, y: 200 }] });
+    await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 100, y: 65 }] });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.mouse.move(62, 95);
+    await page.mouse.wheel(0, 620);
+    await expect.poll(() => page.evaluate(() => document.body.dataset.testUnderlying)).toBeUndefined();
+    await panel.getByRole("textbox", { name: "متن پیام" }).tap();
+    await expect(panel.getByRole("textbox", { name: "متن پیام" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect.poll(() => panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    await panel.getByRole("button", { name: "بستن", exact: true }).tap();
+    await expect(panel).not.toBeVisible();
+    await expect(launcher).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(initialScroll);
+  });
 });
 
 test("CLI-57 guest contact submits a challenge and displays email confirmation", async ({ page }) => {
@@ -33,7 +83,6 @@ test("CLI-57 guest contact submits a challenge and displays email confirmation",
   await page.getByRole("button", { name: "ارسال", exact: true }).click();
   await expect(page.getByText("برای ادامه، پیوند تأیید را در ایمیلتان باز کنید.")).toBeVisible();
 });
-
 test("CLI-177 admins open a conversation and reply inside Dalan", async ({ page }) => {
   await page.context().addCookies([{ name: "persona", value: "admin", url: "http://localhost:4173" }]);
   await page.addInitScript(() => { localStorage.setItem("dalan.lang", "en"); localStorage.setItem("dalan.theme", "light"); });
