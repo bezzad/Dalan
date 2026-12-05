@@ -7,7 +7,7 @@ Help people solve app setup problems and keep each exchange with the Dalan team 
 
 ### Requirement: SUP-01 A conversation for each topic
 
-New topic submissions SHALL create a conversation with a title and an initial stored message. Replies SHALL append to the selected conversation by its ID. Account owners SHALL see their conversations, including resolved ones, with a last-message preview and unread state. The server SHALL check access on every read and write.
+A new topic SHALL create a conversation with a title and initial message. Replies SHALL append to the selected conversation by ID. Owners SHALL see all their conversations, including resolved ones, with a latest-message preview and unread state. The server SHALL check access on every read and write. An open conversation SHALL show every message in order. Inbox and conversation lists SHALL load more topics on scroll.
 
 #### Scenario: Two topics
 - **WHEN** a caller starts discussions about install and domains and replies in the install conversation
@@ -16,6 +16,14 @@ New topic submissions SHALL create a conversation with a title and an initial st
 #### Scenario: Ownership
 - **WHEN** an account tries to read or reply to a conversation it does not own
 - **THEN** it gets no message or metadata and cannot append a reply
+
+#### Scenario: A conversation spans more than one page of replies
+- **WHEN** a reader opens a topic with a long exchange
+- **THEN** the original message and all replies appear in chronological order without any paging action
+
+#### Scenario: The reader reaches the end of the topic list
+- **WHEN** there are more topics and the reader scrolls to the end of the visible list
+- **THEN** more topic cards appear automatically
 
 ### Requirement: SUP-02 Guest access by email
 
@@ -67,12 +75,24 @@ An admin SHALL store replies in the conversation as Dalan Support. A linked acco
 
 ### Requirement: SUP-05 Support bubble and help suggestions
 
-The install, sign-in and dashboard screens SHALL offer a support bubble in Persian and English. It SHALL open a panel with FAQ and guide suggestions, a new message action and a way to resume conversations. Suggestions SHALL use the current screen and question when matches exist. The user SHALL always be able to contact support and carry their question into the form. Install context supplied by the UI SHALL be limited to visible app name and error code and shown before send.
+The install, sign-in and dashboard screens SHALL show a translated icon-only launcher at the bottom left in Persian and bottom right in English. Its panel SHALL align to the same side, show the composer and Send together, expand relevant answers inline, and keep taps, focus and scroll inside until close. It SHALL preserve access to conversations and guest verification. Close SHALL restore page position. Install context SHALL contain only the visible app name and error code.
+
+#### Scenario: Assistive technology reads the launcher
+- **WHEN** a reader focuses the launcher
+- **THEN** its accessible name is announced in the current language
+
+#### Scenario: The interface changes language
+- **WHEN** the user selects Persian or English
+- **THEN** the launcher and panel are placed on the left in Persian and on the right in English
 
 #### Scenario: A guide matches the question
-- **WHEN** a visitor asks how to create a bot and the bot guide matches
-- **THEN** the panel offers the guide and the visitor can start a message with the same text
+- **WHEN** a visitor types a bot setup question and opens a matching answer
+- **THEN** the answer opens inside the panel without navigation, and the same text can be sent
 
 #### Scenario: No match on a small screen
-- **WHEN** a user opens the bubble on a narrow phone and no guide matches
-- **THEN** the message action stays visible and the panel works with the keyboard without covering navigation
+- **WHEN** a user opens the panel on a narrow phone and no answer matches
+- **THEN** the same composer and Send action stay available with the keyboard
+
+#### Scenario: The page is behind the panel
+- **WHEN** a user taps or scrolls above the open panel and then closes it
+- **THEN** the page below gets no action, its scroll position is preserved, and focus returns to the launcher
