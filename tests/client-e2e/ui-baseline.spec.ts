@@ -69,10 +69,17 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       if (entry.activeConsole) await page.route("**/console/api/state", async route => {
         const response = await route.fetch();
         const state = await response.json();
-        state.accounts.push({ name: "work", label: lang === "fa" ? "اکانت کاری" : "Work account", added: "", note: "" });
+        state.accounts.push({ name: "work", label: "pqpgy work", added: "", note: "" },
+          { name: "personal", label: lang === "fa" ? "شخصی" : "Personal", added: "", note: "" });
         state.default_account = "work";
         await route.fulfill({ json: state });
       });
+      if (entry.activeConsole) await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+        { name: "pc", error: "not signed in" },
+        { name: "work", five_hour: { used: 0, resets_at: "2026-12-03T22:00:00Z" },
+          seven_day: { used: 100, resets_at: "2026-12-04T17:00:00Z" } },
+        { name: "personal", five_hour: { used: 12, resets_at: null } },
+      ] }));
       const before = beforeRoot ? entry.before : undefined;
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
@@ -91,6 +98,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           console.onEvent({ t: "tool", name: "Bash", summary: "npm test", id: "bash", input: { command: "npm test" } });
         });
       }
+      if (entry.activeConsole) await page.waitForFunction("S.usage.some(a => a.name === 'work')");
       if (!before && entry.open) await page.locator(entry.open).click();
       if (!entry.gate) await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       // The old standalone gates defaulted to Persian when presenting bilingual content.
