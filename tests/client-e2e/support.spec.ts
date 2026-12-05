@@ -110,17 +110,53 @@ test("CLI-57 guest contact submits a challenge and displays email confirmation",
 test("CLI-177 admins open a conversation and reply inside Dalan", async ({ page }) => {
   await page.context().addCookies([{ name: "persona", value: "admin", url: "http://localhost:4173" }]);
   await page.addInitScript(() => { localStorage.setItem("dalan.lang", "en"); localStorage.setItem("dalan.theme", "light"); });
+  await page.route(/\/api\/admin\/support\/8(?:\?|$)/, async route => {
+    const url = new URL(route.request().url());
+    const cursor = url.searchParams.get("before");
+    const message = (id: number | null, text: string, from_support: boolean) => ({ id, text, at: "2026-12-03T16:15:00Z", from_support });
+    await route.fulfill({ json: {
+      id: 8, subject: "Install mysite", read: true, resolved: false,
+      sender: { user_id: 11, email: "guest@example.com", guest_verified_at: null },
+      before: cursor ? null : 15,
+      messages: cursor
+        ? [message(null, "The site does not open after setup.", false), message(14, "I also tried a different browser.", false)]
+        : [message(15, "We updated the settings. Please try again.", true)],
+    } });
+  });
   await page.route("**/api/admin/support/8/replies", async route => {
     expect(route.request().postDataJSON()).toMatchObject({ text: "Try again now" });
     await route.fulfill({ json: { id: 16, text: "Try again now", at: "2026-12-03T16:20:00Z", from_support: true } });
   });
   await page.goto("/dashboard/admin/messages");
   await expect(page.getByText("The site does not open after setup.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Older rows" })).toHaveCount(0);
   await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard\/admin\/messages\/8$/);
   await expect(page.getByRole("link", { name: "User #11" })).toHaveAttribute("href", "/dashboard/admin/users/11");
-  await expect(page.getByText("We updated the settings. Please try again.")).toBeVisible();
+  await expect(page.locator(".support-thread .messages p")).toHaveText([
+    "The site does not open after setup.", "I also tried a different browser.", "We updated the settings. Please try again.",
+  ]);
+  await expect(page.getByRole("button", { name: "Earlier messages" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Try again now");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Try again now")).toBeVisible();
+});
+
+test("SUP-01 scrolling loads more support topics without a paging button", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("dalan.lang", "en"); });
+  await page.route(/\/api\/support(?:\?|$)/, async route => {
+    const cursor = new URL(route.request().url()).searchParams.get("before");
+    const ids = cursor === null ? Array.from({ length: 12 }, (_, index) => 13 - index) : cursor === "2" ? [1] : [];
+    await route.fulfill({ json: { rows: ids.map(id => ({
+      id, subject: `Topic ${id}`, preview: `Message ${id}`, unread: false, resolved: false,
+      updated_at: "2026-12-03T16:15:00Z", user_id: null, email: null,
+    })) } });
+  });
+  await page.goto("/support");
+  await expect(page.getByText("Topic 13", { exact: true })).toBeVisible();
+  await expect(page.getByText("Topic 1", { exact: true })).toHaveCount(0);
+  await page.getByText("Topic 2", { exact: true }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.getByText("Topic 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Older rows" })).toHaveCount(0);
 });

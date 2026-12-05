@@ -9,6 +9,7 @@ On phones the support overlay can let gestures reach the page behind it. The sep
 - Use a small, quiet chat icon at the bottom left in Persian and the bottom right in English.
 - Keep a single message composer, a visible Send button and expandable help inside the panel.
 - Keep taps, scrolling and focus inside the panel until it closes. Restore the page position afterwards.
+- Open the complete history of a selected topic and load more topics when the reader scrolls through the inbox.
 
 ## Capabilities
 

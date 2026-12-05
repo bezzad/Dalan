@@ -319,24 +319,42 @@ export function supportTopicRow(context: Context, topic: SupportTopic, path: str
 export function supportList(context: Context, admin = false): HTMLElement {
   const t = context.language.t.bind(context.language);
   const rows = h("div", { class: "column" });
-  const error = h("p", { class: "error", role: "status" });
-  const more = h("button", { type: "button", hidden: true, onclick: () => { void next(); } }, t("olderRows"));
+  const status = h("p", { class: "note", role: "status", hidden: true });
+  const retry = h("button", { type: "button", class: "small", hidden: true, onclick: () => { void next(); } }, t("supportRetry"));
+  const end = h("div", { class: "support-list-end", "aria-hidden": "true" });
   let cursor: number | undefined;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting && rows.isConnected) void next();
+  });
+  const untrack = track(() => { observer.disconnect(); untrack(); });
+
   async function next(): Promise<void> {
-    more.disabled = true;
+    observer.disconnect();
+    retry.hidden = true;
+    status.hidden = false;
+    status.textContent = t("loading");
     try {
       const topics = await api.supportList(admin, cursor);
-      const content = topics.map(topic => supportTopicRow(context, topic,
-        admin ? `/dashboard/admin/messages/${topic.id}` : pathFor(topic.id), admin));
-      if (!cursor && content.length === 0) rows.append(h("p", { class: "note" }, t("noMessages")));
-      rows.append(...content);
-      cursor = topics.at(-1)?.id;
-      more.hidden = content.length === 0;
-    } catch (failure) { report(t, error, failure); }
-    finally { more.disabled = false; }
+      if (!rows.isConnected) return untrack();
+      status.hidden = true;
+      const nextCursor = topics.at(-1)?.id;
+      if (nextCursor === undefined || nextCursor === cursor) {
+        if (cursor === undefined) rows.append(h("p", { class: "note" }, t("noMessages")));
+        end.remove();
+        return untrack();
+      }
+      rows.append(...topics.map(topic => supportTopicRow(context, topic,
+        admin ? `/dashboard/admin/messages/${topic.id}` : pathFor(topic.id), admin)));
+      cursor = nextCursor;
+      observer.observe(end);
+    } catch (error) {
+      if (!rows.isConnected) return untrack();
+      report(t, status, error);
+      retry.hidden = false;
+    }
   }
   void next();
-  return h("div", { class: "column" }, rows, error, more);
+  return h("div", { class: "column" }, rows, status, retry, end);
 }
 
 export function supportThread(context: Context, id: number, admin = false): HTMLElement {
@@ -348,16 +366,7 @@ export function supportThread(context: Context, id: number, admin = false): HTML
   const list = h("ol", { class: "messages" });
   const input = h("textarea", { rows: "3", dir: "auto", required: true });
   const send = h("button", { type: "submit", class: "primary" }, t("send"));
-  let cursor: number | undefined;
-  const older = h("button", { type: "button", class: "small", hidden: true, onclick: () => {
-    if (!cursor) return;
-    older.disabled = true;
-    api.supportHistory(id, admin, guest, cursor).then(page => {
-      list.prepend(...page.messages.map(messageRow));
-      cursor = page.before ?? undefined;
-      older.hidden = cursor === undefined;
-    }, error => report(t, status, error)).finally(() => { older.disabled = false; });
-  } }, t("supportOlder"));
+  const retryLoad = h("button", { type: "button", class: "small", hidden: true, onclick: () => { void loadHistory(); } }, t("supportRetry"));
   let retry: { id: string; text: string } | null = null;
 
   function messageRow(message: SupportMessage): HTMLElement {
@@ -400,19 +409,34 @@ export function supportThread(context: Context, id: number, admin = false): HTML
       ...(sender ? [h("bdi", {}, sender.email)] : []), toggle);
   }
 
-  panel.append(heading, status);
+  panel.append(heading, status, retryLoad);
   void api.publicSettings().then(numbers => { if (numbers.contact_max_length) input.maxLength = numbers.contact_max_length; }, () => {});
-  void api.supportHistory(id, admin, guest).then(page => {
-    heading.textContent = page.subject || t("supportTitle");
-    cursor = page.before ?? undefined;
-    older.hidden = cursor === undefined;
-    list.append(...page.messages.map(messageRow));
-    panel.replaceChildren(heading, ...(admin ? [adminActions(page)] : []), older, list, composer, status);
-    if (admin && !page.read) void api.markMessage(id, true).catch(error => report(t, status, error));
-  }, error => {
-    report(t, status, error);
-    if (guest) panel.append(resendForm(context, id));
-  });
+  async function loadHistory(): Promise<void> {
+    retryLoad.hidden = true;
+    status.textContent = t("loading");
+    try {
+      const latest = await api.supportHistory(id, admin, guest);
+      heading.textContent = latest.subject || t("supportTitle");
+      const pages = [latest.messages];
+      let before = latest.before;
+      while (before != null && panel.isConnected) {
+        const page = await api.supportHistory(id, admin, guest, before);
+        pages.push(page.messages);
+        before = page.before;
+      }
+      if (!panel.isConnected) return;
+      for (const messages of pages.reverse()) list.append(...messages.map(messageRow));
+      status.textContent = "";
+      panel.replaceChildren(heading, ...(admin ? [adminActions(latest)] : []), list, composer, status);
+      if (admin && !latest.read) void api.markMessage(id, true).catch(error => report(t, status, error));
+    } catch (error) {
+      if (!panel.isConnected) return;
+      report(t, status, error);
+      if (guest && error instanceof ApiError && error.status === 404) panel.append(resendForm(context, id));
+      else retryLoad.hidden = false;
+    }
+  }
+  void loadHistory();
   return panel;
 }
 

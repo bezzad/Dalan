@@ -1668,3 +1668,4 @@ dialog.support-dialog::backdrop { background: transparent; }
 .support-challenge img { inline-size: auto; max-inline-size: 100%; align-self: start; border-radius: var(--radius-s); }
 .support-preview { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .support-thread .messages { min-inline-size: 0; }
+.support-list-end { block-size: 1px; }
