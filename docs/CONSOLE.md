@@ -36,6 +36,10 @@ On the Sessions page press **Select** (or long-press a card): every card gets a 
 
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
+Each project has a coloured icon, shown before its name everywhere: chips, session cards, the chat bar, ⚙︎ Settings
+(CON-72). Press the icon in ⚙︎ Settings → Projects to pick one of 20 icons and 8 colours. A project with no pick shows a
+folder in a colour taken from its name.
+
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state dot (it shows the account's usage ring) to move only that session to another one; it stops and goes on with the
@@ -89,7 +93,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `health [--live] [--json]` | Your Claude version against the tested one; `--live` also runs a real short chat |
 | `codex-accounts list` / `add NAME [--api-key] [--label T] [--note T]` / `edit NAME [--label T] [--note T]` / `remove NAME` / `default NAME` | Codex accounts (CON-62 to CON-65); `add` signs in with ChatGPT (device code) or, with `--api-key`, reads the key from stdin |
 | `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
-| `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
+| `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › Console |
 | `auth proxy` / `dalan` | Who gets in (section 4) |

@@ -1,4 +1,4 @@
-// Rules: CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -827,3 +827,67 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     await expect(page.locator("#acct-pop .account-option").first().locator('[role="meter"]')).toHaveCount(0);
   });
 }
+
+// CON-72: each project has an icon in its colour before its name everywhere; ⚙︎ Settings picks it like Claude does.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-72 a project's coloured icon comes before its name and is picked in Settings (${language}, ${theme})`, async ({ page }) => {
+    let look = { icon: "bot", color: "violet" };
+    const saved: any[] = [];
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.route("**/console/api/state", async route => {
+      const answer = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...answer, projects: [{ name: "ArcaneBot", folders: ["/work/arcane"], ...look }] } });
+    });
+    await page.route("**/console/api/settings", async route => {
+      const body = route.request().postDataJSON(); saved.push(body); look = { icon: body.projects[0].icon, color: body.projects[0].color };
+      await route.fulfill({ json: { projects: body.projects } });
+    });
+    const shows = async (where: string, icon: string, color: string) => {
+      const label = page.locator(where).first();
+      await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-icon", icon);
+      await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-color", color);
+      await expect(label.locator(".proj-icon svg")).toBeVisible();
+      expect(await label.evaluate(el => el.firstElementChild!.classList.contains("proj-icon"))).toBe(true);  // the icon first, then the name
+      expect(await label.locator(".proj-icon").evaluate(el => getComputedStyle(el).color)).not.toBe(
+        await page.locator("body").evaluate(el => getComputedStyle(el).color));  // in its own colour
+    };
+    await page.goto("/console/#sessions");
+    await expect(page.locator("#sessions .sess")).toHaveCount(4);
+    for (const card of await page.locator("#sessions .sess .proj-label").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
+    await shows("#sessions .sess .proj-label", "bot", "violet");
+    await page.locator("#btn-new").click();
+    await shows("#new-box .proj-label", "bot", "violet");
+    await page.locator("#new-box .chip").click();
+    await shows("#chat-title .badge .proj-label", "bot", "violet");
+    await expect(page.locator("#chat-title .badge")).toHaveText("ArcaneBot");
+    // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
+    await page.locator("#btn-settings").click();
+    await page.locator("#card-folders > summary").click();
+    await page.locator("#card-folders .proj-pick").click();
+    const picker = page.locator("dialog.modal");
+    await expect(picker.locator(".look-icons .look-opt")).toHaveCount(20);
+    await expect(picker.locator(".look-colors .look-opt")).toHaveCount(8);
+    await picker.locator('input[name="icon"][value="monitor"]').check();
+    await picker.locator('input[name="color"][value="green"]').check();
+    await expect(picker.locator(".look-icons")).toHaveClass(/\bpc-green\b/);
+    await picker.locator("button.primary").click();
+    await expect.poll(() => saved.length).toBe(1);
+    expect(saved[0].projects[0]).toMatchObject({ name: "ArcaneBot", folders: ["/work/arcane"], icon: "monitor", color: "green" });
+    await expect(page.locator("#card-folders .proj-pick .proj-icon")).toHaveAttribute("data-proj-icon", "monitor");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+test("CON-72 a project with no pick gets the folder in a colour its name gives, the same every time", async ({ page }) => {
+  await page.route("**/console/api/state", async route => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, projects: [{ name: "ArcaneBot", folders: ["/work/arcane"], icon: "", color: "" }] } });
+  });
+  await page.goto("/console/#sessions");
+  const icon = page.locator("#sessions .sess .proj-icon").first();
+  await expect(icon).toHaveAttribute("data-proj-icon", "folder");
+  const color = await icon.getAttribute("data-proj-color");
+  expect(["green", "blue", "violet", "amber", "red", "pink", "teal", "gray"]).toContain(color);
+  await page.reload();
+  await expect(page.locator("#sessions .sess .proj-icon").first()).toHaveAttribute("data-proj-color", color!);
+});
