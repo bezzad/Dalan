@@ -40,6 +40,7 @@
 # Rule: CON-45
 # Rule: CON-46
 # Rule: CON-49
+# Rule: CON-71
 # Rule: CON-51
 # Rule: CON-52
 # Rule: CON-60

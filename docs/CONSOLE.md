@@ -28,7 +28,7 @@ By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
 
-The Terminal tab is the terminal and, on a phone, a key bar under it (Esc, Tab, Shift, Ctrl, Enter, ^C, paste, photo, arrows, and ⟳ Reconnect at its top right; on a computer only ⟳). When the phone keyboard opens, the page fits the space above it, so the key bar and the message box sit right on the keyboard, and the bottom tabs step aside until it closes; the browser's own bars never hide them (CON-49).
+The Terminal tab works like a Linux terminal (CON-71): tabs on top, one per shell open on the PC; **+** at the end opens a new shell in a new tab, **×** on a tab closes its shell, and `exit` closes its tab too. A reload or another device shows the same tabs. Under the terminal, on a phone only, is a key bar (Esc, Tab, Shift, Ctrl, Enter, ^C, paste, photo, arrows); a dropped shell connects again by itself. When the phone keyboard opens, the page fits the space above it, so the key bar and the message box sit right on the keyboard, and the bottom tabs step aside until it closes; the browser's own bars never hide them (CON-49).
 
 Beside the message box is a microphone (CON-42 to CON-44, CON-46, CON-51, CON-52): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); a long press on the microphone opens a small menu to pick the speaking language alone (a tiny FA or EN badge shows it). If the browser refuses the microphone (`not-allowed`), a box gives the steps for your device (CON-46). If the device's speech recognition has no such language (`service-not-allowed` or `language-not-supported`; an iPhone has no Persian dictation, even in a Home Screen app where English works), the box says so, shows the code and language, and has a button to speak the other language (CON-51). A recognition that hears nothing says so (CON-52). Stopping and starting again is safe: a new dictation waits for the old one to end, and its late words are ignored (CON-60). If the session's stream drops, a sent message waits, the page reconnects at once and sends it (CON-61).
 
@@ -119,7 +119,7 @@ Defaults:
 | `default_codex_account` | PC | The Codex account new Codex chats use; setting it moves every open chat too (CON-64) |
 | `shell_enabled` | true | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
-| `shell_idle` | 900 s | A shell no page watches is closed after this |
+| `shell_idle` | 900 s | When no page has watched any shell this long, all shells are closed |
 | `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
 | `image_mb` | 5 | A photo (PNG, JPEG, GIF, WebP) up to this is never saved: it stays in memory for an hour and goes to Claude inside the message (CON-54) |
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
