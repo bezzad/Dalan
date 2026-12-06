@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CON-74 Choose the models
-⚙︎ Settings SHALL have a Models card with one part per engine (Claude, Local Ollama models when there are any, Codex when installed). Each part SHALL have a switch for the engine, a switch per model, its count, Turn all off and Turn all on, and (Claude and Codex) a box to add a custom model, which can be removed again. A filter box SHALL narrow the list. The choice SHALL be kept on the PC (`models_off`, `engines_off`, `claude_models`, `codex_models`). The console's engine and model pickers SHALL offer only engines and models that are on, and `default` always; `default` cannot be turned off. At least one of Claude and Codex SHALL stay on. An open session SHALL keep its model.
+⚙︎ Settings SHALL have a Models card with one part per engine (Claude, Local Ollama, Codex), a switch per engine and per model, Turn all off and on, custom models and a filter. It SHALL be kept on the PC. The pickers SHALL offer only engines and models that are on, and `default` always; at least one of Claude and Codex SHALL stay on. An open session SHALL keep its model.
 
 #### Scenario: A model turned off
 - **GIVEN** the owner turns off `haiku` for Claude

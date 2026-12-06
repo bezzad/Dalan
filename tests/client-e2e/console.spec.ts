@@ -967,7 +967,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.goto("/console/#settings");
     const card = page.locator("#card-models");
     await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
-    await expect(card.locator('.model-row[data-model="default"] input')).toBeDisabled();
+    await expect(card.locator('[data-engine="claude"] .model-row[data-model="default"] input')).toBeDisabled();
     // filter
     await card.locator('input[name="model-filter"]').fill("hai");
     await expect(card.locator(".model-row:visible")).toHaveCount(1);
