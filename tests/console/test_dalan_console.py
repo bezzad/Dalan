@@ -238,12 +238,12 @@ class Console(unittest.TestCase):
         h, _ = self.login()
         self.assertTrue(json.loads(self.req("GET", "/api/state", h)[2])["shell_enabled"])  # on after install
         try:
-            code, _, body = self.post("/api/settings", {"shell_enabled": False})
+            code, body = self.post("/api/settings", {"shell_enabled": False})
             self.assertEqual(code, 200)
-            self.assertFalse(json.loads(body)["shell_enabled"])
-            code, _, body = self.post("/api/settings", {"shell_enabled": True})
+            self.assertFalse(body["shell_enabled"])
+            code, body = self.post("/api/settings", {"shell_enabled": True})
             self.assertEqual(code, 200)
-            self.assertTrue(json.loads(body)["shell_enabled"])
+            self.assertTrue(body["shell_enabled"])
         finally:
             cli("shell", "on")
 
