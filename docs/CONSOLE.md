@@ -42,7 +42,7 @@ folder in a colour taken from its name.
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
-account beside the session's state dot (it shows the account's usage ring) to move only that session to another one; it stops and goes on with the
+account button on the left of the second row of the session bar (it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
 same conversation. The account you pick there also becomes ⚙︎ Settings' default account for new sessions; other open sessions keep theirs. Picking the default in ⚙︎ Settings moves every open session to it. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
