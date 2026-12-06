@@ -154,7 +154,7 @@ Dalan has its own core API with its own names, plus a thin Telegram adapter so e
 | Buttons | `ReplyKeyboardMarkup`, `ReplyKeyboardRemove`, `InlineKeyboardMarkup`, `answerCallbackQuery` |
 | Commands | `setMyCommands`, `getMyCommands` |
 | Files | `getFile` and file download |
-| Text | `parse_mode` HTML and MarkdownV2, message entities |
+| Text | `parse_mode` HTML, MarkdownV2 and Markdown, message entities; tables (Dalan only, REL-68) |
 
 **Built in milestone 5:** `getMe`, `getUpdates` (type `message`, commands marked as `bot_command` entities), `sendMessage` with text and `ReplyKeyboardMarkup` / `ReplyKeyboardRemove`, `deleteWebhook` and `sendChatAction` (both answer `true`). `parse_mode` is accepted and ignored for now: the text is shown as sent. The rest of the table comes with milestone 6 (rich messages, in the core first) and a later webhook change.
 

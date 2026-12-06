@@ -2133,6 +2133,38 @@
     "risky": false,
     "restart": false
   },
+  "Relay:MaxTableRows": {
+    "group": "Relay",
+    "name": {
+      "fa": "ردیف‌های جدول",
+      "en": "Table rows"
+    },
+    "help": {
+      "fa": "بیشترین ردیف یک جدول در پیام بات، با سرستون.",
+      "en": "Most rows of one table in a bot message, header included."
+    },
+    "unit": "rows",
+    "min": 1,
+    "max": 1000,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:MaxTableColumns": {
+    "group": "Relay",
+    "name": {
+      "fa": "ستون‌های جدول",
+      "en": "Table columns"
+    },
+    "help": {
+      "fa": "بیشترین ستون یک جدول در پیام بات.",
+      "en": "Most columns of one table in a bot message."
+    },
+    "unit": "columns",
+    "min": 1,
+    "max": 100,
+    "risky": false,
+    "restart": false
+  },
   "Relay:MaxTextLength": {
     "group": "Relay",
     "name": {

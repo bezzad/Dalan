@@ -1,5 +1,5 @@
-// CLI-54: a message's text with its entities (REL-53), drawn with elements and text nodes only, never as HTML.
-import type { Entity } from "./messages.ts";
+// CLI-54: a message's text with its entities (REL-53), drawn with elements and text nodes only, never as HTML. CLI-179: tables.
+import type { Entity, Table } from "./messages.ts";
 
 /** A part of a formatted text: plain text, or an entity with its parts inside. */
 export type Part = string | { entity: Entity; parts: Part[] };
@@ -44,6 +44,8 @@ export function formatNodes(parts: readonly Part[]): Node[] {
   return parts.map(part => {
     if (typeof part === "string") return document.createTextNode(part);
     const { entity } = part;
+    // CLI-179: a table is drawn from its cells; its plain lines in the text are only for clients that do not know it.
+    if (entity.type === "table" && entity.table?.rows.length) return tableNode(entity.table);
     const element = document.createElement(tags[entity.type] ?? "span");
     element.append(...formatNodes(part.parts));
     if (entity.type === "text_link" && entity.url && /^https?:\/\//i.test(entity.url)) {
@@ -60,4 +62,50 @@ export function formatNodes(parts: readonly Part[]): Node[] {
     }
     return element;
   });
+}
+
+const rtlLetter = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
+const letter = /\p{L}/u;
+
+/** CLI-179: "rtl" when the first letter of the text is Persian, Arabic or Hebrew; "ltr" for another letter; null for none. */
+export function textDirection(text: string): "rtl" | "ltr" | null {
+  for (const char of text) {
+    if (letter.test(char)) return rtlLetter.test(char) ? "rtl" : "ltr";
+  }
+  return null;
+}
+
+const alignments = new Set(["left", "center", "right"]);
+
+/**
+ * CLI-179: a real table in a box that scrolls sideways. The table takes the direction of its header's first letter, each
+ * cell the direction of its own text; a cell with no letters (numbers, times, dates) stays left to right.
+ */
+function tableNode(table: Table): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "table-scroll";
+  const element = document.createElement("table");
+  element.setAttribute("dir", textDirection(table.rows[0]!.map(cell => cell.text).join(" ")) ?? "auto");
+  table.rows.forEach((row, r) => {
+    const line = document.createElement("tr");
+    row.forEach((cell, c) => {
+      const node = document.createElement(r === 0 ? "th" : "td");
+      const align = table.align?.[c];
+      if (align && alignments.has(align)) node.className = `align-${align}`;
+      const content = formatNodes(formatTree(cell.text, cell.entities ?? []));
+      if (textDirection(cell.text)) {
+        node.setAttribute("dir", "auto");
+        node.append(...content);
+      } else {
+        const ltr = document.createElement("span");
+        ltr.setAttribute("dir", "ltr");
+        ltr.append(...content);
+        node.append(ltr);
+      }
+      line.append(node);
+    });
+    element.append(line);
+  });
+  box.append(element);
+  return box;
 }

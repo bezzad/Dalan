@@ -19,6 +19,14 @@ export interface Entity {
   length: number;
   url?: string;
   language?: string;
+  /** REL-68: only on a "table": row 0 is the header. */
+  table?: Table;
+}
+
+/** REL-68: the cells of a table entity, each a text with its own entities; one alignment (or null) per column. */
+export interface Table {
+  rows: { text: string; entities?: Entity[] }[][];
+  align?: (string | null)[];
 }
 
 /** REL-52: a copy of the message replied to. */

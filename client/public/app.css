@@ -317,6 +317,14 @@ button.pinned[hidden] { display: none; }
 .messages blockquote.expandable:not(.open) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .messages .spoiler:not(.open) { border-radius: 4px; background: var(--muted); color: transparent; cursor: pointer; user-select: none; }
 .messages .spoiler:not(.open) * { color: transparent; background: none; }
+/* CLI-179: a bot's table (REL-68). It scrolls sideways inside the bubble, never the page; cells do not wrap. */
+.messages .table-scroll { display: block; max-width: 100%; margin: 4px 0; overflow-x: auto; white-space: normal; unicode-bidi: isolate; }
+.messages .table-scroll table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.messages .table-scroll th, .messages .table-scroll td { padding: 4px 8px; border: 1px solid var(--line); color: var(--text); background: var(--surface); text-align: start; white-space: pre; vertical-align: top; }
+.messages .table-scroll th { font-weight: 600; background: var(--surface-2); }
+.messages .table-scroll .align-left { text-align: left; }
+.messages .table-scroll .align-center { text-align: center; }
+.messages .table-scroll .align-right { text-align: right; }
 
 /* CLI-16: Dalan's player for a voice or an audio. */
 .player { display: flex; align-items: center; gap: 8px; min-width: min(240px, 60vw); }

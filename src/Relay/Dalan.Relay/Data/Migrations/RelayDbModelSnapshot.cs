@@ -472,6 +472,8 @@ namespace Dalan.Relay.Data.Migrations
 
                                     b2.Property<int>("Offset");
 
+                                    b2.Property<string>("Table");
+
                                     b2.Property<string>("Type")
                                         .IsRequired();
 
@@ -550,6 +552,8 @@ namespace Dalan.Relay.Data.Migrations
                                             b3.Property<int>("Length");
 
                                             b3.Property<int>("Offset");
+
+                                            b3.Property<string>("Table");
 
                                             b3.Property<string>("Type")
                                                 .IsRequired();

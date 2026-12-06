@@ -1,5 +1,29 @@
 ## MODIFIED Requirements
 
+### Requirement: TG-07 sendMessage
+`sendMessage` with `chat_id` (the user's id) and `text` SHALL save the bot's message (REL-08) and return a Telegram `Message`: `message_id`, `from` (the bot), `chat` (`id`, `type` "private"), `date`, `text` and its `entities` (TG-25). A failure SHALL get the Telegram error of its kind: 400 for a bad text or chat, 403 for a user who has not started the bot or has stopped it. Parameters the adapter does not know SHALL be ignored.
+
+#### Scenario: Answer a user
+- **GIVEN** a user who started the bot
+- **WHEN** the bot calls `sendMessage` with that user's id and "hello"
+- **THEN** the result equals the saved example `sentMessage.json` and the user's history has the message
+
+#### Scenario: User never started the bot
+- **WHEN** the bot calls `sendMessage` for a user with no chat with it
+- **THEN** the response is 403, the `description` starts with "Forbidden", and nothing is stored
+
+#### Scenario: Empty or too long text
+- **WHEN** the bot calls `sendMessage` with no text, or with a text over the limit
+- **THEN** the response is 400 with "Bad Request: message text is empty", or "Bad Request: message is too long"
+
+#### Scenario: Chat that cannot be
+- **WHEN** the bot calls `sendMessage` with no `chat_id` or with `chat_id` "@channel"
+- **THEN** the response is 400 "Bad Request: chat not found"
+
+#### Scenario: Extra parameters
+- **WHEN** the bot calls `sendMessage` with `disable_notification` true and `message_effect_id` "1"
+- **THEN** the response is 200 and the stored text is the text as sent
+
 ### Requirement: TG-25 Formatting
 `parse_mode` "HTML" SHALL turn Telegram's tags and character references into text and entities (REL-53); tag list in design.md, decision 4 of m13, plus `table`, `tr`, `th`, `td` (m149). "MarkdownV2" SHALL be parsed exactly as Telegram does: bold, italic, underline, strikethrough, spoiler, inline code, pre with a language, text links, blockquote and expandable blockquote, with Telegram's `\` escape rules. "Markdown" SHALL follow Telegram's legacy rules (`*bold*`, `_italic_`, `` `code` ``, ```` ```pre``` ````, `[text](url)`). All three SHALL give the same text and entities model. A link that is not http(s) SHALL keep only its text. Bad markup (an unknown or broken tag, an unescaped reserved character, an entity with no end) SHALL get 400 "Bad Request: can't parse entities: …" and nothing stored. As a Dalan extension, a GitHub-style table (header row, `|---|` separator with optional `:` for alignment, rows) in "MarkdownV2" or "Markdown", or an HTML `<table>`, SHALL become a `table` entity (REL-68) over the table's plain lines in the text; a block that is not a valid table SHALL be read as text. Without a parse mode, `entities` or `caption_entities` SHALL be taken as given, kinds Dalan does not draw left out. A returned `Message` SHALL carry `entities` or `caption_entities`.
 

@@ -19,8 +19,11 @@ internal static class TelegramHtml
         public string? Language { get; set; }
     }
 
-    /// <summary>Null when all is well; otherwise what is wrong, to follow "can't parse entities: ".</summary>
-    public static string? Parse(string html, out string text, out List<TextEntity> entities)
+    /// <summary>
+    /// Null when all is well; otherwise what is wrong, to follow "can't parse entities: ". A &lt;table&gt; (Dalan's
+    /// extension, REL-68) is allowed only outside other tags and not inside a cell (<paramref name="tables"/> false).
+    /// </summary>
+    public static string? Parse(string html, out string text, out List<TextEntity> entities, bool tables = true)
     {
         var output = new StringBuilder(html.Length);
         var found = new List<TextEntity>();
@@ -49,6 +52,14 @@ internal static class TelegramHtml
             if (end < 0) return $"unclosed start tag at byte offset {ByteOffset(html, i)}";
 
             var inside = html[(i + 1)..end];
+            if (tables && TagName(inside) == "table")
+            {
+                if (open.Count > 0) return $"table can't be inside \"{open.Peek().Tag}\" at byte offset {ByteOffset(html, i)}";
+                if (Table(html, end + 1, output, found, out var next) is { } problem) return problem;
+                i = next;
+                continue;
+            }
+
             if (inside.StartsWith('/'))
             {
                 var name = inside[1..].Trim().ToLowerInvariant();
@@ -78,6 +89,88 @@ internal static class TelegramHtml
         if (open.Count > 0) return $"can't find end tag corresponding to start tag \"{open.Peek().Tag}\"";
 
         text = output.ToString();
+        return null;
+    }
+
+    /// <summary>The lower-case name of a tag from what is between its '&lt;' and '&gt;'; "/x" for an end tag.</summary>
+    private static string TagName(string inside)
+    {
+        var trimmed = inside.Trim();
+        var end = trimmed.IndexOfAny([' ', '\t', '\n', '\r']);
+        return (end < 0 ? trimmed : trimmed[..end]).TrimEnd('/').ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// REL-68: &lt;tr&gt; rows of &lt;th&gt; or &lt;td&gt; cells up to &lt;/table&gt;, from <paramref name="from"/> (after
+    /// &lt;table&gt;). Only white space may lie between these tags. An align attribute on the first row sets the columns.
+    /// The table goes on lines of its own. <paramref name="next"/> is the index after &lt;/table&gt;.
+    /// </summary>
+    private static string? Table(string html, int from, StringBuilder output, List<TextEntity> found, out int next)
+    {
+        next = from;
+        var rows = new List<List<TableCell>>();
+        var align = new List<string?>();
+        List<TableCell>? row = null;
+        var at = from;
+        while (true)
+        {
+            while (at < html.Length && char.IsWhiteSpace(html[at])) at++;
+            if (at >= html.Length) return "can't find end tag corresponding to start tag \"table\"";
+            if (html[at] != '<') return $"unexpected text in table at byte offset {ByteOffset(html, at)}";
+
+            var end = TagEnd(html, at + 1);
+            if (end < 0) return $"unclosed start tag at byte offset {ByteOffset(html, at)}";
+            var inside = html[(at + 1)..end];
+            var name = TagName(inside);
+            if (name == "tr" && row is null)
+            {
+                row = [];
+            }
+            else if (name == "/tr" && row is not null)
+            {
+                rows.Add(row);
+                row = null;
+            }
+            else if (name is "th" or "td" && row is not null)
+            {
+                var close = html.IndexOf("</" + name, end + 1, StringComparison.OrdinalIgnoreCase);
+                var closeEnd = close < 0 ? -1 : TagEnd(html, close + 1);
+                if (closeEnd < 0) return $"can't find end tag corresponding to start tag \"{name}\"";
+
+                if (Parse(html[(end + 1)..close], out var cellText, out var cellEntities, tables: false) is { } problem) return problem;
+                if (rows.Count == 0)
+                {
+                    var given = Attributes(inside.Trim()[name.Length..]).GetValueOrDefault("align")?.ToLowerInvariant();
+                    align.Add(given is "left" or "center" or "right" ? given : null);
+                }
+
+                row.Add(new TableCell(cellText, TelegramTable.CellEntities(cellEntities)));
+                at = closeEnd + 1;
+                continue;
+            }
+            else if (name == "/table" && row is null)
+            {
+                next = end + 1;
+                break;
+            }
+            else
+            {
+                return $"unexpected tag \"{name}\" in table at byte offset {ByteOffset(html, at)}";
+            }
+
+            at = end + 1;
+        }
+
+        if (rows.Count == 0 || rows[0].Count == 0) return "table has no cells";
+        foreach (var cells in rows)
+        {
+            if (cells.Count > rows[0].Count) return "a table row has more cells than the first row";
+            while (cells.Count < rows[0].Count) cells.Add(new TableCell(""));
+        }
+
+        if (output.Length > 0 && output[^1] != '\n') output.Append('\n');
+        TelegramTable.Append(output, found, rows, align.Any(a => a is not null) ? align : null);
+        if (next < html.Length && html[next] != '\n') output.Append('\n');
         return null;
     }
 
@@ -132,8 +225,7 @@ internal static class TelegramHtml
         return -1;
     }
 
-    private static bool IsWebLink(string href) =>
-        Uri.TryCreate(href, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    private static bool IsWebLink(string href) => TelegramTable.IsWebLink(href);
 
     /// <summary>name="value", name='value', name=value or a bare name; values may have character references.</summary>
     private static Dictionary<string, string> Attributes(string text)

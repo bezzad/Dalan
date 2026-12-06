@@ -125,6 +125,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - While the bot is offline, a plain bar above the input (red start edge, `--muted` text) says it won't answer now and that messages wait, then show "not delivered". It hides when the bot is online; a suspended bot shows its error instead (CLI-91).
 - A pressed inline button shows a moving skeleton; the buttons of its message are locked until the bot answers (CLI-53).
 - Bot formatting is drawn from entities, never as HTML: bold, italic, code, spoiler (tap to show), quotes (CLI-54).
+- A bot table (REL-68, CLI-179) is a real `<table>` in `.table-scroll`: borders `--line`, cells `--surface`, header `--surface-2`, text `--text`; it scrolls sideways inside the bubble, never the page. The table takes its header's direction, each cell its own; a cell of numbers or times stays left to right.
 
 ## Support (SUP-05)
 
