@@ -345,6 +345,11 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 - **WHEN** the keyboard opens and covers the lower half of the screen
 - **THEN** the key bar is fully above the keyboard, the tabs are hidden, and they come back when the keyboard closes
 
+#### Scenario: The browser's bars, no keyboard
+- **GIVEN** the console in a phone browser (not the installed app)
+- **WHEN** the browser shows its own top and bottom bars and no text field is focused
+- **THEN** the bottom tabs stay: only a focused text field counts as an open keyboard
+
 #### Scenario: Reconnect
 - **WHEN** the owner presses the Reconnect key
 - **THEN** the shell connects again, and there is no bar above the terminal

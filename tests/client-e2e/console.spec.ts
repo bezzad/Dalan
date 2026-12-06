@@ -364,6 +364,10 @@ test("CON-49 the terminal keys stay above the phone keyboard; Reconnect is a key
   const tabs = page.locator(".tabs"), keys = page.locator(".keys");
   const gap = async () => { const k = (await keys.boundingBox())!; return (await tabs.boundingBox())!.y - (k.y + k.height); };
   expect(Math.abs(await gap())).toBeLessThanOrEqual(1);  // no empty band under the keys
+  // a browser's own bars make the view shorter too, with no field in use: the tabs stay
+  await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), half);
+  await expect(tabs).toBeVisible();
+  await page.locator(".xterm-helper-textarea").focus();
   await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), half);
   await expect(tabs).toBeHidden();
   await expect.poll(async () => { const b = (await keys.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(half + 1);
