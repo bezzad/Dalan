@@ -455,7 +455,7 @@ test("CON-67 automatic update switch saves, and a waiting update shows on the bu
   await expect(page.locator("#btn-update")).toBeEnabled();
   const box = page.locator('#card-console label.check input[name="auto_update"]');
   await expect(box).toBeChecked();
-  await expect(page.locator("#card-console label.check")).toContainText("Automatic update");
+  await expect(page.locator("#card-console label.check").filter({ has: page.locator('input[name="auto_update"]') })).toContainText("Automatic update");
   await box.uncheck();
   await expect(page.locator(".toast").filter({ hasText: "Saved" })).toBeVisible();
   expect(saved).toEqual({ auto_update: false });

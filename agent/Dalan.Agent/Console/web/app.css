@@ -149,7 +149,7 @@ main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 .chat-state.busy, .chat-state.think { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .chat-state.busy, .chat-state.think { animation: none; } }
-.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sr-only { position: absolute; inline-size: var(--console-border); block-size: var(--console-border); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #acct-anchor { min-inline-size: 0; max-inline-size: 45%; flex: 0 1 auto; }
 .acct-chip { min-inline-size: 0; max-inline-size: 100%; gap: var(--field-gap); min-block-size: var(--control-s); block-size: var(--control-s); padding-inline: var(--console-space-xs) var(--space-s); border-radius: var(--console-radius-full); font-size: var(--text-small); }
 .acct-chip .ring { flex: none; width: var(--console-size-22); height: var(--console-size-22); }

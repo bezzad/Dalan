@@ -11,7 +11,7 @@ with tooltips. There SHALL be no Session details panel. The account panel SHALL 
 - **THEN** the bar is one row, its title and account can shorten to fit, and the composer actions align with the message field
 - **AND** opening the account panel leaves the bar, chat and composer available without horizontal scrolling
 
-#### Scenario: Icon actions
+#### Scenario: Session details and settings
 - **WHEN** the owner points at End, Archive or New session
 - **THEN** each shows its name as a tooltip and has it as its accessible label, with no visible text
 - **AND** the app Settings button stays in the app header
