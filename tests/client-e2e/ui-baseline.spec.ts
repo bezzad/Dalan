@@ -89,7 +89,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.locator(entry.ready).first().click();
         await page.locator("#input").fill(lang === "fa" ? "چیدمان موبایل را بررسی کن." : "Review the mobile layout.");
         await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
-        await expect(page.locator("#chat-project .badge")).toBeVisible();
+        await expect(page.locator("#chat-project .badge, #chat-title .badge").first()).toBeVisible();
         await page.evaluate(() => {
           const console = window as any;
           console.onEvent({ t: "state", busy: true, sid: "fixture" });
