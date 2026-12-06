@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-179 Tables in messages
-The client SHALL draw a `table` entity (REL-68) as a real table instead of its plain lines: row 0 as header cells, each cell drawn with CLI-54 (text nodes only). Each cell SHALL take the direction of its own text, so a Persian cell is right-aligned; a cell with no letters (numbers, times, dates) SHALL stay left-to-right. A column's `align` SHALL set its alignment, else the cell's start. On a screen narrower than the table, the table SHALL scroll sideways inside the message and the page SHALL NOT. Colours SHALL come from the design system (`docs/UI.md`), and the cell text SHALL meet 4.5:1 contrast in the light and the dark theme.
+The client SHALL draw a `table` entity (REL-68) as a real table, row 0 as header, each cell drawn with CLI-54. A cell SHALL take its own text's direction; a cell with no letters SHALL stay left-to-right. A column's `align` SHALL set its alignment. A wide table SHALL scroll sideways inside the message, never the page. Colours SHALL come from `docs/UI.md`, with 4.5:1 text contrast in both themes.
 
 #### Scenario: A Persian column
 - **GIVEN** a table with the header "نام | ساعت" and the row "علی | 12:30"

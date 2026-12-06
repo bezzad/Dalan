@@ -14,7 +14,7 @@
 ## ADDED Requirements
 
 ### Requirement: REL-68 Table entity
-A `table` entity SHALL carry `table`: `rows` (row 0 is the header), each a list of cells `{text, entities}`, and `align`, one of "left", "center", "right" or null per column. Its range in the message text SHALL hold the table as plain lines, so a client that does not know `table` still shows it. Rows SHALL have the same cell count, 1 to `Relay:MaxTableColumns` (start 20), and there SHALL be 1 to `Relay:MaxTableRows` (start 100) rows. Cell entities SHALL follow REL-53 inside the cell's text and SHALL NOT be `table`, `pre`, `blockquote` or `expandable_blockquote`. Every entity, those of cells too, SHALL count in `Relay:MaxTextEntities`. No other entity SHALL hold or cross a table. Else 400 `bad_entities`.
+A `table` entity SHALL carry `table`: `rows` (row 0 the header) of cells `{text, entities}` and `align` per column ("left", "center", "right" or null). Its range SHALL hold the table as plain lines. Rows SHALL have the same cell count: 1 to `Relay:MaxTableRows` (start 100) rows, 1 to `Relay:MaxTableColumns` (start 20) columns. Cell entities SHALL follow REL-53, be inline kinds only, and count in `Relay:MaxTextEntities`. No entity SHALL hold or cross a table. Else 400 `bad_entities`.
 
 #### Scenario: A table is kept
 - **WHEN** the bot posts "a | b\n1 | 2" with one `table` entity over it of 2 rows of 2 cells
