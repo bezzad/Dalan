@@ -112,8 +112,8 @@ The chat bar SHALL show the project of the session as a badge after its title, f
 ### Requirement: CON-32 One session, one account
 Each chat SHALL run on its own Claude account, shown beside its state as a button that lists the accounts. Picking
 another SHALL switch only that session: it resumes on the new account (CON-27), after the current answer when one
-runs. ⚙︎ Settings' default account SHALL be used only by new sessions. A session SHALL reopen on the account it last
-ran on.
+runs. ⚙︎ Settings' default account SHALL be used by new sessions and SHALL switch every open session to it the same
+way. A session SHALL reopen on the account it last ran on.
 
 #### Scenario: Only this session
 - **GIVEN** two open chats on the account `pc`
@@ -123,7 +123,7 @@ ran on.
 #### Scenario: Default account
 - **GIVEN** an open chat on `pc`
 - **WHEN** ⚙︎ Settings makes `work` the default account
-- **THEN** the open chat stays on `pc`, and a new session starts on `work`
+- **THEN** the open chat moves to `work`, and a new session starts on `work`
 
 #### Scenario: Reopen
 - **GIVEN** a session switched to `work` and closed
@@ -491,14 +491,15 @@ worked. `dalan console codex-accounts add NAME [--api-key]` SHALL do the same on
 - **THEN** the page says it failed and no account is added
 
 ### Requirement: CON-64 The default Codex account and one chat's account
-⚙︎ Settings SHALL set the default Codex account, which new Codex chats use. A chat on Codex SHALL show its Codex
+⚙︎ Settings SHALL set the default Codex account, which new Codex chats use and every open chat moves to from its next
+message. A chat on Codex SHALL show its Codex
 account beside its state, as a button that lists the Codex accounts; a pick SHALL switch only that chat, from its next
 message, and SHALL also become the default Codex account. A chat SHALL reopen on the Codex account it last ran on.
 
 #### Scenario: Default
 - **GIVEN** the Codex accounts `pc` and `work`
 - **WHEN** ⚙︎ Settings makes `work` the default Codex account
-- **THEN** a new Codex chat runs on `work`
+- **THEN** a new Codex chat runs on `work`, and an open Codex chat's next message too
 
 #### Scenario: One chat
 - **GIVEN** a Codex chat on `pc`
@@ -536,4 +537,4 @@ The Claude account picker SHALL display each available 5-hour and weekly limit s
 - **GIVEN** one account has used zero percent of its 5-hour quota and one hundred percent of its weekly quota
 - **WHEN** the owner opens the account picker
 - **THEN** both percentages and reset times are visible with their respective window labels
-- **AND** the app header does not present either percentage as an overall quota
+- **AND** the app header shows both percentages, 5-hour first, as `0% · 100%`, never only one as an overall quota

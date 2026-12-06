@@ -766,7 +766,7 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     await expect(header.locator("#btn-settings")).toBeVisible();
     await expect(header.locator(".build")).toBeVisible();
     await expect(header.locator("#btn-usage")).toBeVisible();
-    await expect(header.locator("#btn-usage")).not.toContainText("%");
+    await expect(header.locator("#btn-usage .usage-num")).toHaveText(lang === "fa" ? "۰% · ۱۰۰%" : "0% · 100%");
     await page.locator("#chat-acct").click();
     const work = page.locator("#acct-pop .account-option").filter({ hasText: "pqpgy work" });
     await expect(work.locator('[role="meter"]')).toHaveCount(2);

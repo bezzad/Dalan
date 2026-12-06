@@ -20,7 +20,7 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Default account: own setting only, unknown: 400; `~/.claude/settings.json` never written, no backup [`test_default_account_never_writes_claude_settings`]
 - ✅ Accounts: add (token cleaned of spaces, checked), list without token, remove [`test_accounts_never_show_a_token`]
 - ✅ `info --json` keeps {enabled, url, shell, local, secret_set}; no `accounts import` [`test_cli`]
-- ✅ One session, one account: the chip switches only its session; the default account is for new sessions only; a session reopens on its own account [`test_one_session_one_account`] (CON-32)
+- ✅ One session, one account: the chip switches only its session; the Settings default moves every open session and new ones; a session reopens on its own account [`test_one_session_one_account`] (CON-32)
 
 ## Storage
 - ✅ One folder 0700; `store`, `key`, `audit.sealed` 0600; no token, secret or audit text in the clear; no temp file left [`test_one_folder_sealed_and_private`]

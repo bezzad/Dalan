@@ -39,7 +39,7 @@ In the chat, every code block has a copy button at its top right (CON-30), and t
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
-same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
+same conversation. The account you pick there also becomes ⚙︎ Settings' default account for new sessions; other open sessions keep theirs. Picking the default in ⚙︎ Settings moves every open session to it. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
@@ -115,8 +115,8 @@ Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-32) |
-| `default_codex_account` | PC | The Codex account new Codex chats use (CON-64) |
+| `default_account` | PC | The Claude account new sessions use; setting it moves every open session too (CON-32) |
+| `default_codex_account` | PC | The Codex account new Codex chats use; setting it moves every open chat too (CON-64) |
 | `shell_enabled` | false | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
