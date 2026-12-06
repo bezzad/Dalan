@@ -428,7 +428,7 @@ body.icon-tabs .tabs .icon { width: var(--console-size-24); height: var(--consol
 @media (prefers-reduced-motion: no-preference) { .update-btn.busy:not(.done) svg { animation: upd-bob 1s ease-in-out infinite; } }
 @keyframes upd-bob { 50% { transform: translateY(var(--console-focus)); } }
 
-/* ---- CON-72: Token history: pickers, the total and each engine beside the chart, totals, the type bar, the table ---- */
+/* ---- CON-73: Token history: pickers, the total and each engine beside the chart, totals, the type bar, the table ---- */
 .hist-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
 .hist-tools .icon-btn { margin-inline-start: auto; }
 .hist-seg .chip { min-width: var(--console-size-56); }

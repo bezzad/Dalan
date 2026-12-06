@@ -507,7 +507,7 @@ function foldHead(title, id, ...extra) {
   return h("summary", {}, h("h2", { class: "card-title", id }, title), h("span", { class: "fold-end" }, ...extra, icon("down", 18)));
 }
 
-/* CON-72: the way to Token history */
+/* CON-73: the way to Token history */
 function renderTokensCard() {
   $("#card-tokens").replaceChildren(foldHead(t("tokenHistory")), h("p", { class: "note" }, t("tokenHistoryNote")),
     h("div", { class: "actions start" }, button({ id: "btn-token-history", class: "primary", onclick: () => openHistory() }, t("openTokenHistory"))));

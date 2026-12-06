@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-72 Token history
+### Requirement: CON-73 Token history
 The console SHALL have a Token history page, opened from ⚙︎ Settings and the usage popover, that counts the tokens of every Claude transcript (subagents included) and Codex session on the PC by engine, model and local day, for the last 1, 7, 30 or 90 days, for all engines or one. Tokens SHALL be split into input, cache read, cache write and output. It SHALL show the total, sessions, each engine's share, a chart, a type bar and a table by model or day, store nothing and show no cost.
 
 #### Scenario: Two engines

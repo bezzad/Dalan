@@ -188,7 +188,7 @@ static partial class Api
             case "/api/memory": r.Reply(200, Memory.Json(cfg)); return;
             case "/api/codex-accounts/login": r.Reply(200, CodexAccounts.LoginJson(r.Q1("name"))); return;  // CON-63: the sign-in's state
             case "/api/usage": r.Reply(200, Usage.All(cfg, r.Q1("fresh") == "1")); return;
-            case "/api/usage/history":  // CON-72
+            case "/api/usage/history":  // CON-73
             {
                 var days = r.Q1("days") is { Length: > 0 } qd ? (int.TryParse(qd, out var qn) ? qn : 0) : 30;
                 var engine = r.Q1("engine") is { Length: > 0 } qe ? qe : "all";

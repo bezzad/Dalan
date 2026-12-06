@@ -55,7 +55,7 @@ its next message, and becomes the default too. Each named account has its own fo
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 
-### Token history (CON-72)
+### Token history (CON-73)
 
 ⚙︎ Settings → **Token history** (or the button in the usage popover) shows how many tokens each engine and model used:
 the last 24 hours, 7, 30 or 90 days, all engines or one. A big total with the number of sessions, each engine's share,
@@ -201,7 +201,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/sessions` | Recent sessions |
 | GET `/api/history` | A session's visible conversation |
 | GET `/api/usage` | Account limits and usage |
-| GET `/api/usage/history` | Token history (CON-72): `days` 1, 7, 30 or 90, `engine` all, claude or codex; totals by kind, per engine, per model, per day, and the chart's series |
+| GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex; totals by kind, per engine, per model, per day, and the chart's series |
 | GET `/api/health` | Claude version check (`?live=1` for a live test) |
 | GET `/api/audit` | The last audit lines |
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |

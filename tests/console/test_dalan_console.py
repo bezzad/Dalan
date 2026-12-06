@@ -897,7 +897,7 @@ class Console(unittest.TestCase):
         tabs[1].close()
 
 
-    # Rule: CON-72
+    # Rule: CON-73
     def test_token_history(self):
         from datetime import datetime, timedelta, timezone
         stamp = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")

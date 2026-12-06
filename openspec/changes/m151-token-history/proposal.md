@@ -1,11 +1,11 @@
-# m150: token history
+# m151: token history
 
 ## Why
 Owner (2026-12-06): the console should show how many tokens each AI engine and each model used over time, close to the
 usage view of the T3 app, and it should open from ⚙︎ Settings. Tokens only: no cost in dollars (owner chose "A").
 
 ## What changes
-- CON-72 (new): a Token history page. It reads the transcripts already on the PC (Claude `~/.claude/projects`, with
+- CON-73 (new): a Token history page. It reads the transcripts already on the PC (Claude `~/.claude/projects`, with
   subagents; Codex `sessions` and `archived_sessions` of its home), so nothing new is stored. Each file is read once and
   then only what was added.
 - GET `/api/usage/history?days=1|7|30|90&engine=all|claude|codex`: totals by kind (input, cache read, cache write,

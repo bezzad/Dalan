@@ -1,4 +1,4 @@
-/* CON-72: Token history: the tokens of every Claude and Codex session on this PC, by engine, model and day.
+/* CON-73: Token history: the tokens of every Claude and Codex session on this PC, by engine, model and day.
    Opened from ⚙︎ Settings and the usage popover. The numbers come from /api/usage/history; nothing is stored. */
 "use strict";
 const HIST_RANGES = [[1, "range24h"], [7, "range7d"], [30, "range30d"], [90, "range90d"]];
