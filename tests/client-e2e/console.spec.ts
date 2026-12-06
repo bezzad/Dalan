@@ -1,4 +1,4 @@
-// Rules: CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -936,6 +936,57 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator(".hist-chart-box .card-title")).toHaveText(language === "en" ? "Tokens per hour" : "توکن در هر ساعت");
     await page.locator(".hist-table").locator("..").locator(".hist-seg .chip").nth(1).click();
     await expect(page.locator(".hist-table thead")).toContainText("Codex");
+    // it fits the screen: nothing scrolls sideways
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-74: Settings → Models: a part per engine, a switch per model, filter, a custom model; the pickers show only what is on.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-74 Models card chooses what the pickers offer (${language}, ${theme})`, async ({ page }) => {
+    const cfg = { off: { claude: [] as string[], codex: [] as string[] }, engines_off: [] as string[], custom: { claude: [] as string[], codex: ["gpt-6.2-sol"] } };
+    const models = () => {
+      const all = { claude: ["default", "opus", "sonnet", "haiku", ...cfg.custom.claude, "ollama:qwen3"], codex: ["default", ...cfg.custom.codex] };
+      const on = (e: "claude" | "codex") => all[e].filter(x => !cfg.off[e].includes(x) && !(cfg.engines_off.includes("ollama") && x.startsWith("ollama:")));
+      return { claude: on("claude"), codex: on("codex"), all, custom: cfg.custom, off: cfg.off, engines_off: cfg.engines_off,
+        efforts: { claude: ["high"], codex: ["medium"] }, codex_installed: true };
+    };
+    const posted: any[] = [];
+    await page.route("**/console/api/state", async route => {
+      const body = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...body, models: models() } });
+    });
+    await page.route("**/console/api/settings", async route => {
+      const b = route.request().postDataJSON(); posted.push(b);
+      if (b.models_off) cfg.off = b.models_off;
+      if (b.engines_off) cfg.engines_off = b.engines_off;
+      if (b.claude_models) cfg.custom.claude = b.claude_models;
+      await route.fulfill({ json: { models: models() } });
+    });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.goto("/console/#settings");
+    const card = page.locator("#card-models");
+    await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
+    await expect(card.locator('.model-row[data-model="default"] input')).toBeDisabled();
+    // filter
+    await card.locator('input[name="model-filter"]').fill("hai");
+    await expect(card.locator(".model-row:visible")).toHaveCount(1);
+    await card.locator('input[name="model-filter"]').fill("");
+    // a model off: gone from the Chat card's picker
+    await card.locator('.model-row[data-model="haiku"] input').uncheck();
+    await expect.poll(() => posted.at(-1)?.models_off?.claude).toEqual(["haiku"]);
+    const picker = page.locator("#card-chat select").nth(1);
+    await expect(picker.locator("option")).toHaveCount(4);
+    await expect(picker.locator('option[value="haiku"]')).toHaveCount(0);
+    // the local engine off
+    await card.locator('[data-engine="ollama"] input[data-key="engine:ollama"]').uncheck();
+    await expect(picker.locator('option[value="ollama:qwen3"]')).toHaveCount(0);
+    // a custom model
+    await card.locator('input[name="model-claude"]').fill("claude-custom-1");
+    await card.locator('[data-engine="claude"] form button[type="submit"]').click();
+    await expect(picker.locator('option[value="claude-custom-1"]')).toHaveCount(1);
+    await expect(card.locator('[data-engine="claude"] .model-row[data-model="claude-custom-1"] .icon-btn')).toBeVisible();
+    await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
     // it fits the screen: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });

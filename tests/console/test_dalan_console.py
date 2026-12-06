@@ -140,6 +140,21 @@ class Console(unittest.TestCase):
         cdx = TMP / "bin" / "codex"
         cdx.write_text((HERE / "fake-codex").read_text())
         cdx.chmod(0o755)
+        # CON-74: a fake Ollama with one local model
+        class Tags(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps({"models": [{"name": "fake-local"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        cls.ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
+        threading.Thread(target=cls.ollama.serve_forever, daemon=True).start()
+        ENV["OLLAMA_URL"] = f"http://127.0.0.1:{cls.ollama.server_address[1]}"
         # to a file, never an unread pipe: a full pipe froze the server (and the whole run) once the tests grew
         cls.srv_log = open(TMP / "server.log", "w")
         cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
@@ -954,6 +969,46 @@ class Console(unittest.TestCase):
         self.assertEqual({m["model"]: m for m in get("days=7")[1]["models"]}["claude-hist-1"]["processed"], 2520)
         self.assertEqual(get("days=5")[0], 400)
         self.assertEqual(get("days=7&engine=gemini")[0], 400)
+
+    # Rule: CON-74
+    def test_model_choice(self):
+        h, csrf = self.login()
+        state = lambda: json.loads(self.req("GET", "/api/state", h)[2])["models"]
+        save = lambda body: self.post("/api/settings", body, h, csrf)
+        m = state()
+        self.assertIn("haiku", m["claude"])
+        self.assertIn("ollama:fake-local", m["claude"])  # the fake Ollama of setUpClass
+        self.assertEqual(m["off"], {"claude": [], "codex": []})
+        try:
+            # a model turned off: gone from the pickers, still in the full list; default stays
+            status, st = save({"models_off": {"claude": ["haiku", "default"], "codex": []}})
+            self.assertEqual(status, 200)
+            m = st["models"]
+            self.assertNotIn("haiku", m["claude"])
+            self.assertIn("haiku", m["all"]["claude"])
+            self.assertEqual(m["off"]["claude"], ["haiku"])
+            self.assertEqual(m["claude"][0], "default")
+            # the local engine off: no ollama: model
+            m = save({"engines_off": ["ollama"]})[1]["models"]
+            self.assertFalse([x for x in m["claude"] if x.startswith("ollama:")])
+            self.assertEqual(m["engines_off"], ["ollama"])
+            # a custom model, and wrong names
+            m = save({"claude_models": ["claude-custom-1"], "codex_models": ["gpt-custom"]})[1]["models"]
+            self.assertIn("claude-custom-1", m["claude"])
+            self.assertIn("gpt-custom", m["codex"])
+            self.assertEqual(m["custom"], {"claude": ["claude-custom-1"], "codex": ["gpt-custom"]})
+            for bad in ["-p", "two words", "", "x" * 81]:
+                self.assertEqual(save({"claude_models": [bad]})[0], 400, bad)
+            self.assertEqual(save({"engines_off": ["gemini"]})[0], 400)
+            # the last engine stays on
+            self.assertEqual(save({"engines_off": ["codex", "claude"]})[0], 400)
+            save({"engines_off": ["codex"]})
+            self.assertEqual(save({"engines_off": ["codex", "claude"]})[0], 400)
+            m = save({"engines_off": ["claude"]})[1]["models"]  # Codex is installed and on: Claude may go off
+            self.assertEqual(m["engines_off"], ["claude"])
+            self.assertIn("models_off", cli("audit", "50")[1])
+        finally:
+            save({"models_off": {"claude": [], "codex": []}, "engines_off": [], "claude_models": [], "codex_models": ["gpt-5.6-sol", "gpt-5.6-astra", "gpt-5.6-luna"]})
 
 
 class DalanPasskey(unittest.TestCase):

@@ -55,6 +55,14 @@ its next message, and becomes the default too. Each named account has its own fo
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 
+### Models (CON-74)
+
+⚙︎ Settings → **Models** chooses what the engine and model pickers offer, like the Providers page of the T3 app. One
+part per engine: Claude, Local models (Ollama, when it has any) and Codex (when installed). Each has a switch for the
+engine, a switch per model, its count, Turn all off / Turn all on, and (Claude, Codex) a box to add a custom model; a
+filter box narrows the list. `default` is always on. One of Claude and Codex stays on. It is kept on the PC, so every
+device sees the same; an open session keeps its model.
+
 ### Token history (CON-73)
 
 ⚙︎ Settings → **Token history** (or the button in the usage popover) shows how many tokens each engine and model used:
@@ -135,6 +143,9 @@ Defaults:
 | `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
 | `image_mb` | 5 | A photo (PNG, JPEG, GIF, WebP) up to this is never saved: it stays in memory for an hour and goes to Claude inside the message (CON-54) |
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
+| `claude_models`, `codex_models` | none; Codex: gpt-5.6-sol, -astra, -luna | Custom models, added in ⚙︎ Models (CON-74) |
+| `models_off` | none | Models the pickers hide, per engine (CON-74) |
+| `engines_off` | none | Engines the pickers hide: `claude`, `codex`, `ollama` (CON-74) |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
