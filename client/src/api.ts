@@ -344,7 +344,7 @@ export interface Site {
 
 /** SITE-48: one record to add in the DNS panel. `name` is as the panel wants it ("www", "@", "_dalan.www"). */
 export interface DomainRecord {
-  type: "CNAME" | "A" | "TXT";
+  type: "CNAME" | "TXT";
   name: string;
   full_name: string;
   value: string;
@@ -365,12 +365,11 @@ export interface Domain {
   records: DomainRecord[];
 }
 
-/** SITE-46: a site's own domains, whether they are on, the limit, the CNAME target and whether a main domain may be added. */
+/** SITE-46: a site's own domains, whether they are on, the limit and the CNAME target. */
 export interface SiteDomains {
   enabled: boolean;
   limit: number;
   target: string;
-  main_domains: boolean;
   domains: Domain[];
 }
 

@@ -192,24 +192,25 @@ public class CustomDomainTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "SITE-48")]
-    public async Task SITE48_a_main_domain_needs_the_public_address()
+    public async Task SITE48_a_main_domain_is_a_cname_never_an_ip()
     {
         await using var world = await StartWorldAsync(postgres);
         world.Dns.Zones["example.ir"] = "example.ir";
-        Assert.Equal("apex_not_supported", await (await AddAsync(world.Builder, world.SiteId, "example.ir")).ErrorCodeAsync());
-
-        await using var withAddress = await StartWorldAsync(postgres, ("Sites:PublicIPv4", "95.38.185.233"));
-        withAddress.Dns.Zones["example.ir"] = "example.ir";
-        var domain = await AddedAsync(withAddress, "example.ir");
+        var domain = await AddedAsync(world, "example.ir");
         var records = domain.GetProperty("records").EnumerateArray().ToArray();
-        Assert.Equal(("A", "@", "95.38.185.233"),
+        Assert.Equal(("CNAME", "@", $"shop.{Domain}"),
             (records[0].GetProperty("type").GetString(), records[0].GetProperty("name").GetString(), records[0].GetProperty("value").GetString()));
         Assert.Equal("_dalan", records[1].GetProperty("name").GetString());
+        Assert.DoesNotContain(records, record => IPAddress.TryParse(record.GetProperty("value").GetString(), out _));
 
-        // Only A records to the server's address make it point at Dalan.
-        withAddress.Dns.Txt["_dalan.example.ir"] = [Token(domain)];
-        withAddress.Dns.Hosts["example.ir"] = new HostRecords([], [IPAddress.Parse("95.38.185.233")]);
-        var check = await CheckAsync(withAddress, domain.GetProperty("id").GetInt64());
+        // CNAME flattening: no CNAME is seen, only the addresses the app's own name has now.
+        var id = domain.GetProperty("id").GetInt64();
+        world.Dns.Txt["_dalan.example.ir"] = [Token(domain)];
+        world.Dns.Hosts[$"shop.{Domain}"] = new HostRecords([], [IPAddress.Parse("95.38.185.233")]);
+        world.Dns.Hosts["example.ir"] = new HostRecords([], [IPAddress.Parse("95.38.185.233"), IPAddress.Parse("10.9.9.9")]);
+        Assert.Equal("points_elsewhere", (await CheckAsync(world, id)).GetProperty("points_error").GetString());
+        world.Dns.Hosts["example.ir"] = new HostRecords([], [IPAddress.Parse("95.38.185.233")]);
+        var check = await CheckAsync(world, id);
         Assert.True(check.GetProperty("points").GetBoolean());
         Assert.Equal("active", check.GetProperty("domain").GetProperty("state").GetString());
     }
