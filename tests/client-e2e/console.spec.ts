@@ -1,4 +1,4 @@
-// Rules: CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-76, CON-77, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1020,3 +1020,60 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
+
+// CON-76: a Persian answer with English words, code and a numbered list, on an iPhone, on the Persian and the English page.
+for (const language of ["fa", "en"] as const) {
+  test(`CON-76 a mixed Persian and English answer reads right to left at iPhone size (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openNewSession(page, language, "light");
+    await page.evaluate(() => (window as any).add((window as any).md(
+      "3. **Dalan agent** روی ویندوز نصب می‌شود\n4. `npm test` را در پوشه‌ی پروژه اجرا کن\n\n" +
+      "**Claude Code** روی کامپیوتر شما کار می‌کند و `dalan console` آن را به گوشی می‌آورد.\n\nRun the tests in the project folder."), "msg assistant"));
+    const msg = page.locator("#messages .msg.assistant").last();
+    const ol = msg.locator("ol");
+    await expect(ol).toHaveAttribute("start", "3");
+    const box = (selector: string) => msg.locator(selector).first().evaluate(el => {
+      const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, dir: getComputedStyle(el).direction, bidi: getComputedStyle(el).unicodeBidi };
+    });
+    for (const n of [1, 2]) {
+      const li = await box(`li:nth-child(${n})`), first = await box(`li:nth-child(${n}) > :first-child`);
+      expect(li.dir).toBe("rtl");  // the number is on the right, for both items
+      expect(first.right).toBeGreaterThan(li.right - 4);  // the English start begins the line on the right
+    }
+    const p = await box("p"), bold = await box("p > b"), code = await box("p code");
+    expect(p.dir).toBe("rtl");
+    expect(bold.right).toBeGreaterThan(p.right - 4);
+    expect(code.bidi).toBe("isolate");
+    expect(await msg.locator("p").nth(1).evaluate(el => getComputedStyle(el).direction)).toBe("ltr");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-77: a finished text replaces its streaming box in place, so a message sent during the answer stays below it;
+// every text of the turn shows; a page that missed a dropped event reloads the transcript.
+test("CON-77 every text of a turn shows in its order; a missed event reloads the transcript", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await page.evaluate(() => {
+    const on = (window as any).onEvent;
+    on({ t: "delta", text: "Part one" });
+    on({ t: "user", text: "wait" });
+    on({ t: "assistant", text: "Part one done" });
+    on({ t: "tool", id: "x1", name: "Bash", summary: "ls", input: { command: "ls" } });
+    on({ t: "delta", text: "Part two" });
+    on({ t: "assistant", text: "Part two done" });
+  });
+  const texts = await page.locator("#messages > .msg").evaluateAll(els => els.map(el => el.classList.contains("user") ? "user:" + el.textContent!.trim()
+    : el.querySelector(".tool") ? "tool" : el.classList.contains("assistant") ? el.textContent!.trim() : ""));
+  expect(texts.slice(-4)).toEqual(["Part one done", "user:wait", "tool", "Part two done"]);
+  // the backlog dropped events this page had not seen: it reloads the transcript, then follows from its end
+  let asked = 0;
+  await page.route("**/console/api/history*", route => { asked++; route.fulfill({ json: { session: {}, items: [{ kind: "assistant", text: "from the transcript" }], seq: 900, run: "r1" } }); });
+  await page.evaluate(() => {
+    const s = (window as any).eval("S");
+    Object.assign(s, { sid: "abc", cwd: "/work/arcane", lastSeq: 5, run: "r1", fresh: false });
+    (window as any).onEvent({ t: "hello", last: 900, lost: 50, run: "r1" });
+  });
+  await expect(page.locator("#messages .msg.assistant")).toHaveText(["from the transcript"]);
+  expect(asked).toBe(1);
+  expect(await page.evaluate(() => (window as any).eval("S").lastSeq)).toBeGreaterThanOrEqual(900);
+});

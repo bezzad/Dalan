@@ -472,6 +472,25 @@ class Console(unittest.TestCase):
             self.assertIn(k, kinds)
         self.assertEqual(next(e for e in seen if e.get("t") == "result" and e.get("id") == "t2")["text"], "hi")
 
+    # Rule: CON-77
+    def test_a_late_page_sees_every_text_and_tool_of_a_long_turn(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "long turn"})
+        s.until(lambda e: e.get("t") == "done", timeout=30)
+        late, _, _ = self.chat(sid=SID, account="pc")
+        hello, _ = late.until(lambda e: e.get("t") == "hello")
+        self.assertEqual(hello["lost"], 0)
+        _, back = late.until(lambda e: e.get("t") == "done")
+        texts = [e["text"] for e in back if e.get("t") == "assistant"]
+        self.assertEqual(texts[-2:], ["text one", "text two"])
+        self.assertIn("t7", [e.get("id") for e in back if e.get("t") == "tool"])
+        self.assertEqual([e for e in back if e.get("t") == "delta"], [])  # the pieces of a finished text are gone
+        for x in (late, s):
+            x.send({"t": "close"})
+            x.close()
+        time.sleep(0.3)
+
     # Rule: CON-27
     def test_chat_turn_with_permissions(self):
         (TMP / "fake.log").write_text("")
