@@ -233,9 +233,19 @@ class Console(unittest.TestCase):
         self.assertIn(f'<meta name="build" content="{build}">'.encode(), page)
 
     # Rule: CON-19
-    def test_page_cannot_turn_on_the_shell_or_set_the_url(self):
-        self.assertEqual(self.post("/api/settings", {"shell_enabled": True})[0], 403)
+    def test_page_turns_the_shell_off_and_on_but_cannot_set_the_url(self):
         self.assertEqual(self.post("/api/settings", {"public_url": "https://x.example"})[0], 403)
+        h, _ = self.login()
+        self.assertTrue(json.loads(self.req("GET", "/api/state", h)[2])["shell_enabled"])  # on after install
+        try:
+            code, _, body = self.post("/api/settings", {"shell_enabled": False})
+            self.assertEqual(code, 200)
+            self.assertFalse(json.loads(body)["shell_enabled"])
+            code, _, body = self.post("/api/settings", {"shell_enabled": True})
+            self.assertEqual(code, 200)
+            self.assertTrue(json.loads(body)["shell_enabled"])
+        finally:
+            cli("shell", "on")
 
     # -- storage ----------------------------------------------------------------------------------------------------
     # Rule: CON-03 CON-04
@@ -840,7 +850,7 @@ class Console(unittest.TestCase):
             self.assertEqual(ev["code"], 0)
             s.close()
         finally:
-            cli("shell", "off")
+            cli("shell", "on")
 
 
 class DalanPasskey(unittest.TestCase):

@@ -91,7 +91,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
-| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
+| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › Console |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
 | `name [TEXT]` | The installed app's name (default "Console") |
@@ -104,7 +104,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 ## 3. Settings
 
 Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
-never the shell or the public URL. ⚙︎ Settings starts with **General** (CON-47): language, theme, names under the bottom
+the shell, never the public URL. ⚙︎ Settings starts with **General** (CON-47): language, theme, names under the bottom
 tab icons and sessions outside the allowed folders, all kept on this device; the top bar has no language or theme button.
 Defaults:
 
@@ -117,7 +117,7 @@ Defaults:
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
 | `default_account` | PC | The Claude account new sessions use; setting it moves every open session too (CON-32) |
 | `default_codex_account` | PC | The Codex account new Codex chats use; setting it moves every open chat too (CON-64) |
-| `shell_enabled` | false | The 🐚 Shell |
+| `shell_enabled` | true | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
 | `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
@@ -157,7 +157,7 @@ Limit today: `auth dalan` works on Linux only (macOS and Windows have no `/proc`
   `--settings` file, deleted when it ends. The console never writes `~/.claude/settings.json`.
 - **Folders**: Claude works only in the project's folders; file tool requests outside them are refused, and
   permission requests come to the page (✅/❌).
-- **Shell**: off by default, only `dalan console shell on` turns it on, never as root, needs a fresh passkey login,
+- **Shell**: on by default, ⚙︎ Settings or `dalan console shell off` turns it off, never as root, needs a fresh passkey login,
   closes when idle.
 - **No foreign host**: the page, fonts and terminal library are embedded in the agent file.
 - **Turn off fast**: `dalan console disable`, or `dalan passkey reset <site>` (everyone logged out), or stop the agent.
