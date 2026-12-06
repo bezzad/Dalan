@@ -13,13 +13,13 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
   await page.locator("#home-project .chip, #home-field .chip").first().click();
   await page.locator("#input").fill("hello");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
-  await expect(page.locator("#chat-title")).toContainText("ArcaneBot");
+  await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
 }
 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-31 the title of a new session carries the project (${language}, ${theme})`, async ({ page }) => {
     await openNewSession(page, language, theme);
-    const badge = page.locator("#chat-title .badge");
+    const badge = page.locator("#chat-project .badge");
     await expect(badge).toHaveText("ArcaneBot");
     await expect(page.locator("#chat-title")).toContainText(language === "en" ? "New session" : "سشن جدید");
     // it fits the bar: nothing scrolls sideways
@@ -732,16 +732,32 @@ for (const lang of ["en", "fa"] as const) {
         await expect(account).toBeVisible();
         await expect(account.locator(".ring")).toBeVisible();
         await expect(page.locator("#btn-session-details, #session-details")).toHaveCount(0);
-        // one row: the state dot, the account, the title, then End, Archive and New session as icons with tooltips
-        const row = ["#chat-state", "#chat-acct", "#chat-title", "#btn-end", "#btn-archive", "#btn-home"];
-        const boxes = await Promise.all(row.map(async s => (await page.locator(s).boundingBox())!));
-        for (const box of boxes) {
-          expect(Math.abs(box.y + box.height / 2 - (boxes[1].y + boxes[1].height / 2))).toBeLessThanOrEqual(2);
-          expect(box.x).toBeGreaterThanOrEqual(0);
-          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        // two rows: the state dot, then the title; then the account and project on the left, End, Archive and New on the right
+        const box = async (s: string) => (await page.locator(s).boundingBox())!;
+        const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
+        const [dot, title, project] = [await box("#chat-state"), await box("#chat-title"), await box("#chat-project")];
+        const actions = [await box("#btn-end"), await box("#btn-archive"), await box("#btn-home")];
+        const acct = await box("#chat-acct");
+        const boxes = [dot, title, project, acct, ...actions];
+        expect(Math.abs(mid(dot) - mid(title))).toBeLessThanOrEqual(2);
+        for (const b of [project, ...actions]) expect(Math.abs(mid(b) - mid(acct))).toBeLessThanOrEqual(2);
+        expect(acct.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+        const statusRight = Math.max(acct.x + acct.width, project.x + project.width);
+        for (const b of actions) expect(b.x).toBeGreaterThanOrEqual(statusRight);
+        expect(Math.max(...actions.map(b => b.x + b.width))).toBeGreaterThan(viewport.width - 40);
+        expect(Math.min(acct.x, project.x)).toBeLessThan(40);
+        for (const b of boxes) {
+          expect(b.x).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
         }
         const state = page.locator("#chat-state");
-        expect(boxes[0].width).toBeLessThanOrEqual(12);
+        expect(dot.width).toBeLessThanOrEqual(12);
+        // the row follows the title's own direction: a Latin title starts at the left, a Persian one at the right
+        expect(dot.x).toBeLessThan(title.x);
+        await page.evaluate(`S.title = "عنوان فارسی این سشن"; chatBar();`);
+        const [faDot, faText] = [await box("#chat-state"), await box("#chat-title .title-text")];
+        expect(faDot.x).toBeGreaterThan(faText.x + faText.width - 1);
+        await page.evaluate(`S.title = "A long session title that cannot fit on a narrow phone ".repeat(3); chatBar();`);
         await expect(state).toHaveAttribute("title", lang === "fa" ? /در حال/ : /Working|Thinking/);
         for (const id of ["#btn-end", "#btn-archive", "#btn-home"]) {
           const button = page.locator(id);
@@ -770,15 +786,15 @@ for (const lang of ["en", "fa"] as const) {
         const accountPanel = page.locator("#acct-pop");
         await expect(accountPanel).toBeVisible();
         const header = (await page.locator(".chat-bar").boundingBox())!;
-        const box = (await accountPanel.boundingBox())!;
+        const panel = (await accountPanel.boundingBox())!;
         const messages = (await page.locator("#messages").boundingBox())!;
-        expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
-        expect(messages.y).toBeGreaterThanOrEqual(box.y + box.height);
+        expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(messages.y).toBeGreaterThanOrEqual(panel.y + panel.height);
         const composer = (await page.locator("#composer").boundingBox())!;
-        expect(composer.y).toBeGreaterThanOrEqual(box.y + box.height);
+        expect(composer.y).toBeGreaterThanOrEqual(panel.y + panel.height);
         expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect(panel.x).toBeGreaterThanOrEqual(0);
+        expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width);
         await page.keyboard.press("Escape");
         await expect(accountPanel).toBeHidden();
         await expect(account).toBeFocused();
@@ -825,6 +841,19 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     await expect(partial.locator(".meter.none")).toContainText(lang === "fa" ? "داده‌ای در دسترس نیست" : "Data unavailable");
     await expect(partial.locator(".meter small")).toContainText(lang === "fa" ? "زمان بازنشانی در دسترس نیست" : "Reset time unavailable");
     await expect(page.locator("#acct-pop .account-option").first().locator('[role="meter"]')).toHaveCount(0);
+    // only the active account is marked: a filled circle and the Active tag; every row stays small
+    const active = page.locator("#acct-pop .acct-active");
+    await expect(active).toHaveCount(1);
+    await expect(work.locator(".acct-active")).toHaveText(lang === "fa" ? "فعال" : "Active");
+    await expect(work.locator('.selection-row[aria-pressed="true"] .radio')).toBeVisible();
+    for (const row of await page.locator("#acct-pop .account-option").all()) {
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(84);
+    }
+    const pop = (await page.locator("#acct-pop").boundingBox())!;
+    expect(pop.x + pop.width).toBeLessThanOrEqual(320);
+    // a tap on another row's usage picks that account
+    await partial.locator(".account-windows").click();
+    await expect.poll(() => page.evaluate("S.st.default_account")).toBe("part");
   });
 }
 
@@ -858,8 +887,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator("#btn-new").click();
     await shows("#new-box .proj-label", "bot", "violet");
     await page.locator("#new-box .chip").click();
-    await shows("#chat-title .badge .proj-label", "bot", "violet");
-    await expect(page.locator("#chat-title .badge")).toHaveText("ArcaneBot");
+    await shows("#chat-project .badge .proj-label", "bot", "violet");
+    await expect(page.locator("#chat-project .badge")).toHaveText("ArcaneBot");
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
     await page.locator("#btn-settings").click();
     await page.locator("#card-folders > summary").click();
