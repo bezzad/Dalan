@@ -2,9 +2,7 @@
 
 ## Purpose
 Defines how a builder's local web app gets a public address under the sites domain: site names, tunnel sessions from the agent, and routing of public requests through the tunnel, kept apart from the Dalan site itself.
-
 ## Requirements
-
 ### Requirement: SITE-01 Sites own their schema
 The Sites service SHALL keep sites in the PostgreSQL schema `sites`, one row per site with its owner's user id and its name, the name unique.
 
@@ -556,11 +554,20 @@ A host SHALL be a public DNS name: Unicode names become punycode, at least two l
 - **THEN** each fails with `bad_domain` or `dalan_domain`, and nothing is kept
 
 ### Requirement: SITE-48 Add and check an own domain
-Adding a host SHALL answer its records: a CNAME to `<name>.<Sites:Domain>` (for a main domain an A record to `Sites:PublicIPv4`; `apex_not_supported` while it is empty) and TXT `_dalan.<host>` with the token. Check SHALL answer `txt`, `points` and `certificate` each on its own, with a reason when one fails (design decision 5). Only `txt` and `points` together make it active. Checks per user are limited (`Sites:CustomDomainChecksPerMinute`); add, verify, remove are audited.
+Adding a host SHALL answer a CNAME to `<name>.<Sites:Domain>` (on `@` for a main domain) and TXT `_dalan.<host>` with the token; never an IP address of Dalan. Check SHALL answer `txt`, `points` and `certificate` each with a reason when it fails. The pointer is right by the CNAME, or by CNAME flattening (scenario). `txt` and `points` together make it active. Checks per user are limited (`Sites:CustomDomainChecksPerMinute`); add, verify, remove are audited.
 
 #### Scenario: Records of a subdomain
 - **WHEN** the owner of `shop` adds `www.example.ir`
 - **THEN** the answer is state `waiting`, CNAME `www.example.ir` to `shop.<sites domain>` and TXT `_dalan.www.example.ir` with a token, and the audit log has `site.domain.add`
+
+#### Scenario: Records of a main domain
+- **WHEN** the owner of `shop` adds `example.ir`, which has its own SOA
+- **THEN** the pointer is CNAME `@` to `shop.<sites domain>`, never an A record or an IP address
+
+#### Scenario: A flattened main domain
+- **GIVEN** `example.ir` has the TXT and answers only the addresses that `shop.<sites domain>` has now
+- **WHEN** the owner presses Check
+- **THEN** `points` is true and the host is `active`; when Dalan moves and `shop.<sites domain>` gets new addresses, the flattened host follows with no change by the owner
 
 #### Scenario: Both records right
 - **GIVEN** DNS has the TXT with the token and the CNAME to `shop.<sites domain>`
@@ -683,3 +690,4 @@ The page SITE-39 leads to SHALL be "Add a passkey for this device": it opens the
 - **GIVEN** the owner's only passkey is on their phone
 - **WHEN** the owner opens `vault` on a computer and the passkey window of SITE-55 offers the phone, and the owner signs with it
 - **THEN** the session is set as in SITE-30, with the device mark, and the add page is never shown
+
