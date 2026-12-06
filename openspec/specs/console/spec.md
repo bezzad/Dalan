@@ -338,7 +338,7 @@ A recognition that ends within five seconds with no words and no error SHALL sho
 - **THEN** a message says nothing was heard
 
 ### Requirement: CON-49 The terminal keys stay above the phone keyboard
-While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until the keyboard closes. Only a focused text field SHALL count as an open keyboard: a phone browser's own bars also make the view shorter, and then the tabs SHALL stay. The Terminal tab SHALL have no bar above the terminal: Reconnect SHALL be a key of the key bar, the only one shown on a computer. The key bar SHALL have no empty band under it.
+While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until the keyboard closes. The Terminal tab SHALL have no bar above the terminal: Reconnect SHALL be a key of the key bar, the only one shown on a computer. The key bar SHALL have no empty band under it.
 
 #### Scenario: Typing in the terminal on a phone
 - **GIVEN** the Terminal tab on a phone
@@ -348,7 +348,7 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 #### Scenario: The browser's bars, no keyboard
 - **GIVEN** the console in a phone browser (not the installed app)
 - **WHEN** the browser shows its own top and bottom bars and no text field is focused
-- **THEN** the bottom tabs stay
+- **THEN** the bottom tabs stay: only a focused text field counts as an open keyboard
 
 #### Scenario: Reconnect
 - **WHEN** the owner presses the Reconnect key
