@@ -1,4 +1,4 @@
-// Rules: CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -891,3 +891,52 @@ test("CON-72 a project with no pick gets the folder in a colour its name gives, 
   await page.reload();
   await expect(page.locator("#sessions .sess .proj-icon").first()).toHaveAttribute("data-proj-color", color!);
 });
+
+// CON-73: Token history from Settings: the total, each engine, the chart, the totals, the type bar, by model and by day.
+const history = (days: number, engine: string) => {
+  const models = [
+    { model: "claude-opus-5-5", engine: "claude", input: 3_000_000, cache_read: 160_000_000, cache_write: 5_000_000, output: 1_000_000, processed: 169_000_000 },
+    { model: "gpt-6.2-sol", engine: "codex", input: 2_000_000, cache_read: 50_000_000, cache_write: 0, output: 1_200_000, processed: 53_200_000 },
+  ].filter(m => engine === "all" || m.engine === engine);
+  const sum = (k: string) => models.reduce((s, m: any) => s + m[k], 0);
+  const total = { input: sum("input"), cache_read: sum("cache_read"), cache_write: sum("cache_write"), output: sum("output"), processed: sum("processed"), sessions: 176 };
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    days, engine, from: now - days * 86400, total,
+    engines: models.map(m => ({ ...m, sessions: m.engine === "claude" ? 118 : 58 })),
+    models,
+    series: Array.from({ length: days === 1 ? 24 : days }, (_, i) => ({ at: now - (days - i) * 86400, claude: i % 3 ? 0 : 5_000_000, codex: i % 4 ? 0 : 2_000_000 })),
+    by_day: [{ day: "2026-12-06", claude: 169_000_000, codex: 53_200_000, processed: 222_200_000 }],
+  };
+};
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-73 token history opens from Settings (${language}, ${theme})`, async ({ page }) => {
+    const asked: string[] = [];
+    await page.route("**/console/api/usage/history*", route => {
+      const u = new URL(route.request().url());
+      asked.push(u.search);
+      return route.fulfill({ json: history(+u.searchParams.get("days")!, u.searchParams.get("engine")!) });
+    });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.goto("/console/#settings");
+    await page.locator("#btn-token-history").click();
+    await expect(page.locator("#view-tokens")).toBeVisible();
+    await expect(page.locator(".hist-big")).toHaveText(language === "en" ? "222M" : "۲۲۲M");  // page digits
+    await expect(page.locator(".hist-engine")).toHaveCount(2);
+    await expect(page.locator(".hist-chart path.line")).toHaveCount(2);
+    await expect(page.locator(".hist-bar i")).toHaveCount(4);
+    await expect(page.locator(".hist-table tbody tr")).toHaveCount(2);
+    await expect(page.locator(".hist-table tbody tr").first()).toContainText("claude-opus-5-5");
+    expect(asked[0]).toBe("?days=30&engine=all");
+    // one engine, a shorter range, by day
+    await page.locator(".hist-seg .chip", { hasText: "Codex" }).click();
+    await expect(page.locator(".hist-engine")).toHaveCount(1);
+    await page.locator(".hist-seg").first().locator(".chip").first().click();
+    await expect.poll(() => asked.at(-1)).toBe("?days=1&engine=codex");
+    await expect(page.locator(".hist-chart-box .card-title")).toHaveText(language === "en" ? "Tokens per hour" : "توکن در هر ساعت");
+    await page.locator(".hist-table").locator("..").locator(".hist-seg .chip").nth(1).click();
+    await expect(page.locator(".hist-table thead")).toContainText("Codex");
+    // it fits the screen: nothing scrolls sideways
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}

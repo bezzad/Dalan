@@ -897,6 +897,65 @@ class Console(unittest.TestCase):
         tabs[1].close()
 
 
+    # Rule: CON-73
+    def test_token_history(self):
+        from datetime import datetime, timedelta, timezone
+        stamp = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        sid = "12345678-aaaa-bbbb-cccc-000000000072"
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        d.mkdir(parents=True, exist_ok=True)
+        use = {"input_tokens": 10, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 200, "output_tokens": 50}
+        answer = lambda mid, days, model="claude-hist-1": {"type": "assistant", "cwd": str(WORK), "sessionId": sid, "timestamp": stamp(days),
+                                                           "message": {"id": mid, "model": model, "usage": use, "content": []}}
+        rows = [{"type": "user", "cwd": str(WORK), "sessionId": sid, "timestamp": stamp(0), "message": {"role": "user", "content": "hi"}},
+                answer("m1", 0), answer("m1", 0),  # one answer, two lines (one per content block)
+                answer("m2", 40), answer("m3", 0, "<synthetic>")]  # 40 days old; a synthetic line has no real model
+        (d / f"{sid}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        sub = d / sid / "subagents"
+        sub.mkdir(parents=True, exist_ok=True)
+        (sub / "agent-a1.jsonl").write_text(json.dumps(answer("m9", 0, "claude-hist-2")) + "\n")
+        cdx = PC_CODEX / "sessions" / "2026" / "12" / "06"
+        cdx.mkdir(parents=True, exist_ok=True)
+        total = lambda i, c, o: {"input_tokens": i, "cached_input_tokens": c, "cache_write_input_tokens": 0, "output_tokens": o, "total_tokens": i + o}
+        tc = lambda t: {"timestamp": stamp(0), "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": t}}}
+        (cdx / "rollout-hist.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [
+            {"timestamp": stamp(0), "type": "session_meta", "payload": {"id": "019f0000-0000-7000-8000-000000000072"}},
+            {"timestamp": stamp(0), "type": "turn_context", "payload": {"model": "gpt-hist"}},
+            tc(total(100, 60, 5)), tc(total(100, 60, 5)), tc(total(300, 200, 25))]))
+        h, _ = self.login()
+        get = lambda q: (lambda r: (r[0], json.loads(r[2])))(self.req("GET", "/api/usage/history?" + q, h))
+        status, week = get("days=7")
+        self.assertEqual(status, 200)
+        models = {m["model"]: m for m in week["models"]}
+        one = models["claude-hist-1"]
+        self.assertEqual((one["engine"], one["input"], one["cache_read"], one["cache_write"], one["output"], one["processed"]),
+                         ("claude", 10, 1000, 200, 50, 1260))  # once, not twice
+        self.assertEqual(models["claude-hist-2"]["processed"], 1260)  # the subagent counts
+        self.assertNotIn("<synthetic>", models)
+        g = models["gpt-hist"]  # Codex: the growth of the total, cached input apart from input
+        self.assertEqual((g["engine"], g["input"], g["cache_read"], g["output"], g["processed"]), ("codex", 100, 200, 25, 325))
+        eng = {e["engine"]: e for e in week["engines"]}
+        self.assertGreaterEqual(eng["claude"]["sessions"], 1)
+        self.assertGreaterEqual(eng["codex"]["sessions"], 1)
+        self.assertEqual(week["total"]["processed"], sum(m["processed"] for m in week["models"]))
+        self.assertEqual(sum(p["claude"] + p["codex"] for p in week["series"]), week["total"]["processed"])
+        self.assertEqual(len(week["series"]), 7)
+        self.assertEqual(sum(x["processed"] for x in week["by_day"]), week["total"]["processed"])
+        self.assertEqual(len(get("days=1")[1]["series"]), 24)  # hours
+        self.assertEqual(models["claude-hist-1"]["processed"], 1260)
+        self.assertEqual({m["model"]: m for m in get("days=30")[1]["models"]}["claude-hist-1"]["processed"], 1260)
+        self.assertEqual({m["model"]: m for m in get("days=90")[1]["models"]}["claude-hist-1"]["processed"], 2520)  # the old one too
+        only = get("days=7&engine=codex")[1]
+        self.assertEqual({m["engine"] for m in only["models"]}, {"codex"})
+        self.assertEqual([e["engine"] for e in only["engines"]], ["codex"])
+        # appended later: read from where it stopped
+        with (d / f"{sid}.jsonl").open("a") as f:
+            f.write(json.dumps(answer("m4", 0)) + "\n")
+        self.assertEqual({m["model"]: m for m in get("days=7")[1]["models"]}["claude-hist-1"]["processed"], 2520)
+        self.assertEqual(get("days=5")[0], 400)
+        self.assertEqual(get("days=7&engine=gemini")[0], 400)
+
+
 class DalanPasskey(unittest.TestCase):
     """auth dalan: no header from the gateway; the forwarded host must be public_url's and the site must still send a
     visitor to the passkey page. An address that does not answer, with no pass before, refuses everything."""

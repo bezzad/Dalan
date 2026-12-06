@@ -42,6 +42,7 @@
 # Rule: CON-49
 # Rule: CON-71
 # Rule: CON-72
+# Rule: CON-73
 # Rule: CON-51
 # Rule: CON-52
 # Rule: CON-60
