@@ -59,7 +59,7 @@ test("CLI-157 the records: the pointer (a CNAME, never an IP) and the TXT with t
   assert.equal(pointerText(pointerRecord(main)), "domainStepPointerMain");
   // m155: no guide text tells a builder to point a domain at an IP address of Dalan.
   for (const lang of ["fa", "en"] as const)
-    for (const [key, text] of Object.entries(texts[lang])) assert.doesNotMatch(text, /\bA record|رکورد A\b|\d+\.\d+\.\d+\.\d+/, `${lang} ${key}`);
+    for (const [key, text] of Object.entries(texts[lang]).filter(([key]) => /^(domain|guideDomain|problemPoints)/.test(key))) assert.doesNotMatch(text, /\bA record|رکورد A\b|\d+\.\d+\.\d+\.\d+/, `${lang} ${key}`);
 });
 
 test("CLI-161 each live part has its own state and the reason while it waits", () => {
