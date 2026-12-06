@@ -43,7 +43,7 @@ folder in a colour taken from its name.
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account button on the left of the second row of the session bar (it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
-same conversation. The account you pick there also becomes ⚙︎ Settings' default account for new sessions; other open sessions keep theirs. Picking the default in ⚙︎ Settings moves every open session to it. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
+same conversation. The account you pick there also becomes ⚙︎ Settings' default account for new sessions; other open sessions keep theirs. Picking the default in ⚙︎ Settings moves every open session to it. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46). The same menu also lists the local Ollama models that are on (CON-75): tap one and the chat goes on with it; tap an account to come back to Claude. "This PC" is listed only while it is the account in use. The usage button in the app header opens the same menu for the app's default: what you pick there is what new sessions start with, and an open session keeps its own.
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
@@ -65,7 +65,7 @@ device sees the same; an open session keeps its model.
 
 ### Token history (CON-73)
 
-⚙︎ Settings → **Token history** (or the button in the usage popover) shows how many tokens each engine and model used:
+⚙︎ Settings → **Token history** (or the button in the header's account menu) shows how many tokens each engine and model used:
 the last 24 hours, 7, 30 or 90 days, all engines or one. A big total with the number of sessions, each engine's share,
 a chart per hour or per day, the totals (cached input, uncached input, cache write, output), a bar by type, and a table
 by model or by day. It reads the transcripts already on the PC (Claude's `~/.claude/projects` with subagents, Codex's
