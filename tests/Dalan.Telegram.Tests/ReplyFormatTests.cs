@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dalan.Telegram.Tests;
 
-/// <summary>Replies, formatting, switch buttons and caption edits through the adapter (TG-14, TG-16, TG-24, TG-25).</summary>
+/// <summary>Replies, formatting, switch buttons and caption edits through the adapter (TG-14, TG-16, TG-24, TG-25, TG-29, TG-30).</summary>
 public class ReplyFormatTests(PostgresServer postgres)
 {
     private async Task<(DalanApp App, TelegramBot Bot, long BotId, long User)> StartedAsync()
@@ -161,8 +161,8 @@ public class ReplyFormatTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public async Task TG25_markdownv2_bold_and_link_are_stored_like_html()
+    [Trait("Rule", "TG-29")]
+    public async Task TG29_markdownv2_bold_and_link_are_stored_like_html()
     {
         var (app, bot, _, user) = await StartedAsync();
         await using var _1 = app;
@@ -180,8 +180,8 @@ public class ReplyFormatTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public async Task TG25_markdownv2_escapes_and_an_unescaped_reserved_character_is_400()
+    [Trait("Rule", "TG-29")]
+    public async Task TG29_markdownv2_escapes_and_an_unescaped_reserved_character_is_400()
     {
         var (app, bot, _, user) = await StartedAsync();
         await using var _1 = app;
@@ -197,8 +197,8 @@ public class ReplyFormatTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public async Task TG25_legacy_markdown_is_parsed()
+    [Trait("Rule", "TG-29")]
+    public async Task TG29_legacy_markdown_is_parsed()
     {
         var (app, bot, _, user) = await StartedAsync();
         await using var _1 = app;
@@ -211,9 +211,9 @@ public class ReplyFormatTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [Trait("Rule", "REL-68")]
-    public async Task TG25_a_markdown_table_with_a_persian_column_is_a_table_entity()
+    public async Task TG30_a_markdown_table_with_a_persian_column_is_a_table_entity()
     {
         var (app, bot, _, user) = await StartedAsync();
         await using var _1 = app;
@@ -238,9 +238,9 @@ public class ReplyFormatTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [Trait("Rule", "REL-68")]
-    public async Task TG25_an_html_table_is_the_same_entity_with_cell_formatting()
+    public async Task TG30_an_html_table_is_the_same_entity_with_cell_formatting()
     {
         var (app, bot, _, user) = await StartedAsync();
         await using var _1 = app;
@@ -261,8 +261,8 @@ public class ReplyFormatTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public async Task TG25_a_broken_table_stays_text()
+    [Trait("Rule", "TG-30")]
+    public async Task TG30_a_broken_table_stays_text()
     {
         var (app, bot, _, user) = await StartedAsync();
         await using var _1 = app;

@@ -2,7 +2,7 @@ using Dalan.Relay.Contracts;
 
 namespace Dalan.Telegram.Tests;
 
-/// <summary>TG-25 and REL-68: the MarkdownV2, Markdown and HTML parsers on their own, no server.</summary>
+/// <summary>TG-25, TG-29, TG-30 and REL-68: the MarkdownV2, Markdown and HTML parsers on their own, no server.</summary>
 public class MarkdownParserTests
 {
     private static (string Text, List<TextEntity> Entities) V2(string source)
@@ -27,8 +27,8 @@ public class MarkdownParserTests
         entities?.ConvertAll(e => (e.Type, e.Offset, e.Length)) ?? [];
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_markdownv2_bold_and_link_match_the_html_result()
+    [Trait("Rule", "TG-29")]
+    public void TG29_markdownv2_bold_and_link_match_the_html_result()
     {
         var (text, entities) = V2("*Buy* & [see](https://dalanet.ir)");
 
@@ -39,8 +39,8 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_markdownv2_escapes_and_reserved_characters()
+    [Trait("Rule", "TG-29")]
+    public void TG29_markdownv2_escapes_and_reserved_characters()
     {
         var (text, entities) = V2(@"Price: 5\.00 \*net\*");
 
@@ -52,8 +52,8 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_markdownv2_every_kind_nests_as_in_telegram()
+    [Trait("Rule", "TG-29")]
+    public void TG29_markdownv2_every_kind_nests_as_in_telegram()
     {
         var (text, entities) = V2("*b _i_* __u__ ~s~ ||sp|| `c` ```python\nx = 1```");
 
@@ -65,8 +65,8 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_markdownv2_code_keeps_reserved_characters_and_links_unescape_their_url()
+    [Trait("Rule", "TG-29")]
+    public void TG29_markdownv2_code_keeps_reserved_characters_and_links_unescape_their_url()
     {
         Assert.Equal("a`b.c|code 0 5", Show(V2(@"`a\`b.c`")));
 
@@ -76,8 +76,8 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_markdownv2_blockquotes_and_expandable_ones()
+    [Trait("Rule", "TG-29")]
+    public void TG29_markdownv2_blockquotes_and_expandable_ones()
     {
         Assert.Equal("one\ntwo\nafter|blockquote 0 7", Show(V2(">one\n>two\nafter")));
         Assert.Equal("one\ntwo\nafter|expandable_blockquote 0 7", Show(V2("**>one\n>two||\nafter")));
@@ -85,8 +85,8 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_legacy_markdown_follows_the_old_rules()
+    [Trait("Rule", "TG-29")]
+    public void TG29_legacy_markdown_follows_the_old_rules()
     {
         Assert.Equal("Hi there x|bold 0 2,italic 3 5,code 9 1", Show(Legacy("*Hi* _there_ `x`")));
         Assert.Equal("5.00 (net) see|text_link 11 3", Show(Legacy("5.00 (net) [see](https://dalanet.ir)")));
@@ -99,9 +99,9 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [Trait("Rule", "REL-68")]
-    public void TG25_a_table_with_a_persian_column()
+    public void TG30_a_table_with_a_persian_column()
     {
         var (text, entities) = V2("| نام | ساعت | مبلغ |\n|---|:---:|---:|\n| علی | 12:30 | 1500 |");
 
@@ -115,9 +115,9 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [Trait("Rule", "REL-68")]
-    public void TG25_table_cells_have_their_own_entities_and_text_around_stays()
+    public void TG30_table_cells_have_their_own_entities_and_text_around_stays()
     {
         var (text, entities) = V2("Top\n| *a* | b |\n|---|---|\n| 1\\.5 | [x](https://d.ir) |\n| \\| |\nend");
 
@@ -131,11 +131,11 @@ public class MarkdownParserTests
     }
 
     [Theory]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [InlineData("| a | b |\n| 1 | 2 |")]
     [InlineData("| a |\n|---|\n| 1 | 2 |")]
     [InlineData("| a | b |\n|---|\n| 1 | 2 |")]
-    public void TG25_a_broken_table_stays_text(string source)
+    public void TG30_a_broken_table_stays_text(string source)
     {
         var (text, entities) = Legacy(source);
 
@@ -144,8 +144,8 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
-    public void TG25_a_table_inside_a_pre_block_stays_code()
+    [Trait("Rule", "TG-30")]
+    public void TG30_a_table_inside_a_pre_block_stays_code()
     {
         var (text, entities) = V2("```\n| a |\n|---|\n```");
 
@@ -154,9 +154,9 @@ public class MarkdownParserTests
     }
 
     [Fact]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [Trait("Rule", "REL-68")]
-    public void TG25_html_table_with_alignment_and_text_around()
+    public void TG30_html_table_with_alignment_and_text_around()
     {
         var (text, entities) = Html("""x<table> <tr><th align="center">a</th><th>b</th></tr><tr><td><b>1</b></td><td>2</td></tr></table>y""");
 
@@ -168,13 +168,13 @@ public class MarkdownParserTests
     }
 
     [Theory]
-    [Trait("Rule", "TG-25")]
+    [Trait("Rule", "TG-30")]
     [InlineData("<table>oops</table>")]
     [InlineData("<b><table><tr><td>a</td></tr></table></b>")]
     [InlineData("<table><tr><td><table></table></td></tr></table>")]
     [InlineData("<table><tr><td>a</td></tr>")]
     [InlineData("<table></table>")]
-    public void TG25_broken_html_table_is_an_error(string html) =>
+    public void TG30_broken_html_table_is_an_error(string html) =>
         Assert.NotNull(TelegramHtml.Parse(html, out _, out _));
 
     /// <summary>"text|type offset length,..." for a short comparison.</summary>
