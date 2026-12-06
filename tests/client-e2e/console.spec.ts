@@ -1,4 +1,4 @@
-// Rules: CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -350,6 +350,28 @@ test("CON-47 language and theme are set in Settings → General, not in the top 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#set-lang")).toHaveValue("en");
   await expect(page.locator("#set-theme")).toHaveValue("dark");
+});
+
+// CON-49: a long message with a photo: the message box shrinks so it and the send button stay above the keyboard.
+test("CON-49 a long message with a photo stays above the phone keyboard", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only a phone has this keyboard");
+  await openNewSession(page, "en", "dark");
+  const full = await page.evaluate(() => visualViewport!.height), seen = Math.round(full * 0.55);
+  await page.locator("#attach").evaluate(el => {
+    (el as HTMLElement).hidden = false;
+    el.innerHTML = '<span class="tile"></span>';
+  });
+  const input = page.locator("#input");
+  await input.focus();
+  await input.fill("a long line of a long message\n".repeat(40));
+  await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), seen);
+  for (const id of ["#input", "#btn-send"]) {
+    await expect.poll(async () => { const b = (await page.locator(id).boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(seen + 1);
+    expect((await page.locator(id).boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  }
+  await input.blur();
+  await page.evaluate(() => (window as any).fitKeyboard());
+  await expect(page.locator(".tabs")).toBeVisible();
 });
 
 // CON-49: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
@@ -840,7 +862,7 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     const partial = page.locator("#acct-pop .account-option").filter({ hasText: "Partial account" });
     await expect(partial.locator(".meter.none")).toContainText(lang === "fa" ? "داده‌ای در دسترس نیست" : "Data unavailable");
     await expect(partial.locator(".meter small")).toContainText(lang === "fa" ? "زمان بازنشانی در دسترس نیست" : "Reset time unavailable");
-    await expect(page.locator("#acct-pop .account-option").first().locator('[role="meter"]')).toHaveCount(0);
+    await expect(page.locator('#acct-pop .account-option[data-choice="pc"]')).toHaveCount(0);  // CON-75: This PC only while in use
     // only the active account is marked: a filled circle and the Active tag; every row stays small
     const active = page.locator("#acct-pop .acct-active");
     await expect(active).toHaveCount(1);
@@ -1018,5 +1040,65 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
     // it fits the screen: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-75: one account menu in two places: the header's usage button (the app's default) and the session's chip (this chat).
+// The same rows: the accounts without This PC, then the local models; a local model in the chat, then back to Claude.
+for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-75 one account menu with the local models, in the header and the session (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.default_account = "work";
+      state.models = { ...state.models, claude: [...state.models.claude, "ollama:qwen3"] };
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "not signed in" },
+      { name: "work", five_hour: { used: 10, resets_at: "2026-12-06T22:00:00Z" }, seven_day: { used: 20, resets_at: "2026-12-08T10:00:00Z" } },
+    ] }));
+    await openNewSession(page, lang, theme);
+    const chip = page.locator("#chat-acct"), head = page.locator("#btn-usage");
+    const choices = (pop: string) => page.locator(`${pop} .account-option`).evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    // the session's menu: Work, then the local model under its heading; no This PC
+    await chip.click();
+    await expect(page.locator("#acct-pop")).toBeVisible();
+    expect(await choices("#acct-pop")).toEqual(["work", "ollama:qwen3"]);
+    await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "مدل‌های محلی (Ollama)" : "Local models (Ollama)");
+    // the chat goes on with the local model: its chip shows the model's name
+    await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
+    await expect(page.locator("#acct-pop")).toBeHidden();
+    await expect.poll(() => page.evaluate("S.model")).toBe("ollama:qwen3");
+    await expect(chip).toContainText("qwen3");
+    await expect(chip.locator(".ring")).toHaveCount(0);
+    // the header opens the same menu for the app's default, with Token history under it, inside the screen
+    await head.click();
+    const pop = page.locator("#usage-pop");
+    await expect(pop).toBeVisible();
+    expect(await choices("#usage-pop")).toEqual(["work", "ollama:qwen3"]);
+    await expect(pop.locator('[data-choice="ollama:qwen3"] [aria-pressed="true"]')).toHaveCount(1);
+    await expect(pop.getByRole("button", { name: lang === "fa" ? "تاریخچهٔ توکن" : "Token history" })).toBeVisible();
+    const box = (await pop.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(740);
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+    await expect(head).toBeFocused();
+    // in the header, Work becomes the default of new sessions; the open chat keeps its local model
+    await head.click();
+    await pop.locator('[data-choice="work"]').click();
+    await expect(pop).toBeHidden();
+    await expect(head.locator(".ring")).toHaveCount(1);
+    await expect(head.locator(".usage-num")).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");
+    await expect(chip).toContainText("qwen3");
+    expect(await page.evaluate("S.model")).toBe("ollama:qwen3");
+    // a Claude account in the chat's menu brings the chat back to Claude
+    await chip.click();
+    await page.locator('#acct-pop [data-choice="work"]').click();
+    await expect.poll(() => page.evaluate("S.model")).toBe("default");
+    await expect(chip.locator(".ring")).toHaveCount(1);
   });
 }
