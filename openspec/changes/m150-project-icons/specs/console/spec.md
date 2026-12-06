@@ -1,17 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: CON-72 A coloured icon for each project
-Each project SHALL have an icon and a colour, both from the console's own fixed lists (line icons drawn in the page,
-nothing from another host). The owner SHALL pick them in ⚙︎ Settings (a press on the project's icon opens a picker of
-icons and colours) or with `dalan console projects icon NAME ICON [COLOR]`; a name outside the lists SHALL be refused.
-A project with no pick SHALL show the folder icon in a colour taken from its name, the same on every device. The icon,
-in its colour, SHALL come before the project's name everywhere the name is shown: the project chips of a new session,
-the + menu, each session card, the chat bar's badge, ⚙︎ Settings → Projects and a memory rule's project chip.
+Each project SHALL have an icon and a colour from the console's own fixed lists (line icons drawn in the page). The owner SHALL pick them in ⚙︎ Settings (a press on the project's icon opens a picker) or with `dalan console projects icon NAME ICON [COLOR]`; a name outside the lists SHALL be refused. A project with no pick SHALL show the folder icon in a colour taken from its name. The icon SHALL come before the project's name everywhere the name is shown.
 
 #### Scenario: Picking an icon
 - **GIVEN** the project `Dalan` with no icon
 - **WHEN** the owner presses its icon in ⚙︎ Settings, picks the monitor and green, and saves
-- **THEN** the session cards, the chips and the chat bar of `Dalan` show a green monitor before its name
+- **THEN** the session cards, the chips, the + menu, the chat bar's badge and the memory chips of `Dalan` show a green monitor before its name
 
 #### Scenario: From the command line
 - **WHEN** the owner runs `dalan console projects icon Dalan bot violet`
