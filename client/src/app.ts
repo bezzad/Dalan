@@ -122,7 +122,6 @@ export function errorText(error: unknown): TextKey {
     // SITE-46 to SITE-48 (CLI-157).
     case "bad_domain": return "badDomain";
     case "dalan_domain": return "dalanDomain";
-    case "apex_not_supported": return "apexNotSupported";
     case "domain_taken": return "domainTaken";
     case "domain_limit": return "domainLimit";
     case "domains_off": return "domainsOff";

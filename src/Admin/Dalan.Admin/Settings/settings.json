@@ -3187,20 +3187,6 @@
     "risky": false,
     "restart": false
   },
-  "Sites:PublicIPv4": {
-    "group": "Sites",
-    "name": {
-      "fa": "نشانی IPv4 سرور",
-      "en": "Server IPv4 address"
-    },
-    "help": {
-      "fa": "نشانی عمومی این سرور برای رکورد A دامنه‌ی اصلی (مانند example.ir). خالی: فقط زیردامنه‌ها (مانند www) پذیرفته می‌شوند.",
-      "en": "This server's public address, for the A record of a main domain (like example.ir). Empty: only subdomains (like www) are taken."
-    },
-    "unit": "",
-    "risky": true,
-    "restart": false
-  },
   "Sites:CertificateProbe": {
     "group": "Sites",
     "name": {

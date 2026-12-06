@@ -112,7 +112,7 @@ function domainAnswer(request, path) {
   const state = /(?:^|; )dom=(\w+)/.exec(cookie)?.[1] ?? "none";
   const check = /(?:^|; )check=(\w+)/.exec(cookie)?.[1] ?? "none";
   if (path === "/api/sites/1/domains" && request.method === "GET")
-    return { enabled: true, limit: 3, target: "mysite.dalans.ir", main_domains: true, domains: state === "none" ? [] : [domainOf(state)] };
+    return { enabled: true, limit: 3, target: "mysite.dalans.ir", domains: state === "none" ? [] : [domainOf(state)] };
   if (path === "/api/sites/1/domains" && request.method === "POST") return domainOf("waiting");
   if (path === "/api/sites/1/domains/7/check") {
     const answer = checks[check] ?? checks.none;
