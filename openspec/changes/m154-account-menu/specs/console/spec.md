@@ -1,12 +1,9 @@
 ## ADDED Requirements
 
 ### Requirement: CON-75 One account menu for the app and for a chat
-The console SHALL have one account menu component, the same in two places. The app header's usage button SHALL open it
-for the app's default, used by new sessions; the account chip beside a session's state SHALL open it for that chat only
-(CON-32). Its rows SHALL be the Claude accounts with their usage windows (CON-69), then the local Ollama models that are on
-(CON-74) under their own heading. "This PC" SHALL be listed only while it is the account in use. When a local model is the
-choice, the button SHALL show the model's name in place of the usage ring. The menu SHALL scroll inside the screen, so
-every row can be reached on a phone. On Codex the chat's menu SHALL list the Codex accounts (CON-64).
+The console SHALL have one account menu component. The header's usage button SHALL open it for the app's default (new
+sessions); the session's account chip SHALL open it for that chat only. Its rows SHALL be the Claude accounts with their
+usage, then the local models that are on. "This PC" SHALL be listed only while it is in use. The menu SHALL fit the screen.
 
 #### Scenario: A chat goes on with a local model
 - **GIVEN** a Claude session and a local model that is on
@@ -24,6 +21,14 @@ every row can be reached on a phone. On Codex the chat's menu SHALL list the Cod
 - **GIVEN** the accounts This PC and Work, and Work is in use
 - **WHEN** the owner opens either menu
 - **THEN** Work is listed and This PC is not
+
+#### Scenario: A local model as the choice
+- **WHEN** a local model is the choice of the app or of a chat
+- **THEN** its button shows the model's name in place of the usage ring
+
+#### Scenario: A Codex chat
+- **WHEN** the owner opens the menu of a Codex chat
+- **THEN** it lists the Codex accounts (CON-64)
 
 ## MODIFIED Requirements
 
