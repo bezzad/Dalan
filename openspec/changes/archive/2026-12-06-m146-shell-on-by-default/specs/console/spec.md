@@ -1,3 +1,8 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: CON-19 The shell is off by default`
+- TO: `### Requirement: CON-19 The shell is on by default`
+
 ## MODIFIED Requirements
 
 ### Requirement: CON-19 The shell is on by default

@@ -39,13 +39,6 @@ The console SHALL run Claude by its stream-json protocol only in the folders of 
 - **WHEN** the page opens a session whose folder is in no project
 - **THEN** it gets an error and no Claude starts
 
-### Requirement: CON-19 The shell is off by default
-The shell SHALL be off after install. Only `dalan console shell on|off` on the PC SHALL change it; the page SHALL get 403 when it tries to change it or the public address. With the shell on it SHALL be a real pseudo terminal with no Claude token in its environment.
-
-#### Scenario: From the page
-- **WHEN** a console request tries to turn the shell on
-- **THEN** it gets 403
-
 ### Requirement: CON-25 The gateway gate
 With `auth proxy` (the default) every request SHALL carry the gateway secret made by `dalan console init`; then the console SHALL set an HttpOnly, SameSite=Strict cookie, and every POST SHALL need its CSRF token and no foreign `Origin`. Every answer SHALL carry a CSP, `nosniff` and `no-referrer`. A static file SHALL be served only by its exact embedded name.
 
@@ -543,3 +536,15 @@ The Claude account picker SHALL display each available 5-hour and weekly limit s
 - **WHEN** the owner opens the account picker
 - **THEN** both percentages and reset times are visible with their respective window labels
 - **AND** the app header shows both percentages, 5-hour first, as `0% · 100%`, never only one as an overall quota
+
+### Requirement: CON-19 The shell is on by default
+The shell SHALL be on after install. ⚙︎ Settings SHALL have a switch that turns it off and on, and `dalan console shell on|off` on the PC SHALL change it too; every change SHALL be audited. The page SHALL get 403 when it tries to change the public address. The shell SHALL never run as root, a new shell SHALL need a fresh login, and it SHALL be a real pseudo terminal with no Claude token in its environment.
+
+#### Scenario: Off from Settings
+- **WHEN** the owner turns the Shell switch off in ⚙︎ Settings
+- **THEN** a new shell gets "the shell is off" and the switch turns it on again
+
+#### Scenario: The public address from the page
+- **WHEN** a console request tries to set the public address
+- **THEN** it gets 403
+
