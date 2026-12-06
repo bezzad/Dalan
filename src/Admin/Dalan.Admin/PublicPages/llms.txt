@@ -92,7 +92,7 @@ An approved builder shows a web app that runs on their own computer at `https://
 - `GET /api/sites`: your sites with `online`; `POST /api/sites` with `{"name": "mysite"}` reserves a name (3 to 32 of a-z, 0-9 and -).
 - Answers stream, so Server-Sent Events work. WebSocket from the visitor to the app does not work yet.
 - The real visitor address is in `X-Forwarded-For`; the app is reached as `Host: localhost:<port>`, the host the visitor opened is in `X-Forwarded-Host`.
-- Own domain: `POST /api/sites/<id>/domains` with `{"host":"www.example.ir"}` answers the records to add: CNAME `www` to `<name>.<sites domain>` (an A record for a main domain) and TXT `_dalan.www` with a token. Turn any CDN proxy off for them. `POST /api/sites/<id>/domains/<domain id>/check` answers `txt`, `points`, `certificate`; both records right make it `active`. `GET` lists, `DELETE .../domains/<domain id>` removes. The passkey mode stays on the Dalan address. Guide: {site}/guide/domain
+- Own domain: `POST /api/sites/<id>/domains` with `{"host":"www.example.ir"}` answers the records to add: CNAME `www` to `<name>.<sites domain>` (also on `@` for a main domain, with CNAME flattening; never an IP address) and TXT `_dalan.www` with a token. Turn any CDN proxy off for them. `POST /api/sites/<id>/domains/<domain id>/check` answers `txt`, `points`, `certificate`; both records right make it `active`. `GET` lists, `DELETE .../domains/<domain id>` removes. The passkey mode stays on the Dalan address. Guide: {site}/guide/domain
 
 ## Login with Dalan (OpenID Connect)
 

@@ -130,9 +130,6 @@ public sealed class SitesOptions
     /// <summary>SITE-48: comma separated DNS servers for the checks, for example "1.1.1.1,8.8.8.8". Empty: the server's own.</summary>
     public string CustomDomainDnsServers { get; set; } = "";
 
-    /// <summary>SITE-48: the server's public IPv4 address, the A record of a main domain. Empty: main domains are refused.</summary>
-    public string PublicIPv4 { get; set; } = "";
-
     /// <summary>SITE-48: "host:port" of the front proxy for the certificate check, for example "127.0.0.1:443". Empty: not checked.</summary>
     public string CertificateProbe { get; set; } = "";
 

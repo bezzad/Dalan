@@ -283,7 +283,7 @@ In Layer 2 the builder's frontend and backend stay unchanged. The page is served
 - Every bot gets a subdomain automatically, with no setup: `<bot>.<sites domain>`.
 - The page is a normal top-level page on its own origin. No iframe.
 - **The sites domain must be a different registered domain from `dalanet.ir`.** If app sites lived under `dalanet.ir`, any app's script could set cookies for the whole domain and attack user logins. GitHub keeps user sites on `github.io` for the same reason. The sites domain is a configuration value. `dalancloud.ir` was free on 2026-11-16 but has not been bought.
-- Custom domain (m112): the builder adds a CNAME (an A record for a main domain like `example.ir`) and a TXT record `_dalan.<host>` with a token, in "My domain" on the app's page or the guide `/guide/domain`. Dalan checks both, then Caddy gets the certificate on the first visit. The builder does not move DNS to Dalan. The Dalan login works on the own domain; the passkey mode stays on the Dalan address.
+- Custom domain (m112): the builder adds a CNAME to the app's Dalan name (on `@` for a main domain like `example.ir`, with CNAME flattening; never an IP of Dalan, m155) and a TXT record `_dalan.<host>` with a token, in "My domain" on the app's page or the guide `/guide/domain`. Dalan checks both, then Caddy gets the certificate on the first visit. The builder does not move DNS to Dalan. The Dalan login works on the own domain; the passkey mode stays on the Dalan address.
 
 **Routing on the server.** Because the page is opened from a Dalan address, `fetch("/api/...")` already reaches Dalan.
 

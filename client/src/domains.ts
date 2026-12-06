@@ -73,9 +73,14 @@ export function checkParts(check: Pick<DomainCheck, "txt" | "points" | "certific
   ];
 }
 
-/** SITE-48: the pointer record (CNAME, or A for a main domain) and the TXT record. */
+/** SITE-48: the pointer record (always a CNAME, also on "@", never an IP: m155) and the TXT record. */
 export function pointerRecord(domain: Domain): DomainRecord | undefined {
   return domain.records.find(record => record.type !== "TXT");
+}
+
+/** SITE-48: the words over the pointer: a main domain ("@") needs a DNS service that takes a CNAME there. */
+export function pointerText(record: DomainRecord | undefined): TextKey {
+  return record?.name === "@" ? "domainStepPointerMain" : "domainStepPointerCname";
 }
 
 export function txtRecord(domain: Domain): DomainRecord | undefined {
@@ -185,7 +190,7 @@ export function domainSteps(t: T, siteId: number, domain: Domain): FlowStep[] {
     { title: t("domainStepPanel"), body: [h("p", {}, t("domainStepPanelText"))] },
     {
       title: t("domainStepPointer"),
-      body: [h("p", {}, t(pointer?.type === "A" ? "domainStepPointerA" : "domainStepPointerCname")), ...(pointer ? [recordView(pointer, t)] : [])],
+      body: [h("p", {}, t(pointerText(pointer))), ...(pointer ? [recordView(pointer, t)] : [])],
     },
     { title: t("domainStepTxt"), body: [h("p", {}, t("domainStepTxtText")), ...(txt ? [recordView(txt, t)] : [])] },
     { title: t("domainStepCdn"), body: [h("p", {}, t("domainStepCdnText"))] },
@@ -319,7 +324,7 @@ function addForm(t: T, domains: SiteDomains, add: (host: string) => Promise<void
   },
   h("label", { for: "domain-host" }, t("domainField")),
   h("div", { class: "row domain-field" }, input, button),
-  h("p", { class: "note" }, t(domains.main_domains ? "domainFieldNote" : "domainMainNote")));
+  h("p", { class: "note" }, t("domainFieldNote")));
 }
 
 /**
