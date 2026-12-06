@@ -10,7 +10,7 @@ on an iPhone pushes the message box under the keyboard, so nothing can be typed.
   sessions); the chip beside the session's state opens it for this chat only (CON-32). The rows: the Claude accounts with
   their usage (CON-69), then the local Ollama models that are on (CON-74). "This PC" is listed only while it is the one in
   use. A local model as the choice shows its name in place of the usage ring. The menu scrolls inside the screen.
-- CON-49: the message box grows up to 30% of the visible height while the phone keyboard is open (40% otherwise), so it
+- CON-49: the message box grows up to 25% of the visible height while the phone keyboard is open (40% otherwise), so it
   stays above the keyboard with photos attached.
 - `docs/CONSOLE-UI.md`, `docs/CONSOLE.md`; e2e CON-75 and CON-49 in both languages and themes.
 

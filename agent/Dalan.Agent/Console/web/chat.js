@@ -463,10 +463,10 @@ async function openSession(s) {
 
 /* ---- the message box and attachments ---- */
 const input = $("#input");
-/* CON-49: the box grows with its text up to 40% of what is visible, and only 30% while the phone keyboard is open (iOS keeps
+/* CON-49: the box grows with its text up to 40% of what is visible, and only 25% while the phone keyboard is open (iOS keeps
    innerHeight full under the keyboard, so a long text pushed the box under it) */
 input.oninput = () => {
-  const seen = window.visualViewport?.height || innerHeight, part = document.body.classList.contains("kb") ? 0.3 : 0.4;
+  const seen = window.visualViewport?.height || innerHeight, part = document.body.classList.contains("kb") ? 0.25 : 0.4;
   input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, Math.round(seen * part)) + "px";
 };
 input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); $("#composer").requestSubmit(); } };

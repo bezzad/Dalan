@@ -28,7 +28,7 @@ every row can be reached on a phone. On Codex the chat's menu SHALL list the Cod
 ## MODIFIED Requirements
 
 ### Requirement: CON-49 The terminal keys stay above the phone keyboard
-While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until it closes. The message box SHALL grow with its text only up to 30% of the visible height while the keyboard is open (40% otherwise), so a long message with photos never pushes it under the keyboard. The only bar above the terminal SHALL be its tab bar (CON-71). The key bar SHALL have no Reconnect key (a dropped shell connects again by itself), SHALL be hidden on a computer and SHALL have no empty band under it.
+While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until it closes. The message box SHALL grow with its text only up to 25% of the visible height while the keyboard is open (40% otherwise), so a long message with photos never pushes it under the keyboard. The only bar above the terminal SHALL be its tab bar (CON-71). The key bar SHALL have no Reconnect key (a dropped shell connects again by itself), SHALL be hidden on a computer and SHALL have no empty band under it.
 
 #### Scenario: Typing in the terminal on a phone
 - **GIVEN** the Terminal tab on a phone
