@@ -689,11 +689,28 @@ for (const lang of ["en", "fa"] as const) {
           await expect.poll(() => label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
         }
         const settings = page.locator("#btn-settings");
-        const details = page.locator("#btn-session-details");
         const account = page.locator("#chat-acct");
-        await expect(details).toBeVisible();
         await expect(settings).toBeVisible();
         await expect(account).toBeVisible();
+        await expect(account.locator(".ring")).toBeVisible();
+        await expect(page.locator("#btn-session-details, #session-details")).toHaveCount(0);
+        // one row: the state dot, the account, the title, then End, Archive and New session as icons with tooltips
+        const row = ["#chat-state", "#chat-acct", "#chat-title", "#btn-end", "#btn-archive", "#btn-home"];
+        const boxes = await Promise.all(row.map(async s => (await page.locator(s).boundingBox())!));
+        for (const box of boxes) {
+          expect(Math.abs(box.y + box.height / 2 - (boxes[1].y + boxes[1].height / 2))).toBeLessThanOrEqual(2);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        }
+        const state = page.locator("#chat-state");
+        expect(boxes[0].width).toBeLessThanOrEqual(12);
+        await expect(state).toHaveAttribute("title", lang === "fa" ? /در حال/ : /Working|Thinking/);
+        for (const id of ["#btn-end", "#btn-archive", "#btn-home"]) {
+          const button = page.locator(id);
+          await expect(button).toHaveAttribute("aria-label", /.+/);
+          await expect(button).toHaveAttribute("title", /.+/);
+          expect((await button.innerText()).trim()).toBe("");
+        }
         await page.locator("#mic-anchor").evaluate(el => ((el as HTMLElement).hidden = false));
         await expect(page.locator("#btn-stop")).toBeVisible();
         const bounds = await page.locator("#composer").evaluate(form => ({
@@ -713,34 +730,20 @@ for (const lang of ["en", "fa"] as const) {
         }
         await account.click();
         const accountPanel = page.locator("#acct-pop");
-        const panel = page.locator("#session-details");
         await expect(accountPanel).toBeVisible();
-        await details.click();
-        await expect(accountPanel).toBeHidden();
-        await expect(panel).toBeVisible();
-        await expect(panel.locator("#btn-end")).toBeVisible();
-        await expect(panel.locator("#btn-archive")).toBeVisible();
-        await expect(panel.locator("#session-build")).toContainText("v2.1.0");
-        for (const selector of ["#session-details", "#acct-pop"]) {
-          if (selector === "#acct-pop") await account.click();
-          const header = (await page.locator(".chat-bar").boundingBox())!;
-          const box = (await page.locator(selector).boundingBox())!;
-          const messages = (await page.locator("#messages").boundingBox())!;
-          expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
-          expect(messages.y).toBeGreaterThanOrEqual(box.y + box.height);
-          const composer = (await page.locator("#composer").boundingBox())!;
-          expect(composer.y).toBeGreaterThanOrEqual(box.y + box.height);
-          expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
-          expect(box.x).toBeGreaterThanOrEqual(0);
-          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-        }
+        const header = (await page.locator(".chat-bar").boundingBox())!;
+        const box = (await accountPanel.boundingBox())!;
+        const messages = (await page.locator("#messages").boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(messages.y).toBeGreaterThanOrEqual(box.y + box.height);
+        const composer = (await page.locator("#composer").boundingBox())!;
+        expect(composer.y).toBeGreaterThanOrEqual(box.y + box.height);
+        expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         await page.keyboard.press("Escape");
         await expect(accountPanel).toBeHidden();
         await expect(account).toBeFocused();
-        await details.click();
-        await page.keyboard.press("Escape");
-        await expect(details).toBeFocused();
-        await details.click();
         await settings.click();
         await expect(settings).toBeVisible();
         await expect(page.locator("#view-settings")).toBeVisible();
