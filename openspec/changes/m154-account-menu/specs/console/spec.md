@@ -40,6 +40,10 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 - **WHEN** the browser shows its own top and bottom bars and no text field is focused
 - **THEN** the bottom tabs stay: only a focused text field counts as an open keyboard
 
+#### Scenario: Reconnect
+- **WHEN** the shell's connection drops
+- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar
+
 #### Scenario: A long message with a photo on a phone
 - **GIVEN** a chat on a phone with a photo attached and a long message in the box
 - **WHEN** the keyboard opens and covers the lower half of the screen

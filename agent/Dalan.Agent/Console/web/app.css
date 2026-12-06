@@ -193,7 +193,9 @@ main { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 /* CON-69: the account picker: one small row per account; the active one has a filled circle, a green border and "Active".
    CON-75: the same menu under the header's usage button (the app's default), scrolled inside the screen */
 #acct-pop, #usage-pop { gap: var(--space-s); padding: var(--space-s); }
-#usage-pop { inline-size: min(var(--console-size-360), calc(100vw - var(--console-size-32))); max-block-size: calc(100dvh - var(--console-size-140)); overflow: auto; overscroll-behavior: contain; }
+/* the header's menu hangs from the header itself, not from its button, so it stays inside a 320 px screen */
+.top { position: relative; } #usage-anchor { position: static; }
+#usage-pop { inset-block-start: calc(100% - var(--console-space-xs)); inset-inline-end: var(--space-m); inline-size: min(var(--console-size-360), calc(100vw - 2 * var(--space-m))); max-block-size: calc(100dvh - var(--console-size-140)); overflow: auto; overscroll-behavior: contain; }
 #usage-pop > .button.small { align-self: flex-start; }
 #acct-pop .pop-head, #usage-pop .pop-head { align-items: center; padding-inline-start: var(--console-space-xs); }
 #acct-pop .card-title, #usage-pop .card-title { margin: 0; font-size: var(--console-text-14); }
