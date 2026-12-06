@@ -2,9 +2,7 @@
 
 ## Purpose
 The core of Dalan: bots and their tokens, chats between one user and one bot, messages, the Bot API that a bot at home calls and the Client API that the web app calls.
-
 ## Requirements
-
 ### Requirement: REL-01 Relay owns its schema
 Relay SHALL keep bots, memberships and messages in the PostgreSQL schema `relay`, with message content as `jsonb`. No foreign key SHALL point from one schema to another.
 
@@ -864,7 +862,7 @@ A message MAY reply to a message of its chat: the user sends `reply_to` (a messa
 - **THEN** the response is 404 `message_not_found` and nothing is stored
 
 ### Requirement: REL-53 Text formatting
-`POST /v1/messages` and REL-23 SHALL accept `entities` (Telegram's `{type, offset, length, url, language}`, in UTF-16 units) of types `bold`, `italic`, `underline`, `strikethrough`, `spoiler`, `code`, `pre`, `text_link`, `blockquote`, `expandable_blockquote`. Each SHALL lie inside the text; two SHALL be apart or nested; a `text_link` needs an http(s) `url`; at most `Relay:MaxTextEntities` (start 100). Else 400 `bad_entities`, nothing stored. They SHALL be kept and given out with the message.
+`POST /v1/messages` and REL-23 SHALL accept `entities` (Telegram's `{type, offset, length, url, language}`, in UTF-16 units) of types `bold`, `italic`, `underline`, `strikethrough`, `spoiler`, `code`, `pre`, `text_link`, `blockquote`, `expandable_blockquote` and `table` (REL-68). Each SHALL lie inside the text; two SHALL be apart or nested; a `text_link` needs an http(s) `url`; at most `Relay:MaxTextEntities` (start 100). Else 400 `bad_entities`, nothing stored. They SHALL be kept and given out with the message.
 
 #### Scenario: Bold word
 - **WHEN** the bot posts "hi Ali" with `entities` `[{"type":"bold","offset":3,"length":3}]`
@@ -1061,3 +1059,20 @@ The answer of `GET /api/bots/by-username/{username}` (REL-13) SHALL have `consol
 - **GIVEN** `mypcbot` linked to `homepc`
 - **WHEN** the builder deletes `homepc` and looks the bot up
 - **THEN** there is no `console_url`
+
+### Requirement: REL-68 Table entity
+A `table` entity SHALL carry `table`: `rows` (row 0 the header) of cells `{text, entities}` and `align` per column ("left", "center", "right" or null). Its range SHALL hold the table as plain lines. Rows SHALL have the same cell count: 1 to `Relay:MaxTableRows` (start 100) rows, 1 to `Relay:MaxTableColumns` (start 20) columns. Cell entities SHALL follow REL-53, be inline kinds only, and count in `Relay:MaxTextEntities`. No entity SHALL hold or cross a table. Else 400 `bad_entities`.
+
+#### Scenario: A table is kept
+- **WHEN** the bot posts "a | b\n1 | 2" with one `table` entity over it of 2 rows of 2 cells
+- **THEN** the user's history has the message with that entity, its cells and alignment
+
+#### Scenario: Rows of different length
+- **WHEN** the bot posts a `table` whose second row has 3 cells and the first 2
+- **THEN** the response is 400 `bad_entities` and nothing is stored
+
+#### Scenario: Too many columns
+- **GIVEN** `Relay:MaxTableColumns` is 2
+- **WHEN** the bot posts a table of 3 columns
+- **THEN** the response is 400 `bad_entities`
+
