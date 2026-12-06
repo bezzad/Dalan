@@ -193,7 +193,7 @@ public static class TelegramAdapter
         }
 
         /// <summary>
-        /// TG-25: the text or caption in <paramref name="field"/> with its entities: from parse_mode "HTML", else from
+        /// TG-25: the text or caption in <paramref name="field"/> with its entities: from parse_mode "HTML", "MarkdownV2" or "Markdown", else from
         /// "entities" / "caption_entities". Kinds Dalan does not draw (mention, url, custom_emoji...) are left out.
         /// </summary>
         private string? Formatted(string field, out string? text, out List<TextEntity>? entities)
@@ -201,13 +201,22 @@ public static class TelegramAdapter
             text = parameters.Text(field);
             entities = null;
             var mode = parameters.Text("parse_mode");
-            if (text is not null && string.Equals(mode, "HTML", StringComparison.OrdinalIgnoreCase))
+            if (text is not null && mode is not null)
             {
-                if (TelegramHtml.Parse(text, out var plain, out var parsed) is { } problem) return $"can't parse entities: {problem}";
+                string? problem = null;
+                List<TextEntity>? parsed = null;
+                string plain = text;
+                if (string.Equals(mode, "HTML", StringComparison.OrdinalIgnoreCase)) problem = TelegramHtml.Parse(text, out plain, out parsed);
+                else if (string.Equals(mode, "MarkdownV2", StringComparison.OrdinalIgnoreCase)) problem = TelegramMarkdown.Parse(text, true, out plain, out parsed);
+                else if (string.Equals(mode, "Markdown", StringComparison.OrdinalIgnoreCase)) problem = TelegramMarkdown.Parse(text, false, out plain, out parsed);
 
-                text = plain;
-                entities = parsed.Count > 0 ? parsed : null;
-                return null;
+                if (problem is not null) return $"can't parse entities: {problem}";
+                if (parsed is not null)
+                {
+                    text = plain;
+                    entities = parsed.Count > 0 ? parsed : null;
+                    return null;
+                }
             }
 
             var entitiesField = field == "caption" ? "caption_entities" : "entities";
@@ -218,7 +227,7 @@ public static class TelegramAdapter
             {
                 entities = [.. list.Deserialize<List<EntityJson>>(TelegramJson.ReadOptions)!
                     .Where(e => e is not null && TelegramEntityKinds.Contains(e.Type))
-                    .Select(e => new TextEntity(e.Type, e.Offset, e.Length, e.Url, e.Language))];
+                    .Select(e => e.ToEntity())];
             }
             catch (JsonException)
             {
@@ -231,7 +240,7 @@ public static class TelegramAdapter
 
         private static readonly HashSet<string> TelegramEntityKinds = new(StringComparer.Ordinal)
         {
-            "bold", "italic", "underline", "strikethrough", "spoiler", "code", "pre", "text_link", "blockquote", "expandable_blockquote",
+            "bold", "italic", "underline", "strikethrough", "spoiler", "code", "pre", "text_link", "blockquote", "expandable_blockquote", "table",
         };
 
         /// <summary>TG-24: reply_parameters, or the older reply_to_message_id and allow_sending_without_reply.</summary>

@@ -11,7 +11,9 @@ Dalan speaks the Telegram Bot API (snapshot 10.4). Change only two things in an 
 
 Served: getMe, getUpdates (long polling; webhooks are not served), sendMessage with reply and inline keyboards, editMessageText, editMessageCaption, editMessageReplyMarkup, deleteMessage, pinChatMessage, unpinChatMessage, unpinAllChatMessages, answerCallbackQuery, setMyCommands, getMyCommands, deleteMyCommands, sendPhoto, sendDocument, sendAudio, sendVideo, sendVoice, getFile, setMyProfilePhoto (a static picture, PNG, JPEG or WebP, becomes the bot's icon), removeMyProfilePhoto, sendChatAction (the user sees "typing", "sending a file" and so on for a few seconds), deleteWebhook. Any other method answers ok=false with a clear description.
 
-Formatting: `parse_mode` "HTML" works with Telegram's tags (b, i, u, s, tg-spoiler, a, code, pre, blockquote); `entities` and `caption_entities` work too. "MarkdownV2" and "Markdown" are not parsed: the text shows as sent.
+Formatting: `parse_mode` "HTML" (Telegram's tags: b, i, u, s, tg-spoiler, a, code, pre, blockquote), "MarkdownV2" (Telegram's rules, with `\` before each of `_*[]()~`>#+-=|{}.!` that is not markup) and "Markdown" (legacy: *bold*, _italic_, `code`, ```pre```, [text](url)) all work, as in Telegram; bad markup gives 400 "Bad Request: can't parse entities: ...". `entities` and `caption_entities` work too.
+
+Tables (Dalan only): in "MarkdownV2" or "Markdown", a GitHub table (a header line, a `|---|:---:|---:|` line for the alignment, then rows; every line starts and ends with `|`) shows as a real table; in "HTML" use `<table><tr><th>..</th></tr><tr><td>..</td></tr></table>`. Cells may be bold, italic, code or links; in MarkdownV2 write `\|` for a `|` inside a cell. The message text keeps the table as plain "cell | cell" lines, with a `table` entity (`table.rows`: cells of `{text, entities}`, `table.align`), so a Telegram client still reads it. A table that is not well formed stays text. Limits: `Relay:MaxTableRows` and `Relay:MaxTableColumns`.
 
 Replies: `reply_parameters` (or `reply_to_message_id`) makes a reply; a user's reply reaches the bot with `reply_to_message`.
 

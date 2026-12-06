@@ -1,4 +1,4 @@
-// Rules: CLI-71, CLI-48, CLI-13, CLI-07, CLI-58, CLI-76, CLI-94, CLI-103, CLI-104, CLI-105, CLI-175
+// Rules: CLI-71, CLI-48, CLI-13, CLI-07, CLI-58, CLI-76, CLI-94, CLI-103, CLI-104, CLI-105, CLI-175, CLI-179
 // Reads the style sheet: message sizes like Telegram Desktop, and button colours readable in both themes.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -52,6 +52,18 @@ test("CLI-13 every button style has readable text in light and dark (WCAG AA)", 
     }
   }
 
+});
+
+test("CLI-179 table header and cell text are readable in light and dark (WCAG AA)", () => {
+  // --surface-2 has a digit, which the token reader above skips.
+  const header = /--surface-2:\s*light-dark\((#[\da-f]+), (#[\da-f]+)\);/.exec(shared);
+  assert.ok(header, "--surface-2 is a light-dark pair");
+  themed.forEach((theme, scheme) => {
+    for (const [name, ground] of [["--surface", theme.get("--surface")!], ["--surface-2", header[scheme + 1]!]] as const) {
+      const ratio = contrast(ground, theme.get("--text")!);
+      assert.ok(ratio >= 4.5, `--text on ${name}: ${ratio.toFixed(2)}`);
+    }
+  });
 });
 
 test("CLI-07 a keyboard row never wraps, and its buttons share the width", () => {

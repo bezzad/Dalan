@@ -100,7 +100,7 @@ public class SendMessageTests(PostgresServer postgres)
         await using var _1 = app;
 
         (await bot.PostJsonAsync("sendMessage",
-            new { chat_id = user, text = "*hi*", parse_mode = "MarkdownV2", disable_notification = true })).IsOk();
+            new { chat_id = user, text = "*hi*", disable_notification = true, message_effect_id = "1" })).IsOk();
 
         Assert.Equal("*hi*", (await app.MessagesAsync())[^1].Content.Text);
     }

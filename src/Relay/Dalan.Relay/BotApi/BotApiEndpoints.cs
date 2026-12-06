@@ -294,8 +294,10 @@ internal static class BotApiEndpoints
             $"(1 to {options.MaxCallbackDataBytes} bytes), 'url' (http or https) or 'switch_query' (text put in the user's input)."),
         BotError.BadEntities => ApiJson.Error(StatusCodes.Status400BadRequest, "bad_entities",
             $"'entities' must be at most {options.MaxTextEntities} items of {{type, offset, length}} inside the text (UTF-16 units), " +
-            "of type bold, italic, underline, strikethrough, spoiler, code, pre, text_link (with an http or https 'url'), blockquote or " +
-            "expandable_blockquote; two entities must be apart, or one inside the other."),
+            "of type bold, italic, underline, strikethrough, spoiler, code, pre, text_link (with an http or https 'url'), blockquote, " +
+            "expandable_blockquote or table (with 'table': {rows, align}, at most " +
+            $"{options.MaxTableRows} rows of the same {options.MaxTableColumns} or fewer cells {{text, entities}}); " +
+            "two entities must be apart, or one inside the other, and nothing holds or crosses a table."),
         BotError.ReplyNotFound => ApiJson.Error(StatusCodes.Status404NotFound, "message_not_found",
             "The message in 'reply_to' is not in this chat, or it was deleted."),
         BotError.MessageNotFound => ApiJson.Error(StatusCodes.Status404NotFound, "message_not_found",
