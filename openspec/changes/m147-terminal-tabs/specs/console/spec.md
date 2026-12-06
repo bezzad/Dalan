@@ -20,7 +20,7 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 ## ADDED Requirements
 
 ### Requirement: CON-71 Terminal tabs
-The Terminal tab SHALL show a tab bar above the terminal, like a Linux terminal: one tab for each open shell of the PC, the shown one marked, a × on each tab that closes its shell, and a + at the end (like the + of the Sessions list) that opens a new shell in a new tab and shows it. A tap on a tab SHALL show its shell with its screen. A shell that ends (`exit`) SHALL close its tab. When the last tab closes, a new shell SHALL open. The tabs SHALL come from the shells open on the PC, so a reload or another device shows the same tabs. A shell name SHALL be 1 to 32 letters, digits, `-` or `_`; any other gets an error. Shells SHALL live on while the page shows another tab; they SHALL all close together when no page has watched any shell for `shell_idle` seconds. The tab bar SHALL be seen only in the Terminal tab.
+The Terminal tab SHALL have a tab bar above the terminal, like a Linux terminal: one tab per shell open on the PC (so a reload or another device shows the same tabs), the shown one marked, a × on each tab that closes its shell, and a + at the end that opens a new shell in a new tab. A shell that ends SHALL close its tab; when the last tab closes, a new shell SHALL open. Shell names SHALL be checked. Hidden tabs' shells SHALL live on until no page watched any shell for `shell_idle` seconds.
 
 #### Scenario: A new tab
 - **GIVEN** the Terminal tab with one shell
