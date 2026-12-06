@@ -13,9 +13,9 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 - **WHEN** the browser shows its own top and bottom bars and no text field is focused
 - **THEN** the bottom tabs stay: only a focused text field counts as an open keyboard
 
-#### Scenario: No Reconnect key
-- **WHEN** the owner opens the Terminal tab
-- **THEN** there is no Reconnect key, and the only bar above the terminal is the tab bar
+#### Scenario: Reconnect
+- **WHEN** the shell's connection drops
+- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar
 
 ## ADDED Requirements
 
