@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CON-72 Token history
-The console SHALL have a Token history page, opened from a card in ⚙︎ Settings and from the usage popover. It SHALL count the tokens of every Claude transcript on the PC (subagents included, each answer once even when written on many lines) and of every Codex session (each `token_count` once, by how much its total grew), by engine, by model and by day of the PC's time zone, for the last 1, 7, 30 or 90 days, for all engines or one. Tokens SHALL be split into input (not cached), cache read, cache write and output; processed tokens are their sum. The page SHALL show the processed total and the number of sessions, each engine's share, a chart of processed tokens per hour (1 day) or per day, the totals by kind, a tokens-by-type bar, and a table by model or by day. It SHALL store nothing new and show no cost. A file SHALL be read once and then only what was added to it.
+The console SHALL have a Token history page, opened from ⚙︎ Settings and the usage popover, that counts the tokens of every Claude transcript (subagents included) and Codex session on the PC by engine, model and local day, for the last 1, 7, 30 or 90 days, for all engines or one. Tokens SHALL be split into input, cache read, cache write and output. It SHALL show the total, sessions, each engine's share, a chart, a by-type bar and a table by model or by day. It SHALL store nothing and show no cost.
 
 #### Scenario: Two engines
 - **GIVEN** a Claude transcript with one answer written on two lines, and a Codex session with two `token_count` events where the second repeats the first
@@ -11,6 +11,11 @@ The console SHALL have a Token history page, opened from a card in ⚙︎ Settin
 #### Scenario: One engine
 - **WHEN** the page asks for engine `codex`
 - **THEN** only Codex models and Codex sessions are counted
+
+#### Scenario: Read once
+- **GIVEN** a transcript already read
+- **WHEN** a line is added to it and the page asks again
+- **THEN** only the new line is read, and its tokens are added
 
 #### Scenario: Old work
 - **GIVEN** an answer 40 days old
