@@ -38,7 +38,7 @@ In the chat, every code block has a copy button at its top right (CON-30), and t
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
-account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
+account beside the session's state dot (it shows the account's usage ring) to move only that session to another one; it stops and goes on with the
 same conversation. The account you pick there also becomes ⚙︎ Settings' default account for new sessions; other open sessions keep theirs. Picking the default in ⚙︎ Settings moves every open session to it. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
