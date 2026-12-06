@@ -55,12 +55,15 @@ test("CLI-13 every button style has readable text in light and dark (WCAG AA)", 
 });
 
 test("CLI-179 table header and cell text are readable in light and dark (WCAG AA)", () => {
-  for (const theme of themed) {
-    for (const ground of ["--surface", "--surface-2"]) {
-      const ratio = contrast(theme.get(ground)!, theme.get("--text")!);
-      assert.ok(ratio >= 4.5, `--text on ${ground}: ${ratio.toFixed(2)}`);
+  // --surface-2 has a digit, which the token reader above skips.
+  const header = /--surface-2:\s*light-dark\((#[\da-f]+), (#[\da-f]+)\);/.exec(shared);
+  assert.ok(header, "--surface-2 is a light-dark pair");
+  themed.forEach((theme, scheme) => {
+    for (const [name, ground] of [["--surface", theme.get("--surface")!], ["--surface-2", header[scheme + 1]!]] as const) {
+      const ratio = contrast(ground, theme.get("--text")!);
+      assert.ok(ratio >= 4.5, `--text on ${name}: ${ratio.toFixed(2)}`);
     }
-  }
+  });
 });
 
 test("CLI-07 a keyboard row never wraps, and its buttons share the width", () => {

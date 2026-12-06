@@ -7,6 +7,10 @@
 - **WHEN** the bot posts "hi Ali" with `entities` `[{"type":"bold","offset":3,"length":3}]`
 - **THEN** the user's history has the message with that entity
 
+#### Scenario: Broken entities
+- **WHEN** an entity goes past the end of the text, has an unknown type, a `text_link` has no http(s) `url`, or two entities cross
+- **THEN** the response is 400 `bad_entities` and nothing is stored
+
 ## ADDED Requirements
 
 ### Requirement: REL-68 Table entity
