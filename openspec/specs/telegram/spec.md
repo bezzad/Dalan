@@ -403,7 +403,7 @@ The send methods SHALL take `reply_parameters` (`message_id`, `allow_sending_wit
 - **THEN** the first gets 400 "Bad Request: message to be replied not found", the second is sent with no `reply_to_message`
 
 ### Requirement: TG-25 Formatting
-`parse_mode` "HTML" SHALL turn Telegram's tags and character references into text and entities (REL-53); tag list in design.md, decision 4 of m13, plus `table`, `tr`, `th`, `td` (m149). "MarkdownV2" SHALL be parsed exactly as Telegram does: bold, italic, underline, strikethrough, spoiler, inline code, pre with a language, text links, blockquote and expandable blockquote, with Telegram's `\` escape rules. "Markdown" SHALL follow Telegram's legacy rules (`*bold*`, `_italic_`, `` `code` ``, ```` ```pre``` ````, `[text](url)`). All three SHALL give the same text and entities model. A link that is not http(s) SHALL keep only its text. Bad markup (an unknown or broken tag, an unescaped reserved character, an entity with no end) SHALL get 400 "Bad Request: can't parse entities: …" and nothing stored. As a Dalan extension, a GitHub-style table (header row, `|---|` separator with optional `:` for alignment, rows) in "MarkdownV2" or "Markdown", or an HTML `<table>`, SHALL become a `table` entity (REL-68) over the table's plain lines in the text; a block that is not a valid table SHALL be read as text. Without a parse mode, `entities` or `caption_entities` SHALL be taken as given, kinds Dalan does not draw left out. A returned `Message` SHALL carry `entities` or `caption_entities`.
+`parse_mode` "HTML" SHALL turn Telegram's tags and character references into text and entities (REL-53); tag list in design.md, decision 4 of m13. "MarkdownV2" and "Markdown" follow TG-29, tables TG-30. A link that is not http(s) SHALL keep only its text. Bad markup SHALL get 400 "Bad Request: can't parse entities…" and nothing stored. Without a parse mode, `entities` or `caption_entities` SHALL be taken as given, kinds Dalan does not draw left out. A returned `Message` SHALL carry its entities.
 
 #### Scenario: Bold and link
 - **WHEN** the bot calls `sendMessage` with text `<b>Buy</b> &amp; <a href="https://dalanet.ir">see</a>` and `parse_mode` "HTML"
@@ -417,6 +417,9 @@ The send methods SHALL take `reply_parameters` (`message_id`, `allow_sending_wit
 - **WHEN** the bot calls `sendPhoto` with caption "cat" and `caption_entities` `[{"type":"italic","offset":0,"length":3}]`
 - **THEN** the result has `caption_entities` with that entity
 
+### Requirement: TG-29 Markdown
+`parse_mode` "MarkdownV2" SHALL be parsed exactly as Telegram does: bold, italic, underline, strikethrough, spoiler, inline code, pre with a language, text links, blockquote and expandable blockquote, with Telegram's `\` escape rules. "Markdown" SHALL follow Telegram's legacy rules (`*bold*`, `_italic_`, `` `code` ``, ```` ```pre``` ````, `[text](url)`). Both SHALL give the same model as HTML; an unescaped reserved character or an entity with no end SHALL get 400 as in TG-25.
+
 #### Scenario: MarkdownV2 bold and link
 - **WHEN** the bot sends `*Buy* & [see](https://dalanet.ir)` with `parse_mode` "MarkdownV2"
 - **THEN** the stored text is "Buy & see" with a `bold` entity at 0 length 3 and a `text_link` at 6 length 3, the same as the HTML scenario
@@ -428,6 +431,9 @@ The send methods SHALL take `reply_parameters` (`message_id`, `allow_sending_wit
 #### Scenario: Legacy Markdown
 - **WHEN** the bot sends ``*Hi* _there_ `x` `` with `parse_mode` "Markdown"
 - **THEN** the stored text is "Hi there x" with `bold`, `italic` and `code` entities
+
+### Requirement: TG-30 Tables
+As a Dalan extension, a GitHub-style table (header row, `|---|` separator with optional `:` for alignment, rows) in "MarkdownV2" or "Markdown", or `<table>`, `<tr>`, `<th>`, `<td>` in "HTML", SHALL become a `table` entity (REL-68) over the table's plain lines in the text. A block that is not a valid table SHALL be read as text.
 
 #### Scenario: A table with a Persian column
 - **WHEN** the bot sends, with `parse_mode` "MarkdownV2", the lines `| نام | ساعت | مبلغ |`, `|---|:---:|---:|`, `| علی | 12:30 | 1500 |`
