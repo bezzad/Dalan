@@ -307,6 +307,26 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"projects": [{"name": "w", "folders": ["/"]}]})[0], 400)
         self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})
 
+    # Rule: CON-72
+    def test_project_icon(self):
+        code, out = cli("projects", "icon", "work", "bot", "violet")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[bot violet]", out)
+        st = json.loads(self.req("GET", "/api/state", self.login()[0])[2])
+        work = next(p for p in st["projects"] if p["name"] == "work")
+        self.assertEqual((work["icon"], work["color"]), ("bot", "violet"))
+        self.assertNotEqual(cli("projects", "icon", "work", "ghost")[0], 0)  # not in the list: nothing changes
+        self.assertNotEqual(cli("projects", "icon", "work", "bot", "black")[0], 0)
+        self.assertNotEqual(cli("projects", "icon", "nope", "bot")[0], 0)
+        self.assertIn("[bot violet]", cli("projects", "list")[1])
+        # the page keeps them, and refuses a bad one
+        status, st = self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)], "icon": "monitor", "color": "green"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual((st["projects"][0]["icon"], st["projects"][0]["color"]), ("monitor", "green"))
+        self.assertEqual(self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)], "icon": "<svg>"}]})[0], 400)
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})  # back to no pick
+        self.assertEqual(json.loads(self.req("GET", "/api/state", self.login()[0])[2])["projects"][0]["icon"], "")
+
     # Rule: CON-01
     def test_cli(self):
         self.assertEqual(set(json.loads(cli("info", "--json")[1])), {"enabled", "url", "shell", "local", "secret_set"})
