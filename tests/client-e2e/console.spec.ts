@@ -1,4 +1,4 @@
-// Rules: CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -354,12 +354,12 @@ test("CON-47 language and theme are set in Settings → General, not in the top 
 
 // CON-49: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
 // height the keyboard leaves, as the visualViewport event does.
-test("CON-49 the terminal keys stay above the phone keyboard; Reconnect is a key and there is no bar above the terminal", async ({ page, isMobile }) => {
+test("CON-49 the terminal keys stay above the phone keyboard; no Reconnect key, only the tab bar above the terminal", async ({ page, isMobile }) => {
   await page.goto("/console/#term");
-  await expect(page.locator('.keys [data-k="reconnect"]')).toBeVisible();
-  await expect(page.locator(".term-bar, #term-reconnect")).toHaveCount(0);
+  await expect(page.locator('[data-k="reconnect"], .term-bar, #term-reconnect')).toHaveCount(0);
+  await expect(page.locator("#view-term > :visible").first()).toHaveClass("term-head");
   await expect(page.locator("#term-note")).toBeHidden();
-  if (!isMobile) { await expect(page.locator(".keys button:visible")).toHaveCount(1); return; }
+  if (!isMobile) { await expect(page.locator(".keys")).toBeHidden(); return; }
   const full = await page.evaluate(() => visualViewport!.height), half = Math.round(full / 2);
   const tabs = page.locator(".tabs"), keys = page.locator(".keys");
   const gap = async () => { const k = (await keys.boundingBox())!; return (await tabs.boundingBox())!.y - (k.y + k.height); };
@@ -374,6 +374,44 @@ test("CON-49 the terminal keys stay above the phone keyboard; Reconnect is a key
   await page.evaluate(() => (window as any).fitKeyboard());
   await expect(tabs).toBeVisible();
   expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+});
+
+// CON-71: tabs above the terminal like a Linux terminal: + opens a shell in a new tab, × closes one, the last one is replaced.
+test("CON-71 terminal tabs: + opens a new shell, × closes it, the bar is only in the Terminal tab", async ({ page }) => {
+  await page.route("**/console/api/state", async route => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, shell_enabled: true, terms: ["shell:main"] } });
+  });
+  const opened: string[] = [], closed: string[] = [];
+  page.on("request", r => {
+    const url = new URL(r.url());
+    if (url.pathname.endsWith("/sse/term")) opened.push(url.searchParams.get("name")!);
+    if (url.pathname.endsWith("/api/close")) closed.push(r.postDataJSON().term);
+  });
+  await page.goto("/console/#term");
+  const tabs = page.locator("#term-tabs .term-tab"), add = page.locator("#btn-term-new");
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs.first()).toHaveClass(/\bon\b/);
+  expect((await add.boundingBox())!.y + (await add.boundingBox())!.height).toBeLessThanOrEqual((await page.locator("#term").boundingBox())!.y + 1);
+  await expect.poll(() => opened).toEqual(["main"]);
+  await add.click();
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveClass(/\bon\b/);
+  await expect(tabs.nth(0)).not.toHaveClass(/\bon\b/);
+  await expect.poll(() => opened).toEqual(["main", "2"]);
+  await tabs.nth(0).locator(".term-tab-name").click();  // back to the first: its screen comes again
+  await expect(tabs.nth(0)).toHaveClass(/\bon\b/);
+  await expect.poll(() => opened).toEqual(["main", "2", "main"]);
+  await tabs.nth(1).locator(".icon-btn").click();  // × on the second
+  await expect(tabs).toHaveCount(1);
+  await expect.poll(() => closed).toEqual(["shell:2"]);
+  await tabs.nth(0).locator(".icon-btn").click();  // × on the last: a new shell takes its place
+  await expect(tabs).toHaveCount(1);
+  await expect.poll(() => closed).toEqual(["shell:2", "shell:main"]);
+  await expect.poll(() => opened.at(-1)).toBe("2");
+  await page.locator('.tabs button[data-view="chat"]').click();
+  await expect(page.locator("#term-tabs")).toBeHidden();
+  await expect(add).toBeHidden();
 });
 
 // CON-51: each speech error says its own cause; a quick silent end says so; starting does not focus the box.

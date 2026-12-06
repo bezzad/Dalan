@@ -853,6 +853,30 @@ class Console(unittest.TestCase):
             cli("shell", "on")
 
 
+    # Rule: CON-71
+    def test_shell_tabs(self):
+        h, csrf = self.login()
+        bad = SSE(self.port, "/sse/term?kind=shell&name=..%2Fx&cols=80&rows=24", h, csrf)
+        self.assertIn("bad shell name", bad.until(lambda e: isinstance(e, dict) and e.get("t") == "error")[0]["text"])
+        bad.close()
+        tabs = [SSE(self.port, f"/sse/term?kind=shell&name=tab{i}&cols=80&rows=24", h, csrf) for i in (1, 2)]
+        for s in tabs:
+            s.until(lambda e: isinstance(e, dict) and e.get("t") == "stream")
+        terms = json.loads(self.req("GET", "/api/state", h)[2])["terms"]
+        self.assertIn("shell:tab1", terms)
+        self.assertIn("shell:tab2", terms)
+        self.assertEqual(self.post("/api/close", {"term": "shell:tab1"}, h, csrf)[0], 200)  # × on a tab
+        tabs[0].until(lambda e: isinstance(e, dict) and e.get("t") == "exit")
+        tabs[0].close()
+        end = time.time() + 10
+        while "shell:tab1" in json.loads(self.req("GET", "/api/state", h)[2])["terms"]:
+            self.assertLess(time.time(), end)
+            time.sleep(0.2)
+        self.assertIn("shell:tab2", json.loads(self.req("GET", "/api/state", h)[2])["terms"])
+        self.post("/api/close", {"term": "shell:tab2"}, h, csrf)
+        tabs[1].close()
+
+
 class DalanPasskey(unittest.TestCase):
     """auth dalan: no header from the gateway; the forwarded host must be public_url's and the site must still send a
     visitor to the passkey page. An address that does not answer, with no pass before, refuses everything."""
