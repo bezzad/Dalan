@@ -788,7 +788,7 @@ The account screen SHALL have a card to add a phone (CLI-34), add an email and l
 - **THEN** it explains why and has no "Merge" button
 
 ### Requirement: CLI-62 Logo and password first
-The login screen SHALL show the Dalan gate (`client/src/logo.ts`) above the card, white on a green square tile like the app icon, never a bare dark gate. The password form (login name, password, "Log in") SHALL be open at once, with no button to press first. A line "or" SHALL separate it from the other ways (CLI-36), and each other way SHALL have its own logo: a phone for SMS, an envelope for email, the GitHub mark for GitHub. `docs/UI.md` SHALL say so.
+The login screen SHALL show the Dalan gate (`client/src/logo.ts`) above the card, white on a dark green (#0b7a61) square tile like the app icon in light and dark theme, never a bare dark gate. The site header mark SHALL use the same tile. The password form (login name, password, "Log in") SHALL be open at once, with no button to press first. A line "or" SHALL separate it from the other ways (CLI-36), and each other way SHALL have its own logo: a phone for SMS, an envelope for email, the GitHub mark for GitHub. `docs/UI.md` SHALL say so.
 
 #### Scenario: Password form is first
 - **WHEN** the login screen opens

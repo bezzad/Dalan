@@ -13,6 +13,8 @@
   --violet: light-dark(#7a4cc4, #b78af2);
   --amber: light-dark(#995509, #f2b45a);
   --on-brand: light-dark(#ffffff, #06231c);
+  --logo-tile: #0b7a61;
+  --on-logo-tile: #ffffff;
   --mine: light-dark(#dcf2ea, #1f4037);
   --danger: light-dark(#b3261e, #ff8a80);
   --light-on: light-dark(#1fb26b, #3ddc84);

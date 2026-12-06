@@ -78,7 +78,10 @@ test("CLI-62 the gate is above the card and the password form is not behind a bu
   const source = readFileSync(new URL("../src/login.ts", import.meta.url), "utf8");
   assert.match(source, /gate\(\)/);
   const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
-  assert.match(css, /\.login-logo \{[^}]*background: var\(--brand\);[^}]*color: var\(--on-brand\);/);
+  for (const box of ["\\.login-logo", "\\.mark"]) assert.match(css, new RegExp(`^${box} \\{[^}]*background: var\\(--logo-tile\\);[^}]*color: var\\(--on-logo-tile\\);`, "m"));
+  const tokens = readFileSync(new URL("../../ui/tokens.css", import.meta.url), "utf8");
+  assert.match(tokens, /--logo-tile: #0b7a61;/);
+  assert.match(tokens, /--on-logo-tile: #ffffff;/);
   assert.doesNotMatch(source, /"byPassword"/);
   assert.match(source, /password\(\),/);
   assert.ok(texts.fa.or.length > 0 && texts.en.or.length > 0);
