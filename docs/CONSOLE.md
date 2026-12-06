@@ -115,8 +115,8 @@ Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-32) |
-| `default_codex_account` | PC | The Codex account new Codex chats use (CON-64) |
+| `default_account` | PC | The Claude account new sessions use; setting it moves every open session too (CON-32) |
+| `default_codex_account` | PC | The Codex account new Codex chats use; setting it moves every open chat too (CON-64) |
 | `shell_enabled` | false | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | A shell no page watches is closed after this |
