@@ -507,6 +507,18 @@ class Console(unittest.TestCase):
             self.assertIn(k, kinds)
         self.assertEqual(next(e for e in seen if e.get("t") == "result" and e.get("id") == "t2")["text"], "hi")
 
+    # Rule: CON-87
+    def test_a_switch_shows_no_exit_of_the_stopped_claude(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        self.run_turn(s)
+        s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        with self.assertRaises(AssertionError):  # the stopped Claude says nothing
+            s.until(lambda e: e.get("t") == "exit", timeout=2)
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.3)
+
     # Rule: CON-77
     def test_a_late_page_sees_every_text_and_tool_of_a_long_turn(self):
         s, _, _ = self.chat(sid=SID, account="pc")
