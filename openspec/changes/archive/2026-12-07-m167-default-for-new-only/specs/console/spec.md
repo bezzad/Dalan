@@ -39,11 +39,10 @@ next message, and SHALL NOT change the default Codex account. A chat SHALL reope
 - **THEN** its next message runs on `pc`, and the default Codex account is still `work`
 
 ### Requirement: CON-75 One account menu for the app and for a chat
-The console SHALL have one account menu component. The header's usage button SHALL open it for the app's default (new
-sessions); the session's account chip SHALL open it for that chat only. A pick in a chat (open, or a new one being drafted) SHALL
-NOT change the header or the app's default; a pick in the header SHALL NOT change any open chat. The header SHALL show
-the app's default, never an open chat's setup. Its rows SHALL be the Claude accounts with their
-usage, then the local models that are on. "This PC" SHALL be listed only while it is in use. The menu SHALL fit the screen.
+The console SHALL have one account menu. The header's usage button SHALL open it for the app's default (new sessions
+only), and SHALL show that default; the session's chip SHALL open it for that chat only. Neither pick SHALL change the
+other. Its rows SHALL be the Claude accounts with their usage, then the local models that are on. "This PC" SHALL be
+listed only while it is in use. The menu SHALL fit the screen.
 
 #### Scenario: A chat goes on with a local model
 - **GIVEN** a Claude session and a local model that is on

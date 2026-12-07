@@ -106,8 +106,7 @@ The chat bar SHALL show the project of the session as a badge after its title, f
 Each chat SHALL run on its own Claude account, shown beside its state as a button that lists the accounts. Picking
 another SHALL switch only that session: it resumes on the new account (CON-27), after the current answer when one
 runs; the app's default account SHALL NOT change. The app's default account (the header's usage menu and ⚙︎ Settings)
-SHALL be used by new sessions and SHALL switch every open session that is idle at that moment the same way; a session
-that is answering SHALL keep its account. A session SHALL reopen on the account it last ran on.
+SHALL be used only by sessions made after it changes; no open session SHALL move. A session SHALL reopen on the account it last ran on.
 
 #### Scenario: Only this session
 - **GIVEN** two open chats on the account `pc`
@@ -116,9 +115,9 @@ that is answering SHALL keep its account. A session SHALL reopen on the account 
 - **AND** the default account is still `pc`
 
 #### Scenario: Default account
-- **GIVEN** an idle open chat on `pc` and another chat on `pc` that is answering
+- **GIVEN** an open chat on `pc`
 - **WHEN** the owner makes `work` the default account
-- **THEN** the idle chat moves to `work`, the answering one stays on `pc`, and a new session starts on `work`
+- **THEN** the open chat stays on `pc`, and a new session starts on `work`
 
 #### Scenario: Reopen
 - **GIVEN** a session switched to `work` and closed
@@ -481,15 +480,15 @@ worked. `dalan console codex-accounts add NAME [--api-key]` SHALL do the same on
 - **THEN** the page says it failed and no account is added
 
 ### Requirement: CON-64 The default Codex account and one chat's account
-⚙︎ Settings SHALL set the default Codex account, which new Codex chats use and every open chat that is idle at that
-moment moves to from its next message; a chat that is answering SHALL keep its account. A chat on Codex SHALL show its
+⚙︎ Settings SHALL set the default Codex account, which only Codex chats made after it changes use; no open chat
+SHALL move. A chat on Codex SHALL show its
 Codex account beside its state, as a button that lists the Codex accounts; a pick SHALL switch only that chat, from its
 next message, and SHALL NOT change the default Codex account. A chat SHALL reopen on the Codex account it last ran on.
 
 #### Scenario: Default
 - **GIVEN** the Codex accounts `pc` and `work`
 - **WHEN** ⚙︎ Settings makes `work` the default Codex account
-- **THEN** a new Codex chat runs on `work`, and an idle open Codex chat's next message too
+- **THEN** a new Codex chat runs on `work`, and an open Codex chat stays on its account
 
 #### Scenario: One chat
 - **GIVEN** a Codex chat on `work` and the default Codex account `work`
@@ -640,15 +639,17 @@ The console SHALL have a Token history page, opened from ⚙︎ Settings and the
 - **THEN** the Chat card's model picker shows only the models that are on, with the custom one, and nothing scrolls sideways
 
 ### Requirement: CON-75 One account menu for the app and for a chat
-The console SHALL have one account menu component. The header's usage button SHALL open it for the app's default (new
-sessions); the session's account chip SHALL open it for that chat only. Its rows SHALL be the Claude accounts with their
-usage, then the local models that are on. "This PC" SHALL be listed only while it is in use. The menu SHALL fit the screen.
+The console SHALL have one account menu. The header's usage button SHALL open it for the app's default (new sessions
+only), and SHALL show that default; the session's chip SHALL open it for that chat only. Neither pick SHALL change the
+other. Its rows SHALL be the Claude accounts with their usage, then the local models that are on. "This PC" SHALL be
+listed only while it is in use. The menu SHALL fit the screen.
 
 #### Scenario: A chat goes on with a local model
 - **GIVEN** a Claude session and a local model that is on
 - **WHEN** the owner opens the session's account menu and taps the local model
 - **THEN** the chat goes on with that model, and its chip shows the model's name
 - **AND** a later tap on a Claude account brings the chat back to Claude on that account
+- **AND** the header still shows the app's default, and new sessions still start on it
 
 #### Scenario: The app's default from the header
 - **GIVEN** a session is open
