@@ -128,7 +128,7 @@ sealed unsafe partial class WindowsPty : IPty
 
     void CloseWhenDone()
     {
-        WaitForSingleObject(process, Infinite);
+        _ = WaitForSingleObject(process, Infinite);
         ClosePc();
     }
 
@@ -159,7 +159,7 @@ sealed unsafe partial class WindowsPty : IPty
     public void Resize(int cols, int rows)
     {
         var h = pc;
-        if (h != 0) ResizePseudoConsole(h, Size(cols, rows));
+        if (h != 0) _ = ResizePseudoConsole(h, Size(cols, rows));
     }
 
     /// <summary>Like a hang-up: the program ends.</summary>
@@ -173,7 +173,7 @@ sealed unsafe partial class WindowsPty : IPty
     {
         var h = process;
         if (h == 0) return 0;
-        WaitForSingleObject(h, Infinite);
+        _ = WaitForSingleObject(h, Infinite);
         return GetExitCodeProcess(h, out var code) ? code : 0;
     }
 
