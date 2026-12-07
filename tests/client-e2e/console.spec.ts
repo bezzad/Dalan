@@ -1,4 +1,4 @@
-// Rules: CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -101,6 +101,38 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#sel-bar")).toBeVisible();
     await expect(page.locator("#sessions .sess-check").first()).toBeChecked();
     await expect(page.locator("#view-sessions")).toBeVisible();     // the release is not a tap that opens it
+  });
+}
+
+// CON-88: a card shows its account as a badge; title and states start at the page's side; Archive and Delete are centred and apart.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-88 a session card shows its account, two even rows, actions centred and apart (${language}, ${theme})`, async ({ page }) => {
+    await page.route("**/console/api/state", async route => {
+      const body = await (await route.fetch()).json(); body.default_account = "pc"; await route.fulfill({ json: body });
+    });
+    await page.route("**/console/api/sessions", async route => {
+      const list = await (await route.fetch()).json();
+      const ok = list.filter((s: any) => s.allowed);
+      ok.forEach((s: any, i: number) => { s.account = i === 0 ? "work" : null; });
+      ok[0].title = "نصب کنسول دالان و حل مشکل";  // a Persian title on both pages
+      await route.fulfill({ json: list });
+    });
+    await openSessions(page, language, theme);
+    const cards = page.locator("#sessions .sess:not(.off)");
+    await expect(cards.first().locator(".sess-acct")).toHaveText("work");
+    await expect(cards.nth(1).locator(".sess-acct")).toHaveText(language === "en" ? "This PC" : "همین PC");
+    const first = cards.first();
+    const edge = async (sel: string) => {
+      const r = await first.locator(sel).evaluate(el => {
+        const range = document.createRange(); range.selectNodeContents(el); const b = range.getBoundingClientRect(); return { l: b.left, r: b.right };
+      });
+      return language === "en" ? r.l : r.r;
+    };
+    expect(Math.abs(await edge(".sess-title") - await edge(".sess-meta > span:first-child"))).toBeLessThanOrEqual(2);
+    const card = (await first.boundingBox())!, acts = first.locator(".sess-acts .icon-btn");
+    const a = (await acts.nth(0).boundingBox())!, d = (await acts.nth(1).boundingBox())!;
+    expect(Math.abs((a.y + a.height / 2) - (card.y + card.height / 2))).toBeLessThanOrEqual(2);
+    expect(Math.max(d.x - (a.x + a.width), a.x - (d.x + d.width))).toBeGreaterThanOrEqual(12);
   });
 }
 

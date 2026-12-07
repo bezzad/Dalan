@@ -1,0 +1,18 @@
+## ADDED Requirements
+
+### Requirement: CON-88 A session card shows its account
+A session card on the Sessions page SHALL show, after its project, a badge with the Claude account the session runs
+on: the account's name, or the default account's when the session has none of its own, and "This PC" for the PC's own
+sign-in; the account's label SHALL be in its tooltip. The card SHALL have two rows, the title and then the states, both
+starting at the page's start side in both languages. Archive and Delete SHALL be centred on the card's height with a
+gap of at least 12 px between them.
+
+#### Scenario: Own account and default
+- **GIVEN** a session that last ran on `work` and another with no account of its own, and the default account `pc`
+- **WHEN** the owner opens the Sessions page
+- **THEN** the first card's account badge reads `work` and the second's reads "This PC"
+
+#### Scenario: Persian title
+- **GIVEN** a session with a Persian title on the English page
+- **WHEN** the owner opens the Sessions page
+- **THEN** the title and the states start at the same left edge, and Archive and Delete are centred on the card
