@@ -60,3 +60,8 @@ test("CON-66 console actions use the shared Button", () => {
     }
   }
 });
+
+test("CON-75 the account menu drops its empty parts, so no \"null\" shows under the session's menu", () => {
+  const menu = /function accountMenu\([\s\S]*?\n\}/.exec(read("chat.js"))?.[0] ?? "";
+  assert.match(menu, /\]\.filter\(Boolean\);/);
+});
