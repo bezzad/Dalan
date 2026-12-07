@@ -695,6 +695,25 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-95
+    def test_every_account_pick_is_answered_at_once(self):
+        self.post("/api/accounts/add", {"name": "tok", "token": TOKEN})
+        h, _ = self.login()
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["switch_wait"], 5)  # the setting the page waits
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "account", "name": "pc"})  # the account in use: still answered, so the page stops waiting
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc" and "next_account" in e and e["next_account"] is None)
+        s.send({"t": "send", "text": "hi"})
+        ev, _ = s.until(lambda e: e.get("t") == "permission")  # Claude is answering
+        s.send({"t": "account", "name": "tok"})
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc" and e.get("next_account") == "tok", timeout=3)
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "tok" and e.get("next_account") is None)
+        s.send({"t": "close"})
+        s.close()
+        self.post("/api/accounts/remove", {"name": "tok"})
+
     # Rule: CON-86
     def test_pasted_token_with_invisible_marks_is_cleaned(self):
         h = len(TOKEN) // 2

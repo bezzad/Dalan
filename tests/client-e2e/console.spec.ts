@@ -1346,3 +1346,53 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(head).not.toContainText("qwen3");
   });
 }
+
+// CON-95: a pick shows "switched" only when the console's state confirms it; the chip waits with a moving skeleton.
+async function openWithWork(page: Page, lang: "en" | "fa", wait = 30) {
+  await page.route("**/console/api/state", async route => {
+    const state = await (await route.fetch()).json();
+    state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+    state.switch_wait = wait;
+    await route.fulfill({ json: state });
+  });
+  const picks: string[] = [];
+  page.on("request", r => { if (r.url().endsWith("/console/api/stream") && (r.postData() ?? "").includes('"account"')) picks.push(r.postData()!); });
+  await openNewSession(page, lang, "light");
+  await page.locator("#chat-acct").click();
+  await page.locator('#acct-pop .account-option[data-choice="work"]').click();
+  return picks;
+}
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-95 the chip waits for the console's state before it says switched (${lang})`, async ({ page }) => {
+    const picks = await openWithWork(page, lang);
+    const chip = page.locator("#chat-acct");
+    await expect(chip).toHaveClass(/waiting/);
+    await expect(chip).toHaveAttribute("aria-busy", "true");
+    await expect(chip).toContainText("Work");
+    await expect.poll(() => picks.length).toBe(1);
+    await expect(page.locator(".toast")).toHaveCount(0);  // nothing is said before the console answers
+    await page.evaluate("onEvent({ t: 'state', account: 'work', next_account: null, busy: false, cwd: S.cwd })");
+    await expect(chip).not.toHaveClass(/waiting/);
+    await expect(chip).not.toHaveAttribute("aria-busy", "true");
+    await expect(page.locator(".toast").filter({ hasText: "Work" })).toBeVisible();
+  });
+
+  test(`CON-95 a pick that waits for the end of the answer says so (${lang})`, async ({ page }) => {
+    await openWithWork(page, lang);
+    await page.evaluate("onEvent({ t: 'state', account: 'pc', next_account: 'work', busy: true, cwd: S.cwd })");
+    await expect(page.locator("#chat-acct")).not.toHaveClass(/waiting/);
+    await expect(page.locator(".toast").filter({ hasText: lang === "fa" ? "بعد از همین جواب" : "After this answer" })).toBeVisible();
+  });
+
+  test(`CON-95 no answer: the page sends again once, then shows an error and the real account (${lang})`, async ({ page }) => {
+    const picks = await openWithWork(page, lang, 1);
+    const chip = page.locator("#chat-acct");
+    await expect(page.locator(".toast").filter({ hasText: lang === "fa" ? "دوباره" : "again" })).toBeVisible({ timeout: 4000 });
+    await expect.poll(() => picks.length, { timeout: 4000 }).toBe(2);
+    await expect(page.locator('.toast.error')).toBeVisible({ timeout: 4000 });
+    await expect(chip).not.toHaveClass(/waiting/);
+    await expect(chip).not.toContainText("Work");
+    expect(picks.length).toBe(2);
+    expect(await page.evaluate("S.account")).toBe("pc");
+  });
+}
