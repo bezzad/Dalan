@@ -691,7 +691,8 @@ sealed partial class Chat : Hub
     /// (codex_sandbox) decides, with the project's other folders writable too.</summary>
     void CodexTurn(string prompt, List<(string Mime, byte[] Data)> pics)
     {
-        var psi = new ProcessStartInfo(cfg.Codex)
+        var codexFile = cfg.Codex;
+        var psi = new ProcessStartInfo(codexFile)
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Cwd,
             StandardOutputEncoding = System.Text.Encoding.UTF8, StandardInputEncoding = new System.Text.UTF8Encoding(false),
@@ -705,7 +706,8 @@ sealed partial class Chat : Hub
         argv.AddRange(files.Select(f => "--image=" + f));
         argv.Add("-");
         argv.InsertRange(1, CodexAccounts.Env(psi.Environment, CodexAccount));  // CON-62: a named account runs in its own folder
-        var run = Proc.Resolve([cfg.Codex, .. argv]);  // CON-84
+        Accounts.CodexEnv(psi.Environment, codexFile);  // CON-81
+        var run = Proc.Resolve([codexFile, .. argv]);  // CON-84
         psi.FileName = run[0];
         foreach (var a in run.Skip(1)) psi.ArgumentList.Add(a);
         try { codex = Process.Start(psi)!; }

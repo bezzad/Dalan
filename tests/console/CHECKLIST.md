@@ -53,3 +53,4 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Restart: an account added by the CLI shows on the page; Restart under `serve` reloads and keeps running; the CLI prints the folder [`test_cli_account_shows_and_restart_reloads`] (CON-35)
 - ✅ Memory: every Claude gets its project's rules (not another project's), an account switch keeps them, a change reaches the open chat at its next message; Codex gets them before its first turn only; page add/edit/remove, too long refused, audited [`test_memory_for_every_account_and_engine`] (CON-33)
 - ✅ Remember: the engine's marker becomes a card, the marker is not shown, the memory changes only on the owner's yes [`test_memory_for_every_account_and_engine`] (CON-34)
+- ✅ Codex outside PATH: found in the usual install folders (npm, nvm, …), saved and audited; a turn has its folder first on PATH [`test_codex_found_outside_path`] (CON-81)

@@ -165,6 +165,7 @@ Defaults:
 | `claude_models`, `codex_models` | none; Codex: gpt-5.6-sol, -astra, -luna | Custom models, added in ⚙︎ Models (CON-74) |
 | `models_off` | none | Models the pickers hide, per engine (CON-74) |
 | `engines_off` | none | Engines the pickers hide: `claude`, `codex`, `ollama` (CON-74) |
+| `codex` | codex | Codex's file. Not on PATH: the console looks in the usual install folders (npm, nvm, Homebrew, …) and saves the path it finds (CON-81) |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |

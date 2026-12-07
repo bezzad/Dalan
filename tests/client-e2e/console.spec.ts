@@ -409,6 +409,17 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(language === "en" ? back.x < title.x : back.x > title.x).toBe(true);
     // it fits the phone: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // every switch is a whole pill (44×26), its knob inside it, on or off
+    await page.locator("#set-back").click();
+    const switches = await page.locator("#set-home input.switch").evaluateAll(list => list.map(el => {
+      const box = el.getBoundingClientRect(), knob = getComputedStyle(el, "::after");
+      const shift = new DOMMatrix(knob.transform === "none" ? undefined : knob.transform).m41;
+      const start = parseFloat(knob.insetInlineStart), size = parseFloat(knob.width);
+      return { w: box.width, h: box.height, end: start + Math.abs(shift) + size, on: (el as HTMLInputElement).checked };
+    }));
+    expect(switches.length).toBeGreaterThanOrEqual(3);
+    expect(switches.some(s => s.on)).toBe(true);
+    for (const s of switches) { expect(s.w).toBe(44); expect(s.h).toBe(26); expect(s.end).toBeLessThanOrEqual(44); }
   });
 }
 
