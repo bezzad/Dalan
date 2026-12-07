@@ -113,7 +113,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.route("**/console/api/sessions", async route => {
       const list = await (await route.fetch()).json();
       const ok = list.filter((s: any) => s.allowed);
-      ok.forEach((s: any, i: number) => { s.account = i === 0 ? "work" : null; });
+      ok.forEach((s: any, i: number) => { s.account = i === 0 ? "work" : null; s.local = i === 2 ? "gemma4:latest" : null; });
+      ok[2].title = "Local one";
       ok[0].title = "نصب کنسول دالان و حل مشکل";  // a Persian title on both pages
       await route.fulfill({ json: list });
     });
@@ -121,6 +122,10 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     const cards = page.locator("#sessions .sess:not(.off)");
     await expect(cards.first().locator(".sess-acct")).toHaveText("work");
     await expect(cards.nth(1).locator(".sess-acct")).toHaveText(language === "en" ? "This PC" : "همین PC");
+    const local = cards.filter({ hasText: "Local one" }).locator(".sess-acct");  // a local model: its name, in blue, not the brand green
+    await expect(local).toHaveText("gemma4:latest");
+    await expect(local).toHaveClass(/local/);
+    expect(await local.evaluate(el => getComputedStyle(el).color)).not.toBe(await cards.first().locator(".sess-acct").evaluate(el => getComputedStyle(el).color));
     const first = cards.first();
     const edge = async (sel: string) => {
       const r = await first.locator(sel).evaluate(el => {

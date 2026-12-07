@@ -405,6 +405,19 @@ class Console(unittest.TestCase):
         self.assertFalse(list((TMP / "projects").rglob(f"{sid}.jsonl")))
         self.assertEqual(self.post("/api/sessions/remove", {"sid": SID_OUT}, h, csrf)[0], 409)
 
+    # Rule: CON-88
+    def test_session_list_names_a_local_model(self):
+        local, claude = "fefefefe-bbbb-cccc-dddd-eeeeeeeeeeee", "fdfdfdfd-bbbb-cccc-dddd-eeeeeeeeeeee"
+        for sid, model in ((local, "gemma4:latest"), (claude, "claude-opus-5-5")):
+            transcript(sid, WORK, "which model")
+            f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+            f.write_text(f.read_text() + json.dumps({"type": "assistant", "cwd": str(WORK), "message": {"model": model, "content": [{"type": "text", "text": "hi"}]}}) + "\n"
+                         + json.dumps({"type": "assistant", "cwd": str(WORK), "message": {"model": "<synthetic>", "content": []}}) + "\n")
+        h, _ = self.login()
+        s = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertEqual(s[local]["local"], "gemma4:latest")
+        self.assertIsNone(s[claude]["local"])
+
     # Rule: CON-37
     def test_bulk_archive_and_remove(self):
         ids = [f"cdcdcdc{i}-bbbb-cccc-dddd-eeeeeeeeeeee" for i in range(3)]
