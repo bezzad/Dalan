@@ -1,12 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-95 A switch shows only what the console confirmed
-A pick of another account for a chat SHALL be shown as done only when the console's state confirms it. Until then the
-account button SHALL show a moving skeleton with the picked account and be marked busy. The console SHALL answer every
-pick at once with the chat's state: the new account, or the account in use and `next_account` while the switch waits
-for the end of the current answer. With no answer within `switch_wait` seconds the page SHALL say so, reconnect and send
-the pick again once; with still no answer it SHALL show an error and the account in use. The console SHALL NOT switch a
-session's account by itself: only a person's pick does.
+A chat's account pick SHALL show as done only when the console's state confirms it; until then the account button SHALL
+show a moving skeleton with the picked account. The console SHALL answer every pick at once with the chat's state.
+With no answer in `switch_wait` seconds the page SHALL send it again once, then show an error and the account in use.
+Only a person's pick SHALL switch a session's account.
 
 #### Scenario: Confirmed
 - **GIVEN** an idle chat on `pc`
