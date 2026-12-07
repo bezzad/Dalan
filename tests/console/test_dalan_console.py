@@ -560,18 +560,27 @@ class Console(unittest.TestCase):
     def test_a_local_model_runs_bare(self):
         (TMP / "fake.log").write_text("")
         s, _, _ = self.chat(sid=SID, account="pc")
-        self.run_turn(s)
-        self.assertNotIn("--bare", [x for x in fake_log() if "argv" in x][-1]["argv"])  # a Claude account: the full prompt
-        s.send({"t": "config", "engine": "claude", "model": "ollama:fake-local", "effort": "default", "mode": "default"})
-        s.until(lambda e: e.get("t") == "state" and e.get("model") == "ollama:fake-local")
-        self.run_turn(s)  # the deny rules still stop the Read of /etc/passwd
-        argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
-        self.assertIn("--bare", argv)
-        self.assertEqual(argv[argv.index("--model") + 1], "fake-local")
-        for flag in ("--settings", "--append-system-prompt"):
-            self.assertIn(flag, argv)
-        s.send({"t": "close"})
-        s.close()
+        setup = lambda model: s.send({"t": "config", "engine": "claude", "model": model, "effort": "default", "mode": "default"})
+        try:
+            self.run_turn(s)
+            self.assertNotIn("--bare", [x for x in fake_log() if "argv" in x][-1]["argv"])  # a Claude account: the full prompt
+            setup("ollama:fake-local")
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "ollama:fake-local")
+            s.send({"t": "send", "text": "hi"})
+            ev, seen = s.until(lambda e: e.get("t") == "permission")
+            self.assertTrue(any(e.get("t") == "policy_denied" for e in seen))  # the deny rules still stop the Read of /etc/passwd
+            s.send({"t": "perm", "id": ev["id"], "allow": True})
+            s.until(lambda e: e.get("t") == "done")
+            argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+            self.assertIn("--bare", argv)
+            self.assertEqual(argv[argv.index("--model") + 1], "fake-local")
+            for flag in ("--settings", "--append-system-prompt"):
+                self.assertIn(flag, argv)
+        finally:  # the shared session goes back to Claude for the other tests
+            setup("default")
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "default")
+            s.send({"t": "close"})
+            s.close()
 
     # Rule: CON-27
     def test_token_account_and_switch_resume_same_session(self):
