@@ -8,9 +8,9 @@ import { docLinks } from "../src/listPage.ts";
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
 test("CLI-110 the Documentation menu points only to this site's public guides and llms.txt", () => {
-  assert.deepEqual(docLinks("bots").map(link => link.href), ["/guide/bot", "/llms.txt"]);
+  assert.deepEqual(docLinks("bots").map(link => link.href), ["/guide/bot", "/guide/console", "/llms.txt"]);
   assert.deepEqual(docLinks("apps").map(link => link.href), ["/guide/site", "/guide/domain", "/guide/console", "/guide/login", "/llms.txt"]);
-  assert.deepEqual(docLinks("keys").map(link => link.href), ["/llms.txt", "/guide/bot", "/guide/site"]);
+  assert.deepEqual(docLinks("keys").map(link => link.href), ["/llms.txt", "/guide/bot", "/guide/site", "/guide/console"]);
   for (const kind of ["bots", "apps", "keys"] as const) {
     for (const link of docLinks(kind)) {
       assert.ok(link.href.startsWith("/"), "never a foreign host (rule 7)");
