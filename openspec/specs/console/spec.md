@@ -61,8 +61,8 @@ Every Claude the console starts SHALL get `CLAUDE_CODE_OAUTH_TOKEN` in its envir
 - **THEN** the same session resumes with the new account's token only
 
 ### Requirement: CON-28 One command sets it up
-`dalan console setup [--name NAME] [--no-service]` SHALL, on Linux, macOS and Windows, as a logged-in user (never as
-root on Linux and macOS): keep the site (SITE-24), turn its passkey on (SITE-29), set the console's `url`,
+`dalan console setup [--name NAME] [--no-service]` SHALL, on every system (CON-84), as a logged-in user, never
+root: keep the site (SITE-24), turn its passkey on (SITE-29), set the console's `url`,
 `auth dalan` and `enable`, add the current folder as a project when there is none, save the site as the agent's
 console site, install the service (AGT-14) unless `--no-service`, and print the address and, with no passkey yet, a
 passkey link (SITE-31). A second run SHALL keep the same site.
