@@ -563,6 +563,21 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-86
+    def test_pasted_token_with_invisible_marks_is_cleaned(self):
+        h = len(TOKEN) // 2
+        pasted = "\u200d" + TOKEN[:2] + "\u2011" + TOKEN[3:h] + "\u200b\n " + TOKEN[h:] + "\ufeff"  # ZWJ, odd dash, wrap, BOM
+        code, st = self.post("/api/accounts/add", {"name": "phone", "token": pasted})
+        self.assertEqual(code, 200)
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="phone")
+        self.run_turn(s)
+        first = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual((first["token"], first["env_token"]), (TOKEN, TOKEN))
+        s.send({"t": "close"})
+        s.close()
+        self.post("/api/accounts/remove", {"name": "phone"})
+
     # Rule: CON-45
     def test_add_and_edit_an_account_name_and_note(self):
         _, st = self.post("/api/accounts/add", {"name": "ed", "label": "  Work   Max ", "note": "main sub", "token": TOKEN})
