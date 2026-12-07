@@ -7,7 +7,7 @@ import { h } from "./dom.ts";
 import { command, flow, keepPlace, readyView, waiting } from "./flow.ts";
 import type { TextKey } from "./i18n.ts";
 import { glyph } from "./icon.ts";
-import { commandPill, deviceName, osPicker } from "./osPicker.ts";
+import { commandPill, osPicker } from "./osPicker.ts";
 import { guessDevice, siteName, type Device } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
@@ -26,9 +26,16 @@ export function consoleSiteOf(mine: MySites | null): Site | null {
   return mine?.sites.find(site => site.login_mode === "passkey") ?? null;
 }
 
-/** CLI-180: the systems of the console guide's picker, like the site guide's; only Linux and the Pi run it today. */
+/** CLI-180, CON-81: the systems of the console guide's picker, like the site guide's; the console runs on each. */
 export const consoleDevices: readonly Device[] = ["linux", "pi", "macos", "windows"];
-export const consoleReady: readonly Device[] = ["linux", "pi"];
+
+/** CLI-180: the install line of a system (Windows: PowerShell) and the note above it. */
+export function consoleInstall(siteUrl: string, device: Device): { code: string; powershell: boolean; note: TextKey } {
+  const lines = installCommands(siteUrl);
+  return device === "windows"
+    ? { code: lines.windows, powershell: true, note: "consoleWindowsNote" }
+    : { code: lines.unix, powershell: false, note: "consoleUserNote" };
+}
 
 /** CLI-180: the first system the picker shows: this browser's, when the guide has it. */
 export function firstConsoleDevice(userAgent: string): Device {
@@ -96,13 +103,12 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   function draw(): void {
     drawName();
     const note = (text: TextKey) => h("p", { class: "note" }, t(text));
+    const install = consoleInstall(context.siteUrl, device);
     keepPlace(element, () => element.replaceChildren(haveBox, flow([
       { title: t("flowInstall"), body: [osPicker(t, consoleDevices, device, picked => {
         device = picked;
         draw();
-      }), ...(consoleReady.includes(device)
-        ? [note("consoleUserNote"), commandPill(installCommands(context.siteUrl).unix, t)]
-        : [h("p", { class: "note" }, h("span", { class: "soon" }, t("soon")), " ", t("consoleSoonNote").replace("{os}", t(deviceName[device])))])] },
+      }), note(install.note), commandPill(install.code, t, { powershell: install.powershell })] },
       { title: t("flowKey"), body: key
         ? [command(mine?.tunnel_url ? loginCommand(key, mine.tunnel_url) : `dalan login ${key}`, t, key), note("keyOnce")]
         : [h("p", {}, t("flowKeyText")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: makeKey }, t("makeKey")))] },

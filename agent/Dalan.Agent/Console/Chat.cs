@@ -163,10 +163,10 @@ sealed partial class Chat : Hub
     {
         settings = Accounts.RunSettings(cfg, Cwd, Account, Model, Project);
         memo = Memory.Prompt(Project);
-        var argv = Argv();
+        var argv = Proc.Resolve(Argv());  // CON-81
         var psi = new ProcessStartInfo(argv[0])
         {
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
             WorkingDirectory = Cwd, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8,
             StandardInputEncoding = new System.Text.UTF8Encoding(false),
         };
@@ -693,7 +693,7 @@ sealed partial class Chat : Hub
     {
         var psi = new ProcessStartInfo(cfg.Codex)
         {
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = Cwd,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Cwd,
             StandardOutputEncoding = System.Text.Encoding.UTF8, StandardInputEncoding = new System.Text.UTF8Encoding(false),
         };
         var argv = new List<string> { "exec", "--json", "--skip-git-repo-check", "-C", Cwd, "-s", cfg.CodexSandbox };
@@ -705,7 +705,9 @@ sealed partial class Chat : Hub
         argv.AddRange(files.Select(f => "--image=" + f));
         argv.Add("-");
         argv.InsertRange(1, CodexAccounts.Env(psi.Environment, CodexAccount));  // CON-62: a named account runs in its own folder
-        foreach (var a in argv) psi.ArgumentList.Add(a);
+        var run = Proc.Resolve([cfg.Codex, .. argv]);  // CON-81
+        psi.FileName = run[0];
+        foreach (var a in run.Skip(1)) psi.ArgumentList.Add(a);
         try { codex = Process.Start(psi)!; }
         catch (System.ComponentModel.Win32Exception e)
         {
