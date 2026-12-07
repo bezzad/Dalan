@@ -20,14 +20,14 @@ internal sealed record LoginRequest(bool? On, string? Mode, string[]? Fresh);
 
 /// <summary>
 /// SITE-16; <see cref="Login"/>: SITE-26, the proxy asks for Dalan's login. <see cref="LoginMode"/> and <see cref="Fresh"/>: SITE-29,
-/// SITE-36.
+/// SITE-36. <see cref="Locked"/>: SITE-62, the site is locked to one computer (only in the list).
 /// </summary>
 internal sealed record SiteJson(
-    long Id, string Name, string Url, bool Online, DateTimeOffset CreatedAt, bool Login, string LoginMode, string[] Fresh)
+    long Id, string Name, string Url, bool Online, DateTimeOffset CreatedAt, bool Login, string LoginMode, string[] Fresh, bool Locked = false)
 {
-    public static SiteJson Of(Site site, SitesOptions settings, TunnelHub hub, SiteLogins logins) => new(
+    public static SiteJson Of(Site site, SitesOptions settings, TunnelHub hub, SiteLogins logins, bool locked = false) => new(
         site.Id, site.Name, settings.UrlOf(site.Name), hub.IsOnline(site.Name), site.CreatedAt, logins.IsOn(site.Name),
-        logins.ModeOf(site.Name), logins.Of(site.Name)?.FreshPaths ?? []);
+        logins.ModeOf(site.Name), logins.Of(site.Name)?.FreshPaths ?? [], locked);
 }
 
 /// <summary>SITE-27: the last requests of one site, oldest first.</summary>
@@ -50,12 +50,14 @@ internal static class MySitesEndpoints
         var sites = endpoints.MapGroup("/api/sites").RequireAuthorization(AccessKeys.SessionOrKeyPolicy)
             .AddEndpointFilter<BuilderOnly>();
 
-        sites.MapGet("", async (HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, IOptionsMonitor<SitesOptions> options) =>
+        sites.MapGet("", async (HttpContext http, SiteBook book, TunnelHub hub, SiteLogins logins, ConsoleLocks locks, IOptionsMonitor<SitesOptions> options) =>
         {
             var settings = options.CurrentValue;
-            var mine = await book.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted);
+            var userId = TunnelEndpoints.UserId(http);
+            var mine = await book.ListAsync(userId, http.RequestAborted);
+            var locked = await locks.LockedSiteIdsAsync(userId, http.RequestAborted);
             return SitesJson.Ok(new MySitesJson(settings.Domain, settings.Scheme, settings.TunnelUrl,
-                mine.Select(s => SiteJson.Of(s, settings, hub, logins))));
+                mine.Select(s => SiteJson.Of(s, settings, hub, logins, locked.Contains(s.Id)))));
         });
 
         // SITE-53: which of these names the user could take (the console guide suggests the first free one).

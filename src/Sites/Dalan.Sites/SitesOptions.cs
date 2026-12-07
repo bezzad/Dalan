@@ -91,6 +91,9 @@ public sealed class SitesOptions
     /// <summary>SITE-31: life of a one-time link to add a passkey.</summary>
     public int PasskeyLinkMinutes { get; set; }
 
+    /// <summary>SITE-61, SITE-62: life of the device page's QR link, of a link made with the computer's proof, and of a computer's approval code.</summary>
+    public int PasskeyQrMinutes { get; set; }
+
     /// <summary>SITE-32: life of the passkey session cookie on a site host.</summary>
     public int PasskeyLoginHours { get; set; }
 

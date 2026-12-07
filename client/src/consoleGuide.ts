@@ -1,4 +1,4 @@
-// CLI-162, CLI-180: the console guide (/guide/console): pick the system and install the agent, a key, a name and the one command
+// CLI-162, CLI-180, CLI-182: the console guide (/guide/console): pick the system and install the agent, a key, a name and the one command
 // `dalan console setup` (CON-28), the passkey, then a live box with "Open console" when the console site is online.
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
@@ -23,8 +23,21 @@ export function consoleNameCandidates(count = 12): string[] {
 
 /** CLI-164: a site with login mode passkey is the user's console (CON-28 makes it so). */
 export function consoleSiteOf(mine: MySites | null): Site | null {
-  return mine?.sites.find(site => site.login_mode === "passkey") ?? null;
+  return consoleSitesOf(mine)[0] ?? null;
 }
+
+/** CLI-181: every console of the user (the sites in mode passkey), for My consoles and the user menu. */
+export function consoleSitesOf(mine: MySites | null): Site[] {
+  return mine?.sites.filter(site => site.login_mode === "passkey") ?? [];
+}
+
+/** CLI-181, SITE-61: the device page of a passkey site: a device with the passkey shows the QR for a new device there. */
+export function devicePageUrl(siteUrl: string): string {
+  return `${siteUrl.replace(/\/+$/, "")}/.dalan/passkey/device`;
+}
+
+/** CLI-182, AGT-36: the command for a new device on the console's computer (it asks for the sudo password). */
+export const passkeyLinkCommand = "dalan passkey link";
 
 /** CLI-180, CON-84: the systems of the console guide's picker, like the site guide's; the console runs on each. */
 export const consoleDevices: readonly Device[] = ["linux", "pi", "macos", "windows"];
@@ -117,6 +130,8 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
         note("consoleFolderNote"), setupBox, note("consoleSetupNote")] },
       { title: t("consoleStepPasskey"), body: [note("consolePasskeyNote")] },
       { title: t("consoleStepOpen"), body: [live] },
+      // CLI-182: a passkey stays on the device that made it; another device comes from a device that has it, or the computer.
+      { title: t("consoleStepDevice"), body: [note("consoleDeviceNote"), command(passkeyLinkCommand, t), note("consoleDeviceSudoNote")] },
     ], n)));
   }
 

@@ -63,8 +63,9 @@ internal sealed class PasskeyStore(IDbContextFactory<SitesDb> dbFactory, IOption
             $"SELECT user_handle AS \"Value\" FROM sites.passkey_users WHERE owner_user_id = {ownerUserId}").FirstAsync(cancellationToken);
     }
 
-    /// <summary>SITE-31: a new one-time link on this site of the owner's. Returns the token, shown only now.</summary>
-    public async Task<string> NewLinkAsync(long ownerUserId, string siteName, CancellationToken cancellationToken)
+    /// <summary>SITE-31: a new one-time link on this site of the owner's, live <paramref name="minutes"/> (else
+    /// <c>Sites:PasskeyLinkMinutes</c>). Returns the token, shown only now.</summary>
+    public async Task<string> NewLinkAsync(long ownerUserId, string siteName, CancellationToken cancellationToken, int? minutes = null)
     {
         var token = NewToken();
         var now = time.GetUtcNow();
@@ -73,7 +74,7 @@ internal sealed class PasskeyStore(IDbContextFactory<SitesDb> dbFactory, IOption
         await db.Database.ExecuteSqlAsync($"DELETE FROM sites.passkey_links WHERE expires_at <= {now}", cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO sites.passkey_links (token_hash, owner_user_id, site_name, created_at, expires_at)
-            VALUES ({Hash(token)}, {ownerUserId}, {siteName}, {now}, {now.AddMinutes(options.CurrentValue.PasskeyLinkMinutes)})
+            VALUES ({Hash(token)}, {ownerUserId}, {siteName}, {now}, {now.AddMinutes(minutes ?? options.CurrentValue.PasskeyLinkMinutes)})
             """, cancellationToken);
         return token;
     }

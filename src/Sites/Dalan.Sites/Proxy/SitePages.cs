@@ -26,6 +26,8 @@ internal static class SitePages
             "This site is only for its owner. Open the page and log in with your passkey."),
         ["fresh_passkey_required"] = ("این بخش حساس است. صفحه را باز کنید و دوباره با کلید عبور تأیید کنید.",
             "This part is sensitive. Open the page and confirm with your passkey again."),
+        ["passkey_proof_required"] = ("شما کلید عبور دارید. این سایت را روی دستگاهی که کلید عبور را دارد باز کنید، بعد تنظیمات › افزودن دستگاه.",
+            "You already have a passkey. Open this site on a device that has it, then Settings > Add a device."),
         ["cross_origin"] = ("این درخواست از سایت دیگری آمده است و پذیرفته نمی‌شود.", "This request came from another site and is refused."),
     };
 

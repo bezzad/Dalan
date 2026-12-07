@@ -185,7 +185,7 @@ test("CLI-78 the menu opens with the name and, in grey, the email", () => {
   assert.equal(menuSecondLine({ email: null }), null);
   const main = source("../src/main.ts");
   assert.match(main, /h\("strong", \{ dir: "auto" \}, current\.user\.name\)/);
-  assert.match(main, /userMenuGroups\(current\.user\)/);
+  assert.match(main, /userMenuGroups\(current\.user, knownConsole\(current\.user\)\)/);
   assert.match(main, /h\("hr", \{\}\)/);
   const css = source("../public/app.css");
   assert.match(css, /\.menu\.user \.panel hr \{/);

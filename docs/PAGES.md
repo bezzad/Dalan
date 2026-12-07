@@ -14,7 +14,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
 | `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-161) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
-| `/guide/console` | Console guide: pick the system (Linux, Pi, macOS, Windows; CLI-180, CON-84) and install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, then a live box with Open console (CLI-162) | `consoleGuide.ts`; needs login and a builder; the Console button, `/guide` and the Documentation menus |
+| `/guide/console` | Console guide: pick the system (Linux, Pi, macOS, Windows; CLI-180, CON-84) and install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, a live box with Open console (CLI-162), then "Add a new device": Settings > Add a device, or `dalan passkey link` with sudo (CLI-182) | `consoleGuide.ts`; needs login and a builder; the Console button, `/guide` and the Documentation menus |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/privacy` | text pages | |
 | `/contact` | start a support conversation through the footer | visitor or signed in |
@@ -23,7 +23,8 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | `/privacy-preferences` | Privacy preferences: Reject all, Accept all, what each cookie and key keeps | `consent.ts` (CLI-132); the cookie pill's gear and the footer link here |
 | `/oauth/authorize` | Login with Dalan consent | `authorize.ts` (AUTH-41) |
 | `/verify-email` | The email proof link | `public.ts`; logged in or not (CLI-119, AUTH-49) |
-| `<site>/.dalan/passkey`, `<site>/.dalan/passkey/register#<token>` | Passkey login (asks for the passkey at once in every browser; when none is found, a browser with no device mark goes on to Dalan's login, `/.dalan/passkey/add`, SITE-39, SITE-54, SITE-55) and "Add a passkey for this device" (logs in instead when the password manager already has one, SITE-56), on a site's own host | served by the site proxy (`src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs`, script `passkey.js`), not the PWA (SITE-29 to SITE-31, SITE-39, SITE-54 to SITE-56) |
+| `<site>/.dalan/passkey`, `<site>/.dalan/passkey/register#<token>` | Passkey login (asks for the passkey at once in every browser; when none is found and the owner has no passkey yet, a browser with no device mark goes on to Dalan's login, `/.dalan/passkey/add`, SITE-39, SITE-54, SITE-55, SITE-60) and "Add a passkey for this device" (logs in instead when the password manager already has one, SITE-56), on a site's own host | served by the site proxy (`src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs`, script `passkey.js`), not the PWA (SITE-29 to SITE-31, SITE-39, SITE-54 to SITE-56) |
+| `<site>/.dalan/passkey/device` | Add a device: for a browser logged in with the owner's passkey, a QR of a one-time link (a few minutes, `Sites:PasskeyQrMinutes`), New code, Copy link, and the code field that approves a computer (SITE-61, SITE-62) | served by the site proxy; opened by the console's Settings (CON-96), My consoles and an app's page (CLI-181, CLI-142) |
 | `/@<bot>` | Chat with a bot; a name with no bot shows the Not found page (CLI-173) | `chat.ts`, full screen, outside the dashboard |
 | any other | Not found: the approved tunnel WebP with localized accessible 404 (CLI-40) | `public.ts` `notFoundSection`, `tunnel.ts` |
 
@@ -32,8 +33,9 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Group | Address | Page | Who |
 |---|---|---|---|
 | Workspace | `/dashboard/chats` | Chats (`bots.ts`) | everyone |
-| Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`); With AI and a bot's "Run it" open the guide (CLI-150) | everyone; a non-builder sees the next step (CLI-23) |
-| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list and the Console button (CLI-162); a row opens the app's page (`appPage.ts`: start command, its requests (CLI-156), Run it, My domain (CLI-157), Login with Dalan, Delete; CLI-140, CLI-150) | everyone; same next step |
+| Workspace | `/dashboard/bots`, `/bots/new`, `/bots/<name>` | My bots (`builder.ts`); With AI and a bot's "Run it" open the guide (CLI-150); a builder with no console sees the console card and Install console (CLI-183) | everyone; a non-builder sees the next step (CLI-23) |
+| Workspace | `/dashboard/apps`, `/apps/<name>` | My apps (`apps.ts`): only the list and the Console button (CLI-162); a row opens the app's page (`appPage.ts`: start command, its requests (CLI-156), Run it, My domain (CLI-157), Login with Dalan with "Add a device" for a passkey site (CLI-142), Delete; CLI-140, CLI-150) | everyone; same next step |
+| Workspace | `/dashboard/consoles` (`/consoles`) | My consoles (`consoles.ts`): each console with its state, Open console, Add a device (the device page) and, when not locked to its computer, `dalan console setup` (CLI-181); in the user menu and the side menu only with a console | everyone; same next step |
 | Account | `/dashboard/profile` | Profile: username, phone, email, delete account | everyone |
 | Account | `/dashboard/security` | Login and security: password, 2FA, sessions | everyone |
 | Account | `/dashboard/inbox` | Inbox: every notice, read and unread, delete, clear all (`settings/inbox.ts`, CLI-127) | everyone |

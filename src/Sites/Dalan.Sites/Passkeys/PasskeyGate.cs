@@ -29,7 +29,7 @@ internal sealed record CeremonyTicket(string Site, string Kind, string Challenge
 internal sealed partial class PasskeyGate(
     IDataProtectionProvider protection, PasskeyStore store, SiteLogins logins, PasskeyLimit limit, IUserDirectory users,
     IProxyLogin proxyLogin, IAuditLog audit, IAccessLog access, LoginGate loginGate, IInbox inbox, IOptionsMonitor<SitesOptions> options,
-    TimeProvider time, ILogger<PasskeyGate> logger)
+    TimeProvider time, ILogger<PasskeyGate> logger, ConsoleLocks locks)
 {
     public const string Cookie = "__Host-dalan_passkey";
     public const string StateCookie = "__Host-dalan_passkey_state";
@@ -37,6 +37,9 @@ internal sealed partial class PasskeyGate(
     /// <summary>SITE-54: this browser used a passkey on this host. Only a hint for the first page; it opens nothing.</summary>
     public const string DeviceCookie = "__Host-dalan_passkey_device";
     public const string PagePath = "/.dalan/passkey";
+
+    /// <summary>SITE-61: the device page.</summary>
+    public const string DevicePath = PagePath + "/device";
 
     private static readonly IReadOnlyList<PubKeyCredParam> Algorithms = [PubKeyCredParam.ES256, PubKeyCredParam.RS256];
 
@@ -120,10 +123,28 @@ internal sealed partial class PasskeyGate(
             var passkeySite = mode?.Mode == LoginMode.Passkey;
             if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register, passkeySite);
             // SITE-55: every browser first tries the passkey it may have; the mark (SITE-54) only decides what a failure shows.
-            else if (page && passkeySite) await OwnPageAsync(http, site, PasskeyPage.Login);
-            // SITE-39: Dalan's login; only the owner comes back.
+            else if (page && passkeySite)
+                await OwnPageAsync(http, site, PasskeyPage.Login, canAdd: !await locks.NeedsProofAsync(mode!.OwnerUserId, http.RequestAborted));
+            // SITE-39, SITE-60: Dalan's login adds only an owner's first device; only the owner comes back.
             else if (rest == "/add" && passkeySite)
-                loginGate.Challenge(http, site, LoginGate.AddPasskey, LoginGate.LocalPath(http.Request.Query["r"].ToString()));
+            {
+                if (await locks.NeedsProofAsync(mode!.OwnerUserId, http.RequestAborted))
+                {
+                    await audit.RecordAsync(mode.OwnerUserId, "site.passkey.link_refused", $"site {site}", $"address {Address(http)}; add this device", http.RequestAborted);
+                    await PageAsync(http, StatusCodes.Status403Forbidden, "passkey_proof_required");
+                }
+                else loginGate.Challenge(http, site, LoginGate.AddPasskey, LoginGate.LocalPath(http.Request.Query["r"].ToString()));
+            }
+            // SITE-61: only for a browser logged in with the owner's passkey; else the login first, then back here.
+            else if (rest == "/device" && passkeySite)
+            {
+                if (Read(http, site, mode!.OwnerUserId) is null)
+                {
+                    http.Response.Headers.CacheControl = "no-store";
+                    http.Response.Redirect($"{PagePath}?r={Uri.EscapeDataString(DevicePath)}");
+                }
+                else await OwnPageAsync(http, site, PasskeyPage.Device);
+            }
             else await PageAsync(http, StatusCodes.Status404NotFound, "site_not_found");
             return;
         }
@@ -156,6 +177,8 @@ internal sealed partial class PasskeyGate(
             "/login" when mode?.Mode == LoginMode.Passkey => await LoginAsync(http, site, mode, body),
             "/register/options" => await RegisterOptionsAsync(http, site, body),
             "/register" => await RegisterAsync(http, site, body),
+            "/device" when mode?.Mode == LoginMode.Passkey => await DeviceLinkAsync(http, site, mode),
+            "/approve" when mode?.Mode == LoginMode.Passkey => await ApproveAsync(http, site, mode, body),
             _ => SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "No such passkey call here."),
         };
         await Json(http, result);
@@ -292,6 +315,29 @@ internal sealed partial class PasskeyGate(
         return SitesJson.Ok(new { next = Back(body) });
     }
 
+    /// <summary>SITE-61: a QR of a new one-time link for a browser logged in with the owner's passkey.</summary>
+    private async Task<IResult> DeviceLinkAsync(HttpContext http, string site, SiteLogin login)
+    {
+        if (Read(http, site, login.OwnerUserId) is null)
+            return SitesJson.Error(StatusCodes.Status401Unauthorized, "passkey_required", "Log in with your passkey first.");
+        var settings = options.CurrentValue;
+        var token = await store.NewLinkAsync(login.OwnerUserId, site, http.RequestAborted, settings.PasskeyQrMinutes);
+        await audit.RecordAsync(login.OwnerUserId, "site.passkey.link", $"site {site}", $"address {Address(http)}; device page", http.RequestAborted);
+        var url = $"{settings.UrlOf(site)}{PagePath}/register#{token}";
+        return SitesJson.Ok(new { url, svg = PasskeyLinks.Svg(url), expires_at = time.GetUtcNow().AddMinutes(settings.PasskeyQrMinutes) });
+    }
+
+    /// <summary>SITE-62: a browser logged in with the owner's passkey approves a computer by its code.</summary>
+    private async Task<IResult> ApproveAsync(HttpContext http, string site, SiteLogin login, JsonElement? body)
+    {
+        if (Read(http, site, login.OwnerUserId) is null)
+            return SitesJson.Error(StatusCodes.Status401Unauthorized, "passkey_required", "Log in with your passkey first.");
+        var approved = await locks.ApproveAsync(login.OwnerUserId, Text(body, "code"), Address(http), http.RequestAborted);
+        return approved is null
+            ? SitesJson.Error(StatusCodes.Status400BadRequest, "code_not_found", "This code was not found, or it is too old.")
+            : SitesJson.Ok(new { site = approved });
+    }
+
     /// <summary>
     /// SITE-39: the way back from Dalan's login of "Add this device". Only the site's owner gets a one-time link (SITE-31) and
     /// goes to the page that adds the passkey; no login cookie is set.
@@ -300,10 +346,12 @@ internal sealed partial class PasskeyGate(
     {
         var (ticket, user, error) = await loginGate.RedeemAsync(http, site, LoginGate.AddPasskey);
         if (error is null && user!.Subject != proxyLogin.SubjectOf(site, login.OwnerUserId)) error = "login_failed";
+        // SITE-60: a passkey made meanwhile closes this door too.
+        if (error is null && await locks.NeedsProofAsync(login.OwnerUserId, http.RequestAborted)) error = "passkey_proof_required";
         if (error is not null)
         {
             await RegisterFailedAsync(http, site, $"add: {error}", login.OwnerUserId);
-            await PageAsync(http, error == "login_denied" ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest, error);
+            await PageAsync(http, error is "login_denied" or "passkey_proof_required" ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest, error);
             return;
         }
 
@@ -433,7 +481,7 @@ internal sealed partial class PasskeyGate(
         return origin.Length > 0 && !string.Equals(origin, options.CurrentValue.UrlOf(site), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task OwnPageAsync(HttpContext http, string site, string kind, bool passkeySite = true)
+    private async Task OwnPageAsync(HttpContext http, string site, string kind, bool passkeySite = true, bool canAdd = true)
     {
         var nonce = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
         var response = http.Response;
@@ -446,8 +494,11 @@ internal sealed partial class PasskeyGate(
         response.Headers["Referrer-Policy"] = "no-referrer";
         response.Headers.XContentTypeOptions = "nosniff";
         if (HttpMethods.IsHead(http.Request.Method)) return;
-        await response.WriteAsync(PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1",
-            http.Request.Cookies[DeviceCookie] == "1", passkeySite, http.Request.Headers.AcceptLanguage.ToString()), http.RequestAborted);
+        var language = http.Request.Headers.AcceptLanguage.ToString();
+        await response.WriteAsync(kind == PasskeyPage.Device
+            ? PasskeyPage.RenderDevice(site, nonce, options.CurrentValue.PasskeyQrMinutes, LoginGate.LocalPath(http.Request.Query["r"].ToString()), language)
+            : PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1", http.Request.Cookies[DeviceCookie] == "1", passkeySite, language, canAdd),
+            http.RequestAborted);
     }
 
     private static Task PageAsync(HttpContext http, int status, string code)
@@ -472,7 +523,7 @@ internal sealed partial class PasskeyGate(
             : back;
     }
 
-    private static string Address(HttpContext http) => http.Connection.RemoteIpAddress is { } address
+    internal static string Address(HttpContext http) => http.Connection.RemoteIpAddress is { } address
         ? (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString()
         : "";
 

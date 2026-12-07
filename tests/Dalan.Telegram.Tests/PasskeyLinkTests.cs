@@ -53,4 +53,24 @@ public class PasskeyLinkTests(PostgresServer postgres)
         (await bot.PostJsonAsync("sendPasskeyLink", new { })).IsError(403, "Forbidden: bot can't initiate conversation with a user");
         _ = botId;
     }
+
+    [Fact]
+    [Trait("Rule", "TG-27")]
+    [Trait("Rule", "SITE-60")]
+    public async Task TG27_an_owner_with_a_passkey_gets_no_link_from_a_bot()
+    {
+        var (app, bot, botId, owner) = await OwnBotAsync(postgres);
+        await using var _1 = app;
+        await app.UserSaysAsync(botId, owner, "/passkey");
+        await PostgresServer.ExecuteAsync(app.ConnectionString, $"""
+            INSERT INTO sites.passkeys (owner_user_id, credential_id, public_key, user_handle, sign_count, name, created_at)
+            VALUES ({owner}, '\x01', '\x02', '\x03', 0, 'iPhone', now())
+            """);
+        var before = (await app.MessagesAsync()).Count;
+
+        (await bot.PostJsonAsync("sendPasskeyLink", new { })).IsError(403, "Forbidden: passkey proof required");
+
+        Assert.Equal(before, (await app.MessagesAsync()).Count);
+        Assert.Equal(0L, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM sites.passkey_links"));
+    }
 }

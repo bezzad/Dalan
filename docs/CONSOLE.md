@@ -39,6 +39,24 @@ second terminal, and it starts again after a restart. With no passkey yet, it pr
 Hello"; with no Windows PIN that choice is missing (Settings > Accounts > Sign-in options > PIN). Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
 any time (the site stays); `--no-service` skips the service (then `dalan start`).
 
+`setup` also locks the console to this computer (AGT-35, SITE-62): it asks for your sudo password once (Windows: the
+Administrator prompt) and keeps a secret, the proof, in a file only root can read (`/etc/dalan/console/<site>.key`;
+Windows `%ProgramData%\Dalan\console\<site>.key`). After that no other computer can take the console's name, and
+nobody with only your Dalan login can add a passkey. When you already have a passkey (or the console was locked to
+another computer), setup prints a six-digit code: open the console on a device with your passkey, Settings > "Add a
+device", and type the code there. With no sudo, setup says the console is not locked and goes on.
+
+### A new phone or computer
+
+A passkey stays on the device that made it (unless your password manager syncs it). To add another device:
+
+- On a device that has the passkey: console > Settings > **Add a device** (CON-96). It shows a QR that works once,
+  for 5 minutes. Scan it with the new device's camera (or open its link there) and make the passkey.
+- Or on the console's computer (also in the console's own terminal): `dalan passkey link`. Once you have a passkey it
+  asks for the sudo password (AGT-36), then prints the link and its QR.
+
+Logging in to Dalan alone never adds a passkey to a console that has one (SITE-60).
+
 By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
@@ -255,6 +273,8 @@ by hand (`dalan console serve` and `dalan http` in two processes), it works on L
 - **Shell**: on by default, ⚙︎ Settings or `dalan console shell off` turns it off, never as root, needs a fresh passkey login,
   closes when idle.
 - **No foreign host**: the page, fonts and terminal library are embedded in the agent file.
+- **New devices**: only from a device with the passkey (Settings > Add a device) or on the computer with sudo
+  (`dalan passkey link`); the console's lock keeps the name on this computer (SITE-60 to SITE-62, AGT-35, AGT-36).
 - **Turn off fast**: `dalan console disable`, or `dalan passkey reset <site>` (everyone logged out), or stop the agent.
 
 ## 6. Architecture

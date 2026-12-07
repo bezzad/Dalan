@@ -18,9 +18,10 @@ public sealed record TunnelControl(long Id, bool? Ack = null, bool? Cancel = nul
 /// <summary>
 /// Sites to serve, and optionally a demo: "new" or the id of a demo of the caller (SITE-18).
 /// <see cref="Login"/> true (SITE-26, "dalan http --login") turns the proxy login on for these sites; null leaves it as it is.
-/// <see cref="Version"/>: the agent's version (SITE-43).
+/// <see cref="Version"/>: the agent's version (SITE-43). <see cref="Locks"/>: the tunnel token of each locked console site (SITE-62).
 /// </summary>
-internal sealed record OpenSessionRequest(string[]? Sites, string? Demo = null, bool? Login = null, string? Version = null);
+internal sealed record OpenSessionRequest(
+    string[]? Sites, string? Demo = null, bool? Login = null, string? Version = null, Dictionary<string, string>? Locks = null);
 
 internal sealed record SiteAddress(string Name, string Url);
 
