@@ -2391,7 +2391,7 @@ An app's page (CLI-140) SHALL have a "My domain" card: each host with its state 
 
 ### Requirement: CLI-162 The console guide
 My apps SHALL have a **Console** button that opens `/guide/console`, a setup flow (CLI-111) for a builder: install
-the agent (Linux), make a key and log in, a name and the one command `dalan console setup --name <name>` with Copy,
+the agent (the system picker, CLI-180), make a key and log in, a name and the one command `dalan console setup --name <name>` with Copy,
 the passkey link, and a live box that shows an **Open console** button when the site is online. A visitor logs in
 first (CLI-66).
 
@@ -2530,8 +2530,7 @@ The client SHALL draw a `table` entity (REL-68) as a real table, row 0 as header
 `/guide` SHALL show a line with a button to the console guide under the bot and site cards, and the Documentation menu
 of My bots, My apps and Access keys SHALL have the console guide. The console guide's install step SHALL have the
 system picker (CLI-135) with Linux, Raspberry Pi, macOS and Windows, first the browser's own system when it is one of
-them. Linux and the Raspberry Pi show the install line; a system where the console does not run yet shows "Soon" and
-no command.
+them, and each SHALL show its install line (PowerShell on Windows).
 
 #### Scenario: From the guide page
 - **WHEN** a visitor opens `/guide`
@@ -2539,7 +2538,7 @@ no command.
 
 #### Scenario: Windows
 - **GIVEN** the console guide on a Windows browser
-- **THEN** the picker has Windows chosen, with "Soon" and no install line
+- **THEN** the picker has Windows chosen, with the PowerShell install line
 - **WHEN** they pick Linux
-- **THEN** the install line shows
+- **THEN** the Linux install line shows
 
