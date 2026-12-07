@@ -794,6 +794,39 @@ class Console(unittest.TestCase):
         sa.send({"t": "close"})
         sa.close()
 
+    # Rule: CON-97
+    def test_a_session_reopens_on_its_own_engine(self):
+        a, b = "a7000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b7000000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(a, WORK, "went to codex")
+        transcript(b, WORK, "stays on claude")
+        sa, h, _ = self.chat(sid=a, engine="claude", model="default", effort="default", mode="default")
+        sa.until(lambda e: e.get("t") == "state")
+        sa.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        sa.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        sa.send({"t": "close"})
+        sa.close()
+        time.sleep(0.3)
+        listed = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertEqual((listed[a]["engine"], listed[b]["engine"]), ("codex", "claude"))
+        # the page still shows the last chat's Codex: another session opens on its own engine, Claude, on the default model
+        sb, _, _ = self.chat(sid=b, engine="codex", model="gpt-x", effort="high", mode="default")
+        st = sb.until(lambda e: e.get("t") == "state")[0]
+        self.assertEqual((st["engine"], st["model"], st["effort"]), ("claude", "default", "default"))
+        sb.send({"t": "close"})
+        sb.close()
+        # the one that went to Codex reopens on Codex, whatever the page shows; back to Claude, it reopens on Claude
+        sa, _, _ = self.chat(sid=a, engine="claude", model="default", effort="default", mode="default")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["engine"], "codex")
+        sa.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})
+        sa.until(lambda e: e.get("t") == "state" and e.get("engine") == "claude")
+        sa.send({"t": "close"})
+        sa.close()
+        time.sleep(0.3)
+        sa, _, _ = self.chat(sid=a, engine="codex", model="default", effort="default", mode="default")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["engine"], "claude")
+        sa.send({"t": "close"})
+        sa.close()
+
     # -- Codex accounts (CON-62..65) ---------------------------------------------------------------------------------
     def codex_accounts(self, st=None):
         if st is None:

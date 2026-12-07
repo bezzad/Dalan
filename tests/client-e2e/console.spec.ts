@@ -1,4 +1,4 @@
-// Rules: CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-97, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1394,5 +1394,34 @@ for (const lang of ["en", "fa"] as const) {
     await expect(chip).not.toContainText("Work");
     expect(picks.length).toBe(2);
     expect(await page.evaluate("S.account")).toBe("pc");
+  });
+}
+
+// CON-97: a Codex chat's account menu lists the Claude accounts too: a tap brings the chat back to Claude on that account.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-97 a Codex chat goes back to Claude from its account menu (${lang})`, async ({ page }) => {
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.models = { ...state.models, codex_installed: true };
+      await route.fulfill({ json: state });
+    });
+    const sent: string[] = [];
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream")) sent.push(r.postData() ?? ""); });
+    await openNewSession(page, lang, "light");
+    await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
+    const before = await page.evaluate(() => localStorage.getItem("ac.engine"));
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    const chip = page.locator("#chat-acct");
+    await chip.click();
+    const choices = await page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    expect(choices).toEqual(["pc", "claude:pc", "claude:work"]);  // This PC: the Claude account this chat last ran on
+    await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "برگشت به Claude" : "Back to Claude");
+    await page.locator('#acct-pop [data-choice="claude:work"]').click();
+    await expect.poll(() => page.evaluate("S.engine")).toBe("claude");
+    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"engine":"claude"'))).toBe(true);
+    await expect.poll(() => sent.some(p => p.includes('"account"') && p.includes('"work"'))).toBe(true);
+    // the chat's engine is its own: the app's default for new sessions stays as it was
+    expect(await page.evaluate(() => localStorage.getItem("ac.engine"))).toBe(before);
   });
 }
