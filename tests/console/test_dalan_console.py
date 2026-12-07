@@ -424,6 +424,14 @@ class Console(unittest.TestCase):
         s = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
         self.assertEqual(s[local]["local"], "gemma4:latest")
         self.assertIsNone(s[claude]["local"])
+        # an open chat shows the local model picked now, before its first answer
+        c, _, _ = self.chat(sid=claude, account="pc")
+        c.until(lambda e: e.get("t") == "state")
+        c.send({"t": "config", "engine": "claude", "model": "ollama:fake-local", "effort": "default", "mode": "default"})
+        c.until(lambda e: e.get("t") == "state" and e.get("model") == "ollama:fake-local")
+        self.assertEqual({x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[claude]["local"], "fake-local")
+        c.send({"t": "close"})
+        c.close()
 
     # Rule: CON-37
     def test_bulk_archive_and_remove(self):
