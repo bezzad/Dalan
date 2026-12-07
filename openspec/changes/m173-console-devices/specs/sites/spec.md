@@ -44,7 +44,7 @@ Once the owner has a passkey or a console lock (SITE-62), a passkey link SHALL b
 - **THEN** its texts are Persian first, then English, like the passkey page, and the audit log of its link says "device page"
 
 ### Requirement: SITE-62 The console lock
-`POST /api/sites/console/lock` (builder) with `{"site","proof","tunnel"}` SHALL lock the owner's site to one computer, keeping only the SHA-256 of the proof and the tunnel token. It answers `{"locked":true}` for the same proof or the owner's first lock with no passkey; else 202 with a six-digit code, `approve_url` and `expires_at`. A passkey session approves the code by `POST /.dalan/passkey/approve`. A session (SITE-04) gets a locked site only with its tunnel token in `locks`; else 403 `console_locked`.
+`POST /api/sites/console/lock` (builder) with `{"site","proof","tunnel"}` SHALL lock the site to one computer, keeping only the SHA-256 of the proof and the token. It answers `{"locked":true}` for the same proof, or the first lock with no passkey; else 202 with a six-digit code and `approve_url`. A passkey session approves it by `POST /.dalan/passkey/approve`. A session (SITE-04) gets a locked site only with its token in `locks`; else 403 `console_locked`.
 
 #### Scenario: Another computer takes the console name
 - **GIVEN** `console` is locked to the owner's PC

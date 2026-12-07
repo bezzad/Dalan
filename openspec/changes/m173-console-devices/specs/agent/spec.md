@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: AGT-35 Setup locks the console to this computer, with sudo
-`dalan console setup` SHALL get the console's proof with `sudo <dalan> console proof <site>` (Windows: the Administrator prompt): run as root, it reads or makes once a random proof in a root-only file (`/etc/dalan/console/<site>.key`; Windows `%ProgramData%\Dalan\console`) and prints it. Setup SHALL lock the console with it and a new tunnel token (SITE-62), keep the token in the config, and on 202 print the code and wait for approval. With no sudo it SHALL say "The console is not locked to this computer" and go on.
+`dalan console setup` SHALL get the console's proof with `sudo <dalan> console proof <site>` (Windows: the Administrator prompt), which reads or makes once a random proof in a root-only file (`/etc/dalan/console/<site>.key`) and prints it. Setup SHALL lock the console with it and a new tunnel token (SITE-62), keep the token in the config, and on 202 print the code and wait. With no sudo it SHALL say "The console is not locked to this computer" and go on.
 
 #### Scenario: First setup
 - **GIVEN** a user with no passkey

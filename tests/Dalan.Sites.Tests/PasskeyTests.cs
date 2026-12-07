@@ -171,7 +171,7 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Contains("""<main data-kind="login" data-mark="1" data-login="1" data-add="0">""", html);
         Assert.Contains("navigator.credentials.get", html);
         // SITE-60: the owner has a passkey, so a failed try shows the new-device line, never Dalan's login.
-        Assert.DoesNotContain("""id="add"""", html);
+        Assert.DoesNotContain("id=\"add\"", html);
         Assert.Matches("""<p\b[^>]*\bid="newdevice"[^>]*\bhidden\b""", html);
         Assert.Contains("Settings > Add a device", html);
         Assert.DoesNotContain("Add this device", html);
