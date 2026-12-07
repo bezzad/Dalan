@@ -13,9 +13,9 @@ export interface DocLink { text: TextKey; href: string }
 export function docLinks(kind: DocsKind): DocLink[] {
   const llms: DocLink = { text: "docsLlms", href: "/llms.txt" };
   switch (kind) {
-    case "bots": return [{ text: "docsBot", href: "/guide/bot" }, llms];
+    case "bots": return [{ text: "docsBot", href: "/guide/bot" }, { text: "docsConsole", href: "/guide/console" }, llms];
     case "apps": return [{ text: "docsSite", href: "/guide/site" }, { text: "docsDomain", href: "/guide/domain" }, { text: "docsConsole", href: "/guide/console" }, { text: "docsLogin", href: "/guide/login" }, llms];
-    case "keys": return [llms, { text: "docsBot", href: "/guide/bot" }, { text: "docsSite", href: "/guide/site" }];
+    case "keys": return [llms, { text: "docsBot", href: "/guide/bot" }, { text: "docsSite", href: "/guide/site" }, { text: "docsConsole", href: "/guide/console" }];
   }
 }
 

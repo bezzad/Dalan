@@ -1,4 +1,4 @@
-// CLI-162: the console guide (/guide/console): install the agent, a key, a name and the one command
+// CLI-162, CLI-180: the console guide (/guide/console): pick the system and install the agent, a key, a name and the one command
 // `dalan console setup` (CON-28), the passkey, then a live box with "Open console" when the console site is online.
 import { api, type MySites, type Site } from "./api.ts";
 import { errorText } from "./app.ts";
@@ -7,8 +7,8 @@ import { h } from "./dom.ts";
 import { command, flow, keepPlace, readyView, waiting } from "./flow.ts";
 import type { TextKey } from "./i18n.ts";
 import { glyph } from "./icon.ts";
-import { commandPill } from "./osPicker.ts";
-import { siteName } from "./setupFlow.ts";
+import { commandPill, deviceName, osPicker } from "./osPicker.ts";
+import { guessDevice, siteName, type Device } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
 
 type T = (key: TextKey) => string;
@@ -24,6 +24,16 @@ export function consoleNameCandidates(count = 12): string[] {
 /** CLI-164: a site with login mode passkey is the user's console (CON-28 makes it so). */
 export function consoleSiteOf(mine: MySites | null): Site | null {
   return mine?.sites.find(site => site.login_mode === "passkey") ?? null;
+}
+
+/** CLI-180: the systems of the console guide's picker, like the site guide's; only Linux and the Pi run it today. */
+export const consoleDevices: readonly Device[] = ["linux", "pi", "macos", "windows"];
+export const consoleReady: readonly Device[] = ["linux", "pi"];
+
+/** CLI-180: the first system the picker shows: this browser's, when the guide has it. */
+export function firstConsoleDevice(userAgent: string): Device {
+  const guessed = guessDevice(userAgent);
+  return consoleDevices.includes(guessed) ? guessed : "linux";
 }
 
 /** CON-28: the one command, run in the project's folder on the PC. */
@@ -44,6 +54,7 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   const element = h("div", { class: "flow-page" });
   let mine: MySites | null = null;
   let key: string | null = null;
+  let device = firstConsoleDevice(typeof navigator === "object" ? navigator.userAgent : "");
   const nameInput = h("input", {
     id: "console-name", type: "text", dir: "ltr", autocapitalize: "none", autocomplete: "off", spellcheck: "false",
     value: "console",
@@ -86,7 +97,12 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
     drawName();
     const note = (text: TextKey) => h("p", { class: "note" }, t(text));
     keepPlace(element, () => element.replaceChildren(haveBox, flow([
-      { title: t("flowInstall"), body: [note("consoleLinuxNote"), commandPill(installCommands(context.siteUrl).unix, t)] },
+      { title: t("flowInstall"), body: [osPicker(t, consoleDevices, device, picked => {
+        device = picked;
+        draw();
+      }), ...(consoleReady.includes(device)
+        ? [note("consoleUserNote"), commandPill(installCommands(context.siteUrl).unix, t)]
+        : [h("p", { class: "note" }, h("span", { class: "soon" }, t("soon")), " ", t("consoleSoonNote").replace("{os}", t(deviceName[device])))])] },
       { title: t("flowKey"), body: key
         ? [command(mine?.tunnel_url ? loginCommand(key, mine.tunnel_url) : `dalan login ${key}`, t, key), note("keyOnce")]
         : [h("p", {}, t("flowKeyText")), h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: makeKey }, t("makeKey")))] },

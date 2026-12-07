@@ -10,11 +10,11 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 |---|---|---|
 | `/` | Landing | what Dalan does, plans, "Try it" (CLI-26) |
 | `/showcase` | Showcase | listed bots (admin approved) |
-| `/guide` | Guide | pick a plan: bot or site; link to Login with Dalan |
+| `/guide` | Guide | pick a plan: bot or site; buttons to Login with Dalan and the console guide (CLI-180) |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
 | `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-161) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
-| `/guide/console` | Console guide: install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, then a live box with Open console (CLI-162) | `consoleGuide.ts`; needs login and a builder; the Console button and the Documentation menu of My apps |
+| `/guide/console` | Console guide: pick the system (CLI-180) and install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, then a live box with Open console (CLI-162) | `consoleGuide.ts`; needs login and a builder; the Console button, `/guide` and the Documentation menus |
 | `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
 | `/faq`, `/about`, `/privacy` | text pages | |
 | `/contact` | start a support conversation through the footer | visitor or signed in |

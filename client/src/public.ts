@@ -341,7 +341,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("p", {}, product.text),
           linkButton(product.guide, labels[lang].getStarted, { ...navigation, variant: "primary" })))),
         // CLI-97: a site's visitors can log in with Dalan.
-        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), linkButton("/guide/login", t("guideLoginLink"), navigation)));
+        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), linkButton("/guide/login", t("guideLoginLink"), navigation)),
+        // CLI-180: the console guide sits next to the bot and site guides.
+        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideConsoleAsk")), linkButton("/guide/console", t("docsConsole"), navigation)));
       break;
     }
     case "guideBot":
