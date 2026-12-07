@@ -331,7 +331,7 @@ A recognition that ends within five seconds with no words and no error SHALL sho
 - **THEN** a message says nothing was heard
 
 ### Requirement: CON-49 The terminal keys stay above the phone keyboard
-While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until it closes. The only bar above the terminal SHALL be its tab bar (CON-71). The key bar SHALL have no Reconnect key (a dropped shell connects again by itself), SHALL be hidden on a computer and SHALL have no empty band under it.
+While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard; the bottom tabs SHALL be hidden until it closes. The message box SHALL then grow to at most 25% of the visible height. The key bar SHALL have no Reconnect key and SHALL be hidden on a computer.
 
 #### Scenario: Typing in the terminal on a phone
 - **GIVEN** the Terminal tab on a phone
@@ -345,7 +345,13 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 
 #### Scenario: Reconnect
 - **WHEN** the shell's connection drops
-- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar
+- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar (CON-71)
+- **AND** there is no empty band under the key bar
+
+#### Scenario: A long message with a photo on a phone
+- **GIVEN** a chat on a phone with a photo attached and a long message in the box
+- **WHEN** the keyboard opens and covers the lower half of the screen
+- **THEN** the whole message box and its send button are above the keyboard
 
 ### Requirement: CON-53 Check for update from the page
 Under the agent's launcher (`dalan start`, the service), ⚙︎ Settings → Console SHALL have a **Check for update** button beside Restart. It SHALL run the download of `dalan update` (AGT-26, AGT-32), show each step live on the button, let the launcher switch with its health check (AGT-30), and load the page again with the version now running. Only the owner SHALL reach it, and each run SHALL be audited.
@@ -646,4 +652,34 @@ The console SHALL have a Token history page, opened from ⚙︎ Settings and the
 #### Scenario: From Settings
 - **WHEN** the owner opens ⚙︎ Settings → Models, filters, turns a model off and adds a custom one, in both languages and both themes
 - **THEN** the Chat card's model picker shows only the models that are on, with the custom one, and nothing scrolls sideways
+
+### Requirement: CON-75 One account menu for the app and for a chat
+The console SHALL have one account menu component. The header's usage button SHALL open it for the app's default (new
+sessions); the session's account chip SHALL open it for that chat only. Its rows SHALL be the Claude accounts with their
+usage, then the local models that are on. "This PC" SHALL be listed only while it is in use. The menu SHALL fit the screen.
+
+#### Scenario: A chat goes on with a local model
+- **GIVEN** a Claude session and a local model that is on
+- **WHEN** the owner opens the session's account menu and taps the local model
+- **THEN** the chat goes on with that model, and its chip shows the model's name
+- **AND** a later tap on a Claude account brings the chat back to Claude on that account
+
+#### Scenario: The app's default from the header
+- **GIVEN** a session is open
+- **WHEN** the owner opens the header's usage menu and picks a local model
+- **THEN** the same rows are shown as in the session's menu, with Token history under them
+- **AND** new sessions start with that model, and the open session keeps its own model
+
+#### Scenario: This PC is not listed
+- **GIVEN** the accounts This PC and Work, and Work is in use
+- **WHEN** the owner opens either menu
+- **THEN** Work is listed and This PC is not
+
+#### Scenario: A local model as the choice
+- **WHEN** a local model is the choice of the app or of a chat
+- **THEN** its button shows the model's name in place of the usage ring
+
+#### Scenario: A Codex chat
+- **WHEN** the owner opens the menu of a Codex chat
+- **THEN** it lists the Codex accounts (CON-64)
 
