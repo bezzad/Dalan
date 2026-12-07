@@ -111,7 +111,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
-| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › Console |
+| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
 | `name [TEXT]` | The installed app's name (default "Console") |
@@ -124,8 +124,13 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 ## 3. Settings
 
 Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
-the shell, never the public URL. ⚙︎ Settings starts with **General** (CON-47): language, theme, names under the bottom
-tab icons and sessions outside the allowed folders, all kept on this device; the top bar has no language or theme button.
+the shell, never the public URL. ⚙︎ Settings is one list (CON-78): the AI accounts on top (a tap makes one the default,
+`···` opens its page), then **AI** (Chat, Models, Token history, Memory, Projects), **App** (language, names under the
+bottom tab icons, sessions outside the allowed folders, Shell, Automatic update, Console, Log), **Appearance** (Light,
+Dark or System, CON-79) and **Sign out** (CON-80). A row with › opens its page at `#settings/<page>`. Language, theme and
+the two view switches are kept on this device; the top bar has no language or theme button (CON-47). Sign out ends the
+console cookie, clears what the page keeps on this device and goes to Dalan's `/.dalan/logout`, so the next visit needs
+the passkey; accounts and sessions stay on the PC.
 Defaults:
 
 | Setting | Default | Meaning |
@@ -220,6 +225,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/upload` | Upload a file for Claude to read. A photo up to `image_mb` stays in memory and answers `{image}`; any other file is saved and answers `{path}` (CON-54) |
 | GET `/api/image` | A photo: `?id=` from memory (an hour), or `?sid=&ref=line.block` from an allowed session's transcript (CON-54) |
 | POST `/api/settings` | Projects, default account and default Codex account |
+| POST `/api/logout` | Sign out (CON-80): ends the `ac_session` cookie, audited; answers `next`, `/.dalan/logout` behind Dalan, else `./` |
 | POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-63) |
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |

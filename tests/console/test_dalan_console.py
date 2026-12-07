@@ -241,6 +241,18 @@ class Console(unittest.TestCase):
         for bad in ("/static/../store", "/static/%2e%2e/key", "/static/../../etc/passwd", "/static/index.html", "/static/nope.js"):
             self.assertEqual(self.req("GET", bad, self.gw())[0], 404, bad)
 
+    # Rule: CON-80
+    def test_sign_out_ends_the_cookie(self):
+        h, csrf = self.login()
+        status, r, data = self.req("POST", "/api/logout", {**h, "X-CSRF": csrf, "Content-Type": "application/json"}, {})
+        self.assertEqual(status, 200)
+        cookie = r.getheader("Set-Cookie")
+        self.assertTrue(cookie.startswith("ac_session=;"), cookie)
+        self.assertIn("Max-Age=0", cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertEqual(json.loads(data)["next"], "./")  # behind another gateway: load the page again
+        self.assertEqual(self.req("POST", "/api/logout", h, {})[0], 403)  # no csrf: refused like any POST
+
     def test_build_matches_the_page(self):
         h, _ = self.login()
         _, _, page = self.req("GET", "/", self.gw())
