@@ -128,7 +128,7 @@ internal static class PasskeyPage
             <div class="row"><button id="copy" type="button" class="second"><span>{{{Pair("کپی پیوند", "Copy link")}}}</span></button>
             <button id="new" type="button" class="primary"><span>{{{Pair("کد تازه", "New code")}}}</span></button></div>
             <section><h2>{{{Pair("تأیید یک کامپیوتر", "Approve a computer")}}}</h2>
-            {{{Two("کدی را که «dalan console setup» روی کامپیوتر نشان می‌دهد اینجا بزنید.", "Type the code that "dalan console setup" shows on the computer.")}}}
+            {{{Two("کدی را که «dalan console setup» روی کامپیوتر نشان می‌دهد اینجا بزنید.", "Type the code that «dalan console setup» shows on the computer.")}}}
             <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Code">
             <button id="approve" type="button" class="second"><span>{{{Pair("تأیید کامپیوتر", "Approve the computer")}}}</span></button></section>
             <p id="error" role="alert"></p><p id="done" role="status"></p>

@@ -68,7 +68,7 @@ A passkey SHALL be added only with a link from `POST /api/sites/passkeys/links` 
 ### Requirement: SITE-39 Add this device with the Dalan login
 Only for an owner with no passkey and no lock (SITE-60): `/.dalan/passkey/add?r=<path>` SHALL start Dalan's login as SITE-26 does; the passkey page goes there by itself for a browser with no device mark (SITE-55). Back on `/.dalan/callback`, the proxy SHALL check that the user is the owner, make a one-time link (SITE-31) and send the browser to `/.dalan/passkey/register?r=<path>#<token>`, with no login cookie; a failed check shows `login_failed`. For an owner with a passkey or a lock, `/.dalan/passkey/add` SHALL show the page `passkey_proof_required`: "Open this site on a device that has your passkey, then Settings > Add a device".
 
-#### Scenario: The owner adds the first device
+#### Scenario: The owner adds the iPhone
 - **GIVEN** `vault` is in mode `passkey`, its owner has no passkey yet and just logged in on Dalan in this browser
 - **WHEN** the owner opens `vault` on an iPhone, is sent through Dalan's authorize step and back to `/.dalan/callback`
 - **THEN** the browser goes to `/.dalan/passkey/register?r=%2Fnotes#<token>`, the passkey made there is saved, and the next request reaches the site
@@ -86,9 +86,14 @@ Only for an owner with no passkey and no lock (SITE-60): `/.dalan/passkey/add?r=
 - **WHEN** the owner opens `/.dalan/passkey?r=%2Fnotes`
 - **THEN** the page asks for the passkey at once, logs in with it and goes to `/notes`, never to the add page
 
-#### Scenario: A stranger, the owner has a passkey
+#### Scenario: A stranger
 - **WHEN** a visitor with no passkey of the owner's and no mark opens `/.dalan/passkey?r=%2Fnotes`
-- **THEN** the try finds nothing, the page stays with "Try again" and the new-device line, and no Dalan login starts
+- **THEN** the try finds nothing; when the owner has no passkey yet the browser goes to `/.dalan/passkey/add?r=%2Fnotes` and Dalan's login lets only the owner through (SITE-41); when the owner has one, the page stays with "Try again" and the new-device line, and no Dalan login starts
+
+#### Scenario: A browser that has a passkey
+- **GIVEN** the owner logged in with a passkey in this browser before, and the session ended
+- **WHEN** the owner opens `/.dalan/passkey?r=%2Fnotes`
+- **THEN** the page asks for the passkey at once, and it has no "Add this device"
 
 #### Scenario: A browser with the mark, cancelled
 - **GIVEN** the browser has the mark and the owner has a passkey
