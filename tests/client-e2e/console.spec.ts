@@ -1,4 +1,4 @@
-// Rules: CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -106,7 +106,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
 
 // CON-88: a card shows its account as a badge; title and states start at the page's side; Archive and Delete are centred and apart.
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-88 a session card shows its account, two even rows, actions centred and apart (${language}, ${theme})`, async ({ page }) => {
+  test(`CON-88 CON-89 a session card shows its account, two even rows, actions centred and apart (${language}, ${theme})`, async ({ page }) => {
     await page.route("**/console/api/state", async route => {
       const body = await (await route.fetch()).json(); body.default_account = "pc"; await route.fulfill({ json: body });
     });

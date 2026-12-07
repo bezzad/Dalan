@@ -356,7 +356,8 @@ body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-49) */
 .sess.off { opacity: .55; cursor: default; }
 .sess.arch { opacity: .75; }
 .sess-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--console-focus); }
-.sess-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; unicode-bidi: plaintext; text-align: match-parent; }  /* CON-88: both rows start at the page side */
+.sess-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; unicode-bidi: plaintext; text-align: left; }  /* CON-88: both rows start at the page side, whatever the title's language */
+:root[dir="rtl"] .sess-title { text-align: right; }
 .sess-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--console-space-xs) var(--console-size-10); font-size: var(--console-text-12); color: var(--muted); }
 .sess-meta .live { color: var(--brand); }
 .sess-meta .wait { color: var(--warn); font-weight: 600; }

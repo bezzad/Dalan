@@ -8,7 +8,7 @@ can hit the wrong one.
 ## What changes
 - CON-88: a session card shows its Claude account as a badge, like the project badge: the account's name (the default
   account's when the session has none of its own; "This PC" for the PC's own sign-in), its label in the tooltip.
-- A card has two rows: the title, then the states. Both start at the same side, the page's start, in both languages;
+- CON-89: a card has two rows: the title, then the states. Both start at the same side, the page's start, in both languages;
   the title keeps its own reading order.
 - Archive and Delete are centred on the card's height, with a wider gap between them.
 - `docs/CONSOLE-UI.md`. Test: e2e on the Sessions page in both languages.
