@@ -85,3 +85,8 @@ Under the agent's launcher, ⚙︎ Settings → App SHALL have an **Automatic up
 - **GIVEN** a downloaded update waits for an idle console
 - **WHEN** the owner presses the button
 - **THEN** the agent switches at once, as in CON-53
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: CON-47 App settings live in Settings → General`
+- TO: `### Requirement: CON-47 App settings live in Settings → App`
