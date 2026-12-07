@@ -1,16 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: CON-84 Every system
-The console SHALL run on Linux, macOS and Windows with the same commands. On Windows the terminal SHALL be a ConPTY
-and the default shell PowerShell (`pwsh` when installed, else Windows PowerShell); on Linux and macOS a pty with the
-login shell (`bash`, macOS `zsh`). A program name (`claude`, `codex`) SHALL be found on PATH with the system's own
-extensions (Windows: PATHEXT); an npm `.cmd` launcher SHALL run the program it points to, so arguments with new lines
-reach it whole. Folders SHALL be compared with the system's separator and case rules (Windows: `\` or `/`, any case).
+The console SHALL run on Linux, macOS and Windows with the same commands: a terminal on a pty (Windows: ConPTY,
+default shell PowerShell), `claude` and `codex` found on PATH with the system's own extensions (an npm `.cmd`
+launcher runs the program it points to), and folders compared with the system's rules.
 
 #### Scenario: Windows launcher
 - **GIVEN** Windows, and `claude.cmd` on PATH that runs `node "%dp0%\node_modules\@anthropic-ai\claude-code\cli.js" %*`
 - **WHEN** the console starts Claude
 - **THEN** it runs `node` with that `cli.js` and the arguments, with no `cmd.exe` between
+
+#### Scenario: Windows shell
+- **GIVEN** Windows, with `pwsh` on PATH
+- **WHEN** the owner opens a shell
+- **THEN** it is `pwsh -NoLogo` on a ConPTY; without `pwsh` it is `powershell -NoLogo`
 
 #### Scenario: Windows folders
 - **GIVEN** Windows and a project folder `C:\Work\App`
