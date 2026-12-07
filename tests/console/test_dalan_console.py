@@ -4,15 +4,20 @@ import base64
 import faulthandler
 import http.client
 import http.server
+import html
 import json
 import os
+import re
 import socket
 import stat
+import struct
 import subprocess
 import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -234,6 +239,24 @@ class Console(unittest.TestCase):
         self.assertIn("HttpOnly; SameSite=Strict", r.getheader("Set-Cookie"))
         self.assertIn(b'<link rel="manifest" href="data:application/manifest+json,', body)
         self.assertNotIn(b"{{", body)
+
+    # Rule: CON-83
+    def test_manifest_has_a_maskable_icon(self):
+        body = self.req("GET", "/", self.gw())[2].decode()
+        uri = html.unescape(re.search(r'<link rel="manifest" href="([^"]+)"', body).group(1))
+        m = json.loads(urllib.parse.unquote(uri.split(",", 1)[1]))
+        masks = [i for i in m["icons"] if "maskable" in i["purpose"].split()]
+        self.assertEqual(len(masks), 1, m["icons"])
+        self.assertEqual((masks[0]["purpose"], masks[0]["sizes"], masks[0]["type"]), ("maskable", "512x512", "image/png"))
+        png = base64.b64decode(masks[0]["src"].split(",", 1)[1])
+        self.assertEqual(struct.unpack(">II", png[16:24]), (512, 512))
+        self.assertEqual(png[25], 2)  # RGB: no clear pixels
+        idat, i = b"", 8
+        while i < len(png):
+            n, kind = struct.unpack(">I4s", png[i:i + 8])
+            if kind == b"IDAT": idat += png[i + 8:i + 8 + n]
+            i += 12 + n
+        self.assertEqual("#" + zlib.decompress(idat)[1:4].hex(), m["background_color"])  # first pixel = ground
 
     # Rule: CON-25
     def test_static_files_and_traversal(self):
