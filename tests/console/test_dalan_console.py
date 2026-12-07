@@ -31,11 +31,13 @@ CONSOLE = HOME / ".config/dalan/console"
 WORK, OUTSIDE = TMP / "work", TMP / "outside"
 SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 SID_OUT = "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee"
+SID_PR = "99999999-bbbb-cccc-dddd-eeeeeeeeeeee"  # CON-92..94: its own session, so a chat the console opens disturbs no other test
+GH = TMP / "gh"
 TOKEN = "sk-ant-oat01-" + "x" * 40
 OTHER = "sk-ant-oat01-" + "o" * 40  # another tool's token: in ~/.claude/settings.json and the inherited env
 USER_SETTINGS = HOME / ".claude/settings.json"
 ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"), "FAKE_CODEX_LOG": str(TMP / "codex.log"),
-       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
+       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "FAKE_GH_DIR": str(GH), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
 ENV.pop("DALAN_CONSOLE_HOME", None)
 ENV.pop("CODEX_HOME", None)
 PC_CODEX = HOME / ".codex"
@@ -133,6 +135,7 @@ class Console(unittest.TestCase):
         cls.settings_before = USER_SETTINGS.read_bytes()
         transcript(SID, WORK, "سلام، این سشن داخل پوشه است")
         transcript(SID_OUT, OUTSIDE, "outside")
+        transcript(SID_PR, WORK, "open a pull request")
         cls.port = free_port()
         for args in (["init"], ["enable"], ["port", str(cls.port)], ["projects", "add", "work", str(WORK)]):
             code, out = cli(*args)
@@ -142,6 +145,10 @@ class Console(unittest.TestCase):
         cfg.write_text((HERE / "fake-claude").read_text())
         cfg.chmod(0o755)
         cls.set_claude(str(cfg))
+        GH.mkdir()
+        gh = TMP / "bin" / "gh"
+        gh.write_text((HERE / "fake-gh").read_text())
+        gh.chmod(0o755)
         cdx = TMP / "bin" / "codex"
         cdx.write_text((HERE / "fake-codex").read_text())
         cdx.chmod(0o755)
@@ -517,6 +524,80 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "exit", timeout=2)
         s.send({"t": "close"})
         s.close()
+        time.sleep(0.3)
+
+    # -- CON-92..94: the PR watch ------------------------------------------------------------------------------------
+    @staticmethod
+    def pr(n, state="OPEN", checks=(), title="Add a thing"):
+        rollup = [{"__typename": "CheckRun", "name": name, "status": "COMPLETED" if c else "IN_PROGRESS", "conclusion": c or ""}
+                  for name, c in checks]
+        (GH / f"o_r_{n}.json").write_text(json.dumps({"number": n, "title": title, "state": state, "url": f"https://github.com/o/r/pull/{n}",
+                                                      "statusCheckRollup": rollup}))
+
+    def session_prs(self, sid):
+        h, _ = self.login()
+        _, _, data = self.req("GET", "/api/sessions", h)
+        return next(x for x in json.loads(data) if x["id"] == sid).get("prs", [])
+
+    # Rule: CON-92
+    # Rule: CON-93
+    # Rule: CON-94
+    def test_the_console_watches_the_pull_requests_of_a_session(self):
+        self.assertEqual(cli("prs", "interval", "1")[0], 0)
+        self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
+        self.pr(3, state="MERGED", checks=[("build", "SUCCESS")], title="Old one")
+        s, _, _ = self.chat(sid=SID_PR, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "open pr"})
+        s.until(lambda e: e.get("t") == "done")
+        ev, _ = s.until(lambda e: e.get("t") == "prs" and any(p["n"] == 7 and p["state"] == "pending" for p in e["list"]))
+        p7 = next(p for p in ev["list"] if p["n"] == 7)
+        self.assertEqual((p7["repo"], p7["url"], p7["title"]), ("o/r", "https://github.com/o/r/pull/7", "Add a thing"))
+        time.sleep(2.5)  # several checks: the merged #3 is gone and never told
+        self.assertEqual([p["n"] for p in self.session_prs(SID_PR)], [7])
+        # CI passes: the open chat is told once, as a console message
+        self.pr(7, checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+        self.assertTrue(told["text"].startswith("[Console PR watch] PR #7 (o/r)"), told["text"])
+        self.assertIn("passed", told["text"])
+        s.until(lambda e: e.get("t") == "done")
+        self.assertEqual(self.session_prs(SID_PR)[0]["state"], "success")
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.5)
+        # CI fails with no chat open: the console opens the session itself (--resume) and tells it
+        (TMP / "fake.log").write_text("")
+        self.pr(7, checks=[("build", "FAILURE"), ("lint", "SUCCESS")])
+        msg = None
+        for _ in range(100):
+            msgs = [x["message"]["content"] for x in fake_log() if x.get("type") == "user" and isinstance(x["message"]["content"], str)]
+            if msgs:
+                msg = msgs[-1]
+                break
+            time.sleep(0.1)
+        self.assertIsNotNone(msg, "the session was not told")
+        self.assertIn("CI failed: build", msg)
+        self.assertNotIn("lint", msg)
+        started = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], SID_PR)
+        self.assertIn("watches", started["argv"][started["argv"].index("--append-system-prompt") + 1])
+        # merged: told once, the badge turns violet and stays for pr_watch_keep
+        self.pr(7, state="MERGED", checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        for _ in range(100):
+            if any("was merged" in x["message"]["content"] for x in fake_log() if x.get("type") == "user" and isinstance(x["message"]["content"], str)):
+                break
+            time.sleep(0.1)
+        time.sleep(2.5)
+        merged = [x for x in fake_log() if x.get("type") == "user" and "was merged" in str(x["message"]["content"])]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(self.session_prs(SID_PR)[0]["state"], "merged")
+        code, out = cli("prs")
+        self.assertIn("PR #7", out)
+        cli("prs", "interval", "60")
+        late, _, _ = self.chat(sid=SID_PR, account="pc")  # the console's own chat: close it
+        late.until(lambda e: e.get("t") == "state")
+        late.send({"t": "close"})
+        late.close()
         time.sleep(0.3)
 
     # Rule: CON-77
