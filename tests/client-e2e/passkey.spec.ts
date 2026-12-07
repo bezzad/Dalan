@@ -54,3 +54,32 @@ test("SITE-56 the add page makes the passkey at once when there is none", async 
   await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
   await page.waitForURL("**/passkey-done?by=register");
 });
+
+/** SITE-59: the browser refuses every new passkey, the way Windows does with no "Windows Hello" choice. */
+async function refuseCreate(page: Page) {
+  await page.addInitScript(() => {
+    navigator.credentials.create = () => Promise.reject(new DOMException("refused", "NotAllowedError"));
+  });
+}
+
+test.describe("SITE-59 on Windows", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36" });
+
+  test("SITE-59 a refused passkey on Windows shows the Windows Hello hint", async ({ page }) => {
+    await refuseCreate(page);
+    await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
+    await expect(page.locator("#go")).toBeEnabled();
+    await expect(page.locator("#hint")).toBeHidden();
+    await page.locator("#go").click();
+    await expect(page.locator("#error")).toContainText("Cancelled");
+    await expect(page.locator("#hint")).toBeVisible();
+  });
+});
+
+test("SITE-59 no Windows hint on other systems", async ({ page }) => {
+  await refuseCreate(page);
+  await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
+  await page.locator("#go").click();
+  await expect(page.locator("#error")).toContainText("Cancelled");
+  await expect(page.locator("#hint")).toBeHidden();
+});

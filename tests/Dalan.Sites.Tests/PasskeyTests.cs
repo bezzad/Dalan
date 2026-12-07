@@ -775,6 +775,23 @@ public class PasskeyTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "SITE-59")]
+    public async Task SITE59_the_add_page_has_the_hidden_Windows_Hello_hint_and_the_login_page_not()
+    {
+        await using var app = await StartAsync(postgres);
+        await OwnerAsync(app);
+
+        var add = await (await app.Visitor("vault").GetAsync("/.dalan/passkey/register", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var login = await (await app.Visitor("vault").GetAsync("/.dalan/passkey", Cancel)).Content.ReadAsStringAsync(Cancel);
+
+        Assert.Contains("<p id=\"hint\" class=\"translation\" hidden>", add);
+        Assert.Contains("Windows Hello", add);
+        Assert.Contains("Sign-in options", add);
+        Assert.Contains("Edge", add);
+        Assert.DoesNotContain("id=\"hint\"", login);
+    }
+
+    [Fact]
     [Trait("Rule", "SITE-40")]
     public async Task SITE40_the_owner_hears_of_every_new_passkey()
     {

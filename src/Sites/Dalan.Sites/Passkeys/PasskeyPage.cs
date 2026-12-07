@@ -37,6 +37,13 @@ internal static class PasskeyPage
         var nameField = register
             ? $"""<label><span>{Paired("نام این دستگاه", "Name of this device", english)}</span><input id="name" maxlength="60" dir="auto" autocomplete="off"></label>"""
             : "";
+        // SITE-59: on Windows, a failed try on the add page shows how to reach Windows Hello.
+        var hint = register
+            ? $"""<p id="hint" class="translation" hidden>{Paired(
+                "روی ویندوز «Windows Hello» را انتخاب کنید. اگر نبود، اول در Settings › Accounts › Sign-in options یک PIN بسازید، یا یک پیوند تازه بگیرید و در Edge باز کنید.",
+                "On Windows pick \"Windows Hello\". Not there? Set a PIN in Settings > Accounts > Sign-in options first, or open a new link in Edge.",
+                english)}</p>"""
+            : "";
         // SITE-55: the login page offers account sign-in only after a failed passkey attempt.
         var second = register ? "" : $"""<a id="add" class="button second" href="/.dalan/passkey/add" hidden><span>{Paired("ورود با حساب دالان", "Log in with Dalan", english)}</span></a>""";
         return $$$"""
@@ -61,6 +68,7 @@ internal static class PasskeyPage
             {{{nameField}}}
             <button id="go" type="button" class="primary"><span>{{{button}}}</span></button>
             <p id="error" role="alert"></p>
+            {{{hint}}}
             {{{second}}}
             <small dir="ltr">{{{WebUtility.HtmlEncode(site)}}} · Dalan</small>
             </main>
