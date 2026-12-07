@@ -1018,6 +1018,32 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
   });
 }
 
+// CON-91: a phone has no hover, so an account with no numbers says why in a visible line
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-91 the usage menu shows why an account has no numbers (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "friend", label: "Friend", added: "", note: "" });
+      state.default_account = "pc";
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "no Claude login on the PC" },
+      { name: "friend", error: "Claude answered 401: OAuth token has expired" },
+    ] }));
+    await openNewSession(page, lang, "light");
+    await expect(page.locator("#btn-usage .usage-num")).toHaveText("– · –");
+    await page.locator("#btn-usage").click();
+    const pc = page.locator('#usage-pop .account-option[data-choice="pc"] .usage-why small');
+    await expect(pc).toBeVisible();
+    await expect(pc).toHaveText(lang === "fa" ? /وارد نشده/ : /not signed in to Claude/);
+    const friend = page.locator('#usage-pop .account-option[data-choice="friend"] .usage-why small');
+    await expect(friend).toBeVisible();
+    await expect(friend).toHaveText("Claude answered 401: OAuth token has expired");
+  });
+}
+
 // CON-72: each project has an icon in its colour before its name everywhere; ⚙︎ Settings picks it like Claude does.
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-72 a project's coloured icon comes before its name and is picked in Settings (${language}, ${theme})`, async ({ page }) => {
