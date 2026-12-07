@@ -54,7 +54,7 @@ sealed class Term : Hub
         }
         else
         {
-            argv = Programs.ShellArgv(cfg.Shell, OperatingSystem.IsWindows());  // CON-81
+            argv = Programs.ShellArgv(cfg.Shell, OperatingSystem.IsWindows());  // CON-84
             Accounts.NoClaudeEnv(env);
         }
         env["TERM"] = "xterm-256color";

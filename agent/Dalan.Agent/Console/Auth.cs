@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace Dalan.WebConsole;
 
-/// <summary>CON-82: the agent's proof that a request came through it: a random secret made at each start, kept only in
+/// <summary>CON-85: the agent's proof that a request came through it: a random secret made at each start, kept only in
 /// this process's memory, and added by the agent as <see cref="Header"/> to its console site's requests only.</summary>
 public static class AgentProof
 {
@@ -49,7 +49,7 @@ static class Auth
     }
 
     /// <summary>Dalan's "Only me, with my passkey" can add no header, so the console checks that (1) the connection
-    /// is from loopback and from the local Dalan agent (its proof, CON-82; on Linux also a socket of this same OS user,
+    /// is from loopback and from the local Dalan agent (its proof, CON-85; on Linux also a socket of this same OS user,
     /// for a console run by hand in its own process); (2) it was forwarded for
     /// public_url's host; (3) public_url still sends a visitor to the passkey page (<see cref="Guard"/>).</summary>
     static (string?, double, string) DalanPasskey(Request r, Cfg cfg)

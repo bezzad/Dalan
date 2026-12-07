@@ -112,7 +112,7 @@ static async Task<int> SetupAsync(string[] args)
         else if (args[i] == "--name" && i + 1 < args.Length) name = args[++i].ToLowerInvariant();
         else throw new AgentStopException("Use: dalan console setup [--name <name>] [--no-service]");
     }
-    // CON-28, CON-81: every system; root only exists on Linux and macOS.
+    // CON-28, CON-84: every system; root only exists on Linux and macOS.
     if (!OperatingSystem.IsWindows() && Dalan.WebConsole.Libc.GetEUid() == 0) throw new AgentStopException("Run it as your own user, not as root.");
     var file = ConfigFile.Default();
     var config = file.Load();

@@ -37,7 +37,7 @@ sealed class Cfg(JsonObject raw)
         ["shell_enabled"] = true,          // CON-19: the 🐚 Shell; ⚙︎ Settings or `dalan console shell off` turns it off
         ["shell_reauth"] = 600,            // seconds: a new shell needs a login newer than this
         ["shell_idle"] = 900,              // seconds: all shells close when no page has watched any shell this long (CON-71)
-        ["shell"] = DefaultShell(),        // CON-81: Windows: PowerShell
+        ["shell"] = DefaultShell(),        // CON-84: Windows: PowerShell
         ["upload_mb"] = 20,
         ["image_mb"] = 5,                  // CON-54: a photo up to this goes to Claude inside the message, kept only in memory
         ["deny_rules"] = J.Arr(["Read(~/.ssh/**)", "Edit(~/.ssh/**)", "Read(~/.gnupg/**)", "Edit(~/.gnupg/**)",
@@ -163,7 +163,7 @@ static class Policy
         var p = Expand(path);
         if (baseDir != null && !Path.IsPathRooted(p)) p = Path.Combine(baseDir, p);
         var real = Real(p);
-        return allowed.Any(r => Programs.Under(real, r, OperatingSystem.IsWindows()));  // CON-81: Windows' own rules
+        return allowed.Any(r => Programs.Under(real, r, OperatingSystem.IsWindows()));  // CON-84: Windows' own rules
     }
 
     static readonly string[] PathKeys = ["file_path", "path", "notebook_path"];

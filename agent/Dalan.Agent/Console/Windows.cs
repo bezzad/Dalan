@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Dalan.WebConsole;
 
-/// <summary>CON-04, CON-81: Windows keeps the data key in the file `key` sealed with DPAPI for this Windows user, so a
+/// <summary>CON-04, CON-84: Windows keeps the data key in the file `key` sealed with DPAPI for this Windows user, so a
 /// copied folder opens on no other account or PC.</summary>
 sealed partial class DpapiKey : IKeyStore
 {
@@ -57,7 +57,7 @@ sealed partial class DpapiKey : IKeyStore
     }
 }
 
-/// <summary>CON-81: a program on a Windows pseudo console (ConPTY, Windows 10 1809 and newer). The console's two pipes
+/// <summary>CON-84: a program on a Windows pseudo console (ConPTY, Windows 10 1809 and newer). The console's two pipes
 /// carry UTF-8 and VT sequences, like a Unix pty. When the program ends, the pseudo console is closed, so the output
 /// pipe ends and the reader stops.</summary>
 sealed unsafe partial class WindowsPty : IPty

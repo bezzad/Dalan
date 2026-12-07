@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Dalan.WebConsole;
 
-/// <summary>A program on a pseudo-terminal. One interface for every OS (CON-81): <see cref="UnixPty"/> on Linux and
+/// <summary>A program on a pseudo-terminal. One interface for every OS (CON-84): <see cref="UnixPty"/> on Linux and
 /// macOS, <see cref="WindowsPty"/> (ConPTY) on Windows.</summary>
 interface IPty
 {

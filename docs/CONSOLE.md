@@ -175,7 +175,7 @@ The console listens on loopback only, so the only way in from outside is the Dal
 
 - **`auth dalan`** (for Dalan users): the site is locked with `dalan passkey on <site>` ("Only me, with my
   passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks three things:
-  the request comes from the local agent (CON-82: the agent adds a secret it makes at each start and keeps only in
+  the request comes from the local agent (CON-85: the agent adds a secret it makes at each start and keeps only in
   memory; on Linux a console run by hand in its own process is also taken from a socket of this same OS user,
   `/proc/net/tcp`), it was forwarded for
   `public_url`'s host, and `public_url` still sends a visitor to the passkey page (it asks Dalan, cached briefly).
@@ -220,7 +220,7 @@ phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent �
   stream to the page and answers permission requests. Codex runs as `codex exec --json`.
 - Sessions are Claude's own transcripts (`~/.claude/projects`), so a session started on the computer can be
   resumed on the phone and back. A lock keeps one session driven from one place.
-- The terminal is a real pty: `posix_openpt` + `posix_spawn` on Linux and macOS, ConPTY on Windows (CON-81). The
+- The terminal is a real pty: `posix_openpt` + `posix_spawn` on Linux and macOS, ConPTY on Windows (CON-84). The
   Shell tab starts the login shell (`bash`, macOS `zsh`), on Windows PowerShell (`pwsh` when installed); `shell`
   changes it. On Windows, `claude` and `codex` are found with PATHEXT, and an npm `.cmd` runs its real program.
 

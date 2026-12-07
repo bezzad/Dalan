@@ -200,7 +200,7 @@ static class Proc
     public static string? Which(string cmd) => Programs.Find(cmd, Environment.GetEnvironmentVariable("PATH") ?? "",
         Environment.GetEnvironmentVariable("PATHEXT"), OperatingSystem.IsWindows(), File.Exists);
 
-    /// <summary>CON-81: argv as the OS runs it. Windows: the full path with its extension, and an npm `.cmd` launcher
+    /// <summary>CON-84: argv as the OS runs it. Windows: the full path with its extension, and an npm `.cmd` launcher
     /// replaced by the program it runs (cmd.exe would cut an argument at its first new line). Elsewhere: as is.</summary>
     public static List<string> Resolve(IReadOnlyList<string> argv)
     {
@@ -215,7 +215,7 @@ static class Proc
             : ["cmd.exe", "/d", "/c", path, .. argv.Skip(1)];
     }
 
-    /// <summary>A ProcessStartInfo for argv (resolved, CON-81), with no shell and no window.</summary>
+    /// <summary>A ProcessStartInfo for argv (resolved, CON-84), with no shell and no window.</summary>
     public static ProcessStartInfo Info(IReadOnlyList<string> argv)
     {
         var a = Resolve(argv);

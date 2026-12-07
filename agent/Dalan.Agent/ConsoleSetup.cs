@@ -44,7 +44,7 @@ public static class ConsoleSetup
         return config with { Sites = sites };
     }
 
-    /// <summary>CON-82: the console site's requests also carry the agent's in-memory proof, so the console knows they came
+    /// <summary>CON-85: the console site's requests also carry the agent's in-memory proof, so the console knows they came
     /// through this agent on every system. No other site gets it.</summary>
     public static Dictionary<string, KeyValuePair<string, string>[]> WithProof(Dictionary<string, KeyValuePair<string, string>[]> headers,
         IEnumerable<SiteEntry> sites)

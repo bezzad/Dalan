@@ -1,4 +1,4 @@
-// Rules: CLI-162, CLI-164, CLI-174, CLI-180, CON-38, CON-81
+// Rules: CLI-162, CLI-164, CLI-174, CLI-180, CON-38, CON-84
 // The console guide: its address, the console site's name and the one ready command (CON-28).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ test("CLI-162: the console guide is a public page linked from My apps", () => {
 
 test("CLI-180: every system in the picker, every guide menu links the console guide", () => {
   assert.deepEqual([...consoleDevices], ["linux", "pi", "macos", "windows"]);
-  // CON-81: every system has its install line; Windows in PowerShell.
+  // CON-84: every system has its install line; Windows in PowerShell.
   assert.deepEqual(consoleInstall("https://dalanet.ir", "windows"), { code: "irm https://dalanet.ir/install.ps1 | iex", powershell: true, note: "consoleWindowsNote" });
   for (const device of ["linux", "pi", "macos"] as const) {
     assert.deepEqual(consoleInstall("https://dalanet.ir", device), { code: "curl -fsSL https://dalanet.ir/install.sh | sh", powershell: false, note: "consoleUserNote" });

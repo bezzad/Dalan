@@ -3,11 +3,11 @@ using Dalan.WebConsole;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>CON-81, CON-82: the console on Linux, macOS and Windows. The Windows rules are pure, so they run here too.</summary>
+/// <summary>CON-84, CON-85: the console on Linux, macOS and Windows. The Windows rules are pure, so they run here too.</summary>
 public class ConsoleSystemsTests
 {
     [Fact]
-    [Trait("Rule", "CON-81")]
+    [Trait("Rule", "CON-84")]
     public void CON81_windows_finds_a_program_with_its_own_extensions()
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\npm\claude", @"C:\npm\claude.cmd", @"C:\bin\codex.exe" };
@@ -23,7 +23,7 @@ public class ConsoleSystemsTests
     }
 
     [Fact]
-    [Trait("Rule", "CON-81")]
+    [Trait("Rule", "CON-84")]
     public void CON81_an_npm_launcher_runs_its_program_with_no_cmd_between()
     {
         const string node = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n" +
@@ -40,7 +40,7 @@ public class ConsoleSystemsTests
     }
 
     [Fact]
-    [Trait("Rule", "CON-81")]
+    [Trait("Rule", "CON-84")]
     public void CON81_a_windows_command_line_keeps_every_argument_whole()
     {
         Assert.Equal(@"C:\x\claude.exe -p", Programs.CommandLine([@"C:\x\claude.exe", "-p"]));
@@ -52,7 +52,7 @@ public class ConsoleSystemsTests
     }
 
     [Fact]
-    [Trait("Rule", "CON-81")]
+    [Trait("Rule", "CON-84")]
     public void CON81_windows_folders_use_either_slash_and_any_case()
     {
         Assert.True(Programs.Under(@"c:\work\app\src\a.cs", @"C:\Work\App", true));
@@ -65,7 +65,7 @@ public class ConsoleSystemsTests
     }
 
     [Fact]
-    [Trait("Rule", "CON-81")]
+    [Trait("Rule", "CON-84")]
     public void CON81_the_shell_is_powershell_with_no_banner_on_windows_and_a_login_shell_elsewhere()
     {
         Assert.Equal(["pwsh", "-NoLogo"], Programs.ShellArgv("pwsh", true));
@@ -76,7 +76,7 @@ public class ConsoleSystemsTests
     }
 
     [Fact]
-    [Trait("Rule", "CON-82")]
+    [Trait("Rule", "CON-85")]
     public void CON82_only_the_console_site_gets_the_agents_proof_and_a_guess_is_not_it()
     {
         var mine = new Dictionary<string, KeyValuePair<string, string>[]>(StringComparer.OrdinalIgnoreCase)

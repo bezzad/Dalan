@@ -26,7 +26,7 @@ export function consoleSiteOf(mine: MySites | null): Site | null {
   return mine?.sites.find(site => site.login_mode === "passkey") ?? null;
 }
 
-/** CLI-180, CON-81: the systems of the console guide's picker, like the site guide's; the console runs on each. */
+/** CLI-180, CON-84: the systems of the console guide's picker, like the site guide's; the console runs on each. */
 export const consoleDevices: readonly Device[] = ["linux", "pi", "macos", "windows"];
 
 /** CLI-180: the install line of a system (Windows: PowerShell) and the note above it. */

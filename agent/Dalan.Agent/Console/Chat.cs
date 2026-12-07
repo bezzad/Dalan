@@ -163,7 +163,7 @@ sealed partial class Chat : Hub
     {
         settings = Accounts.RunSettings(cfg, Cwd, Account, Model, Project);
         memo = Memory.Prompt(Project);
-        var argv = Proc.Resolve(Argv());  // CON-81
+        var argv = Proc.Resolve(Argv());  // CON-84
         var psi = new ProcessStartInfo(argv[0])
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
@@ -705,7 +705,7 @@ sealed partial class Chat : Hub
         argv.AddRange(files.Select(f => "--image=" + f));
         argv.Add("-");
         argv.InsertRange(1, CodexAccounts.Env(psi.Environment, CodexAccount));  // CON-62: a named account runs in its own folder
-        var run = Proc.Resolve([cfg.Codex, .. argv]);  // CON-81
+        var run = Proc.Resolve([cfg.Codex, .. argv]);  // CON-84
         psi.FileName = run[0];
         foreach (var a in run.Skip(1)) psi.ArgumentList.Add(a);
         try { codex = Process.Start(psi)!; }

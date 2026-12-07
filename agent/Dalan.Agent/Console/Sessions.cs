@@ -438,7 +438,7 @@ static partial class Sessions
         return "";
     }
 
-    /// <summary>CON-81: macOS and Windows have no /proc: the process's name must be claude's (or node's, for npm).</summary>
+    /// <summary>CON-84: macOS and Windows have no /proc: the process's name must be claude's (or node's, for npm).</summary>
     static string StopByName(int pid)
     {
         try

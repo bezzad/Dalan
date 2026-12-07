@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Dalan.WebConsole;
 
-/// <summary>CON-81: how a program name becomes what the OS runs, on every system. Pure parts, so tests run anywhere.</summary>
+/// <summary>CON-84: how a program name becomes what the OS runs, on every system. Pure parts, so tests run anywhere.</summary>
 public static class Programs
 {
     const string DefaultPathExt = ".COM;.EXE;.BAT;.CMD";

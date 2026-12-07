@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-81 Every system
+### Requirement: CON-84 Every system
 The console SHALL run on Linux, macOS and Windows with the same commands. On Windows the terminal SHALL be a ConPTY
 and the default shell PowerShell (`pwsh` when installed, else Windows PowerShell); on Linux and macOS a pty with the
 login shell (`bash`, macOS `zsh`). A program name (`claude`, `codex`) SHALL be found on PATH with the system's own
@@ -16,7 +16,7 @@ reach it whole. Folders SHALL be compared with the system's separator and case r
 - **GIVEN** Windows and a project folder `C:\Work\App`
 - **THEN** `c:\work\app\src\a.cs` is inside it and `C:\Work\Apple` is not
 
-### Requirement: CON-82 The agent proves itself
+### Requirement: CON-85 The agent proves itself
 The agent SHALL make a random secret at each start, keep it only in memory, and add it as the header
 `X-Dalan-Console-Agent` to every request it forwards to its console site (replacing one a visitor sent); it SHALL add
 it to no other site. With `auth dalan`, a loopback request with that header SHALL count as from the local agent on
@@ -42,7 +42,7 @@ Settings, secrets and accounts SHALL be one JSON document sealed with AES-GCM-25
 - **THEN** the console does not open the store
 
 ### Requirement: CON-26 Behind Dalan's passkey
-With `auth dalan` the console SHALL answer only a request from the local agent (CON-82) forwarded for its `url`, while that site still sends a visitor to Dalan's passkey page (SITE-29); otherwise 401.
+With `auth dalan` the console SHALL answer only a request from the local agent (CON-85) forwarded for its `url`, while that site still sends a visitor to Dalan's passkey page (SITE-29); otherwise 401.
 
 #### Scenario: Wrong host
 - **WHEN** a request is forwarded for another host
