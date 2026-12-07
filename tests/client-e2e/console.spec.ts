@@ -1150,6 +1150,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(pop).toBeHidden();
     await expect(head.locator(".ring")).toHaveCount(1);
     await expect(head.locator(".usage-num")).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");
+    await expect(head).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");  // only the numbers: no "null" before them
     await expect(chip).toContainText("qwen3");
     expect(await page.evaluate("S.model")).toBe("ollama:qwen3");
     // a Claude account in the chat's menu brings the chat back to Claude
