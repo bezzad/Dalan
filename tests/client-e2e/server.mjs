@@ -189,8 +189,9 @@ function passkeyAnswer(request, response, path) {
   const mark = /(?:^|; )mark=1/.test(request.headers.cookie ?? "") ? "1" : "0";
   const second = kind === "login" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>' : "";
   const name = kind === "register" ? '<label>Name<input id="name"></label>' : "";
+  const hint = kind === "register" ? '<p id="hint" hidden>On Windows pick "Windows Hello".</p>' : "";
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta charset="utf-8"><title>passkey</title></head><body>
-<main data-kind="${kind}" data-mark="${mark}" data-login="1">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${second}</main>
+<main data-kind="${kind}" data-mark="${mark}" data-login="1">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${hint}${second}</main>
 <script>${readFileSync(passkeyScript, "utf8")}</script></body></html>`);
   return true;
 }
