@@ -6,16 +6,30 @@ package, no extra download). Dalan carries the page to your phone over the agent
 needs no public IP. Rules: `openspec/specs/console/spec.md`; the next stages: `openspec/changes/m100-dalan-console`.
 Code: `agent/Dalan.Agent/Console/` (its `README.md` has the file and data details). Tests: `tests/console/run`.
 
-## 1. Quick start (Linux)
+## 1. Quick start (Linux, macOS, Windows)
 
-The easy way: on Dalan, **My apps → Console** (`/guide/console`) gives the commands with your key and name filled in.
-On the computer, as your own user (never root), in your project's folder:
+The easy way: on Dalan, **My apps → Console** (`/guide/console`) gives the commands for your system with your key and
+name filled in. On the computer, as your own user (never root or Administrator), in your project's folder. Claude Code
+(and Codex, if you use it) must already be installed and logged in on this computer.
+
+Linux, Raspberry Pi and macOS, in a terminal:
 
 ```sh
 curl -fsSL https://dalans.ir/install.sh | sh          # or: dalan update
 dalan login <key>                                      # once; Dalan makes the key in the guide
 dalan console setup --name mypc                        # once (CON-28)
 ```
+
+Windows, in PowerShell (Windows 10 1809 or newer, or Windows 11):
+
+```powershell
+irm https://dalans.ir/install.ps1 | iex                # or: dalan update
+dalan login <key>
+dalan console setup --name mypc
+```
+
+The service is systemd on Linux, launchd on macOS and the user's "Run" key on Windows (AGT-14), so the console starts
+again after a restart or a new login.
 
 `setup` keeps the site `mypc`, sets it to "only me, with my passkey", turns the console on with `auth dalan` and the
 site's address, adds the current folder as a project when there is none, saves `mypc` as the console site and
@@ -101,7 +115,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 
 | Command | What it does |
 |---|---|
-| `setup [--name NAME] [--no-service]` | Everything of section 1 in one step (Linux) |
+| `setup [--name NAME] [--no-service]` | Everything of section 1 in one step (every system) |
 | `serve` | Run the console's web server (loopback only; refuses root) |
 | `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
@@ -162,7 +176,9 @@ The console listens on loopback only, so the only way in from outside is the Dal
 
 - **`auth dalan`** (for Dalan users): the site is locked with `dalan passkey on <site>` ("Only me, with my
   passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks three things:
-  the connection comes from the agent of this same OS user (Linux: from `/proc/net/tcp`), it was forwarded for
+  the request comes from the local agent (CON-85: the agent adds a secret it makes at each start and keeps only in
+  memory; on Linux a console run by hand in its own process is also taken from a socket of this same OS user,
+  `/proc/net/tcp`), it was forwarded for
   `public_url`'s host, and `public_url` still sends a visitor to the passkey page (it asks Dalan, cached briefly).
   If someone turns the passkey off, the console stops letting anyone in.
 - **`auth proxy`** (for another gateway): the gateway sends the secret of `dalan console init` in `X-Console-Auth`
@@ -171,13 +187,15 @@ The console listens on loopback only, so the only way in from outside is the Dal
 After that check the page gets a signed cookie `ac_session` (HttpOnly, SameSite=Strict, Secure on https) and every
 POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line).
 
-Limit today: `auth dalan` works on Linux only (macOS and Windows have no `/proc` check yet); use `auth proxy` there.
+`auth dalan` works the same on Linux, macOS and Windows when the agent runs the console (`dalan console setup`). Run
+by hand (`dalan console serve` and `dalan http` in two processes), it works on Linux only; elsewhere use `setup`.
 
 ## 5. Security
 
 - **Data**: one folder, `~/.config/dalan/console/` (macOS `~/Library/Application Support/dalan/console`, Windows
   `%APPDATA%\dalan\console`), mode 0700, files 0600. Settings, accounts and their tokens are in one sealed file
-  (AES-GCM, key in a separate 0600 `key` file of this computer). A copied store opens nowhere else.
+  (AES-GCM, key in a separate 0600 `key` file of this computer; on Windows that key is sealed with DPAPI for this
+  Windows user). A copied store opens nowhere else.
   One exception: a named Codex account's sign-in (`codex/NAME/auth.json`) stays as Codex writes it (0600 in a 0700
   folder), because Codex refreshes it itself (CON-62). The console folder is in every Claude's deny rules.
 - **Audit**: every login, setting change, account change, session action and shell start is a sealed line in
@@ -203,7 +221,9 @@ phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent �
   stream to the page and answers permission requests. Codex runs as `codex exec --json`.
 - Sessions are Claude's own transcripts (`~/.claude/projects`), so a session started on the computer can be
   resumed on the phone and back. A lock keeps one session driven from one place.
-- The terminal is a real pty (`posix_openpt` + `posix_spawn`); Windows ConPTY comes later.
+- The terminal is a real pty: `posix_openpt` + `posix_spawn` on Linux and macOS, ConPTY on Windows (CON-84). The
+  Shell tab starts the login shell (`bash`, macOS `zsh`), on Windows PowerShell (`pwsh` when installed); `shell`
+  changes it. On Windows, `claude` and `codex` are found with PATHEXT, and an npm `.cmd` runs its real program.
 
 ### Endpoints
 
@@ -241,7 +261,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | Message | Fix |
 |---|---|
 | 503 "the web console is off" | `dalan console enable` |
-| "not from the local Dalan agent" | `auth dalan` on macOS or Windows, or another user's agent: use the same user, or `auth proxy` |
+| "not from the local Dalan agent" | The console was run by hand on macOS or Windows, or by another user: use `dalan console setup` as the same user |
 | "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |
 | "public_url … passkey" | `dalan passkey on <site>` |
 | "refusing to run as root" | Run as your own user |
