@@ -1001,6 +1001,32 @@ class Console(unittest.TestCase):
         self.assertEqual(get("days=5")[0], 400)
         self.assertEqual(get("days=7&engine=gemini")[0], 400)
 
+    # Rule: CON-81
+    def test_codex_found_outside_path(self):
+        on_path, npm = TMP / "bin" / "codex", HOME / ".npm-global/bin/codex"
+        npm.parent.mkdir(parents=True, exist_ok=True)
+        on_path.rename(npm)  # like `npm i -g` with a prefix the service's PATH does not have
+        try:
+            h, _ = self.login()
+            self.assertTrue(json.loads(self.req("GET", "/api/state", h)[2])["models"]["codex_installed"])
+            audit = cli("audit", "500")[1]
+            self.assertIn("codex_found", audit)
+            self.assertIn(str(npm), audit)
+            # a turn runs the found file, with its folder first on PATH (nvm keeps node there)
+            (TMP / "codex.log").write_text("")
+            s, _, _ = self.chat(sid=SID, account="pc")
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+            s.send({"t": "send", "text": "where are you"})
+            s.until(lambda e: e.get("t") == "done")
+            run = json.loads((TMP / "codex.log").read_text().splitlines()[-1])
+            self.assertEqual(run["path"].split(":")[0], str(npm.parent))
+            s.send({"t": "close"})
+            s.close()
+        finally:
+            npm.rename(on_path)
+
     # Rule: CON-74
     def test_model_choice(self):
         h, csrf = self.login()
