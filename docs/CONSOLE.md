@@ -70,6 +70,19 @@ its next message, and becomes the default too. Each named account has its own fo
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 
+### Pull requests (CON-92 to CON-94)
+
+When the AI prints a GitHub pull request link in a session (`gh pr create` does), the console watches it with the PC's
+own `gh` login, every minute, also with the page closed. The chat bar (after the title) and the session's card show a
+badge per pull request, like `PR336●`: amber and pulsing while CI runs, green when it passed, red when it failed (the
+failed checks in its tooltip), violet when merged. A tap opens it on GitHub. A merged or closed one goes away after 10
+minutes. A session with an open pull request is under "Active" on the Sessions page.
+
+When CI passes or fails, or the pull request is merged or closed, the console tells the session in a short message that
+starts with `[Console PR watch]` (shown as "From the console"): go on, fix and push, or go on after the merge. A busy
+session gets it after its turn; a session you are not in, or that is closed, is opened again for it on its own account.
+So the AI does not need to sit and wait for CI. `dalan console prs` lists what is watched; `prs off` stops it.
+
 ### Models (CON-74)
 
 ⚙︎ Settings → **Models** chooses what the engine and model pickers offer, like the Providers page of the T3 app. One
@@ -126,6 +139,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
+| `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
@@ -169,6 +183,9 @@ Defaults:
 | `codex` | codex | Codex's file. Not on PATH: the console looks in the usual install folders (npm, nvm, Homebrew, …) and saves the path it finds (CON-81) |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
+| `pr_watch`, `pr_watch_interval` | true, 60 s | Watch the pull requests a session prints, how often (CON-92) |
+| `pr_watch_hours`, `pr_watch_keep`, `pr_watch_max` | 24, 600 s, 5 | Watched at most this long; a merged badge stays; per session |
+| `gh` | gh | GitHub's CLI; not on PATH: the usual install folders |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
