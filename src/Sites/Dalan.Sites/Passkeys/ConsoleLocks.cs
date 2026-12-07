@@ -145,7 +145,7 @@ internal sealed partial class ConsoleLocks(
         return null;
     }
 
-    private static Task SetAsync(SitesDb db, long siteId, byte[] proofHash, byte[] tunnelHash, DateTimeOffset now, CancellationToken cancellationToken) =>
+    private static Task<int> SetAsync(SitesDb db, long siteId, byte[] proofHash, byte[] tunnelHash, DateTimeOffset now, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"""
             INSERT INTO sites.console_locks (site_id, proof_hash, tunnel_hash, created_at) VALUES ({siteId}, {proofHash}, {tunnelHash}, {now})
             ON CONFLICT (site_id) DO UPDATE SET proof_hash = EXCLUDED.proof_hash, tunnel_hash = EXCLUDED.tunnel_hash, created_at = EXCLUDED.created_at

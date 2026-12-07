@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: AGT-35 Setup locks the console to this computer, with sudo
-`dalan console setup` SHALL, after the site is kept, get the console's proof with `sudo <dalan> console proof <site>` (on Windows the Administrator prompt): run as root, it reads, or makes once, a random proof in a file only root can read (`/etc/dalan/console/<site>.key`, 0600 in a 0700 folder; Windows `%ProgramData%\Dalan\console\<site>.key`, only Administrators and SYSTEM) and prints it. Setup SHALL then call the lock of SITE-62 with the proof and a new tunnel token, and keep the token in the site's entry of the config (`lock`), which the agent sends with its session. On 202 it SHALL print the code, the device page and a QR of it, and wait (every 3 seconds, up to `expires_at`) until the lock is approved. When sudo fails or is missing, setup SHALL say "The console is not locked to this computer" with the reason and go on.
+`dalan console setup` SHALL get the console's proof with `sudo <dalan> console proof <site>` (Windows: the Administrator prompt): run as root, it reads or makes once a random proof in a root-only file (`/etc/dalan/console/<site>.key`; Windows `%ProgramData%\Dalan\console`) and prints it. Setup SHALL lock the console with it and a new tunnel token (SITE-62), keep the token in the config, and on 202 print the code and wait for approval. With no sudo it SHALL say "The console is not locked to this computer" and go on.
 
 #### Scenario: First setup
 - **GIVEN** a user with no passkey
@@ -12,6 +12,11 @@
 - **GIVEN** the owner has a passkey
 - **WHEN** setup runs on a new computer
 - **THEN** it prints a six-digit code and the device page, and goes on once the phone approves it
+
+#### Scenario: No sudo
+- **GIVEN** the user cannot use sudo
+- **WHEN** they run `dalan console setup`
+- **THEN** it prints "The console is not locked to this computer" with the reason, and the console still starts
 
 ### Requirement: AGT-36 A passkey link on the computer asks for sudo
 `dalan passkey link|reset` SHALL, when Dalan answers 403 `passkey_proof_required`, get the proof as AGT-35 does (sudo asks for the password) for the console site of the config (else the named site) and ask again with it. It SHALL print the link as before and the QR of the answer under it. With no sudo, or no proof file, it SHALL stop with "Run it on the console's computer as a user who can use sudo, or use Settings > Add a device on a device with your passkey."

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: SITE-60 A new passkey only from a passkey or from the computer
-When the owner already has a passkey or a console lock (SITE-62), a one-time passkey link SHALL be made only (a) from the device page with a passkey session of the owner (SITE-61), or (b) by `POST /api/sites/passkeys/links` with `"proof"` equal to the proof of one of the owner's console locks. Any other way (a key or a session with no proof, "Log in with Dalan" of SITE-39, the Telegram bot of TG-27) SHALL get 403 `passkey_proof_required` and make no link. An owner with no passkey and no lock gets the link as before (SITE-31).
+Once the owner has a passkey or a console lock (SITE-62), a passkey link SHALL be made only from the device page with the owner's passkey session (SITE-61), or by `POST /api/sites/passkeys/links` with `"proof"` equal to the proof of one of the owner's console locks. Every other way SHALL get 403 `passkey_proof_required`, make no link and write `site.passkey.link_refused` in the audit log. An owner with no passkey and no lock gets the link as before (SITE-31).
 
 #### Scenario: The account is taken, the passkey is not
 - **GIVEN** the owner of `console` has a passkey on the phone
@@ -18,8 +18,13 @@ When the owner already has a passkey or a console lock (SITE-62), a one-time pas
 - **WHEN** the owner asks a link with `"proof":"P"`
 - **THEN** the link is made and lives `Sites:PasskeyQrMinutes`; with another proof the answer is 403 `passkey_proof_required`
 
+#### Scenario: The other doors are closed
+- **GIVEN** the owner has a passkey
+- **WHEN** a link is asked with a key or a session and no proof, by "Log in with Dalan" (SITE-39), or by the owner's bot (TG-27)
+- **THEN** each is refused and no link is made
+
 ### Requirement: SITE-61 The device page: a QR for a new device
-`/.dalan/passkey/device` on a site in mode `passkey` SHALL need the owner's passkey session on that site; without one it SHALL go to the passkey login with `r=/.dalan/passkey/device`. The page SHALL show, Persian first then English like the passkey page, a QR (made on the server, black on white) of a new one-time link (SITE-31) that lives `Sites:PasskeyQrMinutes` (start 5), the minutes and seconds left, "New code" and "Copy link" buttons, and a field to approve a computer with its code (SITE-62). The link comes from `POST /.dalan/passkey/device` (same origin, the passkey rate limit of SITE-34), with `site.passkey.link` in the audit log ("device page"). When the time is over the QR is hidden and only "New code" stays.
+`/.dalan/passkey/device` on a site in mode `passkey` SHALL need the owner's passkey session on that site. It SHALL show a QR (made on the server, black on white) of a new one-time link (SITE-31) that lives `Sites:PasskeyQrMinutes` (start 5), the time left, "New code", "Copy link", and a field to approve a computer (SITE-62). The link comes from `POST /.dalan/passkey/device` (same origin, SITE-34) and is in the audit log.
 
 #### Scenario: The desktop of a phone owner
 - **GIVEN** the owner is logged in to `console` with the passkey on the phone
@@ -34,8 +39,12 @@ When the owner already has a passkey or a console lock (SITE-62), a one-time pas
 - **WHEN** a browser with no passkey session opens `/.dalan/passkey/device`, or posts to it
 - **THEN** the page goes to `/.dalan/passkey?r=%2F.dalan%2Fpasskey%2Fdevice`; the post gets 401 `passkey_required`
 
+#### Scenario: The page in two languages
+- **WHEN** the device page opens
+- **THEN** its texts are Persian first, then English, like the passkey page, and the audit log of its link says "device page"
+
 ### Requirement: SITE-62 The console lock
-`POST /api/sites/console/lock` (builder, key or session) with `{"site","proof","tunnel"}` SHALL lock the owner's site to one computer: Dalan keeps only the SHA-256 of the proof and of the tunnel token. The answer SHALL be `{"locked":true}` when the site's lock already has this proof (the tunnel token is renewed), or when the owner has no passkey and no lock (the first lock). Else it SHALL be 202 with `{"locked":false,"code","approve_url","expires_at"}`: a six-digit code, the same for the same proof while it lives `Sites:PasskeyQrMinutes`, and the device page of the site. A device with the owner's passkey session SHALL approve it by `POST /.dalan/passkey/approve {"code"}` on any of the owner's passkey sites; then the site's lock is that proof and token (an older lock of the site goes). Each lock and approval is in the audit log (`site.console.lock`) and in the owner's inbox. A session (SITE-04) SHALL get a locked site only with `"locks":{"<site>":"<tunnel token>"}` of that lock; else 403 `console_locked`. `GET /api/sites` SHALL show `"locked"` for each site.
+`POST /api/sites/console/lock` (builder) with `{"site","proof","tunnel"}` SHALL lock the owner's site to one computer, keeping only the SHA-256 of the proof and the tunnel token. It answers `{"locked":true}` for the same proof or the owner's first lock with no passkey; else 202 with a six-digit code, `approve_url` and `expires_at`. A passkey session approves the code by `POST /.dalan/passkey/approve`. A session (SITE-04) gets a locked site only with its tunnel token in `locks`; else 403 `console_locked`.
 
 #### Scenario: Another computer takes the console name
 - **GIVEN** `console` is locked to the owner's PC
@@ -50,6 +59,11 @@ When the owner already has a passkey or a console lock (SITE-62), a one-time pas
 #### Scenario: A wrong code
 - **WHEN** a passkey session posts a code that is not live
 - **THEN** the answer is 400 `code_not_found` and the lock does not change
+
+#### Scenario: Details of the lock
+- **GIVEN** a computer waits for approval
+- **WHEN** it asks again with the same proof within `Sites:PasskeyQrMinutes`
+- **THEN** it gets the same code; after approval the old lock of the site is gone, `site.console.lock` is in the audit log and the owner's inbox, and `GET /api/sites` shows `"locked":true`
 
 ## MODIFIED Requirements
 
