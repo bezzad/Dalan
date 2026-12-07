@@ -591,7 +591,7 @@ function drawSetPage() {
 }
 
 /* the parts of the list */
-const pct = (n) => L.num(n) + (L.lang === "fa" ? "٪" : "%");
+const usedPct = (n) => L.num(n) + (L.lang === "fa" ? "٪" : "%");
 /** A row that opens a page (or does something): its icon, its name, a short value, then ›. */
 function setRow(iconName, label, value, onclick, { valueId, ...props } = {}) {
   return button({ class: "set-row", onclick, ...props }, icon(iconName),
@@ -622,7 +622,7 @@ function renderSetAccounts() {
     iconButton("more", t("accountMenu"), () => openSetPage(page), "acct-more"));
   const usage = (name) => {
     const f = usedOf(name, "five_hour"), w = usedOf(name, "seven_day");
-    return [f != null && `${t("fiveHour")} ${pct(f)}`, w != null && `${t("weekly")} ${pct(w)}`].filter(Boolean).join(" · ");
+    return [f != null && `${t("fiveHour")} ${usedPct(f)}`, w != null && `${t("weekly")} ${usedPct(w)}`].filter(Boolean).join(" · ");
   };
   const claude = (S.st.accounts || []).map((a) => row("claude", a, a.name === (S.st.default_account || "pc"), acctLabel(a.name),
     ["Claude", usage(a.name)].filter(Boolean).join(" · "), setDefault, "accounts"));

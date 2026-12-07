@@ -1,13 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-78 Settings is one list
-⚙︎ Settings SHALL be one list, like a phone's settings. On top SHALL be the AI accounts: each Claude account, then each
-Codex account when Codex is there, with its short usage and a tick on the default; a tap SHALL make it the default,
-its `···` button and an "Add account" row SHALL open the accounts page. Then the groups **AI** (Chat, Models, Token
-history, Memory, Projects), **App** (Language, Names under the tab icons, Outside sessions, Shell, Automatic update,
-Console, Log) and **Appearance** (CON-79), then Sign out (CON-80). A row with › SHALL open its own page at
-`#settings/<page>` with a back button and the page's name as the title; the browser's back SHALL come back to the list.
-On/off settings and the language SHALL change in the list itself. Nothing SHALL fold.
+⚙︎ Settings SHALL be one list, like a phone's, where nothing folds: the AI accounts on top, then the groups **AI**,
+**App** and **Appearance** (CON-79), then Sign out (CON-80). A tap on an account SHALL make it the default. A row with ›
+SHALL open its own page at `#settings/<page>` with a back button; the browser's back SHALL come back to the list. On/off
+settings and the language SHALL change in the list itself.
 
 #### Scenario: Find a setting
 - **WHEN** the owner opens ⚙︎ Settings on a phone
@@ -79,3 +76,12 @@ Under the agent's launcher, ⚙︎ Settings → App SHALL have an **Automatic up
 - **GIVEN** a downloaded update waits
 - **WHEN** the owner typed in a terminal a minute ago
 - **THEN** the agent keeps running the old version, and the button says the update installs when idle
+
+#### Scenario: Switch off
+- **WHEN** the owner turns Automatic update off
+- **THEN** the console checks nothing by itself, and an update the server offers is not switched to until the owner presses Check for update
+
+#### Scenario: Install now
+- **GIVEN** a downloaded update waits for an idle console
+- **WHEN** the owner presses the button
+- **THEN** the agent switches at once, as in CON-53
