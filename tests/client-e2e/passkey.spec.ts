@@ -76,10 +76,16 @@ test.describe("SITE-59 on Windows", () => {
   });
 });
 
-test("SITE-59 no Windows hint on other systems", async ({ page }) => {
-  await refuseCreate(page);
-  await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
-  await page.locator("#go").click();
-  await expect(page.locator("#error")).toContainText("Cancelled");
-  await expect(page.locator("#hint")).toBeHidden();
+test.describe("SITE-59 on a Mac", () => {
+  // Playwright's own Chrome device says Windows; this is a Mac.
+  test.use({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36" });
+
+  test("SITE-59 no Windows hint on other systems", async ({ page }) => {
+    await refuseCreate(page);
+    await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
+    await expect(page.locator("#go")).toBeEnabled();
+    await page.locator("#go").click();
+    await expect(page.locator("#error")).toContainText("Cancelled");
+    await expect(page.locator("#hint")).toBeHidden();
+  });
 });
