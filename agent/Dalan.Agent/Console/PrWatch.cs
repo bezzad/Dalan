@@ -64,7 +64,7 @@ static partial class PrWatch
             Wake.WaitOne(1000);
             var cfg = Cfg.Load();
             if (!cfg.PrWatch || Store.Doc.O("pr_watch").Count == 0) continue;
-            var fresh = All.Any(kv => kv.Value is JsonArray a && a.OfType<JsonObject>().Any(p => p.Str("state") == "new"));
+            var fresh = All.Any(kv => kv.Value is JsonArray a && a.OfType<JsonObject>().Any(p => p.Str("state") == "new" && !p.ContainsKey("error")));  // a failing gh waits the interval
             if (!fresh && Sessions.Now - last < cfg.PrWatchInterval) continue;
             last = Sessions.Now;
             try { Check(cfg); }
