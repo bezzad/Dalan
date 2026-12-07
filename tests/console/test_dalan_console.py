@@ -631,17 +631,11 @@ class Console(unittest.TestCase):
         # CON-32: the pick in the chat changes only that chat, never the app's default
         self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")
         self.assertEqual(chats()[b], "pc")
-        # the app's default moves the idle open chats; a chat that is answering keeps its account
-        sb.send({"t": "send", "text": "hi"})
-        perm = sb.until(lambda e: e.get("t") == "permission")[0]  # b is in the middle of an answer
+        # the app's default is for new sessions only: no open chat moves (CON-32)
         self.post("/api/settings", {"default_account": "work"})
         self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
         self.post("/api/settings", {"default_account": "pc"})
-        self.assertEqual((chats()[a], chats()[b]), ("pc", "pc"))
-        self.assertIn('"settings"', cli("audit", "200")[1])  # who moved them
-        sb.send({"t": "perm", "id": perm["id"], "allow": False})
-        sa.send({"t": "account", "name": "work"})
-        sa.until(lambda e: e.get("t") == "state" and e.get("account") == "work")
+        self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
         # closed and reopened, a session runs on the account it last ran on
         for s in (sa, sb):
             s.send({"t": "close"})

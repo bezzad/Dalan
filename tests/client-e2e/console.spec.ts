@@ -1274,7 +1274,11 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     const pop = page.locator("#usage-pop");
     await expect(pop).toBeVisible();
     expect(await choices("#usage-pop")).toEqual(["work", "ollama:qwen3"]);
-    await expect(pop.locator('[data-choice="ollama:qwen3"] [aria-pressed="true"]')).toHaveCount(1);
+    // the chat's pick never changes the app's default (CON-75): the header still shows Work
+    await expect(pop.locator('[data-choice="work"] [aria-pressed="true"]')).toHaveCount(1);
+    await expect(head.locator(".ring")).toHaveCount(1);
+    await expect(page.locator("#top-setup")).not.toContainText("qwen3");
+    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude") ?? "")).not.toContain("qwen3");
     await expect(pop.getByRole("button", { name: lang === "fa" ? "تاریخچهٔ توکن" : "Token history" })).toBeVisible();
     const box = (await pop.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -1283,7 +1287,13 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.keyboard.press("Escape");
     await expect(pop).toBeHidden();
     await expect(head).toBeFocused();
-    // in the header, Work becomes the default of new sessions; the open chat keeps its local model
+    // in the header, the local model becomes the default of new sessions; the open chat's chip does not move
+    await head.click();
+    await pop.locator('[data-choice="ollama:qwen3"]').click();
+    await expect(pop).toBeHidden();
+    await expect(head).toContainText("qwen3");
+    await expect(page.locator("#top-setup")).toContainText("qwen3");
+    // and back to Work: the open chat keeps its local model
     await head.click();
     await pop.locator('[data-choice="work"]').click();
     await expect(pop).toBeHidden();
@@ -1297,5 +1307,11 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator('#acct-pop [data-choice="work"]').click();
     await expect.poll(() => page.evaluate("S.model")).toBe("default");
     await expect(chip.locator(".ring")).toHaveCount(1);
+    // the chat's pick of a local model leaves the header on Work (the owner's bug, CON-75)
+    await chip.click();
+    await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
+    await expect(chip).toContainText("qwen3");
+    await expect(head.locator(".ring")).toHaveCount(1);
+    await expect(head).not.toContainText("qwen3");
   });
 }
