@@ -43,7 +43,7 @@ folder in a colour taken from its name.
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
 account button on the left of the second row of the session bar (it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
-same conversation. The account you pick there also becomes ⚙︎ Settings' default account for new sessions; other open sessions keep theirs. Picking the default in ⚙︎ Settings moves every open session to it. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46). The same menu also lists the local Ollama models that are on (CON-75): tap one and the chat goes on with it; tap an account to come back to Claude. "This PC" is listed only while it is the account in use. The usage button in the app header opens the same menu for the app's default: what you pick there is what new sessions start with, and an open session keeps its own.
+same conversation. The app's default account does not change. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46). The same menu also lists the local Ollama models that are on (CON-75): tap one and the chat goes on with it; tap an account to come back to Claude. "This PC" is listed only while it is the account in use. The usage button in the app header opens the same menu for the app's default: what you pick there (or in ⚙︎ Settings) is what new sessions start with, and every open session that is idle now goes on with it; a session that is working keeps its own.
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
@@ -140,8 +140,8 @@ Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new sessions use; setting it moves every open session too (CON-32) |
-| `default_codex_account` | PC | The Codex account new Codex chats use; setting it moves every open chat too (CON-64) |
+| `default_account` | PC | The Claude account new sessions use; setting it moves every idle open session too (CON-32) |
+| `default_codex_account` | PC | The Codex account new Codex chats use; setting it moves every idle open chat too (CON-64) |
 | `shell_enabled` | true | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | When no page has watched any shell this long, all shells are closed |

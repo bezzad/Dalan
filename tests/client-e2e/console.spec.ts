@@ -979,9 +979,10 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     }
     const pop = (await page.locator("#acct-pop").boundingBox())!;
     expect(pop.x + pop.width).toBeLessThanOrEqual(320);
-    // a tap on another row's usage picks that account
+    // a tap on another row's usage picks that account for this session only (CON-32): the app's default stays
     await partial.locator(".account-windows").click();
-    await expect.poll(() => page.evaluate("S.st.default_account")).toBe("part");
+    await expect.poll(() => page.evaluate("S.account")).toBe("part");
+    expect(await page.evaluate("S.st.default_account")).toBe("work");
   });
 }
 
