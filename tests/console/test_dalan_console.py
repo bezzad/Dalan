@@ -616,15 +616,18 @@ class Console(unittest.TestCase):
         started = [x for x in fake_log() if "argv" in x and x["token"] == TOKEN][-1]
         self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], a)  # only a moved, the same session
         self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
-        # CON-32: the pick in the chat is also the default of new sessions; the other open chat keeps its own
-        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "work")
+        # CON-32: the pick in the chat changes only that chat, never the app's default
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")
         self.assertEqual(chats()[b], "pc")
-        # the default set in Settings moves every open chat to it
+        # the app's default moves the idle open chats; a chat that is answering keeps its account
+        sb.send({"t": "send", "text": "hi"})
+        perm = sb.until(lambda e: e.get("t") == "permission")[0]  # b is in the middle of an answer
         self.post("/api/settings", {"default_account": "work"})
-        self.assertEqual((chats()[a], chats()[b]), ("work", "work"))
-        self.assertIn('"settings"', cli("audit", "200")[1])  # who moved them
+        self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
         self.post("/api/settings", {"default_account": "pc"})
         self.assertEqual((chats()[a], chats()[b]), ("pc", "pc"))
+        self.assertIn('"settings"', cli("audit", "200")[1])  # who moved them
+        sb.send({"t": "perm", "id": perm["id"], "allow": False})
         sa.send({"t": "account", "name": "work"})
         sa.until(lambda e: e.get("t") == "state" and e.get("account") == "work")
         # closed and reopened, a session runs on the account it last ran on
@@ -731,7 +734,7 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"default_codex_account": "ghost"})[0], 400)
         run, st = self.codex_run()  # the page sends no Codex account: the default one
         self.assertEqual((st["codex_account"], run["home"]), ("cd", str(CONSOLE / "codex" / "cd")))
-        # one chat switches; it is also the default of new Codex chats; the next message runs on it
+        # one chat switches, only that chat (the default stays); the next message runs on it
         (TMP / "codex.log").write_text("")
         s, h, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="cd")
         s.until(lambda e: e.get("t") == "state")
@@ -739,7 +742,7 @@ class Console(unittest.TestCase):
         s.until(lambda e: e.get("t") == "done")
         s.send({"t": "codex_account", "name": "pc"})
         self.assertEqual(s.until(lambda e: e.get("t") == "state" and e.get("codex_account") == "pc")[0]["codex_account"], "pc")
-        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_codex_account"], "pc")
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_codex_account"], "cd")
         s.send({"t": "send", "text": "two"})
         s.until(lambda e: e.get("t") == "done")
         homes = [x["home"] for x in codex_log() if "prompt" in x]
