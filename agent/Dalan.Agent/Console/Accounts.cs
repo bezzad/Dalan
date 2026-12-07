@@ -236,9 +236,11 @@ static class Proc
         return null;
     }
 
+    static readonly string[] HomeCodexDirs = [".local/bin", ".npm-global/bin", ".npm-packages/bin", ".volta/bin", ".bun/bin", ".local/share/pnpm", ".yarn/bin"];
+
     static List<string> CodexDirs()
     {
-        var home = Store.User;
+        var home = Paths.User;
         var dirs = new List<string>();
         try  // npm's own prefix (`npm config set prefix`)
         {
@@ -249,8 +251,7 @@ static class Proc
                         dirs.Add(Path.Combine(pre.StartsWith('~') ? home + pre[1..] : pre, "bin"));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        dirs.AddRange(new[] { ".local/bin", ".npm-global/bin", ".npm-packages/bin", ".volta/bin", ".bun/bin", ".local/share/pnpm", ".yarn/bin" }
-            .Select(d => Path.Combine(home, d)));
+        dirs.AddRange(HomeCodexDirs.Select(d => Path.Combine(home, d)));
         dirs.AddRange(Newest(Path.Combine(home, ".nvm/versions/node"), "bin"));
         dirs.AddRange(Newest(Path.Combine(home, ".local/share/fnm/node-versions"), "installation/bin"));
         dirs.AddRange(["/usr/local/bin", "/opt/homebrew/bin", "/home/linuxbrew/.linuxbrew/bin", "/snap/bin"]);
@@ -258,7 +259,7 @@ static class Proc
     }
 
     /// <summary>The version folders under root (v22.1.0, …), newest first, each with sub.</summary>
-    static IEnumerable<string> Newest(string root, string sub)
+    static List<string> Newest(string root, string sub)
     {
         try
         {
