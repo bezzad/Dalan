@@ -181,7 +181,7 @@ function pickDefault(name) {
   api("/api/settings", { default_account: name }).then((st) => { S.st = { ...S.st, ...st }; usageRing(); }).catch((e) => toast(e.message, "error"));
 }
 function pickAccount(name) {
-  if (name === S.account) return;
+  if (name === S.account && !S.switching) return;  // CON-95: while one waits, a pick back is sent too, so the console decides
   // CON-32: this session only (or the new one being drafted); from the session's chip the app's default stays
   if (!S.cwd) { S.account = name; chatBar(); usageRing(); toast(t("acctNew", { name: acctLabel(name) })); return; }
   // CON-95: say nothing until the console's state confirms it; the chip waits with a skeleton
