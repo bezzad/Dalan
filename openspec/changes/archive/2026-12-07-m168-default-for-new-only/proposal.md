@@ -1,4 +1,4 @@
-# m167: the app's default is for new sessions only; a session never changes it
+# m168: the app's default is for new sessions only; a session never changes it
 
 ## Why
 Owner (2026-12-07): picking a local model in a new session's account chip also changed the app's default in the header.
