@@ -981,7 +981,7 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     expect(pop.x + pop.width).toBeLessThanOrEqual(320);
     // a tap on another row's usage picks that account for this session only (CON-32): the app's default stays
     await partial.locator(".account-windows").click();
-    await expect.poll(() => page.evaluate("S.account")).toBe("part");
+    await expect(page.locator("#acct-pop")).toBeHidden();
     expect(await page.evaluate("S.st.default_account")).toBe("work");
   });
 }

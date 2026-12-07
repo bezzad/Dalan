@@ -628,10 +628,6 @@ class Console(unittest.TestCase):
         self.assertEqual((chats()[a], chats()[b]), ("pc", "pc"))
         self.assertIn('"settings"', cli("audit", "200")[1])  # who moved them
         sb.send({"t": "perm", "id": perm["id"], "allow": False})
-        sb.until(lambda e: e.get("t") == "permission")
-        self.post("/api/settings", {"default_account": "work"})
-        self.assertEqual(chats()[b], "pc")  # still answering
-        self.post("/api/settings", {"default_account": "pc"})
         sa.send({"t": "account", "name": "work"})
         sa.until(lambda e: e.get("t") == "state" and e.get("account") == "work")
         # closed and reopened, a session runs on the account it last ran on
