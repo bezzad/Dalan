@@ -186,6 +186,7 @@ Defaults:
 | `pr_watch`, `pr_watch_interval` | true, 60 s | Watch the pull requests a session prints, how often (CON-92) |
 | `pr_watch_hours`, `pr_watch_keep`, `pr_watch_max` | 24, 600 s, 5 | Watched at most this long; a merged badge stays; per session |
 | `gh` | gh | GitHub's CLI; not on PATH: the usual install folders |
+| `switch_wait` | 5 s | How long the page waits for the console to confirm an account switch before it sends it again once (CON-95) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
