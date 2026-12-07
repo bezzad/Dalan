@@ -34,8 +34,9 @@ again after a restart or a new login.
 `setup` keeps the site `mypc`, sets it to "only me, with my passkey", turns the console on with `auth dalan` and the
 site's address, adds the current folder as a project when there is none, saves `mypc` as the console site and
 installs the Dalan service. The service runs the console inside the agent (CON-29): no `dalan console serve`, no
-second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link: open it on
-your phone. Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
+second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link with steps and opens it in the browser on a desktop
+(AGT-34; `--no-open` skips that). Make the passkey there, or open the link on your phone. On Windows pick "Windows
+Hello"; with no Windows PIN that choice is missing (Settings > Accounts > Sign-in options > PIN). Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
 any time (the site stays); `--no-service` skips the service (then `dalan start`).
 
 By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second
@@ -115,7 +116,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 
 | Command | What it does |
 |---|---|
-| `setup [--name NAME] [--no-service]` | Everything of section 1 in one step (every system) |
+| `setup [--name NAME] [--no-service] [--no-open]` | Everything of section 1 in one step (every system) |
 | `serve` | Run the console's web server (loopback only; refuses root) |
 | `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
