@@ -65,6 +65,16 @@ for line in sys.stdin:
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "OK.\n[[console:remember]] " + text[9:]}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
+    if text == "long turn":  # CON-77: a long text, a tool call and another long text, as many pieces as the backlog holds
+        for part in ("one", "two"):
+            for _ in range(450):
+                out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "x"}}})
+            out({"type": "assistant", "message": {"content": [{"type": "text", "text": "text " + part}]}})
+            if part == "one":
+                out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t7", "name": "Bash", "input": {"command": "ls"}}]}})
+                out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t7", "content": "ok"}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
     out({"type": "brand_new_type"})
     out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/etc/passwd"}}]}})
     r1 = ask("r1", "Read", {"file_path": "/etc/passwd"}, "/etc/passwd")
