@@ -331,7 +331,7 @@ A recognition that ends within five seconds with no words and no error SHALL sho
 - **THEN** a message says nothing was heard
 
 ### Requirement: CON-49 The terminal keys stay above the phone keyboard
-While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until it closes. The message box SHALL grow with its text only up to 25% of the visible height while the keyboard is open (40% otherwise), so a long message with photos never pushes it under the keyboard. The only bar above the terminal SHALL be its tab bar (CON-71). The key bar SHALL have no Reconnect key (a dropped shell connects again by itself), SHALL be hidden on a computer and SHALL have no empty band under it.
+While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard; the bottom tabs SHALL be hidden until it closes. The message box SHALL then grow to at most 25% of the visible height. The key bar SHALL have no Reconnect key and SHALL be hidden on a computer.
 
 #### Scenario: Typing in the terminal on a phone
 - **GIVEN** the Terminal tab on a phone
@@ -345,7 +345,8 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 
 #### Scenario: Reconnect
 - **WHEN** the shell's connection drops
-- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar
+- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar (CON-71)
+- **AND** there is no empty band under the key bar
 
 #### Scenario: A long message with a photo on a phone
 - **GIVEN** a chat on a phone with a photo attached and a long message in the box
