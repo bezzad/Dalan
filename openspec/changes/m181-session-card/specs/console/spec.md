@@ -1,12 +1,18 @@
 ## ADDED Requirements
 
 ### Requirement: CON-107 A session card's rows
-A session card SHALL show, each on its own row starting at the page's side: the title on one line, cut with an ellipsis,
-in its own reading direction, the full title in its tooltip; then one state and, apart from it, an outlined badge with a
-clock and the last activity; then badges for the provider, the model that really ran and the account of that session.
-The state SHALL be the most urgent of: waiting for your answer, usage limit, outside the allowed folders, working,
-archived; an idle session SHALL have none. A value that is not known for that session SHALL be left out, never taken
-from a default; "Local" SHALL show only for a local model. The short id SHALL NOT show.
+A session card SHALL show, each on its own row: the title on one line, cut with an ellipsis, its full text in a
+tooltip; then one state and, apart from it, an outlined time badge with a clock; then badges for the provider, the model
+that really ran and the account of that session. An idle session SHALL have no state. A value not known for that
+session SHALL be left out, never taken from a default. The short id SHALL NOT show.
+
+#### Scenario: State order
+- **GIVEN** a session that is waiting for an answer and is also archived
+- **THEN** its state is "waiting"; the order is waiting, usage limit, outside the allowed folders, working, archived
+
+#### Scenario: Local model
+- **GIVEN** a session that ran a local Ollama model
+- **THEN** its account badge says "Local"; no other session shows "Local"
 
 #### Scenario: Codex session
 - **GIVEN** an archived Codex session that ran `gpt-5` on the Codex account `mofid-team`
@@ -18,11 +24,14 @@ from a default; "Local" SHALL show only for a local model. The short id SHALL NO
 - **THEN** its card shows no account badge
 
 ### Requirement: CON-108 A pull request badge shows its result in a tooltip
-A pull request badge SHALL show only `PR` and its number with a line icon per state (passed, failed, running, merged,
-closed, no CI). Its icon and its 1 px border SHALL use the same token: `--ok` passed, `--danger` failed, `--warn`
-running. The result SHALL NOT be visible text on the badge; it SHALL be in a tooltip shown on hover, on keyboard focus
-and on tap. On a session card a press on the badge SHALL NOT open or select the session. In the chat bar the badge
-SHALL stay a link to the pull request.
+A pull request badge SHALL show only `PR` and its number with a line icon per state. Its icon and its 1 px border
+SHALL use the same token: `--ok` passed, `--danger` failed, `--warn` running. The result SHALL be in a tooltip shown
+on hover, keyboard focus and tap, not as text on the badge. On a session card a press on the badge SHALL NOT open the
+session.
+
+#### Scenario: Chat bar
+- **GIVEN** an open session with PR 392
+- **THEN** the chat bar's `PR392` badge is a link to the pull request
 
 #### Scenario: Failed checks
 - **GIVEN** a session waiting for an answer with PR 353 failed and PR 392 passed
@@ -40,11 +49,14 @@ At 320 px it SHALL stay on that row: the name is cut and the badges wrap inside 
 - **THEN** the signature is on the pull request row, its icon at the card's left end
 
 ### Requirement: CON-110 A session card shows where the session was made
-The console SHALL record each session it creates. A session created elsewhere after the console began recording SHALL
-have a thin `--text` border; a Dalan session, and an older one whose origin is unknown, the normal `--line` border. The
-origin SHALL NOT be guessed from the provider, the project or the age alone. The open session SHALL keep its `--brand`
-border, or a `--brand` ring outside its `--text` border when it was made elsewhere. An archived card SHALL have the
-`--surface-2` background in both themes. The origin alone SHALL NOT lock a card.
+The console SHALL record each session it creates. A session created elsewhere after recording began SHALL have a thin
+`--text` border; a Dalan session, or an older one of unknown origin, the normal `--line` border. The origin SHALL NOT be
+guessed. The open session SHALL keep its `--brand` border, with a `--brand` ring outside the `--text` border when it was
+made elsewhere. The origin alone SHALL NOT lock a card.
+
+#### Scenario: Archived
+- **GIVEN** an archived session
+- **THEN** its card has the `--surface-2` background in both themes
 
 #### Scenario: External
 - **GIVEN** a session created by Claude Code outside Dalan after recording began
