@@ -1,13 +1,13 @@
 ## ADDED Requirements
 
 ### Requirement: CON-113 A sent message stays in the box until the console has it
-Each message sent from the page SHALL carry an id. The console SHALL answer every id with an `ack` event that says
-whether the message was taken, and SHALL take one id only once: a resent id is answered again and not sent to the
-AI again. The page SHALL keep the text and photos in the box, and show the send button waiting, until the ack; it
-SHALL clear them only on a taken ack. With no ack in `send_wait` seconds the page SHALL open a fresh stream and send
-the same message once more; with still no ack it SHALL keep the text and say it was not sent. A refused message SHALL
-stay in the box. Text not yet taken SHALL be kept in the browser and put back in the box when that session opens
-again, unless its history already has it.
+Each message sent from the page SHALL carry an id, and the console SHALL answer it with an `ack` event that says
+whether it was taken; one id SHALL be taken only once. The page SHALL keep the text and photos in the box, with the
+send button waiting, until a taken ack, and resend once on a fresh stream after `send_wait` seconds with no ack.
+
+#### Scenario: No ack at all
+- **GIVEN** a message sent and resent with no ack
+- **THEN** the text stays in the box and the page says it was not sent
 
 #### Scenario: The stream is half dead
 - **GIVEN** a stream that looks open but drops what the page sends
@@ -30,10 +30,13 @@ again, unless its history already has it.
 
 ### Requirement: CON-114 Messages show when they were sent
 The console SHALL give the time (`at`, Unix seconds) of each user message, answer and end of a turn, live and in the
-history from the transcript. The page SHALL show a muted centered line with the day and hour above the first message
-with a time and above any message `time_gap` minutes or more after the one before it: the hour alone today, the
-weekday within a week, else the date. Each message with a time SHALL have its full date and time in a tooltip, and
-the ✓ line of a finished turn SHALL end with its hour. Digits and calendar SHALL follow the page language.
+history. The page SHALL show a muted centered day and hour line above the first message with a time and above any
+message `time_gap` minutes or more after the one before it. Digits and calendar SHALL follow the page language.
+
+#### Scenario: Line text and tooltip
+- **WHEN** a message with a time is shown
+- **THEN** its line says the hour alone for today, the weekday within a week, else the date; the message has its full
+  date and time in a tooltip, and the ✓ line of a finished turn ends with its hour
 
 #### Scenario: History
 - **GIVEN** a session whose first message was sent on Thursday at 01:30, an answer at 01:31 and a message at 09:00
