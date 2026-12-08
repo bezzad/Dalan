@@ -15,6 +15,7 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
   await page.locator("#input").fill("hello");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
   await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
+  await expect(page.locator("#input")).toHaveValue("");  // CON-113: the console took "hello" (its ack), so the box is free again
 }
 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
