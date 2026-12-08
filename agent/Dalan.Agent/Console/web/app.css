@@ -366,7 +366,7 @@ body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-49) */
 @media (min-width: 50em) { .sessions { grid-template-columns: 1fr 1fr; } .sessions > .list-title, .sessions > .empty { grid-column: 1 / -1; } }
 @media (min-width: 87.5em) { .sessions { grid-template-columns: repeat(3, 1fr); } }
 /* ---- CON-107..CON-111: the session card (A3.1a): title; state and time; AI badges; pull requests; the project signs the last row ---- */
-.sess { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; row-gap: var(--space-s); column-gap: 0;
+.sess { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start; align-items: center; row-gap: var(--space-s); column-gap: 0;
   padding: var(--console-space-sm) var(--console-size-14); cursor: pointer; -webkit-touch-callout: none; }
 .sess > .sess-pick { grid-column: 1; grid-row: 1 / span 2; align-self: start; margin-inline-end: var(--space-s); }
 .sess > .sess-title, .sess > .sess-row { grid-column: 2; min-width: 0; }
@@ -390,7 +390,7 @@ body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-49) */
 .sess-state.work { color: var(--text); } .sess-state.work .icon { color: var(--ok); }
 .sess-state.limited { color: var(--bad); }                                       /* CON-98 */
 .sess-time { padding-inline: var(--space-s); border: var(--console-border) solid var(--line); border-radius: var(--console-radius-full); font-weight: 500; }
-.sess-group { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--console-space-xs); min-width: 0; }
+.sess-group { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: var(--console-space-xs); min-width: 0; }
 .sess-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 0; max-width: 100%; height: var(--console-size-24); padding-inline: var(--space-s);
   overflow: hidden; border: var(--console-border) solid var(--line); border-radius: var(--radius-s); color: var(--muted); font-weight: 500; }
 .sess-badge bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
