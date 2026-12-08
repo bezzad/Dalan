@@ -1015,10 +1015,9 @@ its last output lines on failure. The Plugins row SHALL show how many are missin
 
 ### Requirement: CON-103 A project turns on OpenSpec and RTK with one button
 Each tool of a project (the `project_tools` setting) SHALL be a toggle in its first folder. Turning it on SHALL first
-get the tool's latest version, then turn it on there. Turning it off SHALL change only that project: RTK off cuts the
-RTK block and the `@RTK.md` line from its CLAUDE.md and removes `RTK.md`; OpenSpec off removes only its Claude skills
-and commands and SHALL NOT touch `openspec/`. A tool SHALL show on when the folder has it, and the failure's last
-output lines when a command fails.
+get the tool's latest version, then turn it on there. Turning it off SHALL change only that project and SHALL NOT remove
+what the project wrote (`openspec/`). A tool SHALL show on when the folder has it, and the failure's last output lines
+when a command fails.
 
 #### Scenario: Spec-driven project
 - **GIVEN** project x whose folder has no OpenSpec skills
@@ -1028,7 +1027,12 @@ output lines when a command fails.
 #### Scenario: RTK off
 - **GIVEN** project x whose CLAUDE.md has the RTK block
 - **WHEN** the owner taps RTK on x
-- **THEN** the block is cut from CLAUDE.md, the rest of the file stays, and RTK shows off
+- **THEN** the block and the `@RTK.md` line are cut from CLAUDE.md, `RTK.md` is removed, the rest stays, and RTK shows off
+
+#### Scenario: OpenSpec off
+- **GIVEN** project x with OpenSpec on and an `openspec/` folder
+- **WHEN** the owner taps OpenSpec on x
+- **THEN** only its Claude skills and commands are removed, `openspec/` stays, and OpenSpec shows off
 
 ### Requirement: CON-105 The memory in folders
 ⚙︎ Settings → Memory SHALL show a folder for all projects first, then one folder per project that has rules, each with
