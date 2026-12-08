@@ -1,4 +1,4 @@
-// Rules: CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -740,13 +740,109 @@ test("CON-61 a message sent while the stream is down is sent after it reconnects
   await expect(page.locator("#input")).toHaveValue("");
 });
 
+// CON-113: a stream that looks open but drops what it gets: the text stays and the send button waits; after send_wait the
+// page reconnects and sends the same message (same id) again; only the console's ack clears the box.
+test("CON-113 the text stays until the console has it, and goes again on a fresh stream", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await expect(page.locator("#input")).toHaveValue("");
+  await page.evaluate("S.st.send_wait = 1");
+  const ids: string[] = [];
+  let drop = true;
+  await page.route("**/console/api/stream", async route => {
+    const send = (JSON.parse(route.request().postData() || "{}").msgs ?? []).find((m: any) => m.t === "send");
+    if (send) ids.push(send.id);
+    if (send && drop) { drop = false; await route.fulfill({ json: { ok: true } }); return; }  // lost on the way
+    await route.continue();
+  });
+  await page.locator("#input").fill("half dead");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#input")).toHaveValue("half dead");
+  await expect.poll(() => ids.length, { timeout: 8000 }).toBe(2);
+  expect(ids[1]).toBe(ids[0]);
+  await expect(page.locator("#input")).toHaveValue("");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+});
+
+test("CON-113 with no ack at all the text stays and the page says it was not sent", async ({ page }) => {
+  await openNewSession(page, "fa", "dark");
+  await page.evaluate("S.st.send_wait = 1");
+  await page.route("**/console/api/stream", route => route.fulfill({ json: { ok: true } }));
+  await page.locator("#input").fill("هیچ‌وقت نرسید");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect(page.locator("#messages .note.bad").last()).toContainText("فرستاده نشد", { timeout: 8000 });
+  await expect(page.locator("#input")).toHaveValue("هیچ‌وقت نرسید");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+});
+
+test("CON-113 a refused message stays in the box", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await page.route("**/console/api/stream", route => route.fulfill({ json: { ok: true } }));
+  await page.locator("#input").fill("too soon");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await page.evaluate("onEvent({ t: 'error', text: 'still answering: wait, or stop it (■) first' }); onEvent({ t: 'ack', id: S.pending.id, ok: false })");
+  await expect(page.locator("#input")).toHaveValue("too soon");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+});
+
+test("CON-113 text not yet taken comes back when the session opens again, unless the chat has it", async ({ page }) => {
+  let items: any[] = [{ kind: "user", text: "earlier" }];
+  await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items } }));
+  await page.route("**/console/api/stream", route => route.fulfill({ json: { ok: true } }));  // never acked
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await page.locator("#input").fill("kept across a reload");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("ac.unsent") || "")).toContain("kept across a reload");
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await expect(page.locator("#input")).toHaveValue("kept across a reload");
+  items = [{ kind: "user", text: "kept across a reload" }];  // it had arrived after all: not put back
+  await page.evaluate("input.value = ''");
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await expect(page.locator("#messages .msg.user")).toContainText("kept across a reload");
+  await expect(page.locator("#input")).toHaveValue("");
+});
+
+// CON-114: a muted centered line with the day and hour above the first message and after a gap; the full time in a tooltip.
+test.describe("CON-114 times", () => {
+  test.use({ timezoneId: "UTC" });
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  test("CON-114 the day and hour show above the first message and after a gap", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-07T10:00:00Z"));  // a Monday
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "first", at: at("2026-12-03T01:30:00Z") },
+      { kind: "assistant", text: "answer", at: at("2026-12-03T01:31:00Z") },
+      { kind: "user", text: "later", at: at("2026-12-03T09:00:00Z") },
+      { kind: "assistant", text: "today", at: at("2026-12-07T09:58:00Z") }] } }));
+    await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+    const lines = page.locator("#messages .time-sep");
+    await expect(lines).toHaveText(["Thursday 01:30", "Thursday 09:00", "09:58"]);
+    await expect(page.locator("#messages .msg.user").first()).toHaveAttribute("title", /Thursday.*3.*December.*2026.*01:30/);
+    await page.evaluate("onEvent({ t: 'done', ms: 1200, at: " + at("2026-12-07T09:59:00Z") + " })");
+    await expect(page.locator("#messages .note").last()).toContainText("09:59");
+  });
+  test("CON-114 Persian digits", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-07T15:00:00Z"));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "سلام", at: at("2026-12-07T14:05:00Z") }] } }));
+    await page.addInitScript(() => localStorage.setItem("dalan.lang", "fa"));
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title").first().click();
+    await expect(page.locator("#messages .time-sep")).toHaveText(["۱۴:۰۵"]);
+  });
+});
+
 // CON-54: a photo shows as a thumbnail before sending and goes as a photo, not a path; in a bubble a tap opens it large.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 test("CON-54 a photo is a thumbnail before sending and is sent as a photo, not a path", async ({ page }) => {
   await page.route("**/console/api/upload**", route => route.fulfill({ json: { image: "api/image?id=t1", name: "paste.png", size: PNG.length } }));
   await page.route("**/console/api/image**", route => route.fulfill({ body: PNG, contentType: "image/png" }));
   const sent: any[] = [];
-  await page.route("**/console/api/stream", async route => { sent.push(...JSON.parse(route.request().postData() || "{}").msgs); await route.fulfill({ json: { ok: true } }); });
+  await page.route("**/console/api/stream", async route => { sent.push(...JSON.parse(route.request().postData() || "{}").msgs); await route.continue(); });  // the fake console acks it (CON-113)
   await openNewSession(page, "en", "light");
   await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
   const thumb = page.locator("#attach .tile img");

@@ -134,11 +134,23 @@ const consoleAnswers = {
     { id: "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee", cwd: "/elsewhere", title: "Outside", named: true, first: "", last: "", created: 1, last_activity: 1764600000, allowed: false, archived: false, project: null },
   ], "/console/api/build": { build: "test" },
 };
+const chatStreams = new Set();
 function consoleAnswer(request, response, path) {
   if (!path.startsWith("/console/")) return false;
   if (path === "/console/sse/chat" || path === "/console/sse/term") {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     response.write(`data: ${JSON.stringify({ t: "stream", id: "s1" })}\n\n`);
+    if (path === "/console/sse/chat") { chatStreams.add(response); response.on("close", () => chatStreams.delete(response)); }
+    return true;
+  }
+  if (path === "/console/api/stream") {  // CON-113: like the console, every message the page sends is answered with an ack
+    let text = "";
+    request.on("data", part => { text += part; });
+    request.on("end", () => {
+      for (const m of JSON.parse(text || "{}").msgs ?? [])
+        if (m.t === "send" && m.id) for (const s of chatStreams) s.write(`data: ${JSON.stringify({ t: "ack", id: m.id, ok: true })}\n\n`);
+      response.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true}');
+    });
     return true;
   }
   const answer = consoleAnswers[path];

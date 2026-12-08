@@ -6,7 +6,7 @@ import http.client
 import http.server
 import html
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 import re
 import socket
@@ -481,6 +481,49 @@ class Console(unittest.TestCase):
         s.until(lambda e: e.get("t") == "done")
         self.assertFalse(archived())
         self.assertTrue(list((TMP / "projects").rglob(f"{sid}.jsonl")))  # the same session, its history kept
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-113
+    def test_a_send_is_acked_and_one_id_is_taken_once(self):
+        s, _, _ = self.chat(cwd=str(WORK), account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        (TMP / "fake.log").write_text("")
+        s.send({"t": "send", "id": "m1", "text": "plain once only"})
+        ack, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "m1")
+        self.assertTrue(ack["ok"])
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "send", "id": "m1", "text": "plain once only"})   # the page did not hear the ack and sends it again
+        again, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "m1")
+        self.assertTrue(again["ok"])
+        said = [x for x in fake_log() if x.get("type") == "user" and "once only" in json.dumps(x.get("message"))]
+        self.assertEqual(len(said), 1, said)
+        # refused: the photo expired; the ack says so and the error says why
+        s.send({"t": "send", "id": "m2", "text": "with a photo", "images": ["/api/image/gone"]})
+        no, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "m2")
+        self.assertFalse(no["ok"])
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-114
+    def test_messages_and_answers_carry_their_time(self):
+        sid = "abababab-1414-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "when was it")
+        f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+        rows = [json.loads(x) for x in f.read_text().splitlines()]
+        rows[0]["timestamp"], rows[1]["timestamp"] = "2026-12-03T01:30:05.123Z", "2026-12-03T01:31:00.000Z"
+        f.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        h, _ = self.login()
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        at = {i["kind"]: i.get("at") for i in items if i["kind"] in ("user", "assistant")}
+        self.assertEqual(at["user"], datetime(2026, 12, 3, 1, 30, 5, tzinfo=timezone.utc).timestamp() // 1)
+        self.assertEqual(at["assistant"], datetime(2026, 12, 3, 1, 31, tzinfo=timezone.utc).timestamp())
+        # live: the message, the answer and the end of the turn
+        s, _, _ = self.chat(sid=sid, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        before = time.time() - 1
+        s.send({"t": "send", "id": "t1", "text": "plain when"})
+        for kind in ("user", "assistant", "done"):
+            ev, _ = s.until(lambda e, k=kind: e.get("t") == k)
+            self.assertTrue(before <= ev["at"] <= time.time() + 1, (kind, ev))
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-88
