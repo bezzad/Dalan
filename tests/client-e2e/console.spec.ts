@@ -1,7 +1,8 @@
-// Rules: CON-97, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-105, CON-106, CON-97, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 async function openNewSession(page: Page, language: "en" | "fa", theme: "light" | "dark") {
   await page.addInitScript(([lang, th]) => {
@@ -408,7 +409,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.goto("/console/#chat");
     await page.locator("#btn-settings").click();
     await expect(page).toHaveURL(/#settings$/);
-    await expect(page.locator("#settings details")).toHaveCount(0);   // nothing folds
+    await expect(page.locator("#set-home details")).toHaveCount(0);   // nothing folds in the list
     await expect(page.locator("#set-home")).toBeVisible();
     for (const k of ["chat", "models", "accounts", "codex", "memory", "folders", "console", "log"]) await expect(page.locator("#card-" + k)).toBeHidden();
     await expect(page.locator("#set-home .set-group")).toHaveCount(3);
@@ -1543,5 +1544,57 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => sent?.compact_idle).toBe(1200);
     await page.locator("#card-saving select").selectOption("text");
     await expect.poll(() => sent?.switch_carry).toBe("text");
+  });
+}
+
+// CON-105, CON-106: Settings → Memory: a folder for all projects, one per project; a rule folds to its title; export as Markdown.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-105 CON-106 the memory is in folders, rules fold, and it exports (${language}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    const long = "Dalan releases: fetch first\n" + "check open PRs and other sessions' work. ".repeat(20);
+    const items = [
+      { id: "a1", text: "Always answer in Persian", project: "", added: "2026-12-01" },
+      { id: "b1", text: long, project: "ArcaneBot", added: "2026-12-02" },
+      { id: "b2", text: "Keep DDD", project: "ArcaneBot", added: "2026-12-03" },
+    ];
+    await page.route("**/console/api/memory", route => route.fulfill({ json: { items, max: 8000, used: 100 } }));
+    await page.goto("/console/#settings/memory");
+    const card = page.locator("#card-memory");
+    await expect(card).toBeVisible();
+    const folders = card.locator(".mem-folder");
+    await expect(folders).toHaveCount(2);
+    await expect(folders.first()).toContainText(language === "en" ? "All projects" : "همهٔ پروژه‌ها");
+    await expect(folders.nth(1)).toContainText("ArcaneBot");
+    // closed: no rule text shows, the page is short
+    await expect(card.locator(".mem-rule").first()).toBeHidden();
+    await folders.nth(1).locator("summary").first().click();
+    const rule = folders.nth(1).locator(".mem-rule").first();
+    await expect(rule.locator("summary")).toHaveText("Dalan releases: fetch first");
+    await expect(rule.locator(".mem-text")).toBeHidden();
+    const closed = (await rule.boundingBox())!.height;
+    await rule.locator("summary").click();
+    await expect(rule.locator(".mem-text")).toBeVisible();
+    expect((await rule.boundingBox())!.height).toBeGreaterThan(closed * 3);
+    await expect(rule.locator("button[aria-label]")).toHaveCount(2);   // edit, remove
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // the folder's export: only its rules; the folder stays open
+    let wait = page.waitForEvent("download");
+    await folders.nth(1).locator("summary .icon-btn").click();
+    let file = await wait;
+    expect(file.suggestedFilename()).toMatch(/^memory-ArcaneBot-\d{4}-\d\d-\d\d\.md$/);
+    let text = readFileSync(await file.path(), "utf8");
+    expect(text).toContain("## ArcaneBot");
+    expect(text).toContain("- Keep DDD");
+    expect(text).not.toContain("Always answer in Persian");
+    await expect(folders.nth(1)).toHaveAttribute("open", "");
+    // export all: every folder
+    wait = page.waitForEvent("download");
+    await page.locator("#mem-export-all").click();
+    file = await wait;
+    expect(file.suggestedFilename()).toMatch(/^memory-all-/);
+    text = readFileSync(await file.path(), "utf8");
+    expect(text).toContain("- Always answer in Persian");
+    expect(text).toContain("- Keep DDD");
   });
 }

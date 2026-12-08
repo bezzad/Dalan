@@ -136,7 +136,7 @@ used the page or a terminal (nor did a Claude or Codex terminal print) for `auto
 the button says "installs when idle"; press it to install now. The server's own offer (AGT-26) waits the same way, and
 not at all while the switch is off.
 
-### Memory (CON-33, CON-34)
+### Memory (CON-33, CON-34, CON-105, CON-106)
 
 The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
 Every Claude gets them in its system prompt and every Codex chat before its first turn, so switching the account,
@@ -144,6 +144,9 @@ the model or the engine keeps them. Tell the AI "remember this": it proposes the
 you (for this project, for all, no). Only your answer saves it, so a file or web page Claude reads cannot plant a
 rule. See, add, edit and remove them in ⚙︎ Settings → Memory, or with `dalan console memory`. A change reaches an
 open chat at its next message (its Claude starts again with `--resume`). The Shell tab's Claude gets the rules too.
+The page shows a folder for all projects, then one per project with rules; a rule shows its title (first line) and
+opens to its full text, edit and remove (CON-105). **Export all** downloads every rule as one Markdown file; the ↓ of
+a folder downloads only that folder (CON-106).
 
 ## 2. Commands
 
