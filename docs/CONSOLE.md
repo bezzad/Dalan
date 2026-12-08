@@ -108,7 +108,8 @@ So the AI does not need to sit and wait for CI. `dalan console prs` lists what i
 part per engine: Claude, Local models (Ollama, when it has any) and Codex (when installed). Each has a switch for the
 engine, a switch per model, its count, Turn all off / Turn all on, and (Claude, Codex) a box to add a custom model; a
 filter box narrows the list. `default` is always on. One of Claude and Codex stays on. It is kept on the PC, so every
-device sees the same; an open session keeps its model.
+device sees the same; an open session keeps its model. The Chat card (engine, model, effort, permissions) changes an open session from its next
+message; a pick made while it answers is kept and used then (CON-104).
 
 ### Token history (CON-73)
 

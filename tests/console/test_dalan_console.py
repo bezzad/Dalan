@@ -737,6 +737,29 @@ class Console(unittest.TestCase):
         s.close()
         self.post("/api/accounts/remove", {"name": "tok"})
 
+    # Rule: CON-104
+    def test_a_setup_picked_while_answering_is_kept_for_the_next_message(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "hi"})
+        ev, _ = s.until(lambda e: e.get("t") == "permission")  # Claude is answering
+        s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "bypassPermissions"})
+        _, seen = s.until(lambda e: e.get("t") == "state" and e.get("mode") == "bypassPermissions", timeout=3)  # kept, not refused
+        self.assertFalse(any(e.get("t") == "error" for e in seen))
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "send", "text": "hi"})  # the next message runs with it
+        ev, _ = s.until(lambda e: e.get("t") == "permission")
+        argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})  # back, for the other tests
+        s.until(lambda e: e.get("t") == "state" and e.get("mode") == "default")
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.3)
+
     # Rule: CON-98
     def test_a_full_account_marks_the_chat_limited_with_its_reset(self):
         h, _ = self.login()
