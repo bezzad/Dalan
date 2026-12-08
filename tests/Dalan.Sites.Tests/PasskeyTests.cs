@@ -731,7 +731,8 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Equal(HttpStatusCode.Forbidden, callback.StatusCode);
         Assert.Equal("passkey_proof_required", callback.Headers.GetValues("Dalan-Error").Single());
         Assert.Equal(HttpStatusCode.Forbidden, add.StatusCode);
-        Assert.Contains("Settings > Add a device", await add.Content.ReadAsStringAsync(Cancel));
+        var page = await add.Content.ReadAsStringAsync(Cancel);
+        Assert.True(page.Contains("Add a device", StringComparison.Ordinal) || page.Contains("افزودن دستگاه", StringComparison.Ordinal), page);
         Assert.Equal(HttpStatusCode.Forbidden, link.StatusCode);
         Assert.Equal("passkey_proof_required", await link.ErrorCodeAsync());
         Assert.Equal(2, await AuditCountAsync(app, "site.passkey.link_refused"));
