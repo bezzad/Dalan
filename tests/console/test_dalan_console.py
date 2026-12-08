@@ -220,6 +220,11 @@ class Console(unittest.TestCase):
         status, _, data = self.req("POST", path, {**h, "X-CSRF": csrf, "Content-Type": "application/json"}, body)
         return status, json.loads(data or b"{}")
 
+    def back_to_claude(self, s):
+        """CON-97: a session keeps its engine; a test that moved a shared one to Codex brings it back."""
+        s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "claude")
+
     def chat(self, **q):
         h, csrf = self.login()
         from urllib.parse import urlencode
@@ -498,6 +503,7 @@ class Console(unittest.TestCase):
         got = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["images"]
         self.assertEqual([(g["mode"], g["bytes"]) for g in got], [("0o600", png.hex())])
         self.assertFalse(Path(got[0]["path"]).exists())
+        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
         s.send({"t": "close"})
         s.close()
 
@@ -543,6 +549,7 @@ class Console(unittest.TestCase):
         s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
         with self.assertRaises(AssertionError):  # the stopped Claude says nothing
             s.until(lambda e: e.get("t") == "exit", timeout=2)
+        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
         s.send({"t": "close"})
         s.close()
         time.sleep(0.3)
@@ -1070,6 +1077,7 @@ class Console(unittest.TestCase):
         self.assertIn("never push to main", got[0])
         self.assertIn("Always answer in Persian", got[0])
         self.assertNotIn("never push to main", got[1])
+        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
         s.send({"t": "close"})
         s.close()
         # the page shows and changes it; too long is refused and nothing changes
@@ -1249,6 +1257,7 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "done")
             run = json.loads((TMP / "codex.log").read_text().splitlines()[-1])
             self.assertEqual(run["path"].split(":")[0], str(npm.parent))
+            self.back_to_claude(s)  # CON-97: the shared session keeps its engine
             s.send({"t": "close"})
             s.close()
         finally:

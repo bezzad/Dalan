@@ -1404,6 +1404,7 @@ for (const lang of ["en", "fa"] as const) {
       const state = await (await route.fetch()).json();
       state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
       state.models = { ...state.models, codex_installed: true };
+      state.codex_accounts = [{ name: "pc", label: "", added: "", note: "" }];  // Codex on this PC
       await route.fulfill({ json: state });
     });
     const sent: string[] = [];
