@@ -12,8 +12,7 @@ static class Plugins
 
     static JsonArray Cmd(params string[] argv) => J.Arr(argv);
 
-    public static JsonArray Defaults() =>
-    [
+    public static JsonArray Defaults() => new(
         new JsonObject
         {
             ["id"] = "codebase-memory", ["url"] = "https://github.com/DeusData/codebase-memory-mcp", ["bin"] = "codebase-memory-mcp",
@@ -29,11 +28,9 @@ static class Plugins
         {
             ["id"] = "caveman", ["url"] = "https://github.com/JuliusBrussee/caveman", ["plugin"] = "caveman@caveman",
             ["install"] = new JsonArray(Cmd("claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"), Cmd("claude", "plugin", "install", "caveman@caveman")),
-        },
-    ];
+        });
 
-    public static JsonArray ProjectDefaults() =>
-    [
+    public static JsonArray ProjectDefaults() => new(
         new JsonObject
         {
             ["id"] = "openspec", ["url"] = "https://github.com/Fission-AI/OpenSpec", ["bin"] = "openspec", ["on_dir"] = "openspec",
@@ -43,8 +40,7 @@ static class Plugins
         {
             ["id"] = "rtk", ["url"] = "https://github.com/rtk-ai/rtk", ["bin"] = "rtk", ["on_text"] = "rtk", ["needs"] = "rtk",
             ["run"] = Cmd("rtk", "init", "--auto-patch"),
-        },
-    ];
+        });
 
     sealed class Job
     {
