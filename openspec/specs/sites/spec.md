@@ -390,7 +390,15 @@ The relying party id SHALL be the host of `Sites:Domain`, so one passkey opens a
 - **THEN** the login fails with 400 `passkey_failed` and no cookie is set
 
 ### Requirement: SITE-31 Registration only with a one-time link
-A passkey SHALL be added only with a link from `POST /api/sites/passkeys/links` (builder; body `{"site":"vault","proof":"<optional>"}`, else the owner's first site) or from the device page (SITE-61): `<site address>/.dalan/passkey/register#<token>`. The token SHALL be random, kept only as its SHA-256 hash, live `Sites:PasskeyLinkMinutes` (start 15; `Sites:PasskeyQrMinutes` for a link made with the proof or on the device page) and work once. Another user's site gets 404 `site_not_found`, a caller with no site 409 `no_site`, and an owner who needs the proof 403 `passkey_proof_required` (SITE-60). A finished registration also starts a session. The answer of `POST /api/sites/passkeys/links` SHALL also hold `"qr"`: the link as a QR in text (half blocks), for a terminal.
+A passkey SHALL be added only with a link from `POST /api/sites/passkeys/links` (builder; body `{"site":"vault","proof":"<optional>"}`, else the owner's first site) or from the device page (SITE-61): `<site address>/.dalan/passkey/register#<token>`. The token SHALL be random, kept only as its SHA-256 hash, live `Sites:PasskeyLinkMinutes` (start 15; `Sites:PasskeyQrMinutes` for a link made with the proof or on the device page) and work once. A finished registration also starts a session.
+
+#### Scenario: The link as a QR
+- **WHEN** `POST /api/sites/passkeys/links` makes a link
+- **THEN** the answer also holds `"qr"`: the link as a QR in text (half blocks), for a terminal
+
+#### Scenario: A link that cannot be made
+- **WHEN** the site is another user's, the caller has no site, or the owner needs the proof
+- **THEN** the answer is 404 `site_not_found`, 409 `no_site` or 403 `passkey_proof_required` (SITE-60)
 
 #### Scenario: The link works once
 - **GIVEN** a link of the owner of `vault`
@@ -445,7 +453,11 @@ A site in mode `passkey` MAY have fresh paths. For a path equal to one or under 
 - **THEN** `/notes` reaches the site; `/admin/users` goes to `/.dalan/passkey?r=%2Fadmin%2Fusers&fresh=1`
 
 ### Requirement: SITE-39 Add this device with the Dalan login
-Only for an owner with no passkey and no lock (SITE-60): `/.dalan/passkey/add?r=<path>` SHALL start Dalan's login as SITE-26 does; the passkey page goes there by itself for a browser with no device mark (SITE-55). Back on `/.dalan/callback`, the proxy SHALL check that the user is the owner, make a one-time link (SITE-31) and send the browser to `/.dalan/passkey/register?r=<path>#<token>`, with no login cookie; a failed check shows `login_failed`. For an owner with a passkey or a lock, `/.dalan/passkey/add` SHALL show the page `passkey_proof_required`: "Open this site on a device that has your passkey, then Settings > Add a device".
+Only for an owner with no passkey and no lock (SITE-60): `/.dalan/passkey/add?r=<path>` SHALL start Dalan's login as SITE-26 does; the passkey page goes there by itself for a browser with no device mark (SITE-55). Back on `/.dalan/callback`, the proxy SHALL check that the user is the owner, make a one-time link (SITE-31) and send the browser to `/.dalan/passkey/register?r=<path>#<token>`, with no login cookie; a failed check shows `login_failed`.
+
+#### Scenario: An owner with a passkey or a lock
+- **WHEN** such an owner opens `/.dalan/passkey/add`
+- **THEN** the page `passkey_proof_required` says "Open this site on a device that has your passkey, then Settings > Add a device"
 
 #### Scenario: The owner adds the iPhone
 - **GIVEN** `vault` is in mode `passkey`, its owner has no passkey yet and just logged in on Dalan in this browser
@@ -662,7 +674,15 @@ After a passkey login (SITE-30) or a new passkey (SITE-31, SITE-39) on a site ho
 - **THEN** it is sent to `/.dalan/passkey?r=%2Fnotes` and the agent gets nothing
 
 ### Requirement: SITE-55 The passkey page asks at once, and has no public door
-`/.dalan/passkey` SHALL be the login page in every browser: it asks for the passkey as soon as it loads, with no tap where the browser allows it, and has no "Add this device". When that try finds no passkey or is cancelled, a browser with no device mark (SITE-54) SHALL go on by itself to Dalan's login of SITE-39 with the same `r` only when the owner has no passkey and no lock; else the page stays with "Try again" and the line "A new device? Open this site on a device that has your passkey, then Settings > Add a device." A browser with the mark shows "Try again", and "Log in with Dalan" only when SITE-39 is open.
+`/.dalan/passkey` SHALL be the login page in every browser: it asks for the passkey as soon as it loads, with no tap where the browser allows it, and has no "Add this device". When that try finds no passkey or is cancelled, a browser with no device mark (SITE-54) SHALL go on by itself to Dalan's login of SITE-39 with the same `r` only when the owner has no passkey and no lock; else the page stays with "Try again" and the new device line.
+
+#### Scenario: The new device line
+- **WHEN** the page stays
+- **THEN** it says "A new device? Open this site on a device that has your passkey, then Settings > Add a device."
+
+#### Scenario: A browser with the device mark
+- **WHEN** the try finds no passkey in a browser with the mark
+- **THEN** the page shows "Try again", and "Log in with Dalan" only when SITE-39 is open
 
 #### Scenario: The browser has the passkey but no mark
 - **GIVEN** Chrome's password manager holds the owner's passkey and this browser has no mark
