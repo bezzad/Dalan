@@ -1659,7 +1659,7 @@ for (const lang of ["en", "fa"] as const) {
 
   // CON-118: a failed plugin says why in one short line; the installer's output never reaches the page
   test(`CON-118 a failed plugin says why, not its output (${lang})`, async ({ page }) => {
-    const name = "Downloader";
+    const name = "ArcaneBot";  // a project the test server has
     const job = { state: "failed", why: "denied", what: "/usr/local/lib/node_modules" };
     const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools: [{ id: "openspec", group: "code", on: false, job }] }] };
     await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
