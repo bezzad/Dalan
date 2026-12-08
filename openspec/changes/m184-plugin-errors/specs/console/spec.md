@@ -44,11 +44,10 @@ runs, with why it failed (CON-118) under the grid. The page SHALL NOT scroll sid
 ## ADDED Requirements
 
 ### Requirement: CON-118 A failed plugin says why in one line; its output stays in the log
-A failed plugin job SHALL give the page only its state, why (`denied`, `network`, `timeout`, `missing` or `failed`)
-and the folder or program it is about; the page SHALL show it as one short sentence under the chips and in the toast,
-never the commands or their output. Every line a job prints SHALL go to the agent's log. When the tool is already on
-the PC and getting its latest version fails, the one on the PC SHALL be used. On Linux and macOS, `npm install -g`
-SHALL install into `~/.local` when npm's global folder is not the user's.
+A failed plugin job SHALL give the page only why (`denied`, `network`, `timeout`, `missing` or `failed`) and the
+folder or program it is about, shown as one short sentence under the chips and in the toast, never the commands or
+their output. Every line a job prints SHALL go to the agent's log. A tool already on the PC SHALL be used when getting
+its latest version fails. Off Windows, `npm install -g` SHALL use `~/.local` when npm's global folder is not the user's.
 
 #### Scenario: npm's global folder is root's
 - **GIVEN** npm's global folder is `/usr/local` (root's) and OpenSpec is not on the PC
