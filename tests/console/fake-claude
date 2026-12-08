@@ -35,6 +35,8 @@ log.write(json.dumps({"argv": args, "token": env.get("CLAUDE_CODE_OAUTH_TOKEN", 
 log.flush()
 sid = args[args.index("--resume") + 1] if "--resume" in args else "11111111-2222-3333-4444-555555555555"
 CARRIED = "cccccccc-2222-3333-4444-555555555555"  # CON-101: the new session a chat is carried to
+THREAD = "77777777-2222-3333-4444-555555555555"  # CON-122: the new session of a thread
+THREAD2 = "78787878-2222-3333-4444-555555555555"  # CON-125: a thread that asks a question
 
 
 def out(o):
@@ -62,6 +64,8 @@ for line in sys.stdin:
     text = (o.get("message") or {}).get("content")
     if isinstance(text, str) and text.startswith("<console-carry>") and "--resume" not in args:
         sid = CARRIED
+    if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
+        sid = THREAD2 if "ask me" in text else THREAD  # CON-122: a thread's own new session
     out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
         said = " ".join(b.get("text", "") if b["type"] == "text" else f'{b["source"]["media_type"]}:{len(b["source"]["data"])}' for b in text)
@@ -70,6 +74,16 @@ for line in sys.stdin:
         continue
     if isinstance(text, str) and text.startswith("remember "):  # CON-34: the owner asks to remember: the marker, no tools
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "OK.\n[[console:remember]] " + text[9:]}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("thread "):  # CON-122: the orchestrator hands a task: "thread <title>|<task>"
+        title, task = text[7:].split("|", 1)
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "On it.\n[[console:thread]] " + json.dumps({"title": title, "task": task})}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("[Console thread]"):  # CON-123, CON-125: a thread works, or the main session hears it
+        reply = "noted" if "The thread" in text else "Which colour?\n[[console:question]]" if "ask me" in text else "did it"
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     if isinstance(text, str) and text.startswith("[Console PR watch]"):  # CON-94: the console's message: noted, no tools
