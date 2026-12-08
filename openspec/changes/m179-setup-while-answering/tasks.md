@@ -1,0 +1,2 @@
+- [x] 1.1 CON-104 rule and test
+- [x] 1.2 the console keeps the setup and applies it at the next message
