@@ -62,6 +62,17 @@ def transcript(sid, cwd, text):
     (d / f"{sid}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
+def argv_of(pred, timeout=10):
+    """The argv of the last fake claude started that matches pred, once it has written it."""
+    end = time.time() + timeout
+    while time.time() < end:
+        found = [x["argv"] for x in fake_log() if "argv" in x and pred(x["argv"])]
+        if found:
+            return found[-1]
+        time.sleep(0.05)
+    raise AssertionError("no such claude started")
+
+
 def codex_log():
     try:
         return [json.loads(x) for x in (TMP / "codex.log").read_text().splitlines()]
@@ -1004,6 +1015,90 @@ class Console(unittest.TestCase):
             s.send({"t": "close"})
             s.close()
             self.post("/api/accounts/remove", {"name": "after"})
+
+    # Rule: CON-121
+    def test_thread_defaults_are_checked_and_kept_on_the_pc(self):
+        self.assertEqual(self.post("/api/settings", {"thread_engine": "gpt"})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"thread_mode": "yolo"})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"thread_model": "two words"})[0], 400)
+        code, st = self.post("/api/settings", {"thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "high", "thread_mode": "plan"})
+        self.assertEqual(code, 200)
+        self.assertEqual(st["thread_defaults"], {"on": True, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
+        self.post("/api/settings", {"thread_effort": "default", "thread_mode": "acceptEdits", "thread_model": "default"})
+
+    # Rule: CON-122
+    # Rule: CON-123
+    # Rule: CON-124
+    # Rule: CON-125
+    def test_the_main_session_hands_tasks_to_threads(self):
+        main, thread, asks = "a1a1a1a1-1222-cccc-dddd-eeeeeeeeeeee", "77777777-2222-3333-4444-555555555555", "78787878-2222-3333-4444-555555555555"
+        transcript(main, WORK, "plan the work")
+        _, st = self.post("/api/settings", {"threads": True, "thread_model": "claude-opus-5-5", "thread_mode": "acceptEdits"})
+        self.assertTrue(st["thread_defaults"]["on"])
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            prompt = lambda argv: argv[argv.index("--append-system-prompt") + 1]
+            first = argv_of(lambda a: main in a)
+            self.assertIn("[[console:thread]]", prompt(first))  # the main session is the orchestrator
+            self.assertEqual(first[first.index("--model") + 1], "claude-sonnet-5-5")
+            s.send({"t": "send", "id": "th1", "text": "thread Fix login|fix the login page"})
+            said, seen = s.until(lambda e: e.get("t") == "assistant")
+            self.assertEqual(said["text"], "On it.")  # the marker line is taken out
+            done, seen = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
+            self.assertEqual((done["title"], done["sid"], done["summary"]), ("Fix login", thread, "did it"))
+            self.assertIn("working", [e.get("state") for e in seen if e.get("t") == "thread"])
+            # the thread: a new session in the same folder, on the thread defaults, told its task, no orchestrator rule
+            argv = argv_of(lambda a: "--resume" not in a)
+            self.assertEqual(argv[argv.index("--model") + 1], "claude-opus-5-5")
+            self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
+            self.assertNotIn("[[console:thread]]", prompt(argv))
+            task = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread"))
+            self.assertIn("fix the login page", task)
+            self.assertIn("[[console:question]]", task)
+            # the main session is told, as a console message
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            self.assertIn('The thread "Fix login" is done', told["text"])
+            self.assertIn("did it", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+            # CON-124: the list, from the main session and from the thread
+            got = json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])
+            self.assertEqual(got["main"], main)
+            self.assertEqual([(x["title"], x["sid"], x["state"]) for x in got["threads"]], [("Fix login", thread, "done")])
+            transcript(thread, WORK, "[Console thread] You are a thread")
+            self.assertEqual(json.loads(self.req("GET", f"/api/threads?sid={thread}", h)[2])["main"], main)
+            row = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == thread)
+            self.assertEqual((row["thread_of"], row["thread_title"]), (main, "Fix login"))
+            # the same title: the task goes to the same thread, no new session
+            starts = len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]])
+            s.send({"t": "send", "id": "th2", "text": "thread Fix login|now the logout"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "working", timeout=20)
+            s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "done", timeout=20)
+            self.assertEqual(len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]), starts)
+            self.assertTrue(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] A new task from the main session:\nnow the logout") for x in fake_log()))
+            s.until(lambda e: e.get("t") == "done")
+            # CON-125: a question: the marker is taken out, the state says so and the main session hears it
+            s.send({"t": "send", "id": "th3", "text": "thread Colours|ask me the colour"})
+            q, _ = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "question", timeout=20)
+            self.assertEqual((q["title"], q["sid"], q["summary"]), ("Colours", asks, "Which colour?"))
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Colours" in e.get("text", ""))
+            self.assertIn("has a question", told["text"])
+            self.assertNotIn("[[console:question]]", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # off: a new chat gets no orchestrator rule
+        self.post("/api/settings", {"threads": False})
+        try:
+            (TMP / "fake.log").write_text("")
+            s2, _, _ = self.chat(cwd=str(WORK), account="pc")
+            s2.until(lambda e: e.get("t") == "state")
+            argv = argv_of(lambda a: True)
+            self.assertNotIn("[[console:thread]]", argv[argv.index("--append-system-prompt") + 1])
+            s2.send({"t": "close"}); s2.close(); time.sleep(0.3)
+        finally:
+            self.post("/api/settings", {"threads": True, "thread_model": "default"})
 
     # Rule: CON-101
     def test_a_switch_can_carry_the_chat_as_text_in_one_thread(self):

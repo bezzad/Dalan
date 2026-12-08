@@ -74,9 +74,28 @@ Each project has a coloured icon, shown before its name everywhere: chips, sessi
 folder in a colour taken from its name.
 
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
-`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
-account button on the left of the second row of the session bar (it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
-same conversation. The app's default account does not change. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46). The same menu also lists the local Ollama models that are on (CON-75): tap one and the chat goes on with it; tap an account to come back to Claude. A local model gets a small prompt (`claude --bare`: no plugins, MCP servers, skills or CLAUDE.md), so a CPU can answer it (CON-90). "This PC" is listed only while it is the account in use. The usage button in the app header opens the same menu for the app's default: what you pick there (or in ⚙︎ Settings) is what new sessions start with; open sessions keep their own (CON-32). A pick in a session's menu never changes the header. A session keeps its own engine (CON-97): it reopens on Claude or Codex as it last ran, and a Codex chat's menu lists the Claude accounts under "Back to Claude" to bring it back.
+`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): inside a chat
+the account button in the app header is that chat's own (CON-119; it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
+same conversation. The app's default account does not change. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46). The same menu also lists the local Ollama models that are on (CON-75): tap one and the chat goes on with it; tap an account to come back to Claude. A local model gets a small prompt (`claude --bare`: no plugins, MCP servers, skills or CLAUDE.md), so a CPU can answer it (CON-90). "This PC" is listed only while it is the account in use. On the sessions list, ⚙︎ Settings and the new-session home the same header button is the app's default: what you pick there (or in ⚙︎ Settings) is what new sessions start with; open sessions keep their own (CON-32). A pick inside a chat never changes the app's default. A session keeps its own engine (CON-97): it reopens on Claude or Codex as it last ran, and a Codex chat's menu lists the Claude accounts under "Back to Claude" to bring it back.
+
+The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
+this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
+is not cut. ⚙︎ Settings → Chat has two parts (CON-121): **Main session** (the engine, model, effort and permissions of
+the sessions you start, kept on this device) and **Threads** (the same for every new thread, kept on the PC), for
+example Sonnet for the main session and Opus for the threads.
+
+### Threads (CON-122 to CON-125)
+
+Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
+orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
+writes its task; the console starts it on the chat's account and the Threads defaults. The main chat shows a card per
+thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed or Stopped); tap
+it to open the thread, and **‹ Main session** in the thread's bar goes back. When a thread ends a turn, the main session
+gets a console message with the thread's last reply, so it can tell you or hand the next step. A related task goes to
+the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
+how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the session list
+marks threads with 🧵. Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
+does the work itself, as before.
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
@@ -253,6 +272,8 @@ Defaults:
 | `switch_carry`, `carry_max_chars` | auto, 120000 | A switch carries the chat as plain text: auto (full account), resume, text; its most characters (CON-101) |
 | `plugins`, `project_tools`, `install_timeout` | 3 plugins, 11 tools, 600 s | The plugins and a project's toggles with their own commands (CON-102, CON-103, CON-116) |
 | `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
+| `threads` | true | The main session hands each real task to a thread (CON-122) |
+| `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
@@ -323,6 +344,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/state` | Settings, accounts, projects, shell on or off |
 | GET `/api/build` | The build id (the page reloads on a new build) |
 | GET `/api/sessions` | Recent sessions |
+| GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply (CON-124) |
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage |
 | GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex; totals by kind, per engine, per model, per day, and the chart's series |
@@ -332,7 +354,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
 | POST `/api/upload` | Upload a file for Claude to read. A photo up to `image_mb` stays in memory and answers `{image}`; any other file is saved and answers `{path}` (CON-54) |
 | GET `/api/image` | A photo: `?id=` from memory (an hour), or `?sid=&ref=line.block` from an allowed session's transcript (CON-54) |
-| POST `/api/settings` | Projects, default account and default Codex account |
+| POST `/api/settings` | Projects, default account and default Codex account, thread defaults (CON-121) |
 | POST `/api/logout` | Sign out (CON-80): ends the `ac_session` cookie, audited; answers `next`, `/.dalan/logout` behind Dalan, else `./` |
 | POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-63) |
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |

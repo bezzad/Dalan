@@ -1005,17 +1005,18 @@ for (const lang of ["en", "fa"] as const) {
           await expect.poll(() => label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
         }
         const settings = page.locator("#btn-settings");
-        const account = page.locator("#chat-acct");
+        const account = page.locator("#chat-model");  // CON-120: the bar shows the chat's model; its account is in the header (CON-119)
         await expect(settings).toBeVisible();
         await expect(account).toBeVisible();
-        await expect(account.locator(".ring")).toBeVisible();
+        await expect(page.locator(".top #chat-acct .ring")).toBeVisible();
+        await expect(page.locator("#btn-usage")).toBeHidden();
         await expect(page.locator("#btn-session-details, #session-details")).toHaveCount(0);
-        // two rows: the state dot, then the title; then the account and project on the left, End, Archive and New on the right
+        // two rows: the state dot, then the title; then the model and project on the left, End, Archive and New on the right
         const box = async (s: string) => (await page.locator(s).boundingBox())!;
         const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
         const [dot, title, project] = [await box("#chat-state"), await box("#chat-title"), await box("#chat-project")];
         const actions = [await box("#btn-end"), await box("#btn-archive"), await box("#btn-home")];
-        const acct = await box("#chat-acct");
+        const acct = await box("#chat-model");
         const boxes = [dot, title, project, acct, ...actions];
         expect(Math.abs(mid(dot) - mid(title))).toBeLessThanOrEqual(2);
         for (const b of [project, ...actions]) expect(Math.abs(mid(b) - mid(acct))).toBeLessThanOrEqual(2);
@@ -1061,7 +1062,7 @@ for (const lang of ["en", "fa"] as const) {
           expect(control.bottom).toBe(bounds.controls[0].bottom);
         }
         await account.click();
-        const accountPanel = page.locator("#acct-pop");
+        const accountPanel = page.locator("#model-pop");
         await expect(accountPanel).toBeVisible();
         const header = (await page.locator(".chat-bar").boundingBox())!;
         const panel = (await accountPanel.boundingBox())!;
@@ -1104,8 +1105,8 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     const header = page.locator(".top");
     await expect(header.locator("#btn-settings")).toBeVisible();
     await expect(header.locator(".build")).toBeVisible();
-    await expect(header.locator("#btn-usage")).toBeVisible();
-    await expect(header.locator("#btn-usage .usage-num")).toHaveText(lang === "fa" ? "۰% · ۱۰۰%" : "0% · 100%");
+    await expect(header.locator("#chat-acct")).toBeVisible();  // CON-119: inside a chat the header is the chat's account
+    await expect(header.locator("#chat-acct .usage-num")).toHaveText(lang === "fa" ? "۰% · ۱۰۰%" : "0% · 100%");
     await page.locator("#chat-acct").click();
     const work = page.locator("#acct-pop .account-option").filter({ hasText: "pqpgy work" });
     await expect(work.locator('[role="meter"]')).toHaveCount(2);
@@ -1151,12 +1152,12 @@ for (const lang of ["en", "fa"] as const) {
       { name: "friend", error: "Claude answered 401: OAuth token has expired" },
     ] }));
     await openNewSession(page, lang, "light");
-    await expect(page.locator("#btn-usage .usage-num")).toHaveText("– · –");
-    await page.locator("#btn-usage").click();
-    const pc = page.locator('#usage-pop .account-option[data-choice="pc"] .usage-why small');
+    await expect(page.locator("#chat-acct .usage-num")).toHaveText("– · –");
+    await page.locator("#chat-acct").click();
+    const pc = page.locator('#acct-pop .account-option[data-choice="pc"] .usage-why small');
     await expect(pc).toBeVisible();
     await expect(pc).toHaveText(lang === "fa" ? /وارد نشده/ : /not signed in to Claude/);
-    const friend = page.locator('#usage-pop .account-option[data-choice="friend"] .usage-why small');
+    const friend = page.locator('#acct-pop .account-option[data-choice="friend"] .usage-why small');
     await expect(friend).toBeVisible();
     await expect(friend).toHaveText("Claude answered 401: OAuth token has expired");
   });
@@ -1403,18 +1404,24 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await openNewSession(page, lang, theme);
     const chip = page.locator("#chat-acct"), head = page.locator("#btn-usage");
     const choices = (pop: string) => page.locator(`${pop} .account-option`).evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    const tab = (view: string) => page.locator(`.tabs [data-view="${view}"]`).click();
+    // CON-119: inside the chat the header's account is the chat's own; the app's default is not shown there
+    await expect(page.locator(".top #chat-acct")).toBeVisible();
+    await expect(head).toBeHidden();
     // the session's menu: Work, then the local model under its heading; no This PC
     await chip.click();
     await expect(page.locator("#acct-pop")).toBeVisible();
     expect(await choices("#acct-pop")).toEqual(["work", "ollama:qwen3"]);
     await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "مدل‌های محلی (Ollama)" : "Local models (Ollama)");
-    // the chat goes on with the local model: its chip shows the model's name
+    // the chat goes on with the local model: the header button shows the model's name
     await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
     await expect(page.locator("#acct-pop")).toBeHidden();
     await expect.poll(() => page.evaluate("S.model")).toBe("ollama:qwen3");
     await expect(chip).toContainText("qwen3");
     await expect(chip.locator(".ring")).toHaveCount(0);
-    // the header opens the same menu for the app's default, with Token history under it, inside the screen
+    // on the sessions list the header is the app's default, with the same rows and Token history, inside the screen
+    await tab("sessions");
+    await expect(chip).toBeHidden();
     await head.click();
     const pop = page.locator("#usage-pop");
     await expect(pop).toBeVisible();
@@ -1432,7 +1439,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.keyboard.press("Escape");
     await expect(pop).toBeHidden();
     await expect(head).toBeFocused();
-    // in the header, the local model becomes the default of new sessions; the open chat's chip does not move
+    // in the header, the local model becomes the default of new sessions; the open chat keeps its own
     await head.click();
     await pop.locator('[data-choice="ollama:qwen3"]').click();
     await expect(pop).toBeHidden();
@@ -1445,6 +1452,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(head.locator(".ring")).toHaveCount(1);
     await expect(head.locator(".usage-num")).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");
     await expect(head).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");  // only the numbers: no "null" before them
+    await tab("chat");
     await expect(chip).toContainText("qwen3");
     expect(await page.evaluate("S.model")).toBe("ollama:qwen3");
     // a Claude account in the chat's menu brings the chat back to Claude
@@ -1452,12 +1460,127 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator('#acct-pop [data-choice="work"]').click();
     await expect.poll(() => page.evaluate("S.model")).toBe("default");
     await expect(chip.locator(".ring")).toHaveCount(1);
-    // the chat's pick of a local model leaves the header on Work (the owner's bug, CON-75)
+    // the chat's pick of a local model leaves the app's default on Work (the owner's bug, CON-75)
     await chip.click();
     await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
     await expect(chip).toContainText("qwen3");
+    await tab("sessions");
     await expect(head.locator(".ring")).toHaveCount(1);
     await expect(head).not.toContainText("qwen3");
+  });
+}
+
+// CON-119, CON-120: the header's account follows the page; the bar's model chip changes only this chat, from its next message
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-119 CON-120 the header account follows the page and the bar picks the chat's model (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.default_account = "work";
+      state.models = { ...state.models, claude: ["default", "claude-opus-5-5", "claude-sonnet-5-5"] };
+      await route.fulfill({ json: state });
+    });
+    const sent: string[] = [];
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream")) sent.push(r.postData() ?? ""); });
+    await openNewSession(page, lang, "light");
+    await page.evaluate("onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd })");
+    // in the chat: the chat's account (This PC); on the sessions list: the app's default (Work)
+    await expect(page.locator("#chat-acct")).toBeVisible();
+    await expect(page.locator("#chat-acct")).toHaveAttribute("title", lang === "fa" ? /همین PC/ : /This PC/);
+    await page.locator('.tabs [data-view="sessions"]').click();
+    await expect(page.locator("#chat-acct")).toBeHidden();
+    await expect(page.locator("#btn-usage")).toBeVisible();
+    await expect(page.locator("#btn-usage")).toHaveAttribute("title", /Work/);
+    await page.locator('.tabs [data-view="chat"]').click();
+    // the bar's model: its short name; a pick goes to this chat only
+    const model = page.locator("#chat-model");
+    await expect(model).toContainText(lang === "fa" ? "مدل پیش‌فرض" : "Default model");
+    await model.click();
+    await expect(page.locator("#model-pop")).toBeVisible();
+    const rows = page.locator("#model-pop .selection-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText("Opus 5");
+    await rows.nth(1).click();
+    await expect(page.locator("#model-pop")).toBeHidden();
+    await expect(model).toContainText("Opus 5");
+    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"model":"claude-opus-5-5"'))).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude") ?? "")).not.toContain("opus");
+    // inside the screen, in the page flow under the bar
+    const pop = await page.locator(".chat-bar").boundingBox();
+    expect(pop!.x).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate("shortModel('claude-sonnet-5-5')")).toBe("Sonnet 5.5");
+    expect(await page.evaluate("shortModel('claude-opus-5-5[1m]')")).toBe("Opus 5.5 1M");
+  });
+}
+
+// CON-121: Settings → Chat has the main session and the threads, each with engine, model, effort and permissions
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-121 Settings has a main session part and a threads part (${lang})`, async ({ page }) => {
+    const posts: string[] = [];
+    await page.route("**/console/api/settings", async route => {
+      posts.push(route.request().postData() ?? "");
+      const state = await (await page.request.get("/console/api/state")).json();
+      await route.fulfill({ json: { ...state, thread_defaults: { on: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
+    });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#settings/chat");
+    const main = page.locator('#card-chat [data-part="main"]'), threads = page.locator('#card-chat [data-part="thread"]');
+    await expect(main).toBeVisible();
+    await expect(threads).toBeVisible();
+    await expect(main.locator("h3")).toHaveText(lang === "fa" ? "سشن اصلی" : "Main session");
+    await expect(threads.locator("h3")).toHaveText(lang === "fa" ? "تردها" : "Threads");
+    await expect(main.locator("select")).toHaveCount(4);
+    await expect(threads.locator("select")).toHaveCount(4);
+    await expect(threads.locator('input[name="threads"]')).toBeChecked();
+    await threads.locator("#thread-mode").selectOption("plan");
+    await expect.poll(() => posts.some(p => p.includes('"thread_mode":"plan"'))).toBe(true);
+    await expect(page.locator("#thread-mode")).toHaveValue("plan");
+  });
+}
+
+// CON-122..CON-124: a thread's card in the main chat, the threads list in the header, and the way back
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-123 CON-124 thread cards, the threads list and the main session button (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    let main = true;
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: main
+      ? { main: new URL(route.request().url()).searchParams.get("sid"), main_title: "Main", threads: [] }
+      : { main: "fixture", main_title: "Main", threads: [{ id: "t1", title: "Fix login", state: "done", sid: "thread-1", summary: "did it" }] } }));
+    await openNewSession(page, lang, "light");
+    await page.evaluate("S.sid = 'fixture'; drawThreads()");
+    await expect(page.locator("#btn-threads")).toBeHidden();  // no thread yet
+    await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null })");
+    const card = page.locator('.thread-card[data-thread="t1"]');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Fix login");
+    await expect(card).toContainText(lang === "fa" ? "در حال انجام در ترد…" : "Working in a thread…");
+    await expect(page.locator("#btn-threads")).toBeVisible();
+    await expect(page.locator("#threads-n")).toHaveText(lang === "fa" ? "۱" : "1");
+    // the same card is updated in place
+    await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'question', sid: 'thread-1' })");
+    await expect(page.locator(".thread-card")).toHaveCount(1);
+    await expect(card).toHaveAttribute("data-state", "question");
+    await expect(card).toContainText(lang === "fa" ? "سؤال دارد" : "Has a question");
+    await expect(page.locator("#threads-n")).toHaveText("");
+    // the list in the header
+    await page.locator("#btn-threads").click();
+    await expect(page.locator("#threads-pop")).toBeVisible();
+    await expect(page.locator("#threads-pop .thread-row")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#threads-pop")).toBeHidden();
+    // a tap opens the thread; its bar has the way back to the main session
+    main = false;
+    await card.locator(".thread-open").click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    await expect(page.locator("#chat-title")).toContainText("Fix login");
+    await expect(page.locator("#btn-main")).toBeVisible();
+    await expect(page.locator("#btn-main")).toHaveAttribute("title", lang === "fa" ? "سشن اصلی" : "Main session");
+    await expect(page.locator(".thread-card")).toHaveCount(0);  // cards only in the main chat
+    main = true;
+    await page.locator("#btn-main").click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("fixture");
+    await expect(page.locator("#btn-main")).toBeHidden();
   });
 }
 
@@ -1482,7 +1605,7 @@ for (const lang of ["en", "fa"] as const) {
     const chip = page.locator("#chat-acct");
     await expect(chip).toHaveClass(/waiting/);
     await expect(chip).toHaveAttribute("aria-busy", "true");
-    await expect(chip).toContainText("Work");
+    await expect(chip).toHaveAttribute("title", /Work/);  // CON-119: the header button: ring and numbers, the name in its tooltip
     await expect.poll(() => picks.length).toBe(1);
     await expect(page.locator(".toast")).toHaveCount(0);  // nothing is said before the console answers
     await page.evaluate("onEvent({ t: 'state', account: 'work', next_account: null, busy: false, cwd: S.cwd })");
@@ -1505,7 +1628,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => picks.length, { timeout: 4000 }).toBe(2);
     await expect(page.locator('.toast.error')).toBeVisible({ timeout: 4000 });
     await expect(chip).not.toHaveClass(/waiting/);
-    await expect(chip).not.toContainText("Work");
+    await expect(chip).not.toHaveAttribute("title", /Work/);
     expect(picks.length).toBe(2);
     expect(await page.evaluate("S.account")).toBe("pc");
   });
