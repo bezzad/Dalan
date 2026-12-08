@@ -10,6 +10,8 @@ namespace Dalan.Sites.Tests;
 /// <summary>AGT-35, AGT-36: the agent's half of the console lock (SITE-62) and of the proof for a passkey link (SITE-60).</summary>
 public class ConsoleLockAgentTests(PostgresServer postgres)
 {
+    private static readonly string[] MyPc = ["mypc"];
+
     /// <summary>A clock after every code's time: the wait for an approval ends at once.</summary>
     private sealed class Late : TimeProvider
     {
@@ -87,7 +89,7 @@ public class ConsoleLockAgentTests(PostgresServer postgres)
         // The tunnel needs the token of the lock.
         var agent = app.Agent(key);
         Assert.Equal(HttpStatusCode.OK, (await agent.PostAsJsonAsync("/api/tunnel/sessions",
-            new { sites = new[] { "mypc" }, locks = new Dictionary<string, string> { ["mypc"] = tunnel } }, Cancel)).StatusCode);
+            new { sites = MyPc, locks = new Dictionary<string, string> { ["mypc"] = tunnel } }, Cancel)).StatusCode);
         var refused = await agent.OpenAsync("mypc");
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Equal("console_locked", await refused.ErrorCodeAsync());

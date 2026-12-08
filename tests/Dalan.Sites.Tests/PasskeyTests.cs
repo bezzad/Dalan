@@ -42,12 +42,15 @@ public class PasskeyTests(PostgresServer postgres)
     private const string Proof = "test-computer-proof-0123456789";
 
     /// <summary>SITE-62: locks the site to the test computer as setup would after a passkey's approval (straight in the table).</summary>
-    private static async Task ProvenAsync(DalanApp app, HttpClient builder, string site = "vault") =>
+    private static async Task ProvenAsync(DalanApp app, HttpClient builder, string site = "vault")
+    {
+        var siteId = await SiteIdAsync(builder, site);
         await PostgresServer.ExecuteAsync(app.ConnectionString, string.Create(CultureInfo.InvariantCulture, $"""
             INSERT INTO sites.console_locks (site_id, proof_hash, tunnel_hash, created_at)
-            VALUES ({await SiteIdAsync(builder, site)}, sha256(convert_to('{Proof}', 'UTF8')), sha256(convert_to('test-tunnel-token-0123456789', 'UTF8')), now())
+            VALUES ({siteId}, sha256(convert_to('{Proof}', 'UTF8')), sha256(convert_to('test-tunnel-token-0123456789', 'UTF8')), now())
             ON CONFLICT (site_id) DO NOTHING
             """));
+    }
 
     /// <summary>
     /// SITE-31: a link from the API; returns the token after "#". Once the owner has a passkey (SITE-60) the call needs the
