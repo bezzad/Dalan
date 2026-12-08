@@ -2,13 +2,14 @@ import { test, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { projects as fixtureProjects, sessions as fixtureSessions } from "./session-fixture";
 
 // CLI-175: same fixture data, browser revisions, locale and viewport for the before and after runs.
 const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; activeConsole?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; activeConsole?: boolean; sessions?: boolean };
 
 const cases: Example[] = [
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
@@ -30,6 +31,7 @@ const cases: Example[] = [
   { name: "console-chat", path: "/console/", ready: "#home-field button" },
   { name: "console-account", path: "/console/", ready: "#home-field button", activeConsole: true, open: "#chat-acct" },
   { name: "console-active", path: "/console/", ready: "#home-field button", activeConsole: true },
+  { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", sessions: true, open: "#btn-archived" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
     baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
@@ -80,6 +82,12 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           seven_day: { used: 100, resets_at: "2026-12-04T17:00:00Z" } },
         { name: "personal", five_hour: { used: 12, resets_at: null } },
       ] }));
+      if (entry.sessions) {  // CON-107: the session card fixture, the same data for both revisions
+        await page.route("**/console/api/state", async route => {
+          const state = await (await route.fetch()).json(); state.projects = fixtureProjects; await route.fulfill({ json: state });
+        });
+        await page.route("**/console/api/sessions", route => route.fulfill({ json: fixtureSessions(lang as "en" | "fa") }));
+      }
       const before = beforeRoot ? entry.before : undefined;
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);

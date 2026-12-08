@@ -1,4 +1,4 @@
-// Rules: CON-105, CON-106, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -64,7 +64,7 @@ async function openSessions(page: Page, language: "en" | "fa", theme: "light" | 
 }
 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-36 CON-39 select mode: tap ticks and never opens, select all, delete with one question (${language}, ${theme})`, async ({ page }) => {
+  test(`CON-36 CON-39 select mode: tap ticks and never opens, select all, archive them (${language}, ${theme})`, async ({ page }) => {
     await openSessions(page, language, theme);
     const boxes = page.locator("#sessions .sess-check");
     await expect(boxes).toHaveCount(0);                 // no checkbox until select mode is on
@@ -81,12 +81,12 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator("#sel-all").check();
     expect(await boxes.evaluateAll(list => list.every(b => (b as HTMLInputElement).checked))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    await page.locator("#sel-delete").click();
-    await expect(page.locator("dialog.modal")).toBeVisible();
-    await page.locator("dialog.modal button.danger").click();
+    // CON-111: none of them is archived, so Delete can not take them; Archive takes all three
+    await expect(page.locator("#sel-delete")).toBeDisabled();
+    await page.locator("#sel-archive").click();
     await expect.poll(() => page.evaluate(() => (window as any).bulkBodies.length)).toBe(1);
     const body = await page.evaluate(() => (window as any).bulkBodies[0]);
-    expect(body.action).toBe("remove");
+    expect(body.action).toBe("archive");
     expect(body.sids).toHaveLength(3);
     expect(body.sids).not.toContain("ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee");
   });
@@ -105,40 +105,40 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   });
 }
 
-// CON-88: a card shows its account as a badge; title and states start at the page's side; Archive and Delete are centred and apart.
+// CON-88, CON-89: a card shows the session's own account (none when unknown), a local model as Ollama / model / Local;
+// title and state start at the page's side; the one action sits at the top end. More in sessionCard.spec.ts.
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-88 CON-89 a session card shows its account, two even rows, actions centred and apart (${language}, ${theme})`, async ({ page }) => {
-    await page.route("**/console/api/state", async route => {
-      const body = await (await route.fetch()).json(); body.default_account = "pc"; await route.fulfill({ json: body });
-    });
+  test(`CON-88 CON-89 a session card shows its own account, rows at the page side, one action at the top end (${language}, ${theme})`, async ({ page }) => {
     await page.route("**/console/api/sessions", async route => {
       const list = await (await route.fetch()).json();
       const ok = list.filter((s: any) => s.allowed);
-      ok.forEach((s: any, i: number) => { s.account = i === 0 ? "work" : null; s.local = i === 2 ? "gemma4:latest" : null; });
+      ok.forEach((s: any, i: number) => { s.provider = i === 2 ? "ollama" : "claude"; s.ai_account = i === 0 ? "work" : null; s.ai_model = i === 2 ? "gemma4:latest" : null; });
       ok[2].title = "Local one";
       ok[0].title = "نصب کنسول دالان و حل مشکل";  // a Persian title on both pages
       await route.fulfill({ json: list });
     });
     await openSessions(page, language, theme);
     const cards = page.locator("#sessions .sess:not(.off)");
-    await expect(cards.first().locator(".sess-acct")).toHaveText("work");
-    await expect(cards.nth(1).locator(".sess-acct")).toHaveText(language === "en" ? "This PC" : "همین PC");
-    const local = cards.filter({ hasText: "Local one" }).locator(".sess-acct");  // a local model: its name, in blue, not the brand green
-    await expect(local).toHaveText("gemma4:latest");
-    await expect(local).toHaveClass(/local/);
-    expect(await local.evaluate(el => getComputedStyle(el).color)).not.toBe(await cards.first().locator(".sess-acct").evaluate(el => getComputedStyle(el).color));
+    await expect(cards.first().locator(".sess-ai .sess-badge")).toHaveText(["Claude", "work"]);
+    await expect(cards.nth(1).locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);   // no default account
+    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge")).toHaveText(["Ollama", "gemma4", language === "en" ? "Local" : "محلی"]);
     const first = cards.first();
-    const edge = async (sel: string) => {
-      const r = await first.locator(sel).evaluate(el => {
-        const range = document.createRange(); range.selectNodeContents(el); const b = range.getBoundingClientRect(); return { l: b.left, r: b.right };
-      });
+    // the title's text and the state row's first box (the state, or the outlined time badge) start at the same edge
+    const edge = async (sel: string, text: boolean) => {
+      const r = await first.locator(sel).evaluate((el, text) => {
+        let b = el.getBoundingClientRect();
+        if (text) { const range = document.createRange(); range.selectNodeContents(el); b = range.getBoundingClientRect(); }
+        return { l: b.left, r: b.right };
+      }, text);
       return language === "en" ? r.l : r.r;
     };
-    expect(Math.abs(await edge(".sess-title") - await edge(".sess-meta > span:first-child"))).toBeLessThanOrEqual(2);
-    const card = (await first.boundingBox())!, acts = first.locator(".sess-acts .icon-btn");
-    const a = (await acts.nth(0).boundingBox())!, d = (await acts.nth(1).boundingBox())!;
-    expect(Math.abs((a.y + a.height / 2) - (card.y + card.height / 2))).toBeLessThanOrEqual(2);
-    expect(Math.max(d.x - (a.x + a.width), a.x - (d.x + d.width))).toBeGreaterThanOrEqual(12);
+    expect(Math.abs(await edge(".sess-title", true) - await edge(".sess-status > :first-child", false))).toBeLessThanOrEqual(2);
+    const card = (await first.boundingBox())!, act = (await first.locator(".sess-act .icon-btn").boundingBox())!;
+    await expect(first.locator(".sess-act .icon-btn")).toHaveCount(1);
+    expect(act.y - card.y).toBeLessThanOrEqual(20);
+    expect(act.width).toBeGreaterThanOrEqual(40); expect(act.height).toBeGreaterThanOrEqual(40);
+    if (language === "en") expect(card.x + card.width - (act.x + act.width)).toBeLessThanOrEqual(20);
+    else expect(act.x - card.x).toBeLessThanOrEqual(20);
   });
 }
 
@@ -1079,19 +1079,20 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       const body = route.request().postDataJSON(); saved.push(body); look = { icon: body.projects[0].icon, color: body.projects[0].color };
       await route.fulfill({ json: { projects: body.projects } });
     });
-    const shows = async (where: string, icon: string, color: string) => {
+    const shows = async (where: string, icon: string, color: string, outermost = false) => {
       const label = page.locator(where).first();
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-icon", icon);
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-color", color);
       await expect(label.locator(".proj-icon svg")).toBeVisible();
-      expect(await label.evaluate(el => el.firstElementChild!.classList.contains("proj-icon"))).toBe(true);  // the icon first, then the name
+      // the icon first, then the name; on a session card the name, then the icon outermost (CON-109)
+      expect(await label.evaluate((el, last) => (last ? el.lastElementChild : el.firstElementChild)!.classList.contains("proj-icon"), outermost)).toBe(true);
       expect(await label.locator(".proj-icon").evaluate(el => getComputedStyle(el).color)).not.toBe(
         await page.locator("body").evaluate(el => getComputedStyle(el).color));  // in its own colour
     };
     await page.goto("/console/#sessions");
     await expect(page.locator("#sessions .sess")).toHaveCount(4);
-    for (const card of await page.locator("#sessions .sess .proj-label").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
-    await shows("#sessions .sess .proj-label", "bot", "violet");
+    for (const card of await page.locator("#sessions .sess .sess-sig").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
+    await shows("#sessions .sess .sess-sig", "bot", "violet", true);
     await page.locator("#btn-new").click();
     await shows("#new-box .proj-label", "bot", "violet");
     await page.locator("#new-box .chip").click();
@@ -1474,7 +1475,7 @@ for (const lang of ["en", "fa"] as const) {
     });
     await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.goto("/console/#sessions");
-    const mark = page.locator("#sessions .sess .sess-meta .limited");
+    const mark = page.locator("#sessions .sess .sess-state.limited");
     await expect(mark).toHaveCount(1);
     await expect(mark).toHaveText(lang === "fa" ? /سقف مصرف/ : /Usage limit reached · resets/);
   });

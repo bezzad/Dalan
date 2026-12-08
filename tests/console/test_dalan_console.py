@@ -417,6 +417,71 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/sessions/remove", {"sid": sid}, h, csrf)[0], 200)
         self.assertFalse(list((TMP / "projects").rglob(f"{sid}.jsonl")))
         self.assertEqual(self.post("/api/sessions/remove", {"sid": SID_OUT}, h, csrf)[0], 409)
+        # CON-111: a stale page can not delete a session that is back in the list
+        back = "acacacac-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(back, WORK, "back in the list")
+        status, r = self.post("/api/sessions/remove", {"sid": back}, h, csrf)
+        self.assertEqual(status, 409)
+        self.assertTrue(list((TMP / "projects").rglob(f"{back}.jsonl")))
+
+    # Rule: CON-107
+    # Rule: CON-110
+    def test_session_list_says_who_answers_and_where_it_was_made(self):
+        old, ext, codex = "a0a0a0a0-bbbb-cccc-dddd-eeeeeeeeeeee", "a1a1a1a1-bbbb-cccc-dddd-eeeeeeeeeeee", "a2a2a2a2-bbbb-cccc-dddd-eeeeeeeeeeee"
+        h, csrf = self.login()
+        self.req("GET", "/api/sessions", h)  # the records begin by now
+        stamp = lambda: datetime.now().astimezone().isoformat()
+        for sid in (old, ext, codex): transcript(sid, WORK, "who answers")
+        for sid, when in ((ext, stamp()), (codex, stamp()), (old, "2020-01-01T00:00:00Z")):
+            f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+            rows = f.read_text().splitlines()
+            rows[0] = json.dumps({**json.loads(rows[0]), "timestamp": when}, ensure_ascii=False)
+            f.write_text("\n".join(rows) + "\n" + json.dumps({"type": "assistant", "cwd": str(WORK), "message": {"model": "claude-opus-5-5", "content": []}}) + "\n")
+        listed = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        s = listed()
+        self.assertEqual((s[ext]["origin"], s[old]["origin"]), ("external", "unknown"))  # never guessed from age
+        self.assertEqual((s[ext]["provider"], s[ext]["ai_model"], s[ext]["ai_account"]), ("claude", "claude-opus-5-5", None))  # no default account
+        self.assertNotIn("stamped", s[ext])
+        # a Codex session the console drove: its own model and Codex account
+        c, _, _ = self.chat(sid=codex, account="pc")
+        c.until(lambda e: e.get("t") == "state")
+        c.send({"t": "config", "engine": "codex", "model": "gpt-5", "effort": "default", "mode": "default"})
+        c.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        c.send({"t": "send", "text": "hi codex"})
+        c.until(lambda e: e.get("t") == "done")
+        self.assertEqual((listed()[codex]["provider"], listed()[codex]["ai_model"]), ("codex", "gpt-5"))
+        self.back_to_claude(c)
+        c.send({"t": "close"}); c.close(); time.sleep(0.3)
+        self.assertEqual((listed()[codex]["provider"], listed()[codex]["ai_model"]), ("claude", "claude-opus-5-5"))
+        # a session this console makes is "dalan"
+        n, _, _ = self.chat(cwd=str(WORK), account="pc")
+        n.until(lambda e: e.get("t") == "state")
+        n.send({"t": "send", "text": "calm"})
+        ev, _ = n.until(lambda e: e.get("t") == "init" and e.get("sid"))
+        n.until(lambda e: e.get("t") == "done")
+        transcript(ev["sid"], WORK, "made here")
+        self.assertEqual(listed()[ev["sid"]]["origin"], "dalan")
+        n.send({"t": "close"}); n.close(); time.sleep(0.3)
+
+    # Rule: CON-112
+    def test_an_archived_session_comes_back_only_on_an_own_message(self):
+        sid = "adadadad-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "archived and read")
+        h, csrf = self.login()
+        self.assertEqual(self.post("/api/sessions/archive", {"sid": sid, "archived": True}, h, csrf)[0], 200)
+        archived = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[sid]["archived"]
+        s, _, _ = self.chat(sid=sid, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        self.assertTrue(archived())                           # opened and read: still archived
+        s.send({"t": "send", "text": "   "})                  # nothing to send
+        s.send({"t": "send", "text": "with a photo", "images": ["/api/image/gone"]})  # refused: the photo expired
+        s.until(lambda e: e.get("t") == "error" and "photo" in e.get("text", ""))
+        self.assertTrue(archived())
+        s.send({"t": "send", "text": "calm"})                 # the owner's own message, taken
+        s.until(lambda e: e.get("t") == "done")
+        self.assertFalse(archived())
+        self.assertTrue(list((TMP / "projects").rglob(f"{sid}.jsonl")))  # the same session, its history kept
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-88
     def test_session_list_names_a_local_model(self):
@@ -440,6 +505,7 @@ class Console(unittest.TestCase):
         c.close()
 
     # Rule: CON-37
+    # Rule: CON-111
     def test_bulk_archive_and_remove(self):
         ids = [f"cdcdcdc{i}-bbbb-cccc-dddd-eeeeeeeeeeee" for i in range(3)]
         for i in ids: transcript(i, WORK, "bulk")
@@ -450,10 +516,12 @@ class Console(unittest.TestCase):
         self.assertTrue(all(listed()[i]["archived"] for i in ids))
         self.post("/api/sessions/bulk", {"sids": ids[:1], "action": "unarchive"}, h, csrf)
         self.assertFalse(listed()[ids[0]]["archived"])
-        # delete: the two in the project go, the one outside the folders stays and is named
+        # delete (CON-111): only the archived one goes; the one back in the list and the one outside the folders stay, named
         status, r = self.post("/api/sessions/bulk", {"sids": ids[:2] + [SID_OUT], "action": "remove"}, h, csrf)
-        self.assertEqual((status, r["done"], [f["sid"] for f in r["failed"]]), (200, 2, [SID_OUT]))
-        self.assertFalse(list((TMP / "projects").rglob(f"{ids[0]}.jsonl")))
+        self.assertEqual((status, r["done"], [f["sid"] for f in r["failed"]]), (200, 1, [ids[0], SID_OUT]))
+        self.assertIn("not archived", r["failed"][0]["why"])
+        self.assertTrue(list((TMP / "projects").rglob(f"{ids[0]}.jsonl")))
+        self.assertFalse(list((TMP / "projects").rglob(f"{ids[1]}.jsonl")))
         self.assertTrue(list((TMP / "projects").rglob(f"{ids[2]}.jsonl")))
         self.assertEqual(self.post("/api/sessions/bulk", {"sids": ids, "action": "nope"}, h, csrf)[0], 400)
 
@@ -571,6 +639,7 @@ class Console(unittest.TestCase):
     # Rule: CON-92
     # Rule: CON-93
     # Rule: CON-94
+    # Rule: CON-112
     def test_the_console_watches_the_pull_requests_of_a_session(self):
         self.assertEqual(cli("prs", "interval", "1")[0], 0)
         self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
@@ -584,12 +653,16 @@ class Console(unittest.TestCase):
         self.assertEqual((p7["repo"], p7["url"], p7["title"]), ("o/r", "https://github.com/o/r/pull/7", "Add a thing"))
         time.sleep(2.5)  # several checks: the merged #3 is gone and never told
         self.assertEqual([p["n"] for p in self.session_prs(SID_PR)], [7])
-        # CI passes: the open chat is told once, as a console message
+        # CI passes: the open chat is told once, as a console message; an archived session stays archived (CON-112)
+        h, csrf = self.login()
+        self.post("/api/sessions/archive", {"sid": SID_PR, "archived": True}, h, csrf)
         self.pr(7, checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
         told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
         self.assertTrue(told["text"].startswith("[Console PR watch] PR #7 (o/r)"), told["text"])
         self.assertIn("passed", told["text"])
         s.until(lambda e: e.get("t") == "done")
+        self.assertTrue(next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID_PR)["archived"])
+        self.post("/api/sessions/archive", {"sid": SID_PR, "archived": False}, h, csrf)
         self.assertEqual(self.session_prs(SID_PR)[0]["state"], "success")
         # CI runs again (a push or a rerun) and passes again: told again
         self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
