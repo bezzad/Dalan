@@ -88,7 +88,7 @@ its next message, and becomes the default too. Each named account has its own fo
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 
-### Saving tokens (CON-99 to CON-103)
+### Saving tokens and plugins (CON-99 to CON-103, CON-115 to CON-117)
 
 Claude's prompt cache lives 1 hour (measured on Claude Code 2.1.337, a subscription), and `/compact` reads from it.
 After idle time, an account switch or a full account, the whole chat is read again at full price; so:
@@ -102,10 +102,22 @@ After idle time, an account switch or a full account, the whole chat is read aga
   plain text (user messages, replies, one line per tool call, no tool output) in a new session; `text` always, `resume`
   never. Both sessions show as one thread: the Sessions page lists only the new one, its chat shows the old one first.
 - **Plugins** (CON-102, ⚙︎ Settings › Plugins): codebase-memory, RTK and caveman, installed or not; Install runs the
-  plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`). codebase-memory keeps its index fresh
-  by its own `auto_index`.
-- **Project tools** (CON-103, ⚙︎ Settings › Projects): OpenSpec (`openspec init --tools claude`, installed with npm when
-  missing) and RTK (`rtk init`) in the project's first folder (`project_tools` setting, `plugins tools JSON`).
+  plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
+- **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 11 on"; open, a toggle
+  chip per plugin in two columns, Design then Code (`project_tools` setting, `plugins tools JSON`). All work in the
+  project's first folder. On gets the latest version first; off changes only that project:
+  - OpenSpec: `openspec init --tools claude --scope project`; off removes `.claude/skills/openspec-*` and
+    `.claude/commands/opsx`, never `openspec/`.
+  - RTK: `rtk init --auto-patch`; off cuts the RTK block and `@RTK.md` from CLAUDE.md and removes `RTK.md`
+    (`rtk init --uninstall` works only with `-g`); `.rtk/` stays.
+  - Claude plugins (CON-116): frontend-design, playwright, code-review, pr-review-toolkit, feature-dev,
+    security-guidance, code-simplifier, context7 from `anthropics/claude-plugins-official`. On: `claude plugin install`
+    and `update` with `--scope local` (downloaded once into Claude's plugin cache), then `enabledPlugins` true in the
+    folder's `.claude/settings.local.json`; off writes false there. Other projects and `~/.claude/settings.json` stay.
+  - codebase-memory (CON-115): after a Claude or Codex turn that used Edit, Write, MultiEdit, NotebookEdit or Bash (Codex:
+    a command or file change), the console runs `codebase-memory-mcp cli index_repository` on each folder of the
+    project, `reindex_delay` seconds after the last such turn, one run at a time per project. On by default when
+    codebase-memory is installed; its chip adds the project to `reindex_off` or takes it out.
 
 ### Pull requests (CON-92 to CON-94)
 
@@ -181,7 +193,7 @@ a folder downloads only that folder (CON-106).
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
-| `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's buttons (CON-103) |
+| `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's toggles (CON-103) |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
@@ -235,7 +247,8 @@ Defaults:
 | `compact_idle`, `compact_cache` | 1500 s, 3600 s | Idle time before a compact; how long the prompt cache lives |
 | `compact_before_switch` | true | Compact on the old account before a manual switch |
 | `switch_carry`, `carry_max_chars` | auto, 120000 | A switch carries the chat as plain text: auto (full account), resume, text; its most characters (CON-101) |
-| `plugins`, `project_tools`, `install_timeout` | 3 plugins, 2 tools, 600 s | The plugins and project buttons with their own installers (CON-102, CON-103) |
+| `plugins`, `project_tools`, `install_timeout` | 3 plugins, 11 tools, 600 s | The plugins and a project's toggles with their own commands (CON-102, CON-103, CON-116) |
+| `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
@@ -323,7 +336,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
-| GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; start one (CON-102, CON-103) |
+| GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
