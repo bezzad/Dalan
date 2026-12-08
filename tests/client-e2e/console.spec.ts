@@ -1424,6 +1424,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => sent.some(p => p.includes('"account"') && p.includes('"work"'))).toBe(true);
     // the chat's engine is its own: the app's default for new sessions stays as it was
     expect(await page.evaluate(() => localStorage.getItem("ac.engine"))).toBe(before);
+  });
+}
 
 // CON-98: a full account turns the chat's dot red, and the title and the session card say until when.
 for (const lang of ["en", "fa"] as const) {
