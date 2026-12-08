@@ -43,7 +43,7 @@ bash tests/deploy/deploy_test.sh            # deploy script tests (also setup_te
 bash tests/proxy/caddy_test.sh              # needs caddy on PATH
 bash scripts/publish.sh out                 # builds the client, then the self-contained linux-x64 release
 node scripts/vapid-keys.mjs                 # a key pair for Web Push (server environment)
-openspec validate --all --strict            # OpenSpec CLI 2.1.0
+npx --yes @fission-ai/openspec@2.1.0 validate --all --strict   # the CI version; a hook runs it before each git push that changes openspec/ (.claude/settings.json)
 ```
 
 ## Layout
