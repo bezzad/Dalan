@@ -1073,9 +1073,9 @@ class Console(unittest.TestCase):
         self.assertEqual(got["missing"], 1)
         self.assertEqual(self.post("/api/plugins/install", {"id": "badplug"}, h, csrf)[0], 200)
         job = self.wait_job(h, lambda g: g["plugins"][1])
-        self.assertEqual(job["state"], "failed")
-        self.assertIn("nope", job["out"])
-        self.assertIn("exit code 3", job["out"])
+        self.assertEqual((job["state"], job["why"]), ("failed", "failed"))
+        self.assertNotIn("nope", json.dumps(job))  # CON-118: the output is only in the agent's log
+        self.assertIn("nope", (TMP / "server.log").read_text())
         self.assertEqual(self.post("/api/plugins/install", {"id": "nosuch"}, h, csrf)[0], 409)
 
     # Rule: CON-103
@@ -1120,6 +1120,54 @@ class Console(unittest.TestCase):
             shutil.rmtree(WORK / "openspec", ignore_errors=True)
             shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
             md.unlink(missing_ok=True)
+
+    # Rule: CON-118
+    def test_a_failed_plugin_says_why_and_npm_installs_into_the_users_folder(self):
+        h, csrf = self.login()
+        root = TMP / "npmroot"
+        (root / "lib/node_modules").mkdir(parents=True, exist_ok=True)
+        npm = TMP / "npmbin/npm"
+        npm.parent.mkdir(exist_ok=True)
+        # a system npm: its global folder is not the user's; with a user prefix it installs there
+        npm.write_text(f"""#!/bin/sh
+if [ "$1" = prefix ]; then echo {root}; exit 0; fi
+if [ -n "$npm_config_prefix" ]; then mkdir -p "$npm_config_prefix/bin" && printf '#!/bin/sh\\nmkdir -p .claude/skills/openspec-propose\\n' > "$npm_config_prefix/bin/npmspec-xyz" && chmod +x "$npm_config_prefix/bin/npmspec-xyz"; exit 0; fi
+echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" >&2; exit 243
+""")
+        npm.chmod(0o755)
+        spec = HOME / ".local/bin/npmspec-xyz"
+        tools = [{"id": "openspec", "url": "https://github.com/o/spec", "bin": "npmspec-xyz", "on_dir": ".claude/skills/openspec-propose",
+                  "get": [str(npm), "install", "-g", "spec"], "run": ["npmspec-xyz", "init"], "off_remove": [".claude/skills/openspec-*"]},
+                 {"id": "denied", "url": "https://github.com/o/d", "bin": "nodenied-xyz", "on_dir": ".nodenied",
+                  "get": ["sh", "-c", "echo \"Error: EACCES: permission denied, mkdir '/opt/x'\" >&2; exit 1"], "run": ["nodenied-xyz"]},
+                 {"id": "update", "url": "https://github.com/o/u", "bin": "npmspec-xyz", "on_dir": ".claude/skills/openspec-propose",
+                  "get": ["sh", "-c", "echo 'could not resolve host github.com' >&2; exit 6"], "run": ["npmspec-xyz", "init"]}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        pick = lambda i: (lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][i])
+        root.chmod(0o555)
+        (root / "lib/node_modules").chmod(0o555)
+        try:
+            # npm's global folder is not the user's: the console installs into ~/.local and it turns on
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec", "on": True}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, pick(0))["state"], "ok")
+            self.assertTrue(spec.exists())
+            self.assertTrue(pick(0)(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            # a failure: why in one word and the folder, never the output
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "denied", "on": True}, h, csrf)[0], 200)
+            job = self.wait_job(h, pick(1))
+            self.assertEqual(job, {"state": "failed", "why": "denied", "what": "/opt/x"})
+            self.assertIn("permission denied, mkdir '/opt/x'", (TMP / "server.log").read_text())
+            # already on the PC, its update fails: the one on the PC is used
+            shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "update", "on": True}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, pick(2))["state"], "ok")
+            self.assertTrue((WORK / ".claude/skills/openspec-propose").is_dir())
+        finally:
+            (root / "lib/node_modules").chmod(0o755)
+            root.chmod(0o755)
+            spec.unlink(missing_ok=True)
+            shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
 
     # Rule: CON-116
     def test_a_claude_plugin_turns_on_and_off_only_in_one_project(self):
