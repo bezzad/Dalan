@@ -853,8 +853,12 @@ class Console(unittest.TestCase):
             self.assertEqual(done["why"], "switch")
             self.assertLess(seen.index(done), seen.index(ev))  # compacted on pc, then switched
             self.assertIn("/compact", json.dumps([x for x in fake_log() if "message" in x]))
-            first = [x for x in fake_log() if "argv" in x][-1]
-            self.assertIn(sid, first["argv"])  # the switch resumes the same session
+            for _ in range(50):  # the new claude writes its line when it starts, a moment after the state
+                started = [x for x in fake_log() if "argv" in x]
+                if started:
+                    break
+                time.sleep(0.1)
+            self.assertIn(sid, started[-1]["argv"])  # the switch resumes the same session
         finally:
             s.send({"t": "close"})
             s.close()
