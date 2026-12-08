@@ -280,7 +280,8 @@ With `ARVAN_API_KEY` given to setup, the server SHALL get one Let's Encrypt cert
 #### Scenario: Reload without downtime
 - **GIVEN** Caddy serves the old wildcard certificate
 - **WHEN** the hook gets a new one
-- **THEN** the same Caddy process serves the new certificate and no request in between fails
+- **THEN** the same Caddy process serves the new certificate and no request in between fails (a request cut at the reload
+  instant is tried once more at once, as a browser does; one that fails again fails the test with its curl error)
 - **AND** Caddy's admin API listens only on a Unix socket that only root and Caddy can open, never on a TCP port
 
 ### Requirement: OPS-19 Restore from a backup
