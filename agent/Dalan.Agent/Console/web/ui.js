@@ -134,13 +134,16 @@ function prPill(p, mode = "badge") {
     h("bdi", { dir: "ltr" }, "PR" + p.n), " ", t("pr_" + (p.state || "new")), p.failed?.length ? " · " + p.failed.join(", ") : "");
   if (mode !== "tip") return h("span", { class: cls, "aria-describedby": id }, icon(ic, 14), num, tip);
   const b = button({ class: cls, "aria-describedby": id, "aria-expanded": "false",
-    onclick: (e) => { e.stopPropagation(); const on = !b.classList.contains("tip-on"); closeTips(); b.classList.toggle("tip-on", on); b.setAttribute("aria-expanded", on); },
-    onkeydown: (e) => { e.stopPropagation(); if (e.key === "Escape") closeTips(); } }, icon(ic, 14), num, tip);
+    onclick: (e) => { e.stopPropagation(); const on = !b.classList.contains("tip-on"); closeTips(); b.classList.remove("tip-off"); b.classList.toggle("tip-on", on); b.setAttribute("aria-expanded", on); },
+    onpointerleave: () => b.classList.remove("tip-off"), onblur: () => b.classList.remove("tip-off"),
+    onkeydown: (e) => { e.stopPropagation(); if (e.key === "Escape") hideTips(); } }, icon(ic, 14), num, tip);
   return b;
 }
 function closeTips() { $$(".pr-badge.tip-on").forEach((b) => { b.classList.remove("tip-on"); b.setAttribute("aria-expanded", "false"); }); }
+/** Escape hides every tooltip, also one shown by hover or focus, until the pointer leaves or the focus moves. */
+function hideTips() { closeTips(); $$(".pr-badge:hover, .pr-badge:focus").forEach((b) => b.classList.add("tip-off")); }
 document.addEventListener("click", (e) => { if (!e.target.closest?.(".pr-badge")) closeTips(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTips(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTips(); });
 /** An action using the shared console Button. Keep submit buttons explicit. */
 function button(props = {}, ...children) {
   const { class: variant, ...attributes } = props;

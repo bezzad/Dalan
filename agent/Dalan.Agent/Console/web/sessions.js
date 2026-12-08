@@ -26,7 +26,7 @@ function aiBadges(s) {
 }
 /** CON-107: one state, the most urgent: waiting for you, usage limit, locked, working, archived; idle has none. */
 function sessState(s) {
-  const st = (cls, ic, text) => h("span", { class: "sess-state " + cls }, icon(ic, 14), h("span", {}, text));
+  const st = (cls, ic, text) => h("span", { class: "sess-state " + cls, title: text }, icon(ic, 14), h("span", {}, text));
   const lim = s.limited ? limitNote(s.limited_until ?? null) : null;  // CON-98: red, with the reset
   return s.waiting ? st("wait", "chat-wait", t("waitingAnswer"))
     : lim ? st("limited", "gauge", lim)

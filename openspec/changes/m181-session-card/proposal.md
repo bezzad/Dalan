@@ -15,7 +15,7 @@ one action; an archived session returns by itself when the owner writes to it ag
 - CON-110: origin: a `--text` border for a session made outside Dalan, `--brand` ring for the open one, gray archived.
 - CON-111: one action: Archive, or Delete once archived. The agent deletes only archived sessions (one or many).
 - CON-112: an archived session leaves Archive only when the owner's own message to it is taken.
-- CON-36, CON-37, CON-93 changed to match; CON-88 and CON-89 (m167, not archived yet) updated in place.
+- CON-36, CON-37, CON-72 (the icon outermost on a card), CON-93 changed to match; CON-88 and CON-89 (m167, not archived yet) updated in place.
 - `/#gallery` shows the card from the real renderer. Docs: `docs/CONSOLE-UI.md`, `docs/UI.md`.
 
 ## Not changing

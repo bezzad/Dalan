@@ -383,6 +383,8 @@ body.kb .tabs { display: none; }  /* the phone keyboard is open (CON-49) */
 .sess-row { display: flex; align-items: center; gap: var(--console-space-xs) var(--space-s); font-size: var(--console-text-12); color: var(--muted); }
 .sess-status { gap: var(--console-size-14); }
 .sess-state, .sess-time { display: inline-flex; flex: none; align-items: center; gap: var(--console-space-xs); min-height: var(--console-size-24); font-weight: 600; }
+.sess-state { flex: 0 1 auto; min-width: 0; }                                     /* a long state (a usage limit) is cut at 320 px */
+.sess-state > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sess-state .icon, .sess-time .icon, .sess-sig .icon { flex: none; }
 .sess-state.wait { color: var(--text); } .sess-state.wait .icon { color: var(--warn); }
 .sess-state.work { color: var(--text); } .sess-state.work .icon { color: var(--ok); }

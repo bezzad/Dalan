@@ -14,13 +14,16 @@ async function load(page: Page, lang: Lang, theme: Theme, size = { width: 375, h
   await page.clock.setFixedTime(new Date(FIXED_NOW * 1000));
   await page.addInitScript(([l, th]) => {
     localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
-    (window as any).posts = [];
-    const real = window.fetch.bind(window);
-    window.fetch = (input: any, init?: any) => {
-      if (init?.method === "POST" && String(input).includes("/api/sessions/")) (window as any).posts.push({ url: String(input), body: JSON.parse(init.body) });
-      return real(input, init);
-    };
   }, [lang, theme]);
+  // every action on a session is answered here: the synthetic sessions are not on the test PC
+  const sent: { url: string; body: any }[] = [];
+  SENT.set(page, sent);
+  await page.route("**/console/api/sessions/*", async route => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.fallback();
+    const body = req.postDataJSON(); sent.push({ url: req.url(), body });
+    await route.fulfill({ json: req.url().endsWith("/bulk") ? { done: body.sids.length, failed: [] } : { ok: true } });
+  });
   await page.route("**/console/api/state", async route => {
     const state = await (await route.fetch()).json(); state.projects = projects; await route.fulfill({ json: state });
   });
@@ -35,7 +38,8 @@ async function load(page: Page, lang: Lang, theme: Theme, size = { width: 375, h
   }
 }
 const card = (page: Page, id: string) => page.locator(`#sessions .sess[data-sid="${id}"]`);
-const posts = (page: Page) => page.evaluate(() => (window as any).posts as { url: string; body: any }[]);
+const SENT = new WeakMap<Page, { url: string; body: any }[]>();
+const posts = async (page: Page) => [...(SENT.get(page) ?? [])];
 
 /** Geometry of every card: the shared last row, the outer project icon, centred badges, nothing wider than its card. */
 async function layout(page: Page, lang: Lang) {

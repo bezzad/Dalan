@@ -36,6 +36,7 @@ button.danger { border-color: var(--danger); background: var(--danger); color: v
   padding: var(--console-space-xs) var(--space-s); border: var(--console-border) solid var(--line); border-radius: var(--radius-s); background: var(--surface); color: var(--text);
   box-shadow: var(--shadow); font-size: var(--console-text-12); font-weight: 500; white-space: normal; pointer-events: none; }
 .pr-badge:hover .pr-tip, .pr-badge:focus-visible .pr-tip, .pr-badge.tip-on .pr-tip { display: block; }
+.pr-badge.tip-off .pr-tip { display: none; }                                   /* Escape: hidden while still hovered or focused */
 
 /* ---- popover: a small panel under its button, inside the screen ---- */
 .anchor { position: relative; flex: none; display: flex; align-items: center; }  /* no baseline gap: in line with the buttons */

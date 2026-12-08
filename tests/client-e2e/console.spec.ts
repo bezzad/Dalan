@@ -123,13 +123,16 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(cards.nth(1).locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);   // no default account
     await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge")).toHaveText(["Ollama", "gemma4", language === "en" ? "Local" : "محلی"]);
     const first = cards.first();
-    const edge = async (sel: string) => {
-      const r = await first.locator(sel).evaluate(el => {
-        const range = document.createRange(); range.selectNodeContents(el); const b = range.getBoundingClientRect(); return { l: b.left, r: b.right };
-      });
+    // the title's text and the state row's first box (the state, or the outlined time badge) start at the same edge
+    const edge = async (sel: string, text: boolean) => {
+      const r = await first.locator(sel).evaluate((el, text) => {
+        let b = el.getBoundingClientRect();
+        if (text) { const range = document.createRange(); range.selectNodeContents(el); b = range.getBoundingClientRect(); }
+        return { l: b.left, r: b.right };
+      }, text);
       return language === "en" ? r.l : r.r;
     };
-    expect(Math.abs(await edge(".sess-title") - await edge(".sess-status > :first-child"))).toBeLessThanOrEqual(2);
+    expect(Math.abs(await edge(".sess-title", true) - await edge(".sess-status > :first-child", false))).toBeLessThanOrEqual(2);
     const card = (await first.boundingBox())!, act = (await first.locator(".sess-act .icon-btn").boundingBox())!;
     await expect(first.locator(".sess-act .icon-btn")).toHaveCount(1);
     expect(act.y - card.y).toBeLessThanOrEqual(20);
@@ -1076,19 +1079,20 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       const body = route.request().postDataJSON(); saved.push(body); look = { icon: body.projects[0].icon, color: body.projects[0].color };
       await route.fulfill({ json: { projects: body.projects } });
     });
-    const shows = async (where: string, icon: string, color: string) => {
+    const shows = async (where: string, icon: string, color: string, outermost = false) => {
       const label = page.locator(where).first();
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-icon", icon);
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-color", color);
       await expect(label.locator(".proj-icon svg")).toBeVisible();
-      expect(await label.evaluate(el => el.firstElementChild!.classList.contains("proj-icon"))).toBe(true);  // the icon first, then the name
+      // the icon first, then the name; on a session card the name, then the icon outermost (CON-109)
+      expect(await label.evaluate((el, last) => (last ? el.lastElementChild : el.firstElementChild)!.classList.contains("proj-icon"), outermost)).toBe(true);
       expect(await label.locator(".proj-icon").evaluate(el => getComputedStyle(el).color)).not.toBe(
         await page.locator("body").evaluate(el => getComputedStyle(el).color));  // in its own colour
     };
     await page.goto("/console/#sessions");
     await expect(page.locator("#sessions .sess")).toHaveCount(4);
-    for (const card of await page.locator("#sessions .sess .proj-label").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
-    await shows("#sessions .sess .proj-label", "bot", "violet");
+    for (const card of await page.locator("#sessions .sess .sess-sig").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
+    await shows("#sessions .sess .sess-sig", "bot", "violet", true);
     await page.locator("#btn-new").click();
     await shows("#new-box .proj-label", "bot", "violet");
     await page.locator("#new-box .chip").click();
@@ -1471,7 +1475,7 @@ for (const lang of ["en", "fa"] as const) {
     });
     await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.goto("/console/#sessions");
-    const mark = page.locator("#sessions .sess .sess-meta .limited");
+    const mark = page.locator("#sessions .sess .sess-state.limited");
     await expect(mark).toHaveCount(1);
     await expect(mark).toHaveText(lang === "fa" ? /سقف مصرف/ : /Usage limit reached · resets/);
   });
