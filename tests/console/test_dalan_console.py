@@ -6,6 +6,7 @@ import http.client
 import http.server
 import html
 import json
+from datetime import datetime
 import os
 import re
 import socket
@@ -590,6 +591,13 @@ class Console(unittest.TestCase):
         self.assertIn("passed", told["text"])
         s.until(lambda e: e.get("t") == "done")
         self.assertEqual(self.session_prs(SID_PR)[0]["state"], "success")
+        # CI runs again (a push or a rerun) and passes again: told again
+        self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
+        s.until(lambda e: e.get("t") == "prs" and e["list"] and e["list"][0]["state"] == "pending")
+        self.pr(7, checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        again, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+        self.assertIn("passed", again["text"])
+        s.until(lambda e: e.get("t") == "done")
         s.send({"t": "close"})
         s.close()
         time.sleep(0.5)
@@ -728,6 +736,26 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
         self.post("/api/accounts/remove", {"name": "tok"})
+
+    # Rule: CON-98
+    def test_a_full_account_marks_the_chat_limited_with_its_reset(self):
+        h, _ = self.login()
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        later = int(time.time()) + 3600
+        s.send({"t": "send", "text": f"hit limit {later}"})
+        ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
+        self.assertEqual(datetime.fromisoformat(ev["limited_until"]).timestamp(), later)
+        card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
+        self.assertTrue(card["limited"])
+        self.assertEqual(datetime.fromisoformat(card["limited_until"]).timestamp(), later)
+        # a reset time that has passed: no longer limited
+        s.send({"t": "send", "text": f"hit limit {int(time.time()) - 5}"})
+        s.until(lambda e: e.get("t") == "done")
+        card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
+        self.assertFalse(card.get("limited", False))
+        s.send({"t": "close"})
+        s.close()
 
     # Rule: CON-86
     def test_pasted_token_with_invisible_marks_is_cleaned(self):

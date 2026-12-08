@@ -1424,5 +1424,40 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => sent.some(p => p.includes('"account"') && p.includes('"work"'))).toBe(true);
     // the chat's engine is its own: the app's default for new sessions stays as it was
     expect(await page.evaluate(() => localStorage.getItem("ac.engine"))).toBe(before);
+
+// CON-98: a full account turns the chat's dot red, and the title and the session card say until when.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-98 a limited chat shows a red dot and its reset time (${lang})`, async ({ page }) => {
+    const until = new Date(Date.now() + 2 * 3600e3).toISOString();
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd, limited: true, limited_until: '${until}' })`);
+    const dot = page.locator("#chat-state");
+    await expect(dot).toHaveClass(/limited/);
+    const red = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bad").trim());
+    expect(await dot.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(
+      await page.locator("body").evaluate(el => getComputedStyle(el).backgroundColor));
+    expect(red.length).toBeGreaterThan(0);
+    const note = page.locator("#chat-title .title-limit");
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(lang === "fa" ? /سقف مصرف.*باز می‌شود [۰-۹]/ : /Usage limit reached · resets \d/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // the reset time passed: back to normal
+    await page.evaluate(`onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd, limited: false, limited_until: null })`);
+    await expect(dot).not.toHaveClass(/limited/);
+    await expect(note).toHaveCount(0);
+  });
+
+  test(`CON-98 the Sessions page shows a limited session in red with its reset (${lang})`, async ({ page }) => {
+    const until = new Date(Date.now() + 3600e3).toISOString();
+    await page.route("**/console/api/sessions", async route => {
+      const list = await (await route.fetch()).json();
+      Object.assign(list[0], { limited: true, limited_until: until });
+      await route.fulfill({ json: list });
+    });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#sessions");
+    const mark = page.locator("#sessions .sess .sess-meta .limited");
+    await expect(mark).toHaveCount(1);
+    await expect(mark).toHaveText(lang === "fa" ? /سقف مصرف/ : /Usage limit reached · resets/);
   });
 }

@@ -55,6 +55,11 @@ Claude's system prompt SHALL say it need not wait for CI.
 - **WHEN** the first check already finds `success` or `failure`
 - **THEN** that state is not told (the AI just saw it)
 
+#### Scenario: CI runs again
+- **GIVEN** a watched pull request whose `success` was seen or told
+- **WHEN** its CI runs again (a push or a rerun) and passes
+- **THEN** the session is told again that CI passed
+
 #### Scenario: Merged
 - **WHEN** the watched pull request is merged
 - **THEN** the session is told once that it was merged
