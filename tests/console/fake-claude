@@ -86,6 +86,10 @@ for line in sys.stdin:
             out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "rateLimitType": "seven_day", "utilization": 0.8, "resetsAt": 1797120000}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
+    if isinstance(text, str) and text.startswith("plain "):  # CON-113, CON-114: a short answer, no tools
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok: " + text[6:]}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
     if text == "calm":  # CON-100: the account is fine again
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.1, "resetsAt": 1797120000}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
