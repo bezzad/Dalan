@@ -641,8 +641,9 @@ class Console(unittest.TestCase):
         self.assertEqual(self.req("GET", f"/api/image?sid={SID_OUT}&ref=0.1", h)[0], 403)  # outside the projects
 
     # -- chat ---------------------------------------------------------------------------------------------------------
-    def run_turn(self, s):
-        s.until(lambda e: e.get("t") == "state")
+    def run_turn(self, s, first=True):
+        if first:  # the state event comes once, when the socket opens
+            s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "hi"})
         ev, seen = s.until(lambda e: e.get("t") == "permission")
         self.assertEqual(ev["tool"], "Bash")  # the Read of /etc/passwd was denied by the policy, without asking
@@ -1184,7 +1185,7 @@ class Console(unittest.TestCase):
             self.assertFalse(tool()["on"])
             time.sleep(0.5)
             log.write_text("")
-            self.run_turn(s)
+            self.run_turn(s, first=False)
             time.sleep(1)
             self.assertEqual(log.read_text(), "")
             self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "codebase-memory", "on": True}, h, csrf)[0], 200)
