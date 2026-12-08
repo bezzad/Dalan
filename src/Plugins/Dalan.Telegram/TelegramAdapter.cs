@@ -437,13 +437,16 @@ public static class TelegramAdapter
 
         /// <summary>
         /// TG-27: a one-time passkey link (SITE-31) for the bot's owner, sent by the bot into the owner's own chat with it. The answer
-        /// is only true: the bot never holds the link.
+        /// is only true: the bot never holds the link. Only for an owner with no passkey and no console lock (SITE-60).
         /// </summary>
         public async Task<IResult> SendPasskeyLinkAsync(IBotAdmin? bots, IPasskeyLinks? links)
         {
             if (bots is null || links is null) return TelegramJson.BadRequest("method sendPasskeyLink is not supported by Dalan");
             if (await bots.FindAsync(bot.Id, cancellationToken) is not { } found) return TelegramJson.Error(StatusCodes.Status401Unauthorized, "Unauthorized");
-            var (link, error) = await links.CreateAsync(found.OwnerUserId, parameters.Text("site"), cancellationToken);
+            var (link, error) = await links.CreateAsync(found.OwnerUserId, parameters.Text("site"), proof: null, cancellationToken);
+            // SITE-60: an owner with a passkey adds a device from a device that has it, never through a bot.
+            if (error == PasskeyLinkError.ProofRequired)
+                return TelegramJson.Error(StatusCodes.Status403Forbidden, "Forbidden: passkey proof required");
             if (link is null)
                 return TelegramJson.BadRequest(error switch
                 {

@@ -2641,6 +2641,22 @@
     "risky": false,
     "restart": false
   },
+  "Sites:PasskeyQrMinutes": {
+    "group": "Sites",
+    "name": {
+      "fa": "عمر QR دستگاه تازه",
+      "en": "New device QR lasts"
+    },
+    "help": {
+      "fa": "مدتی که QR صفحه‌ی «افزودن دستگاه»، پیوندی که با رمز کامپیوتر ساخته می‌شود و کد تأیید یک کامپیوتر تازه کار می‌کنند.",
+      "en": "How long the QR of the Add a device page, a link made with the computer's proof, and a new computer's approval code work."
+    },
+    "unit": "minutes",
+    "min": 1,
+    "max": 60,
+    "risky": false,
+    "restart": false
+  },
   "Sites:PasskeyLoginHours": {
     "group": "Sites",
     "name": {

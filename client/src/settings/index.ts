@@ -1,5 +1,5 @@
 // CLI-81: the dashboard: every signed-in page but a bot's chat, in one frame with a side menu in groups (CLI-77's frame).
-// Workspace: Chats, My bots, My apps. Account and Building (the access keys): the settings sections. Admin: only for an admin, and only once the
+// Workspace: Chats, My bots, My apps, My consoles (CLI-181). Account and Building (the access keys): the settings sections. Admin: only for an admin, and only once the
 // admin has the second factor (SEC-15). Each page is at its own address under /dashboard (CLI-51). Below 760px there is no
 // side menu: "/dashboard" is the menu as a list and a page starts with the Back button "Dashboard". docs/UI.md, part "Dashboard".
 import { backButton } from "../buttons.ts";
@@ -9,6 +9,7 @@ import { appsScreen } from "../apps.ts";
 import type { App, Screen } from "../app.ts";
 import { botsScreen } from "../bots.ts";
 import { botPageScreen, myBotsScreen, newBotScreen } from "../builder.ts";
+import { checkConsole, consolesScreen, knownConsole } from "../consoles.ts";
 import { h } from "../dom.ts";
 import { glyph } from "../icon.ts";
 import { keysSection } from "./building.ts";
@@ -32,13 +33,14 @@ const content: Record<AccountSection, (app: App) => HTMLElement> = {
   keys: keysSection,
 };
 
-const workspace = new Set<SectionId>(["chats", "bots", "apps"]);
+const workspace = new Set<SectionId>(["chats", "bots", "apps", "consoles"]);
 const admin = new Set<SectionId>(["overview", "requests", "users", "adminBots", "messages", "adminSettings", "access", "audit", "backup"]);
 
 /** A workspace page is the screen it always was (its own title row, its live updates), now inside the frame. */
 function workspaceScreen(app: App, section: SectionId, sub: string | undefined): Screen {
   if (section === "chats") return botsScreen(app);
   if (section === "apps") return sub ? appPageScreen(app, sub) : appsScreen(app);
+  if (section === "consoles") return consolesScreen(app);
   if (sub === "new") return newBotScreen(app);
   return sub ? botPageScreen(app, sub) : myBotsScreen(app);
 }
@@ -61,10 +63,12 @@ export function dashboardScreen(app: App): Screen {
     },
   }, ...children);
 
-  const menu = h("nav", { class: "side", "aria-label": t("dashboard") },
-    ...dashboardMenu(app.user).flatMap(group => [
-      h("span", { class: "label" }, t(group.title)),
-      ...group.sections.map(section => link(sectionPath(section.id), glyph(section.glyph), h("span", { class: "name" }, t(section.title)), glyph("chevron")))]));
+  // CLI-181: My consoles is in the side menu only for a user who has a console; the menu is drawn again when that is known.
+  const menuItems = () => dashboardMenu(app.user, knownConsole(app.user) || current?.id === "consoles").flatMap(group => [
+    h("span", { class: "label" }, t(group.title)),
+    ...group.sections.map(section => link(sectionPath(section.id), glyph(section.glyph), h("span", { class: "name" }, t(section.title)), glyph("chevron")))]);
+  const menu = h("nav", { class: "side", "aria-label": t("dashboard") }, ...menuItems());
+  checkConsole(app.user, () => menu.replaceChildren(...menuItems()), false);
 
   // A workspace page keeps its own screen, so its live updates (new messages, button answers) still reach it.
   const inner = current && workspace.has(current.id) ? workspaceScreen(app, current.id, target.sub) : null;

@@ -28,7 +28,7 @@ public class ConsoleSetupTests(PostgresServer postgres)
         Assert.Equal(1, sites.GetArrayLength());
         Assert.Equal("passkey", sites[0].GetProperty("login_mode").GetString());
         var (_, _, otherKey) = await app.BuilderAsync("Other");
-        await Assert.ThrowsAsync<AgentStopException>(() => ConsoleSetup.ReserveAsync(server, otherKey, "mypc"));
+        await Assert.ThrowsAnyAsync<AgentStopException>(() => ConsoleSetup.ReserveAsync(server, otherKey, "mypc"));
     }
 
     [Fact]

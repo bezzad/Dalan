@@ -59,6 +59,7 @@ public static class SitesService
         services.AddSingleton<PasskeyStore>();
         services.AddSingleton<PasskeyLimit>();
         services.AddSingleton<PasskeyGate>();
+        services.AddSingleton<ConsoleLocks>();
         services.AddSingleton<PasskeyLinks>();
         services.AddSingleton<IPasskeyLinks>(provider => provider.GetRequiredService<PasskeyLinks>());
         // SITE-46 to SITE-51: own domains of sites.

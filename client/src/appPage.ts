@@ -7,11 +7,13 @@ import { httpCommand } from "./appGuide.ts";
 import { builderStep } from "./builder.ts";
 import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
+import { glyph } from "./icon.ts";
 import type { TextKey } from "./i18n.ts";
 import { domainCard } from "./domains.ts";
 import { trafficTable } from "./flow.ts";
 import { docsMenu, runItCard } from "./listPage.ts";
-import { discoveryUrl, loginSwitches, modeFor, passkeyCommands, passkeyLinkTarget } from "./loginGuide.ts";
+import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGuide.ts";
+import { devicePageUrl } from "./consoleGuide.ts";
 import { builderView } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -190,19 +192,12 @@ export function appPageScreen(app: App, name: string): Screen {
           draw();
         }),
         h("p", { class: "note" }, t("passkeyNote")),
-        // CLI-142: the system window saves the passkey on this device; no terminal, no link to carry.
+        // CLI-142: a new device comes from the device page (SITE-61): a browser with the passkey shows the QR there; another logs in first.
         ...(loginSwitches(site.login_mode).passkey ? [
           h("div", { class: "row" }, h("button", {
-            type: "button", class: "primary", onclick: async () => {
-              try {
-                const target = passkeyLinkTarget((await api.passkeyLink(site.name)).url, site.name);
-                if (target) location.assign(target);
-                else toast(t("failed"), "error");
-              } catch (failure) {
-                failed(failure);
-              }
-            },
-          }, t("passkeyHere"))),
+            type: "button", class: "primary", onclick: () => window.open(devicePageUrl(site.url), "_blank", "noopener"),
+          }, glyph("plus"), h("span", {}, t("addDevice")))),
+          h("p", { class: "note" }, t("addDeviceNote")),
           codeBlock(passkeyCommands(site.name), t)] : []));
     }
 

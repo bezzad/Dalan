@@ -6,7 +6,8 @@ import { codeBlock } from "./codeView.ts";
 import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { editIcon } from "./cropper.ts";
-import { botFace } from "./icon.ts";
+import { botFace, glyph } from "./icon.ts";
+import { consoleGuidePath, consoleSiteOf } from "./consoleGuide.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
@@ -61,9 +62,19 @@ export function myBotsScreen(app: App): Screen {
   // CLI-128: each bot's light and "online" or "last seen", by its id; they follow the bots while the list is shown.
   const lights = new Map<number, (bot: BuilderBot) => void>();
   keepLightsLive(element, app.statusRefreshSeconds, () => api.builderBots(), () => lights);
+  // CLI-183: a builder with no console hears about it here, once, under the bots.
+  const consoleCard = h("div", {});
+  api.mySites().then(mine => {
+    if (consoleSiteOf(mine)) return;
+    consoleCard.replaceChildren(h("section", { class: "card column console-card" },
+      h("h2", {}, t("consoleButton")),
+      h("p", { class: "note" }, t("consoleCardText")),
+      h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: () => app.go(consoleGuidePath) },
+        glyph("terminal"), h("span", {}, t("installConsole"))))));
+  }).catch(() => { /* no card: the bots still show */ });
   api.builderBots().then(bots => {
     if (bots.length === 0) {
-      body.replaceChildren(emptyState("bots", t("botsEmptyTitle"), t("botsEmptyText"), create(), withAi(), docs()));
+      body.replaceChildren(emptyState("bots", t("botsEmptyTitle"), t("botsEmptyText"), create(), withAi(), docs()), consoleCard);
       return;
     }
     element.replaceChildren(titleRow(back, t("back"), t("myBots"), create(), withAi(), docs()), body);
@@ -87,7 +98,7 @@ export function myBotsScreen(app: App): Screen {
         app.go(`/bots/${bot.username}`);
       },
     },
-    ...row(bot)))))));
+    ...row(bot)))))), consoleCard);
   }, failed);
   return { element };
 }

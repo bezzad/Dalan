@@ -1,4 +1,4 @@
-// Rules: CON-105, CON-106, CON-97, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-105, CON-106, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -497,6 +497,21 @@ for (const language of ["en", "fa"] as const) {
     await expect(page).toHaveURL(/#signed-out$/);
     expect(calls).toBe(1);
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  });
+}
+
+// CON-96: Settings > Add a device opens Dalan's device page (SITE-61) in the same tab.
+for (const language of ["en", "fa"] as const) {
+  test(`CON-96 Add a device opens the device page (${language})`, async ({ page }) => {
+    await page.addInitScript((lang) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", lang); sessionStorage.setItem("seeded", "1"); } }, language);
+    await page.route("**/.dalan/passkey/device*", route => route.fulfill({ contentType: "text/html", body: "<h1>device page</h1>" }));
+    await page.goto("/console/#settings");
+    const row = page.locator("#btn-add-device");
+    await expect(row).toContainText(language === "en" ? "Add a device" : "افزودن دستگاه");
+    await expect(row).toContainText(language === "en" ? "A QR for your other phone or computer" : "یک QR برای گوشی یا کامپیوتر دیگرتان");
+    await row.click();
+    await expect(page).toHaveURL(/\/\.dalan\/passkey\/device\?r=%2F$/);
+    await expect(page.locator("h1")).toHaveText("device page");
   });
 }
 

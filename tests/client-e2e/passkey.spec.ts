@@ -89,3 +89,13 @@ test.describe("SITE-59 on a Mac", () => {
     await expect(page.locator("#hint")).toBeHidden();
   });
 });
+
+test("SITE-60 once the owner has a passkey, a browser without it stays on the page with the new-device line", async ({ page, context }) => {
+  await context.addCookies([{ name: "add", value: "0", url: "http://localhost:4173" }]);
+  await authenticator(page, false);
+  await page.goto("/.dalan/passkey?r=%2Fnotes");
+  await expect(page.locator("#newdevice")).toBeVisible();
+  await expect(page.locator("#go")).toHaveText(/Try again/);
+  await expect(page.locator("#add")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/\.dalan\/passkey\?r=%2Fnotes$/);
+});

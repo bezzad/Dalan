@@ -340,6 +340,8 @@ export interface Site {
   login?: boolean;
   /** SITE-29: "off", "dalan" or "passkey" (only the owner). */
   login_mode?: LoginMode;
+  /** SITE-62: a console locked to its computer; false for a console set up before the lock. */
+  locked?: boolean;
 }
 
 /** SITE-48: one record to add in the DNS panel. `name` is as the panel wants it ("www", "@", "_dalan.www"). */
@@ -600,7 +602,6 @@ export const api = {
   /** SITE-29: "off", "dalan" or "passkey" (CLI-139). */
   setLoginMode: (siteId: number, mode: LoginMode) => call<Site>("PUT", `/api/sites/${siteId}/login`, { mode }),
   /** SITE-31, CLI-142: a one-time link to add a passkey on the site; `url` holds the secret after "#". */
-  passkeyLink: (site: string) => call<{ site: string; url: string }>("POST", "/api/sites/passkeys/links", { site }),
   /** AUTH-40 */
   loginClients: async () => (await call<{ clients: LoginClient[] }>("GET", "/api/oauth/clients")).clients,
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),

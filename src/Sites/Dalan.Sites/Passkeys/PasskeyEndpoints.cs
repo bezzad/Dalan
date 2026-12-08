@@ -2,6 +2,7 @@ using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
 using Dalan.Sites.Contracts;
 using Dalan.Sites.MySites;
+using Dalan.Sites.Names;
 using Dalan.Sites.Tunnel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +10,10 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Dalan.Sites.Passkeys;
 
-internal sealed record LinkRequest(string? Site);
+internal sealed record LinkRequest(string? Site, string? Proof = null);
+
+/// <summary>SITE-62: lock the site to this computer: its proof and its tunnel token.</summary>
+internal sealed record LockRequest(string? Site, string? Proof, string? Tunnel);
 
 internal sealed record PasskeyJson(long Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
 
@@ -27,16 +31,31 @@ internal static class PasskeyEndpoints
 
         passkeys.MapPost("/links", async (HttpContext http, IPasskeyLinks links) =>
         {
-            var site = (await SitesJson.ReadAsync<LinkRequest>(http))?.Site;
-            var (link, error) = await links.CreateAsync(TunnelEndpoints.UserId(http), site, http.RequestAborted);
+            var asked = await SitesJson.ReadAsync<LinkRequest>(http);
+            var (link, error) = await links.CreateAsync(TunnelEndpoints.UserId(http), asked?.Site, asked?.Proof, http.RequestAborted);
             return error switch
             {
                 PasskeyLinkError.None => Results.Json(link, SitesJson.Options, statusCode: StatusCodes.Status201Created),
                 PasskeyLinkError.SitesOff => SitesJson.Error(StatusCodes.Status503ServiceUnavailable, "sites_off", "Sites are not turned on in this server yet."),
                 PasskeyLinkError.NoSite => SitesJson.Error(StatusCodes.Status409Conflict, "no_site", "You have no site yet. Run first: dalan http <port> --name <name>"),
+                PasskeyLinkError.ProofRequired => ProofRequired(),
                 _ => SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this name."),
             };
         });
+
+        // SITE-62: "dalan console setup" locks the console to its computer (AGT-35).
+        endpoints.MapPost("/api/sites/console/lock", async (HttpContext http, SiteBook book, ConsoleLocks locks) =>
+        {
+            var asked = await SitesJson.ReadAsync<LockRequest>(http);
+            if (asked is null || string.IsNullOrWhiteSpace(asked.Site) || !ConsoleLocks.Good(asked.Proof) || !ConsoleLocks.Good(asked.Tunnel))
+                return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_request", "Send {\"site\",\"proof\",\"tunnel\"}; proof and tunnel are 20 to 200 characters.");
+            var userId = TunnelEndpoints.UserId(http);
+            var site = (await book.ListAsync(userId, http.RequestAborted))
+                .FirstOrDefault(s => string.Equals(s.Name, asked.Site.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (site is null) return SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "You have no site with this name.");
+            var answer = await locks.LockAsync(userId, site, asked.Proof!, asked.Tunnel!, PasskeyGate.Address(http), http.RequestAborted);
+            return Results.Json(answer, SitesJson.Options, statusCode: answer.Locked ? StatusCodes.Status200OK : StatusCodes.Status202Accepted);
+        }).RequireAuthorization(AccessKeys.SessionOrKeyPolicy).AddEndpointFilter<BuilderOnly>();
 
         passkeys.MapGet("", async (HttpContext http, PasskeyStore store) =>
             SitesJson.Ok(new PasskeysJson((await store.ListAsync(TunnelEndpoints.UserId(http), http.RequestAborted))
@@ -59,4 +78,8 @@ internal static class PasskeyEndpoints
             return Results.NoContent();
         });
     }
+
+    /// <summary>SITE-60: the owner has a passkey or a lock, and the call has no proof of the computer.</summary>
+    internal static IResult ProofRequired() => SitesJson.Error(StatusCodes.Status403Forbidden, "passkey_proof_required",
+        "You already have a passkey. Add a device from a device that has it (Settings > Add a device), or run on the console's computer: dalan passkey link (it asks for sudo).");
 }

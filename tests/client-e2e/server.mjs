@@ -187,11 +187,14 @@ function passkeyAnswer(request, response, path) {
   const kind = path === "/.dalan/passkey/register" ? "register" : path === "/.dalan/passkey" ? "login" : "";
   if (!kind) { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>Dalan login</p>"); return true; }
   const mark = /(?:^|; )mark=1/.test(request.headers.cookie ?? "") ? "1" : "0";
-  const second = kind === "login" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>' : "";
+  // SITE-60: the cookie `add=0` is an owner who has a passkey: no Dalan login, the new-device line instead.
+  const open = /(?:^|; )add=0/.test(request.headers.cookie ?? "") ? "0" : "1";
+  const second = kind !== "login" ? "" : open === "1" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>'
+    : '<p id="newdevice" hidden>A new device? Open this site on a device that has your passkey, then Settings &gt; Add a device.</p>';
   const name = kind === "register" ? '<label>Name<input id="name"></label>' : "";
   const hint = kind === "register" ? '<p id="hint" hidden>On Windows pick "Windows Hello".</p>' : "";
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta charset="utf-8"><title>passkey</title></head><body>
-<main data-kind="${kind}" data-mark="${mark}" data-login="1">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${hint}${second}</main>
+<main data-kind="${kind}" data-mark="${mark}" data-login="1" data-add="${open}">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${hint}${second}</main>
 <script>${readFileSync(passkeyScript, "utf8")}</script></body></html>`);
   return true;
 }

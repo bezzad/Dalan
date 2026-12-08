@@ -26,6 +26,7 @@ import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/mod
 import { Theme, themeButton } from "./theme.ts";
 import { sendView, viewCounter } from "./views.ts";
 import { keepMenusInside } from "./menuFit.ts";
+import { checkConsole, knownConsole } from "./consoles.ts";
 import { supportBubble } from "./support.ts";
 import { guideQuery } from "./setupFlow.ts";
 import { keepUpdated } from "./update.ts";
@@ -165,21 +166,30 @@ function userArea(face = false): HTMLElement {
   const current = app;
   // CLI-78: the name and the phone or email, then groups with an icon per item and a line between groups.
   const second = menuSecondLine(current.user);
-  const lines = userMenuGroups(current.user).map(group => group.map(entry => h("button", {
-    type: "button", class: "item", onclick: () => entry.path === null ? current.logout() : navigate(entry.path),
-  }, glyph(entry.glyph), h("span", {}, t(entry.text)))));
-  // CLI-45: the chat header has no theme button; the theme is a line of the menu, in its own group before Log out.
-  if (face) lines.splice(lines.length - 1, 0, [themeButton(theme, t, true)]);
-  const groups = lines.flatMap((group, index) => [
-    ...(index > 0 ? [h("hr", {})] : []),
-    ...group,
-  ]);
-  return h("details", { class: face ? "menu user face" : "menu user" },
+  // CLI-181: "My consoles" only for a user who has a console; asked now and at each opening, the panel drawn again on a change.
+  const groups = () => {
+    const lines = userMenuGroups(current.user, knownConsole(current.user)).map(group => group.map(entry => h("button", {
+      type: "button", class: "item", onclick: () => entry.path === null ? current.logout() : navigate(entry.path),
+    }, glyph(entry.glyph), h("span", {}, t(entry.text)))));
+    // CLI-45: the chat header has no theme button; the theme is a line of the menu, in its own group before Log out.
+    if (face) lines.splice(lines.length - 1, 0, [themeButton(theme, t, true)]);
+    return lines.flatMap((group, index) => [
+      ...(index > 0 ? [h("hr", {})] : []),
+      ...group,
+    ]);
+  };
+  const who = h("div", { class: "who" }, h("strong", { dir: "auto" }, current.user.name), ...(second ? [h("span", { class: "note", dir: "ltr" }, second)] : []));
+  const panel = h("div", { class: "panel" }, who, ...groups());
+  const redraw = () => panel.replaceChildren(who, ...groups());
+  const menu = h("details", { class: face ? "menu user face" : "menu user" },
     h("summary", { "aria-label": current.user.name, title: current.user.name },
       face ? h("span", { class: "avatar" }, initial(current.user.name)) : h("bdi", {}, current.user.name)),
-    h("div", { class: "panel" },
-      h("div", { class: "who" }, h("strong", { dir: "auto" }, current.user.name), ...(second ? [h("span", { class: "note", dir: "ltr" }, second)] : [])),
-      ...groups));
+    panel);
+  checkConsole(current.user, redraw, false);
+  menu.addEventListener("toggle", () => {
+    if (menu.open) checkConsole(current.user, redraw);
+  });
+  return menu;
 }
 
 /** CLI-96: the bell of a signed-in user; drawn anew with each screen, so its count is new on each screen change. */
