@@ -757,6 +757,204 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-99
+    def test_a_compact_shows_its_tokens_and_the_context_meter(self):
+        sid = "c1c1c1c1-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "compact me")
+        s, h, _ = self.chat(sid=sid, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "/compact"})
+        ev, seen = s.until(lambda e: e.get("t") == "compact" and e.get("state") == "done")
+        self.assertTrue(any(e.get("t") == "compact" and e.get("state") == "start" for e in seen))
+        self.assertEqual((ev["pre"], ev["post"], ev["trigger"], ev.get("why")), (60000, 5000, "manual", None))
+        self.assertTrue(any(e.get("t") == "ctx" and e["used"] == 5000 for e in seen))
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"})
+        s.close()
+        # reopened: the line from the transcript in its place, the summary is not a message
+        with open(TMP / "projects" / str(WORK).replace("/", "-") / f"{sid}.jsonl", "a") as f:
+            for r in ({"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto", "preTokens": 150000, "postTokens": 9000}},
+                      {"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": "This session is being continued from a previous one."}},
+                      {"type": "user", "message": {"role": "user", "content": "after"}}):
+                f.write(json.dumps(r) + "\n")
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        c = next(i for i in items if i["kind"] == "compact")
+        self.assertEqual((c["trigger"], c["pre"], c["post"]), ("auto", 150000, 9000))
+        self.assertFalse(any("being continued" in i.get("text", "") for i in items))
+        self.assertEqual((items[-1]["kind"], items[-1]["text"]), ("user", "after"))
+
+    # Rule: CON-100
+    def test_the_console_compacts_a_big_idle_chat_once(self):
+        sid = "c2c2c2c2-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "idle me")
+        done = lambda e: e.get("t") == "done"
+        compact = lambda e: e.get("t") == "compact"
+        self.post("/api/settings", {"compact_idle": 1})
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "calm"})  # a small chat: never
+            s.until(done)
+            with self.assertRaises(AssertionError):
+                s.until(compact, timeout=4)
+            s.send({"t": "send", "text": "big"})
+            s.until(done)
+            ev, _ = s.until(lambda e: compact(e) and e.get("state") == "done")
+            self.assertEqual(ev["why"], "idle")
+            s.until(done)
+            with self.assertRaises(AssertionError):  # once per turn
+                s.until(compact, timeout=4)
+            _, st = self.post("/api/settings", {"compact_auto": False})
+            self.assertFalse(st["compact"]["auto"])
+            s.send({"t": "send", "text": "big"})
+            s.until(done)
+            with self.assertRaises(AssertionError):  # off: never
+                s.until(compact, timeout=4)
+            self.assertEqual(self.post("/api/settings", {"compact_idle": 0})[0], 400)
+            self.assertEqual(self.post("/api/settings", {"switch_carry": "maybe"})[0], 400)
+        finally:
+            self.post("/api/settings", {"compact_idle": 1500, "compact_auto": True})
+            s.send({"t": "close"})
+            s.close()
+
+    # Rule: CON-100
+    def test_a_limit_warning_compacts_the_warm_chats_of_its_account(self):
+        sid = "c5c5c5c5-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "warn me")
+        self.post("/api/accounts/add", {"name": "warned", "token": TOKEN})
+        s, _, _ = self.chat(sid=sid, account="warned")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "big warn"})
+            ev, _ = s.until(lambda e: e.get("t") == "compact" and e.get("state") == "done")
+            self.assertEqual(ev["why"], "limit")
+            s.until(lambda e: e.get("t") == "done")
+            s.send({"t": "send", "text": "calm"})
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"})
+            s.close()
+            self.post("/api/accounts/remove", {"name": "warned"})
+
+    # Rule: CON-100
+    def test_a_switch_compacts_on_the_old_account_first(self):
+        sid = "c3c3c3c3-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "switch me")
+        self.post("/api/accounts/add", {"name": "after", "token": TOKEN})
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "big"})
+            s.until(lambda e: e.get("t") == "done")
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "account", "name": "after"})
+            ev, seen = s.until(lambda e: e.get("t") == "state" and e.get("account") == "after")
+            done = next(e for e in seen if e.get("t") == "compact" and e.get("state") == "done")
+            self.assertEqual(done["why"], "switch")
+            self.assertLess(seen.index(done), seen.index(ev))  # compacted on pc, then switched
+            self.assertIn("/compact", json.dumps([x for x in fake_log() if "message" in x]))
+            first = [x for x in fake_log() if "argv" in x][-1]
+            self.assertIn(sid, first["argv"])  # the switch resumes the same session
+        finally:
+            s.send({"t": "close"})
+            s.close()
+            self.post("/api/accounts/remove", {"name": "after"})
+
+    # Rule: CON-101
+    def test_a_switch_can_carry_the_chat_as_text_in_one_thread(self):
+        sid, carried = "c4c4c4c4-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
+        transcript(sid, WORK, "plan the work")
+        self.post("/api/accounts/add", {"name": "carry2", "token": TOKEN})
+        _, st = self.post("/api/settings", {"switch_carry": "text"})
+        self.assertEqual(st["compact"]["switch_carry"], "text")
+        s, h, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "account", "name": "carry2"})
+            ev, _ = s.until(lambda e: e.get("t") == "carried")
+            self.assertEqual((ev["from"], ev["account"]), (sid, "carry2"))
+            s.until(lambda e: e.get("t") == "init" and e.get("sid") == carried)
+            _, seen = s.until(lambda e: e.get("t") == "done")
+            self.assertFalse(any(e.get("t") == "user" for e in seen))  # the text itself is not a bubble
+            sent = next(x["message"]["content"] for x in fake_log() if isinstance((x.get("message") or {}).get("content"), str)
+                        and x["message"]["content"].startswith("<console-carry>"))
+            for part in ("User: plan the work", "Claude: باشه", "[tool Bash: ls]"):
+                self.assertIn(part, sent)
+            self.assertNotIn("a.txt", sent)  # no tool output
+            argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+            self.assertNotIn("--resume", argv)
+            # one thread: the new session lists alone, its chat starts with the old one
+            transcript(carried, WORK, "<console-carry>\nx")
+            ids = [x["id"] for x in json.loads(self.req("GET", "/api/sessions", h)[2])]
+            self.assertIn(carried, ids)
+            self.assertNotIn(sid, ids)
+            items = json.loads(self.req("GET", f"/api/history?sid={carried}", h)[2])["items"]
+            self.assertEqual(items[0]["text"], "plan the work")
+            move = next(i for i in items if i["kind"] == "carried")
+            self.assertEqual(move["account"], "carry2")
+        finally:
+            self.post("/api/settings", {"switch_carry": "auto"})
+            s.send({"t": "close"})
+            s.close()
+            self.post("/api/accounts/remove", {"name": "carry2"})
+
+    def wait_job(self, h, pick):
+        for _ in range(100):
+            job = pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["job"]
+            if job and job["state"] != "running":
+                return job
+            time.sleep(0.1)
+        self.fail("the job did not end")
+
+    # Rule: CON-102
+    def test_plugins_are_suggested_and_installed_by_their_own_installer(self):
+        h, csrf = self.login()
+        local = HOME / ".local/bin/fakeplug-xyz"
+        plugins = [{"id": "fakeplug", "url": "https://github.com/o/fakeplug", "bin": "fakeplug-xyz",
+                    "install": [["sh", "-c", f"mkdir -p {local.parent} && printf '#!/bin/sh\\n' > {local} && chmod +x {local} && echo installed"]]},
+                   {"id": "badplug", "url": "https://github.com/o/badplug", "bin": "badplug-xyz", "install": [["sh", "-c", "echo nope >&2; exit 3"]]}]
+        self.assertEqual(cli("plugins", "set", "[{}]")[0], 1)
+        code, out = cli("plugins", "set", json.dumps(plugins))
+        self.assertEqual(code, 0, out)
+        got = json.loads(self.req("GET", "/api/plugins", h)[2])
+        self.assertEqual(got["missing"], 2)
+        self.assertEqual([(p["id"], p["installed"]) for p in got["plugins"]], [("fakeplug", False), ("badplug", False)])
+        self.assertEqual(self.post("/api/plugins/install", {"id": "fakeplug"}, h, csrf)[0], 200)
+        job = self.wait_job(h, lambda g: g["plugins"][0])
+        self.assertEqual(job["state"], "ok")
+        got = json.loads(self.req("GET", "/api/plugins", h)[2])
+        self.assertTrue(got["plugins"][0]["installed"])
+        self.assertEqual(got["missing"], 1)
+        self.assertEqual(self.post("/api/plugins/install", {"id": "badplug"}, h, csrf)[0], 200)
+        job = self.wait_job(h, lambda g: g["plugins"][1])
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("nope", job["out"])
+        self.assertIn("exit code 3", job["out"])
+        self.assertEqual(self.post("/api/plugins/install", {"id": "nosuch"}, h, csrf)[0], 409)
+
+    # Rule: CON-103
+    def test_a_project_turns_on_openspec_with_one_button(self):
+        h, csrf = self.login()
+        tools = [{"id": "openspec", "url": "https://github.com/o/spec", "bin": "fakespec-xyz", "on_dir": "openspec",
+                  "get": ["sh", "-c", "mkdir -p $HOME/.local/bin && printf '#!/bin/sh\\nmkdir -p openspec\\n' > $HOME/.local/bin/fakespec-xyz && chmod +x $HOME/.local/bin/fakespec-xyz"],
+                  "run": ["fakespec-xyz", "init"]},
+                 {"id": "rtk", "url": "https://github.com/o/rtk", "bin": "nortk-xyz", "on_text": "rtk", "needs": "rtk", "run": ["nortk-xyz", "init"]}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        pick = lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0]
+        self.assertFalse(pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+        self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec"}, h, csrf)[0], 200)
+        self.assertEqual(self.wait_job(h, pick)["state"], "ok")
+        try:
+            self.assertTrue((WORK / "openspec").is_dir())
+            self.assertTrue(pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            code, body = self.post("/api/projects/tool", {"project": "work", "tool": "rtk"}, h, csrf)
+            self.assertEqual(code, 409)
+            self.assertIn("Plugins", json.dumps(body))
+        finally:
+            (WORK / "openspec").rmdir()
+
     # Rule: CON-86
     def test_pasted_token_with_invisible_marks_is_cleaned(self):
         h = len(TOKEN) // 2

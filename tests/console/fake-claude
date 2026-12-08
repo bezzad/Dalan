@@ -30,6 +30,7 @@ log.write(json.dumps({"argv": args, "token": env.get("CLAUDE_CODE_OAUTH_TOKEN", 
                       "cwd": os.getcwd()}) + "\n")
 log.flush()
 sid = args[args.index("--resume") + 1] if "--resume" in args else "11111111-2222-3333-4444-555555555555"
+CARRIED = "cccccccc-2222-3333-4444-555555555555"  # CON-101: the new session a chat is carried to
 
 
 def out(o):
@@ -54,8 +55,10 @@ for line in sys.stdin:
     if o.get("type") == "control_request":
         out({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"], "response": {}}})
         continue
-    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     text = (o.get("message") or {}).get("content")
+    if isinstance(text, str) and text.startswith("<console-carry>") and "--resume" not in args:
+        sid = CARRIED
+    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
         said = " ".join(b.get("text", "") if b["type"] == "text" else f'{b["source"]["media_type"]}:{len(b["source"]["data"])}' for b in text)
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "got " + said}]}})
@@ -72,6 +75,26 @@ for line in sys.stdin:
     if isinstance(text, str) and text.startswith("hit limit"):  # CON-98: the account is full; resetsAt in Unix seconds
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "rateLimitType": "five_hour", "resetsAt": int(text.split()[-1])}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": True, "result": "Claude AI usage limit reached"})
+        continue
+    if isinstance(text, str) and text.startswith("<console-carry>"):  # CON-101: the chat as text, on a new session
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "I have the context."}], "usage": {"input_tokens": int(os.environ.get("FAKE_CARRY_TOKENS", "500"))}}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("big"):  # CON-100: a big chat (60k tokens); "big warn": its account is near the limit
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "a long answer"}], "usage": {"input_tokens": 60000}}})
+        if text == "big warn":
+            out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "rateLimitType": "seven_day", "utilization": 0.8, "resetsAt": 1797120000}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if text == "calm":  # CON-100: the account is fine again
+        out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.1, "resetsAt": 1797120000}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if text == "/compact":  # CON-99: Claude Code 2.1.337's events, as seen on a real run
+        out({"type": "system", "subtype": "status", "status": "compacting", "session_id": sid})
+        out({"type": "system", "subtype": "status", "status": None, "compact_result": "success", "session_id": sid})
+        out({"type": "system", "subtype": "compact_boundary", "session_id": sid, "compact_metadata": {"trigger": "manual", "pre_tokens": 60000, "post_tokens": 5000}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "num_turns": 0, "result": ""})
         continue
     if text == "open pr":  # CON-92: a new pull request in a tool result, an old one in the text
         out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t9", "name": "Bash", "input": {"command": "gh pr create"}}]}})

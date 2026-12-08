@@ -70,6 +70,25 @@ its next message, and becomes the default too. Each named account has its own fo
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 
+### Saving tokens (CON-99 to CON-103)
+
+Claude's prompt cache lives 1 hour (measured on Claude Code 2.1.337, a subscription), and `/compact` reads from it.
+After idle time, an account switch or a full account, the whole chat is read again at full price; so:
+
+- **A compact shows** (CON-99): "Compacting the chat…", then "Chat compacted: 49k → 5k tokens (manual)"; the context
+  meter takes the new size. A reopened chat shows the line from its transcript.
+- **Automatic compact** (CON-100, ⚙︎ Settings › Token saving): an idle Claude chat of at least `compact_min_tokens` is
+  compacted after `compact_idle`, when its account gets its first limit warning, and before a manual account switch;
+  one chat at a time, only while the cache is warm (`compact_cache`), once per turn.
+- **Carry as text** (CON-101, `switch_carry`): `auto` (default) moves a chat whose account is full to the new account as
+  plain text (user messages, replies, one line per tool call, no tool output) in a new session; `text` always, `resume`
+  never. Both sessions show as one thread: the Sessions page lists only the new one, its chat shows the old one first.
+- **Plugins** (CON-102, ⚙︎ Settings › Plugins): codebase-memory, RTK and caveman, installed or not; Install runs the
+  plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`). codebase-memory keeps its index fresh
+  by its own `auto_index`.
+- **Project tools** (CON-103, ⚙︎ Settings › Projects): OpenSpec (`openspec init --tools claude`, installed with npm when
+  missing) and RTK (`rtk init`) in the project's first folder (`project_tools` setting, `plugins tools JSON`).
+
 ### Pull requests (CON-92 to CON-94)
 
 When the AI prints a GitHub pull request link in a session (`gh pr create` does), the console watches it with the PC's
@@ -140,6 +159,7 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
+| `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's buttons (CON-103) |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
@@ -187,6 +207,11 @@ Defaults:
 | `pr_watch_hours`, `pr_watch_keep`, `pr_watch_max` | 24, 600 s, 5 | Watched at most this long; a merged badge stays; per session |
 | `gh` | gh | GitHub's CLI; not on PATH: the usual install folders |
 | `switch_wait` | 5 s | How long the page waits for the console to confirm an account switch before it sends it again once (CON-95) |
+| `compact_auto`, `compact_min_tokens` | true, 40000 | The console compacts big idle chats while the cache is warm (CON-100) |
+| `compact_idle`, `compact_cache` | 1500 s, 3600 s | Idle time before a compact; how long the prompt cache lives |
+| `compact_before_switch` | true | Compact on the old account before a manual switch |
+| `switch_carry`, `carry_max_chars` | auto, 120000 | A switch carries the chat as plain text: auto (full account), resume, text; its most characters (CON-101) |
+| `plugins`, `project_tools`, `install_timeout` | 3 plugins, 2 tools, 600 s | The plugins and project buttons with their own installers (CON-102, CON-103) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
@@ -272,6 +297,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
+| GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; start one (CON-102, CON-103) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 

@@ -1463,3 +1463,85 @@ for (const lang of ["en", "fa"] as const) {
     await expect(mark).toHaveText(lang === "fa" ? /سقف مصرف/ : /Usage limit reached · resets/);
   });
 }
+
+// CON-99: a compact shows "Compacting…", then one line with the tokens before and after; the context meter follows.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-99 a compact shows in the chat with its tokens (${lang})`, async ({ page }) => {
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`onEvent({ t: 'compact', state: 'start' })`);
+    const line = page.locator("#messages .note.compact");
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveText(lang === "fa" ? /خلاصه‌سازی چت/ : /Compacting the chat/);
+    await page.evaluate(`onEvent({ t: 'ctx', used: 5396, max: 200000 })`);
+    await page.evaluate(`onEvent({ t: 'compact', state: 'done', trigger: 'manual', pre: 48897, post: 5396 })`);
+    await expect(line).toHaveCount(1);  // the same line, in place
+    await expect(line).toHaveText(lang === "fa" ? /چت خلاصه شد: ۴۹k → ۵k توکن \(دستی\)/ : /Chat compacted: 49k → 5k tokens \(manual\)/);
+    await page.evaluate(`onEvent({ t: 'compact', state: 'start', why: 'idle' })`);
+    await page.evaluate(`onEvent({ t: 'compact', state: 'done', trigger: 'manual', why: 'idle', pre: 60000, post: 4000 })`);
+    await expect(line.nth(1)).toHaveText(lang === "fa" ? /خودکار: بیکاری/ : /auto: idle/);
+    expect(await page.evaluate(() => S.ctx.used)).toBe(5396);
+  });
+
+  // CON-101: a chat carried as text says so, and its new session id comes with init
+  test(`CON-101 a carried chat says it moved as text (${lang})`, async ({ page }) => {
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`onEvent({ t: 'carried', from: S.sid, account: 'pc', chars: 34000 })`);
+    await expect(page.locator("#messages .note").last()).toHaveText(lang === "fa" ? /به‌صورت متن رفت \(۳۴٬?۰۰۰/ : /went as text \(34,?000 characters/);
+    expect(await page.evaluate(() => S.sid)).toBeNull();
+  });
+
+  // CON-102: the Plugins page lists each plugin, installed or not, with Install and a GitHub button; the row counts the missing
+  test(`CON-102 Settings suggest the missing plugins (${lang})`, async ({ page }) => {
+    const list = { missing: 1, projects: [{ name: "ArcaneBot", folder: "/tmp", tools: [{ id: "openspec", on: false, job: null }, { id: "rtk", on: true, job: null }] }],
+      plugins: [{ id: "codebase-memory", url: "https://github.com/DeusData/codebase-memory-mcp", installed: true, can_install: true, job: null },
+        { id: "rtk", url: "https://github.com/rtk-ai/rtk", installed: false, can_install: true, job: null },
+        { id: "caveman", url: "https://github.com/JuliusBrussee/caveman", installed: true, can_install: true, job: null }] };
+    let asked = "";
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.route("**/console/api/plugins/install", async route => { asked = route.request().postDataJSON().id; await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings");
+    await expect(page.locator("#set-plugins-n")).toHaveText(lang === "fa" ? "۱ نصب نشده" : "1 missing");
+    await page.goto("/console/#settings/plugins");
+    const rtk = page.locator('#card-plugins [data-plugin="rtk"]');
+    await expect(rtk).toContainText(lang === "fa" ? "نصب نیست" : "Not installed");
+    await expect(page.locator('#card-plugins [data-plugin="caveman"] .install')).toHaveCount(0);
+    await expect(rtk.locator("a.button")).toHaveAttribute("href", "https://github.com/rtk-ai/rtk");
+    await rtk.locator(".install").click();
+    await expect.poll(() => asked).toBe("rtk");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  // CON-103: a project's OpenSpec and RTK buttons; one already on shows "on"
+  test(`CON-103 a project turns on OpenSpec with one button (${lang})`, async ({ page }) => {
+    const name = "ArcaneBot";
+    const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools: [{ id: "openspec", on: false, job: null }, { id: "rtk", on: true, job: null }] }] };
+    let asked: any = null;
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.route("**/console/api/projects/tool", async route => { asked = route.request().postDataJSON(); await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/folders");
+    const tools = page.locator("#card-folders .project-tools").first();
+    await expect(tools.locator('[data-tool="rtk"]')).toHaveText(lang === "fa" ? "RTK: فعال" : "RTK: on");
+    await tools.locator('button[data-tool="openspec"]').click();
+    await expect.poll(() => asked?.tool).toBe("openspec");
+  });
+
+  // CON-100: Token saving: the automatic compact's settings are saved on the PC
+  test(`CON-100 the token saving page saves the compact settings (${lang})`, async ({ page }) => {
+    let sent: any = null;
+    await page.route("**/console/api/settings", async route => {
+      if (route.request().method() === "POST") sent = route.request().postDataJSON();
+      await route.continue();
+    });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/saving");
+    const idle = page.locator('#card-saving input[name="compact_idle"]');
+    await expect(idle).toHaveValue("25");
+    await idle.fill("20");
+    await idle.dispatchEvent("change");
+    await expect.poll(() => sent?.compact_idle).toBe(1200);
+    await page.locator("#card-saving select").selectOption("text");
+    await expect.poll(() => sent?.switch_carry).toBe("text");
+  });
+}
