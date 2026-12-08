@@ -76,7 +76,7 @@ for line in sys.stdin:
     if text == "open pr":  # CON-92: a new pull request in a tool result, an old one in the text
         out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t9", "name": "Bash", "input": {"command": "gh pr create"}}]}})
         out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t9", "content": "https://github.com/o/r/pull/7\n"}]}})
-        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Opened it; like https://github.com/o/r/pull/3 before."}]}})
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Opened it; like https://github.com/o/r/pull/3 before, not https://github.com/o/r/pull/99."}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     if text == "long turn":  # CON-77: a long text, a tool call and another long text, as many pieces as the backlog holds

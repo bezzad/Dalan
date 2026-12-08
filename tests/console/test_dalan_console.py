@@ -574,7 +574,7 @@ class Console(unittest.TestCase):
     def test_the_console_watches_the_pull_requests_of_a_session(self):
         self.assertEqual(cli("prs", "interval", "1")[0], 0)
         self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
-        self.pr(3, state="MERGED", checks=[("build", "SUCCESS")], title="Old one")
+        self.pr(3, state="MERGED", checks=[("build", "SUCCESS")], title="Old one")  # and #99 is no pull request at all
         s, _, _ = self.chat(sid=SID_PR, account="pc")
         s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "open pr"})
