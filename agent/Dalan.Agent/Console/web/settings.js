@@ -511,7 +511,7 @@ function memMarkdown(groups) {
 }
 function memExport(groups, slug) {
   const url = URL.createObjectURL(new Blob([memMarkdown(groups)], { type: "text/markdown" }));
-  const a = h("a", { href: url, download: `memory-${slug}-${new Date().toISOString().slice(0, 10)}.md`, hidden: true });
+  const a = h("a", { class: "button", href: url, download: `memory-${slug}-${new Date().toISOString().slice(0, 10)}.md`, hidden: true });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(t("memoryExported"));
