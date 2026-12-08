@@ -1626,19 +1626,35 @@ for (const lang of ["en", "fa"] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
-  // CON-103: a project's OpenSpec and RTK buttons; one already on shows "on"
-  test(`CON-103 a project turns on OpenSpec with one button (${lang})`, async ({ page }) => {
+  // CON-103, CON-117: a project's plugins fold into one row; open, each is a toggle chip in two columns, by group
+  test(`CON-103 CON-117 a project's plugins are toggle chips (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const name = "ArcaneBot";
-    const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools: [{ id: "openspec", on: false, job: null }, { id: "rtk", on: true, job: null }] }] };
+    const ids = ["frontend-design", "playwright", "openspec", "rtk", "codebase-memory", "code-review", "pr-review-toolkit", "feature-dev", "security-guidance", "code-simplifier", "context7"];
+    const tools = ids.map((id) => ({ id, group: id === "frontend-design" || id === "playwright" ? "design" : "code", on: ["rtk", "openspec", "context7"].includes(id), job: null }));
+    const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools }] };
     let asked: any = null;
     await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
     await page.route("**/console/api/projects/tool", async route => { asked = route.request().postDataJSON(); await route.fulfill({ json: { ok: true } }); });
     await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.goto("/console/#settings/folders");
-    const tools = page.locator("#card-folders .project-tools").first();
-    await expect(tools.locator('[data-tool="rtk"]')).toHaveText(lang === "fa" ? "RTK: فعال" : "RTK: on");
-    await tools.locator('button[data-tool="openspec"]').click();
-    await expect.poll(() => asked?.tool).toBe("openspec");
+    const box = page.locator("#card-folders details.project-tools").first();
+    await expect(box.locator("summary")).toHaveText(lang === "fa" ? "افزونه‌ها · ۳ از ۱۱ روشن" : "Plugins · 3 of 11 on");
+    await expect(box.locator(".tool-chip").first()).toBeHidden();
+    await box.locator("summary").click();
+    await expect(box.locator(".field-label")).toHaveText(lang === "fa" ? ["طراحی", "کد"] : ["Design", "Code"]);
+    const rtk = box.locator('[data-tool="rtk"]');
+    await expect(rtk).toHaveAttribute("aria-checked", "true");
+    await expect(box.locator('[data-tool="playwright"]')).toHaveAttribute("aria-checked", "false");
+    // two columns: the second chip sits beside the first
+    const [a1, a2] = [await box.locator(".tool-chip").nth(0).boundingBox(), await box.locator(".tool-chip").nth(1).boundingBox()];
+    expect(Math.abs(a1!.y - a2!.y)).toBeLessThan(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await rtk.click();
+    await expect.poll(() => asked).toEqual({ project: name, tool: "rtk", on: false });
+    await box.locator('[data-tool="playwright"]').click();
+    await expect.poll(() => asked).toEqual({ project: name, tool: "playwright", on: true });
+    await expect(box).toHaveAttribute("open", "");  // a redraw keeps it open
   });
 
   // CON-100: Token saving: the automatic compact's settings are saved on the PC

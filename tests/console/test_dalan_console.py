@@ -9,6 +9,7 @@ import json
 from datetime import datetime, timezone
 import os
 import re
+import shutil
 import socket
 import stat
 import struct
@@ -640,8 +641,9 @@ class Console(unittest.TestCase):
         self.assertEqual(self.req("GET", f"/api/image?sid={SID_OUT}&ref=0.1", h)[0], 403)  # outside the projects
 
     # -- chat ---------------------------------------------------------------------------------------------------------
-    def run_turn(self, s):
-        s.until(lambda e: e.get("t") == "state")
+    def run_turn(self, s, first=True):
+        if first:  # the state event comes once, when the socket opens
+            s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "hi"})
         ev, seen = s.until(lambda e: e.get("t") == "permission")
         self.assertEqual(ev["tool"], "Bash")  # the Read of /etc/passwd was denied by the policy, without asking
@@ -1077,26 +1079,121 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/plugins/install", {"id": "nosuch"}, h, csrf)[0], 409)
 
     # Rule: CON-103
-    def test_a_project_turns_on_openspec_with_one_button(self):
+    def test_a_project_turns_tools_on_and_off(self):
         h, csrf = self.login()
-        tools = [{"id": "openspec", "url": "https://github.com/o/spec", "bin": "fakespec-xyz", "on_dir": "openspec",
-                  "get": ["sh", "-c", "mkdir -p $HOME/.local/bin && printf '#!/bin/sh\\nmkdir -p openspec\\n' > $HOME/.local/bin/fakespec-xyz && chmod +x $HOME/.local/bin/fakespec-xyz"],
-                  "run": ["fakespec-xyz", "init"]},
-                 {"id": "rtk", "url": "https://github.com/o/rtk", "bin": "nortk-xyz", "on_text": "rtk", "needs": "rtk", "run": ["nortk-xyz", "init"]}]
+        tools = [{"id": "openspec", "url": "https://github.com/o/spec", "bin": "fakespec-xyz", "on_dir": ".claude/skills/openspec-propose",
+                  "get": ["sh", "-c", "mkdir -p $HOME/.local/bin && printf '#!/bin/sh\\nmkdir -p openspec .claude/skills/openspec-propose .claude/skills/openspec-explore .claude/skills/mine\\n' > $HOME/.local/bin/fakespec-xyz && chmod +x $HOME/.local/bin/fakespec-xyz"],
+                  "run": ["fakespec-xyz", "init"], "off_remove": [".claude/skills/openspec-*", ".claude/commands/opsx"]},
+                 {"id": "rtk", "url": "https://github.com/o/rtk", "bin": "nortk-xyz", "needs": "rtk", "on_text": ["rtk-instructions", "@RTK.md"],
+                  "run": ["nortk-xyz", "init"], "off_cut": [["CLAUDE.md", "<!-- rtk-instructions", "<!-- /rtk-instructions -->"], ["CLAUDE.md", "@RTK.md", "@RTK.md"]],
+                  "off_remove": ["RTK.md"]}]
         code, out = cli("plugins", "tools", json.dumps(tools))
         self.assertEqual(code, 0, out)
-        pick = lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0]
-        self.assertFalse(pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
-        self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec"}, h, csrf)[0], 200)
-        self.assertEqual(self.wait_job(h, pick)["state"], "ok")
+        tool = lambda i: next(p for p in json.loads(self.req("GET", "/api/plugins", h)[2])["projects"] if p["name"] == "work")["tools"][i]
+        md = WORK / "CLAUDE.md"
         try:
+            # OpenSpec on, then off: its skills go, openspec/ and the owner's own skill stay
+            self.assertFalse(tool(0)["on"])
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0])["state"], "ok")
+            self.assertTrue(tool(0)["on"])
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec", "on": False}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0])["state"], "ok")
+            self.assertFalse(tool(0)["on"])
             self.assertTrue((WORK / "openspec").is_dir())
-            self.assertTrue(pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            self.assertFalse((WORK / ".claude/skills/openspec-explore").exists())
+            self.assertTrue((WORK / ".claude/skills/mine").is_dir())
+            # RTK off: its block and @RTK.md are cut from CLAUDE.md, the rest stays
+            md.write_text("# Work\n\nkeep this\n\n@RTK.md\n<!-- rtk-instructions v2 -->\n# Command output\nuse rtk\n<!-- /rtk-instructions -->\n\n## Last\nstays\n")
+            (WORK / "RTK.md").write_text("rtk")
+            self.assertTrue(tool(1)["on"])
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "rtk"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][1])["state"], "ok")
+            self.assertEqual(md.read_text(), "# Work\n\nkeep this\n\n## Last\nstays\n")
+            self.assertFalse((WORK / "RTK.md").exists())
+            self.assertFalse(tool(1)["on"])
+            # RTK on, but rtk is not on this PC and has no way to get it
             code, body = self.post("/api/projects/tool", {"project": "work", "tool": "rtk"}, h, csrf)
             self.assertEqual(code, 409)
             self.assertIn("Plugins", json.dumps(body))
         finally:
-            (WORK / "openspec").rmdir()
+            shutil.rmtree(WORK / "openspec", ignore_errors=True)
+            shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
+            md.unlink(missing_ok=True)
+
+    # Rule: CON-116
+    def test_a_claude_plugin_turns_on_and_off_only_in_one_project(self):
+        h, csrf = self.login()
+        tools = [{"id": "frontend-design", "url": "https://github.com/o/p", "group": "design", "plugin": "frontend-design@official", "market": "o/official"}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        local = WORK / ".claude/settings.local.json"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
+        tool = lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0]
+        try:
+            got = tool(json.loads(self.req("GET", "/api/plugins", h)[2]))
+            self.assertEqual((got["on"], got["group"]), (False, "design"))
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "frontend-design"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, tool)["state"], "ok")
+            calls = [x for x in fake_log() if "plugin" in x][-3:]
+            self.assertEqual([c["plugin"] for c in calls], [["marketplace", "add", "o/official"],
+                                                           ["install", "frontend-design@official", "--scope", "local", "-y"],
+                                                           ["update", "frontend-design@official", "--scope", "local", "-y"]])
+            self.assertTrue(all(os.path.realpath(c["cwd"]) == os.path.realpath(WORK) for c in calls))
+            saved = json.loads(local.read_text())
+            self.assertEqual(saved["enabledPlugins"], {"frontend-design@official": True})
+            self.assertEqual(saved["permissions"], {"allow": ["Bash(ls)"]})
+            self.assertTrue(tool(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            n = len(fake_log())
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "frontend-design"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, tool)["state"], "ok")
+            self.assertFalse([x for x in fake_log()[n:] if "plugin" in x])  # off: nothing downloaded, only this folder's setting
+            self.assertEqual(json.loads(local.read_text())["enabledPlugins"], {"frontend-design@official": False})
+            self.assertFalse(tool(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            self.assertNotIn("enabledPlugins", USER_SETTINGS.read_text())
+        finally:
+            local.unlink(missing_ok=True)
+
+    # Rule: CON-115
+    def test_codebase_memory_indexes_a_project_after_a_turn_that_changed_files(self):
+        h, csrf = self.login()
+        log = TMP / "index.log"
+        fake = HOME / ".local/bin/fakeindex-xyz"
+        fake.parent.mkdir(parents=True, exist_ok=True)
+        fake.write_text(f"#!/bin/sh\necho \"$*\" >> {log}\n")
+        fake.chmod(0o755)
+        tools = [{"id": "codebase-memory", "url": "https://github.com/o/cbm", "bin": "fakeindex-xyz", "reindex": True}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.post("/api/settings", {"reindex_delay": 0}, h, csrf)[0], 200)
+        self.assertEqual(self.post("/api/settings", {"reindex_delay": -1}, h, csrf)[0], 400)
+        tool = lambda: next(p for p in json.loads(self.req("GET", "/api/plugins", h)[2])["projects"] if p["name"] == "work")["tools"][0]
+        s, _, _ = self.chat(sid=SID, account="pc")
+        try:
+            self.assertTrue(tool()["on"])
+            self.run_turn(s)  # Bash: files may have changed
+            for _ in range(100):
+                if log.exists() and log.read_text():
+                    break
+                time.sleep(0.1)
+            line = log.read_text().splitlines()[0]
+            self.assertTrue(line.startswith("cli index_repository "), line)
+            self.assertEqual(os.path.realpath(json.loads(line.split(" ", 2)[2])["repo_path"]), os.path.realpath(WORK))
+            # turned off on this project: a turn indexes nothing
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "codebase-memory"}, h, csrf)[0], 200)
+            self.assertFalse(tool()["on"])
+            time.sleep(0.5)
+            log.write_text("")
+            self.run_turn(s, first=False)
+            time.sleep(1)
+            self.assertEqual(log.read_text(), "")
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "codebase-memory", "on": True}, h, csrf)[0], 200)
+            self.assertTrue(tool()["on"])
+        finally:
+            s.close()
+            self.post("/api/settings", {"reindex_delay": 30}, h, csrf)
+            fake.unlink(missing_ok=True)
 
     # Rule: CON-86
     def test_pasted_token_with_invisible_marks_is_cleaned(self):

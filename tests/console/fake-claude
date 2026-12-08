@@ -8,6 +8,10 @@ args = sys.argv[1:]
 if "--version" in args:
     print(os.environ.get("FAKE_VERSION", "2.1.332 (Claude Code)"))
     sys.exit(0)
+if args[:1] == ["plugin"]:  # CON-116: `claude plugin marketplace add|install|update ...`, noted with its folder
+    with open(os.environ["FAKE_LOG"], "a") as f:
+        f.write(json.dumps({"plugin": args[1:], "cwd": os.getcwd()}) + "\n")
+    sys.exit(0)
 if args[:1] == ["agents"]:
     print(json.dumps(json.loads(os.environ.get("FAKE_AGENTS", "[]"))))
     sys.exit(0)
