@@ -122,7 +122,7 @@ static class Plugins
         var t = cfg.Raw.A("project_tools").OfType<JsonObject>().FirstOrDefault(x => x.Str("id") == id);
         if (pr == null || t == null) return "no such project or tool";
         if (t.Str("bin") is { Length: > 0 } b && Bin(b) == null && t["get"] is not JsonArray)
-            return $"{t.Str("needs") is { Length: > 0 } n ? n : b} is not on this PC: install it in Settings → Plugins first";
+            return $"{(t.Str("needs") is { Length: > 0 } n ? n : b)} is not on this PC: install it in Settings → Plugins first";
         var cmds = new List<JsonArray>();
         if (t.Str("bin") is { Length: > 0 } bin && Bin(bin) == null && t["get"] is JsonArray get) cmds.Add(get);
         cmds.Add(t.A("run"));
