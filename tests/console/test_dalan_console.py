@@ -583,6 +583,13 @@ class Console(unittest.TestCase):
         self.assertIn("passed", told["text"])
         s.until(lambda e: e.get("t") == "done")
         self.assertEqual(self.session_prs(SID_PR)[0]["state"], "success")
+        # CI runs again (a push or a rerun) and passes again: told again
+        self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
+        s.until(lambda e: e.get("t") == "prs" and e["list"] and e["list"][0]["state"] == "pending")
+        self.pr(7, checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        again, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+        self.assertIn("passed", again["text"])
+        s.until(lambda e: e.get("t") == "done")
         s.send({"t": "close"})
         s.close()
         time.sleep(0.5)
