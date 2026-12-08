@@ -1,0 +1,5 @@
+- [x] 1.1 CON-118 rule and failing tests (console black-box, browser); CON-102, CON-103, CON-117 changed
+- [x] 1.2 CON-118: the job's reason, output to the agent's log only
+- [x] 1.3 CON-118: a failed update of an installed tool is not fatal; npm into ~/.local when its global folder is root's
+- [x] 1.4 The page: one short sentence and a toast with the reason
+- [x] 1.5 docs/CONSOLE.md

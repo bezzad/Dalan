@@ -1657,6 +1657,20 @@ for (const lang of ["en", "fa"] as const) {
     await expect(box).toHaveAttribute("open", "");  // a redraw keeps it open
   });
 
+  // CON-118: a failed plugin says why in one short line; the installer's output never reaches the page
+  test(`CON-118 a failed plugin says why, not its output (${lang})`, async ({ page }) => {
+    const name = "ArcaneBot";  // a project the test server has
+    const job = { state: "failed", why: "denied", what: "/usr/local/lib/node_modules" };
+    const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools: [{ id: "openspec", group: "code", on: false, job }] }] };
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/folders");
+    const box = page.locator("#card-folders details.project-tools").first();
+    await box.locator("summary").click();
+    await expect(box.locator(".job-why")).toHaveText(lang === "fa" ? "اجازهٔ نوشتن در /usr/local/lib/node_modules نیست." : "No permission to write in /usr/local/lib/node_modules.");
+    await expect(page.locator("#card-folders pre")).toHaveCount(0);
+  });
+
   // CON-100: Token saving: the automatic compact's settings are saved on the PC
   test(`CON-100 the token saving page saves the compact settings (${lang})`, async ({ page }) => {
     let sent: any = null;

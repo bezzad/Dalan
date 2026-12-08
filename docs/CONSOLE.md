@@ -88,7 +88,7 @@ its next message, and becomes the default too. Each named account has its own fo
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
 (sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
 
-### Saving tokens and plugins (CON-99 to CON-103, CON-115 to CON-117)
+### Saving tokens and plugins (CON-99 to CON-103, CON-115 to CON-118)
 
 Claude's prompt cache lives 1 hour (measured on Claude Code 2.1.337, a subscription), and `/compact` reads from it.
 After idle time, an account switch or a full account, the whole chat is read again at full price; so:
@@ -114,6 +114,10 @@ After idle time, an account switch or a full account, the whole chat is read aga
     security-guidance, code-simplifier, context7 from `anthropics/claude-plugins-official`. On: `claude plugin install`
     and `update` with `--scope local` (downloaded once into Claude's plugin cache), then `enabledPlugins` true in the
     folder's `.claude/settings.local.json`; off writes false there. Other projects and `~/.claude/settings.json` stay.
+  - A failure (CON-118): the card and the toast say why in one sentence (no permission to write in a folder, no
+    network, too slow, a program missing); the commands and their output are only in the agent's log
+    (`journalctl --user -u dalan`). A tool already on the PC whose update fails is used as it is. On Linux and macOS,
+    `npm install -g` installs into `~/.local` when npm's global folder is root's (a system Node).
   - codebase-memory (CON-115): after a Claude or Codex turn that used Edit, Write, MultiEdit, NotebookEdit or Bash (Codex:
     a command or file change), the console runs `codebase-memory-mcp cli index_repository` on each folder of the
     project, `reindex_delay` seconds after the last such turn, one run at a time per project. On by default when
