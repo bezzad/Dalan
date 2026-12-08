@@ -221,6 +221,14 @@ jobs:
         run: |
           (cd client && npm ci && npm run build)
           bash tests/client-e2e/e2e_test.sh
+      # CON-107: the session card screenshots (both languages, both themes, phone to desktop) for the review
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: session-card
+          path: tests/client-e2e/test-results/session-card
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The image for local runs and container platforms; production does not use it.
   docker:

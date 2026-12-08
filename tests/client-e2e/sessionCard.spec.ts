@@ -1,0 +1,295 @@
+// Rules: CON-107, CON-108, CON-109, CON-110, CON-111, CON-93
+// The A3.1a session card in a real browser: rows, the project signature on the last row, PR badges and their tooltip,
+// origin borders, one action, select mode, both languages and themes, phone to desktop. Screenshots go to
+// test-results/session-card (CI keeps them as an artifact).
+import { expect, test, type Page } from "@playwright/test";
+import { FIXED_NOW, IDS, projects, sessions } from "./session-fixture";
+
+type Lang = "en" | "fa";
+type Theme = "light" | "dark";
+const SHOTS = "test-results/session-card";
+
+async function load(page: Page, lang: Lang, theme: Theme, size = { width: 375, height: 740 }, path = "/console/#sessions") {
+  await page.setViewportSize(size);
+  await page.clock.setFixedTime(new Date(FIXED_NOW * 1000));
+  await page.addInitScript(([l, th]) => {
+    localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    (window as any).posts = [];
+    const real = window.fetch.bind(window);
+    window.fetch = (input: any, init?: any) => {
+      if (init?.method === "POST" && String(input).includes("/api/sessions/")) (window as any).posts.push({ url: String(input), body: JSON.parse(init.body) });
+      return real(input, init);
+    };
+  }, [lang, theme]);
+  await page.route("**/console/api/state", async route => {
+    const state = await (await route.fetch()).json(); state.projects = projects; await route.fulfill({ json: state });
+  });
+  await page.route("**/console/api/sessions", route => route.fulfill({ json: sessions(lang) }));
+  await page.goto(path);
+  if (path.endsWith("#sessions")) {
+    await expect(page.locator("#sessions .sess").first()).toBeVisible();
+    await page.locator("#btn-archived").click();                          // archived ones shown too
+    await page.evaluate(`S.sid = "${IDS.extOpen}"; renderSessions()`);   // the open session: made outside Dalan
+    await expect(page.locator("#sessions .sess")).toHaveCount(8);
+    await page.evaluate(async () => { await document.fonts.ready; });
+  }
+}
+const card = (page: Page, id: string) => page.locator(`#sessions .sess[data-sid="${id}"]`);
+const posts = (page: Page) => page.evaluate(() => (window as any).posts as { url: string; body: any }[]);
+
+/** Geometry of every card: the shared last row, the outer project icon, centred badges, nothing wider than its card. */
+async function layout(page: Page, lang: Lang) {
+  const problems = await page.evaluate((rtl) => {
+    const out: string[] = [];
+    const doc = document.documentElement;
+    if (doc.scrollWidth > doc.clientWidth) out.push(`page scrolls sideways: ${doc.scrollWidth} > ${doc.clientWidth}`);
+    for (const c of document.querySelectorAll<HTMLElement>("#sessions .sess")) {
+      const id = c.dataset.sid, r = c.getBoundingClientRect();
+      if (c.scrollWidth > c.clientWidth + 1) out.push(`${id}: card overflows`);
+      const last = c.querySelector(".sess-row.last");
+      if (!last || last !== [...c.querySelectorAll(".sess-row")].at(-1)) out.push(`${id}: last row`);
+      const sigs = c.querySelectorAll(".sess-sig");
+      if (sigs.length > 1 || (sigs.length && !last!.contains(sigs[0]))) out.push(`${id}: signature not in the last row`);
+      if (sigs.length) {
+        const sig = sigs[0].getBoundingClientRect(), icon = sigs[0].querySelector(".proj-icon")!.getBoundingClientRect(), name = sigs[0].querySelector(".proj-name")!.getBoundingClientRect();
+        const badges = [...last!.querySelectorAll(".sess-group > *")].map(b => b.getBoundingClientRect());
+        const lastLine = badges.filter(b => Math.abs(b.bottom - Math.max(...badges.map(x => x.bottom))) < 2);
+        const mid = (b: DOMRect) => (b.top + b.bottom) / 2;
+        if (lastLine.length && Math.abs(mid(sig) - mid(lastLine[0])) > 2) out.push(`${id}: signature not centred on the last badge line (${mid(sig)} vs ${mid(lastLine[0])})`);
+        if (rtl ? icon.left > name.left : icon.right < name.right) out.push(`${id}: project icon not outermost`);
+        if (rtl ? icon.left - r.left > 24 : r.right - icon.right > 24) out.push(`${id}: project icon not at the card's end`);
+        if (sig.left < r.left || sig.right > r.right) out.push(`${id}: signature outside the card`);
+        for (const b of badges) if (b.left < sig.right - 1 && b.right > sig.left + 1 && b.top < sig.bottom - 1 && b.bottom > sig.top + 1) out.push(`${id}: a badge overlaps the signature`);
+      }
+      for (const b of c.querySelectorAll(".sess-badge, .pr-badge, .sess-time")) {
+        const box = b.getBoundingClientRect(), svg = b.querySelector("svg"), text = b.querySelector("bdi, .pr-num, .sess-time > span");
+        for (const part of [svg, text]) if (part) {
+          const p = part.getBoundingClientRect();
+          if (Math.abs((p.top + p.bottom) / 2 - (box.top + box.bottom) / 2) > 1.5) out.push(`${id}: ${b.className} content off centre`);
+        }
+      }
+      const title = c.querySelector(".sess-title") as HTMLElement;
+      if (title.scrollHeight > title.clientHeight + 2) out.push(`${id}: title wraps`);
+    }
+    return out;
+  }, lang === "fa");
+  expect(problems).toEqual([]);
+}
+
+for (const lang of ["fa", "en"] as const) {
+  for (const theme of ["dark", "light"] as const) {
+    for (const size of [{ width: 375, height: 740 }, { width: 960, height: 900 }, { width: 320, height: 740 }, { width: 430, height: 900 }, { width: 740, height: 360 }]) {
+      test(`CON-107 CON-109 card layout ${lang} ${theme} ${size.width}×${size.height}`, async ({ page }) => {
+        await load(page, lang, theme, size);
+        await layout(page, lang);
+        await page.screenshot({ path: `${SHOTS}/sessions-${lang}-${theme}-${size.width}x${size.height}.png`, fullPage: true, animations: "disabled", caret: "hide" });
+      });
+    }
+  }
+}
+
+for (const lang of ["fa", "en"] as const) {
+  test(`CON-107 rows: state, time badge, provider / model / account, no id (${lang})`, async ({ page }) => {
+    await load(page, lang, "light");
+    const fa = lang === "fa";
+    const badges = (id: string) => card(page, id).locator(".sess-ai .sess-badge");
+    await expect(badges(IDS.wait)).toHaveText(["Claude", "Opus", "bezzadkaccount"]);
+    await expect(badges(IDS.work)).toHaveText(["Ollama", "gemma4", fa ? "محلی" : "Local"]);
+    await expect(badges(IDS.arch)).toHaveText(["Codex", "gpt-5", "mofid-team"]);
+    await expect(badges(IDS.locked)).toHaveText(["Claude"]);                       // unknown model and account left out
+    await expect(card(page, IDS.wait).locator(".sess-state")).toHaveText(fa ? "منتظر جواب شما" : "waiting for your answer");
+    await expect(card(page, IDS.work).locator(".sess-state")).toHaveText(fa ? "در حال کار" : "Working");
+    await expect(card(page, IDS.arch).locator(".sess-state")).toHaveText(fa ? "بایگانی‌شده" : "Archived");
+    await expect(card(page, IDS.limited).locator(".sess-state.limited")).toBeVisible();
+    await expect(card(page, IDS.locked).locator(".sess-state.locked")).toBeVisible();
+    await expect(card(page, IDS.idle).locator(".sess-state")).toHaveCount(0);       // idle: no state, only its time
+    await expect(card(page, IDS.idle).locator(".sess-time")).toBeVisible();
+    for (const id of Object.values(IDS)) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
+    // the state and the time badge: together at the start, about 14 px apart
+    const st = (await card(page, IDS.wait).locator(".sess-state").boundingBox())!, tm = (await card(page, IDS.wait).locator(".sess-time").boundingBox())!;
+    const gap = fa ? st.x - (tm.x + tm.width) : tm.x - (st.x + st.width);
+    expect(gap).toBeGreaterThanOrEqual(12); expect(gap).toBeLessThanOrEqual(16);
+    // a long title is one line with its full text kept
+    const title = card(page, IDS.wait).locator(".sess-title");
+    await expect(title).toHaveAttribute("title", sessions(lang)[0].title);
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`CON-108 CON-93 a PR badge: number and icon, one colour for icon and border, the result only in a tooltip (${theme})`, async ({ page }) => {
+    await load(page, "en", theme);
+    const colours = await page.evaluate(() => {
+      const probe = (v: string) => { const d = document.createElement("div"); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+      return { ok: probe("--ok"), danger: probe("--danger"), warn: probe("--warn"), brand: probe("--brand"), muted: probe("--muted") };
+    });
+    const look = await page.locator("#sessions .pr-badge").evaluateAll(list => list.map(b => ({
+      text: (b as HTMLElement).innerText.trim(), cls: b.className, border: getComputedStyle(b).borderTopColor, width: getComputedStyle(b).borderTopWidth,
+      icon: getComputedStyle(b.querySelector("svg")!).color,
+    })));
+    expect(look.length).toBe(6);
+    for (const b of look) {
+      expect(b.text).toMatch(/^PR\d+$/);            // no "passed" or "failed" beside the number
+      expect(b.border).toBe(b.icon);
+      expect(b.width).toBe("1px");
+    }
+    const tone = (n: number) => look.find(b => b.text === "PR" + n)!.border;
+    expect([tone(392), tone(353), tone(401), tone(377), tone(360)]).toEqual([colours.ok, colours.danger, colours.warn, colours.brand, colours.muted]);
+    const icons = await page.locator("#sessions .pr-badge svg").evaluateAll(list => list.map(s => s.getAttribute("class")));
+    expect(new Set(icons).size).toBe(6);            // passed, failed, running, merged, closed, no CI: each its own icon
+  });
+}
+
+for (const lang of ["fa", "en"] as const) {
+  test(`CON-108 the tooltip shows on hover, focus and tap, never opening the card; tab order (${lang})`, async ({ page }) => {
+    await load(page, lang, "dark");
+    const c = card(page, IDS.wait), failed = c.locator(".pr-badge").first(), tip = failed.locator(".pr-tip");
+    await expect(tip).toBeHidden();
+    await failed.hover();
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText(lang === "en" ? "CI failed" : "CI خطا داد");
+    await page.mouse.move(1, 1);
+    await expect(tip).toBeHidden();
+    // keyboard: the card, then its PR badges, then its one action
+    await c.focus();
+    await page.keyboard.press("Tab");
+    await expect(failed).toBeFocused();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(c.locator(".pr-badge").nth(1)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(c.locator(".sess-act .icon-btn")).toBeFocused();
+    const ring = await c.locator(".sess-act .icon-btn").evaluate(el => getComputedStyle(el).outlineStyle);
+    expect(ring).not.toBe("none");
+    // tap: the tooltip, and the card neither opens nor gets selected
+    await failed.click();
+    await expect(tip).toBeVisible();
+    await expect(failed).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#view-sessions")).toBeVisible();
+    await expect(page.locator("#sel-bar")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+    // a long press on the badge is not a select either
+    const at = (await failed.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await expect(page.locator("#sel-bar")).toBeHidden();
+    // the PR target is 40 px tall
+    const target = await failed.evaluate(el => { const s = getComputedStyle(el, "::before"); const b = el.getBoundingClientRect(); return b.height - 2 * parseFloat(s.top); });
+    expect(target).toBeGreaterThanOrEqual(40);
+    // Enter on the card opens it; its chat bar keeps the PR links to GitHub, same colour rule
+    await c.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#view-sessions")).toBeHidden();
+    const links = page.locator("#chat-prs a.button.pr-badge");
+    await expect(links).toHaveCount(2);
+    await expect(links.first()).toHaveAttribute("href", "https://github.com/o/r/pull/353");
+    await expect(links.first()).toHaveAttribute("target", "_blank");
+    const same = await links.evaluateAll(list => list.every(a => getComputedStyle(a).borderTopColor === getComputedStyle(a.querySelector("svg")!).color));
+    expect(same).toBe(true);
+    await expect(links.first()).toHaveText("PR353");
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`CON-110 origin: --line for Dalan, --text for outside, a --brand ring when also open, gray archived (${theme})`, async ({ page }) => {
+    await load(page, "fa", theme);
+    const v = await page.evaluate(() => {
+      const probe = (p: string, v: string) => { const d = document.createElement("div"); (d.style as any)[p] = `var(${v})`; document.body.append(d); const c = getComputedStyle(d)[p as any]; d.remove(); return c; };
+      return { text: probe("color", "--text"), line: probe("color", "--line"), brand: probe("color", "--brand"), surface2: probe("backgroundColor", "--surface-2") };
+    });
+    const style = (id: string) => card(page, id).evaluate(el => { const s = getComputedStyle(el); return { border: s.borderTopColor, shadow: s.boxShadow, bg: s.backgroundColor }; });
+    expect((await style(IDS.wait)).border).toBe(v.text);                 // made outside Dalan
+    expect((await style(IDS.work)).border).toBe(v.line);                 // made by Dalan
+    expect((await style(IDS.idle)).border).toBe(v.line);                 // unknown: not guessed
+    const open = await style(IDS.extOpen);
+    expect(open.border).toBe(v.text);
+    expect(open.shadow).toContain(v.brand);
+    expect((await style(IDS.arch)).bg).toBe(v.surface2);
+    expect((await style(IDS.arch2)).border).toBe(v.text);                // archived and external: both
+    await expect(card(page, IDS.extOpen)).toHaveAttribute("role", "button"); // external alone never locks
+    // the locked card: not a button, no action, nothing happens on a tap
+    const locked = card(page, IDS.locked);
+    await expect(locked).not.toHaveAttribute("role", "button");
+    await expect(locked).not.toHaveAttribute("tabindex", "0");
+    await expect(locked.locator(".sess-act")).toHaveCount(0);
+    await locked.click();
+    await expect(page.locator("#view-sessions")).toBeVisible();
+  });
+}
+
+test("CON-111 one action: Archive on a card, Delete (asks first) once archived; never Unarchive", async ({ page }) => {
+  await load(page, "en", "light");
+  await expect(page.locator("#sessions .icon-btn[aria-label='Unarchive'], #sessions .icon-btn[aria-label='More']")).toHaveCount(0);
+  await expect(card(page, IDS.arch).locator(".sess-act .icon-btn")).toHaveAttribute("aria-label", "Delete");
+  await expect(card(page, IDS.work).locator(".sess-act .icon-btn")).toHaveAttribute("aria-label", "Archive");
+  await card(page, IDS.work).locator(".sess-act .icon-btn").click();
+  await expect.poll(async () => (await posts(page)).map(p => [p.url.split("/api/")[1], p.body])).toEqual([["sessions/archive", { sid: IDS.work, archived: true }]]);
+  await expect(page.locator("#view-sessions")).toBeVisible();          // the action does not open the card
+  // Delete: Cancel keeps it, Delete removes it
+  await card(page, IDS.arch).locator(".sess-act .icon-btn").click();
+  await expect(page.locator("dialog.modal")).toBeVisible();
+  await page.locator("dialog.modal button:not(.danger)").first().click();
+  expect((await posts(page)).some(p => p.url.includes("remove"))).toBe(false);
+  await card(page, IDS.arch).locator(".sess-act .icon-btn").click();
+  await page.locator("dialog.modal button.danger").click();
+  await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("remove")).map(p => p.body.sid)).toEqual([IDS.arch]);
+});
+
+for (const lang of ["fa", "en"] as const) {
+  test(`CON-111 CON-36 select mode: picked and unpicked boxes; Delete takes only archived, Archive only the others (${lang})`, async ({ page }) => {
+    await load(page, lang, "dark");
+    await page.locator("#btn-select").click();
+    await expect(page.locator("#sessions .sess-act")).toHaveCount(0);          // no action while picking
+    await card(page, IDS.work).locator(".sess-title").click();
+    await expect(card(page, IDS.work)).toHaveClass(/picked/);
+    await expect(card(page, IDS.work).locator(".sess-check")).toBeChecked();
+    await expect(card(page, IDS.wait).locator(".sess-check")).toBeVisible();
+    await expect(card(page, IDS.wait).locator(".sess-check")).not.toBeChecked();
+    await expect(page.locator("#sel-delete")).toBeDisabled();                  // only a non-archived one picked
+    await page.screenshot({ path: `${SHOTS}/select-${lang}-dark-375x740.png`, fullPage: true, animations: "disabled" });
+    await page.locator("#sel-all").check();
+    await page.locator("#sel-delete").click();
+    await page.locator("dialog.modal button.danger").click();
+    await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("bulk")).length).toBe(1);
+    const del = (await posts(page)).find(p => p.url.includes("bulk"))!.body;
+    expect(del.action).toBe("remove");
+    expect(del.sids.sort()).toEqual([IDS.arch, IDS.arch2].sort());
+    await page.locator("#btn-select").click();
+    await page.locator("#sel-all").check();
+    await page.locator("#sel-archive").click();
+    await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("bulk")).length).toBe(2);
+    const arch = (await posts(page)).filter(p => p.url.includes("bulk"))[1].body;
+    expect(arch.action).toBe("archive");
+    expect(arch.sids).not.toContain(IDS.arch);
+    expect(arch.sids).not.toContain(IDS.locked);
+    expect(arch.sids).toContain(IDS.wait);
+  });
+}
+
+test("CON-107 the home's compact list uses the same card, without its action", async ({ page }) => {
+  await load(page, "fa", "dark", { width: 375, height: 740 }, "/console/");
+  const cards = page.locator("#home-active .sess");
+  await expect(cards.first()).toBeVisible();
+  await expect(page.locator("#home-active .sess-act")).toHaveCount(0);
+  await expect(page.locator("#home-active .sess-sig").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.screenshot({ path: `${SHOTS}/home-fa-dark-375x740.png`, fullPage: true, animations: "disabled" });
+});
+
+for (const lang of ["fa", "en"] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`CON-66 CON-107 the gallery shows the real session card, with no request (${lang}, ${theme})`, async ({ page }) => {
+      await load(page, lang, theme, { width: 375, height: 740 }, "/console/#gallery");
+      const cards = page.locator("#view-gallery .sess");
+      await expect(cards).toHaveCount(5);
+      await expect(page.locator("#view-gallery .sess.picked .sess-check")).toBeChecked();
+      await expect(page.locator("#view-gallery .sess.ext.on")).toHaveCount(1);
+      await expect(page.locator("#view-gallery .sess.arch .sess-act .icon-btn.danger")).toHaveCount(1);
+      await page.locator("#view-gallery .sess .sess-act .icon-btn").first().click();
+      await page.locator("#view-gallery .sess").first().click();
+      await expect(page.locator("#view-gallery")).toBeVisible();              // nothing opened
+      expect(await posts(page)).toEqual([]);                                  // nothing sent
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.locator("#view-gallery .card").last().screenshot({ path: `${SHOTS}/gallery-${lang}-${theme}-375.png`, animations: "disabled" });
+    });
+  }
+}

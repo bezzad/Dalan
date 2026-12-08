@@ -1,36 +1,32 @@
 ## ADDED Requirements
 
 ### Requirement: CON-88 A session card shows its account
-A session card on the Sessions page SHALL show, after its project, a badge with the Claude account the session runs
-on: the account's name, or the default account's when the session has none of its own, and "This PC" for the PC's own
-sign-in; the account's label SHALL be in its tooltip. When the session runs on a local model (an open chat's pick, else its last
-answer's model), the badge SHALL show that model's name instead, in blue.
+A session card on the Sessions page SHALL show the account the session itself runs on as a badge (CON-107): the
+account's name, "This PC" for the PC's own sign-in, the account's label in its tooltip; a session with no account of its
+own SHALL show none (m181: no longer the default account's). When the session runs on a local model (an open chat's pick,
+else its last answer's model), the provider SHALL be Ollama, the model badge that model's name and the account "Local".
 
-#### Scenario: Own account and default
-- **GIVEN** a session that last ran on `work` and another with no account of its own, and the default account `pc`
+#### Scenario: Own account
+- **GIVEN** a session that last ran on `work` and another with no account of its own
 - **WHEN** the owner opens the Sessions page
-- **THEN** the first card's account badge reads `work` and the second's reads "This PC"
+- **THEN** the first card's account badge reads `work` and the second has none
 
 #### Scenario: Local model
 - **GIVEN** a session whose last answer came from the local model `gemma4:latest`, on the account `personal`
 - **WHEN** the owner opens the Sessions page
-- **THEN** its badge reads `gemma4:latest` in blue, not `personal`
+- **THEN** its badges read Ollama, `gemma4` and Local, not `personal`
 
 #### Scenario: Local model before the first answer
 - **GIVEN** an open chat on `personal` that picks the local model `gemma4:latest` and has no answer yet
 - **WHEN** the owner opens the Sessions page
-- **THEN** its badge reads `gemma4:latest` in blue
+- **THEN** its model badge reads `gemma4`
 
-#### Scenario: Account label
-- **GIVEN** a session on an account with a label
-- **WHEN** the owner points at its badge
-- **THEN** the tooltip shows the label
-
-### Requirement: CON-89 A session card's rows and actions
-A session card SHALL have two rows, the title and then the states, both starting at the page's start side in both
-languages. Archive and Delete SHALL be centred on the card's height with a gap of at least 12 px between them.
+### Requirement: CON-89 A session card's rows and action
+A session card's rows (CON-107) SHALL all start at the page's start side in both languages; the title keeps its own
+reading order. Its one action (CON-111) SHALL sit at the card's top end, a 40 px target (m181: was Archive and Delete
+centred on the card).
 
 #### Scenario: Persian title
 - **GIVEN** a session with a Persian title on the English page
 - **WHEN** the owner opens the Sessions page
-- **THEN** the title and the states start at the same left edge, and Archive and Delete are centred on the card
+- **THEN** the title and the state row start at the same left edge, and the action is at the top right
