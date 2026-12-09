@@ -51,6 +51,8 @@
 # Rule: CLI-174
 # Rule: CLI-185
 # Rule: SITE-56
+# Rule: SITE-61
+# Rule: SITE-62
 # The browser tests (m32 task 3.2): the built client in Chromium, with the view host on its own origin.
 # Needs client/dist (the client step builds it first).
 set -euo pipefail
