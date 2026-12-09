@@ -203,10 +203,14 @@ class Console(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        died = cls.srv.poll()
         cls.srv.terminate()
         cls.srv.wait(10)
         cls.srv_log.close()
-        errors = [x for x in (TMP / "server.log").read_text(errors="replace").splitlines() if ": System." in x]
+        lines = (TMP / "server.log").read_text(errors="replace").splitlines()
+        if died is not None:  # the server stopped by itself: its last lines say why
+            print(f"\nthe server exited with {died}; its last lines:\n" + "\n".join(lines[-60:]))
+        errors = [x for x in lines if ": System." in x or "Unhandled exception" in x]
         if errors:  # a request the server failed on: its first lines, to read in the CI log
             print("\nserver errors:\n" + "\n".join(errors[:20]))
 
