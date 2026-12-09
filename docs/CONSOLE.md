@@ -81,7 +81,8 @@ same conversation. The app's default account does not change. In ⚙︎ Settings
 The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
 is not cut. ⚙︎ Settings → Chat has two parts (CON-121): **Main session** (the engine, model, effort and permissions of
-the sessions you start, kept on this device) and **Threads** (the same for every new thread, kept on the PC), for
+the sessions you start) and **Threads** (the same for every new thread). Both are kept on the PC (CON-142), so a reload,
+another device, a cleared browser or a restart keeps them; a browser's older choice moves there once. For
 example Sonnet for the main session and Opus for the threads. A session or thread keeps its own model (CON-133): it
 reopens on the model it last ran on or was set to (a thread on the Threads model), whatever the page's default is.
 "Default" means Claude's own default (the console passes no `--model`; Claude Code picks it from your plan or
@@ -310,6 +311,7 @@ Defaults:
 | `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
+| `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Chat (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in

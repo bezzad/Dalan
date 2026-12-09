@@ -1067,6 +1067,39 @@ class Console(unittest.TestCase):
         self.assertEqual(st["thread_defaults"], {"on": True, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
         self.post("/api/settings", {"thread_effort": "default", "thread_mode": "acceptEdits", "thread_model": "default"})
 
+    # Rule: CON-142
+    def test_main_and_thread_defaults_stay_on_the_pc_after_a_reload_and_a_restart(self):
+        self.assertEqual(self.post("/api/settings", {"main_engine": "gpt"})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"main_mode": "yolo"})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"main_model_claude": "two words"})[0], 400)
+        code, st = self.post("/api/settings", {"main_model_claude": "sonnet", "main_effort_claude": "high", "main_mode": "plan", "thread_model": "opus"})
+        self.assertEqual(code, 200)
+        self.assertTrue(st["main_saved"])
+        # another page's save (models, a thread setting) changes nothing of it
+        self.post("/api/settings", {"thread_effort": "medium"})
+        self.post("/api/settings", {"models_off": {"claude": ["haiku"], "codex": []}})
+        want = {"engine": "claude", "mode": "plan", "model.claude": "sonnet", "model.codex": "default", "model.cloud": "default",
+                "effort.claude": "high", "effort.codex": "default"}
+        h, _ = self.login()
+        state = lambda: json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertEqual(state()["main_defaults"], want)  # a reload reads them from the PC
+        self.assertEqual(state()["thread_defaults"]["model"], "opus")
+        # a restart keeps them
+        self.srv.terminate(); self.srv.wait(10)
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        h, _ = self.login()
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertEqual(st["main_defaults"], want)
+        self.assertEqual(st["thread_defaults"]["model"], "opus")
+        self.post("/api/settings", {"main_model_claude": "default", "main_effort_claude": "default", "main_mode": "auto",
+                                    "thread_model": "default", "thread_effort": "default", "models_off": {"claude": [], "codex": []}})
+
     # Rule: CON-122
     # Rule: CON-123
     # Rule: CON-124
