@@ -1215,6 +1215,40 @@ class Console(unittest.TestCase):
             self.post("/api/settings", {"thread_engine": "claude"})
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+    # Rule: CON-140
+    def test_a_thread_run_again_shows_working_live(self):
+        main, thread = "a4a4a4a4-1222-cccc-dddd-eeeeeeeeeeee", "7d7d7d7d-2222-3333-4444-555555555555"
+        transcript(main, WORK, "plan again")
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        states = lambda: [x["state"] for x in json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"]]
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "ra1", "text": "thread Run again|run again soon"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done" and e.get("sid") == thread, timeout=20)
+            s.until(lambda e: e.get("t") == "done")
+            # its chat ends (a limit, a restart, an idle close): the card says so live, with no reload
+            self.post("/api/close", {"sid": thread})
+            s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "done", timeout=5)
+            self.assertEqual(states(), ["done"])
+            transcript(thread, WORK, "[Console thread] You are a thread")  # its session on the PC, to open again
+            # a new task with the same title opens its session again: working, live, in the card and the list
+            s.send({"t": "send", "id": "ra2", "text": "thread Run again|slow work, run again"})
+            ev, seen = s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "working", timeout=20)
+            self.assertEqual(states(), ["working"])
+            self.assertNotEqual(json.loads(self.req("GET", "/api/state", h)[2])["working"], "")  # CON-134 sees it too
+            _, seen = s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "done", timeout=20)
+            self.assertNotIn("stopped", [e.get("state") for e in seen if e.get("t") == "thread"])
+            self.assertEqual(states(), ["done"])
+            s.until(lambda e: e.get("t") == "done")
+            # the thread's chat stops mid-turn: stopped, live
+            s.send({"t": "send", "id": "ra3", "text": "thread Run again|slow work, once more"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "working", timeout=20)
+            self.post("/api/close", {"sid": thread})
+            s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "stopped", timeout=5)
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-135
     def test_a_compact_and_a_carry_keep_the_threads(self):
         main, carried = "a3a3a3a3-1222-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
