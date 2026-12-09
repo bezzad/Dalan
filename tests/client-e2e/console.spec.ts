@@ -1478,7 +1478,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(pop.locator('[data-choice="work"] [aria-pressed="true"]')).toHaveCount(1);
     await expect(head.locator(".ring")).toHaveCount(1);
     await expect(page.locator("#top-setup")).not.toContainText("qwen3");
-    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude") ?? "")).not.toContain("qwen3");
+    expect(await page.evaluate(() => (S.st.main_defaults["model.claude"] as string) ?? "")).not.toContain("qwen3");
     await expect(pop.getByRole("button", { name: lang === "fa" ? "تاریخچهٔ توکن" : "Token history" })).toBeVisible();
     const box = (await pop.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -1553,7 +1553,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#model-pop")).toBeHidden();
     await expect(model).toContainText("Opus 5");
     await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"model":"claude-opus-5-5"'))).toBe(true);
-    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude") ?? "")).not.toContain("opus");
+    expect(await page.evaluate(() => (S.st.main_defaults["model.claude"] as string) ?? "")).not.toContain("opus");
     // inside the screen, in the page flow under the bar
     const pop = await page.locator(".chat-bar").boundingBox();
     expect(pop!.x).toBeGreaterThanOrEqual(0);
@@ -1775,7 +1775,7 @@ for (const lang of ["en", "fa"] as const) {
     page.on("request", r => { if (r.url().endsWith("/console/api/stream")) sent.push(r.postData() ?? ""); });
     await openNewSession(page, lang, "light");
     await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
-    const before = await page.evaluate(() => localStorage.getItem("ac.engine"));
+    const before = await page.evaluate(() => S.st.main_defaults.engine);
     await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
     const chip = page.locator("#chat-acct");
     await chip.click();
@@ -1787,7 +1787,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"engine":"claude"'))).toBe(true);
     await expect.poll(() => sent.some(p => p.includes('"account"') && p.includes('"work"'))).toBe(true);
     // the chat's engine is its own: the app's default for new sessions stays as it was
-    expect(await page.evaluate(() => localStorage.getItem("ac.engine"))).toBe(before);
+    expect(await page.evaluate(() => S.st.main_defaults.engine)).toBe(before);
   });
 }
 
