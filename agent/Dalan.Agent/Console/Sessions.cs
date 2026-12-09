@@ -18,7 +18,7 @@ static partial class Sessions
     [GeneratedRegex("usage limit|rate.?limit|limit reached|hit your .*limit", RegexOptions.IgnoreCase)]
     public static partial Regex LimitText();
 
-    [GeneratedRegex("\"(customTitle|aiTitle)\":\"((?:[^\"\\\\]|\\\\.)*)\"")]
+    [GeneratedRegex("\"(customTitle|aiTitle)\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")]
     private static partial Regex NameRe();
 
     const int HeadBytes = 96 * 1024, TailBytes = 64 * 1024;

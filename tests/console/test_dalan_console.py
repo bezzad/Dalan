@@ -1300,7 +1300,7 @@ class Console(unittest.TestCase):
         with open(d / f"{sid}.jsonl", "a") as f:  # Claude Code's first title, then a later one and a compact's summary
             for row in ({"type": "ai-title", "aiTitle": "Fix the login page", "sessionId": sid}, {"type": "summary", "summary": "Something else"},
                         {"type": "ai-title", "aiTitle": "Another title", "sessionId": sid}):
-                f.write(json.dumps(row) + "\n")
+                f.write(json.dumps(row, separators=(",", ":")) + "\n")  # as Claude Code writes it
         self.post("/api/accounts/add", {"name": "carry4", "token": TOKEN})
         self.post("/api/settings", {"switch_carry": "text"})
         s, h, _ = self.chat(sid=sid, account="pc")
