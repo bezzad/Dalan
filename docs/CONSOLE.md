@@ -98,7 +98,9 @@ gets a console message with the thread's last reply, so it can tell you or hand 
 the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
 how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
 Sessions tab list sessions only: a session with threads has a **Threads** button (with their number) just before
-Archive, which lists its threads; tap one to open it (CON-126). A thread at work keeps the console busy, so an automatic
+Archive, which lists its threads; tap one to open it (CON-126). A thread's state is always its real one (CON-140): working
+while any chat of its session runs, also after a new task, an error, a limit or a restart; Stopped only when its chat
+closed mid-turn. A thread at work keeps the console busy, so an automatic
 update waits for it (CON-134). A compact of the main session keeps its threads in the summary, and a carry to another
 account takes them along (CON-135). Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
 does the work itself, as before.

@@ -43,6 +43,7 @@ THREAD4 = "7a7a7a7a-2222-3333-4444-555555555555"  # CON-135: a thread whose main
 THREAD5 = "7b7b7b7b-2222-3333-4444-555555555555"  # CON-133: a thread that reopens on its own model
 THREAD6 = "7c7c7c7c-2222-3333-4444-555555555555"  # CON-139: a thread that hits the usage limit
 LIMIT = "You've hit your 5-hour limit · resets 10:10pm (Asia/Tehran)"
+THREAD7 = "7d7d7d7d-2222-3333-4444-555555555555"  # CON-140: a thread that ends, then gets a new task
 
 
 def out(o):
@@ -71,7 +72,7 @@ for line in sys.stdin:
     if isinstance(text, str) and text.startswith("<console-carry>") and "--resume" not in args:
         sid = CARRIED
     if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
-        sid = THREAD2 if "ask me" in text else THREAD3 if "slow work" in text else THREAD4 if "keep me" in text else THREAD5 if "my model" in text else THREAD6 if "hit the wall" in text else THREAD  # CON-122: a thread's own new session
+        sid = THREAD2 if "ask me" in text else THREAD3 if "slow work" in text else THREAD4 if "keep me" in text else THREAD5 if "my model" in text else THREAD6 if "hit the wall" in text else THREAD7 if "run again" in text else THREAD  # CON-122: a thread's own new session
     out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
         said = " ".join(b.get("text", "") if b["type"] == "text" else f'{b["source"]["media_type"]}:{len(b["source"]["data"])}' for b in text)
