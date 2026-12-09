@@ -1187,6 +1187,31 @@ class Console(unittest.TestCase):
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+    # Rule: CON-141
+    def test_a_model_picked_while_answering_stays_when_the_chat_closes_first(self):
+        sid = "d3d3d3d3-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "pick while busy")
+        s, _, _ = self.chat(sid=sid, account="pc", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "mb1", "text": "hi"})
+            s.until(lambda e: e.get("t") == "permission")  # Claude is answering
+            s.send({"t": "config", "engine": "claude", "model": "claude-sonnet-5-5", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "claude-sonnet-5-5")
+            s.send({"t": "send", "id": "mb2", "text": "plain more"})  # read in the same turn, on the old model
+            s.until(lambda e: e.get("t") == "ack" and e.get("id") == "mb2")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # closed before its next message: it reopens on the pick, never on the page's default
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=sid, account="pc", engine="claude", model="default")
+        try:
+            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "claude-sonnet-5-5")
+            argv = argv_of(lambda a: sid in a)
+            self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-134
     def test_a_working_thread_keeps_the_console_from_restarting(self):
         main = "a2a2a2a2-1222-cccc-dddd-eeeeeeeeeeee"
