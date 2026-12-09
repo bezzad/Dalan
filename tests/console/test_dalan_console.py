@@ -1243,6 +1243,7 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "init" and e.get("sid") == carried)
             s.until(lambda e: e.get("t") == "done")
             self.assertIn('"Keep login" (done)', said("<console-carry>"))
+            transcript(carried, WORK, "<console-carry>\nx")  # the fake Claude writes no transcript
             got = json.loads(self.req("GET", f"/api/threads?sid={carried}", h)[2])
             self.assertEqual((got["main"], [x["title"] for x in got["threads"]]), (carried, ["Keep login"]))
             self.assertEqual(json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"], [])
