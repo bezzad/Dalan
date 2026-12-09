@@ -493,15 +493,28 @@ function toolDetail(name, input) {
   if (name === "Bash") return "$ " + input.command;
   return JSON.stringify(input, null, 2);
 }
+const ASK = "AskUserQuestion";
+/** CON-132: the AskUserQuestion card in words, never raw JSON: each question (header, question, its options). */
+const askTool = (input) => `<ol class="ask-list ask-tool">${(input?.questions || []).map((q) => `<li dir="auto">${q.header ? `<span class="ask-head">${esc(q.header)}</span> ` : ""}<span class="ask-question">${esc(q.question)}</span>
+  <div class="note" dir="auto">${(q.options || []).map((o) => esc(o.label)).join(" · ")}</div></li>`).join("")}</ol>`;
+/** Its result: Claude Code writes `"question"="answer", …`; shown as question and answer, else that it got none. */
+function askResult(text, error) {
+  const pairs = [...String(text).matchAll(/"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g)];
+  if (!error && pairs.length) return `<div class="note">✅ ${esc(t("askAnswered"))}</div><ul class="ask-list ask-tool">${pairs.map(([, q, a]) =>
+    `<li dir="auto"><span class="ask-question">${esc(q)}</span> <b>${esc(a)}</b></li>`).join("")}</ul>`;
+  return `<div class="note">❌ ${esc(t("askCancelled"))}</div>`;
+}
 function addTool(ev) {
-  S.tools[ev.id] = add(`<details class="tool"><summary><span>${TOOL_ICON[ev.name] || "🔧"}</span><span class="name">${esc(ev.name)}</span>
-    <span class="sum">${esc(ev.summary)}</span><span class="st">…</span></summary><pre class="in">${esc(toolDetail(ev.name, ev.input))}</pre></details>`, "msg");
+  const ask = ev.name === ASK;
+  S.tools[ev.id] = add(`<details class="tool${ask ? " ask" : ""}"${ask ? " open" : ""}><summary><span>${ask ? "❓" : TOOL_ICON[ev.name] || "🔧"}</span><span class="name">${esc(ask ? t("askTool") : ev.name)}</span>
+    <span class="sum"${ask ? ' dir="auto"' : ""}>${esc(ev.summary)}</span><span class="st">…</span></summary>${ask ? askTool(ev.input) : `<pre class="in">${esc(toolDetail(ev.name, ev.input))}</pre>`}</details>`, "msg");
 }
 function addResult(ev) {
   const el = S.tools[ev.id]; if (!el) return;
   const d = $(".tool", el); d.classList.toggle("err", ev.error);
   $(".st", el).textContent = ev.error ? "✗" : "✓";
-  if (ev.text) d.insertAdjacentHTML("beforeend", `<pre class="out">${esc(ev.text)}</pre>`);
+  if (d.classList.contains("ask")) d.insertAdjacentHTML("beforeend", `<div class="ask-out">${askResult(ev.text || "", ev.error)}</div>`);
+  else if (ev.text) d.insertAdjacentHTML("beforeend", `<pre class="out">${esc(ev.text)}</pre>`);
 }
 function addPerm(ev) {
   if (S.perms[ev.id]) return;

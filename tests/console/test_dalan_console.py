@@ -674,6 +674,8 @@ class Console(unittest.TestCase):
             s.send({"t": "send", "text": "ask me"})
             ev, seen = s.until(lambda e: e.get("t") == "question")
             self.assertFalse(any(e.get("t") == "permission" for e in seen))  # never Allow/Deny
+            card = next(e for e in seen if e.get("t") == "tool" and e.get("name") == "AskUserQuestion")
+            self.assertEqual(card["summary"], "Which colour? · Which sizes?")  # its questions in words, not JSON
             self.assertEqual([q["header"] for q in ev["questions"]], ["Colour", "Sizes"])
             late, _, _ = self.chat(sid=SID, account="pc")  # a page that opens later sees it waiting
             late.until(lambda e: e.get("t") == "question" and e.get("id") == ev["id"])
@@ -683,8 +685,8 @@ class Console(unittest.TestCase):
             s.send({"t": "answer", "id": ev["id"], "answers": {"Which colour?": "Green", "Which sizes?": "S, Teal", "Other?": "x"}})
             done, _ = s.until(lambda e: e.get("t") == "question_done")
             self.assertEqual(done["answers"], {"Which colour?": "Green", "Which sizes?": "S, Teal"})
-            reply, _ = s.until(lambda e: e.get("t") == "assistant")
-            self.assertEqual(reply["text"], 'heard {"Which colour?": "Green", "Which sizes?": "S, Teal"}')
+            result, _ = s.until(lambda e: e.get("t") == "result" and e.get("id") == "t5")
+            self.assertTrue(result["text"].startswith('Your questions have been answered: "Which colour?"="Green", "Which sizes?"="S, Teal".'))
             s.until(lambda e: e.get("t") == "done")
             # Cancel: Claude hears that the owner did not answer
             s.send({"t": "send", "text": "ask me"})
@@ -692,8 +694,9 @@ class Console(unittest.TestCase):
             s.send({"t": "answer", "id": ev["id"], "cancel": True})
             done, _ = s.until(lambda e: e.get("t") == "question_done")
             self.assertTrue(done["cancelled"])
-            reply, _ = s.until(lambda e: e.get("t") == "assistant")
-            self.assertTrue(reply["text"].startswith("heard denied: The owner closed the questions without answering"))
+            result, _ = s.until(lambda e: e.get("t") == "result" and e.get("id") == "t5")
+            self.assertTrue(result["error"])
+            self.assertTrue(result["text"].startswith("denied: The owner closed the questions without answering"))
             s.until(lambda e: e.get("t") == "done")
         finally:
             s.send({"t": "close"})

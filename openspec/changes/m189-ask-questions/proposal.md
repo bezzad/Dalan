@@ -12,7 +12,7 @@ typed text for Other). The console answered every `can_use_tool` the same way (a
 ## What changes
 - CON-132 (new): an `AskUserQuestion` request is a question, not a permission: the page shows a question form in a
   `dialog.modal` (header chip, question, options with their description, one or many, Other with its own text, Send and
-  Cancel); Send allows the tool with the answers; Cancel denies it with a clear message; a late page sees it again.
+  Cancel); the tool's card shows questions and answers in words, never raw JSON; Send allows the tool with the answers; Cancel denies it with a clear message; a late page sees it again.
 
 ## Codex
 `codex exec --json` (the console's Codex turn) has no tool that asks the user: it never waits for an answer, so there is

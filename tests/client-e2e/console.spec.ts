@@ -1645,6 +1645,14 @@ for (const lang of ["en", "fa"] as const) {
       { header: "Sizes", question: "Which sizes?", multiSelect: true, options: [{ label: "S", description: "phone" }, { label: "M", description: "tablet" }] }] };
     await page.evaluate(`onEvent(${JSON.stringify(ev)})`);
     await expect(page.locator(".perm.ask")).toBeVisible();
+    // the tool's card is in words, never raw JSON, and reads in its own direction
+    await page.evaluate("onEvent({ t: 'tool', id: 'tu1', name: 'AskUserQuestion', summary: 'کدام رنگ؟', input: { questions: [{ header: 'رنگ', question: 'کدام رنگ؟', multiSelect: false, options: [{ label: 'سبز', description: 'برند' }, { label: 'آبی', description: 'آرام' }] }] } })");
+    const tool = page.locator(".tool.ask");
+    await expect(tool).toContainText("کدام رنگ؟");
+    await expect(tool).toContainText("سبز · آبی");
+    await expect(tool).not.toContainText("{");
+    await expect(tool.locator("li").first()).toHaveAttribute("dir", "auto");
+    expect(await tool.locator(".ask-question").first().evaluate(el => getComputedStyle(el).direction)).toBe("rtl");
     await expect(page.locator(".perm.ask .allow, .perm.ask .deny")).toHaveCount(0);  // never Allow/Deny
     const form = page.locator("dialog.ask-sheet");
     await expect(form).toBeVisible();
@@ -1666,6 +1674,13 @@ for (const lang of ["en", "fa"] as const) {
     expect(sent[0]).toMatchObject({ t: "answer", id: "q1", answers: { "Which colour?": "Green", "Which sizes?": "S, XL" } });
     await page.evaluate("onEvent({ t: 'question_done', id: 'q1', answers: { 'Which colour?': 'Green', 'Which sizes?': 'S, XL' }, cancelled: false })");
     await expect(page.locator(".perm.ask.done")).toContainText(lang === "fa" ? "جواب داده شد" : "Answered");
+    await page.evaluate(`onEvent({ t: 'result', id: 'tu1', error: false, text: 'Your questions have been answered: "کدام رنگ؟"="سبز". You can now continue with these answers in mind.' })`);
+    await expect(tool.locator(".ask-out")).toContainText("کدام رنگ؟");
+    await expect(tool.locator(".ask-out b")).toHaveText("سبز");
+    await expect(tool).not.toContainText("You can now continue");
+    await page.evaluate("onEvent({ t: 'tool', id: 'tu2', name: 'AskUserQuestion', summary: 'x', input: { questions: [] } })");
+    await page.evaluate("onEvent({ t: 'result', id: 'tu2', error: false, text: 'The user did not answer the questions.' })");
+    await expect(page.locator(".tool.ask").nth(1).locator(".ask-out")).toContainText(lang === "fa" ? "بی‌جواب بسته شد" : "Closed without an answer");
     // a second question: Esc keeps it, the card opens it again, Cancel tells Claude there is no answer
     await page.evaluate(`onEvent(${JSON.stringify({ ...ev, id: "q2" })})`);
     await expect(form).toBeVisible();

@@ -344,6 +344,12 @@ dialog.threads-sheet:not([open]) { display: none; }
 .perm.done { border-color: var(--line); opacity: .75; }
 /* CON-132: Claude's questions: a card in the chat and the form in dialog.modal */
 .ask-list { display: flex; flex-direction: column; gap: var(--console-space-xs); margin: 0; padding-inline-start: var(--console-size-20); overflow-wrap: anywhere; }
+.tool.ask > summary { direction: inherit; }
+.tool.ask .name { font-family: var(--font); }
+.tool.ask .sum { font-family: var(--font); }
+.tool.ask > .ask-list, .tool.ask > .ask-out { padding: var(--space-s) var(--console-size-10); border-top: var(--console-border) solid var(--line); }
+.tool.ask .ask-list { padding-inline-start: var(--console-size-28); }
+.ask-out .ask-list { padding-block: var(--console-space-xs) 0; }
 dialog.ask-sheet { width: min(var(--console-size-640), calc(100vw - var(--console-size-32))); max-height: calc(100dvh - var(--console-size-32)); overflow: auto; }
 .ask-q { display: flex; flex-direction: column; gap: var(--space-s); min-width: 0; margin: 0; padding: 0; border: 0; }
 .ask-q legend { display: flex; flex-direction: column; align-items: flex-start; gap: var(--console-space-xs); padding: 0; margin-block-end: var(--space-s); font-weight: 600; overflow-wrap: anywhere; }

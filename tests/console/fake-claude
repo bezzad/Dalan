@@ -113,8 +113,11 @@ for line in sys.stdin:
               {"header": "Sizes", "question": "Which sizes?", "multiSelect": True, "options": [{"label": "S", "description": "phone"}, {"label": "M", "description": "tablet"}]}]
         out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t5", "name": "AskUserQuestion", "input": {"questions": qs}}]}})
         r = ask("r5", "AskUserQuestion", {"questions": qs})
-        said = json.dumps(r.get("updatedInput", {}).get("answers")) if r["behavior"] == "allow" else "denied: " + r.get("message", "")
-        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": said}]}})
+        got = (r.get("updatedInput") or {}).get("answers") if r["behavior"] == "allow" else None
+        # Claude Code 2.1.337's own words for the tool's result
+        said = ("Your questions have been answered: " + ", ".join(f'"{q}"="{a}"' for q, a in got.items()) + ". You can now continue with these answers in mind."
+                if got else "The user did not answer the questions." if r["behavior"] == "allow" else "denied: " + r.get("message", ""))
+        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": said, "is_error": r["behavior"] != "allow"}]}})
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "heard " + said}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
