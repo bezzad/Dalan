@@ -82,7 +82,10 @@ The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-1
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
 is not cut. ⚙︎ Settings → Chat has two parts (CON-121): **Main session** (the engine, model, effort and permissions of
 the sessions you start, kept on this device) and **Threads** (the same for every new thread, kept on the PC), for
-example Sonnet for the main session and Opus for the threads.
+example Sonnet for the main session and Opus for the threads. A session or thread keeps its own model (CON-133): it
+reopens on the model it last ran on or was set to (a thread on the Threads model), whatever the page's default is.
+"Default" means Claude's own default (the console passes no `--model`; Claude Code picks it from your plan or
+`~/.claude/settings.json`); once Claude starts, the chip shows the model it really runs, like `Opus 5.5`.
 
 ### Threads (CON-122 to CON-126)
 
@@ -95,7 +98,9 @@ gets a console message with the thread's last reply, so it can tell you or hand 
 the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
 how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
 Sessions tab list sessions only: a session with threads has a **Threads** button (with their number) just before
-Archive, which lists its threads; tap one to open it (CON-126). Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
+Archive, which lists its threads; tap one to open it (CON-126). A thread at work keeps the console busy, so an automatic
+update waits for it (CON-134). A compact of the main session keeps its threads in the summary, and a carry to another
+account takes them along (CON-135). Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
 does the work itself, as before.
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
@@ -117,10 +122,13 @@ After idle time, an account switch or a full account, the whole chat is read aga
   meter takes the new size. A reopened chat shows the line from its transcript.
 - **Automatic compact** (CON-100, ⚙︎ Settings › Token saving): an idle Claude chat of at least `compact_min_tokens` is
   compacted after `compact_idle`, when its account gets its first limit warning, and before a manual account switch;
-  one chat at a time, only while the cache is warm (`compact_cache`), once per turn.
+  one chat at a time, only while the cache is warm (`compact_cache`), once per turn. An unwatched chat (a thread) stays
+  open 30 minutes after its last turn, so it gets its idle compact (CON-135). `/compact` of a main session with threads
+  tells Claude to keep each thread (title, state, result) in the summary.
 - **Carry as text** (CON-101, `switch_carry`): `auto` (default) moves a chat whose account is full to the new account as
   plain text (user messages, replies, one line per tool call, no tool output) in a new session; `text` always, `resume`
   never. Both sessions show as one thread: the Sessions page lists only the new one, its chat shows the old one first.
+  A main session's threads are listed in the carried text and move to the new session (CON-135).
 - **Plugins** (CON-102, ⚙︎ Settings › Plugins): codebase-memory, RTK and caveman, installed or not; Install runs the
   plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
 - **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 11 on"; open, a toggle
@@ -199,9 +207,10 @@ then the agent restarts into the new version by itself and the page loads again.
 each automatic update also replace an older `dalan` file you type (e.g. `~/.local/bin/dalan`) with the new one (AGT-33), so
 the next `dalan update` says "Already up to date".
 **Automatic update** (CON-67, on by default) checks every `auto_update_check` seconds (3600) and installs only when the
-console is idle: no chat works or waits for an answer, no Claude session on the PC is busy (`claude agents`), and nobody
+console is idle: no chat works or waits for an answer, no thread works (CON-134, any engine; its main session only
+waits for it), no Claude session on the PC is busy (`claude agents`), and nobody
 used the page or a terminal (nor did a Claude or Codex terminal print) for `auto_update_quiet` seconds (600). Until then
-the button says "installs when idle"; press it to install now. The server's own offer (AGT-26) waits the same way, and
+the button says "installs when idle"; press it to install now. GET /api/state says in `working` what works now. The server's own offer (AGT-26) waits the same way, and
 not at all while the switch is off.
 
 ### Memory (CON-33, CON-34, CON-105, CON-106)

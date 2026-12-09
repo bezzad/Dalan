@@ -1141,6 +1141,116 @@ class Console(unittest.TestCase):
         finally:
             self.post("/api/settings", {"threads": True, "thread_model": "default"})
 
+    # Rule: CON-133
+    def test_a_session_and_a_thread_reopen_on_their_own_model(self):
+        sid = "d1d1d1d1-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "pick a model")
+        s, h, _ = self.chat(sid=sid, account="pc", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "claude", "model": "claude-sonnet-5-5", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "claude-sonnet-5-5")
+            s.send({"t": "send", "id": "rm1", "text": "plain hi"})
+            ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("real_model"))
+            self.assertEqual(ev["real_model"], "fake")  # the model Claude says it runs: the chip shows it for "default"
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # reopened while the page shows the app's default: it runs on its own model
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=sid, account="pc", engine="claude", model="default")
+        try:
+            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "claude-sonnet-5-5")
+            argv = argv_of(lambda a: sid in a)
+            self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # a thread of one turn reopens on the thread model, not on the page's default
+        main, thread = "d2d2d2d2-1222-cccc-dddd-eeeeeeeeeeee", "7b7b7b7b-2222-3333-4444-555555555555"
+        transcript(main, WORK, "plan")
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_model": "claude-opus-5-5"})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "rm2", "text": "thread Model check|stay on my model"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done" and e.get("title") == "Model check", timeout=20)
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_model": "default"})
+        self.post("/api/close", {"sid": thread})
+        time.sleep(0.3)
+        transcript(thread, WORK, "[Console thread] You are a thread")
+        s, _, _ = self.chat(sid=thread, account="pc", engine="claude", model="default")
+        try:
+            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "claude-opus-5-5")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-134
+    def test_a_working_thread_keeps_the_console_from_restarting(self):
+        main = "a2a2a2a2-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan more work")
+        self.post("/api/settings", {"threads": True, "thread_engine": "codex"})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        state = lambda: json.loads(self.req("GET", "/api/state", h)[2])
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "sw1", "text": "thread Big job|slow work please"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("state") == "working", timeout=20)
+            for _ in range(50):  # the main session's turn ends: it only waits for its thread (a Codex one, with no session id)
+                if not any(c["sid"] == main and c["busy"] for c in state()["chats"]):
+                    break
+                time.sleep(0.05)
+            self.assertNotEqual(state()["working"], "")  # its Codex thread works: no restart now
+            s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            s.until(lambda e: e.get("t") == "done")
+            for _ in range(50):
+                if state()["working"] == "":
+                    break
+                time.sleep(0.1)
+            self.assertEqual(state()["working"], "")  # all done: the update may restart now
+        finally:
+            self.post("/api/settings", {"thread_engine": "claude"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-135
+    def test_a_compact_and_a_carry_keep_the_threads(self):
+        main, carried = "a3a3a3a3-1222-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
+        transcript(main, WORK, "plan a lot")
+        self.post("/api/accounts/add", {"name": "carry3", "token": TOKEN})
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "ck1", "text": "thread Keep login|keep me and fix the login"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            s.until(lambda e: e.get("t") == "done")
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "send", "id": "ck2", "text": "/compact"})
+            s.until(lambda e: e.get("t") == "compact" and e.get("state") == "done")
+            s.until(lambda e: e.get("t") == "done")
+            said = lambda start: next(x["message"]["content"] for x in fake_log() if isinstance((x.get("message") or {}).get("content"), str)
+                                      and x["message"]["content"].startswith(start))
+            sent = said("/compact")
+            self.assertIn("thread", sent)  # the summary is told to keep the threads
+            self.assertIn('"Keep login" (done): did it', sent)
+            # carried to another account as text: the threads are in the text and stay with the new session
+            self.post("/api/settings", {"switch_carry": "text"})
+            s.send({"t": "account", "name": "carry3"})
+            s.until(lambda e: e.get("t") == "init" and e.get("sid") == carried)
+            s.until(lambda e: e.get("t") == "done")
+            self.assertIn('"Keep login" (done)', said("<console-carry>"))
+            got = json.loads(self.req("GET", f"/api/threads?sid={carried}", h)[2])
+            self.assertEqual((got["main"], [x["title"] for x in got["threads"]]), (carried, ["Keep login"]))
+            self.assertEqual(json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"], [])
+        finally:
+            self.post("/api/settings", {"switch_carry": "auto"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/accounts/remove", {"name": "carry3"})
+
     # Rule: CON-101
     def test_a_switch_can_carry_the_chat_as_text_in_one_thread(self):
         sid, carried = "c4c4c4c4-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"

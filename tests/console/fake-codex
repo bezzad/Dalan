@@ -41,5 +41,7 @@ seen = [{"path": p, "mode": oct(os.stat(p).st_mode & 0o777), "bytes": open(p, "r
 with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "prompt": prompt, "images": seen, "home": home, "path": os.environ.get("PATH", "")}) + "\n")
 print(json.dumps({"type": "thread.started", "thread_id": "th-1"}), flush=True)
+if "slow work" in prompt:  # CON-134: a turn that works a while
+    time.sleep(4)
 print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "codex ok"}}), flush=True)
 print(json.dumps({"type": "turn.completed"}), flush=True)

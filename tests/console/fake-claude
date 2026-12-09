@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import time
 
 args = sys.argv[1:]
 if "--version" in args:
@@ -37,6 +38,9 @@ sid = args[args.index("--resume") + 1] if "--resume" in args else "11111111-2222
 CARRIED = "cccccccc-2222-3333-4444-555555555555"  # CON-101: the new session a chat is carried to
 THREAD = "77777777-2222-3333-4444-555555555555"  # CON-122: the new session of a thread
 THREAD2 = "78787878-2222-3333-4444-555555555555"  # CON-125: a thread that asks a question
+THREAD3 = "79797979-2222-3333-4444-555555555555"  # CON-134: a thread that works a while
+THREAD4 = "7a7a7a7a-2222-3333-4444-555555555555"  # CON-135: a thread whose main session is compacted and carried
+THREAD5 = "7b7b7b7b-2222-3333-4444-555555555555"  # CON-133: a thread that reopens on its own model
 
 
 def out(o):
@@ -65,7 +69,7 @@ for line in sys.stdin:
     if isinstance(text, str) and text.startswith("<console-carry>") and "--resume" not in args:
         sid = CARRIED
     if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
-        sid = THREAD2 if "ask me" in text else THREAD  # CON-122: a thread's own new session
+        sid = THREAD2 if "ask me" in text else THREAD3 if "slow work" in text else THREAD4 if "keep me" in text else THREAD5 if "my model" in text else THREAD  # CON-122: a thread's own new session
     out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
         said = " ".join(b.get("text", "") if b["type"] == "text" else f'{b["source"]["media_type"]}:{len(b["source"]["data"])}' for b in text)
@@ -83,6 +87,8 @@ for line in sys.stdin:
         continue
     if isinstance(text, str) and text.startswith("[Console thread]"):  # CON-123, CON-125: a thread works, or the main session hears it
         reply = "noted" if "The thread" in text else "Which colour?\n[[console:question]]" if "ask me" in text else "did it"
+        if "slow work" in text and "The thread" not in text:  # CON-134: a thread that works a while
+            time.sleep(4)
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
@@ -125,7 +131,7 @@ for line in sys.stdin:
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.1, "resetsAt": 1797120000}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
-    if text == "/compact":  # CON-99: Claude Code 2.1.337's events, as seen on a real run
+    if isinstance(text, str) and text.startswith("/compact"):  # CON-99 (CON-135: with instructions after it): Claude Code 2.1.337's events, as seen on a real run
         out({"type": "system", "subtype": "status", "status": "compacting", "session_id": sid})
         out({"type": "system", "subtype": "status", "status": None, "compact_result": "success", "session_id": sid})
         out({"type": "system", "subtype": "compact_boundary", "session_id": sid, "compact_metadata": {"trigger": "manual", "pre_tokens": 60000, "post_tokens": 5000}})
