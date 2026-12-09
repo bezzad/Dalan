@@ -1,4 +1,4 @@
-// Rules: CON-126, CON-127, CLI-184
+// Rules: CON-126, CON-127, CON-129, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -66,14 +66,14 @@ const THREADS = (lang: Lang) => [
   { id: "a31000t3-bbbb-cccc-dddd-eeeeeeeeeeee", thread_of: IDS.idle, thread_title: lang === "fa" ? "مرور" : "Review", busy: true, active: "console", waiting: false },
 ].map((x) => ({ ...sessions(lang)[1], ...x, title: x.thread_title, project: "Dalan", archived: false, allowed: true, prs: [] }));
 
-async function openConsole(page: Page, lang: Lang, path: string, width = 375) {
+async function openConsole(page: Page, lang: Lang, path: string, width = 375, extra: object[] = []) {
   await page.setViewportSize({ width, height: 800 });
   await page.clock.setFixedTime(new Date(FIXED_NOW * 1000));
   await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", "light"); }, lang);
   await page.route("**/console/api/state", async (route) => {
     const state = await (await route.fetch()).json(); state.projects = projects; await route.fulfill({ json: state });
   });
-  await page.route("**/console/api/sessions", (route) => route.fulfill({ json: [...sessions(lang), ...THREADS(lang)] }));
+  await page.route("**/console/api/sessions", (route) => route.fulfill({ json: [...sessions(lang), ...THREADS(lang), ...extra] }));
   await page.goto(path);
   await page.evaluate(async () => { await document.fonts.ready; });
 }
@@ -120,8 +120,9 @@ for (const lang of ["en", "fa"] as const) {
       await expect(page.locator("#sessions .sess").first()).toBeVisible();
       await page.locator("#btn-archived").click();
       expect(await problems(page, {
-        rows: width < 800 ? ["#sessions > .sess"] : [],
+        rows: width < 800 ? ["#sessions > .sess, #sessions > .sec-head"] : ["#sessions > .sec-head"],
         groups: [
+          { sel: "#sessions > button.sec-head:first-of-type > *" },  // CON-129: chevron, title and count on one line
           { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
           { sel: ".top .icon-btn", same: true },
           { sel: ".list-head > *" },
@@ -193,4 +194,37 @@ for (const lang of ["en", "fa"] as const) {
       expect(await problems(page, { rows: [".bot-list > li"], groups: [{ sel: "header .tools > *" }] }), "bots").toEqual([]);
     });
   }
+}
+
+/* ---- CON-129: sessions grouped by the app that made them; every section folds and stays folded ---- */
+const MORE = (lang: Lang) => ["b31290a1", "b31290a2", "b31290a3"].map((p, i) => ({
+  ...sessions(lang)[4], limited: false, id: p + "-bbbb-cccc-dddd-eeeeeeeeeeee", origin: "external", source: i < 2 ? "app:ArcaneBot" : "other",
+  title: `Unattended MR 829${i} review`, last_activity: FIXED_NOW - 4000 - i }));
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-129 sessions are grouped by app and every section folds (${lang})`, async ({ page }) => {
+    const fa = lang === "fa";
+    await openConsole(page, lang, "/console/#sessions", 1280, MORE(lang));
+    const heads = page.locator("#sessions > .sec-head");
+    await expect(heads.first()).toBeVisible();
+    const titles = (await heads.locator(".sec-title").allTextContents()).map((x) => x.trim());
+    const want = fa ? ["سشن‌های کنسول", "ArcaneBot", "سایر"] : ["Console sessions", "ArcaneBot", "Others"];
+    expect(titles.filter((x) => want.includes(x))).toEqual(want);  // console's own first, then the app, Others last
+    expect(titles.at(-1)).toBe(fa ? "بیرون از دسترس (فقط مشاهده)" : "Out of access (view only)");
+    const app = () => page.locator('#sessions > .sec-head[data-sec="src:app:ArcaneBot"]');
+    await expect(app()).toHaveAttribute("aria-expanded", "true");
+    await expect(app().locator(".sec-count")).toHaveText(fa ? "(۲)" : "(2)");  // page digits
+    const mr = page.locator("#sessions .sess", { hasText: "Unattended MR 8290 review" });
+    await expect(mr).toBeVisible();
+    await app().click();
+    await expect(app()).toHaveAttribute("aria-expanded", "false");
+    await expect(mr).toHaveCount(0);
+    await page.reload();
+    await expect(app()).toHaveAttribute("aria-expanded", "false");  // kept in this browser
+    await expect(app().locator(".sec-count")).toHaveText(fa ? "(۲)" : "(2)");
+    await expect(mr).toHaveCount(0);
+    await expect(page.locator("#sessions .sess", { hasText: "Unattended MR 8292 review" })).toBeVisible();  // Others stays open
+    await app().click();
+    await expect(mr).toBeVisible();
+    expect(await problems(page, { groups: [{ sel: '#sessions > .sec-head[data-sec="src:app:ArcaneBot"] > *' }] })).toEqual([]);
+  });
 }

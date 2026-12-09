@@ -172,6 +172,20 @@ the last 24 hours, 7, 30 or 90 days, all engines or one. A big total with the nu
 a chart per hour or per day, the totals (cached input, uncached input, cache write, output), a bar by type, and a table
 by model or by day. It reads the transcripts already on the PC (Claude's `~/.claude/projects` with subagents, Codex's
 `sessions` and `archived_sessions`); nothing new is stored and no cost is shown.
+A source picker and a **By app** list split the tokens by the app that made each session (CON-131): Console, ArcaneBot
+or another app seen running it, Claude Code, Claude Desktop, VS Code, Codex CLI, Others. Each transcript counts once,
+under one app.
+
+### Sessions by app (CON-128, CON-129, CON-130)
+
+The Sessions tab shows Waiting for you, Active sessions, Console sessions (the other ones the console made), then one
+section per app that made the rest, Others last, and Out of access. Each section head folds its list (kept in this
+browser). The app is found without guessing: made here; else Claude Code, Claude Desktop or VS Code from the
+transcript's `entrypoint`; else, for a headless `claude -p`, the program the console saw running it (it reads
+`~/.claude/sessions/<pid>.json` and the parent processes every 10 seconds and keeps the name once, `session_sources`;
+`python3 ~/.local/bin/arcane-bot` → ArcaneBot); else Others. A headless session that ended before the console ever saw
+it stays in Others. Opening any session shows after each finished turn the same line as a live one: ✓, its time, its
+tokens and its cost when Claude Code wrote one, then the hour.
 
 ### How the page is served and updated (CON-38, CON-40, AGT-31)
 
@@ -348,7 +362,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply (CON-124) |
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage |
-| GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex; totals by kind, per engine, per model, per day, and the chart's series |
+| GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex, `source` all or one app (CON-131); totals by kind, per engine, per model, per app, per day, and the chart's series |
 | GET `/api/health` | Claude version check (`?live=1` for a live test) |
 | GET `/api/audit` | The last audit lines |
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |

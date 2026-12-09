@@ -281,10 +281,10 @@ test("CON-107 the home's compact list uses the same card, without its action", a
 
 for (const lang of ["fa", "en"] as const) {
   for (const theme of ["light", "dark"] as const) {
-    test(`CON-66 CON-107 the gallery shows the real session card, with no request (${lang}, ${theme})`, async ({ page }) => {
+    test(`CON-66 CON-107 CON-129 the gallery shows the real session card, with no request (${lang}, ${theme})`, async ({ page }) => {
       await load(page, lang, theme, { width: 375, height: 740 }, "/console/#gallery");
       const cards = page.locator("#view-gallery .sess");
-      await expect(cards).toHaveCount(5);
+      await expect(cards).toHaveCount(7);
       await expect(page.locator("#view-gallery .sess.picked .sess-check")).toBeChecked();
       await expect(page.locator("#view-gallery .sess.ext.on")).toHaveCount(1);
       await expect(page.locator("#view-gallery .sess.arch .sess-act .icon-btn.danger")).toHaveCount(1);

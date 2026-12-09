@@ -1,4 +1,4 @@
-// Rules: CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1911,5 +1911,70 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     text = readFileSync(await file.path(), "utf8");
     expect(text).toContain("- Always answer in Persian");
     expect(text).toContain("- Keep DDD");
+  });
+}
+
+// CON-130: any session, made here or elsewhere, shows after each finished turn the same line as a live turn.
+test.describe("CON-130 turn lines", () => {
+  test.use({ timezoneId: "UTC" });
+  for (const lang of ["en", "fa"] as const) {
+    test(`CON-130 a session's history shows the time, tokens and cost of each turn (${lang})`, async ({ page }) => {
+      const at = Date.parse("2026-12-09T10:00:13Z") / 1000;
+      await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+        { kind: "user", text: "first", at: at - 13 }, { kind: "assistant", text: "one", at: at - 9 },
+        { kind: "done", tokens: 2520, ms: 4000, at: at - 9 },
+        { kind: "user", text: "second", at: at - 3 }, { kind: "assistant", text: "two", at },
+        { kind: "done", tokens: 1_260_000, ms: 3000, cost: 0.5, at }] } }));
+      await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+      await page.goto("/console/#sessions");
+      await page.locator("#sessions .sess-title").first().click();
+      const lines = page.locator("#messages .note.turn-line");
+      await expect(lines).toHaveCount(2);
+      await expect(lines.nth(0)).toHaveText(lang === "en" ? "✓ 4s · 3k tokens · 10:00" : "✓ ۴ ثانیه · ۳k توکن · ۱۰:۰۰");
+      await expect(lines.nth(1)).toHaveText(lang === "en" ? "✓ 3s · 1.3M tokens · $0.500 · 10:00" : "✓ ۳ ثانیه · ۱٫۳M توکن · $۰٫۵۰۰ · ۱۰:۰۰");
+      // a live turn: the same line, with its tokens
+      await page.evaluate("onEvent({ t: 'done', ms: 1200, tokens: 45000, cost: 0.02, at: " + at + " })");
+      await expect(page.locator("#messages .note").last()).toHaveText(lang === "en" ? "✓ 1.2s · 45k tokens · $0.020 · 10:00" : "✓ ۱٫۲ ثانیه · ۴۵k توکن · $۰٫۰۲۰ · ۱۰:۰۰");
+    });
+  }
+});
+
+// CON-131: Token history by app: a picker of the apps found, and each app's tokens and share.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-131 token history splits the tokens by app (${language}, ${theme})`, async ({ page }) => {
+    const asked: string[] = [];
+    const sources = [{ source: "app:ArcaneBot", processed: 150_000_000, sessions: 40 }, { source: "console", processed: 60_000_000, sessions: 12 },
+      { source: "cli", processed: 10_000_000, sessions: 3 }, { source: "other", processed: 2_200_000, sessions: 2 }];
+    await page.route("**/console/api/usage/history*", route => {
+      const u = new URL(route.request().url());
+      const pick = u.searchParams.get("source") || "all";
+      asked.push(pick);
+      const n = pick === "all" ? 222_200_000 : sources.find((x) => x.source === pick)!.processed;
+      const now = Math.floor(Date.now() / 1000);
+      route.fulfill({ json: { days: 30, engine: "all", source: pick, from: now - 30 * 86400, sources,
+        total: { input: 1, cache_read: n - 3, cache_write: 1, output: 1, processed: n, sessions: 57 },
+        engines: [{ engine: "claude", input: 1, cache_read: n - 3, cache_write: 1, output: 1, processed: n, sessions: 57 }],
+        models: [{ model: "claude-opus-5-5", engine: "claude", input: 1, cache_read: n - 3, cache_write: 1, output: 1, processed: n }],
+        series: Array.from({ length: 30 }, (_, i) => ({ at: now - (30 - i) * 86400, claude: 1000, codex: 0 })),
+        by_day: [{ day: "2026-12-09", claude: n, codex: 0, processed: n }] } });
+    });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.goto("/console/#settings");
+    await page.locator("#btn-token-history").click();
+    const apps = page.locator(".hist-apps tbody tr");
+    await expect(apps).toHaveCount(4);
+    await expect(apps.nth(0)).toContainText("ArcaneBot");
+    await expect(apps.nth(1)).toContainText(language === "en" ? "Console" : "کنسول");
+    await expect(apps.nth(2)).toContainText("Claude Code");
+    await expect(apps.nth(3)).toContainText(language === "en" ? "Others" : "سایر");
+    await expect(apps.nth(0)).toContainText(language === "en" ? "150M" : "۱۵۰M");
+    expect(asked[0]).toBe("all");
+    const picker = page.locator(".hist-seg").nth(2);
+    await expect(picker.locator(".chip")).toHaveCount(5);
+    await picker.locator(".chip", { hasText: "ArcaneBot" }).click();
+    await expect.poll(() => asked.at(-1)).toBe("app:ArcaneBot");
+    await expect(page.locator(".hist-big")).toHaveText(language === "en" ? "150M" : "۱۵۰M");
+    await expect(page.locator(".hist-apps tr.on")).toContainText("ArcaneBot");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
