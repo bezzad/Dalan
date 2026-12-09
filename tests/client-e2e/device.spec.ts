@@ -24,7 +24,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("#new").click();
     await asked;
     await expect(svg).not.toHaveAttribute("data-code", first!);
-    await expect(page.locator("#toast")).toContainText(lang === "en" ? "A new code is ready." : "کد تازه ساخته شد.");
+    await expect(page.locator("#toast")).toContainText(lang === "en" ? "A new code is ready." : "کد جدید ساخته شد.");
     // Rule 7: nothing from another host.
     const foreign = await page.evaluate(() => performance.getEntriesByType("resource").map(entry => entry.name).filter(name => !name.startsWith(location.origin)));
     expect(foreign).toEqual([]);
