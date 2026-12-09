@@ -67,9 +67,9 @@ static partial class Api
         var m = Manifest(cfg);
         foreach (var k in new[] { "id", "start_url", "scope" }) m[k] = b;
         m.Remove("shortcuts");
+        // The 512 "any" PNG is left out to keep the page small; the maskable one has its own ground (CON-83).
         var icons = m.A("icons").OfType<JsonObject>()
             .Where(i => !(i.Str("purpose") == "any" && i.Str("type").Contains("png") && i.Str("sizes") == "512x512")).Select(i => (JsonObject)i.DeepClone()).ToList();
-        foreach (var i in icons.Where(i => i.Str("sizes") == "512x512")) i["purpose"] = "any maskable";
         m["icons"] = new JsonArray(icons.ToArray<JsonNode?>());
         return "data:application/manifest+json," + Uri.EscapeDataString(J.Dump(m));
     }
@@ -180,18 +180,51 @@ static partial class Api
             {
                 var all = Sessions.All(cfg);
                 var wait = Chat.Open().Where(c => c.HasPending && c.Sid != null).Select(c => c.Sid!).ToHashSet();
+                var limits = Chat.Open().Where(c => c.Sid != null && c.IsLimited).GroupBy(c => c.Sid!).ToDictionary(g => g.Key, g => g.First().LimitedUntil);
                 wait.UnionWith(Sessions.Running(cfg).Where(kv => kv.Value.Str("state") == "blocked").Select(kv => kv.Key));
-                foreach (var x in all.OfType<JsonObject>()) x["waiting"] = wait.Contains(x.Str("id"));
+                foreach (var x in all.OfType<JsonObject>())
+                {
+                    x["waiting"] = wait.Contains(x.Str("id"));
+                    if (PrWatch.Of(x.Str("id")) is { Count: > 0 } prs) x["prs"] = prs;  // CON-93
+                    if (limits.TryGetValue(x.Str("id"), out var until)) (x["limited"], x["limited_until"]) = (true, until);  // CON-98
+                }
                 r.Reply(200, all);
                 return;
             }
             case "/api/memory": r.Reply(200, Memory.Json(cfg)); return;
+            case "/api/plugins": r.Reply(200, Plugins.Json(cfg)); return;  // CON-102, CON-103
+            case "/api/codex-accounts/login": r.Reply(200, CodexAccounts.LoginJson(r.Q1("name"))); return;  // CON-63: the sign-in's state
             case "/api/usage": r.Reply(200, Usage.All(cfg, r.Q1("fresh") == "1")); return;
+            case "/api/usage/history":  // CON-73
+            {
+                var days = r.Q1("days") is { Length: > 0 } qd ? (int.TryParse(qd, out var qn) ? qn : 0) : 30;
+                var engine = r.Q1("engine") is { Length: > 0 } qe ? qe : "all";
+                if (!TokenHistory.Ranges.Contains(days) || engine is not ("all" or "claude" or "codex")) { r.Error(400, "days is 1, 7, 30 or 90; engine is all, claude or codex"); return; }
+                r.Reply(200, TokenHistory.Query(days, engine));
+                return;
+            }
             case "/api/history":
             {
                 var s = Sessions.Find(cfg, r.Q1("sid"));
                 if (s == null || !s.Bool("allowed")) { r.Error(403, "session outside the allowed workspace folders"); return; }
-                r.Reply(200, new JsonObject { ["session"] = s, ["items"] = Sessions.History(s.Str("id")) });
+                // CON-77: a running session: the event the transcript ends at (read first: a repeat, never a gap)
+                Chat? open;
+                lock (Chat.All) Chat.All.TryGetValue(s.Str("id"), out open);
+                var mark = open?.Mark();
+                var reply = new JsonObject { ["session"] = s, ["items"] = Sessions.History(s.Str("id")) };
+                if (mark is (long seq, string run))
+                {
+                    reply["seq"] = seq;
+                    reply["run"] = run;
+                }
+                r.Reply(200, reply);
+                return;
+            }
+            case "/api/threads":  // CON-124
+            {
+                var s = Sessions.Find(cfg, r.Q1("sid"));
+                if (s == null || !s.Bool("allowed")) { r.Error(403, "session outside the allowed workspace folders"); return; }
+                r.Reply(200, Threads.List(cfg, s.Str("id")));
                 return;
             }
             case "/api/image": Images.Serve(r); return;  // CON-54
@@ -209,6 +242,7 @@ static partial class Api
     {
         if (!Gate(r)) return;
         if (r.H("X-CSRF") != Auth.Csrf(r.Cookie!)) { Deny(r, 403, "bad csrf token"); return; }
+        Idle.Touch();  // CON-67: the owner uses the console (a message, a key in a terminal, a setting)
         if (r.Path == "/api/upload") { Upload(r); return; }
         var data = r.JsonBody();
         if (data == null) { r.Error(400, "bad body"); return; }
@@ -226,6 +260,14 @@ static partial class Api
                     return;
                 }
                 case "/api/settings": Settings(r, data); return;
+                case "/api/logout":  // CON-80: the cookie ends; behind Dalan the page then ends the passkey login too
+                {
+                    Audit.Write("logout", ("user", r.User));
+                    var secure = r.H("X-Forwarded-Proto") == "https" || cfg.PublicUrl.StartsWith("https") ? "; Secure" : "";
+                    r.Reply(200, new JsonObject { ["next"] = cfg.Auth.Str("provider") == "dalan" ? "/.dalan/logout" : "./" },
+                        ("Set-Cookie", $"{Auth.CookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}"));
+                    return;
+                }
                 case "/api/accounts/add":
                     Accounts.Add(data.Str("name"), data.Str("token"), data.Str("note"), data.Str("label"));
                     Audit.Write("account_added", ("user", r.User), ("name", data.Str("name")));
@@ -241,6 +283,31 @@ static partial class Api
                     Audit.Write("account_removed", ("user", r.User), ("name", data.Str("name")), ("ok", ok));
                     r.Reply(200, State(r));
                     return;
+                case "/api/codex-accounts/add":  // CON-63: {name, label, note, way: chatgpt|key, key}
+                    if (data.Str("way") == "key")
+                    {
+                        CodexAccounts.AddKey(r.Cfg, data.Str("name"), data.Str("key"), data.Str("label"), data.Str("note"));
+                        Audit.Write("codex_account_added", ("user", r.User), ("name", data.Str("name")), ("way", "key"));
+                        r.Reply(200, State(r));
+                    }
+                    else r.Reply(200, CodexAccounts.StartLogin(r.Cfg, data.Str("name"), data.Str("label"), data.Str("note"), r.User));
+                    return;
+                case "/api/codex-accounts/cancel":
+                    CodexAccounts.CancelLogin(data.Str("name"));
+                    r.Reply(200, State(r));
+                    return;
+                case "/api/codex-accounts/edit":
+                    CodexAccounts.Edit(data.Str("name"), data["label"]?.ToString(), data["note"]?.ToString());
+                    Audit.Write("codex_account_edited", ("user", r.User), ("name", data.Str("name")));
+                    r.Reply(200, State(r));
+                    return;
+                case "/api/codex-accounts/remove":
+                {
+                    var done = CodexAccounts.Remove(data.Str("name"));
+                    Audit.Write("codex_account_removed", ("user", r.User), ("name", data.Str("name")), ("ok", done));
+                    r.Reply(200, State(r));
+                    return;
+                }
                 case "/api/sessions/archive":
                 {
                     var (sid, on) = (data.Str("sid"), data.Bool("archived", true));
@@ -265,7 +332,7 @@ static partial class Api
                     var changed = new List<string>();
                     foreach (var sid in sids)
                     {
-                        var why = action == "remove" ? Sessions.Remove(cfg, sid) : Sessions.Find(cfg, sid) == null ? "no such session"
+                        var why = action == "remove" ? Sessions.Remove(cfg, sid)  // CON-111: only an archived one : Sessions.Find(cfg, sid) == null ? "no such session"
                             : Sessions.Find(cfg, sid)!.Bool("allowed") ? "" : "session outside the allowed workspace folders";
                         if (why.Length == 0) changed.Add(sid); else failed.Add((JsonNode)new JsonObject { ["sid"] = sid, ["why"] = why });
                         Audit.Write(action switch { "archive" => "session_archived", "unarchive" => "session_unarchived", _ => "session_removed" },
@@ -307,6 +374,12 @@ static partial class Api
                     r.Reply(200, Memory.Json(cfg));
                     return;
                 }
+                case "/api/plugins/install":  // CON-102: the plugin's own installer
+                    OkOr(r, Plugins.Install(cfg, data.Str("id"), r.User));
+                    return;
+                case "/api/projects/tool":  // CON-103: a project's tool on or off in its first folder
+                    OkOr(r, Plugins.Project(cfg, data.Str("project"), data.Str("tool"), data["on"] is JsonValue ov && ov.TryGetValue(out bool want) ? want : null, r.User));
+                    return;
                 case "/api/close":
                     Chat.Open().FirstOrDefault(c => c.Sid == data.Str("sid"))?.Close("closed by owner");
                     Term.Get(data.Str("term"))?.Kill();
@@ -324,11 +397,54 @@ static partial class Api
         else r.Reply(200, new JsonObject { ["ok"] = true });
     }
 
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,79}\z")]
+    private static partial Regex ModelId();
+
+    /// <summary>CON-74: the custom models, the models that are off and the engines that are off; false after an error reply.</summary>
+    static bool ModelSettings(Request r, JsonObject data, JsonObject changed)
+    {
+        List<string>? Ids(JsonNode? n)
+        {
+            if (n is not JsonArray a || a.Count > 100) return null;
+            var ids = a.Select(x => x is JsonValue v && v.TryGetValue(out string? s) ? s : "").ToList();
+            return ids.All(ModelId().IsMatch) ? ids.Distinct().ToList() : null;
+        }
+        foreach (var key in new[] { "claude_models", "codex_models" })
+        {
+            if (!data.ContainsKey(key)) continue;
+            if (Ids(data[key]) is not { } ids || (key == "claude_models" && ids.Any(m => m.StartsWith(Accounts.Local, StringComparison.Ordinal))))
+            { r.Error(400, $"{key}: model names are letters, digits and . _ - : / [ ], up to 80"); return false; }
+            changed[key] = J.Arr(ids);
+        }
+        if (data.ContainsKey("models_off"))
+        {
+            var o = new JsonObject();
+            foreach (var e in new[] { "claude", "codex" })
+            {
+                var n = (data["models_off"] as JsonObject)?[e];
+                if (n == null) { o[e] = new JsonArray(); continue; }
+                if (Ids(n) is not { } ids) { r.Error(400, "models_off: wrong model names"); return false; }
+                o[e] = J.Arr(ids.Where(m => m != "default"));
+            }
+            changed["models_off"] = o;
+        }
+        if (data.ContainsKey("engines_off"))
+        {
+            if (data["engines_off"] is not JsonArray a || a.Any(x => !Accounts.Engines.Contains(x?.ToString() ?? "")))
+            { r.Error(400, "engines_off: claude, codex or ollama"); return false; }
+            var off = a.Select(x => x!.ToString()).Distinct().ToList();
+            var codexOn = !off.Contains("codex") && Proc.Which(r.Cfg.Codex) != null;
+            if (off.Contains("claude") && !codexOn) { r.Error(400, "one of Claude and Codex must stay on"); return false; }
+            changed["engines_off"] = J.Arr(off);
+        }
+        return true;
+    }
+
     static void Settings(Request r, JsonObject data)
     {
-        if (data.ContainsKey("shell_enabled") || data.ContainsKey("public_url"))  // only the CLI sets these, never the page
+        if (data.ContainsKey("public_url"))  // only the CLI sets it, never the page
         {
-            r.Error(403, "the shell and the public address are set only with dalan console on the PC");
+            r.Error(403, "the public address is set only with dalan console on the PC");
             return;
         }
         var changed = new JsonObject();
@@ -342,7 +458,47 @@ static partial class Api
         {
             var name = data["default_account"]?.ToString() ?? "";
             if (!Accounts.Exists(name)) { r.Error(400, $"no account {name}"); return; }
-            changed["default_account"] = name;  // CON-32: new sessions only; an open one keeps its own
+            changed["default_account"] = name;  // CON-32: new sessions only; the open ones keep their own
+        }
+        if (data.ContainsKey("default_codex_account"))
+        {
+            var name = data["default_codex_account"]?.ToString() ?? "";
+            if (!CodexAccounts.Exists(name)) { r.Error(400, $"no Codex account {name}"); return; }
+            changed["default_codex_account"] = name;  // CON-64: new Codex chats only
+        }
+        if (!ModelSettings(r, data, changed)) return;  // CON-74
+        if (data["auto_update"] is JsonValue au && au.TryGetValue(out bool auto)) changed["auto_update"] = auto;  // CON-67
+        if (data["shell_enabled"] is JsonValue se && se.TryGetValue(out bool shell)) changed["shell_enabled"] = shell;  // CON-19
+        foreach (var k in new[] { "compact_auto", "compact_before_switch", "reindex" })  // CON-100, CON-115
+            if (data[k] is JsonValue bv && bv.TryGetValue(out bool b)) changed[k] = b;
+        foreach (var (k, lo, hi) in new[] { ("compact_min_tokens", 1000L, 2000000L), ("compact_idle", 1L, 86400L), ("compact_cache", 1L, 86400L), ("carry_max_chars", 1000L, 2000000L), ("reindex_delay", 0L, 86400L) })
+        {
+            if (!data.ContainsKey(k)) continue;
+            if (data[k] is not JsonValue nv || !nv.TryGetValue(out long v) || v < lo || v > hi) { r.Error(400, $"{k}: a whole number from {lo} to {hi}"); return; }
+            changed[k] = v;
+        }
+        if (data["threads"] is JsonValue tv && tv.TryGetValue(out bool threads)) changed["threads"] = threads;  // CON-122
+        if (data.ContainsKey("thread_engine"))  // CON-121
+        {
+            if (data.Str("thread_engine") is not ("claude" or "codex")) { r.Error(400, "thread_engine: claude or codex"); return; }
+            changed["thread_engine"] = data.Str("thread_engine");
+        }
+        if (data.ContainsKey("thread_mode"))
+        {
+            if (!Chat.Modes.Contains(data.Str("thread_mode"))) { r.Error(400, $"thread_mode: one of {string.Join(", ", Chat.Modes)}"); return; }
+            changed["thread_mode"] = data.Str("thread_mode");
+        }
+        foreach (var k in new[] { "thread_model", "thread_effort" })
+        {
+            if (!data.ContainsKey(k)) continue;
+            var v = data.Str(k).Trim();
+            if (v.Length is 0 or > 80 || v.Any(char.IsWhiteSpace)) { r.Error(400, $"{k}: a name without spaces, at most 80 characters"); return; }
+            changed[k] = v;
+        }
+        if (data.ContainsKey("switch_carry"))  // CON-101
+        {
+            if (data.Str("switch_carry") is not ("auto" or "resume" or "text")) { r.Error(400, "switch_carry: auto, resume or text"); return; }
+            changed["switch_carry"] = data.Str("switch_carry");
         }
         Cfg.Set(c => { foreach (var (k, v) in changed) c[k] = v?.DeepClone(); });
         r.Cfg = Cfg.Load();
@@ -352,6 +508,9 @@ static partial class Api
 
     [GeneratedRegex(@"[^\w.\-]+")]
     private static partial Regex Unsafe();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,32}$")]
+    private static partial Regex ShellName();
 
     /// <summary>📎 a file, photo or pasted image as the raw body: kept 7 days in the uploads folder for Claude to read.</summary>
     static void Upload(Request r)
@@ -420,10 +579,22 @@ static partial class Api
         {
             ["user"] = r.User, ["csrf"] = Auth.Csrf(r.Cookie!), ["accounts"] = Accounts.List(), ["workspaces"] = J.Arr(cfg.Roots()),
             ["projects"] = new JsonArray(cfg.Projects().Select(p => (JsonNode?)p.Json()).ToArray()), ["shell_enabled"] = cfg.ShellEnabled,
-            ["default_account"] = Accounts.Default(cfg), ["version"] = Health.VersionCheck(cfg), ["models"] = Accounts.Models(cfg),
+            ["default_account"] = Accounts.Default(cfg), ["codex_accounts"] = CodexAccounts.List(), ["default_codex_account"] = CodexAccounts.Default(cfg), ["version"] = Health.VersionCheck(cfg), ["models"] = Accounts.Models(cfg),
             ["chats"] = new JsonArray(Chat.Open().Where(c => c.Sid != null).Select(c => (JsonNode?)new JsonObject { ["sid"] = c.Sid, ["account"] = c.Account, ["busy"] = c.Busy }).ToArray()),
             ["terms"] = J.Arr(Term.Keys()), ["home"] = Paths.Home, ["server_version"] = Version, ["inside_agent"] = ConsoleCommand.InsideAgent,
-            ["can_update"] = ConsoleCommand.Update != null,
+            ["can_update"] = ConsoleCommand.Update != null, ["auto_update"] = cfg.AutoUpdate,
+            ["switch_wait"] = cfg.SwitchWait,
+            ["send_wait"] = cfg.SendWait,
+            ["time_gap"] = cfg.TimeGap,
+            ["thread_defaults"] = new JsonObject  // CON-121, CON-122
+            {
+                ["on"] = cfg.Threads, ["engine"] = cfg.ThreadEngine, ["model"] = cfg.ThreadModel, ["effort"] = cfg.ThreadEffort, ["mode"] = cfg.ThreadMode,
+            },
+            ["compact"] = new JsonObject  // CON-100, CON-101
+            {
+                ["auto"] = cfg.CompactAuto, ["min_tokens"] = cfg.CompactMinTokens, ["idle"] = cfg.CompactIdle, ["cache"] = cfg.CompactCache,
+                ["before_switch"] = cfg.CompactBeforeSwitch, ["switch_carry"] = cfg.SwitchCarry, ["carry_max_chars"] = cfg.CarryMaxChars,
+            },
         };
     }
 
@@ -454,11 +625,12 @@ static partial class Api
     }
 
     static string Account(Request r) => Accounts.Exists(r.Q1("account")) ? r.Q1("account") : Accounts.PC;
+    static string CodexAccount(Request r) => CodexAccounts.Exists(r.Q1("codex_account")) ? r.Q1("codex_account") : CodexAccounts.Default(r.Cfg);
 
     static void SseChat(Request r)
     {
         var sid = r.Q1("sid") is { Length: > 0 } s ? s : null;
-        var (chat, why) = Chat.Open(r.Cfg, sid, Account(r), r.Q1("cwd") is { Length: > 0 } c ? c : null, r.User,
+        var (chat, why) = Chat.Open(r.Cfg, sid, Account(r), CodexAccount(r), r.Q1("cwd") is { Length: > 0 } c ? c : null, r.User,
             Setup(r, "engine", "model", "effort", "mode"), r.Q1("fork") == "1", r.Q1("project") is { Length: > 0 } p ? p : null);
         var sse = r.Sse();
         if (chat == null)
@@ -481,6 +653,7 @@ static partial class Api
     {
         var kind = r.Q1("kind") is "shell" or "codex" ? r.Q1("kind") : "claude";
         var name = r.Q1("name") is { Length: > 0 } nm ? nm : "main";
+        if (!ShellName().IsMatch(name)) { r.Sse().Send(new JsonObject { ["t"] = "error", ["text"] = "bad shell name" }); return; }  // CON-71
         if (kind == "shell")
         {
             var fresh = Math.Max(r.Cookie!.Num("at"), r.Cookie.Num("iat"));
@@ -534,6 +707,10 @@ static partial class Api
             return 2;
         }
         new Thread(Chat.Reaper) { IsBackground = true, Name = "reaper" }.Start();
+        new Thread(Chat.Compactor) { IsBackground = true, Name = "compactor" }.Start();  // CON-100
+        Updates.Serving = true;
+        new Thread(Updates.Timer) { IsBackground = true, Name = "auto-update" }.Start();  // CON-67
+        new Thread(PrWatch.Loop) { IsBackground = true, Name = "pr-watch" }.Start();  // CON-92
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { foreach (var c in Chat.Open()) c.Close("server stopped"); };
         Audit.Write("server_start", ("bind", $"{cfg.Bind}:{srv.Port}"), ("enabled", cfg.Enabled), ("version", Version));
         System.Console.WriteLine($"dalan console on http://{cfg.Bind}:{srv.Port} ({(cfg.Enabled ? "on" : "OFF")})");

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Net;
 using System.Security.Cryptography;
 using Dalan.Relay.Contracts;
 using Dalan.Sites.Data;
@@ -38,7 +37,7 @@ internal sealed record DomainCheck(bool Txt, bool Points, bool Certificate, stri
     public const string DnsError = "dns_error";
 }
 
-internal enum AddError { None, Off, SiteNotFound, BadDomain, DalanDomain, ApexNotSupported, Taken, Limit }
+internal enum AddError { None, Off, SiteNotFound, BadDomain, DalanDomain, Taken, Limit }
 
 /// <summary>
 /// SITE-46 to SITE-51: the own domains of sites, in the database and, for the active ones, in memory, so the proxy and the
@@ -124,9 +123,8 @@ internal sealed class CustomDomains(
         var existing = await db.Database.SqlQueryRaw<DomainRow>(Select + " WHERE d.host = {0}", host).FirstOrDefaultAsync(cancellationToken);
         if (existing is not null) return existing.SiteId == siteId ? (AddError.None, existing, false) : (AddError.Taken, null, false);
 
-        // Decision 3: a host with its own SOA is a main domain, where a CNAME is not allowed.
+        // Decision 3: a host with its own SOA is a main domain; its CNAME goes on "@" (CNAME flattening, m155).
         var zone = await lookup.ZoneAsync(host, cancellationToken) ?? DomainHost.GuessZone(host);
-        if (zone == host && settings.PublicIPv4.Length == 0) return (AddError.ApexNotSupported, null, false);
 
         var token = "dalan-" + Base32(RandomNumberGenerator.GetBytes(20));
         var made = await db.Database.SqlQuery<long>($"""
@@ -201,7 +199,10 @@ internal sealed class CustomDomains(
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>SITE-48: the TXT, then the pointer: a CNAME to the site's own name, or only A records to our address.</summary>
+    /// <summary>
+    /// SITE-48: the TXT, then the pointer: a CNAME to the site's own name, or (CNAME flattening, no CNAME seen) only addresses
+    /// the site's own name has now. No address is kept in settings, so a move of the server needs nothing from builders (m155).
+    /// </summary>
     private async Task<DomainCheck> AskAsync(DomainRow row, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
@@ -218,11 +219,16 @@ internal sealed class CustomDomains(
         else
         {
             var cnames = records.Cnames.Select(name => name.TrimEnd('.').ToLowerInvariant()).ToList();
-            var ip = IPAddress.TryParse(settings.PublicIPv4, out var address) ? address : null;
             if (cnames.Contains(own)) pointsError = null;
             else if (cnames.Any(name => name == sites || name.EndsWith("." + sites, StringComparison.Ordinal))) pointsError = "points_other_site";
-            else if (ip is not null && records.Addresses.Count > 0 && records.Addresses.All(ip.Equals)) pointsError = null;
-            else pointsError = records.Addresses.Count == 0 && cnames.Count == 0 ? "points_missing" : "points_elsewhere";
+            else if (records.Addresses.Count == 0) pointsError = cnames.Count == 0 ? "points_missing" : "points_elsewhere";
+            else if (cnames.Count > 0) pointsError = "points_elsewhere";
+            else
+            {
+                var ours = await lookup.AddressAsync(own, cancellationToken);
+                pointsError = ours is null ? DomainCheck.DnsError
+                    : ours.Addresses.Count > 0 && records.Addresses.All(ours.Addresses.Contains) ? null : "points_elsewhere";
+            }
         }
 
         return new DomainCheck(txtError is null, pointsError is null, false, txtError, pointsError);

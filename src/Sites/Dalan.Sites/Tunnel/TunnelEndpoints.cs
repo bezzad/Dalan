@@ -9,6 +9,7 @@ using Dalan.Identity.Contracts;
 using Dalan.Sites.Demos;
 using Dalan.Sites.Login;
 using Dalan.Sites.Names;
+using Dalan.Sites.Passkeys;
 using Dalan.Sites.Proxy;
 using Dalan.Sites.Updates;
 using Microsoft.AspNetCore.Builder;
@@ -86,7 +87,7 @@ internal static class TunnelEndpoints
 
     private static async Task<IResult> OpenAsync(
         HttpContext http, SiteBook book, DemoBook demos, TunnelHub hub, SiteLogins logins, IAuditLog audit, IUserDirectory users,
-        IOptionsMonitor<SitesOptions> options, IConfiguration configuration, AgentReports reports)
+        IOptionsMonitor<SitesOptions> options, IConfiguration configuration, AgentReports reports, ConsoleLocks locks)
     {
         var settings = options.CurrentValue;
         if (settings.Domain.Length == 0)
@@ -127,6 +128,10 @@ internal static class TunnelEndpoints
             if (await SiteRefusedAsync(users, userId, http.RequestAborted) is { } refused) return refused;
             var (error, name, claimed) = await book.ClaimAsync(userId, names, http.RequestAborted);
             if (error != ClaimError.None) return ClaimFailed(error, name, settings);
+            // SITE-62: a locked console goes online only from its own computer.
+            if (await locks.RefusedAsync(userId, claimed, body.Locks, http.RequestAborted) is { } locked)
+                return SitesJson.Error(StatusCodes.Status403Forbidden, "console_locked",
+                    $"The console \"{locked}\" is locked to another computer. Run \"dalan console setup --name {locked}\" here and approve this computer with your passkey.");
             clean = claimed;
             await book.MarkConnectedAsync(userId, clean, http.RequestAborted);
         }

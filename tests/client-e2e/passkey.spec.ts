@@ -54,3 +54,48 @@ test("SITE-56 the add page makes the passkey at once when there is none", async 
   await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
   await page.waitForURL("**/passkey-done?by=register");
 });
+
+/** SITE-59: the browser refuses every new passkey, the way Windows does with no "Windows Hello" choice. */
+async function refuseCreate(page: Page) {
+  await page.addInitScript(() => {
+    navigator.credentials.create = () => Promise.reject(new DOMException("refused", "NotAllowedError"));
+  });
+}
+
+test.describe("SITE-59 on Windows", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36" });
+
+  test("SITE-59 a refused passkey on Windows shows the Windows Hello hint", async ({ page }) => {
+    await refuseCreate(page);
+    await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
+    await expect(page.locator("#go")).toBeEnabled();
+    await expect(page.locator("#hint")).toBeHidden();
+    await page.locator("#go").click();
+    await expect(page.locator("#error")).toContainText("Cancelled");
+    await expect(page.locator("#hint")).toBeVisible();
+  });
+});
+
+test.describe("SITE-59 on a Mac", () => {
+  // Playwright's own Chrome device says Windows; this is a Mac.
+  test.use({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36" });
+
+  test("SITE-59 no Windows hint on other systems", async ({ page }) => {
+    await refuseCreate(page);
+    await page.goto("/.dalan/passkey/register?r=%2Fnotes#token1");
+    await expect(page.locator("#go")).toBeEnabled();
+    await page.locator("#go").click();
+    await expect(page.locator("#error")).toContainText("Cancelled");
+    await expect(page.locator("#hint")).toBeHidden();
+  });
+});
+
+test("SITE-60 once the owner has a passkey, a browser without it stays on the page with the new-device line", async ({ page, context }) => {
+  await context.addCookies([{ name: "add", value: "0", url: "http://localhost:4173" }]);
+  await authenticator(page, false);
+  await page.goto("/.dalan/passkey?r=%2Fnotes");
+  await expect(page.locator("#newdevice")).toBeVisible();
+  await expect(page.locator("#go")).toHaveText(/Try again/);
+  await expect(page.locator("#add")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/\.dalan\/passkey\?r=%2Fnotes$/);
+});

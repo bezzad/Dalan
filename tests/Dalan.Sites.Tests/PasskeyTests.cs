@@ -38,10 +38,28 @@ public class PasskeyTests(PostgresServer postgres)
         return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
     }
 
-    /// <summary>SITE-31: a link from the API; returns the token after "#".</summary>
-    private static async Task<string> LinkAsync(HttpClient builder, string? site = "vault")
+    /// <summary>SITE-62: the proof of the test computer; <see cref="ProvenAsync"/> locks a site with it.</summary>
+    private const string Proof = "test-computer-proof-0123456789";
+
+    /// <summary>SITE-62: locks the site to the test computer as setup would after a passkey's approval (straight in the table).</summary>
+    private static async Task ProvenAsync(DalanApp app, HttpClient builder, string site = "vault")
     {
-        var response = await builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site }, Cancel);
+        var siteId = await SiteIdAsync(builder, site);
+        await PostgresServer.ExecuteAsync(app.ConnectionString, string.Create(CultureInfo.InvariantCulture, $"""
+            INSERT INTO sites.console_locks (site_id, proof_hash, tunnel_hash, created_at)
+            VALUES ({siteId}, sha256(convert_to('{Proof}', 'UTF8')), sha256(convert_to('test-tunnel-token-0123456789', 'UTF8')), now())
+            ON CONFLICT (site_id) DO NOTHING
+            """));
+    }
+
+    /// <summary>
+    /// SITE-31: a link from the API; returns the token after "#". Once the owner has a passkey (SITE-60) the call needs the
+    /// computer's proof: with <paramref name="app"/> the site is locked to the test computer and the proof goes along.
+    /// </summary>
+    private static async Task<string> LinkAsync(HttpClient builder, string? site = "vault", DalanApp? app = null)
+    {
+        if (app is not null) await ProvenAsync(app, builder, site ?? "vault");
+        var response = await builder.PostAsJsonAsync("/api/sites/passkeys/links", app is null ? new { site, proof = (string?)null } : new { site, proof = (string?)Proof }, Cancel);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var url = (await response.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("url").GetString()!;
         Assert.StartsWith($"https://{site ?? "vault"}.{Domain}/.dalan/passkey/register#", url);
@@ -87,7 +105,8 @@ public class PasskeyTests(PostgresServer postgres)
     {
         var visitor = app.Visitor("vault", endPoint);
         var passkey = new SoftAuthenticator();
-        var done = await RegisterAsync(visitor, passkey, await LinkAsync(owner.Builder));
+        var first = (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").GetArrayLength() == 0;
+        var done = await RegisterAsync(visitor, passkey, await LinkAsync(owner.Builder, app: first ? null : app));
         Assert.Equal(HttpStatusCode.OK, done.StatusCode);
         return (visitor, passkey);
     }
@@ -124,7 +143,7 @@ public class PasskeyTests(PostgresServer postgres)
         var page = await stranger.GetAsync(response.Headers.Location.OriginalString, Cancel);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         var html = await page.Content.ReadAsStringAsync(Cancel);
-        Assert.Contains("""<main data-kind="login" data-mark="0" data-login="1">""", html);
+        Assert.Contains("""<main data-kind="login" data-mark="0" data-login="1" data-add="1">""", html);
         Assert.DoesNotContain("Add this device", html);
         // The way on is Dalan's login, which lets only the owner through (SITE-41).
         var add = await stranger.GetAsync("/.dalan/passkey/add?r=%2Fnotes", Cancel);
@@ -152,9 +171,12 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Contains("script-src 'nonce-", policy);
         var html = await page.Content.ReadAsStringAsync(Cancel);
         // It asks the browser as soon as it loads; Dalan's login shows only after a failed try.
-        Assert.Contains("""<main data-kind="login" data-mark="1" data-login="1">""", html);
+        Assert.Contains("""<main data-kind="login" data-mark="1" data-login="1" data-add="0">""", html);
         Assert.Contains("navigator.credentials.get", html);
-        Assert.Matches("""<a\b[^>]*\bid="add"[^>]*\bhref="/\.dalan/passkey/add"[^>]*\bhidden\b""", html);
+        // SITE-60: the owner has a passkey, so a failed try shows the new-device line, never Dalan's login.
+        Assert.DoesNotContain("id=\"add\"", html);
+        Assert.Matches("""<p\b[^>]*\bid="newdevice"[^>]*\bhidden\b""", html);
+        Assert.Contains("Settings > Add a device", html);
         Assert.DoesNotContain("Add this device", html);
         passkey.Dispose();
     }
@@ -299,7 +321,7 @@ public class PasskeyTests(PostgresServer postgres)
 
         // Registration checks the same: no user verification, no passkey.
         using var unverified = new SoftAuthenticator();
-        Assert.Equal("passkey_failed", await (await RegisterAsync(app.Visitor("vault"), unverified, await LinkAsync(owner.Builder), verified: false)).ErrorCodeAsync());
+        Assert.Equal("passkey_failed", await (await RegisterAsync(app.Visitor("vault"), unverified, await LinkAsync(owner.Builder, app: app), verified: false)).ErrorCodeAsync());
         Assert.Equal(2, await AuditCountAsync(app, "site.passkey.login_failed"));
         passkey.Dispose();
     }
@@ -452,7 +474,7 @@ public class PasskeyTests(PostgresServer postgres)
         var owner = await OwnerAsync(app);
         var (visitor, first) = await RegisteredAsync(app, owner);
         using var second = (await RegisteredAsync(app, owner, "5.6.7.11:1")).Passkey;
-        var unused = await LinkAsync(owner.Builder);
+        var unused = await LinkAsync(owner.Builder, app: app);
         Assert.Equal(2, (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").GetArrayLength());
 
         var revoke = await owner.Builder.DeleteAsync("/api/sites/passkeys", Cancel);
@@ -677,7 +699,7 @@ public class PasskeyTests(PostgresServer postgres)
         // SITE-56: the add page opens the system window at once; a passkey the browser already has logs in instead.
         var html = await (await visitor.GetAsync("/.dalan/passkey/register?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
         Assert.Contains("Add a passkey for this device", html);
-        Assert.Contains("""<main data-kind="register" data-mark="0" data-login="1">""", html);
+        Assert.Contains("""<main data-kind="register" data-mark="0" data-login="1" data-add="1">""", html);
         Assert.DoesNotContain("I have a passkey on another device", html);
 
         using var passkey = new SoftAuthenticator();
@@ -690,21 +712,34 @@ public class PasskeyTests(PostgresServer postgres)
     }
 
     [Fact]
-    [Trait("Rule", "SITE-56")]
-    public async Task SITE56_after_dalans_login_a_passkey_the_owner_already_has_logs_in()
+    [Trait("Rule", "SITE-60")]
+    [Trait("Rule", "SITE-39")]
+    public async Task SITE60_once_the_owner_has_a_passkey_dalans_login_adds_no_device()
     {
         await using var app = await StartAsync(postgres, ("Admin:SiteUrl", Issuer));
         var owner = await OwnerAsync(app);
+        // A Dalan login started before the first passkey...
+        var (answer, early, _) = await AddThisDeviceAsync(app, owner.Builder);
+        var back = new Uri((await JsonOf(answer)).GetProperty("redirect").GetString()!);
         var (_, phone) = await RegisteredAsync(app, owner);
 
-        var (_, visitor, _) = await AddThisDeviceAsync(app, owner.Builder);
-        // InvalidStateError on the add page (the password manager has it), or a phone over QR: the passkey login of SITE-30.
-        var login = await LoginAsync(visitor, phone);
+        // ...comes back to a closed door, and a new one does not open.
+        var callback = await early.GetAsync(back.PathAndQuery, Cancel);
+        var add = await app.Visitor("vault").GetAsync("/.dalan/passkey/add?r=%2Fnotes", Cancel);
+        var link = await owner.Builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site = "vault" }, Cancel);
 
-        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        Assert.Contains(login.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-dalan_passkey_device=1", StringComparison.Ordinal));
-        var reached = await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel), "secret notes");
-        Assert.Equal("secret notes", await reached.Content.ReadAsStringAsync(Cancel));
+        Assert.Equal(HttpStatusCode.Forbidden, callback.StatusCode);
+        Assert.Equal("passkey_proof_required", callback.Headers.GetValues("Dalan-Error").Single());
+        Assert.Equal(HttpStatusCode.Forbidden, add.StatusCode);
+        var page = await add.Content.ReadAsStringAsync(Cancel);
+        Assert.True(page.Contains("Add a device", StringComparison.Ordinal) || page.Contains("افزودن دستگاه", StringComparison.Ordinal), page);
+        Assert.Equal(HttpStatusCode.Forbidden, link.StatusCode);
+        Assert.Equal("passkey_proof_required", await link.ErrorCodeAsync());
+        Assert.Equal(2, await AuditCountAsync(app, "site.passkey.link_refused"));
+        // The passkey itself still opens the site.
+        var visitor = app.Visitor("vault");
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(visitor, phone)).StatusCode);
+        Assert.Equal("ok", await (await ThroughAsync(owner, visitor.GetAsync("/notes", Cancel))).Content.ReadAsStringAsync(Cancel));
         phone.Dispose();
     }
 
@@ -761,7 +796,7 @@ public class PasskeyTests(PostgresServer postgres)
         using var passkey = (await RegisteredAsync(app, owner)).Passkey;
 
         // The browser learns the passkeys the owner has, so a password manager that holds one refuses a second.
-        var token = await LinkAsync(owner.Builder);
+        var token = await LinkAsync(owner.Builder, app: app);
         var options = await JsonOf(await PostAsync(app.Visitor("vault"), "/.dalan/passkey/register/options", new { token }));
         Assert.Single(options.GetProperty("excludeCredentials").EnumerateArray());
 
@@ -772,6 +807,23 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Contains("data-login=\"0\"", page);
         Assert.Contains("\"InvalidStateError\"", page);
         Assert.Contains("This password manager already has a passkey of yours.", page);
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-59")]
+    public async Task SITE59_the_add_page_has_the_hidden_Windows_Hello_hint_and_the_login_page_not()
+    {
+        await using var app = await StartAsync(postgres);
+        await OwnerAsync(app);
+
+        var add = await (await app.Visitor("vault").GetAsync("/.dalan/passkey/register", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var login = await (await app.Visitor("vault").GetAsync("/.dalan/passkey", Cancel)).Content.ReadAsStringAsync(Cancel);
+
+        Assert.Contains("<p id=\"hint\" class=\"translation\" hidden>", add);
+        Assert.Contains("Windows Hello", add);
+        Assert.Contains("Sign-in options", add);
+        Assert.Contains("Edge", add);
+        Assert.DoesNotContain("id=\"hint\"", login);
     }
 
     [Fact]
@@ -788,5 +840,129 @@ public class PasskeyTests(PostgresServer postgres)
         Assert.Contains("vault", notice);
         Assert.Contains("iPhone", notice);
         Assert.Contains("5.6.7.8", notice);
+    }
+
+    private static Task<HttpResponseMessage> LockAsync(HttpClient builder, string proof, string tunnel, string site = "vault") =>
+        builder.PostAsJsonAsync("/api/sites/console/lock", new { site, proof, tunnel }, Cancel);
+
+    private static Task<HttpResponseMessage> OpenLockedAsync(HttpClient agent, string? tunnel, string site = "vault") =>
+        agent.PostAsJsonAsync("/api/tunnel/sessions", new
+        {
+            sites = new[] { site },
+            locks = tunnel is null ? null : new Dictionary<string, string> { [site] = tunnel },
+        }, Cancel);
+
+    [Fact]
+    [Trait("Rule", "SITE-60")]
+    [Trait("Rule", "SITE-31")]
+    public async Task SITE60_the_computers_proof_makes_a_short_link_with_a_terminal_qr()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        using var phone = (await RegisteredAsync(app, owner)).Passkey;
+        await ProvenAsync(app, owner.Builder);
+
+        var wrong = await owner.Builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site = "vault", proof = "another-computer-proof-0123" }, Cancel);
+        var made = await owner.Builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site = "vault", proof = Proof }, Cancel);
+
+        Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
+        Assert.Equal("passkey_proof_required", await wrong.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.Created, made.StatusCode);
+        var link = await JsonOf(made);
+        Assert.Equal(app.Time.GetUtcNow().AddMinutes(5), link.GetProperty("expires_at").GetDateTimeOffset());
+        Assert.Contains("█", link.GetProperty("qr").GetString());
+        var url = link.GetProperty("url").GetString()!;
+        app.Time.Advance(TimeSpan.FromMinutes(6));
+        using var late = new SoftAuthenticator();
+        Assert.Equal("link_used_or_expired", await (await RegisterAsync(app.Visitor("vault"), late, url[(url.IndexOf('#') + 1)..])).ErrorCodeAsync());
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-61")]
+    public async Task SITE61_the_device_page_needs_the_passkey_and_shows_a_qr_of_a_five_minute_link()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (phone, passkey) = await RegisteredAsync(app, owner);
+        var stranger = app.Visitor("vault", "9.9.9.9:1");
+
+        var away = await stranger.GetAsync("/.dalan/passkey/device", Cancel);
+        var refused = await PostAsync(stranger, "/.dalan/passkey/device", new { });
+        var page = await phone.GetAsync("/.dalan/passkey/device?r=%2F", Cancel);
+        var made = await PostAsync(phone, "/.dalan/passkey/device", new { });
+
+        Assert.Equal(HttpStatusCode.Redirect, away.StatusCode);
+        Assert.Equal("/.dalan/passkey?r=%2F.dalan%2Fpasskey%2Fdevice", away.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.Equal("passkey_required", await refused.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync(Cancel);
+        Assert.Contains("Add a device", html);
+        Assert.Contains("Approve a computer", html);
+        Assert.Contains("frame-ancestors 'none'", page.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        var link = await JsonOf(made);
+        Assert.StartsWith($"{Vault}/.dalan/passkey/register#", link.GetProperty("url").GetString());
+        Assert.StartsWith("<svg", link.GetProperty("svg").GetString()!.TrimStart());
+        Assert.Equal(app.Time.GetUtcNow().AddMinutes(5), link.GetProperty("expires_at").GetDateTimeOffset());
+        // The desktop scans it and has its own passkey.
+        var url = link.GetProperty("url").GetString()!;
+        using var desktop = new SoftAuthenticator();
+        Assert.Equal(HttpStatusCode.OK, (await RegisterAsync(app.Visitor("vault", "5.6.7.9:2"), desktop, url[(url.IndexOf('#') + 1)..])).StatusCode);
+        Assert.Equal(2, (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").GetArrayLength());
+        Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            "SELECT count(*) FROM admin.audit_log WHERE action = 'site.passkey.link' AND detail LIKE '%device page'"));
+        passkey.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-62")]
+    public async Task SITE62_the_console_stays_on_its_computer_and_a_new_one_needs_a_passkeys_approval()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        const string pc = "pc-proof-0123456789abcdef", newPc = "new-pc-proof-0123456789abc";
+
+        // The first lock, with no passkey yet, is free.
+        var first = await LockAsync(owner.Builder, pc, "pc-tunnel-0123456789abcd");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.True((await JsonOf(first)).GetProperty("locked").GetBoolean());
+        Assert.True((await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites", Cancel)).GetProperty("sites")[0].GetProperty("locked").GetBoolean());
+        var none = await OpenLockedAsync(owner.Agent, null);
+        Assert.Equal(HttpStatusCode.Forbidden, none.StatusCode);
+        Assert.Equal("console_locked", await none.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, (await OpenLockedAsync(owner.Agent, "pc-tunnel-0123456789abcd")).StatusCode);
+
+        // Another computer gets a code, the same one while it waits, and its tunnel is refused.
+        var asked = await JsonOf(await LockAsync(owner.Builder, newPc, "new-tunnel-0123456789abcd"));
+        var again = await LockAsync(owner.Builder, newPc, "new-tunnel-0123456789abcd");
+        Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+        var code = asked.GetProperty("code").GetString()!;
+        Assert.Matches("^[0-9]{6}$", code);
+        Assert.Equal(code, (await JsonOf(again)).GetProperty("code").GetString());
+        Assert.Equal($"{Vault}/.dalan/passkey/device", asked.GetProperty("approve_url").GetString());
+        Assert.Equal("console_locked", await (await OpenLockedAsync(owner.Agent, "new-tunnel-0123456789abcd")).ErrorCodeAsync());
+
+        // The phone has the passkey (made with the old computer's proof) and approves the new computer.
+        var link = await owner.Builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site = "vault", proof = pc }, Cancel);
+        var url = (await JsonOf(link)).GetProperty("url").GetString()!;
+        var phone = app.Visitor("vault");
+        using var passkey = new SoftAuthenticator();
+        Assert.Equal(HttpStatusCode.OK, (await RegisterAsync(phone, passkey, url[(url.IndexOf('#') + 1)..])).StatusCode);
+        var stranger = await PostAsync(app.Visitor("vault", "9.9.9.9:1"), "/.dalan/passkey/approve", new { code });
+        var wrong = await PostAsync(phone, "/.dalan/passkey/approve", new { code = code == "000000" ? "000001" : "000000" });
+        var approved = await PostAsync(phone, "/.dalan/passkey/approve", new { code });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, stranger.StatusCode);
+        Assert.Equal("code_not_found", await wrong.ErrorCodeAsync());
+        Assert.Equal("vault", (await JsonOf(approved)).GetProperty("site").GetString());
+        Assert.True((await JsonOf(await LockAsync(owner.Builder, newPc, "new-tunnel-0123456789abcd"))).GetProperty("locked").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await OpenLockedAsync(owner.Agent, "new-tunnel-0123456789abcd")).StatusCode);
+        Assert.Equal("console_locked", await (await OpenLockedAsync(owner.Agent, "pc-tunnel-0123456789abcd")).ErrorCodeAsync());
+        // The old computer's proof makes no link any more; only the hashes are kept.
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.Builder.PostAsJsonAsync("/api/sites/passkeys/links", new { site = "vault", proof = pc }, Cancel)).StatusCode);
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            $"SELECT count(*) FROM sites.console_locks WHERE proof_hash = convert_to('{newPc}', 'UTF8')"));
+        Assert.Equal(2, await AuditCountAsync(app, "site.console.lock"));
     }
 }

@@ -140,7 +140,7 @@ public partial class AdminGateTests(PostgresServer postgres)
         var other = await app.AddUserAsync("Other", "other_user", "+989120005555");
         await PostgresServer.ExecuteAsync(app.ConnectionString, $"UPDATE identity.users SET email = 'other-secret@example.com' WHERE id = {other}");
         var (botId, _) = await app.AddBotAsync("other_bot", other);
-        (await DalanApp.From(app.Browser(), "203.0.113.9:40000").PostAsJsonAsync("/api/contact", new { email = "sender-secret@example.com", text = "Hello" }, Cancel))
+        (await SupportGuestTests.SendGuestAsync(app, DalanApp.From(app.Browser(), "203.0.113.9:40000"), "sender-secret@example.com", "Hello"))
             .EnsureSuccessStatusCode();
         var (user, _) = await app.LoginAsync("Sara");
         string[] secrets =

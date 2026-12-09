@@ -2,9 +2,7 @@
 
 ## Purpose
 The Telegram-shaped door for bots: a bot written for Telegram works on Dalan with only the server address and the token changed. It follows Telegram Bot API 10.4 (2026-11-09) and serves only what the core can do.
-
 ## Requirements
-
 ### Requirement: TG-01 Telegram-shaped address and token
 The server SHALL serve Telegram Bot API calls at `/bot<token>/<method>`, at the root of the address as Telegram does, for GET and POST. The token SHALL be the bot's Dalan token (REL-03). The method name SHALL match without regard to letter case. A wrong or malformed token SHALL get HTTP 401 with `{"ok":false,"error_code":401,"description":"Unauthorized"}`, and the call SHALL do nothing.
 
@@ -133,7 +131,7 @@ A `message` whose text has commands SHALL carry `entities` with one `bot_command
 - **THEN** the response is 400 "Bad Request: chat not found"
 
 #### Scenario: Extra parameters
-- **WHEN** the bot calls `sendMessage` with `disable_notification` true and `parse_mode` "MarkdownV2"
+- **WHEN** the bot calls `sendMessage` with `disable_notification` true and `message_effect_id` "1"
 - **THEN** the response is 200 and the stored text is the text as sent
 
 ### Requirement: TG-08 Reply keyboard
@@ -405,7 +403,7 @@ The send methods SHALL take `reply_parameters` (`message_id`, `allow_sending_wit
 - **THEN** the first gets 400 "Bad Request: message to be replied not found", the second is sent with no `reply_to_message`
 
 ### Requirement: TG-25 Formatting
-`parse_mode` "HTML" SHALL turn Telegram's tags and character references into text and entities (REL-53); tag list in design.md, decision 4. A link that is not http(s) SHALL keep only its text. An unknown or broken tag SHALL get 400 "Bad Request: can't parse entities…". Without it, `entities` or `caption_entities` SHALL be taken as given, kinds Dalan does not draw left out. "MarkdownV2" and "Markdown" SHALL keep the text as sent. A returned `Message` SHALL carry `entities` or `caption_entities`.
+`parse_mode` "HTML" SHALL turn Telegram's tags and character references into text and entities (REL-53); tag list in design.md, decision 4 of m13. "MarkdownV2" and "Markdown" follow TG-29, tables TG-30. A link that is not http(s) SHALL keep only its text. Bad markup SHALL get 400 "Bad Request: can't parse entities…" and nothing stored. Without a parse mode, `entities` or `caption_entities` SHALL be taken as given, kinds Dalan does not draw left out. A returned `Message` SHALL carry its entities.
 
 #### Scenario: Bold and link
 - **WHEN** the bot calls `sendMessage` with text `<b>Buy</b> &amp; <a href="https://dalanet.ir">see</a>` and `parse_mode` "HTML"
@@ -419,10 +417,50 @@ The send methods SHALL take `reply_parameters` (`message_id`, `allow_sending_wit
 - **WHEN** the bot calls `sendPhoto` with caption "cat" and `caption_entities` `[{"type":"italic","offset":0,"length":3}]`
 - **THEN** the result has `caption_entities` with that entity
 
+### Requirement: TG-29 Markdown
+`parse_mode` "MarkdownV2" SHALL be parsed exactly as Telegram does: bold, italic, underline, strikethrough, spoiler, inline code, pre with a language, text links, blockquote and expandable blockquote, with Telegram's `\` escape rules. "Markdown" SHALL follow Telegram's legacy rules (`*bold*`, `_italic_`, `` `code` ``, ```` ```pre``` ````, `[text](url)`). Both SHALL give the same model as HTML; an unescaped reserved character or an entity with no end SHALL get 400 as in TG-25.
+
+#### Scenario: MarkdownV2 bold and link
+- **WHEN** the bot sends `*Buy* & [see](https://dalanet.ir)` with `parse_mode` "MarkdownV2"
+- **THEN** the stored text is "Buy & see" with a `bold` entity at 0 length 3 and a `text_link` at 6 length 3, the same as the HTML scenario
+
+#### Scenario: MarkdownV2 escaping
+- **WHEN** the bot sends `Price: 5\.00 \*net\*` with `parse_mode` "MarkdownV2", and then `Price: 5.00`
+- **THEN** the first is stored as "Price: 5.00 *net*" with no entities; the second gets 400 "Bad Request: can't parse entities: Character '.' is reserved and must be escaped with the preceding '\'"
+
+#### Scenario: Legacy Markdown
+- **WHEN** the bot sends ``*Hi* _there_ `x` `` with `parse_mode` "Markdown"
+- **THEN** the stored text is "Hi there x" with `bold`, `italic` and `code` entities
+
+### Requirement: TG-30 Tables
+As a Dalan extension, a GitHub-style table (header row, `|---|` separator with optional `:` for alignment, rows) in "MarkdownV2" or "Markdown", or `<table>`, `<tr>`, `<th>`, `<td>` in "HTML", SHALL become a `table` entity (REL-68) over the table's plain lines in the text. A block that is not a valid table SHALL be read as text.
+
+#### Scenario: A table with a Persian column
+- **WHEN** the bot sends, with `parse_mode` "MarkdownV2", the lines `| نام | ساعت | مبلغ |`, `|---|:---:|---:|`, `| علی | 12:30 | 1500 |`
+- **THEN** the stored text is "نام | ساعت | مبلغ\nعلی | 12:30 | 1500" with one `table` entity over all of it: 2 rows of 3 cells, `align` [null, "center", "right"], cell (1,1) "12:30"
+
+#### Scenario: HTML table
+- **WHEN** the bot sends `<table><tr><th>a</th><th>b</th></tr><tr><td><b>1</b></td><td>2</td></tr></table>` with `parse_mode` "HTML"
+- **THEN** it gets a `table` entity of 2 rows; cell (1,0) is "1" with a `bold` entity at 0 length 1
+
+#### Scenario: A broken table stays text
+- **WHEN** the bot sends with `parse_mode` "Markdown" the lines `| a | b |`, `| 1 | 2 |` (no separator row)
+- **THEN** the message is stored as that text with no `table` entity
+
 ### Requirement: TG-27 sendPasskeyLink
-The Dalan-only method `sendPasskeyLink` (optional `site`) SHALL make a one-time passkey link (SITE-31) for the bot's owner and send it as a message of the bot into the owner's own chat with that bot. The answer SHALL be `true` and never hold the link. When the owner has not started the bot, it SHALL fail like a send to a user who did not start it (403); with no site, 400 `no site`.
+The Dalan-only method `sendPasskeyLink` (optional `site`) SHALL make a one-time passkey link (SITE-31) for the bot's owner and send it as a message of the bot into the owner's own chat with that bot, only for an owner with no passkey and no lock (SITE-60). The answer SHALL be `true` and never hold the link.
+
+#### Scenario: A link that cannot be sent
+- **WHEN** the owner has not started the bot, has no site, or has a passkey or a lock
+- **THEN** the call fails with 403 like a send to a user who did not start it, 400 `no site`, or 403 `passkey proof required` and no message
 
 #### Scenario: The owner asks their bot
-- **GIVEN** the owner of `vault` started their own bot
+- **GIVEN** the owner of `vault` started their own bot and has no passkey yet
 - **WHEN** the bot calls `sendPasskeyLink`
 - **THEN** the answer is `true` with no link, and the owner's chat with the bot has a message with the link of `vault`
+
+#### Scenario: The owner already has a passkey
+- **GIVEN** the owner has a passkey
+- **WHEN** the bot calls `sendPasskeyLink`
+- **THEN** the answer is 403 and no message is sent
+

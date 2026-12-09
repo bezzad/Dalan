@@ -22,13 +22,13 @@ public class ConsoleSetupTests(PostgresServer postgres)
 
         Assert.Equal("mypc", first.Site.Name);
         Assert.Equal($"https://mypc.{Domain}", first.Site.Url);
-        Assert.StartsWith($"https://mypc.{Domain}/.dalan/passkey/register#", first.PasskeyLink);
+        Assert.StartsWith($"https://mypc.{Domain}/.dalan/passkey/register#", first.PasskeyLink!.Url);
         Assert.Equal(first.Site.Id, again.Site.Id);
         var sites = (await builder.GetFromJsonAsync<JsonElement>("/api/sites", Cancel)).GetProperty("sites");
         Assert.Equal(1, sites.GetArrayLength());
         Assert.Equal("passkey", sites[0].GetProperty("login_mode").GetString());
         var (_, _, otherKey) = await app.BuilderAsync("Other");
-        await Assert.ThrowsAsync<AgentStopException>(() => ConsoleSetup.ReserveAsync(server, otherKey, "mypc"));
+        await Assert.ThrowsAnyAsync<AgentStopException>(() => ConsoleSetup.ReserveAsync(server, otherKey, "mypc"));
     }
 
     [Fact]

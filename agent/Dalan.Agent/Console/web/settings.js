@@ -1,26 +1,36 @@
-/* The Settings page: chat setup, AI accounts (usage and the default one), allowed folders, the activity log.
-   The shell switch and the public address are not here: they are set only with the CLI on the PC (dalan console), never from
-   the page itself, so whoever reaches the page cannot widen its own access. */
+/* The Settings page (CON-78): one list of accounts and rows; a row opens its page (chat setup, models, accounts, memory,
+   projects, the console, the log). The public address is not here: it is set only with the CLI on the PC (dalan console),
+   never from the page itself, so whoever reaches the page cannot widen its own access. */
 "use strict";
 const MODES = ["default", "auto", "acceptEdits", "plan", "bypassPermissions"];
 
-/* ---- engine / model / effort / permissions: the pickers live in the Chat card, a summary in the header ---- */
+/* ---- engine / model / effort / permissions: the pickers live in the Chat card, with a summary in the header or session details ---- */
 function renderPicks() {
   const m = S.st?.models; if (!m) return;
-  if (S.engine === "codex" && !m.codex_installed) S.engine = "claude";
+  const on = enginesOn(m);
+  if (!on.includes(S.engine)) S.engine = on[0] || "claude";
   const ms = m[S.engine] || ["default"];
-  S.model = store.get("model." + S.engine, "default"); if (!ms.includes(S.model)) S.model = "default";
+  // a chat keeps its own model and effort (an open one, or the new one's own pick); else the app's default (CON-75)
+  S.model = S.liveModel || store.get("model." + S.engine, "default"); if (!ms.includes(S.model)) S.model = "default";
   const es = ["default", ...(m.efforts[S.engine] || [])];
-  S.effort = store.get("effort." + S.engine, "default"); if (!es.includes(S.effort)) S.effort = "default";
-  // what the chat runs on, in short: the defaults are left out ("🤖 Claude · opus · high")
-  $("#top-setup").textContent = [`${MODE_ICON[S.mode] || ""} ${ENGINE_NAME[S.engine]}`,
-    S.model !== "default" && modelLabel(S.model), S.effort !== "default" && S.effort].filter(Boolean).join(" · ");
+  S.effort = S.liveEffort || store.get("effort." + S.engine, "default"); if (!es.includes(S.effort)) S.effort = "default";
+  // the header shows the app's default for new sessions, in short ("🤖 Claude · opus · high"); never a chat's own pick
+  const de = on.includes(store.get("engine", "claude")) ? store.get("engine", "claude") : on[0] || "claude";
+  const dm = store.get("model." + de, "default"), dx = store.get("effort." + de, "default");
+  const setup = [`${MODE_ICON[store.get("mode", "auto")] || ""} ${ENGINE_NAME[de]}`,
+    dm !== "default" && (m[de] || []).includes(dm) && modelLabel(dm), dx !== "default" && dx].filter(Boolean).join(" · ");
+  $("#top-setup").textContent = setup;
   $("#input").placeholder = S.cwd ? t("messageTo", { engine: ENGINE_NAME[S.engine] }) : t("firstMessage", { engine: ENGINE_NAME[S.engine] });
-  chatBar(); healthPill(); usageRing();
+  chatBar(); usageRing();
   if (S.view === "settings") renderChatCard();
 }
 function pickChanged() {
-  store.set("engine", S.engine); store.set("model." + S.engine, S.model); store.set("effort." + S.engine, S.effort); store.set("mode", S.mode);
+  // a new chat follows the default; an open chat's pick is its own and never changes the default (CON-75, CON-97)
+  if (S.cwd) { S.liveModel = S.model; S.liveEffort = S.effort; }
+  else {
+    S.liveModel = S.liveEffort = null;
+    store.set("engine", S.engine); store.set("model." + S.engine, S.model); store.set("effort." + S.engine, S.effort); store.set("mode", S.mode);
+  }
   renderPicks();
   if (S.ws) send({ t: "config", engine: S.engine, model: S.model, effort: S.effort, mode: S.mode });
   toast(t("saved"));
@@ -28,14 +38,110 @@ function pickChanged() {
 function renderChatCard() {
   const m = S.st.models;
   const box = h("div", { class: "grid" },
-    field(t("engine"), choice([["claude", "Claude"], ["codex", "Codex", !m.codex_installed]], S.engine, (v) => {
+    field(t("engine"), choice([["claude", "Claude"], ["codex", "Codex"]].filter(([e]) => enginesOn(m).includes(e)), S.engine, (v) => {
       S.engine = v; S.model = store.get("model." + v, "default"); S.effort = store.get("effort." + v, "default"); pickChanged(); })),
     field(t("model"), choice((m[S.engine] || ["default"]).map((x) => [x, modelLabel(x)]), S.model, (v) => { S.model = v; pickChanged(); })),
     field(t("effort"), choice(["default", ...(m.efforts[S.engine] || [])].map((x) => [x, effortLabel(x)]), S.effort, (v) => { S.effort = v; pickChanged(); })),
     field(t("permissions"), choice(MODES.map((x) => [x, `${MODE_ICON[x]} ${t("mode_" + x)}`]), S.mode, async (v) => {
       if (v === "bypassPermissions" && !await ask(t("bypassAsk"), t("mode_bypassPermissions"), true)) { renderChatCard(); return; }
       S.mode = v; pickChanged(); }, { disabled: S.engine !== "claude" })));
-  $("#card-chat").replaceChildren(foldHead(t("chat")), box, h("p", { class: "note" }, t("chatNote")));
+  // CON-121: two parts: the main session (this device, as before) and the threads (kept on the PC)
+  const part = (id, title, note, ...rows) => h("section", { class: "model-part chat-part", "data-part": id },
+    h("div", { class: "model-head" }, h("h3", { class: "model-engine" }, title)), ...rows, h("p", { class: "note" }, note));
+  $("#card-chat").replaceChildren(pageHead(t("chat")), part("main", t("mainSession"), t("chatNote"), box),
+    part("thread", t("threads"), t("threadsNote"), threadBox()));
+}
+/** CON-121: the threads' engine, model, effort and permissions, and the switch for threads at all. */
+function threadBox() {
+  const m = S.st.models, d = S.st.thread_defaults || { on: true, engine: "claude", model: "default", effort: "default", mode: "acceptEdits" };
+  const engine = enginesOn(m).includes(d.engine) ? d.engine : "claude";
+  const save = async (body) => {
+    try { S.st = { ...S.st, ...await api("/api/settings", body) }; toast(t("saved")); }
+    catch (e) { toast(e.message, "error"); }
+    renderChatCard();
+  };
+  const on = h("input", { type: "checkbox", role: "switch", class: "switch", name: "threads", onchange: () => save({ threads: on.checked }) });
+  on.checked = d.on !== false;
+  const models = m[engine] || ["default"], efforts = ["default", ...(m.efforts[engine] || [])];
+  return h("div", { class: "grid" },
+    h("label", { class: "set-row set-toggle" }, icon("threads"), h("span", { class: "set-label" }, t("threadsOn"), h("small", { class: "note" }, t("threadsOnNote"))), on),
+    field(t("engine"), choice([["claude", "Claude"], ["codex", "Codex"]].filter(([e]) => enginesOn(m).includes(e)), engine,
+      (v) => save({ thread_engine: v, thread_model: "default", thread_effort: "default" }), { id: "thread-engine" })),
+    field(t("model"), choice((models.includes(d.model) ? models : [...models, d.model]).map((x) => [x, modelLabel(x)]), d.model, (v) => save({ thread_model: v }), { id: "thread-model" })),
+    field(t("effort"), choice((efforts.includes(d.effort) ? efforts : [...efforts, d.effort]).map((x) => [x, effortLabel(x)]), d.effort, (v) => save({ thread_effort: v }), { id: "thread-effort" })),
+    field(t("permissions"), choice(MODES.map((x) => [x, `${MODE_ICON[x]} ${t("mode_" + x)}`]), d.mode, async (v) => {
+      if (v === "bypassPermissions" && !await ask(t("bypassAsk"), t("mode_bypassPermissions"), true)) { renderChatCard(); return; }
+      save({ thread_mode: v }); }, { id: "thread-mode", disabled: engine !== "claude" })));
+}
+
+/* ---- CON-74: Models: which engines and models the pickers offer; kept on the PC, so every device sees the same ---- */
+/** The engines a new chat can use: on in ⚙︎ Models, and Codex only when installed. */
+function enginesOn(m) {
+  const off = m.engines_off || [];
+  return ["claude", "codex"].filter((e) => !off.includes(e) && (e !== "codex" || m.codex_installed));
+}
+let modelFilter = "";
+async function saveModels(body, focusKey) {
+  try {
+    S.st = { ...S.st, ...await api("/api/settings", body) };
+    renderPicks(); renderModelsCard(); toast(t("saved"));
+  } catch (e) { toast(e.message, "error"); renderModelsCard(); }
+  if (focusKey) $(`#card-models [data-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+function renderModelsCard() {
+  const el = $("#card-models"); if (!el) return;
+  const m = S.st.models, all = m.all || { claude: m.claude, codex: m.codex }, custom = m.custom || { claude: [], codex: [] };
+  const off = m.off || { claude: [], codex: [] }, enginesOff = m.engines_off || [];
+  const isLocal = (x) => x.startsWith("ollama:");
+  // a part per engine: the local models run through Claude but are turned on and off as their own engine
+  const parts = [
+    { id: "claude", name: "Claude", list: all.claude.filter((x) => !isLocal(x)), custom: true },
+    { id: "ollama", name: t("localModels"), list: all.claude.filter(isLocal), custom: false, store: "claude" },
+    { id: "codex", name: "Codex", list: all.codex, custom: true },
+  ].filter((p) => p.id === "claude" || (p.id === "ollama" ? p.list.length > 0 : m.codex_installed));
+  const offOf = (p) => off[p.store || p.id] || [];
+  const setOff = (p, ids) => ({ models_off: { ...off, [p.store || p.id]: ids } });
+  const matches = (x) => !modelFilter || x.toLowerCase().includes(modelFilter.toLowerCase()) || modelLabel(x).toLowerCase().includes(modelFilter.toLowerCase());
+  const part = (p) => {
+    const engineOn = !enginesOff.includes(p.id), offs = offOf(p);
+    const choosable = p.list.filter((x) => x !== "default");
+    const onCount = p.list.filter((x) => x === "default" || !offs.includes(x)).length;
+    const engineBox = h("input", { type: "checkbox", "data-key": "engine:" + p.id, "aria-label": t("engineOn", { engine: p.name }), onchange: () =>
+      saveModels({ engines_off: engineBox.checked ? enginesOff.filter((x) => x !== p.id) : [...enginesOff, p.id] }, "engine:" + p.id) });
+    engineBox.checked = engineOn;
+    const allOff = choosable.length > 0 && choosable.every((x) => offs.includes(x));
+    const row = (x) => {
+      const key = `model:${p.id}:${x}`;
+      const box = h("input", { type: "checkbox", "data-key": key, "aria-label": modelLabel(x), disabled: x === "default" || !engineOn, onchange: () =>
+        saveModels(setOff(p, box.checked ? offs.filter((y) => y !== x) : [...offs, x]), key) });
+      box.checked = x === "default" || !offs.includes(x);
+      return h("div", { class: "model-row", "data-model": x, hidden: !matches(x) },
+        h("span", { class: "model-name" }, h("bdi", {}, modelLabel(x)), x !== modelLabel(x) && h("small", { class: "mono", dir: "ltr" }, x)),
+        p.custom && custom[p.id].includes(x) && iconButton("trash", t("removeModel"), () =>
+          saveModels({ [p.id + "_models"]: custom[p.id].filter((y) => y !== x), ...setOff(p, offs.filter((y) => y !== x)) }), "danger"),
+        h("label", { class: "check" }, box));
+    };
+    const input = h("input", { name: "model-" + p.id, dir: "ltr", required: true, maxlength: 80, placeholder: p.id === "codex" ? "gpt-6.2-sol" : "claude-opus-5-5", "aria-label": t("customModel") });
+    const form = p.custom && h("form", { class: "inline-form", onsubmit: (e) => {
+      e.preventDefault(); const id = input.value.trim(); if (!id) return;
+      saveModels({ [p.id + "_models"]: [...custom[p.id].filter((y) => y !== id), id] }, `model:${p.id}:${id}`);
+    } }, field(t("customModel"), input), button({ type: "submit", "data-icon": "plus" }, t("add")));
+    return h("section", { class: "model-part", "data-engine": p.id },
+      h("div", { class: "model-head" },
+        h("h3", { class: "model-engine" }, p.name),
+        h("small", { class: "note" }, t("modelsOn", { n: L.num(onCount), m: L.num(p.list.length) })),
+        choosable.length > 0 && button({ class: "small", disabled: !engineOn, onclick: () => saveModels(setOff(p, allOff ? [] : choosable)) },
+          t(allOff ? "allModelsOn" : "allModelsOff")),
+        h("label", { class: "check" }, engineBox, h("span", {}, t("engineSwitch")))),
+      h("div", { class: "model-list" }, ...p.list.map(row)),
+      form);
+  };
+  const filter = h("input", { type: "search", name: "model-filter", dir: "auto", value: modelFilter, placeholder: t("filterModels"), "aria-label": t("filterModels"), oninput: () => {
+    modelFilter = filter.value;
+    $$("#card-models .model-row").forEach((r) => (r.hidden = !matches(r.dataset.model)));
+  } });
+  el.replaceChildren(pageHead(t("models")), h("p", { class: "note" }, t("modelsNote")), filter, ...parts.map(part));
+  drawIcons(el);
 }
 
 /* ---- AI accounts: one list for usage, the default account of new sessions, add, edit (CON-45) and remove ---- */
@@ -58,7 +164,7 @@ function accountForms() {
       field(t("accountLabel"), h("input", { name: "label", dir: "auto", maxlength: 80, autocomplete: "off" })),
       field(t("accountNote"), h("input", { name: "note", dir: "auto", maxlength: 200, autocomplete: "off" })),
       field(t("token"), h("input", { name: "token", dir: "ltr", type: "password", required: true, autocomplete: "off", placeholder: "sk-ant-oat01-…" }), t("tokenNote"))),
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "primary" }, t("add"))));
+    h("div", { class: "actions" }, button({ type: "submit", class: "primary" }, t("add"))));
   const edit = h("form", { class: "add-form edit-form", hidden: true, onsubmit: async (e) => {
     e.preventDefault();
     try {
@@ -71,8 +177,8 @@ function accountForms() {
       field(t("accountLabel"), h("input", { name: "label", dir: "auto", maxlength: 80, autocomplete: "off" })),
       field(t("accountNote"), h("input", { name: "note", dir: "auto", maxlength: 200, autocomplete: "off" }))),
     h("div", { class: "actions" },
-      h("button", { type: "submit", class: "primary" }, t("save")),
-      h("button", { type: "button", onclick: () => { edit.hidden = true; } }, t("cancel"))));
+      button({ type: "submit", class: "primary" }, t("save")),
+      button({ type: "button", onclick: () => { edit.hidden = true; } }, t("cancel"))));
   return (acctForms = { add, edit });
 }
 function renderAccounts() {
@@ -101,7 +207,7 @@ function renderAccounts() {
         }, "danger")));
   };
   el.replaceChildren(...[  // replaceChildren writes a null as the text "null": leave the empty parts out
-    foldHead(t("accounts"), "accounts-title",
+    pageHead(t("accounts"), "accounts-title",
       iconButton("refresh", t("refresh"), (e) => { e?.preventDefault(); toast(t("refreshing"), "info"); loadUsage(true); })),
     h("p", { class: "note" }, t("accountsNote")),
     accts.length > 1 ? null : h("p", { class: "note warn", id: "acct-folder-hint", dir: "auto" }, t("accountsFolderHint", { dir: S.st.home || "" })),  // CON-41
@@ -109,17 +215,138 @@ function renderAccounts() {
       h("div", { class: "acct-row head", "aria-hidden": "true" }, h("span", {}, t("defaultAccount")), h("span", {}, t("fiveHour")), h("span", {}, t("weekly")), h("span", {})),
       ...accts.map(row)),
     edit,
-    h("div", { class: "actions start" }, h("button", { type: "button", "data-icon": "plus", onclick: () => { add.hidden = !add.hidden; if (!add.hidden) add.elements.name.focus(); } }, t("addAccount"))),
+    h("div", { class: "actions start" }, button({ type: "button", "data-icon": "plus", onclick: () => { add.hidden = !add.hidden; if (!add.hidden) add.elements.name.focus(); } }, t("addAccount"))),
     add].filter(Boolean));
-  drawIcons(el);
+  drawIcons(el); renderSetAccounts();
 }
 async function setDefault(name) {
   try {
     S.st = { ...S.st, ...await api("/api/settings", { default_account: name }) };
-    if (!S.cwd) S.account = name;  // CON-32: new sessions only; an open session keeps its own (its chip switches it)
+    if (!S.cwd) S.account = name;  // CON-32: new sessions only; an open chat keeps its own
     toast(t("defaultSet", { name: acctLabel(name) }));
   } catch (e) { toast(e.message, "error"); }
   renderAccounts(); usageRing(); chatBar();
+}
+
+/* ---- CON-62..65: Codex accounts: the default one of new Codex chats, add (ChatGPT sign-in or API key), edit, remove ---- */
+/* Built once and re-attached, like the Claude forms: a redraw must not close a form or a sign-in in progress. */
+let codexForms = null;
+function codexParts() {
+  if (codexForms) return codexForms;
+  const login = h("div", { class: "login-box", hidden: true, role: "status" });
+  const add = h("form", { class: "add-form", hidden: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const f = add.elements, way = f.way.value, name = f.name.value.trim();
+    const btn = add.querySelector("button[type=submit]"); btn.disabled = true;
+    try {
+      const r = await api("/api/codex-accounts/add", { name, label: f.label.value.trim(), note: f.note.value.trim(), way, key: way === "key" ? f.key.value : "" });
+      if (way === "key") { S.st = { ...S.st, ...r }; add.reset(); add.hidden = true; toast(t("accountAdded")); renderCodex(); }
+      else { add.hidden = true; showLogin(name, r); }
+    } catch (err) { toast(err.message, "error"); }
+    finally { btn.disabled = false; }
+  } },
+    h("div", { class: "grid" },
+      field(t("accountName"), h("input", { name: "name", dir: "ltr", required: true, autocomplete: "off", placeholder: "work" })),
+      field(t("accountLabel"), h("input", { name: "label", dir: "auto", maxlength: 80, autocomplete: "off" })),
+      field(t("accountNote"), h("input", { name: "note", dir: "auto", maxlength: 200, autocomplete: "off" })),
+      field(t("codexWay"), choice([["chatgpt", t("codexWayChatgpt")], ["key", t("codexWayKey")]], "chatgpt", (v) => {
+        add.querySelector(".key-field").hidden = v !== "key"; add.elements.key.required = v === "key"; }, { name: "way" })),
+      h("div", { class: "key-field", hidden: true },
+        field(t("codexKey"), h("input", { name: "key", dir: "ltr", type: "password", autocomplete: "off", placeholder: "sk-…" }), t("codexKeyNote")))),
+    h("div", { class: "actions" }, button({ type: "submit", class: "primary" }, t("add"))));
+  const edit = h("form", { class: "add-form edit-form", hidden: true, onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      S.st = { ...S.st, ...await api("/api/codex-accounts/edit", { name: edit.dataset.name, label: edit.elements.label.value.trim(), note: edit.elements.note.value.trim() }) };
+      edit.hidden = true; toast(t("saved")); renderCodex();
+    } catch (err) { toast(err.message, "error"); }
+  } },
+    h("b", { class: "edit-title", dir: "auto" }),
+    h("div", { class: "grid" },
+      field(t("accountLabel"), h("input", { name: "label", dir: "auto", maxlength: 80, autocomplete: "off" })),
+      field(t("accountNote"), h("input", { name: "note", dir: "auto", maxlength: 200, autocomplete: "off" }))),
+    h("div", { class: "actions" },
+      button({ type: "submit", class: "primary" }, t("save")),
+      button({ type: "button", onclick: () => { edit.hidden = true; } }, t("cancel"))));
+  return (codexForms = { add, edit, login });
+}
+/** CON-63: the ChatGPT sign-in: the address as a button, the one-time code with a copy button; asks the server till it ends. */
+function showLogin(name, r) {
+  const { add, login } = codexParts();
+  const stop = async () => {
+    login.hidden = true; clearTimeout(login.timer);
+    try { S.st = { ...S.st, ...await api("/api/codex-accounts/cancel", { name }) }; } catch {}
+    renderCodex();
+  };
+  if (r.state === "failed" || !r.url || !r.code) { toast(t("codexLoginFailed", { why: r.error || "" }), "error"); stop(); return; }
+  login.replaceChildren(
+    h("p", { dir: "auto" }, t("codexLoginSteps")),
+    h("div", { class: "login-code-row" },
+      h("code", { class: "login-code", dir: "ltr" }, r.code),
+      iconButton("copy", t("copy"), async () => { const ok = await copyText(r.code); toast(t(ok ? "copied" : "copyFailed"), ok ? "info" : "error"); })),
+    h("div", { class: "actions start" },
+      h("a", { class: "button primary", href: r.url, target: "_blank", rel: "noopener noreferrer" }, t("codexOpenSignIn")),
+      button({ type: "button", onclick: stop }, t("cancel"))),
+    h("small", { class: "note", dir: "auto" }, t("codexLoginWait")));
+  login.hidden = false;
+  const poll = async () => {
+    let st;
+    try { st = await api("/api/codex-accounts/login?name=" + encodeURIComponent(name)); } catch { login.timer = setTimeout(poll, 3000); return; }
+    if (st.state === "waiting") { login.timer = setTimeout(poll, 3000); return; }
+    login.hidden = true;
+    if (st.state === "done") { add.reset(); toast(t("accountAdded")); }
+    else toast(t("codexLoginFailed", { why: st.error || "" }), "error");
+    try { S.st = await api("/api/state"); } catch {}
+    renderCodex(); chatBar();
+  };
+  login.timer = setTimeout(poll, 3000);
+  renderCodex();
+}
+function renderCodex() {
+  const el = $("#card-codex"); if (!el) return;
+  if (!codexThere()) { el.replaceChildren(); return; }
+  const accts = S.st.codex_accounts || [], def = S.st.default_codex_account || "pc";
+  const { add, edit, login } = codexParts();
+  const openEdit = (a) => {
+    edit.dataset.name = a.name; edit.elements.label.value = a.label || a.name; edit.elements.note.value = a.note || "";
+    edit.querySelector(".edit-title").textContent = a.name; edit.hidden = false; edit.elements.label.focus();
+  };
+  const row = (a) => {
+    const detail = a.name === "pc" ? t("codexPcNote") : [a.label && a.label !== a.name ? a.name : "", a.note, a.added, a.ready ? "" : t("codexNoSignIn")].filter(Boolean).join(" · ");
+    return h("div", { class: "acct-row" + (a.name === def ? " on" : "") },
+      h("label", { class: "acct-pick" },
+        h("input", { type: "radio", name: "default-codex", value: a.name, checked: a.name === def, onchange: () => setCodexDefault(a.name) }),
+        icon(a.name === "pc" ? "monitor" : "user", 18),
+        h("span", { class: "acct-name" }, h("b", { dir: "auto" }, codexLabel(a.name)), h("small", { class: "note", dir: "auto" }, detail))),
+      a.name === "pc" ? h("span", { class: "acct-end" }) : h("span", { class: "acct-end" },
+        iconButton("edit", t("edit"), () => openEdit(a), "edit-account"),
+        iconButton("trash", t("remove"), async () => {
+          if (!await ask(t("removeCodexAsk", { name: codexLabel(a.name) }), t("remove"), true)) return;
+          try {
+            S.st = { ...S.st, ...await api("/api/codex-accounts/remove", { name: a.name }) };
+            if (S.codexAccount === a.name) S.codexAccount = S.st.default_codex_account || "pc";
+            toast(t("removed")); renderCodex(); chatBar();
+          } catch (e) { toast(e.message, "error"); }
+        }, "danger")));
+  };
+  el.replaceChildren(
+    pageHead(t("codexAccounts"), "codex-title"),
+    h("p", { class: "note" }, t("codexAccountsNote")),
+    h("div", { class: "acct-list codex-list", role: "radiogroup", "aria-labelledby": "codex-title" }, ...accts.map(row)),
+    edit, login,
+    h("div", { class: "actions start" }, button({ type: "button", "data-icon": "plus", onclick: () => { add.hidden = !add.hidden; if (!add.hidden) add.elements.name.focus(); } }, t("addCodexAccount"))),
+    add);
+  drawIcons(el); renderSetAccounts();
+}
+/** Codex accounts are shown when Codex is installed or an account was added. */
+function codexThere() { return !!(S.st.models?.codex_installed || S.st.codex_accounts?.length > 1); }
+async function setCodexDefault(name) {
+  try {
+    S.st = { ...S.st, ...await api("/api/settings", { default_codex_account: name }) };
+    if (!S.cwd) S.codexAccount = name;  // CON-64: new Codex chats only
+    toast(t("codexSet", { name: codexLabel(name) }));
+  } catch (e) { toast(e.message, "error"); }
+  renderCodex(); chatBar();
 }
 
 /* ---- projects: a name and its folders; a session belongs to one, starts in its first folder, reaches only its folders ---- */
@@ -133,22 +360,137 @@ function renderFolders() {
   const block = (p, i) => {
     const inp = h("input", { name: "path", dir: "ltr", required: true, placeholder: "/home/me/Documents/sources/repo" });
     return h("div", { class: "project" },
-      h("div", { class: "card-head" }, h("h3", { class: "project-name", dir: "auto" }, icon("folder", 18), p.name),
+      h("div", { class: "card-head" }, h("h3", { class: "project-name", dir: "auto" },
+        button({ class: "icon-btn proj-pick", title: t("projectIcon"), "aria-label": t("projectIcon"), onclick: async () => {
+          const look = await pickProjectLook(p.name); if (look) save(swap(i, { ...p, ...look }), t("saved"));
+        } }, projectIcon(p.name, 20)), p.name),
         iconButton("trash", t("remove"), async () => {
           if (await ask(t("removeProjectAsk", { name: p.name }), t("remove"), true)) save(swap(i, null), t("removed"));
         }, "danger")),
+      projectTools(p.name),
       h("ul", { class: "rows" }, ...p.folders.map((f) => h("li", {},
         h("span", { class: "row-main", dir: "ltr" }, f),
         p.folders.length > 1 ? iconButton("x", t("remove"), () => save(swap(i, { ...p, folders: p.folders.filter((x) => x !== f) }), t("removed")), "danger") : null))),
       h("form", { class: "inline-form", onsubmit: (e) => { e.preventDefault(); save(swap(i, { ...p, folders: [...p.folders, inp.value.trim()] }), t("folderAdded")); } },
-        field(t("addFolder"), inp), h("button", { type: "submit" }, t("add"))));
+        field(t("addFolder"), inp), button({ type: "submit" }, t("add"))));
   };
   const name = h("input", { name: "name", dir: "auto", required: true, maxlength: 60, placeholder: "trading" });
   const path = h("input", { name: "path", dir: "ltr", required: true, placeholder: "/home/me/Documents/sources/project" });
-  $("#card-folders").replaceChildren(foldHead(t("folders")), h("p", { class: "note" }, t("foldersNote")),
+  $("#card-folders").replaceChildren(pageHead(t("folders")), h("p", { class: "note" }, t("foldersNote")),
     ...(ps.length ? ps.map(block) : [h("p", { class: "bad" }, t("noFolders"))]),
     h("form", { class: "inline-form", onsubmit: (e) => { e.preventDefault(); save([...ps, { name: name.value.trim(), folders: [path.value.trim()] }], t("projectAdded")); } },
-      field(t("projectName"), name), field(t("firstFolder"), path), h("button", { type: "submit" }, t("addProject"))));
+      field(t("projectName"), name), field(t("firstFolder"), path), button({ type: "submit" }, t("addProject"))));
+}
+
+/* ---- CON-102, CON-103, CON-115..CON-117: plugins on the PC and a project's toggles, each run by its own commands on a tap ---- */
+const PLUGIN_NAME = { "codebase-memory": "codebase-memory", rtk: "RTK", caveman: "caveman", openspec: "OpenSpec", "frontend-design": "Frontend design",
+  playwright: "Playwright", "code-review": "Code review", "pr-review-toolkit": "PR review", "feature-dev": "Feature dev", "security-guidance": "Security",
+  "code-simplifier": "Simplifier", context7: "Context7" };
+const toolsOpen = new Set();  // CON-117: the projects whose plugins row is open, kept across a redraw
+const pluginName = (id) => PLUGIN_NAME[id] || id;
+/** "2 missing", or "" when every plugin is there. */
+const pluginsMissing = () => S.plugins?.missing ? t("pluginsMissing", { n: L.num(S.plugins.missing) }) : "";
+let pluginPoll = null;
+async function loadPlugins() {
+  try { S.plugins = await api("/api/plugins"); } catch { return; }
+  const was = S.pluginJobs || {}, now = {};
+  S.plugins.plugins ||= []; S.plugins.projects ||= [];
+  const jobs = [...S.plugins.plugins.map((p) => ["plugin:" + p.id, pluginName(p.id), "", p.job]),
+    ...S.plugins.projects.flatMap((pr) => pr.tools.map((x) => [`project:${pr.name}:${x.id}`, pluginName(x.id), pr.name, x.job, x.on]))];
+  for (const [key, name, project, job, on] of jobs) {  // a job that ended since the last look: say how
+    if (!job) continue;
+    now[key] = job.state;
+    if (was[key] === "running" && job.state !== "running")
+      toast(job.state === "ok" ? t(project ? (on ? "toolDone" : "toolOffDone") : "installDone", { name, project })
+        : t(project ? "toolFailed" : "installFailed", { name, project }) + " " + jobWhy(job), job.state === "ok" ? "ok" : "error");
+  }
+  S.pluginJobs = now;
+  if ($("#set-plugins-n")) $("#set-plugins-n").textContent = pluginsMissing();
+  renderPlugins(); renderFolders();
+  clearTimeout(pluginPoll);
+  if (Object.values(now).includes("running")) pluginPoll = setTimeout(loadPlugins, 1500);
+}
+/** CON-118: why a job failed, in one short sentence; its output is only in the agent's log. */
+const jobWhy = (job) => t("why_" + (["denied", "network", "timeout", "missing"].includes(job.why) ? job.why + (job.what ? "" : "_any") : "failed"), { what: job.what || "" });
+const jobOut = (job) => job?.state === "failed" ? h("p", { class: "bad job-why", dir: "auto" }, jobWhy(job)) : null;
+async function startJob(path, body) {
+  try { await api(path, body); } catch (e) { toast(e.message, "error"); return; }
+  loadPlugins();
+}
+function renderPlugins() {
+  const el = $("#card-plugins"); if (!el) return;
+  const list = S.plugins?.plugins;
+  el.replaceChildren(pageHead(t("plugins")), h("p", { class: "note" }, t("pluginsNote")),
+    !list ? h("p", { class: "note" }, t("reading")) : h("ul", { class: "rows plugin-list" }, ...list.map((p) => {
+      const busy = p.job?.state === "running";
+      return h("li", { class: "plugin", "data-plugin": p.id },
+        h("div", { class: "row-main" }, h("b", { dir: "ltr" }, pluginName(p.id)),
+          h("span", { class: "status-pill " + (p.installed ? "ok" : "warn") }, t(p.installed ? "installed" : "notInstalled")),
+          h("small", { class: "note" }, t("plugin_" + p.id.replace(/-/g, "_"))), jobOut(p.job)),
+        h("span", { class: "row-actions" },
+          h("a", { class: "button small", href: p.url, target: "_blank", rel: "noopener noreferrer" }, t("github")),
+          p.installed ? null : p.can_install
+            ? button({ class: "small primary install" + (busy ? " busy" : ""), disabled: busy, onclick: () => startJob("/api/plugins/install", { id: p.id }) }, t(busy ? "installing" : "install"))
+            : h("small", { class: "note" }, t("unixOnly"))));
+    })));
+}
+/** CON-103, CON-117: a project's plugins: one folded row "Plugins · 3 of 11 on"; open, toggle chips in two columns by group. */
+function projectTools(name) {
+  const pr = S.plugins?.projects?.find((x) => x.name === name);
+  if (!pr || !pr.tools.length) return null;
+  const on = pr.tools.filter((x) => x.on).length;
+  const chip = (x) => {
+    const busy = x.job?.state === "running";
+    return button({ class: "chip tool-chip" + (busy ? " busy" : ""), role: "switch", "aria-checked": String(!!x.on), "aria-busy": busy ? "true" : null,
+      "data-tool": x.id, dir: "ltr", disabled: busy, title: x.url || null, onclick: () => startJob("/api/projects/tool", { project: name, tool: x.id, on: !x.on }) },
+    h("span", { class: "tool-mark", "aria-hidden": "true" }, x.on ? "✓" : ""), h("span", { class: "tool-name" }, pluginName(x.id)));
+  };
+  const groups = ["design", "code"].map((g) => [g, pr.tools.filter((x) => (x.group === "design" ? "design" : "code") === g)]).filter(([, l]) => l.length);
+  const d = h("details", { class: "project-tools", open: toolsOpen.has(name) || null },
+    h("summary", {}, h("span", { class: "tools-sum" }, t("pluginsOn", { n: L.num(on), m: L.num(pr.tools.length) })), icon("down", 16)),
+    ...groups.flatMap(([g, l]) => [h("span", { class: "field-label" }, t("group_" + g)), h("div", { class: "tool-grid" }, ...l.map(chip))]),
+    ...pr.tools.map((x) => jobOut(x.job)));
+  d.addEventListener("toggle", () => d.open ? toolsOpen.add(name) : toolsOpen.delete(name));
+  return d;
+}
+/* ---- CON-100, CON-101: Token saving: the automatic compact and how an account switch carries the chat ---- */
+function renderSaving() {
+  const el = $("#card-saving"); if (!el) return;
+  const c = S.st.compact || {};
+  const save = async (body) => {
+    try { S.st = { ...S.st, ...await api("/api/settings", body) }; toast(t("saved")); }
+    catch (e) { toast(e.message, "error"); }
+    renderSaving();
+  };
+  const num = (name, value, min, max, to) => {
+    const inp = h("input", { type: "number", name, min, max, step: 1, dir: "ltr", value: String(value) });
+    inp.onchange = () => { const v = Math.round(Number(inp.value)); if (v >= min && v <= max) save({ [name]: to(v) }); else { toast(t("badNumber", { min: L.num(min), max: L.num(max) }), "error"); renderSaving(); } };
+    return inp;
+  };
+  el.replaceChildren(pageHead(t("saving")), h("p", { class: "note" }, t("savingNote")),
+    h("div", { class: "set-list" },
+      setSwitch("bolt", "compact_auto", "compactAuto", "compactAutoNote", c.auto !== false, (box) => save({ compact_auto: box.checked })),
+      setSwitch("refresh", "compact_before_switch", "compactBefore", "compactBeforeNote", c.before_switch !== false, (box) => save({ compact_before_switch: box.checked }))),
+    h("div", { class: "grid" },
+      field(t("compactMin"), num("compact_min_tokens", Math.round((c.min_tokens || 40000) / 1000), 1, 2000, (v) => v * 1000)),
+      field(t("compactIdle"), num("compact_idle", Math.round((c.idle || 1500) / 60), 1, 1440, (v) => v * 60)),
+      field(t("switchCarry"), choice(["auto", "resume", "text"].map((v) => [v, t("carry_" + v)]), c.switch_carry || "auto", (v) => save({ switch_carry: v })), t("switchCarryNote"))));
+}
+
+/** CON-72: the picker of a project's icon and colour, like Claude's: {icon, color}, or null when cancelled. */
+async function pickProjectLook(name) {
+  const cur = projectLook(name);
+  const radio = (group, value, label, body) => h("label", { class: "look-opt", title: label },
+    h("input", { type: "radio", name: group, value, checked: value === cur[group], "aria-label": label }), body);
+  const icons = h("div", { class: "look-icons pc-" + cur.color, role: "radiogroup", "aria-label": t("projectIcon") },
+    ...PROJECT_ICONS.map((i) => radio("icon", i, i, icon(i, 22))));
+  const colors = h("div", { class: "look-colors", role: "radiogroup", "aria-label": t("projectColor") },
+    ...PROJECT_COLORS.map((c) => radio("color", c, t("color_" + c), h("span", { class: "swatch pc-" + c }))));
+  colors.onchange = (e) => { icons.className = "look-icons pc-" + e.target.value; };  // the icons show the picked colour
+  const v = await dialog([h("h3", { dir: "auto" }, t("projectIconOf", { name })), icons, colors],
+    [{ value: "", label: t("cancel") }, { value: "ok", label: t("save"), cls: "primary" }]);
+  const val = (box) => box.querySelector("input:checked")?.value;
+  return v === "ok" ? { icon: val(icons), color: val(colors) } : null;
 }
 
 /** The project picker of a new session: [name, "name · N folders"]; kept per device. */
@@ -168,8 +510,8 @@ function projectChips(id) {
     for (const c of box.children) c.setAttribute("aria-checked", c === b ? "true" : "false");
   };
   box.append(...ps.map((p) => {
-    const b = h("button", { type: "button", class: "chip", role: "radio", dir: "auto", "aria-checked": p.name === v ? "true" : "false",
-      title: p.folders.join("\n") }, p.name);
+    const b = button({ type: "button", class: "chip", role: "radio", dir: "auto", "aria-checked": p.name === v ? "true" : "false",
+      title: p.folders.join("\n") }, projectLabel(p.name));
     b.onclick = () => pick(b, p.name);
     return b;
   }), val);
@@ -180,38 +522,38 @@ function projectStart(name) {
   return p ? { id: null, cwd: p.folders[0], project: p.name, title: t("newSession") } : null;
 }
 
-/* ---- activity log: closed, read only when opened ---- */
+/* ---- activity log: read only when its page opens ---- */
 function renderLog() {
-  const body = h("pre", { class: "audit", dir: "ltr" }), box = $("#card-log");
-  box.ontoggle = async () => {
-    if (!box.open) return;
-    body.textContent = t("reading");
-    try {
-      const a = await api("/api/audit?n=60");
-      body.textContent = a.reverse().map((e) => { const { t: at, event, ...r } = e; return `${at.slice(5, 19).replace("T", " ")} ${event} ${JSON.stringify(r)}`; }).join("\n");
-    } catch (e) { body.textContent = e.message; }
-  };
-  box.replaceChildren(foldHead(t("log")), body);
+  $("#card-log").replaceChildren(pageHead(t("log")), h("pre", { class: "audit", dir: "ltr" }));
+}
+async function loadLog() {
+  const body = $("#card-log .audit"); if (!body) return;
+  body.textContent = t("reading");
+  try {
+    const a = await api("/api/audit?n=60");
+    body.textContent = a.reverse().map((e) => { const { t: at, event, ...r } = e; return `${at.slice(5, 19).replace("T", " ")} ${event} ${JSON.stringify(r)}`; }).join("\n");
+  } catch (e) { body.textContent = e.message; }
 }
 
-/* ---- CON-47: General: the app's own settings, all kept on this device: language, theme, tab names, outside sessions ---- */
+/* ---- CON-47: the names under the tab icons, kept on this device ---- */
 function tabLabels() { document.body.classList.toggle("icon-tabs", !store.get("tabLabels", true)); }
-function renderGeneralCard() {
-  const check = (key, on, text, note, after) => {
-    const box = h("input", { type: "checkbox", name: key, onchange: () => { store.set(key, box.checked); after?.(); toast(t("saved")); } });
-    box.checked = store.get(key, on);
-    return h("div", {}, h("label", { class: "check" }, box, h("span", {}, t(text))), h("p", { class: "note" }, t(note)));
-  };
-  $("#card-general").replaceChildren(foldHead(t("general")),
-    h("div", { class: "grid" },
-      field(t("uiLanguage"), choice([["fa", "فارسی"], ["en", "English"]], L.lang, (v) => setLanguage(v), { id: "set-lang" })),
-      field(t("theme"), choice([["light", t("themeLight")], ["dark", t("themeDark")]], L.theme(), (v) => { L.setTheme(v); toast(t("saved")); }, { id: "set-theme" }))),
-    check("tabLabels", true, "tabLabels", "tabLabelsNote", tabLabels),
-    check("showOutside", true, "showOutside", "showOutsideNote"),
-    h("p", { class: "note" }, t("generalNote")));
-}
 
-/* ---- CON-33: the memory: rules every Claude and Codex gets, on any account; for all projects or one ---- */
+/* ---- CON-33: the memory: rules every Claude and Codex gets, on any account; for all projects or one.
+   CON-105: a folder for all projects, then one per project; each rule folds to its title. CON-106: export as Markdown ---- */
+const memOpen = new Set();  // the folders and rules open now: a save draws the page again and keeps them open
+function memTitle(text) { const line = text.split("\n")[0]; return line.length > 80 ? line.slice(0, 79) + "…" : line; }
+function memMarkdown(groups) {
+  const day = new Date().toISOString().slice(0, 10);
+  return `# ${t("memory")} (${day})\n` + groups.map(([name, items]) => `\n## ${name || t("allProjects")}\n\n` +
+    items.map((i) => "- " + i.text.split("\n").join("\n  ")).join("\n") + "\n").join("");
+}
+function memExport(groups, slug) {
+  const url = URL.createObjectURL(new Blob([memMarkdown(groups)], { type: "text/markdown" }));
+  const a = h("a", { class: "button", href: url, download: `memory-${slug}-${new Date().toISOString().slice(0, 10)}.md`, hidden: true });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(t("memoryExported"));
+}
 async function renderMemory() {
   const el = $("#card-memory"); if (!el) return;
   const projects = (S.st.projects || []).map((p) => p.name);
@@ -221,46 +563,79 @@ async function renderMemory() {
   };
   if (!S.memory) { try { S.memory = await api("/api/memory"); } catch (e) { S.memory = { items: [], max: 0, used: 0 }; toast(e.message, "error"); } }
   const m = S.memory;
-  const row = (i) => h("div", { class: "mem-row" },
+  const n = $("#set-mem-n"); if (n) n.textContent = m.items.length ? t("rulesN", { n: L.num(m.items.length) }) : "";
+  const fold = (key, cls, head, ...body) => {
+    const d = h("details", { class: cls, open: memOpen.has(key) || null }, h("summary", {}, ...head), ...body);
+    d.addEventListener("toggle", () => d.open ? memOpen.add(key) : memOpen.delete(key));
+    return d;
+  };
+  const rule = (i) => fold("r:" + i.id, "mem-rule",
+    [h("span", { class: "mem-title", dir: "auto" }, memTitle(i.text)), icon("down", 16)],
     h("div", { class: "mem-text", dir: "auto" }, i.text),
-    h("span", { class: "chip small", dir: "auto" }, i.project ? "📁 " + i.project : t("allProjects")),
-    iconButton("edit", t("edit"), async () => {
-      const text = await askText(t("editRule"), i.text); if (!text.trim() || text === i.text) return;
-      save("/api/memory/edit", { id: i.id, text, project: i.project }, t("saved"));
-    }),
-    iconButton("trash", t("remove"), async () => {
-      if (!await ask(t("removeRuleAsk"), t("remove"), true)) return;
-      save("/api/memory/remove", { id: i.id }, t("removed"));
-    }, "danger"));
+    h("div", { class: "mem-tools" },
+      i.added ? h("small", { class: "note", dir: "ltr" }, i.added) : null,
+      iconButton("edit", t("edit"), async () => {
+        const text = await askText(t("editRule"), i.text); if (!text.trim() || text === i.text) return;
+        save("/api/memory/edit", { id: i.id, text, project: i.project }, t("saved"));
+      }),
+      iconButton("trash", t("remove"), async () => {
+        if (!await ask(t("removeRuleAsk"), t("remove"), true)) return;
+        save("/api/memory/remove", { id: i.id }, t("removed"));
+      }, "danger")));
+  // the folder for all projects first, then each project that has a rule, in the order of ⚙︎ Folders
+  const names = ["", ...projects, ...m.items.map((i) => i.project).filter((p) => p && !projects.includes(p))];
+  const groups = [...new Set(names)].map((p) => [p, m.items.filter((i) => (i.project || "") === p)]).filter(([p, items]) => p === "" || items.length);
+  const folder = ([p, items]) => fold("f:" + p, "mem-folder" + (p ? "" : " all"),
+    [p ? projectLabel(p, 16) : h("span", { class: "proj-label" }, icon("globe", 16), h("span", { class: "proj-name" }, t("allProjects"))),
+      h("span", { class: "chip small", dir: "auto" }, L.num(items.length)),
+      items.length ? iconButton("download", t("exportMemoryOf", { p: p || t("allProjects") }), (e) => { e.preventDefault(); e.stopPropagation(); memExport([[p, items]], p || "all-projects"); }) : null,
+      icon("down", 16)],
+    h("div", { class: "mem-list" }, ...(items.length ? items.map(rule) : [h("p", { class: "note" }, t("memoryEmpty"))])));
   const area = h("textarea", { name: "text", rows: 2, dir: "auto", required: true, placeholder: t("rulePlaceholder") });
   let scope = "";
   const form = h("form", { class: "add-form", onsubmit: (e) => { e.preventDefault(); save("/api/memory/add", { text: area.value, project: scope }, t("memorySaved")); } },
     field(t("newRule"), area),
     field(t("ruleFor"), choice(scopeOpts, "", (v) => (scope = v))),
-    h("div", { class: "actions start" }, h("button", { type: "submit", class: "primary", "data-icon": "plus" }, t("add"))));
-  el.replaceChildren(foldHead(t("memory")),
+    h("div", { class: "actions start" }, button({ type: "submit", class: "primary", "data-icon": "plus" }, t("add"))));
+  el.replaceChildren(...[
+    pageHead(t("memory"), "memory-title", ...(m.items.length ? [button({ id: "mem-export-all", "data-icon": "download", onclick: () => memExport(groups.filter(([, items]) => items.length), "all") }, t("exportAll"))] : [])),
     h("p", { class: "note" }, t("memoryNote")),
-    h("div", { class: "mem-list" }, ...(m.items.length ? m.items.map(row) : [h("p", { class: "note" }, t("memoryEmpty"))])),
+    h("div", { class: "mem-folders" }, ...groups.map(folder)),
     h("small", { class: "note", dir: "auto" }, t("memoryUsed", { n: L.num(m.used), m: L.num(m.max) })),
-    form);
+    form].filter(Boolean));
   drawIcons(el);
 }
 
 /* ---- CON-35: the console itself: its version, its data folder, and Restart (reads everything again from the store) ---- */
 function renderConsoleCard() {
-  $("#card-console").replaceChildren(foldHead(t("consoleCard")),
+  $("#card-console").replaceChildren(pageHead(t("consoleCard")),
     h("dl", { class: "facts" },
       h("dt", {}, t("version")), h("dd", { dir: "ltr" }, "v" + (S.st.server_version || "")),
       h("dt", {}, t("dataFolder")), h("dd", { dir: "ltr", class: "mono" }, S.st.home || "")),
     h("p", { class: "note" }, t("dataFolderNote")),
-    h("div", { class: "actions start" }, h("button", { type: "button", "data-icon": "refresh", onclick: restartConsole }, t("restart")),
-      h("button", { type: "button", id: "btn-hard", "data-icon": "refresh", onclick: hardRefresh }, t("hardRefresh")),
+    h("div", { class: "actions start" }, button({ type: "button", "data-icon": "refresh", onclick: restartConsole }, t("restart")),
+      button({ type: "button", id: "btn-hard", "data-icon": "refresh", onclick: hardRefresh }, t("hardRefresh")),
       S.st.can_update && updateButton()),
     h("p", { class: "note" }, t("hardRefreshNote")),
     h("p", { class: "note" }, t(S.st.inside_agent ? "restartNote" : "restartReloadNote")),
     S.st.can_update && h("p", { class: "note" }, t("updateNote")));
   drawIcons($("#card-console"));
   if (updating) drawUpdate(updating);
+  else if (S.st.can_update) api("/api/update").then((st) => { if (!updating && st.state === "waiting") drawUpdate(st); }).catch(() => {});
+}
+/* ---- CON-19: the 🐚 Shell is on by default; this switch turns it off and on ---- */
+function shellSwitch() {
+  return setSwitch("terminal", "shell_enabled", "shellSwitch", "shellSwitchNote", S.st.shell_enabled !== false, async (box) => {
+    try { S.st = { ...S.st, ...await api("/api/settings", { shell_enabled: box.checked }) }; closeTerm(); toast(t("saved")); }
+    catch (e) { box.checked = !box.checked; toast(e.message, "error"); }
+  });
+}
+/* ---- CON-67: Automatic update: the console checks by itself and installs only when nothing is working and nobody uses it ---- */
+function autoUpdateSwitch() {
+  return setSwitch("download", "auto_update", "autoUpdate", "autoUpdateNote", S.st.auto_update !== false, async (box) => {
+    try { S.st = { ...S.st, ...await api("/api/settings", { auto_update: box.checked }) }; toast(t("saved")); }
+    catch (e) { box.checked = !box.checked; toast(e.message, "error"); }
+  });
 }
 
 /* ---- CON-53: Check for update. The agent downloads the newest release from Dalan, checks its signature and hash, and
@@ -268,7 +643,7 @@ function renderConsoleCard() {
    new version), then the page waits for the console and loads again. ---- */
 let updating = null;   // the step on the button while a run goes on
 function updateButton() {
-  return h("button", { type: "button", id: "btn-update", class: "update-btn", "data-icon": "download", onclick: checkUpdate },
+  return button({ type: "button", id: "btn-update", class: "update-btn", "data-icon": "download", onclick: checkUpdate },
     h("span", { class: "update-text", "aria-live": "polite" }, t("checkUpdate")));
 }
 const versions = (from, to) => h("bdi", { dir: "ltr", class: "mono" }, to && to !== from ? `${from} → ${to}` : from);
@@ -276,14 +651,15 @@ const versions = (from, to) => h("bdi", { dir: "ltr", class: "mono" }, to && to 
 function drawUpdate(step) {
   const b = $("#btn-update"); if (!b) return;
   const busy = ["checking", "downloading", "verifying", "ready"].includes(step.state);
-  b.disabled = busy; b.classList.toggle("busy", busy); b.classList.toggle("done", step.state === "ready");
-  b.style.setProperty("--p", step.state === "downloading" && step.percent >= 0 ? step.percent + "%" : step.state === "verifying" || step.state === "ready" ? "100%" : "0%");
+  b.disabled = busy; b.classList.toggle("busy", busy); b.classList.toggle("done", step.state === "ready" || step.state === "waiting");
+  b.style.setProperty("--p", step.state === "downloading" && step.percent >= 0 ? step.percent + "%" : ["verifying", "ready", "waiting"].includes(step.state) ? "100%" : "0%");
   const text = b.querySelector(".update-text");
   const words = {
     checking: [t("updChecking")],
     downloading: [t("updDownloading"), " ", versions(step.to), step.percent >= 0 ? ` · ${L.num(step.percent)}${L.lang === "fa" ? "٪" : "%"}` : ""],
     verifying: [t("updVerifying")],
     ready: [versions(step.from, step.to), " · ", t("updRestarting")],
+    waiting: [versions(step.from, step.to), " · ", t("updWaiting")],
   }[step.state] || [t("checkUpdate")];
   text.replaceChildren(...words);
 }
@@ -341,21 +717,142 @@ async function restartConsole() {
   toast(t("restartSlow"), "error");
 }
 
-/** The always-visible head of a folding card: its title, extra buttons, the arrow. */
-function foldHead(title, id, ...extra) {
-  return h("summary", {}, h("h2", { class: "card-title", id }, title), h("span", { class: "fold-end" }, ...extra, icon("down", 18)));
+/** A page's head: its title (shown big at the top of the page, so here only for screen readers) and its extra buttons. */
+function pageHead(title, id, ...extra) {
+  const h2 = h("h2", { class: "card-title sr-only", id }, title);
+  return extra.length ? h("div", { class: "card-head page-tools" }, h2, h("span", { class: "fold-end" }, ...extra)) : h2;
+}
+
+/* ---- CON-78: Settings is one list, like a phone's: the accounts on top, then groups of rows; a row with › opens its own
+   page (#settings/<page>) with a back button; switches and the language change in the list itself ---- */
+const SET_PAGES = { chat: "chat", models: "models", accounts: "accounts", codex: "codexAccounts", memory: "memory", folders: "folders", saving: "saving", plugins: "plugins", console: "consoleCard", log: "log" };
+/** The settings page in the address (#settings/models), or "" for the list. */
+function setPageOf(hash = location.hash) {
+  const [v, p] = hash.slice(1).split("/");
+  return v === "settings" && p in SET_PAGES ? p : "";
+}
+let setFromList = false;  // the page was opened from the list: the back button is the browser's back
+function openSetPage(page) { setFromList = true; S.setPage = page; location.hash = "settings/" + page; drawSetPage(); }
+function setBack() {
+  if (setFromList) { setFromList = false; history.back(); return; }
+  location.replace("#settings");
+}
+/** Shows the list or one page, with its title and the back button. */
+function drawSetPage() {
+  let p = S.setPage || "";
+  if (p === "codex" && !codexThere()) p = S.setPage = "";
+  if (!$("#set-home")) return;
+  $("#set-home").hidden = !!p;
+  for (const k in SET_PAGES) $("#card-" + k).hidden = k !== p;
+  $("#set-back").hidden = !p;
+  $("#set-title").textContent = t(p ? SET_PAGES[p] : "settings");
+  $("#view-settings").scrollTop = 0;
+  if (p === "log") loadLog();
+}
+
+/* the parts of the list */
+const usedPct = (n) => L.num(n) + (L.lang === "fa" ? "٪" : "%");
+/** A row that opens a page (or does something): its icon, its name, a short value, then ›. */
+function setRow(iconName, label, value, onclick, { valueId, ...props } = {}) {
+  return button({ class: "set-row", onclick, ...props }, icon(iconName),
+    h("span", { class: "set-label" }, label), h("span", { class: "set-value", dir: "auto", id: valueId }, value || ""), icon("next", 18));
+}
+/** An on/off row: its icon, its name with one short line under it, the switch at the end. */
+function setSwitch(iconName, name, label, note, on, onchange) {
+  const box = h("input", { type: "checkbox", role: "switch", class: "switch", name, onchange: () => onchange(box) });
+  box.checked = on;
+  return h("label", { class: "set-row set-toggle" }, icon(iconName),
+    h("span", { class: "set-label" }, t(label), h("small", { class: "note" }, t(note))), box);
+}
+/** A local on/off kept on this device. */
+function setLocal(iconName, key, label, note, after) {
+  return setSwitch(iconName, key, label, note, store.get(key, true), (box) => { store.set(key, box.checked); after?.(); toast(t("saved")); });
+}
+const setGroup = (title, ...rows) => h("section", { class: "set-group" },
+  title && h("h2", { class: "set-group-title" }, title), h("div", { class: "set-list" }, ...rows.filter(Boolean)));
+
+/** The accounts on top: Claude, then Codex; a tap makes one the default, ··· opens its page. */
+function renderSetAccounts() {
+  const el = $("#set-accts"); if (!el) return;
+  const row = (engine, a, on, label, detail, pick, page) => h("div", { class: "set-row acct-item" + (on ? " on" : "") },
+    button({ class: "set-pick", role: "radio", "aria-checked": String(on), "data-engine": engine, "data-account": a.name, onclick: () => !on && pick(a.name) },
+      icon(a.name === "pc" ? "monitor" : "user"),
+      h("span", { class: "set-label" }, h("b", { dir: "auto" }, label), h("small", { class: "note", dir: "auto" }, detail)),
+      on ? icon("check", 18) : h("span", { class: "set-tick" })),
+    iconButton("more", t("accountMenu"), () => openSetPage(page), "acct-more"));
+  const usage = (name) => {
+    const f = usedOf(name, "five_hour"), w = usedOf(name, "seven_day");
+    return [f != null && `${t("fiveHour")} ${usedPct(f)}`, w != null && `${t("weekly")} ${usedPct(w)}`].filter(Boolean).join(" · ");
+  };
+  const claude = (S.st.accounts || []).map((a) => row("claude", a, a.name === (S.st.default_account || "pc"), acctLabel(a.name),
+    ["Claude", usage(a.name)].filter(Boolean).join(" · "), setDefault, "accounts"));
+  const codex = codexThere() ? (S.st.codex_accounts || []).map((a) => row("codex", a, a.name === (S.st.default_codex_account || "pc"), codexLabel(a.name),
+    "Codex", setCodexDefault, "codex")) : [];
+  el.replaceChildren(h("div", { class: "set-list", role: "radiogroup", "aria-label": t("accounts") }, ...claude, ...codex,
+    button({ class: "set-row set-add", id: "set-add-account", onclick: () => {
+      openSetPage("accounts");
+      const { add } = accountForms(); add.hidden = false; add.elements.name.focus();
+    } }, icon("plus"), h("span", { class: "set-label" }, t("addAccount")))));
+}
+
+/** CON-79: the theme as three small pictures of the page. */
+function themePicker() {
+  const opt = (v, label) => h("label", { class: "theme-opt" },
+    h("input", { type: "radio", name: "theme", value: v, checked: L.themePick() === v, onchange: () => { L.setTheme(v); toast(t("saved")); } }),
+    h("span", { class: "theme-pic theme-" + v, "aria-hidden": "true" }, h("i"), h("i"), h("b")),
+    h("span", {}, label));
+  return h("div", { class: "theme-opts", role: "radiogroup", "aria-label": t("theme") },
+    opt("light", t("themeLight")), opt("dark", t("themeDark")), opt("system", t("themeSystem")));
+}
+
+/** CON-80: Sign out: the cookie ends on the console, this device forgets the page, then Dalan ends the passkey login. */
+async function signOut() {
+  if (!await ask(t("signOutAsk"), t("signOut"), true)) return;
+  let next = "./";
+  try { next = (await api("/api/logout", {})).next || next; } catch (e) { toast(e.message, "error"); return; }
+  try { localStorage.clear(); sessionStorage.clear(); } catch {}
+  try {
+    for (const r of await navigator.serviceWorker?.getRegistrations() ?? []) await r.unregister();
+    for (const k of await caches?.keys() ?? []) await caches.delete(k);
+  } catch {}
+  location.replace(next);
+}
+
+function renderSetHome() {
+  const el = $("#set-home"); if (!el) return;
+  const st = S.st, ps = st.projects || [];
+  el.replaceChildren(
+    h("div", { id: "set-accts" }),
+    setGroup(t("groupAi"),
+      setRow("chat", t("chat"), $("#top-setup")?.textContent.trim(), () => openSetPage("chat"), { "data-page": "chat" }),
+      setRow("bot", t("models"), enginesOn(st.models).map((e) => ENGINE_NAME[e]).join(" · "), () => openSetPage("models"), { "data-page": "models" }),
+      setRow("chart", t("tokenHistory"), "", () => openHistory(), { id: "btn-token-history" }),
+      setRow("book", t("memory"), "", () => openSetPage("memory"), { "data-page": "memory", valueId: "set-mem-n" }),
+      setRow("folder", t("folders"), L.num(ps.length), () => openSetPage("folders"), { "data-page": "folders" }),
+      setRow("bolt", t("saving"), st.compact?.auto === false ? "" : t("how_auto"), () => openSetPage("saving"), { "data-page": "saving" }),
+      setRow("box", t("plugins"), pluginsMissing(), () => openSetPage("plugins"), { "data-page": "plugins", valueId: "set-plugins-n" })),
+    setGroup(t("groupApp"),
+      h("label", { class: "set-row" }, icon("globe"), h("span", { class: "set-label" }, t("uiLanguage")),
+        choice([["fa", "فارسی"], ["en", "English"]], L.lang, (v) => setLanguage(v), { id: "set-lang" })),
+      setLocal("phone", "tabLabels", "tabLabels", "tabLabelsNote", tabLabels),
+      setLocal("archive", "showOutside", "showOutside", "showOutsideNote"),
+      shellSwitch(),
+      st.can_update && autoUpdateSwitch(),
+      setRow("power", t("consoleCard"), "v" + String(st.server_version || "").split("+")[0], () => openSetPage("console"), { "data-page": "console" }),
+      // CON-96: Dalan's device page (SITE-61): a QR for another phone or computer, only for this passkey session.
+      button({ class: "set-row", id: "btn-add-device", onclick: () => location.assign("/.dalan/passkey/device?r=%2F") }, icon("phone"),
+        h("span", { class: "set-label" }, t("addDevice"), h("small", { class: "note" }, t("addDeviceNote"))), icon("next", 18)),
+      setRow("edit", t("log"), "", () => openSetPage("log"), { "data-page": "log" })),
+    setGroup(t("groupLook"), themePicker()),
+    h("div", { class: "set-list" }, button({ class: "set-row danger", id: "btn-signout", onclick: signOut }, icon("exit"), h("span", { class: "set-label" }, t("signOut")))));
+  renderSetAccounts();
 }
 
 function renderSettings() {
   if (!S.st) return;
   S.memory = null;  // read again: a chat may have saved a rule
-  // every card folds; open/closed is kept per browser, Projects and the log start closed
-  const closed = ["folders", "log"];
-  $("#settings").replaceChildren(...["general", "chat", "accounts", "memory", "folders", "console", "log"].map((k) => {
-    const d = h("details", { class: "card fold", id: "card-" + k });
-    d.open = store.get("fold." + k, !closed.includes(k));
-    d.addEventListener("toggle", () => store.set("fold." + k, d.open));
-    return d;
-  }));
-  renderGeneralCard(); renderChatCard(); renderAccounts(); renderMemory(); renderFolders(); renderConsoleCard(); renderLog();
+  $("#settings").replaceChildren(h("div", { id: "set-home", class: "set-home" }),
+    ...Object.keys(SET_PAGES).map((k) => h("section", { class: "card set-card", id: "card-" + k, hidden: true })));
+  renderChatCard(); renderModelsCard(); renderAccounts(); renderCodex(); renderMemory(); renderFolders(); renderSaving(); renderPlugins(); renderConsoleCard(); renderLog();
+  renderSetHome(); drawSetPage(); loadPlugins();
 }

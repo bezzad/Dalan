@@ -18,11 +18,13 @@ dalan console serve             # http://127.0.0.1:8792
 
 | File | What |
 |---|---|
-| `store` | settings, gateway secret, cookie key, accounts and their tokens, archive, titles, session projects and accounts, Codex threads, the memory (CON-33). One JSON document (`"v": 1`), AES-GCM sealed (`DLC1` + nonce + tag + ciphertext), written to a temp file, flushed, renamed |
-| `key` | the 32-byte key of this PC (DPAPI on Windows and the Keychain on macOS come later). Never in the binary; a copied `store` opens nowhere else |
+| `store` | settings, gateway secret, cookie key, accounts and their tokens, archive, titles, session projects and accounts, Codex threads, Codex accounts (name, label, note) and each session's Codex account, the memory (CON-33). One JSON document (`"v": 1`), AES-GCM sealed (`DLC1` + nonce + tag + ciphertext), written to a temp file, flushed, renamed |
+| `key` | the 32-byte key of this PC (Windows: sealed with DPAPI for this user, CON-84). Never in the binary; a copied `store` opens nowhere else |
 | `audit.sealed` | the audit log: one sealed line per event, appended; `dalan console audit` reads it |
 | `runtime/` | the 0600 `--settings` file of each running Claude (it holds the account's token), deleted when that Claude ends and at every start |
 | `locks/` | one lock file per open session |
+| (in `store`) `pr_watch` | CON-92: {sid: [pull request]} the agent watches with `gh pr view` (`PrWatch.cs`) |
+| `codex/NAME/` | a Codex account's `CODEX_HOME` (CON-62): its own `auth.json` (written by Codex), links to every other entry of `~/.codex` |
 
 Uploads go to `~/.cache/dalan/console-uploads` (`DALAN_CONSOLE_UPLOADS`), kept 7 days: Claude may read them, while
 the console folder is in every Claude's deny rules.
@@ -36,14 +38,15 @@ shell get no Claude token. The console never writes `~/.claude/settings.json`.
 
 ## Shell (CON-19)
 
-Off by default; only `dalan console shell on` turns it on (the page gets 403). Refused for root. A new shell needs a
-login newer than `shell_reauth` (600 s). A shell no page has watched for `shell_idle` (900 s) is closed. A real pty:
-`posix_openpt` + `posix_spawn` with `POSIX_SPAWN_SETSID`, behind `IPty`; Windows ConPTY goes behind the same interface.
+On by default; ⚙︎ Settings › Console or `dalan console shell off` turns it off (the page gets 403 only for the public address). Refused for root. A new shell needs a
+login newer than `shell_reauth` (600 s). The page has tabs, one per shell (CON-71); when no page has watched any shell for `shell_idle` (900 s), all are closed. A real pty:
+`posix_openpt` + `posix_spawn` with `POSIX_SPAWN_SETSID` on Linux and macOS, ConPTY on Windows (`Windows.cs`), behind `IPty` (CON-84).
 
 ## Code
 
 `Program` (the `dalan console` commands), `Store` (paths, key, seal, store), `Audit`, `Config` (settings, folder
 policy), `Accounts` (accounts, child env, settings files, processes, HTTP clients), `Http` (a small HTTP/1.1 server and
 SSE), `Auth` (gateway secret, Dalan passkey guard, cookie, CSRF), `Api` (routes), `Sessions`, `Chat`, `Term`, `Pty`,
-`Memory` (the shared memory and the remember marker), `Usage` (limits and titles), `Health`, `Json`, `Libc`. JSON is `JsonNode` only (no reflection); P/Invoke is source
+`Programs` (CON-84: a program on PATH, an npm `.cmd`, a Windows command line, folder rules), `Windows` (DPAPI key, ConPTY),
+`Memory` (the shared memory and the remember marker), `PrWatch` (CON-92..94: pull requests a session printed, their badges, the message to the session), `Usage` (limits and titles), `History` (token history, CON-73: read from the transcripts, nothing stored), `Health`, `Json`, `Libc`. JSON is `JsonNode` only (no reflection); P/Invoke is source
 generated. Warnings are errors, so an AOT or trimming warning fails the build.

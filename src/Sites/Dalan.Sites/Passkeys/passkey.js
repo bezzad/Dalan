@@ -1,16 +1,18 @@
-// SITE-30, SITE-31, SITE-55, SITE-56: the script of Dalan's passkey page on a site host (PasskeyPage.cs inlines it with the
+// SITE-30, SITE-31, SITE-55, SITE-56, SITE-59: the script of Dalan's passkey page on a site host (PasskeyPage.cs inlines it with the
 // answer's nonce). The page's <main> says what it is: data-kind "login" or "register", data-mark "1" when this browser has the
-// device mark (SITE-54), data-login "1" when the site is in mode passkey. The browser tests (tests/client-e2e/passkey.spec.ts)
+// device mark (SITE-54), data-login "1" when the site is in mode passkey, data-add "0" when Dalan's login may not add a device (the
+// owner has a passkey or a console lock, SITE-60): then a failure shows the new-device line, never Dalan's login. The browser tests (tests/client-e2e/passkey.spec.ts)
 // run this file as it is.
 (() => {
   const main = document.querySelector("main");
   const kind = main.dataset.kind, mark = main.dataset.mark === "1", passkeySite = main.dataset.login === "1";
+  const open = main.dataset.add !== "0";
   const token = kind === "register" ? location.hash.slice(1) : "";
   const back = new URLSearchParams(location.search).get("r") || "/";
   if (token) history.replaceState(null, "", location.pathname);
   const addUrl = "/.dalan/passkey/add?r=" + encodeURIComponent(back);
   const go = document.getElementById("go"), error = document.getElementById("error"), name = document.getElementById("name");
-  const add = document.getElementById("add");
+  const add = document.getElementById("add"), hint = document.getElementById("hint"), newDevice = document.getElementById("newdevice");
   if (add) add.href = addUrl;
   if (name) name.value = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad"
     : /Mac/.test(navigator.userAgent) ? "Mac" : /Android/.test(navigator.userAgent) ? "Android"
@@ -65,13 +67,13 @@
     try {
       publicKey = await options("login");
     } catch (failure) {
-      if (failure && failure.error === "no_passkey") return location.replace(addUrl);
+      if (open && failure && failure.error === "no_passkey") return location.replace(addUrl);
       return failed(failure, auto);
     }
     try {
       await finish("login", await get(publicKey));
     } catch (failure) {
-      if (!mark && failure && failure.name === "NotAllowedError") return location.replace(addUrl);
+      if (open && !mark && failure && failure.name === "NotAllowedError") return location.replace(addUrl);
       failed(failure, auto);
     }
   }
@@ -96,8 +98,12 @@
     // A browser that wants a tap refuses the first, automatic try: that is not the owner's cancel.
     if (auto && failure && failure.name === "NotAllowedError") say("برای ادامه دکمه‌ی بالا را بزنید.", "Tap the button above to go on.");
     else show(failure);
+    // SITE-59: Windows with no "Windows Hello" choice (no PIN), or Chrome that tries only Google Password Manager.
+    if (hint && !auto && /Windows/.test(navigator.userAgent) && !(failure && failure.error)) hint.hidden = false;
     if (kind === "login") go.textContent = "دوباره · Try again";
-    if (add) add.hidden = false;
+    if (add && open) add.hidden = false;
+    // SITE-60: a new device comes only from a device that has the passkey.
+    if (newDevice && !open) newDevice.hidden = false;
     go.disabled = false;
   }
   go.addEventListener("click", () => {

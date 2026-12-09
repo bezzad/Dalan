@@ -18,8 +18,11 @@ static partial class Accounts
     [GeneratedRegex(@"^sk-ant-[A-Za-z0-9_\-]{20,}$")]
     private static partial Regex TokenRe();
 
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Spaces();
+    [GeneratedRegex(@"[\s\p{Cf}]+")]
+    private static partial Regex Invisible();  // spaces, and zero-width marks a phone or chat app adds when copying
+
+    [GeneratedRegex(@"[\u2010-\u2015\u2212]")]
+    private static partial Regex Dashes();
 
     public static bool ValidName(string? n) => n != null && NameRe().IsMatch(n);
 
@@ -39,7 +42,7 @@ static partial class Accounts
     public static void Add(string name, string token, string note = "", string label = "")
     {
         if (!ValidName(name) || name == PC) throw new ArgumentException("name: letters, digits, _ . - (1-40), not 'pc'");
-        token = Spaces().Replace(token ?? "", "");  // a pasted token often wraps
+        token = Dashes().Replace(Invisible().Replace(token ?? "", ""), "-");  // CON-86: a pasted token often wraps or carries marks
         if (!TokenRe().IsMatch(token)) throw new ArgumentException("token: paste the sk-ant-… line `claude setup-token` prints");
         Store.Update(d => ((JsonObject)d["accounts"]!)[name] = new JsonObject
         {
@@ -75,13 +78,6 @@ static partial class Accounts
 
     /// <summary>The account of new sessions: the saved one when it still exists, else pc.</summary>
     public static string Default(Cfg cfg) => cfg.Raw.Str("default_account", PC) is var n && Exists(n) ? n : PC;
-
-    public static void SetDefault(string name)
-    {
-        if (!Exists(name) || Default(Cfg.Load()) == name) return;
-        Cfg.Set(c => c["default_account"] = name);
-        Audit.Write("settings_changed", ("user", "chat"), ("default_account", name));
-    }
 
     // ---- what a spawned Claude gets -----------------------------------------------------------------------------
     public const string Local = "ollama:";  // a model id starting with this runs on the local Ollama (no account)
@@ -123,6 +119,15 @@ static partial class Accounts
         if (!env.ContainsKey("LANG")) env["LANG"] = "C.UTF-8";
     }
 
+    /// <summary>CON-81: a Codex process: no Claude token, and Codex's own folder first on PATH, because an npm or nvm
+    /// install keeps `node` there and a service's PATH often misses it.</summary>
+    public static void CodexEnv(IDictionary<string, string?> env, string codex)
+    {
+        NoClaudeEnv(env);
+        if (Path.GetDirectoryName(codex) is { Length: > 0 } dir)
+            env["PATH"] = env.TryGetValue("PATH", out var p) && p is { Length: > 0 } ? dir + Path.PathSeparator + p : dir;
+    }
+
     /// <summary>The --settings file of one spawned Claude (0600 in runtime/, deleted when it ends): the token key
     /// (always), deny rules and the project's other folders. A local model gets the Ollama env instead.</summary>
     public static string RunSettings(Cfg cfg, string cwd, string account, string model, string? project)
@@ -156,14 +161,27 @@ static partial class Accounts
 
     static readonly string[] DefaultCodex = ["default"];
 
-    /// <summary>What the page's pickers offer: each engine's models (Claude's with the local ones) and efforts.</summary>
+    public static readonly string[] Engines = ["claude", "codex", "ollama"];
+
+    /// <summary>What the page's pickers offer: each engine's models that are on (Claude's with the local ones) and efforts;
+    /// for ⚙︎ Models (CON-74) also the full lists, the custom ones and what is off.</summary>
     public static JsonObject Models(Cfg cfg)
     {
-        var claude = ClaudeModels.Concat(cfg.Raw.Strings("claude_models")).Distinct().Concat(LocalModels(cfg));
-        var codex = DefaultCodex.Concat(cfg.Raw.Strings("codex_models")).Distinct();
+        var local = LocalModels(cfg);
+        var claude = ClaudeModels.Concat(cfg.Raw.Strings("claude_models")).Distinct().Concat(local).ToList();
+        var codex = DefaultCodex.Concat(cfg.Raw.Strings("codex_models")).Distinct().ToList();
+        var enginesOff = cfg.Raw.Strings("engines_off").Where(Engines.Contains).ToList();
+        var off = cfg.Raw.O("models_off");
+        List<string> Off(string engine) => off.Strings(engine).Where(m => m != "default").Distinct().ToList();
+        List<string> On(List<string> all, string engine) => all.Where(m => !Off(engine).Contains(m)
+            && !(enginesOff.Contains("ollama") && m.StartsWith(Local, StringComparison.Ordinal))).ToList();
         return new JsonObject
         {
-            ["claude"] = J.Arr(claude), ["codex"] = J.Arr(codex),
+            ["claude"] = J.Arr(On(claude, "claude")), ["codex"] = J.Arr(On(codex, "codex")),
+            ["all"] = new JsonObject { ["claude"] = J.Arr(claude), ["codex"] = J.Arr(codex) },
+            ["custom"] = new JsonObject { ["claude"] = J.Arr(cfg.Raw.Strings("claude_models")), ["codex"] = J.Arr(cfg.Raw.Strings("codex_models")) },
+            ["off"] = new JsonObject { ["claude"] = J.Arr(Off("claude")), ["codex"] = J.Arr(Off("codex")) },
+            ["engines_off"] = J.Arr(enginesOff),
             ["efforts"] = new JsonObject { ["claude"] = J.Arr(ClaudeEfforts), ["codex"] = J.Arr(CodexEfforts) },
             ["codex_installed"] = Proc.Which(cfg.Codex) != null,
         };
@@ -184,23 +202,92 @@ static partial class Accounts
 /// <summary>Processes: PATH lookup, a short command's output, and (Linux) the command lines of every process.</summary>
 static class Proc
 {
-    public static string? Which(string cmd)
+    public static string? Which(string cmd) => Programs.Find(cmd, Environment.GetEnvironmentVariable("PATH") ?? "",
+        Environment.GetEnvironmentVariable("PATHEXT"), OperatingSystem.IsWindows(), File.Exists);
+
+    /// <summary>CON-84: argv as the OS runs it. Windows: the full path with its extension, and an npm `.cmd` launcher
+    /// replaced by the program it runs (cmd.exe would cut an argument at its first new line). Elsewhere: as is.</summary>
+    public static List<string> Resolve(IReadOnlyList<string> argv)
     {
-        if (cmd.Contains('/')) return File.Exists(cmd) ? cmd : null;
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        if (!OperatingSystem.IsWindows() || Which(argv[0]) is not { } path) return [.. argv];
+        if (!path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".bat", StringComparison.OrdinalIgnoreCase))
+            return [path, .. argv.Skip(1)];
+        string text;
+        try { text = File.ReadAllText(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { text = ""; }
+        return Programs.Shim(text, Path.GetDirectoryName(path)!, File.Exists, Which) is { } target
+            ? [.. target, .. argv.Skip(1)]
+            : ["cmd.exe", "/d", "/c", path, .. argv.Skip(1)];
+    }
+
+    /// <summary>A ProcessStartInfo for argv (resolved, CON-84), with no shell and no window.</summary>
+    public static ProcessStartInfo Info(IReadOnlyList<string> argv)
+    {
+        var a = Resolve(argv);
+        // Windows: the agent in the background has no console, so a child would open its own window without this.
+        var psi = new ProcessStartInfo(a[0]) { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var x in a.Skip(1)) psi.ArgumentList.Add(x);
+        return psi;
+    }
+
+    /// <summary>CON-81: Codex from the `codex` setting or PATH, else from the usual install folders (npm, nvm, fnm,
+    /// Volta, Bun, pnpm, Homebrew), which a service's PATH often misses. A path found there is saved as the `codex`
+    /// setting, so the next look is one file check; when that file goes, the search runs again.</summary>
+    public static string? Codex(Cfg cfg)
+    {
+        var set = cfg.Raw.Str("codex", "codex");
+        if ((Which(set) ?? Which("codex")) is { } found) return found;
+        foreach (var dir in CodexDirs())
         {
-            var p = Path.Combine(dir, cmd);
-            if (File.Exists(p)) return p;
+            var f = Path.Combine(dir, "codex");
+            if (!File.Exists(f)) continue;
+            cfg.Raw["codex"] = f;
+            Cfg.Set(c => c["codex"] = f);
+            Audit.Write("codex_found", ("path", f));
+            return f;
         }
         return null;
+    }
+
+    static readonly string[] HomeCodexDirs = [".local/bin", ".npm-global/bin", ".npm-packages/bin", ".volta/bin", ".bun/bin", ".local/share/pnpm", ".yarn/bin"];
+
+    static List<string> CodexDirs()
+    {
+        var home = Paths.User;
+        var dirs = new List<string>();
+        try  // npm's own prefix (`npm config set prefix`)
+        {
+            var npmrc = Path.Combine(home, ".npmrc");
+            if (File.Exists(npmrc))
+                foreach (var line in File.ReadLines(npmrc))
+                    if (line.Split('=', 2) is [var k, var v] && k.Trim() == "prefix" && v.Trim() is { Length: > 0 } pre)
+                        dirs.Add(Path.Combine(pre.StartsWith('~') ? home + pre[1..] : pre, "bin"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        dirs.AddRange(HomeCodexDirs.Select(d => Path.Combine(home, d)));
+        dirs.AddRange(Newest(Path.Combine(home, ".nvm/versions/node"), "bin"));
+        dirs.AddRange(Newest(Path.Combine(home, ".local/share/fnm/node-versions"), "installation/bin"));
+        dirs.AddRange(["/usr/local/bin", "/opt/homebrew/bin", "/home/linuxbrew/.linuxbrew/bin", "/snap/bin"]);
+        return dirs;
+    }
+
+    /// <summary>The version folders under root (v22.1.0, …), newest first, each with sub.</summary>
+    static List<string> Newest(string root, string sub)
+    {
+        try
+        {
+            return Directory.GetDirectories(root)
+                .OrderByDescending(d => Version.TryParse(Path.GetFileName(d).TrimStart('v'), out var v) ? v : new Version())
+                .Select(d => Path.Combine(d, sub)).ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
     /// <summary>The stdout of argv (stderr when stdout is empty), or null when it cannot run or takes too long.</summary>
     public static string? Run(IEnumerable<string> argv, int timeoutMs = 20000, Action<IDictionary<string, string?>>? env = null, string? cwd = null)
     {
-        var a = argv.ToList();
-        var psi = new ProcessStartInfo(a[0]) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false };
-        foreach (var x in a.Skip(1)) psi.ArgumentList.Add(x);
+        var psi = Info(argv.ToList());
+        psi.RedirectStandardOutput = psi.RedirectStandardError = psi.RedirectStandardInput = true;
         if (cwd != null) psi.WorkingDirectory = cwd;
         env?.Invoke(psi.Environment);
         try

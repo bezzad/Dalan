@@ -15,12 +15,12 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ☑️ Auth failures in the audit log at most once a minute (then a count)
 
 ## Settings and accounts
-- ✅ The page cannot set `shell_enabled` or `public_url` (403) [`test_page_cannot_turn_on_the_shell_or_set_the_url`]
+- ✅ The page turns `shell_enabled` off and on; it cannot set `public_url` (403) [`test_page_turns_the_shell_off_and_on_but_cannot_set_the_url`]
 - ✅ Projects: saved resolved; missing folder, `/`, no name: 400 [`test_projects`]
 - ✅ Default account: own setting only, unknown: 400; `~/.claude/settings.json` never written, no backup [`test_default_account_never_writes_claude_settings`]
 - ✅ Accounts: add (token cleaned of spaces, checked), list without token, remove [`test_accounts_never_show_a_token`]
 - ✅ `info --json` keeps {enabled, url, shell, local, secret_set}; no `accounts import` [`test_cli`]
-- ✅ One session, one account: the chip switches only its session; the default account is for new sessions only; a session reopens on its own account [`test_one_session_one_account`] (CON-32)
+- ✅ One session, one account: the chip switches only its session; the Settings default moves every open session and new ones; a session reopens on its own account [`test_one_session_one_account`] (CON-32)
 
 ## Storage
 - ✅ One folder 0700; `store`, `key`, `audit.sealed` 0600; no token, secret or audit text in the clear; no temp file left [`test_one_folder_sealed_and_private`]
@@ -45,7 +45,7 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ☑️ `[[console:end]]`/`[[console:archive]]` markers hidden and acted on after the turn; message mid-answer goes to Claude; config switch refused while answering; interrupt; limited turn resumes after a switch; context ring; rate events update usage; Codex turns with the other engine's missed context; Ollama models; chats nobody watches closed after 30 min
 
 ## Terminal
-- ✅ Shell off: error; on (CLI only): a real pty (`tty` is /dev/pts), no Claude token in its env, exit code [`test_shell_off_then_on`]
+- ✅ Shell off: error; on (CLI or ⚙︎ Settings): a real pty (`tty` is /dev/pts), no Claude token in its env, exit code [`test_shell_off_then_on`]
 - ✅ Upload: uploads folder, safe name, 0600 [`test_upload_goes_to_the_uploads_folder`]
 - ✅ Photo: kept in memory, never on disk; only a signed-in page gets it; Claude gets an image block and no path; Codex a 0600 temp file deleted after the turn [`test_a_photo_stays_in_memory_and_goes_as_an_image_block`] (CON-54)
 - ✅ Photo in the history: a link from the transcript, not the bytes; a session outside the projects is refused [`test_a_photo_in_the_transcript_shows_in_the_history`] (CON-54)
@@ -53,3 +53,4 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Restart: an account added by the CLI shows on the page; Restart under `serve` reloads and keeps running; the CLI prints the folder [`test_cli_account_shows_and_restart_reloads`] (CON-35)
 - ✅ Memory: every Claude gets its project's rules (not another project's), an account switch keeps them, a change reaches the open chat at its next message; Codex gets them before its first turn only; page add/edit/remove, too long refused, audited [`test_memory_for_every_account_and_engine`] (CON-33)
 - ✅ Remember: the engine's marker becomes a card, the marker is not shown, the memory changes only on the owner's yes [`test_memory_for_every_account_and_engine`] (CON-34)
+- ✅ Codex outside PATH: found in the usual install folders (npm, nvm, …), saved and audited; a turn has its folder first on PATH [`test_codex_found_outside_path`] (CON-81)

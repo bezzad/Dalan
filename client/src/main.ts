@@ -26,6 +26,9 @@ import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/mod
 import { Theme, themeButton } from "./theme.ts";
 import { sendView, viewCounter } from "./views.ts";
 import { keepMenusInside } from "./menuFit.ts";
+import { checkConsole, knownConsole } from "./consoles.ts";
+import { supportBubble } from "./support.ts";
+import { guideQuery } from "./setupFlow.ts";
 import { keepUpdated } from "./update.ts";
 
 const language = new Language(document.documentElement, localStorage);
@@ -36,6 +39,8 @@ let app: App | null = null;
 let live: Live | null = null;
 let screen: Screen | null = null;
 let auth: AuthSettings | null = null;
+const supportToken = location.pathname === "/support/verify" ? new URLSearchParams(location.hash.slice(1)).get("token") ?? "" : "";
+if (supportToken) history.replaceState(null, "", "/support/verify");
 // CLI-113: each page shown is counted once, with no cookie and no personal data (ADM-23).
 const countView = viewCounter(sendView);
 // CLI-75: the ring on the bot's icon in a chat, on the Dalan mark elsewhere.
@@ -61,6 +66,19 @@ function show(element: HTMLElement): void {
   document.querySelector("link[rel=apple-touch-icon]")?.setAttribute("href", links.appleIcon);
   document.body.replaceChildren(element, toastRegion(), connection.status);
   countView(location.pathname);
+  const path = location.pathname;
+  if (element.classList.contains("login") || /^\/guide\/(?:bot|site|domain|console|login)$/.test(path) || path === "/dashboard" || path.startsWith("/dashboard/")) {
+    const kind = path === "/guide/bot" ? "bot" : path === "/guide/site" ? "site" : null;
+    const guideName = kind ? guideQuery(kind, location.search).name : null;
+    const appName = /^\/dashboard\/(?:bots|apps)\/([a-z0-9][a-z0-9_-]*)$/i.exec(path)?.[1];
+    document.body.append(supportBubble({ language, loggedIn: app !== null, email: app?.user.email ?? null, go: navigate }, path, () => {
+      const rawName = element.querySelector<HTMLElement>("[data-support-app]")?.dataset.supportApp || guideName || appName;
+      const rawError = element.querySelector<HTMLElement>("[data-support-error]")?.dataset.supportError;
+      const name = rawName && /^[a-z0-9][a-z0-9_.-]*$/i.test(rawName) ? rawName : undefined;
+      const error = rawError && /^[a-z0-9_-]+$/i.test(rawError) ? rawError : undefined;
+      return { name, error };
+    }));
+  }
   // CLI-131: the cookie pill, until this browser has made a choice.
   if (showsNotice(location.pathname, consent.choice)) document.body.append(cookieNotice(consent, language.current, navigate));
   connection.apply();
@@ -148,21 +166,30 @@ function userArea(face = false): HTMLElement {
   const current = app;
   // CLI-78: the name and the phone or email, then groups with an icon per item and a line between groups.
   const second = menuSecondLine(current.user);
-  const lines = userMenuGroups(current.user).map(group => group.map(entry => h("button", {
-    type: "button", class: "item", onclick: () => entry.path === null ? current.logout() : navigate(entry.path),
-  }, glyph(entry.glyph), h("span", {}, t(entry.text)))));
-  // CLI-45: the chat header has no theme button; the theme is a line of the menu, in its own group before Log out.
-  if (face) lines.splice(lines.length - 1, 0, [themeButton(theme, t, true)]);
-  const groups = lines.flatMap((group, index) => [
-    ...(index > 0 ? [h("hr", {})] : []),
-    ...group,
-  ]);
-  return h("details", { class: face ? "menu user face" : "menu user" },
+  // CLI-181: "My consoles" only for a user who has a console; asked now and at each opening, the panel drawn again on a change.
+  const groups = () => {
+    const lines = userMenuGroups(current.user, knownConsole(current.user)).map(group => group.map(entry => h("button", {
+      type: "button", class: "item", onclick: () => entry.path === null ? current.logout() : navigate(entry.path),
+    }, glyph(entry.glyph), h("span", {}, t(entry.text)))));
+    // CLI-45: the chat header has no theme button; the theme is a line of the menu, in its own group before Log out.
+    if (face) lines.splice(lines.length - 1, 0, [themeButton(theme, t, true)]);
+    return lines.flatMap((group, index) => [
+      ...(index > 0 ? [h("hr", {})] : []),
+      ...group,
+    ]);
+  };
+  const who = h("div", { class: "who" }, h("strong", { dir: "auto" }, current.user.name), ...(second ? [h("span", { class: "note", dir: "ltr" }, second)] : []));
+  const panel = h("div", { class: "panel" }, who, ...groups());
+  const redraw = () => panel.replaceChildren(who, ...groups());
+  const menu = h("details", { class: face ? "menu user face" : "menu user" },
     h("summary", { "aria-label": current.user.name, title: current.user.name },
       face ? h("span", { class: "avatar" }, initial(current.user.name)) : h("bdi", {}, current.user.name)),
-    h("div", { class: "panel" },
-      h("div", { class: "who" }, h("strong", { dir: "auto" }, current.user.name), ...(second ? [h("span", { class: "note", dir: "ltr" }, second)] : [])),
-      ...groups));
+    panel);
+  checkConsole(current.user, redraw, false);
+  menu.addEventListener("toggle", () => {
+    if (menu.open) checkConsole(current.user, redraw);
+  });
+  return menu;
 }
 
 /** CLI-96: the bell of a signed-in user; drawn anew with each screen, so its count is new on each screen change. */
@@ -185,6 +212,7 @@ function publicPage(page: PublicPage, loggedIn: boolean): HTMLElement {
     language,
     loggedIn,
     email: app?.user.email ?? null,
+    supportToken,
     user: app?.user ?? null,
     go: navigate,
     enter: loggedIn ? () => navigate("/chats") : () => showLogin(),

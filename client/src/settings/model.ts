@@ -5,7 +5,7 @@ import type { TextKey } from "../i18n.ts";
 import { builderView, keysShown, type BuilderState } from "../panels.ts";
 
 export type SectionId =
-  | "chats" | "bots" | "apps"
+  | "chats" | "bots" | "apps" | "consoles"
   | "profile" | "security" | "inbox" | "notifications" | "preferences" | "keys"
   | "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup";
 export type GroupId = "workspace" | "account" | "building" | "admin";
@@ -33,6 +33,8 @@ export const sections: readonly Section[] = [
   { id: "chats", group: "workspace", glyph: "chats", title: "chats", help: null },
   { id: "bots", group: "workspace", glyph: "bots", title: "myBots", help: null },
   { id: "apps", group: "workspace", glyph: "apps", title: "myApps", help: null },
+  // CLI-181: in the side menu and the user menu only for a user who has a console.
+  { id: "consoles", group: "workspace", glyph: "terminal", title: "myConsoles", help: null },
   { id: "profile", group: "account", glyph: "profile", title: "sectionProfile", help: "sectionProfileHelp" },
   { id: "security", group: "account", glyph: "shield", title: "sectionSecurity", help: "sectionSecurityHelp" },
   { id: "inbox", group: "account", glyph: "inbox", title: "inboxPage", help: "inboxPageHelp" },
@@ -69,7 +71,7 @@ export function sectionPath(id: SectionId): string {
 const isAdminSection = (section: Section) => section.group === "admin";
 
 /** CLI-93: the address of one user's or one bot's page in the admin dashboard. */
-export function adminDetailPath(section: "users" | "adminBots", id: number): string {
+export function adminDetailPath(section: "users" | "adminBots" | "messages", id: number): string {
   return `${sectionPath(section)}/${id}`;
 }
 
@@ -80,10 +82,11 @@ function visible(section: Section, user: SettingsUser): boolean {
   return section.id !== "keys" || keysShown(user);
 }
 
-/** The side menu: groups with their sections. A group with no section is left out. */
-export function dashboardMenu(user: SettingsUser): { group: GroupId; title: TextKey; sections: Section[] }[] {
+/** The side menu: groups with their sections. A group with no section is left out. My consoles only with a console (CLI-181). */
+export function dashboardMenu(user: SettingsUser, hasConsole = false): { group: GroupId; title: TextKey; sections: Section[] }[] {
   return (["workspace", "account", "building", "admin"] as const)
-    .map(group => ({ group, title: groupTitles[group], sections: sections.filter(section => section.group === group && visible(section, user)) }))
+    .map(group => ({ group, title: groupTitles[group], sections: sections.filter(section =>
+      section.group === group && visible(section, user) && (section.id !== "consoles" || hasConsole)) }))
     .filter(entry => entry.sections.length > 0);
 }
 
@@ -116,8 +119,8 @@ export function dashboardTarget(path: string, search: string, user: SettingsUser
     return { section: "profile", path: sectionPath("profile") };
   }
   // CLI-93: a user's or a bot's page in the admin dashboard; the same "Not found" as every admin address for anyone else.
-  const detail = /^\/dashboard\/admin\/(users|bots)\/([1-9][0-9]*)$/.exec(path);
-  if (detail) return user.admin ? { section: detail[1] === "users" ? "users" : "adminBots", path, sub: detail[2]! } : { section: null, path, notFound: true };
+  const detail = /^\/dashboard\/admin\/(users|bots|messages)\/([1-9][0-9]*)$/.exec(path);
+  if (detail) return user.admin ? { section: detail[1] === "bots" ? "adminBots" : detail[1] === "messages" ? "messages" : "users", path, sub: detail[2]! } : { section: null, path, notFound: true };
   const bot = /^\/dashboard\/bots\/(new|[A-Za-z][A-Za-z0-9_]*)$/.exec(path)?.[1];
   if (bot) return builderView(user) === "bots" ? { section: "bots", path, sub: bot } : toBots;
   // CLI-140: an app's page; a site name is a-z, 0-9 and "-", not at either end (SITE-01).
@@ -131,7 +134,7 @@ export function dashboardTarget(path: string, search: string, user: SettingsUser
 
 /** CLI-81: the old address of a page and its place in the dashboard; null for any other address. The query stays. */
 export function dashboardAddress(path: string): string | null {
-  if (path === "/chats" || path === "/apps") return `${dashboardPath}${path}`;
+  if (path === "/chats" || path === "/apps" || path === "/consoles") return `${dashboardPath}${path}`;
   if (path === "/bots" || /^\/bots\/(new|[A-Za-z][A-Za-z0-9_]*)$/.test(path)) return `${dashboardPath}${path}`;
   if (path === "/account") return dashboardPath;
   if (/^\/account\/[a-z]+$/.test(path)) return `${dashboardPath}${path.slice("/account".length)}`;
@@ -169,7 +172,7 @@ export function loginMethods(user: SettingsUser, githubLogin: boolean): LoginMet
 }
 
 export interface MenuItem {
-  id: "myBots" | "chats" | "myApps" | "dashboard" | "logout";
+  id: "myBots" | "chats" | "myApps" | "myConsoles" | "dashboard" | "logout";
   glyph: GlyphName;
   text: TextKey;
   /** Null for Log out, which is an action. */
@@ -178,14 +181,15 @@ export interface MenuItem {
 
 /**
  * CLI-78: the user menu groups: (My bots, Chats, My apps), (Dashboard), (Log out). Dashboard opens /dashboard for everyone
- * (owner, 2026-11-27); Settings and Admin are in its side menu.
+ * (owner, 2026-11-27); Settings and Admin are in its side menu. CLI-181: "My consoles" after My apps, only with a console.
  */
-export function userMenuGroups(_user: { admin: boolean }): MenuItem[][] {
+export function userMenuGroups(_user: { admin: boolean }, hasConsole = false): MenuItem[][] {
   return [
     [
       { id: "myBots", glyph: "bots", text: "myBots", path: sectionPath("bots") },
       { id: "chats", glyph: "chats", text: "chats", path: sectionPath("chats") },
       { id: "myApps", glyph: "apps", text: "myApps", path: sectionPath("apps") },
+      ...(hasConsole ? [{ id: "myConsoles", glyph: "terminal", text: "myConsoles", path: sectionPath("consoles") } satisfies MenuItem] : []),
     ],
     [{ id: "dashboard", glyph: "grid", text: "dashboard", path: dashboardPath }],
     [{ id: "logout", glyph: "logout", text: "logout", path: null }],

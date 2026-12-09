@@ -12,7 +12,7 @@ class Hub
     readonly List<JsonNode> backlog = new();
     public readonly HashSet<Sse> Subs = new();
     public double Seen = Sessions.Now;
-    long seq;
+    long seq, lost;  // lost: the last event the backlog dropped that was not a streaming piece (CON-77)
     readonly string run = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4));
 
     public void Emit(JsonObject ev)
@@ -21,8 +21,20 @@ class Hub
         lock (Gate)
         {
             ev["n"] = ++seq;
+            if (ev.Str("t") is "user" or "assistant" or "done" && ev["at"] == null) ev["at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds();  // CON-114
+            // CON-77: a full text makes its streaming pieces useless; when full, the oldest piece goes before any text or tool
+            if (ev.Str("t") == "assistant") backlog.RemoveAll(IsDelta);
             backlog.Add(ev);
-            if (backlog.Count > Backlog) backlog.RemoveAt(0);
+            if (backlog.Count > Backlog)
+            {
+                var i = backlog.FindIndex(IsDelta);
+                if (i < 0)
+                {
+                    i = 0;
+                    lost = backlog[0]["n"]!.GetValue<long>();
+                }
+                backlog.RemoveAt(i);
+            }
             subs = Subs.ToList();
         }
         foreach (var s in subs) if (!s.Send(ev)) Leave(s);
@@ -33,19 +45,24 @@ class Hub
     public virtual void Join(Sse s)
     {
         List<JsonNode> back;
-        long last;
+        long last, gone;
         lock (Gate)
         {
             Subs.Add(s);
             back = backlog.ToList();
-            last = seq;
+            (last, gone) = (seq, lost);
         }
-        s.Send(new JsonObject { ["t"] = "hello", ["last"] = last, ["run"] = run });
+        s.Send(new JsonObject { ["t"] = "hello", ["last"] = last, ["run"] = run, ["lost"] = gone });
         foreach (var ev in back) s.Send(ev);
         foreach (var ev in Waiting()) s.Send(ev);
     }
 
     protected virtual IEnumerable<JsonObject> Waiting() => [];
+
+    static bool IsDelta(JsonNode? e) => e is JsonObject o && o.Str("t") == "delta";
+
+    /// <summary>CON-77: the last event number and the run, for a page that reads the transcript and then follows.</summary>
+    public (long Seq, string Run) Mark() { lock (Gate) return (seq, run); }
 
     public void Leave(Sse s)
     {
@@ -70,7 +87,9 @@ sealed partial class Chat : Hub
     const string EndPrompt = "You run inside a web console. When the user says they are done and asks you to close or end this " +
         "session, answer in one short line and put [[console:end]] on its own last line; when they ask to archive " +
         "it, use [[console:archive]] instead. The console then ends the session after your reply. Never use these " +
-        "markers otherwise.";
+        "markers otherwise.\n\nThe console watches every GitHub pull request link you print and tells you in a new message when " +
+        "its CI passes or fails, or when it is merged or closed. After you open or push to a pull request, you need not wait for " +
+        "its CI: end your turn and say you wait for it.";
     const string ResumeText = "The account was switched (the last one hit its usage limit). Continue where you stopped.";
     static readonly Dictionary<string, long> Windows = new();  // model -> its context window, from the last result
 
@@ -82,12 +101,18 @@ sealed partial class Chat : Hub
 
     readonly Cfg cfg;
     public readonly string Cwd, Who;
+    bool edited;  // CON-115: this turn used a tool able to change files
     public readonly string? Project;
     public string Account;
+    public string CodexAccount;  // CON-64: the Codex account of this chat
     public string? Sid;
     public string Engine, Model, Effort, Mode;
     public bool Busy, Closed;
     public string? Fork;  // a session busy elsewhere: the first start copies it (--fork-session) into a new id
+    public string? ThreadId;  // CON-125: this chat is a thread (a worker) of a main session
+    bool orchestrator;        // CON-122: this Claude was told it is the orchestrator (threads on, not a thread)
+    bool threadTurn, asked;   // CON-123, CON-125: a thread's turn runs; its reply asked the owner
+    string lastReply = "";
     readonly Dictionary<string, JsonObject> pending = new();
     Process? proc, codex;
     string? settings;
@@ -97,14 +122,23 @@ sealed partial class Chat : Hub
     double thinking;
     readonly long[] ctx = [0, 200000];
     string? endAfter, nextAccount;
+    JsonObject? nextSetup;  // CON-104: a setup picked while answering: the next message uses it
     string? memo, codexMemo;  // CON-33: the memory text the running Claude, and this chat's Codex thread, were given
+    readonly Dictionary<string, bool> sends = new();  // CON-113: the page's message ids and whether each was taken
+    readonly Queue<string> sendOrder = new();
     readonly Dictionary<string, string> remembers = new();  // CON-34: rules an engine proposed, waiting for the owner
     bool limited;
+    string? limitedUntil;  // CON-98: when the account's full limit resets (ISO), when known
+    double lastTurn;       // CON-100: when this visit's last turn ended (0: none yet, so the cache is not known warm)
+    bool compacted;        // CON-100: compacted (or tried) since the last turn: not again until a new one
+    string? compactWhy;    // CON-100: why the console compacts now (limit, idle, switch, carry); null: the owner or Claude
+    string? parent;        // CON-101: the session this new one carries on, until it has its own id
+    bool carrying;         // CON-101: the carried text's turn: compact after it when still big
     readonly string newKey = "new:" + Guid.NewGuid().ToString("N");
 
-    Chat(Cfg cfg, string cwd, string account, string? sid, string who, string engine, string model, string effort, string mode, string? project)
+    Chat(Cfg cfg, string cwd, string account, string codexAccount, string? sid, string who, string engine, string model, string effort, string mode, string? project)
     {
-        (this.cfg, Cwd, Account, Sid, Who, Project) = (cfg, cwd, account, sid, who, project);
+        (this.cfg, Cwd, Account, CodexAccount, Sid, Who, Project) = (cfg, cwd, account, codexAccount, sid, who, project);
         (Engine, Model, Effort) = (engine, model, effort);
         Mode = Modes.Contains(mode) ? mode : "default";
         if (model.Contains("[1m]")) ctx[1] = 1000000;
@@ -115,10 +149,16 @@ sealed partial class Chat : Hub
 
     JsonObject SetupJson() => new() { ["engine"] = Engine, ["model"] = Model, ["effort"] = Effort, ["mode"] = Mode, ["project"] = Project };
 
+    /// <summary>CON-98: the account hit its limit on this chat's last answer, and its reset time has not come yet.</summary>
+    public bool IsLimited => limited && !(DateTimeOffset.TryParse(limitedUntil, out var at) && at <= DateTimeOffset.Now);
+    public string? LimitedUntil => IsLimited ? limitedUntil : null;
+
     public JsonObject State(bool? busy = null)
     {
-        var o = new JsonObject { ["t"] = "state", ["account"] = Account, ["cwd"] = Cwd, ["sid"] = Sid, ["busy"] = busy ?? Busy };
+        var o = new JsonObject { ["t"] = "state", ["account"] = Account, ["codex_account"] = CodexAccount, ["cwd"] = Cwd, ["sid"] = Sid, ["busy"] = busy ?? Busy, ["next_account"] = nextAccount,
+            ["limited"] = IsLimited, ["limited_until"] = IsLimited ? limitedUntil : null };
         foreach (var (k, v) in SetupJson()) o[k] = v?.DeepClone();
+        foreach (var (k, v) in nextSetup ?? []) o[k] = v?.DeepClone();  // CON-104: the setup the next message uses
         return o;
     }
 
@@ -126,14 +166,77 @@ sealed partial class Chat : Hub
     {
         base.Join(s);
         s.Send(State());
+        s.Send(PrWatch.Event(Sid));  // CON-93
+    }
+
+    // ---- CON-94: the PR watch tells the session ----------------------------------------------------------------------
+    readonly List<string> tells = new();
+
+    /// <summary>The session's open chat gets the new list of its pull requests.</summary>
+    public static void Notice(string sid, JsonObject ev)
+    {
+        Chat? c;
+        lock (All) All.TryGetValue(sid, out c);
+        c?.Emit(ev);
+    }
+
+    /// <summary>Tell a session something from the console: now when idle, after its turn when busy; a session with no
+    /// open chat is opened on its own account. False when it cannot be told now (busy elsewhere on the PC).</summary>
+    public static bool Tell(Cfg cfg, string sid, string text, string? model = null)
+    {
+        Chat? c;
+        lock (All) All.TryGetValue(sid, out c);
+        if (c == null || c.Closed)
+        {
+            var setup = model != null ? new JsonObject { ["model"] = model } : new JsonObject();  // CON-122: a thread reopens on its model
+            (c, var why) = Open(cfg, sid, Accounts.Default(cfg), CodexAccounts.Default(cfg), null, "console", setup, false, null);
+            if (c == null)
+            {
+                Audit.Write("console_not_told", ("sid", sid), ("why", why));
+                return false;
+            }
+        }
+        Audit.Write("console_told", ("sid", sid), ("text", text.Length > 200 ? text[..200] : text));
+        return c.Post(text);
+    }
+
+    /// <summary>A console message to this chat: now when idle, after its turn when busy. False when it is closed.</summary>
+    public bool Post(string text)
+    {
+        lock (Gate)
+        {
+            if (Closed) return false;
+            if (Busy) tells.Add(text);
+            else Send(text, [], "console");
+            return true;
+        }
+    }
+
+    /// <summary>CON-123: a thread's turn ended: its state, and its main session is told (off this chat's lock).</summary>
+    void ThreadTurnEnded(bool error)
+    {
+        if (ThreadId is not { } id || !threadTurn) return;
+        threadTurn = false;
+        var (reply, q, c) = (lastReply, asked, cfg);
+        ThreadPool.QueueUserWorkItem(_ => Threads.TurnEnded(c, id, reply, q, error));
+    }
+
+    /// <summary>A turn ended: what the console waited to say goes now, as one message.</summary>
+    void FlushTells()
+    {
+        if (tells.Count == 0 || Busy || Closed) return;
+        var text = string.Join("\n\n", tells);
+        tells.Clear();
+        Send(text, [], "console");
     }
 
     // ---- process -------------------------------------------------------------------------------------------------
     List<string> Argv()
     {
         var a = new List<string> { cfg.Claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--include-partial-messages", "--permission-prompt-tool", "stdio", "--settings", settings!, "--append-system-prompt", EndPrompt + "\n\n" + memo };
-        if (Model.StartsWith(Accounts.Local)) a.AddRange(["--model", Model[Accounts.Local.Length..]]);
+            "--include-partial-messages", "--permission-prompt-tool", "stdio", "--settings", settings!, "--append-system-prompt", EndPrompt + (orchestrator ? "\n\n" + Threads.Rule : "") + "\n\n" + memo };
+        // CON-90: a local model gets a small prompt; the full one (tools, MCP, skills, CLAUDE.md: 30k+ tokens) froze a CPU for hours
+        if (Model.StartsWith(Accounts.Local)) a.AddRange(["--bare", "--model", Model[Accounts.Local.Length..]]);
         else if (Model is { Length: > 0 } and not "default") a.AddRange(["--model", Model]);
         if (Accounts.ClaudeEfforts.Contains(Effort)) a.AddRange(["--effort", Effort]);
         if (Mode != "default") a.AddRange(["--permission-mode", Mode]);
@@ -144,12 +247,14 @@ sealed partial class Chat : Hub
 
     void Start()
     {
+        lock (stderr) stderr.Clear();  // CON-87: a new process shows only its own errors
         settings = Accounts.RunSettings(cfg, Cwd, Account, Model, Project);
         memo = Memory.Prompt(Project);
-        var argv = Argv();
+        orchestrator = ThreadId == null && Cfg.Load().Threads;  // CON-122
+        var argv = Proc.Resolve(Argv());  // CON-84
         var psi = new ProcessStartInfo(argv[0])
         {
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
             WorkingDirectory = Cwd, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8,
             StandardInputEncoding = new System.Text.UTF8Encoding(false),
         };
@@ -243,11 +348,12 @@ sealed partial class Chat : Hub
         catch (InvalidOperationException) { code = -1; }
         lock (Gate)
         {
-            if ((p != proc && proc != null) || Closed) return;
-            Busy = false;
+            if (p != proc || Closed) return;  // CON-87: a process stopped on purpose (a switch) says nothing
+            (Busy, compactWhy) = (false, null);
             string err;
             lock (stderr) err = string.Join("\n", stderr.TakeLast(8));
             Emit(new JsonObject { ["t"] = "exit", ["code"] = code, ["stderr"] = err });
+            if (ThreadId != null && threadTurn) { threadTurn = false; Threads.Note(ThreadId, "failed", err); }
         }
     }
 
@@ -267,6 +373,24 @@ sealed partial class Chat : Hub
                 if (o.Str("session_id") is { Length: > 0 } sid && Sid == null) Adopt(sid);
                 Emit(new JsonObject { ["t"] = "init", ["sid"] = Sid, ["model"] = o["model"]?.DeepClone(), ["cwd"] = o["cwd"]?.DeepClone(), ["mode"] = o["permissionMode"]?.DeepClone() });
                 break;
+            case "system" when o.Str("subtype") == "status":  // CON-99: Claude works on a compact, or it failed
+                if (o.Str("status") == "compacting") Emit(new JsonObject { ["t"] = "compact", ["state"] = "start", ["why"] = compactWhy });
+                else if (o.Str("compact_result") is { Length: > 0 } cr && cr != "success") Emit(new JsonObject { ["t"] = "compact", ["state"] = "failed", ["why"] = compactWhy });
+                break;
+            case "system" when o.Str("subtype") == "compact_boundary":  // CON-99: the tokens before and after
+            {
+                var m = o.O("compact_metadata");
+                var post = m.Long("post_tokens");
+                compacted = true;
+                if (post > 0)
+                {
+                    ctx[0] = post;
+                    Emit(new JsonObject { ["t"] = "ctx", ["used"] = post, ["max"] = ctx[1] });
+                }
+                Audit.Write("compacted", ("sid", Sid), ("account", Account), ("trigger", m.Str("trigger")), ("why", compactWhy), ("pre", m.Long("pre_tokens")), ("post", post));
+                Emit(new JsonObject { ["t"] = "compact", ["state"] = "done", ["trigger"] = m.Str("trigger"), ["why"] = compactWhy, ["pre"] = m.Long("pre_tokens"), ["post"] = post });
+                break;
+            }
             case "stream_event":
             {
                 if (o.Str("parent_tool_use_id").Length > 0) return;
@@ -299,8 +423,18 @@ sealed partial class Chat : Hub
                             endAfter = endAfter == "archive" || m.Groups[1].Value == "archive" ? "archive" : "end";
                         text = EndMark().Replace(text, "\n").Trim();
                         (text, var proposed) = Memory.Take(text);
+                        List<(string Title, string Task)> tasks = [];
+                        if (orchestrator) (text, tasks) = Threads.Take(text);  // CON-122
+                        else if (ThreadId != null)  // CON-125
+                        {
+                            (text, var q) = Threads.TakeAsk(text);
+                            asked |= q;
+                        }
+                        if (text.Length > 0) lastReply = text;
+                        PrWatch.Scan(cfg, Sid, text);  // CON-92
                         if (text.Length > 0) Emit(new JsonObject { ["t"] = "assistant", ["text"] = text });
                         foreach (var rule in proposed) Propose(rule, "claude");  // the card after the reply
+                        if (tasks.Count > 0) ThreadPool.QueueUserWorkItem(_ => Threads.Hand(cfg, this, tasks));  // never under this chat's lock
                         if (turns.Count > 0 && turns[^1].Engine == "claude") turns[^1] = turns[^1] with { Reply = text };
                     }
                     else if (b.Str("type") == "tool_use")
@@ -308,6 +442,7 @@ sealed partial class Chat : Hub
                         var summary = Sessions.ShortInput(b["input"]);
                         Emit(new JsonObject { ["t"] = "tool", ["id"] = b.Str("id"), ["name"] = b.Str("name"), ["summary"] = summary, ["input"] = Audit.Scrub(b["input"] ?? new JsonObject()) });
                         Audit.Write("tool_call", ("sid", Sid), ("account", Account), ("tool", b.Str("name")), ("input", summary));
+                        if (b.Str("name") is "Edit" or "Write" or "MultiEdit" or "NotebookEdit" or "Bash") edited = true;  // CON-115
                     }
                 }
                 break;
@@ -317,6 +452,7 @@ sealed partial class Chat : Hub
                 {
                     var c = b["content"];
                     var text = c is JsonValue ? c.Text() : Sessions.TextOf(c);
+                    PrWatch.Scan(cfg, Sid, text);  // CON-92: gh pr create prints the link
                     Emit(new JsonObject { ["t"] = "result", ["id"] = b.Str("tool_use_id"), ["error"] = b.Bool("is_error"), ["text"] = text.Length > 3000 ? text[..3000] : text });
                 }
                 break;
@@ -334,7 +470,14 @@ sealed partial class Chat : Hub
             {
                 var info = o.O("rate_limit_info");
                 Usage.Note(Account, info);  // the header's limits follow every answer, not only the 1-minute reads
-                if (info.Str("status") == "rejected") limited = true;
+                lock (Warned)  // CON-100: the account's first warning: its warm chats are compacted
+                    if (info.Str("status") == "allowed_warning") Warned.TryAdd(Account, Sessions.Now);
+                    else if (info.Str("status") == "allowed") Warned.Remove(Account);
+                if (info.Str("status") == "rejected")  // CON-98: red dot and the reset time
+                {
+                    (limited, limitedUntil) = (true, Usage.ResetAt(info) ?? limitedUntil);
+                    Emit(State());
+                }
                 if (info.Str("status") is { Length: > 0 } st && st != "allowed")
                     Emit(new JsonObject { ["t"] = "rate", ["status"] = st, ["type"] = info["rateLimitType"]?.DeepClone(), ["used"] = info["utilization"]?.DeepClone(), ["resets"] = info["resetsAt"]?.DeepClone() });
                 break;
@@ -345,6 +488,8 @@ sealed partial class Chat : Hub
     void OnResult(JsonObject o)
     {
         Busy = false;
+        lastTurn = Sessions.Now;
+        compactWhy = null;
         var w = o.O("modelUsage").Select(kv => kv.Value.Long("contextWindow")).DefaultIfEmpty(0).Max();
         if (w > 0) lock (Windows) Windows[Model] = w;
         if (w > 0 && w != ctx[1])
@@ -353,7 +498,11 @@ sealed partial class Chat : Hub
             Emit(new JsonObject { ["t"] = "ctx", ["used"] = ctx[0], ["max"] = w });
         }
         var isError = o.Bool("is_error");
-        if (isError && LimitText().IsMatch(o["result"]?.ToString() ?? "")) limited = true;
+        if (isError && LimitText().IsMatch(o["result"]?.ToString() ?? ""))
+        {
+            (limited, limitedUntil) = (true, limitedUntil ?? Usage.FullResetOf(Account));
+            Emit(State(false));
+        }
         Health.Ok();
         Emit(new JsonObject
         {
@@ -362,6 +511,9 @@ sealed partial class Chat : Hub
         });
         if (Sid != null && Titles.Get(Sid).Length == 0 && turns.Count > 0 && Sessions.Find(cfg, Sid) is { } s && !s.Bool("named"))
             Titles.Want(Sid, Account, turns[0].User);
+        if (edited) Plugins.AfterTurn(cfg, Cwd, Project);  // CON-115: the code index catches up
+        edited = false;
+        ThreadTurnEnded(isError);
         if (endAfter != null) End(endAfter == "archive", "Claude");
         else if (nextAccount != null)
         {
@@ -369,6 +521,12 @@ sealed partial class Chat : Hub
             nextAccount = null;
             SwitchAccount(name);
         }
+        else if (carrying)  // CON-101: the carried text is still big: compact it on the new account
+        {
+            carrying = false;
+            Compact("carry");
+        }
+        FlushTells();  // CON-94
     }
 
     protected override IEnumerable<JsonObject> Waiting()
@@ -419,8 +577,13 @@ sealed partial class Chat : Hub
         Sid = sid;
         lock (All) All[sid] = this;
         Sessions.Adopt(sid, "chat");
+        Sessions.SetOrigin(sid);  // CON-110: made here, by Dalan
         Sessions.SetProject(sid, Project);
         Sessions.SetAccount(sid, Account);
+        Sessions.SetEngine(sid, Engine);
+        CodexAccounts.SetOf(sid, CodexAccount);
+        if (parent != null) Sessions.SetParent(sid, parent);  // CON-101: one thread with the session it carries on
+        if (ThreadId != null) Threads.Adopt(ThreadId, sid, this);  // CON-122
         Audit.Write("session_created", ("sid", sid), ("cwd", Cwd), ("account", Account), ("who", Who), ("project", Project));
         var key = Fork == null ? newKey : null;  // a Codex thread started before the id moves to it
         if (key != null && Store.Doc.O("codex_threads").Str(key) is { Length: > 0 } th)
@@ -449,6 +612,7 @@ sealed partial class Chat : Hub
             return;
         }
         pending[rid] = new JsonObject { ["tool"] = tool, ["input"] = input.DeepClone() };
+        if (ThreadId != null) Threads.Note(ThreadId, "waiting");  // CON-123
         Audit.Write("permission_asked", ("sid", Sid), ("tool", tool), ("input", summary));
         Emit(new JsonObject
         {
@@ -465,6 +629,7 @@ sealed partial class Chat : Hub
             : new JsonObject { ["behavior"] = "deny", ["message"] = message.Length > 0 ? message : "The owner denied this in the web console." };
         Write(new JsonObject { ["type"] = "control_response", ["response"] = new JsonObject { ["subtype"] = "success", ["request_id"] = rid, ["response"] = resp } });
         if (!known) return;
+        if (ThreadId != null && pending.Count == 0 && Busy) Threads.Note(ThreadId, "working");  // CON-123
         Audit.Write("permission_" + (allow ? "allowed" : "denied"), ("sid", Sid), ("tool", p!.Str("tool")), ("input", Sessions.ShortInput(p!["input"])), ("by", by));
         Emit(new JsonObject { ["t"] = "permission_done", ["id"] = rid, ["allow"] = allow, ["by"] = by });
     }
@@ -481,7 +646,28 @@ sealed partial class Chat : Hub
         {
             switch (msg.Str("t"))
             {
-                case "send": Send(msg.Str("text").Trim(), msg.A("images").Select(i => i?.ToString() ?? "").Where(i => i.Length > 0).ToList()); break;
+                case "send":
+                {
+                    // CON-113: one id is taken once; a resent id (its ack was lost) only hears its ack again
+                    var id = msg.Str("id");
+                    lock (sends)
+                    {
+                        if (id.Length > 0 && sends.TryGetValue(id, out var was)) { Emit(Ack(id, was)); break; }
+                        var ok = Send(msg.Str("text").Trim(), msg.A("images").Select(i => i?.ToString() ?? "").Where(i => i.Length > 0).ToList());
+                        // CON-112: only the owner's own message, once it is taken, brings an archived session back
+                        if (ok && Sid is { } back && Sessions.Archived().Contains(back))
+                        {
+                            Sessions.SetArchived(back, false);
+                            Audit.Write("session_unarchived", ("sid", back), ("by", "message"));
+                        }
+                        if (id.Length == 0) break;
+                        sends[id] = ok;
+                        sendOrder.Enqueue(id);
+                        if (sendOrder.Count > 200) sends.Remove(sendOrder.Dequeue());
+                        Emit(Ack(id, ok));
+                    }
+                    break;
+                }
                 case "config": Configure(msg); break;
                 case "perm": Answer(msg.Str("id"), msg.Bool("allow")); break;
                 case "remember": Remember(msg.Str("id"), msg.Str("scope")); break;
@@ -494,50 +680,62 @@ sealed partial class Chat : Hub
                     Write(new JsonObject { ["type"] = "control_request", ["request_id"] = $"int-{DateTime.UtcNow.Ticks}", ["request"] = new JsonObject { ["subtype"] = "interrupt" } });
                     Audit.Write("interrupt", ("sid", Sid));
                     break;
+                case "codex_account":  // CON-64: this chat only, from its next Codex message; the default stays
+                {
+                    var cn = msg.Str("name");
+                    if (!CodexAccounts.Exists(cn)) { Emit(new JsonObject { ["t"] = "error", ["text"] = $"unknown Codex account {cn}" }); break; }
+                    SwitchCodexAccount(cn);
+                    break;
+                }
                 case "account":
                     var name = msg.Str("name");
                     if (!Accounts.Exists(name)) Emit(new JsonObject { ["t"] = "error", ["text"] = $"unknown account {name}" });
-                    else
-                    {
-                        SwitchAccount(name);
-                        if (Engine == "claude") Accounts.SetDefault(name);  // CON-32: the pick is also the default of new sessions
-                    }
+                    else SwitchAccount(name);  // CON-32: this session only; the app's default stays
                     break;
             }
         }
     }
 
-    void Send(string text, List<string> links)
+    /// <summary>A message to the AI; true when it was taken (sent now, or read mid-answer), false when refused.</summary>
+    bool Send(string text, List<string> links, string? from = null, bool quiet = false)
     {
         // CON-54: the page's photos, from memory; one that expired is said, not sent silently without it
         var photos = links.Select(l => (Link: l, Photo: Images.Get(l))).ToList();
         if (photos.Any(p => p.Photo == null))
         {
             Emit(new JsonObject { ["t"] = "error", ["text"] = "a photo has expired: attach it again" });
-            return;
+            return false;
         }
         var pics = photos.Select(p => p.Photo!.Value).ToList();
-        if (text.Length == 0 && pics.Count == 0) return;
+        if (text.Length == 0 && pics.Count == 0) return false;
+        if (!Busy && nextSetup is { } next) Configure(next);  // CON-104: the setup picked while it was answering
         var head = text.Length > 500 ? text[..500] : text;
-        var shown = new JsonObject { ["t"] = "user", ["text"] = text };
+        var shown = new JsonObject { ["t"] = "user", ["text"] = text, ["from"] = from };
         if (pics.Count > 0) shown["images"] = J.Arr(links);
-        var said = pics.Count == 0 ? text : $"{text}\n[{pics.Count} photo(s)]".TrimStart();  // for the other engine's context
+        var said = quiet ? "[the chat so far, carried from another account]"
+            : pics.Count == 0 ? text : $"{text}\n[{pics.Count} photo(s)]".TrimStart();  // for the other engine's context
         if (Busy && Engine == "claude" && Write(UserMessage(text, pics)))
         {
             // like the CLI: Claude reads a message sent mid-answer at its next step, in the same turn
             Audit.Write("prompt", ("sid", Sid), ("account", Account), ("engine", Engine), ("model", Model), ("text", head), ("queued", true), ("photos", pics.Count));
             if (turns.Count > 0) turns[^1] = turns[^1] with { User = turns[^1].User + "\n\n" + said };
             Emit(shown);
-            return;
+            Sessions.SetModel(Sid, Model);
+            return true;
         }
         if (Busy)
         {
             Emit(new JsonObject { ["t"] = "error", ["text"] = "still answering: wait, or stop it (■) first" });
-            return;
+            return false;
         }
-        Audit.Write("prompt", ("sid", Sid), ("account", Account), ("engine", Engine), ("model", Model), ("text", head), ("photos", pics.Count));
-        (Busy, limited) = (true, false);
-        Emit(shown);
+        Audit.Write("prompt", ("sid", Sid), ("account", Account), ("engine", Engine), ("model", Model), ("text", head), ("photos", pics.Count), ("from", from));
+        (Busy, limited, limitedUntil, compacted) = (true, false, null, false);
+        if (ThreadId != null)  // CON-123
+        {
+            (threadTurn, asked, lastReply) = (true, false, "");
+            Threads.Note(ThreadId, "working");
+        }
+        if (!quiet) Emit(shown);
         Emit(State(true));
         var prompt = Missed(Engine) + text;
         if (Engine == "codex" && Memory.Prompt(Project) is var m && m != codexMemo)  // CON-33: Codex hears it once, and again after a change
@@ -547,7 +745,7 @@ sealed partial class Chat : Hub
         }
         turns.Add((Engine, said, ""));
         caughtUp[Engine] = turns.Count;
-        if (Engine == "codex") { CodexTurn(prompt, pics); return; }
+        if (Engine == "codex") return Taken(CodexTurn(prompt, pics));
         if (Running && memo != Memory.Prompt(Project)) Stop();  // CON-33: the memory changed: the Claude starts again (--resume) with it
         if (!Running)
         {
@@ -556,10 +754,19 @@ sealed partial class Chat : Hub
             {
                 Busy = false;
                 Emit(new JsonObject { ["t"] = "done", ["subtype"] = "start", ["error"] = true, ["text"] = $"cannot start claude: {e.Message}" });
-                return;
+                return false;
             }
         }
-        Write(UserMessage(prompt, pics));
+        return Taken(Write(UserMessage(prompt, pics)));
+    }
+
+    static JsonObject Ack(string id, bool ok) => new() { ["t"] = "ack", ["id"] = id, ["ok"] = ok };
+
+    /// <summary>CON-107: a taken message records the model it ran on (a Codex session's model is known only here).</summary>
+    bool Taken(bool ok)
+    {
+        if (ok) Sessions.SetModel(Sid, Model);
+        return ok;
     }
 
     /// <summary>A user message for Claude: the text, then each photo as an image block (CON-54).</summary>
@@ -583,13 +790,22 @@ sealed partial class Chat : Hub
         var model = msg.Str("model") is { Length: > 0 } m ? m : Model;
         var effort = msg.Str("effort") is { Length: > 0 } e ? e : Effort;
         var mode = Modes.Contains(msg.Str("mode")) ? msg.Str("mode") : Mode;
+        if (Busy)
+        {
+            // CON-104: kept, never dropped: the next message uses it (the answer running now is not cut)
+            nextSetup = (engine, model, effort, mode) == (Engine, Model, Effort, Mode) ? null
+                : new JsonObject { ["engine"] = engine, ["model"] = model, ["effort"] = effort, ["mode"] = mode };
+            Emit(State());
+            return;
+        }
+        nextSetup = null;
         if ((engine, model, effort, mode) == (Engine, Model, Effort, Mode)) return;
-        if (Busy) { Emit(new JsonObject { ["t"] = "error", ["text"] = "answering now: stop it (■) before switching" }); return; }
         DenyAll("switch", "switch");
         Stop();
         Audit.Write("setup_switch", ("sid", Sid), ("old", SetupJson()),
             ("new", new JsonObject { ["engine"] = engine, ["model"] = model, ["effort"] = effort, ["mode"] = mode }));
         (Engine, Model, Effort, Mode) = (engine, model, effort, mode);
+        Sessions.SetEngine(Sid, Engine);  // CON-97: it reopens on this engine
         Emit(State(false));
     }
 
@@ -599,8 +815,15 @@ sealed partial class Chat : Hub
     {
         lock (Gate)
         {
-            if (Closed || name == Account) return;
-            if (Busy && codex == null) { nextAccount = name; return; }
+            if (Closed) return;
+            // CON-95: every pick is answered at once, so the page knows it arrived: the account in use, or the one after this answer
+            if (name == Account) { nextAccount = null; Emit(State()); return; }
+            if (Busy && codex == null) { nextAccount = name; Emit(State()); return; }
+            var c = Cfg.Load();
+            var carry = Engine == "claude" && Sid != null && (c.SwitchCarry == "text" || (c.SwitchCarry == "auto" && limited));
+            // CON-100: first a compact on the old account, while its cache is warm; the switch follows its answer
+            if (!carry && c.CompactBeforeSwitch && Compact("switch")) { nextAccount = name; Emit(State()); return; }
+            if (carry && Carry(name, by)) return;
             DenyAll("account switch", "switch");
             var running = Running;
             Stop();
@@ -608,7 +831,7 @@ sealed partial class Chat : Hub
             Account = name;
             Sessions.SetAccount(Sid, name);
             var resume = limited && Engine == "claude";
-            limited = false;
+            (limited, limitedUntil, lastTurn) = (false, null, 0);  // CON-100: the new account's cache is not warm
             if (Engine == "claude" && (running || resume))
             {
                 try { Start(); }
@@ -616,6 +839,93 @@ sealed partial class Chat : Hub
             }
             else Emit(State(false));
             if (resume) Send(ResumeText, []);
+        }
+    }
+
+    // ---- CON-100: compact while the cache is warm; CON-101: carry as plain text ---------------------------------------
+    static readonly Dictionary<string, double> Warned = new();  // account -> when its first limit warning came
+
+    /// <summary>Send /compact now when the chat can and is big enough; true when sent. Once per turn.</summary>
+    bool Compact(string why)
+    {
+        var c = Cfg.Load();
+        if (!c.CompactAuto || Closed || Busy || Engine != "claude" || Model.StartsWith(Accounts.Local) || !Running || IsLimited || compacted || ctx[0] < c.CompactMinTokens) return false;
+        (compacted, compactWhy, Busy) = (true, why, true);
+        Audit.Write("auto_compact", ("sid", Sid), ("account", Account), ("why", why), ("tokens", ctx[0]));
+        Emit(State(true));
+        Emit(new JsonObject { ["t"] = "compact", ["state"] = "start", ["why"] = why });
+        if (Write(UserMessage("/compact", []))) return true;
+        (compactWhy, Busy) = (null, false);
+        Emit(State(false));
+        return false;
+    }
+
+    /// <summary>Every few seconds: one warm chat at a time is compacted, when its account got a limit warning or after
+    /// compact_idle seconds without use; never once the cache (compact_cache) is gone.</summary>
+    public static void Compactor()
+    {
+        while (true)
+        {
+            Thread.Sleep(2000);
+            try
+            {
+                var c = Cfg.Load();
+                if (!c.CompactAuto) continue;
+                var open = Open();
+                if (open.Any(y => y.compactWhy != null)) continue;
+                var now = Sessions.Now;
+                foreach (var x in open.OrderByDescending(y => y.ctx[0]))
+                {
+                    var idle = now - x.lastTurn;
+                    if (x.lastTurn == 0 || idle >= c.CompactCache) continue;
+                    bool warned;
+                    lock (Warned) warned = Warned.ContainsKey(x.Account);
+                    var why = warned ? "limit" : idle >= c.CompactIdle ? "idle" : null;
+                    if (why == null) continue;
+                    bool sent;
+                    lock (x.Gate) sent = x.Compact(why);
+                    if (sent) break;
+                }
+            }
+            catch (Exception e) { Health.Error($"compactor: {e.GetType().Name}: {e.Message}"); }
+        }
+    }
+
+    /// <summary>CON-101: go on in a new session on another account with the chat as plain text (no tool output); the
+    /// two show as one thread. False when there is nothing to carry (the switch then resumes as usual).</summary>
+    bool Carry(string name, string by)
+    {
+        var old = Sid!;
+        var text = Sessions.PlainText(old, Cfg.Load().CarryMaxChars);
+        if (text.Length == 0) return false;
+        DenyAll("account switch", "switch");
+        Stop();
+        var resume = limited;
+        Audit.Write("account_switch", ("sid", old), ("old", Account), ("new", name), ("by", by), ("resumed", resume), ("carried", text.Length));
+        lock (All) if (All.TryGetValue(old, out var me) && me == this) All.Remove(old);
+        Sessions.Release(old);
+        (Account, Sid, Fork, parent, carrying, limited, limitedUntil, ctx[0], lastTurn) = (name, null, null, old, true, false, null, 0, 0);
+        Emit(new JsonObject { ["t"] = "carried", ["from"] = old, ["account"] = name, ["chars"] = text.Length });
+        try { Start(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { Emit(new JsonObject { ["t"] = "error", ["text"] = $"cannot start claude: {e.Message}" }); return true; }
+        Send($"{Sessions.CarryTag}\n[This chat moved here from another Claude account. The conversation so far, as plain text; tool output was left out:]\n" +
+             $"{text}\n</console-carry>\n" + (resume ? ResumeText : "Say in one short line that you have the context, then wait for my next message."), [], "console", quiet: true);
+        return true;
+    }
+
+    /// <summary>CON-64: this chat's Codex account, from its next Codex message.</summary>
+    public void SwitchCodexAccount(string name, string by = "owner")
+    {
+        lock (Gate)
+        {
+            if (Closed) return;
+            if (name != CodexAccount)
+            {
+                Audit.Write("codex_account_switch", ("sid", Sid), ("old", CodexAccount), ("new", name), ("by", by));
+                CodexAccount = name;
+                CodexAccounts.SetOf(Sid, name);
+            }
+            Emit(State());
         }
     }
 
@@ -647,11 +957,12 @@ sealed partial class Chat : Hub
 
     /// <summary>One `codex exec --json` turn on this session's Codex thread. Codex asks no permissions: its sandbox
     /// (codex_sandbox) decides, with the project's other folders writable too.</summary>
-    void CodexTurn(string prompt, List<(string Mime, byte[] Data)> pics)
+    bool CodexTurn(string prompt, List<(string Mime, byte[] Data)> pics)
     {
-        var psi = new ProcessStartInfo(cfg.Codex)
+        var codexFile = cfg.Codex;
+        var psi = new ProcessStartInfo(codexFile)
         {
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = Cwd,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Cwd,
             StandardOutputEncoding = System.Text.Encoding.UTF8, StandardInputEncoding = new System.Text.UTF8Encoding(false),
         };
         var argv = new List<string> { "exec", "--json", "--skip-git-repo-check", "-C", Cwd, "-s", cfg.CodexSandbox };
@@ -662,20 +973,24 @@ sealed partial class Chat : Hub
         var files = pics.Select(p => TempPhoto(p.Mime, p.Data)).ToList();  // CON-54: Codex takes a photo only as a file
         argv.AddRange(files.Select(f => "--image=" + f));
         argv.Add("-");
-        foreach (var a in argv) psi.ArgumentList.Add(a);
-        Accounts.NoClaudeEnv(psi.Environment);
+        argv.InsertRange(1, CodexAccounts.Env(psi.Environment, CodexAccount));  // CON-62: a named account runs in its own folder
+        Accounts.CodexEnv(psi.Environment, codexFile);  // CON-81
+        var run = Proc.Resolve([codexFile, .. argv]);  // CON-84
+        psi.FileName = run[0];
+        foreach (var a in run.Skip(1)) psi.ArgumentList.Add(a);
         try { codex = Process.Start(psi)!; }
         catch (System.ComponentModel.Win32Exception e)
         {
             DeleteAll(files);
             Busy = false;
             Emit(new JsonObject { ["t"] = "done", ["subtype"] = "codex", ["error"] = true, ["text"] = $"cannot start codex: {e.Message}" });
-            return;
+            return false;
         }
         codex.StandardInput.Write(prompt);
         codex.StandardInput.Close();
         var p = codex;
         new Thread(() => { try { CodexRead(p, Sessions.Now, files); } finally { DeleteAll(files); } }) { IsBackground = true, Name = "codex" }.Start();
+        return true;
     }
 
     /// <summary>A photo as a file only this user reads, for one Codex turn; deleted when the turn ends.</summary>
@@ -711,11 +1026,18 @@ sealed partial class Chat : Hub
                 Store.Update(d => ((JsonObject)d["codex_threads"]!)[key] = o.Str("thread_id"));
             }
             else if (t == "item.started" && kind == "command_execution")
+            {
+                edited = true;  // CON-115
                 Emit(new JsonObject { ["t"] = "tool", ["id"] = item.Str("id"), ["name"] = "Bash", ["summary"] = Cut(item.Str("command"), 200), ["input"] = new JsonObject { ["command"] = item.Str("command") } });
+            }
             else if (t == "item.completed" && kind == "command_execution")
+            {
+                PrWatch.Scan(cfg, Sid, item.Str("aggregated_output"));  // CON-92
                 Emit(new JsonObject { ["t"] = "result", ["id"] = item.Str("id"), ["error"] = item.Long("exit_code") != 0, ["text"] = Cut(item.Str("aggregated_output"), 3000) });
+            }
             else if (t == "item.completed" && kind == "file_change")
             {
+                edited = true;  // CON-115
                 var paths = string.Join(", ", item.A("changes").Select(c => c.Str("path")));
                 Emit(new JsonObject { ["t"] = "tool", ["id"] = item.Str("id"), ["name"] = "Edit", ["summary"] = Cut(paths, 200), ["input"] = new JsonObject() });
                 Emit(new JsonObject { ["t"] = "result", ["id"] = item.Str("id"), ["error"] = item.Str("status") == "failed", ["text"] = "" });
@@ -723,6 +1045,13 @@ sealed partial class Chat : Hub
             else if (t == "item.completed" && kind is "agent_message" or "assistant_message")
             {
                 (reply, var proposed) = Memory.Take(item.Str("text"));
+                if (ThreadId != null)  // CON-125
+                {
+                    (reply, var q) = Threads.TakeAsk(reply);
+                    asked |= q;
+                }
+                if (reply.Length > 0) lastReply = reply;
+                PrWatch.Scan(cfg, Sid, reply);  // CON-92
                 if (reply.Length > 0) Emit(new JsonObject { ["t"] = "assistant", ["text"] = reply });
                 foreach (var rule in proposed) Propose(rule, "codex");
             }
@@ -743,9 +1072,13 @@ sealed partial class Chat : Hub
             if (turns.Count > 0 && turns[^1].Engine == "codex") turns[^1] = turns[^1] with { Reply = reply };
             codex = null;
             Busy = false;
-            Audit.Write("codex_turn", ("sid", Sid), ("model", Model), ("code", code));
+            Audit.Write("codex_turn", ("sid", Sid), ("account", CodexAccount), ("model", Model), ("code", code));
             Emit(new JsonObject { ["t"] = "done", ["subtype"] = "codex", ["error"] = code != 0, ["ms"] = (long)((Sessions.Now - t0) * 1000), ["text"] = code != 0 ? string.Join("\n", err) : null });
             Emit(State(false));
+            if (edited) Plugins.AfterTurn(cfg, Cwd, Project);  // CON-115
+            edited = false;
+            ThreadTurnEnded(code != 0);
+            FlushTells();  // CON-94
         }
         p.Dispose();
     }
@@ -785,7 +1118,7 @@ sealed partial class Chat : Hub
     /// <summary>The session's chat (an open one joined, or a new one): (chat, "") or (null, why not). fork: a copy of
     /// sid under a new id (for a session busy on the PC). project: a new session's project (it starts in cwd when that
     /// is one of its folders, else in its first folder); an old session keeps its own.</summary>
-    public static (Chat?, string) Open(Cfg cfg, string? sid, string account, string? cwd, string who, JsonObject setup, bool fork, string? project)
+    public static (Chat?, string) Open(Cfg cfg, string? sid, string account, string codexAccount, string? cwd, string who, JsonObject setup, bool fork, string? project, string? thread = null)
     {
         if (sid != null && !fork) lock (All) if (All.TryGetValue(sid, out var open)) return (open, "");
         string? source = null;
@@ -814,6 +1147,12 @@ sealed partial class Chat : Hub
             }
             (cwd, project) = (s.Str("cwd"), s.Str("project"));
             account = Sessions.AccountOf(sid) ?? account;  // CON-32: it reopens on the account it last ran on
+            codexAccount = CodexAccounts.Of(sid) ?? codexAccount;  // CON-64: and on its Codex account
+            // CON-97: and on its own engine, never on the one the page showed last (another chat's); a model or effort of
+            // the other engine goes back to the default
+            var engine = Sessions.EngineOf(sid);
+            if (setup.Str("engine") != engine) { setup["model"] = "default"; setup["effort"] = "default"; }
+            setup["engine"] = engine;
         }
         else if (source == null)
         {
@@ -823,8 +1162,9 @@ sealed partial class Chat : Hub
             cwd = Policy.Real(cwd);
         }
         project = cfg.ProjectOf(cwd, project)?.Name;
-        var c = new Chat(cfg, cwd!, account, sid, who, setup.Str("engine") is { Length: > 0 } e ? e : "claude", setup.Str("model") is { Length: > 0 } m ? m : "default",
-            setup.Str("effort") is { Length: > 0 } f ? f : "default", setup.Str("mode") is { Length: > 0 } md ? md : "default", project) { Fork = source };
+        var c = new Chat(cfg, cwd!, account, codexAccount, sid, who, setup.Str("engine") is { Length: > 0 } e ? e : "claude", setup.Str("model") is { Length: > 0 } m ? m : "default",
+            setup.Str("effort") is { Length: > 0 } f ? f : "default", setup.Str("mode") is { Length: > 0 } md ? md : "default", project)
+            { Fork = source, ThreadId = thread ?? (source == null ? Threads.OfSid(sid) : null) };  // CON-125: a thread stays a thread
         if (sid != null) lock (All) All[sid] = c;
         Audit.Write("chat_opened", ("sid", sid ?? "(new)"), ("cwd", cwd), ("project", project), ("account", account), ("who", who), ("fork_of", source));
         if (c.Engine != "claude") { c.Emit(c.State(false)); return (c, ""); }

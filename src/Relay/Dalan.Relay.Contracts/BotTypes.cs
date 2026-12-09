@@ -32,9 +32,18 @@ public sealed record InlineButton(string Text, string? CallbackData = null, stri
 
 /// <summary>
 /// REL-53: a part of a text drawn in a special way, as in Telegram. <see cref="Offset"/> and <see cref="Length"/> count UTF-16 code units.
-/// <see cref="Url"/> is for text_link, <see cref="Language"/> for pre.
+/// <see cref="Url"/> is for text_link, <see cref="Language"/> for pre, <see cref="Table"/> for table (REL-68).
 /// </summary>
-public sealed record TextEntity(string Type, int Offset, int Length, string? Url = null, string? Language = null);
+public sealed record TextEntity(string Type, int Offset, int Length, string? Url = null, string? Language = null, TextTable? Table = null);
+
+/// <summary>
+/// REL-68: the cells of a table entity. Row 0 is the header. <see cref="Align"/> has one "left", "center", "right" or
+/// null (the start of the cell's own direction) per column, or is null for all of them.
+/// </summary>
+public sealed record TextTable(List<List<TableCell>> Rows, List<string?>? Align = null);
+
+/// <summary>REL-68: one cell: plain text with its own entities, offsets inside <see cref="Text"/>.</summary>
+public sealed record TableCell(string Text, List<TextEntity>? Entities = null);
 
 /// <summary>
 /// REL-17: how the user's client shows a reply keyboard. <see cref="Styles"/> is one style (success, danger, primary) or null

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dalan.Relay.Contracts;
 
 namespace Dalan.Relay.Chats;
@@ -94,13 +96,28 @@ public sealed class MessageEntity
     public string? Url { get; set; }
     public string? Language { get; set; }
 
+    /// <summary>REL-68: the cells of a table entity as JSON text; a string keeps the stored model flat.</summary>
+    public string? Table { get; set; }
+
     /// <summary>Null for none, so the JSON stays as small as before.</summary>
     public static List<MessageEntity>? Of(List<TextEntity>? entities) => entities is { Count: > 0 }
-        ? entities.ConvertAll(e => new MessageEntity { Type = e.Type, Offset = e.Offset, Length = e.Length, Url = e.Url, Language = e.Language })
+        ? entities.ConvertAll(e => new MessageEntity
+        {
+            Type = e.Type, Offset = e.Offset, Length = e.Length, Url = e.Url, Language = e.Language, Table = TableText(e.Table),
+        })
         : null;
 
     public static List<TextEntity>? ToBot(List<MessageEntity>? entities) =>
-        entities?.ConvertAll(e => new TextEntity(e.Type, e.Offset, e.Length, e.Url, e.Language));
+        entities?.ConvertAll(e => new TextEntity(e.Type, e.Offset, e.Length, e.Url, e.Language, TableOf(e.Table)));
+
+    private static readonly JsonSerializerOptions TableOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static string? TableText(TextTable? table) => table is null ? null : JsonSerializer.Serialize(table, TableOptions);
+
+    private static TextTable? TableOf(string? text) => text is null ? null : JsonSerializer.Deserialize<TextTable>(text, TableOptions);
 }
 
 /// <summary>Stored as jsonb.</summary>

@@ -76,7 +76,7 @@ static partial class Sessions
         lock (CacheGate)
         {
             if (Cache.TryGetValue(path, out var hit) && hit.Item1 == st.LastWriteTimeUtc && hit.Item2 == st.Length) return hit.Item3;
-            string cwd = "", first = "", title = "", lastPrompt = "";
+            string cwd = "", first = "", title = "", lastPrompt = "", model = "";
             double created = 0;
             string head, tail;
             using (var f = File.OpenRead(path))
@@ -107,6 +107,7 @@ static partial class Sessions
                     title = FirstOf(o.Str("customTitle"), o.Str("aiTitle"), o.Str("title"), o.Str("summary"), title);
                 if (type == "last-prompt" && o.Str("lastPrompt").Length > 0) lastPrompt = o.Str("lastPrompt");
                 if (cwd.Length == 0) cwd = o.Str("cwd");
+                if (type == "assistant" && o.O("message").Str("model") is { Length: > 0 } m && m != "<synthetic>") model = m;  // the last answer's model
             }
             var (custom, ai) = Names(path, st.Length);
             title = custom.Length > 0 ? custom : ai.Length > 0 ? ai : title;
@@ -115,8 +116,8 @@ static partial class Sessions
             var res = new JsonObject
             {
                 ["id"] = id, ["cwd"] = cwd, ["title"] = Cut(shown, 120), ["named"] = title.Length > 0, ["first"] = Cut(first, 3000),
-                ["last"] = Cut(lastPrompt, 200), ["created"] = created > 0 ? created : Unix(st.LastWriteTimeUtc),
-                ["last_activity"] = Unix(st.LastWriteTimeUtc), ["size"] = st.Length,
+                ["last"] = Cut(lastPrompt, 200), ["created"] = created > 0 ? created : Unix(st.LastWriteTimeUtc), ["stamped"] = created > 0,
+                ["last_activity"] = Unix(st.LastWriteTimeUtc), ["size"] = st.Length, ["model"] = model,
             };
             Cache[path] = (st.LastWriteTimeUtc, st.Length, res);
             return res;
@@ -149,9 +150,17 @@ static partial class Sessions
         var arch = Archived();
         var act = Active(cfg);
         var now = Now;
+        // CON-88: a chat open in this console runs on the model picked now, even before its first answer
+        var live = Chat.Open().Where(c => c.Sid != null).GroupBy(c => c.Sid!).ToDictionary(g => g.Key, g => g.First());
+        // CON-101: a session carried to a new one shows only as the new one (one thread)
+        var ids = found.Select(x => Path.GetFileNameWithoutExtension(x.Item2)).ToHashSet();
+        var carried = Store.Doc.O("session_parents").Where(kv => ids.Contains(kv.Key)).Select(kv => kv.Value.Text()).ToHashSet();
+        var since = OriginSince();
+        var threads = Threads.BySid();  // CON-125
         var res = new List<JsonObject>();
         foreach (var (_, p) in found.OrderByDescending(x => x.Item1).Take(limit))
         {
+            if (carried.Contains(Path.GetFileNameWithoutExtension(p))) continue;
             JsonObject i;
             try { i = (JsonObject)Info(p).DeepClone(); }
             catch (IOException) { continue; }
@@ -159,13 +168,29 @@ static partial class Sessions
             i["allowed"] = i.Str("cwd").Length > 0 && Policy.Inside(i.Str("cwd"), allowed);
             i["project"] = cfg.ProjectOf(i.Str("cwd"), picked.Str(id))?.Name;
             i["account"] = AccountOf(id);
+            i["engine"] = live.TryGetValue(id, out var on) ? on.Engine : EngineOf(id);  // CON-97: the engine it runs on
+            // CON-88: the last answer came from a local model (no Claude account): its name, else null
+            i["local"] = live.TryGetValue(id, out var open)
+                ? open.Engine == "claude" && open.Model.StartsWith("ollama:", StringComparison.Ordinal) ? open.Model["ollama:".Length..] : null
+                : i.Str("model") is { Length: > 0 } lm && !lm.StartsWith("claude", StringComparison.Ordinal) ? lm : null;
+            // CON-107: who answers this session: provider, the model that really ran, and its own account (null when not known)
+            var engine = i.Str("engine");
+            var local = i.Str("local");
+            i["provider"] = local.Length > 0 ? "ollama" : engine;
+            i["ai_model"] = local.Length > 0 ? local
+                : engine == "codex" ? Known(on?.Engine == "codex" ? on.Model : null) ?? Known(ModelOf(id))
+                : Known(i.Str("model")) ?? Known(on?.Engine == "claude" ? on.Model : null) ?? Known(ModelOf(id));
+            i["ai_account"] = local.Length > 0 ? null : engine == "codex" ? CodexAccounts.Of(id) : AccountOf(id);
+            i["busy"] = on is { Busy: true };  // CON-107: answering now
+            i["origin"] = OriginOf(id, i.Bool("stamped") ? i.Num("created") : null, since);  // CON-110
             i["archived"] = arch.Contains(id);
+            if (threads.TryGetValue(id, out var th)) (i["thread_of"], i["thread_title"]) = (th.Parent, th.Title);  // CON-125
             i["active"] = act.TryGetValue(id, out var a) ? a : now - i.Num("last_activity") < Recent ? "recent" : "";
             Named(cfg, i, name > 0);
             if (i.Bool("allowed") && !i.Bool("named")) name--;
             res.Add(i);
         }
-        foreach (var i in res) i.Remove("first");
+        foreach (var i in res) { i.Remove("first"); i.Remove("stamped"); }
         return new JsonArray(res.OrderByDescending(i => i.Num("created")).ToArray<JsonNode?>());
     }
 
@@ -219,13 +244,14 @@ static partial class Sessions
         });
     }
 
-    /// <summary>Delete a session for good (transcript, side folder, file history). Only inside the allowed folders and
-    /// not open anywhere. "" or why not.</summary>
+    /// <summary>Delete a session for good (transcript, side folder, file history). Only an archived one inside the allowed
+    /// folders, not open anywhere. "" or why not.</summary>
     public static string Remove(Cfg cfg, string sid)
     {
         var s = Find(cfg, sid);
         if (s == null) return "no such session";
         if (!s.Bool("allowed")) return "session outside the allowed workspace folders";
+        if (!Archived().Contains(sid)) return "not archived: archive it first";  // CON-111: a stale page never deletes a session back in the list
         lock (Held) if (Held.TryGetValue(sid, out var h)) return $"open in the console ({h.What}): close it first";
         var busy = LiveElsewhere(cfg, sid);
         if (busy.Length > 0) return busy;
@@ -254,6 +280,38 @@ static partial class Sessions
         return i;
     }
 
+    /// <summary>A model name worth showing: not empty, not "default", not a Claude alias of the console's own.</summary>
+    static string? Known(string? m) => m is { Length: > 0 } and not "default" and not "<synthetic>" ? m : null;
+
+    /// <summary>CON-107: the model the session's last taken message ran on (the only record of a Codex session's model).</summary>
+    public static string? ModelOf(string? sid) => sid != null && Store.Doc.O("session_models").Str(sid) is { Length: > 0 } m ? m : null;
+
+    public static void SetModel(string? sid, string model)
+    {
+        if (sid == null || model.Length == 0 || ModelOf(sid) == model) return;
+        Store.Update(d => ((JsonObject)d["session_models"]!)[sid] = model);
+    }
+
+    /// <summary>CON-110: since when every session this console makes is recorded (set once, on the first list).</summary>
+    static double OriginSince()
+    {
+        if (Store.Doc["origin_since"] is JsonValue v && v.TryGetValue(out double at)) return at;
+        var now = Now;
+        Store.Update(d => { d["origin_since"] ??= now; });
+        return Store.Doc.Num("origin_since");
+    }
+
+    /// <summary>CON-110: "dalan" when this console made it, "external" when it was made elsewhere after records began,
+    /// "unknown" for an older one never recorded. Never guessed from its provider, project or age alone.</summary>
+    static string OriginOf(string id, double? created, double since) =>
+        Store.Doc.O("session_origins").Str(id) == "dalan" ? "dalan" : created >= since ? "external" : "unknown";
+
+    public static void SetOrigin(string sid)
+    {
+        if (Store.Doc.O("session_origins").Str(sid) == "dalan") return;
+        Store.Update(d => ((JsonObject)d["session_origins"]!)[sid] = "dalan");
+    }
+
     /// <summary>CON-32: the account the session last ran on, while it still exists; else null (the default one).</summary>
     public static string? AccountOf(string? sid) =>
         sid != null && Store.Doc.O("session_accounts").Str(sid) is { Length: > 0 } a && Accounts.Exists(a) ? a : null;
@@ -262,6 +320,16 @@ static partial class Sessions
     {
         if (sid == null || Store.Doc.O("session_accounts").Str(sid) == name) return;
         Store.Update(d => ((JsonObject)d["session_accounts"]!)[sid] = name);
+    }
+
+    /// <summary>CON-97: the engine the session last ran on ("claude" or "codex"); "claude" when never set.</summary>
+    public static string EngineOf(string? sid) =>
+        sid != null && Store.Doc.O("session_engines").Str(sid) is "codex" ? "codex" : "claude";
+
+    public static void SetEngine(string? sid, string engine)
+    {
+        if (sid == null || EngineOf(sid) == engine) return;
+        Store.Update(d => ((JsonObject)d["session_engines"]!)[sid] = engine);
     }
 
     public static void SetProject(string sid, string? name)
@@ -309,25 +377,50 @@ static partial class Sessions
         return Cut(J.Dump(o), 300);
     }
 
-    /// <summary>The visible conversation: [{kind: user|assistant|tool|result, ...}], the last `limit` items.</summary>
+    /// <summary>CON-101: the session this one was carried from, or null.</summary>
+    public static string? ParentOf(string? sid) => sid != null && Store.Doc.O("session_parents").Str(sid) is { Length: > 0 } p ? p : null;
+
+    public static void SetParent(string sid, string parent) => Store.Update(d => ((JsonObject)d["session_parents"]!)[sid] = parent);
+
+    /// <summary>The visible conversation: [{kind: user|assistant|tool|result|compact|carried, ...}], the last `limit`
+    /// items; a carried session starts with the one it came from (CON-101).</summary>
     public static JsonArray History(string sid, int limit = 300)
+    {
+        var items = new List<JsonObject>();
+        var seen = new HashSet<string>();
+        string? child = null;
+        for (string? at = sid; at != null && seen.Add(at) && seen.Count <= 10; child = at, at = ParentOf(at))
+        {
+            var part = Items(at);
+            if (child != null) part.Add(new JsonObject { ["kind"] = "carried", ["account"] = Store.Doc.O("session_accounts").Str(child) });
+            items.InsertRange(0, part);
+        }
+        return new JsonArray(items.TakeLast(limit).ToArray<JsonNode?>());
+    }
+
+    static List<JsonObject> Items(string sid)
     {
         var p = Transcript(sid);
         var items = new List<JsonObject>();
-        if (p == null) return [];
+        if (p == null) return items;
         var no = -1;
         foreach (var line in File.ReadLines(p, Encoding.UTF8))
         {
             no++;
-            if (J.Obj(line) is not { } o || o.Bool("isSidechain") || o.Bool("isMeta")) continue;
+            if (J.Obj(line) is not { } o || o.Bool("isSidechain") || o.Bool("isMeta") || o.Bool("isCompactSummary")) continue;
             var type = o.Str("type");
             var content = o.O("message")["content"];
-            if (type == "user")
+            var from = items.Count;
+            if (type == "system" && o.Str("subtype") == "compact_boundary")  // CON-99
+            {
+                var m = o.O("compactMetadata");
+                items.Add(new JsonObject { ["kind"] = "compact", ["trigger"] = m.Str("trigger"), ["pre"] = m.Long("preTokens"), ["post"] = m.Long("postTokens") });
+            }
+            else if (type == "user")
             {
                 if (content is JsonValue cv)
                 {
                     if (!cv.Text().StartsWith('<')) items.Add(new JsonObject { ["kind"] = "user", ["text"] = cv.Text() });
-                    continue;
                 }
                 JsonObject? said = null;
                 var blocks = (content as JsonArray ?? []).ToList();
@@ -362,9 +455,43 @@ static partial class Sessions
                         });
                 }
             }
+            if (When(o.Str("timestamp")) is > 0d and var at)  // CON-114: when it was said
+                foreach (var it in items.Skip(from).Where(i => i.Str("kind") is "user" or "assistant")) it["at"] = at;
         }
-        return new JsonArray(items.TakeLast(limit).ToArray<JsonNode?>());
+        return items;
     }
+
+    /// <summary>CON-101: the session as plain text for another account: what the user said, Claude's replies, one line
+    /// per tool call, no tool output; the text the session itself was carried with, and the last compact summary, stay.
+    /// At most `max` characters (its end).</summary>
+    public static string PlainText(string sid, int max)
+    {
+        var p = Transcript(sid);
+        if (p == null) return "";
+        var lines = new List<string>();
+        foreach (var line in File.ReadLines(p, Encoding.UTF8))
+        {
+            if (J.Obj(line) is not { } o || o.Bool("isSidechain") || o.Bool("isMeta")) continue;
+            var type = o.Str("type");
+            var content = o.O("message")["content"];
+            if (o.Bool("isCompactSummary")) { lines.Clear(); lines.Add("[Summary of the earlier part]\n" + TextOf(content)); }
+            else if (type == "user")
+            {
+                var text = TextOf(content).Trim();
+                if (text.Length > 0 && (!text.StartsWith('<') || text.StartsWith(CarryTag))) lines.Add("User: " + text);
+            }
+            else if (type == "assistant")
+                foreach (var b in (content as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    if (b.Str("type") == "text" && b.Str("text").Trim() is { Length: > 0 } t) lines.Add("Claude: " + t);
+                    else if (b.Str("type") == "tool_use") lines.Add($"[tool {b.Str("name")}: {Cut(ShortInput(b["input"]).ReplaceLineEndings(" "), 200)}]");
+                }
+        }
+        var all = string.Join("\n", lines);
+        return all.Length > max ? all[^max..] : all;
+    }
+
+    public const string CarryTag = "<console-carry>";
 
     /// <summary>CON-54: the photo at "line.block" of the session's transcript, or null.</summary>
     public static (string Mime, byte[] Data)? Image(string sid, string where)
@@ -428,11 +555,29 @@ static partial class Sessions
         lock (AgentsGate) agentsAt = 0;
         var pid = Stoppable(cfg, sid);
         if (pid == 0) return "not a background agent on the PC";
+        if (!OperatingSystem.IsLinux()) return StopByName(pid);
         var cmd = Net.ReadOr($"/proc/{pid}/cmdline") ?? "";
         if (!cmd.Contains("claude")) return "that process is not claude";
         if (Libc.Kill(pid, Libc.SIGTERM) != 0) return "cannot stop it";
         for (var i = 0; i < 50 && Directory.Exists($"/proc/{pid}"); i++) Thread.Sleep(100);
         if (Directory.Exists($"/proc/{pid}")) return "it did not stop in 5 seconds";
+        lock (AgentsGate) agentsAt = 0;
+        return "";
+    }
+
+    /// <summary>CON-84: macOS and Windows have no /proc: the process's name must be claude's (or node's, for npm).</summary>
+    static string StopByName(int pid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            if (!p.ProcessName.Contains("claude", StringComparison.OrdinalIgnoreCase) && !p.ProcessName.Equals("node", StringComparison.OrdinalIgnoreCase))
+                return "that process is not claude";
+            p.Kill();
+            if (!p.WaitForExit(5000)) return "it did not stop in 5 seconds";
+        }
+        catch (ArgumentException) { }  // already gone
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return "cannot stop it"; }
         lock (AgentsGate) agentsAt = 0;
         return "";
     }

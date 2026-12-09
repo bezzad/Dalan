@@ -14,7 +14,7 @@ const dist = join(uiRoot, "client/dist");
 const appPort = Number(process.env.APP_PORT ?? 4173);
 const viewPort = Number(process.env.VIEW_PORT ?? 4174);
 const appOrigin = `http://localhost:${appPort}`;
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 
 // CLI-101, CLI-102: the answers of the app's /api calls for its own pages: a logged-in builder with no key and no site.
 // Served here, not by page.route: WebKit sends some of these calls past the route.
@@ -28,6 +28,21 @@ const answers = {
   // The app's own numbers: their defaults are enough here.
   "/api/settings": {},
   "/api/auth/settings": {},
+  "/api/admin/contact": { rows: [
+    { id: 8, user_id: 11, email: "guest@example.com", text: "The site does not open after setup.",
+      address: "203.0.113.8", port: 42000, at: "2026-12-03T16:00:00Z", read: false },
+  ] },
+  "/api/admin/support": { rows: [
+    { id: 8, subject: "Install mysite", email: "guest@example.com", user_id: 11,
+      preview: "The site does not open after setup.", updated_at: "2026-12-03T16:00:00Z", unread: true, resolved: false },
+  ] },
+  "/api/admin/support/8": { id: 8, subject: "Install mysite", read: true, resolved: false, before: null,
+    sender: { user_id: 11, email: "guest@example.com", guest_verified_at: null },
+    messages: [
+      { id: null, text: "The site does not open after setup.", at: "2026-12-03T16:00:00Z", from_support: false },
+      { id: 15, text: "We updated the settings. Please try again.", at: "2026-12-03T16:15:00Z", from_support: true },
+    ],
+  },
   "/api/inbox": { notices: [], unread: 0 },
   // CLI-115, CLI-116: the chat of @mofidbot, with a reply keyboard, so the header, the box and its buttons are drawn.
   "/api/bots/by-username/mofidbot": { id: 4, username: "mofidbot", name: "Mofid", icon_version: 0, started: true, suspended: false },
@@ -97,7 +112,7 @@ function domainAnswer(request, path) {
   const state = /(?:^|; )dom=(\w+)/.exec(cookie)?.[1] ?? "none";
   const check = /(?:^|; )check=(\w+)/.exec(cookie)?.[1] ?? "none";
   if (path === "/api/sites/1/domains" && request.method === "GET")
-    return { enabled: true, limit: 3, target: "mysite.dalans.ir", main_domains: true, domains: state === "none" ? [] : [domainOf(state)] };
+    return { enabled: true, limit: 3, target: "mysite.dalans.ir", domains: state === "none" ? [] : [domainOf(state)] };
   if (path === "/api/sites/1/domains" && request.method === "POST") return domainOf("waiting");
   if (path === "/api/sites/1/domains/7/check") {
     const answer = checks[check] ?? checks.none;
@@ -119,11 +134,23 @@ const consoleAnswers = {
     { id: "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee", cwd: "/elsewhere", title: "Outside", named: true, first: "", last: "", created: 1, last_activity: 1764600000, allowed: false, archived: false, project: null },
   ], "/console/api/build": { build: "test" },
 };
+const chatStreams = new Set();
 function consoleAnswer(request, response, path) {
   if (!path.startsWith("/console/")) return false;
   if (path === "/console/sse/chat" || path === "/console/sse/term") {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     response.write(`data: ${JSON.stringify({ t: "stream", id: "s1" })}\n\n`);
+    if (path === "/console/sse/chat") { chatStreams.add(response); response.on("close", () => chatStreams.delete(response)); }
+    return true;
+  }
+  if (path === "/console/api/stream") {  // CON-113: like the console, every message the page sends is answered with an ack
+    let text = "";
+    request.on("data", part => { text += part; });
+    request.on("end", () => {
+      for (const m of JSON.parse(text || "{}").msgs ?? [])
+        if (m.t === "send" && m.id) for (const s of chatStreams) s.write(`data: ${JSON.stringify({ t: "ack", id: m.id, ok: true })}\n\n`);
+      response.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true}');
+    });
     return true;
   }
   const answer = consoleAnswers[path];
@@ -172,10 +199,14 @@ function passkeyAnswer(request, response, path) {
   const kind = path === "/.dalan/passkey/register" ? "register" : path === "/.dalan/passkey" ? "login" : "";
   if (!kind) { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>Dalan login</p>"); return true; }
   const mark = /(?:^|; )mark=1/.test(request.headers.cookie ?? "") ? "1" : "0";
-  const second = kind === "login" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>' : "";
+  // SITE-60: the cookie `add=0` is an owner who has a passkey: no Dalan login, the new-device line instead.
+  const open = /(?:^|; )add=0/.test(request.headers.cookie ?? "") ? "0" : "1";
+  const second = kind !== "login" ? "" : open === "1" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>'
+    : '<p id="newdevice" hidden>A new device? Open this site on a device that has your passkey, then Settings &gt; Add a device.</p>';
   const name = kind === "register" ? '<label>Name<input id="name"></label>' : "";
+  const hint = kind === "register" ? '<p id="hint" hidden>On Windows pick "Windows Hello".</p>' : "";
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta charset="utf-8"><title>passkey</title></head><body>
-<main data-kind="${kind}" data-mark="${mark}" data-login="1">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${second}</main>
+<main data-kind="${kind}" data-mark="${mark}" data-login="1" data-add="${open}">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${hint}${second}</main>
 <script>${readFileSync(passkeyScript, "utf8")}</script></body></html>`);
   return true;
 }
@@ -300,7 +331,7 @@ createServer((request, response) => {
   const app = gallery || unavailable || [
     "/", "/showcase", "/guide", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login",
     "/faq", "/about", "/contact", "/privacy", "/changelog", "/privacy-preferences", "/verify-email", "/revoke", "/oauth/authorize", "/dashboard",
-  ].includes(path) || path.startsWith("/dashboard/") || path.startsWith("/@");
+  ].includes(path) || path.startsWith("/dashboard/") || /^\/support(?:\/(?:verify|[0-9]+))?$/.test(path) || path.startsWith("/@");
   if (gallery) {
     const html = readFileSync(join(dist, "index.html"), "utf8")
       .replace('<script type="module" src="/main.js"></script>',

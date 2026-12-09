@@ -82,7 +82,7 @@ export function privacyPreferences(consent: Consent, lang: Lang, privacyLink: (l
     h("summary", {}, glyph("chevron"), h("span", {}, h("strong", {}, title), h("span", { class: "note" }, text))),
     h("dl", { class: "facts" }, ...rows));
   const required = words.items.map(entry => item(entry.title, entry.text, entry.keeps.flatMap(keep => [
-    h("dt", {}, h("code", { dir: "ltr" }, keep.name), h("span", { class: "note" }, keep.name.startsWith("__Host-") ? words.cookie : words.storage)),
+    h("dt", {}, h("code", { dir: "ltr" }, keep.name), h("span", { class: "note" }, keep.cookie || keep.name.startsWith("__Host-") ? words.cookie : words.storage)),
     h("dd", {}, keep.what),
   ])));
   return [

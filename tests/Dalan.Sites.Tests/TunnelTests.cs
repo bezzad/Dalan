@@ -326,15 +326,22 @@ public class TunnelTests(PostgresServer postgres)
         var persian = await Page("nothing", "fa-IR,fa;q=0.9,en;q=0.5");
         var offline = await Page("mysite", null);
 
-        // One language, the first the browser asks for; the digits follow it, like the client page.
-        Assert.Contains("class=\"tunnel\"", english, StringComparison.Ordinal);
-        Assert.Contains(">404</text>", english, StringComparison.Ordinal);
+        // One language; accessible digits are localized, while the approved image stays unchanged.
+        Assert.Contains("<img class=\"tunnel\" src=\"data:image/webp;base64,", english, StringComparison.Ordinal);
+        Assert.Contains("alt=\"404\"", english, StringComparison.Ordinal);
+        var image = System.Text.RegularExpressions.Regex.Match(english, "data:image/webp;base64,([A-Za-z0-9+/=]+)").Groups[1].Value;
+        Assert.NotEmpty(image);
+        var bytes = Convert.FromBase64String(image);
+        Assert.Equal("3974de91c902de7ae9b248ad9ab1d33c6537e13ac21aa846ab59394916c5217a", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant());
+        Assert.Contains("data:image/webp;base64," + image, persian, StringComparison.Ordinal);
         Assert.Contains("This passage is closed", english, StringComparison.Ordinal);
         Assert.DoesNotContain("سایتی", english, StringComparison.Ordinal);
-        Assert.Contains(">۴۰۴</text>", persian, StringComparison.Ordinal);
+        Assert.Contains("alt=\"۴۰۴\"", persian, StringComparison.Ordinal);
         Assert.Contains("سایتی با این نام در دالان وجود ندارد.", persian, StringComparison.Ordinal);
         Assert.DoesNotContain("There is no site", persian, StringComparison.Ordinal);
-        Assert.DoesNotContain("http://", english.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.DoesNotContain("http://", english, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", english, StringComparison.Ordinal);
+        Assert.DoesNotContain("data:image/webp", offline, StringComparison.Ordinal);
         Assert.DoesNotContain("<svg", offline, StringComparison.Ordinal);
     }
 

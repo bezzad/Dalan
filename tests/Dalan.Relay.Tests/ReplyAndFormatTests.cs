@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dalan.Relay.Tests;
 
-/// <summary>Replies, formatting, switch buttons, caption edits, the press wait and one bot's manifest and icon (REL-18, REL-20, REL-23, REL-52 to REL-54).</summary>
+/// <summary>Replies, formatting, switch buttons, caption edits, the press wait and one bot's manifest and icon (REL-18, REL-20, REL-23, REL-52 to REL-54, REL-68).</summary>
 public class ReplyAndFormatTests(PostgresServer postgres)
 {
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -171,6 +171,88 @@ public class ReplyAndFormatTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.OK, nested.StatusCode);
         Assert.Equal("bad_entities", await tooMany.ErrorCodeAsync());
+    }
+
+    private const string TwoByTwo = """
+        [{"type":"table","offset":0,"length":11,"table":{"align":[null,"right"],"rows":[
+          [{"text":"a"},{"text":"b"}],
+          [{"text":"1","entities":[{"type":"bold","offset":0,"length":1}]},{"text":"2"}]]}}]
+        """;
+
+    [Fact]
+    [Trait("Rule", "REL-68")]
+    public async Task REL68_a_table_is_kept_with_its_cells_and_alignment()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var chat = await Chat.StartAsync(app);
+
+        var sent = await BodyAsync(await BotSendsAsync(chat, new { user_id = chat.UserId, text = "a | b\n1 | 2", entities = Json(TwoByTwo) }));
+
+        var table = (await chat.MessageAsync(sent.GetProperty("id").GetInt64())).GetProperty("entities")[0];
+        Assert.Equal("table", table.GetProperty("type").GetString());
+        var rows = table.GetProperty("table").GetProperty("rows");
+        Assert.Equal("b", rows[0][1].GetProperty("text").GetString());
+        Assert.Equal("bold", rows[1][0].GetProperty("entities")[0].GetProperty("type").GetString());
+        Assert.Equal(JsonValueKind.Null, table.GetProperty("table").GetProperty("align")[0].ValueKind);
+        Assert.Equal("right", table.GetProperty("table").GetProperty("align")[1].GetString());
+    }
+
+    [Theory]
+    [Trait("Rule", "REL-68")]
+    // Rows of different length.
+    [InlineData("""[{"type":"table","offset":0,"length":5,"table":{"rows":[[{"text":"a"},{"text":"b"}],[{"text":"1"},{"text":"2"},{"text":"3"}]]}}]""")]
+    // No rows, and no table at all.
+    [InlineData("""[{"type":"table","offset":0,"length":5,"table":{"rows":[]}}]""")]
+    [InlineData("""[{"type":"table","offset":0,"length":5}]""")]
+    // A table inside bold, and a pre inside a cell.
+    [InlineData("""[{"type":"bold","offset":0,"length":9},{"type":"table","offset":0,"length":5,"table":{"rows":[[{"text":"a"}]]}}]""")]
+    [InlineData("""[{"type":"table","offset":0,"length":5,"table":{"rows":[[{"text":"a","entities":[{"type":"pre","offset":0,"length":1}]}]]}}]""")]
+    // An unknown alignment and a cell entity past its text.
+    [InlineData("""[{"type":"table","offset":0,"length":5,"table":{"align":["middle"],"rows":[[{"text":"a"}]]}}]""")]
+    [InlineData("""[{"type":"table","offset":0,"length":5,"table":{"rows":[[{"text":"a","entities":[{"type":"bold","offset":0,"length":2}]}]]}}]""")]
+    public async Task REL68_a_broken_table_is_400_and_nothing_is_stored(string entities)
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var chat = await Chat.StartAsync(app);
+        var before = (await app.MessagesAsync()).Count;
+
+        var response = await BotSendsAsync(chat, new { user_id = chat.UserId, text = "a | b\n1 | 2", entities = Json(entities) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("bad_entities", await response.ErrorCodeAsync());
+        Assert.Equal(before, (await app.MessagesAsync()).Count);
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-68")]
+    public async Task REL68_table_limits_are_settings_and_cell_entities_count()
+    {
+        await using var app = await RelayApp.StartAsync(postgres,
+            ("Relay:MaxTableColumns", "1"), ("Relay:MaxTableRows", "1"), ("Relay:MaxTextEntities", "1"));
+        var chat = await Chat.StartAsync(app);
+
+        var wide = await BotSendsAsync(chat, new
+        {
+            user_id = chat.UserId, text = "a | b", entities = Json("""[{"type":"table","offset":0,"length":5,"table":{"rows":[[{"text":"a"},{"text":"b"}]]}}]"""),
+        });
+        var tall = await BotSendsAsync(chat, new
+        {
+            user_id = chat.UserId, text = "a\nb", entities = Json("""[{"type":"table","offset":0,"length":3,"table":{"rows":[[{"text":"a"}],[{"text":"b"}]]}}]"""),
+        });
+        var counted = await BotSendsAsync(chat, new
+        {
+            user_id = chat.UserId, text = "a",
+            entities = Json("""[{"type":"table","offset":0,"length":1,"table":{"rows":[[{"text":"a","entities":[{"type":"bold","offset":0,"length":1}]}]]}}]"""),
+        });
+        var fits = await BotSendsAsync(chat, new
+        {
+            user_id = chat.UserId, text = "a", entities = Json("""[{"type":"table","offset":0,"length":1,"table":{"rows":[[{"text":"a"}]]}}]"""),
+        });
+
+        Assert.Equal("bad_entities", await wide.ErrorCodeAsync());
+        Assert.Equal("bad_entities", await tall.ErrorCodeAsync());
+        Assert.Equal("bad_entities", await counted.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, fits.StatusCode);
     }
 
     [Fact]

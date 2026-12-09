@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace Dalan.Notification.Inbox;
 
@@ -26,19 +27,31 @@ public sealed partial class InboxService(
     IHostApplicationLifetime lifetime,
     ILogger<InboxService> logger) : IInbox, IUserMergeListener
 {
-    public async Task AddAsync(long userId, string title, string text, string? link, CancellationToken cancellationToken)
+    public Task AddAsync(long userId, string title, string text, string? link, CancellationToken cancellationToken) =>
+        AddAsync(userId, title, text, link, null, cancellationToken);
+
+    public Task AddSupportAsync(long userId, string title, string text, string link, string deliveryKey, CancellationToken cancellationToken) =>
+        AddAsync(userId, title, text, link, deliveryKey, cancellationToken);
+
+    private async Task AddAsync(long userId, string title, string text, string? link, string? deliveryKey, CancellationToken cancellationToken)
     {
-        var notice = new Notice { UserId = userId, Title = title, Text = text, Link = link, CreatedAt = time.GetUtcNow() };
+        var notice = new Notice
+        {
+            UserId = userId, Title = title, Text = text, Link = link, CreatedAt = time.GetUtcNow(), DeliveryKey = deliveryKey,
+        };
         await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
         {
             db.Inbox.Add(notice);
-            await db.SaveChangesAsync(cancellationToken);
+            try { await db.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateException exception) when (deliveryKey != null && exception.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_inbox_delivery_key" }) { return; }
         }
 
-        // NTF-07, NTF-13: the push and the SMS never make the caller wait. A tap opens the link (CLI-22).
+        // NTF-07, NTF-13: delivery runs after the notice is saved.
         var tag = string.Create(CultureInfo.InvariantCulture, $"inbox-{notice.Id}");
-        var delivered = push.DeliverAsync(userId, new PushNote(title, text, link ?? "/dashboard", tag));
-        _ = FollowUpAsync(notice, delivered);
+        var note = new PushNote(title, text, link ?? "/dashboard", tag);
+        if (deliveryKey != null) push.Send(userId, note);
+        else _ = FollowUpAsync(notice, push.DeliverAsync(userId, note));
     }
 
     /// <summary>AUTH-34: the notices of the gone user belong to the kept one. Safe to run twice.</summary>

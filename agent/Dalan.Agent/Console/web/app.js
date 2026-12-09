@@ -1,22 +1,24 @@
 /* Console: chat + terminal for AI chat and a terminal on this PC. No framework, nothing from another host.
    i18n.js has the words (Persian and English), ui.js the components; this file the header, the views and the start. */
 "use strict";
-const VIEWS = ["chat", "term", "sessions", "settings"];
+const VIEWS = ["chat", "term", "sessions", "settings", "gallery", "tokens"];
 
 function banner(text, kind, reload) {
   const b = $("#banner"); b.hidden = !text; b.className = "banner " + (kind || ""); b.textContent = text || "";
-  if (reload) b.append(" ", h("button", { type: "button", class: "small", id: "banner-reload", onclick: reload }, t("reloadNow")));
+  if (reload) b.append(" ", button({ type: "button", class: "small", id: "banner-reload", onclick: reload }, t("reloadNow")));
 }
 
 async function loadState() {
   S.st = await api("/api/state");
   if (!S.cwd) S.account = S.st.default_account || "pc";
+  if (!S.cwd) S.codexAccount = S.st.default_codex_account || "pc";  // CON-64
   renderPicks();
   if (S.view === "settings") renderSettings();
 }
 
 /* ---- views ---- */
 function show(view) {
+  closeSessionPanels();
   S.view = view;
   for (const v of VIEWS) $("#view-" + v).hidden = v !== view;
   $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
@@ -24,12 +26,23 @@ function show(view) {
   document.body.classList.toggle("term-open", view === "term");
   if (view === "sessions") loadSessions();
   if (view === "settings") { renderSettings(); loadUsage(false); }
+  if (view === "gallery") renderGallery();
+  if (view === "tokens") loadHistory();
   if (view === "term") openTerm();
   if (view === "chat") { renderHome(); setTimeout(() => $("#messages").scrollTop = 1e9, 0); }
-  location.hash = view;
+  usageRing(); drawThreads();  // CON-119: the header's account and threads follow the page
+  location.hash = view === "settings" && S.setPage ? "settings/" + S.setPage : view;
 }
 $$(".tabs button").forEach((b) => b.onclick = () => show(b.dataset.view));
-$("#btn-settings").onclick = () => show(S.view === "settings" ? "chat" : "settings");
+$("#btn-settings").onclick = () => { S.setPage = ""; show(S.view === "settings" ? "chat" : "settings"); };
+$("#set-back").onclick = () => setBack();
+/* CON-78: the address names the view and the settings page (#settings/models); the browser's back walks them */
+addEventListener("hashchange", () => {
+  const view = location.hash.slice(1).split("/")[0], page = setPageOf();
+  if (!VIEWS.includes(view)) return;
+  if (view !== S.view) { S.setPage = page; show(view); }
+  else if (view === "settings" && page !== (S.setPage || "")) { S.setPage = page; if (!page) setFromList = false; drawSetPage(); }
+});
 
 /* ---- language (CON-47: set in Settings → General, kept on this device): every drawn part is drawn again ---- */
 function setLanguage(lang) {
@@ -38,6 +51,9 @@ function setLanguage(lang) {
   if (S.view === "settings") renderSettings();
   if (S.view === "sessions") renderSessions();
   if (S.view === "chat") renderHome();
+  if (S.view === "gallery") renderGallery();
+  if (S.view === "tokens") renderHistory();
+  if (S.tabs) drawTabs();
 }
 
 /* ---- the phone keyboard (CON-49): iOS lays it over the page and does not make the page smaller, so the app takes the
@@ -47,11 +63,17 @@ function fitKeyboard(height = vv?.height, top = vv?.offsetTop, width = vv?.width
   if (!height) return;
   if (width !== fullW) { fullW = width; fullH = 0; }  // turned: measure the full height again
   fullH = Math.max(fullH, height);
-  const open = fullH - height > 120, app = $("#app");
+  // only while the owner types: a phone browser's own bars (Samsung Internet, Chrome) also make the view shorter
+  const open = fullH - height > 120 && typing(), app = $("#app");
   document.body.classList.toggle("kb", open);
   app.style.height = open ? height + "px" : ""; app.style.top = open ? top + "px" : ""; app.style.bottom = open ? "auto" : "";
+  const box = $("#input"); if (box && box.value) box.oninput();  // a long text: the box shrinks so it stays above the keyboard
   if (!open && scrollY) scrollTo(0, 0);  // iOS may leave the page scrolled after the keyboard closes
 }
+function typing(e = document.activeElement) {
+  return !!e && (e.isContentEditable || e.matches("textarea, input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=file])"));
+}
+addEventListener("focusout", () => setTimeout(() => fitKeyboard()));  // a field let go: the tabs come back even if the view stays short
 vv?.addEventListener("resize", () => fitKeyboard()); vv?.addEventListener("scroll", () => fitKeyboard()); fitKeyboard();
 
 /* ---- start ---- */
@@ -63,7 +85,8 @@ codeCopy($("#messages"));
   if ("launchQueue" in window) launchQueue.setConsumer((p) => { const v = p.targetURL && new URL(p.targetURL).hash.slice(1); if (VIEWS.includes(v)) show(v); });
   try { await loadState(); } catch (e) { banner("⚠ " + e.message, "error"); return; }
   updateResult();
-  const view = location.hash.slice(1);
+  const view = location.hash.slice(1).split("/")[0];
+  S.setPage = setPageOf();
   show(VIEWS.includes(view) ? view : "chat");
   loadUsage(false);
 })();

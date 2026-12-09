@@ -73,6 +73,9 @@ public interface IUserAdmin
     /// <summary>ADM-17: one user by id, or null.</summary>
     Task<AdminUser?> FindAsync(long userId, CancellationToken cancellationToken);
 
+    /// <summary>The verified email at the time of the call, or null.</summary>
+    Task<string?> VerifiedEmailAsync(long userId, CancellationToken cancellationToken);
+
     /// <summary>ADM-19: all users, those made since <paramref name="newSince"/>, and open builder requests.</summary>
     Task<UserCounts> CountAsync(DateTimeOffset newSince, CancellationToken cancellationToken);
 

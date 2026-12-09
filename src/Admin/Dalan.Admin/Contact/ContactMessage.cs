@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Dalan.Admin.Contact;
 
-/// <summary>ADM-17: a question sent from the contact page.</summary>
+/// <summary>A support conversation. The original contact row holds its first message and keeps its public ID.</summary>
 public sealed class ContactMessage
 {
     public long Id { get; set; }
@@ -24,4 +24,11 @@ public sealed class ContactMessage
     public DateTimeOffset At { get; set; }
 
     public bool Read { get; set; }
+    public string? Subject { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public DateTimeOffset? GuestVerifiedAt { get; set; }
+    public bool AwaitingGuestProof { get; set; }
+    public bool OwnerUnread { get; set; }
+    public List<SupportReply> Replies { get; } = [];
 }

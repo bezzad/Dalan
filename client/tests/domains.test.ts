@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { ApiError, type Domain } from "../src/api.ts";
 import { errorText } from "../src/app.ts";
 import {
-  checkParts, domainGuidePath, domainGuideQuery, firstWaitMs, maxWaitMs, pointerRecord, problemText, slower, stateText, txtRecord,
+  checkParts, domainGuidePath, domainGuideQuery, firstWaitMs, maxWaitMs, pointerRecord, pointerText, problemText, slower, stateText, txtRecord,
 } from "../src/domains.ts";
 import { texts } from "../src/i18n.ts";
 import { pageFor } from "../src/pages.ts";
@@ -44,18 +44,22 @@ test("CLI-157 each state and each reason has plain words in both languages", () 
 });
 
 test("CLI-157 the server's refusals have their own words", () => {
-  const codes: [string, string][] = [["bad_domain", "badDomain"], ["dalan_domain", "dalanDomain"], ["apex_not_supported", "apexNotSupported"],
+  const codes: [string, string][] = [["bad_domain", "badDomain"], ["dalan_domain", "dalanDomain"],
     ["domain_taken", "domainTaken"], ["domain_limit", "domainLimit"], ["domains_off", "domainsOff"], ["too_many_checks", "tooManyChecks"],
     ["domain_not_found", "domainNotFound"]];
   for (const [code, key] of codes) assert.equal(errorText(new ApiError(400, code)), key);
 });
 
-test("CLI-157 the records: the pointer (CNAME or A) and the TXT with the real token", () => {
+test("CLI-157 the records: the pointer (a CNAME, never an IP) and the TXT with the real token", () => {
   assert.equal(pointerRecord(domain)?.value, "shop.dalans.ir");
   assert.equal(txtRecord(domain)?.name, "_dalan.www");
   assert.equal(txtRecord(domain)?.value, "dalan-abc");
-  const main: Domain = { ...domain, host: "example.ir", records: [{ type: "A", name: "@", full_name: "example.ir", value: "95.38.185.233" }, domain.records[1]!] };
-  assert.equal(pointerRecord(main)?.type, "A");
+  assert.equal(pointerText(pointerRecord(domain)), "domainStepPointerCname");
+  const main: Domain = { ...domain, host: "example.ir", records: [{ type: "CNAME", name: "@", full_name: "example.ir", value: "shop.dalans.ir" }, domain.records[1]!] };
+  assert.equal(pointerText(pointerRecord(main)), "domainStepPointerMain");
+  // m155: no guide text tells a builder to point a domain at an IP address of Dalan.
+  for (const lang of ["fa", "en"] as const)
+    for (const [key, text] of Object.entries(texts[lang]).filter(([key]) => /^(domain|guideDomain|problemPoints)/.test(key))) assert.doesNotMatch(text, /\bA record|رکورد A\b|\d+\.\d+\.\d+\.\d+/, `${lang} ${key}`);
 });
 
 test("CLI-161 each live part has its own state and the reason while it waits", () => {

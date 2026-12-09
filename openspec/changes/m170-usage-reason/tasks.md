@@ -1,0 +1,2 @@
+- [x] 1.1 CON-91 rule and test
+- [x] 1.2 the reason in the account menu and Settings; HTTP code and message from the usage reads

@@ -29,6 +29,7 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  exit: '<path d="M10 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M15 16l4-4-4-4M19 12H9"/>',
   power: '<path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
@@ -46,16 +47,67 @@ const ICONS = {
   image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 19"/>',
   paste: '<path d="M9 3h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  // CON-78: back to the settings list and › of a row; both turn in right-to-left (app.css)
+  back: '<path d="m15 18-6-6 6-6"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  // CON-123, CON-124: a thread (a worker of the main session): a line that branches off
+  threads: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 9c0 3 3 3 6 3h4"/>',
+  // CON-107, CON-108: a session card's states and its pull requests, line icons
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pulse: '<path d="M22 12h-4l-3 8-6-16-3 8H2"/>',
+  "chat-wait": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
+  gauge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/>',
+  "pr-pass": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  "pr-fail": '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  "pr-run": '<circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3"/><circle cx="12" cy="12" r="2"/>',
+  "pr-merged": '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+  "pr-closed": '<circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><circle cx="18" cy="18" r="3"/><path d="M18 11.5V15M21 3l-6 6M15 3l6 6"/>',
+  "pr-open": '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/>',
   // bottom tabs: parts that move when the tab is picked (app.css "tab icons")
   "tab-chat": '<path class="t-bubble" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><g class="t-dots"><circle cx="8" cy="10" r=".6"/><circle cx="12" cy="10" r=".6"/><circle cx="16" cy="10" r=".6"/></g>',
   "tab-term": '<path class="t-prompt" d="m4 17 6-6-6-6"/><path class="t-cursor" d="M12 19h8"/>',
   "tab-sessions": '<path class="t-stack" d="M6 7V5.5A1.5 1.5 0 0 1 7.5 4H11l2 2h6.5A1.5 1.5 0 0 1 21 7.5V16a1.5 1.5 0 0 1-1.5 1.5H19"/><path d="M2 9a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path class="t-flap" d="M2 12h17v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  // project icons (CON-72); folder, terminal, monitor and globe are above
+  code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M8 4h8M2 14h2M20 14h2M9 13v2M15 13v2"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+  chart: '<path d="M3 3v18h18M7 16l4-6 4 3 5-7"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  cap: '<path d="M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5M22 10v6"/>',
+  rocket: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09zM12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2zM9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  star: '<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/>',
+  bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10zM2 21c0-3 1.85-5.36 5.08-6"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+  game: '<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/>',
 };
+/* CON-72: a project's icon and colour; the same lists as Project.Icons and Project.Colors (Config.cs). */
+const PROJECT_ICONS = ["folder", "code", "terminal", "monitor", "globe", "bot", "database", "cloud", "box", "cart",
+  "chart", "book", "cap", "rocket", "star", "heart", "bolt", "leaf", "phone", "game"];
+const PROJECT_COLORS = ["green", "blue", "violet", "amber", "red", "pink", "teal", "gray"];
+/** A project's {icon, color}: its pick, else the folder in a colour its name gives (the same on every device). */
+function projectLook(name) {
+  const p = (S.st?.projects || []).find((x) => x.name === name) || {};
+  let n = 0; for (const c of String(name || "")) n = (n * 31 + c.codePointAt(0)) >>> 0;
+  return { icon: PROJECT_ICONS.includes(p.icon) ? p.icon : "folder", color: PROJECT_COLORS.includes(p.color) ? p.color : PROJECT_COLORS[n % PROJECT_COLORS.length] };
+}
+/** The project's icon in its colour; goes before its name everywhere (CON-72). */
+function projectIcon(name, size = 16) {
+  const { icon: i, color } = projectLook(name);
+  return h("span", { class: "proj-icon pc-" + color, "data-proj-icon": i, "data-proj-color": color }, icon(i, size));
+}
+/** The icon, then the name: a session card, a chip, the chat bar's badge. */
+function projectLabel(name, size = 16) { return h("span", { class: "proj-label", dir: "auto" }, projectIcon(name, size), h("span", { class: "proj-name" }, name)); }
 function icon(name, size = 20) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", size); s.setAttribute("height", size);
@@ -63,9 +115,50 @@ function icon(name, size = 20) {
   s.innerHTML = ICONS[name] || "";  // our own constants above
   return s;
 }
+/* ---- CON-93, CON-108: a watched pull request: its number and a line icon; the icon and the border share one token
+   (--ok passed, --danger failed, --warn running, --brand merged, --muted closed or no CI); the result is never visible
+   text on the badge, only its tooltip ---- */
+const PR_LOOK = { pending: ["run", "pr-run"], new: ["run", "pr-run"], success: ["pass", "pr-pass"], failure: ["fail", "pr-fail"],
+  merged: ["merged", "pr-merged"], closed: ["closed", "pr-closed"], open: ["open", "pr-open"] };
+function prTip(p) {
+  return [`PR #${p.n} · ${p.repo}`, p.title, t("pr_" + (p.state || "new")), p.failed?.length ? t("prFailed") + ": " + p.failed.join(", ") : "", p.error || ""].filter(Boolean).join("\n");
+}
+let prTipSeq = 0;
+/** mode "link": the chat bar's badge opens the pull request (an a.button, CON-48), its result in the tooltip and label.
+ * mode "tip": a session card's badge, a button whose result shows on hover, focus and tap and never opens the card.
+ * mode "badge": the same look, no action (a locked card). */
+function prPill(p, mode = "badge") {
+  const [tone, ic] = PR_LOOK[p.state] || PR_LOOK.new;
+  const cls = "pr-badge " + tone, num = h("span", { class: "pr-num", dir: "ltr" }, "PR" + p.n);
+  if (mode === "link") { const tip = prTip(p); return h("a", { class: "button " + cls, href: p.url, target: "_blank", rel: "noopener noreferrer", title: tip, "aria-label": tip }, icon(ic, 14), num); }
+  const id = "pr-tip-" + (++prTipSeq);
+  const tip = h("span", { class: "pr-tip", role: "tooltip", id, dir: "auto" },
+    h("bdi", { dir: "ltr" }, "PR" + p.n), " ", t("pr_" + (p.state || "new")), p.failed?.length ? " · " + p.failed.join(", ") : "");
+  if (mode !== "tip") return h("span", { class: cls, "aria-describedby": id }, icon(ic, 14), num, tip);
+  const b = button({ class: cls, "aria-describedby": id, "aria-expanded": "false",
+    onclick: (e) => { e.stopPropagation(); const on = !b.classList.contains("tip-on"); closeTips(); b.classList.remove("tip-off"); b.classList.toggle("tip-on", on); b.setAttribute("aria-expanded", on); },
+    onpointerleave: () => b.classList.remove("tip-off"), onblur: () => b.classList.remove("tip-off"),
+    onkeydown: (e) => { e.stopPropagation(); if (e.key === "Escape") hideTips(); } }, icon(ic, 14), num, tip);
+  return b;
+}
+function closeTips() { $$(".pr-badge.tip-on").forEach((b) => { b.classList.remove("tip-on"); b.setAttribute("aria-expanded", "false"); }); }
+/** Escape hides every tooltip, also one shown by hover or focus, until the pointer leaves or the focus moves. */
+function hideTips() { closeTips(); $$(".pr-badge:hover, .pr-badge:focus").forEach((b) => b.classList.add("tip-off")); }
+document.addEventListener("click", (e) => { if (!e.target.closest?.(".pr-badge")) closeTips(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTips(); });
+/** An action using the shared console Button. Keep submit buttons explicit. */
+function button(props = {}, ...children) {
+  const { class: variant, ...attributes } = props;
+  const content = children.map(child => typeof child === "string" ? h("span", { class: "button-label" }, child) : child);
+  return h("button", { type: "button", ...attributes, class: "button" + (variant ? " " + variant : "") }, ...content);
+}
+function setPopover(trigger, panel, open) {
+  trigger.setAttribute("aria-expanded", String(open));
+  panel.hidden = !open;
+}
 /** A button with an icon only: its name is the tooltip and the screen reader's label. */
 function iconButton(name, label, onclick, cls = "") {
-  return h("button", { type: "button", class: "icon-btn " + cls, title: label, "aria-label": label, onclick }, icon(name));
+  return button({ class: "icon-btn " + cls, title: label, "aria-label": label, onclick }, icon(name));
 }
 /** Put the icons named in data-icon into static buttons (index.html). */
 function drawIcons(root = document) { $$("[data-icon]", root).forEach((el) => { if (!el.querySelector("svg")) el.prepend(icon(el.dataset.icon)); }); }
@@ -84,7 +177,7 @@ function toast(text, kind = "ok") {
 function dialog(body, buttons) {
   return new Promise((done) => {
     const d = h("dialog", { class: "modal" }, h("form", { method: "dialog" }, ...body,
-      h("div", { class: "actions" }, ...buttons.map((b) => h("button", { value: b.value, class: b.cls || "" }, b.label)))));
+      h("div", { class: "actions" }, ...buttons.map((b) => button({ type: "submit", value: b.value, class: b.cls || "" }, b.label)))));
     d.addEventListener("close", () => { const v = d.returnValue; d.remove(); done(v); });
     document.body.append(d); d.showModal();
   });
@@ -121,12 +214,13 @@ function card(title, ...parts) { return h("section", { class: "card" }, h("h2", 
 const level = (used) => used >= 85 ? "bad" : used >= 70 ? "warn" : "ok";
 /** A limit's bar: "42% used · resets in 2h 10m". v: {used, resets_at} or null. */
 function meter(label, v) {
-  if (!v) return h("div", { class: "meter none" }, h("span", { class: "meter-label" }, label), h("span", { class: "note" }, "—"));
+  if (!Number.isFinite(v?.used)) return h("div", { class: "meter none" }, h("span", { class: "meter-label" }, label), h("span", { class: "note" }, t("usageUnavailable")));
+  const reset = Date.parse(v.resets_at);
   return h("div", { class: "meter " + level(v.used) },
     h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), h("b", {}, t("usedPct", { n: L.num(v.used) }))),
     h("div", { class: "meter-bar", role: "meter", "aria-valuenow": v.used, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": label },
       h("i", { style: `inline-size:${Math.min(100, v.used)}%` })),
-    h("small", { class: "note" }, v.note ?? t("resetsIn", { t: L.left(v.resets_at) })));
+    h("small", { class: "note" }, v.note ?? (Number.isFinite(reset) ? t("resetsIn", { t: L.left(v.resets_at) }) : t("resetUnavailable"))));
 }
 /** Nested usage rings (outer to inner), each its own colour by its own level: used % or null (an empty grey track). */
 function ring(values) {

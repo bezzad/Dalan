@@ -20,7 +20,7 @@ All console data SHALL live in one folder: Linux `~/.config/dalan/console`, macO
 - **THEN** the folder has mode 0700 and `store`, `key` and `audit.sealed` 0600
 
 ### Requirement: CON-04 The sealed store
-Settings, secrets and accounts SHALL be one JSON document sealed with AES-GCM-256 (`DLC1`, nonce, tag, ciphertext), written to a temporary file, flushed and renamed. The key SHALL be 32 random bytes made once per PC in the file `key` (0600), never in the executable. No token or secret SHALL be in the folder in the clear.
+Settings, secrets and accounts SHALL be one JSON document sealed with AES-GCM-256 (`DLC1`, nonce, tag, ciphertext), written to a temporary file, flushed and renamed. The key SHALL be 32 random bytes made once per PC in the file `key` (0600; on Windows sealed with DPAPI for the current user), never in the executable. No token or secret SHALL be in the folder in the clear.
 
 #### Scenario: Wrong key
 - **GIVEN** a store sealed with one key
@@ -41,13 +41,6 @@ The console SHALL run Claude by its stream-json protocol only in the folders of 
 - **WHEN** the page opens a session whose folder is in no project
 - **THEN** it gets an error and no Claude starts
 
-### Requirement: CON-19 The shell is off by default
-The shell SHALL be off after install. Only `dalan console shell on|off` on the PC SHALL change it; the page SHALL get 403 when it tries to change it or the public address. With the shell on it SHALL be a real pseudo terminal with no Claude token in its environment.
-
-#### Scenario: From the page
-- **WHEN** a console request tries to turn the shell on
-- **THEN** it gets 403
-
 ### Requirement: CON-25 The gateway gate
 With `auth proxy` (the default) every request SHALL carry the gateway secret made by `dalan console init`; then the console SHALL set an HttpOnly, SameSite=Strict cookie, and every POST SHALL need its CSRF token and no foreign `Origin`. Every answer SHALL carry a CSP, `nosniff` and `no-referrer`. A static file SHALL be served only by its exact embedded name.
 
@@ -56,7 +49,7 @@ With `auth proxy` (the default) every request SHALL carry the gateway secret mad
 - **THEN** it gets 401
 
 ### Requirement: CON-26 Behind Dalan's passkey
-With `auth dalan` the console SHALL answer only a request from the local agent forwarded for its `url`, while that site still sends a visitor to Dalan's passkey page (SITE-29); otherwise 401.
+With `auth dalan` the console SHALL answer only a request from the local agent (CON-85) forwarded for its `url`, while that site still sends a visitor to Dalan's passkey page (SITE-29); otherwise 401.
 
 #### Scenario: Wrong host
 - **WHEN** a request is forwarded for another host
@@ -70,11 +63,11 @@ Every Claude the console starts SHALL get `CLAUDE_CODE_OAUTH_TOKEN` in its envir
 - **THEN** the same session resumes with the new account's token only
 
 ### Requirement: CON-28 One command sets it up
-`dalan console setup [--name NAME] [--no-service]` SHALL, on Linux, as a logged-in user and never as root: keep the
-site (SITE-24), turn its passkey on (SITE-29), set the console's `url`, `auth dalan` and `enable`, add the current
-folder as a project when there is none, save the site as the agent's console site, install the service (AGT-14)
-unless `--no-service`, and print the address and, with no passkey yet, a passkey link (SITE-31). A second run SHALL
-keep the same site.
+`dalan console setup [--name NAME] [--no-service]` SHALL, on every system (CON-84), as a logged-in user, never
+root: keep the site (SITE-24), turn its passkey on (SITE-29), set the console's `url`,
+`auth dalan` and `enable`, add the current folder as a project when there is none, save the site as the agent's
+console site, install the service (AGT-14) unless `--no-service`, and print the address and, with no passkey yet, a
+passkey link (SITE-31). A second run SHALL keep the same site.
 
 #### Scenario: First run
 - **GIVEN** a logged-in agent and no console site
@@ -112,19 +105,20 @@ The chat bar SHALL show the project of the session as a badge after its title, f
 - **THEN** the chat bar shows the title and a badge `ArcaneBot`
 
 ### Requirement: CON-32 One session, one account
-Each chat SHALL run on its own Claude account, shown beside its state as a button that lists the accounts. Picking
-another SHALL switch only that session: it resumes on the new account (CON-27), after the current answer when one
-runs. ⚙︎ Settings' default account SHALL be used only by new sessions. A session SHALL reopen on the account it last
-ran on.
+Each chat SHALL run on its own Claude account, shown in the app header while the chat is open (CON-119) as a button
+that lists the accounts. Picking another SHALL switch only that session: it resumes on the new account (CON-27), after
+the current answer; the default account SHALL NOT change. The default account (the header outside a chat, and
+Settings) SHALL be used only by sessions made after it changes. A session SHALL reopen on the account it last ran on.
 
 #### Scenario: Only this session
 - **GIVEN** two open chats on the account `pc`
 - **WHEN** the page switches the first one to `work`
 - **THEN** the first resumes its session with `work`'s token and the second still runs on `pc`
+- **AND** the default account is still `pc`
 
 #### Scenario: Default account
 - **GIVEN** an open chat on `pc`
-- **WHEN** ⚙︎ Settings makes `work` the default account
+- **WHEN** the owner makes `work` the default account
 - **THEN** the open chat stays on `pc`, and a new session starts on `work`
 
 #### Scenario: Reopen
@@ -303,22 +297,6 @@ When speech recognition reports `not-allowed`, the page SHALL show its own box (
 - **WHEN** speech recognition reports `not-allowed` in a desktop browser
 - **THEN** the box shows the lock icon steps and the button is not active
 
-### Requirement: CON-47 App settings live in Settings → General
-The console's top bar SHALL NOT have a language or theme button. ⚙︎ Settings SHALL start with a General card that holds every setting of the page itself: the language (Persian or English), the theme (light or dark), the names under the bottom tab icons and the sessions outside the allowed folders. Each is kept on this device. No other card repeats them.
-
-#### Scenario: Change the language
-- **GIVEN** the console in Persian
-- **WHEN** the owner picks English in Settings → General
-- **THEN** the page is drawn again in English, left to right, and stays English after a reload
-
-#### Scenario: Change the theme
-- **WHEN** the owner picks Dark in Settings → General
-- **THEN** the page turns dark and stays dark after a reload
-
-#### Scenario: A quiet top bar
-- **WHEN** any view of the console is open
-- **THEN** the top bar has the name, the usage and the settings button, and no language or theme button
-
 ### Requirement: CON-51 Each speech error says its own cause
 Only `not-allowed` SHALL be explained as a refused permission (CON-46). `service-not-allowed` and `language-not-supported` SHALL say, on every device, that its speech recognition has no such language, and offer a button that starts dictation in the other language. Every error box SHALL show the error code and the language.
 
@@ -340,16 +318,27 @@ A recognition that ends within five seconds with no words and no error SHALL sho
 - **THEN** a message says nothing was heard
 
 ### Requirement: CON-49 The terminal keys stay above the phone keyboard
-While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard, and the bottom tabs SHALL be hidden until the keyboard closes. The Terminal tab SHALL have no bar above the terminal: Reconnect SHALL be a key of the key bar, the only one shown on a computer. The key bar SHALL have no empty band under it.
+While a phone keyboard is open, the console page SHALL fit the part of the screen the keyboard leaves (`visualViewport`), so the terminal's key bar and the chat's message box sit right above the keyboard; the bottom tabs SHALL be hidden until it closes. The message box SHALL then grow to at most 25% of the visible height. The key bar SHALL have no Reconnect key and SHALL be hidden on a computer.
 
 #### Scenario: Typing in the terminal on a phone
 - **GIVEN** the Terminal tab on a phone
 - **WHEN** the keyboard opens and covers the lower half of the screen
 - **THEN** the key bar is fully above the keyboard, the tabs are hidden, and they come back when the keyboard closes
 
+#### Scenario: The browser's bars, no keyboard
+- **GIVEN** the console in a phone browser (not the installed app)
+- **WHEN** the browser shows its own top and bottom bars and no text field is focused
+- **THEN** the bottom tabs stay: only a focused text field counts as an open keyboard
+
 #### Scenario: Reconnect
-- **WHEN** the owner presses the Reconnect key
-- **THEN** the shell connects again, and there is no bar above the terminal
+- **WHEN** the shell's connection drops
+- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar (CON-71)
+- **AND** there is no empty band under the key bar
+
+#### Scenario: A long message with a photo on a phone
+- **GIVEN** a chat on a phone with a photo attached and a long message in the box
+- **WHEN** the keyboard opens and covers the lower half of the screen
+- **THEN** the whole message box and its send button are above the keyboard
 
 ### Requirement: CON-53 Check for update from the page
 Under the agent's launcher (`dalan start`, the service), ⚙︎ Settings → Console SHALL have a **Check for update** button beside Restart. It SHALL run the download of `dalan update` (AGT-26, AGT-32), show each step live on the button, let the launcher switch with its health check (AGT-30), and load the page again with the version now running. Only the owner SHALL reach it, and each run SHALL be audited.
@@ -380,8 +369,867 @@ A new dictation SHALL start only after the previous recognition has ended. Resul
 - **THEN** new words are typed after the edited text, and late words from the first dictation are not
 
 ### Requirement: CON-61 A send waits for a dropped stream
-When the session's event stream is down but the session is not ended, a sent message SHALL be kept, the stream SHALL reconnect at once, and the message SHALL be sent when it is back.
+When the session's event stream is down but the session is not ended, a sent message SHALL be kept, the stream SHALL reconnect at once, and the message SHALL be sent when it is back. The box SHALL keep the message until the console takes it (CON-113).
 
 #### Scenario: Send while reconnecting
 - **WHEN** the stream dropped and the owner sends a message
 - **THEN** the page says it is reconnecting, and the message reaches the session after the stream is back
+
+### Requirement: CON-54 A photo is shown, not a path
+A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) SHALL be made smaller in the browser, then kept only in memory (an hour) and sent to Claude as an image block, with no path in the text. The message box SHALL show it at once as a tile with the upload percent; the user bubble SHALL show it, live and from the transcript, and a tap SHALL open it large. Only a signed-in page SHALL get a photo. Other files, or a photo over `image_mb`, SHALL be saved and sent as a path.
+
+#### Scenario: Paste a screenshot
+- **WHEN** the owner pastes a screenshot into the message box
+- **THEN** a thumbnail of that screenshot shows in the box with a remove button, and nothing new is written to the uploads folder
+
+#### Scenario: Send it
+- **WHEN** the owner sends the message with the photo
+- **THEN** Claude gets the text and an image block with the photo, the text has no path, and the bubble shows the photo
+
+#### Scenario: Open the session again
+- **WHEN** the session is opened again later
+- **THEN** the bubble shows the photo, read from the session's transcript (GET `/api/image`); a session outside the projects is refused
+
+#### Scenario: Codex
+- **WHEN** the session runs on Codex and the message has a photo
+- **THEN** Codex gets it as a temporary file only the user can read, deleted when the turn ends
+
+#### Scenario: A PDF or a big photo
+- **WHEN** the owner attaches a PDF, or a photo bigger than `image_mb`
+- **THEN** it is saved to the uploads folder and its path goes in the text, as before
+
+#### Scenario: A big screenshot on a phone
+- **WHEN** the owner pastes a 1179×2556 PNG screenshot
+- **THEN** its square tile shows at once with the upload percent, and the upload is a JPEG of at most 1568 px on its longest side (Claude's own limit); a GIF, or a photo the change would not make smaller, goes as it is
+
+#### Scenario: The upload hangs
+- **WHEN** an upload has not finished after 90 s
+- **THEN** it stops, the tile goes away, and an error says to try again
+
+### Requirement: CON-66 Console design system
+The embedded console SHALL use Dalan's shared CSS and its own tokens and component styles. Its actions SHALL use the console Button or the same component class in static markup.
+
+#### Scenario: Shared foundations
+- **WHEN** the console's first-party styles and markup are checked
+- **THEN** raw pixel lengths and colors SHALL be confined to token definitions
+- **AND** actions SHALL use the shared Button component
+
+#### Scenario: Review the components
+- **WHEN** a reviewer opens the console component gallery in Persian or English
+- **THEN** buttons, icon buttons, status pills, popovers, cards and selection rows SHALL be available to inspect in both themes and on a narrow phone
+
+### Requirement: CON-67 Automatic update only when the console is idle
+Under the agent's launcher, ⚙︎ Settings → App SHALL have an **Automatic update** switch (`auto_update`, on by default, audited). When on, the console SHALL check for an update (CON-53) every `auto_update_check` seconds, and the agent SHALL switch to a new version (CON-53 or AGT-26) only when the console is idle. When off, nothing SHALL be checked or switched by itself.
+
+#### Scenario: Idle
+- **WHEN** no chat works or waits for an answer, no Claude session on the PC is busy, and for `auto_update_quiet` seconds nobody used the page or a terminal and no Claude or Codex terminal printed anything
+- **THEN** the console is idle, and a downloaded update is switched to
+
+#### Scenario: Claude is working
+- **GIVEN** automatic update is on and a newer release is out
+- **WHEN** a chat's Claude is answering, or a Claude session on the PC is busy
+- **THEN** the console does not restart; it switches only after all of it has been idle for `auto_update_quiet` seconds
+
+#### Scenario: The owner types
+- **GIVEN** a downloaded update waits
+- **WHEN** the owner typed in a terminal a minute ago
+- **THEN** the agent keeps running the old version, and the button says the update installs when idle
+
+#### Scenario: Switch off
+- **WHEN** the owner turns Automatic update off
+- **THEN** the console checks nothing by itself, and an update the server offers is not switched to until the owner presses Check for update
+
+#### Scenario: Install now
+- **GIVEN** a downloaded update waits for an idle console
+- **WHEN** the owner presses the button
+- **THEN** the agent switches at once, as in CON-53
+
+### Requirement: CON-62 Codex accounts
+The console SHALL know Codex accounts: "This PC" (`pc`, the PC's own `codex login`) and named accounts. Codex SHALL
+run on a named account with `CODEX_HOME` set to the account's own 0700 folder inside the console's folder, which holds
+its own `auth.json`; every other entry of the PC's Codex folder SHALL be linked into it, so a thread goes on on any
+account. A run on `pc` SHALL get no `CODEX_HOME` from the console.
+
+#### Scenario: A run on a named account
+- **GIVEN** the Codex account `work`
+- **WHEN** a chat on `work` sends a Codex message
+- **THEN** Codex runs with `CODEX_HOME` set to `work`'s folder, whose `sessions` is a link to the PC's Codex sessions
+
+#### Scenario: A run on this PC
+- **GIVEN** a chat on the Codex account `pc`
+- **WHEN** it sends a Codex message
+- **THEN** Codex runs without a `CODEX_HOME` set by the console
+
+### Requirement: CON-63 Add a Codex account
+⚙︎ Settings → Codex accounts SHALL add an account with a name, a display name, a note and one way: sign in with
+ChatGPT (`codex login --device-auth`; the page shows the sign-in address as a button and the code with a copy button)
+or an API key (`codex login --with-api-key`, the key on stdin only). The account SHALL be saved only after the sign-in
+worked. `dalan console codex-accounts add NAME [--api-key]` SHALL do the same on the PC.
+
+#### Scenario: Sign in with ChatGPT
+- **GIVEN** the add form with the name `work` and "Sign in with ChatGPT"
+- **WHEN** the owner adds it
+- **THEN** the page shows the address and the code, and when the sign-in ends well, `work` is in the list
+
+#### Scenario: API key
+- **GIVEN** the add form with the name `team` and an API key
+- **WHEN** the owner adds it
+- **THEN** `team` is in the list, and the key reached Codex only on stdin
+
+#### Scenario: A failed sign-in
+- **GIVEN** a sign-in that Codex ends with an error
+- **WHEN** it ends
+- **THEN** the page says it failed and no account is added
+
+### Requirement: CON-64 The default Codex account and one chat's account
+⚙︎ Settings SHALL set the default Codex account, which only Codex chats made after it changes use; no open chat
+SHALL move. A chat on Codex SHALL show its
+Codex account beside its state, as a button that lists the Codex accounts; a pick SHALL switch only that chat, from its
+next message, and SHALL NOT change the default Codex account. A chat SHALL reopen on the Codex account it last ran on.
+
+#### Scenario: Default
+- **GIVEN** the Codex accounts `pc` and `work`
+- **WHEN** ⚙︎ Settings makes `work` the default Codex account
+- **THEN** a new Codex chat runs on `work`, and an open Codex chat stays on its account
+
+#### Scenario: One chat
+- **GIVEN** a Codex chat on `work` and the default Codex account `work`
+- **WHEN** the page switches the chat to `pc`
+- **THEN** its next message runs on `pc`, and the default Codex account is still `work`
+
+### Requirement: CON-65 Edit and remove a Codex account
+Every Codex account but "This PC" SHALL have an edit button for its display name and note, and a remove button that
+asks first. Removing SHALL delete only the account's own folder (its sign-in and the links), never the PC's Codex
+files the links point to; chats on it go on on `pc`. The CLI has `codex-accounts edit NAME [--label T] [--note T]`,
+`remove NAME` and `default NAME`. Every change is in the audit log.
+
+#### Scenario: Remove keeps the PC's files
+- **GIVEN** the Codex account `work`
+- **WHEN** the owner removes it
+- **THEN** its folder is gone, and the PC's Codex sessions are still there
+
+### Requirement: CON-68 Session header and composer alignment
+The console SHALL show the same app header, including its version and Settings button, on every view. Inside a chat the
+session bar SHALL have two rows: a state dot without words (the state in its tooltip and for screen readers) and the
+title; then the chat's model (CON-120) and its project, and End, Archive and New session as icon buttons with
+tooltips. There SHALL be no Session details panel. The model panel SHALL appear below the bar in the page flow.
+
+#### Scenario: Narrow active chat
+- **WHEN** a session is displayed on a narrow phone in Persian or English
+- **THEN** its title and model can shorten to fit, and the composer actions align with the message field
+- **AND** opening the model panel leaves the bar, chat and composer available without horizontal scrolling
+
+#### Scenario: Session details and settings
+- **WHEN** the owner points at End, Archive or New session
+- **THEN** each shows its name as a tooltip and has it as its accessible label, with no visible text
+- **AND** the app Settings button stays in the app header
+
+### Requirement: CON-69 Independent account usage windows
+The Claude account picker SHALL display each available 5-hour and weekly limit separately with its percentage used and reset time. Missing usage or reset data SHALL be labeled unavailable, independently for each window.
+
+#### Scenario: The weekly quota is exhausted
+- **GIVEN** one account has used zero percent of its 5-hour quota and one hundred percent of its weekly quota
+- **WHEN** the owner opens the account picker
+- **THEN** both percentages and reset times are visible with their respective window labels
+- **AND** the app header shows both percentages, 5-hour first, as `0% · 100%`, never only one as an overall quota
+
+### Requirement: CON-19 The shell is on by default
+The shell SHALL be on after install. ⚙︎ Settings SHALL have a switch that turns it off and on, and `dalan console shell on|off` on the PC SHALL change it too; every change SHALL be audited. The page SHALL get 403 when it tries to change the public address. The shell SHALL never run as root, a new shell SHALL need a fresh login, and it SHALL be a real pseudo terminal with no Claude token in its environment.
+
+#### Scenario: Off from Settings
+- **WHEN** the owner turns the Shell switch off in ⚙︎ Settings
+- **THEN** a new shell gets "the shell is off" and the switch turns it on again
+
+#### Scenario: The public address from the page
+- **WHEN** a console request tries to set the public address
+- **THEN** it gets 403
+
+### Requirement: CON-71 Terminal tabs
+The Terminal tab SHALL have a tab bar above the terminal, like a Linux terminal: one tab per shell open on the PC (so a reload or another device shows the same tabs), the shown one marked, a × on each tab that closes its shell, and a + at the end that opens a new shell in a new tab. A shell that ends SHALL close its tab; when the last tab closes, a new shell SHALL open. Shell names SHALL be checked. Hidden tabs' shells SHALL live on until no page watched any shell for `shell_idle` seconds.
+
+#### Scenario: A new tab
+- **GIVEN** the Terminal tab with one shell
+- **WHEN** the owner presses +
+- **THEN** a second tab opens and is shown, and the first shell still runs
+
+#### Scenario: Closing a tab
+- **WHEN** the owner presses × on a tab
+- **THEN** its shell ends and the tab goes; the shell next to it is shown
+
+#### Scenario: A bad name
+- **WHEN** a page asks for the shell `../x`
+- **THEN** it gets an error and no shell opens
+
+#### Scenario: Idle shells
+- **GIVEN** two shells and a page that shows only one of them
+- **WHEN** `shell_idle` seconds pass
+- **THEN** both still run; they close together only after no page watched any shell for `shell_idle` seconds
+
+### Requirement: CON-72 A coloured icon for each project
+Each project SHALL have an icon and a colour from the console's own fixed lists (line icons drawn in the page). The owner SHALL pick them in ⚙︎ Settings (a press on the project's icon opens a picker) or with `dalan console projects icon NAME ICON [COLOR]`; a name outside the lists SHALL be refused. A project with no pick SHALL show the folder icon in a colour taken from its name. The icon SHALL come before the project's name everywhere the name is shown.
+
+#### Scenario: Picking an icon
+- **GIVEN** the project `Dalan` with no icon
+- **WHEN** the owner presses its icon in ⚙︎ Settings, picks the monitor and green, and saves
+- **THEN** the session cards, the chips, the + menu, the chat bar's badge and the memory chips of `Dalan` show a green monitor before its name
+
+#### Scenario: From the command line
+- **WHEN** the owner runs `dalan console projects icon Dalan bot violet`
+- **THEN** the page shows a violet bot before `Dalan`; `projects icon Dalan ghost` is refused and changes nothing
+
+#### Scenario: No pick
+- **GIVEN** two projects with no icon
+- **THEN** each shows the folder icon, each in the colour its name gives, the same after a reload
+
+### Requirement: CON-73 Token history
+The console SHALL have a Token history page, opened from ⚙︎ Settings and the usage popover, that counts the tokens of every Claude transcript (subagents included) and Codex session on the PC by engine, model and local day, for the last 1, 7, 30 or 90 days, for all engines or one. Tokens SHALL be split into input, cache read, cache write and output. It SHALL show the total, sessions, each engine's share, a chart, a type bar and a table by model or day, store nothing and show no cost.
+
+#### Scenario: Two engines
+- **GIVEN** a Claude transcript with one answer written on two lines, and a Codex session with two `token_count` events where the second repeats the first
+- **WHEN** the page asks for the last 7 days
+- **THEN** the answer counts the Claude answer once and the Codex tokens once, each under its engine and model
+
+#### Scenario: One engine
+- **WHEN** the page asks for engine `codex`
+- **THEN** only Codex models and Codex sessions are counted
+
+#### Scenario: Read once
+- **GIVEN** a transcript already read
+- **WHEN** a line is added to it and the page asks again
+- **THEN** only the new line is read, and its tokens are added
+
+#### Scenario: Old work
+- **GIVEN** an answer 40 days old
+- **WHEN** the page asks for the last 30 days
+- **THEN** it is not counted; for 90 days it is
+
+#### Scenario: A wrong range
+- **WHEN** the page asks for 5 days or an unknown engine
+- **THEN** it gets 400
+
+#### Scenario: From Settings
+- **WHEN** the owner opens ⚙︎ Settings and presses Token history
+- **THEN** the page shows the total, the chart and the table by model, in both languages and both themes
+
+### Requirement: CON-74 Choose the models
+⚙︎ Settings SHALL have a Models card with one part per engine (Claude, Local Ollama, Codex), a switch per engine and per model, Turn all off and on, custom models and a filter. It SHALL be kept on the PC. The pickers SHALL offer only engines and models that are on, and `default` always; at least one of Claude and Codex SHALL stay on. An open session SHALL keep its model.
+
+#### Scenario: A model turned off
+- **GIVEN** the owner turns off `haiku` for Claude
+- **WHEN** the page reads the state
+- **THEN** the Claude models no longer have `haiku`, the full list still has it, and it is listed as off
+
+#### Scenario: Local models off
+- **WHEN** the owner turns off the engine `ollama`
+- **THEN** no `ollama:` model is in the Claude models
+
+#### Scenario: Custom model
+- **WHEN** the owner adds `claude-custom-1` to Claude
+- **THEN** it is in the Claude models; a name that starts with `-` or has a space gets 400
+
+#### Scenario: The last engine
+- **GIVEN** Codex is off or not installed
+- **WHEN** the owner turns off Claude
+- **THEN** it gets 400 and Claude stays on
+
+#### Scenario: Default stays
+- **WHEN** the page turns off `default`
+- **THEN** `default` is still in the models
+
+#### Scenario: From Settings
+- **WHEN** the owner opens ⚙︎ Settings → Models, filters, turns a model off and adds a custom one, in both languages and both themes
+- **THEN** the Chat card's model picker shows only the models that are on, with the custom one, and nothing scrolls sideways
+
+### Requirement: CON-75 One account menu for the app and for a chat
+The console SHALL have one account menu, opened from the header (CON-119): for the app's default (new sessions only)
+outside a chat, and for that chat only inside one. A pick in one SHALL NOT change the other. Its rows SHALL be the
+Claude accounts with their usage, then the local models that are on. "This PC" SHALL be listed only while it is in
+use. The menu SHALL fit the screen.
+
+#### Scenario: A chat goes on with a local model
+- **GIVEN** a Claude session and a local model that is on
+- **WHEN** the owner opens the account menu in the chat and taps the local model
+- **THEN** the chat goes on with that model, and the header button shows the model's name
+- **AND** a later tap on a Claude account brings the chat back to Claude on that account
+- **AND** on the sessions list the header shows the app's default, and new sessions still start on it
+
+#### Scenario: The app's default from the header
+- **GIVEN** no chat is open
+- **WHEN** the owner opens the header's menu and picks a local model
+- **THEN** the same rows are shown as in a chat's menu, with Token history under them
+- **AND** new sessions start with that model, and an open session keeps its own model
+
+#### Scenario: This PC is not listed
+- **GIVEN** the accounts This PC and Work, and Work is in use
+- **WHEN** the owner opens the menu
+- **THEN** Work is listed and This PC is not
+
+#### Scenario: A local model as the choice
+- **WHEN** a local model is the choice of the app or of a chat
+- **THEN** its button shows the model's name in place of the usage ring
+
+#### Scenario: A Codex chat
+- **WHEN** the owner opens the menu of a Codex chat
+- **THEN** it lists the Codex accounts (CON-64)
+
+### Requirement: CON-47 App settings live in Settings → App
+The console's top bar SHALL NOT have a language or theme button. ⚙︎ Settings (CON-78) SHALL hold every setting of the page itself: in App the language (Persian or English), the names under the bottom tab icons and the sessions outside the allowed folders; in Appearance the theme (CON-79). Each is kept on this device. No other place repeats them.
+
+#### Scenario: Change the language
+- **GIVEN** the console in Persian
+- **WHEN** the owner picks English in Settings → App → Language
+- **THEN** the page is drawn again in English, left to right, and stays English after a reload
+
+#### Scenario: Change the theme
+- **WHEN** the owner picks Dark in Settings → Appearance
+- **THEN** the page turns dark and stays dark after a reload
+
+#### Scenario: A quiet top bar
+- **WHEN** any view of the console is open
+- **THEN** the top bar has the name, the usage and the settings button, and no language or theme button
+
+### Requirement: CON-78 Settings is one list
+⚙︎ Settings SHALL be one list, like a phone's, where nothing folds: the AI accounts on top, then the groups **AI**,
+**App** and **Appearance** (CON-79), then Sign out (CON-80). A tap on an account SHALL make it the default. A row with ›
+SHALL open its own page at `#settings/<page>` with a back button; the browser's back SHALL come back to the list. On/off
+settings and the language SHALL change in the list itself.
+
+#### Scenario: Find a setting
+- **WHEN** the owner opens ⚙︎ Settings on a phone
+- **THEN** the accounts, the AI, App and Appearance groups and Sign out are in one short list, and nothing is folded
+
+#### Scenario: Open a page and come back
+- **WHEN** the owner taps Models
+- **THEN** the Models page opens with its title and a back button, at `#settings/models`
+- **AND** the back button, or the browser's back, shows the list again
+
+#### Scenario: Make an account the default
+- **WHEN** the owner taps an account that is not the default
+- **THEN** it becomes the default of new sessions and gets the tick
+
+### Requirement: CON-79 Light, Dark or System theme
+The theme SHALL be Light, Dark or System, three small pictures of the page in Appearance. System SHALL follow the
+device and SHALL be the start value. The pick SHALL be kept on this device.
+
+#### Scenario: System
+- **GIVEN** the theme is Dark
+- **WHEN** the owner picks System on a phone in light mode
+- **THEN** the page turns light, and turns dark when the phone does
+
+### Requirement: CON-80 Sign out
+Settings SHALL end with Sign out. After a question it SHALL end the console's login cookie (`POST /api/logout`,
+audited), remove what the page keeps on this device (its settings, drafts, the app's cache and service worker), and
+SHALL go to Dalan's `/.dalan/logout`, which ends the passkey login, so the next visit needs the passkey again. Behind
+another gateway (`auth proxy`) it SHALL load the page again. Accounts, sessions and the memory SHALL stay on the PC.
+
+#### Scenario: Sign out on a shared phone
+- **WHEN** the owner taps Sign out and agrees
+- **THEN** the console's cookie is gone, this device keeps no console data, and the next visit asks for the passkey
+
+#### Scenario: Changed mind
+- **WHEN** the owner taps Sign out and cancels
+- **THEN** nothing changes
+
+### Requirement: CON-81 Codex is found outside the service's PATH
+When the `codex` setting and PATH have no Codex, the console SHALL look in the usual install folders (npm prefix,
+`~/.npm-global/bin`, `~/.local/bin`, nvm, fnm, Volta, Bun, pnpm, Homebrew, `/usr/local/bin`, `/snap/bin`). A file
+found there SHALL be saved as the `codex` setting and audited (`codex_found`). Every Codex process SHALL get that
+file's folder first on its PATH, so `node` of the same install is found.
+
+#### Scenario: Codex installed by npm with its own prefix
+- **GIVEN** `codex` is only in `~/.npm-global/bin`, not on the console's PATH
+- **WHEN** the owner opens the page
+- **THEN** Codex is in the engine list, the path is saved and audited, and a Codex turn runs it with
+  `~/.npm-global/bin` first on PATH
+
+#### Scenario: The saved file is gone
+- **GIVEN** the saved `codex` path no longer exists
+- **WHEN** the page asks which engines there are
+- **THEN** the console searches PATH and the install folders again
+
+### Requirement: CON-84 Every system
+The console SHALL run on Linux, macOS and Windows with the same commands: a terminal on a pty (Windows: ConPTY,
+default shell PowerShell), `claude` and `codex` found on PATH with the system's own extensions (an npm `.cmd`
+launcher runs the program it points to), and folders compared with the system's rules.
+
+#### Scenario: Windows launcher
+- **GIVEN** Windows, and `claude.cmd` on PATH that runs `node "%dp0%\node_modules\@anthropic-ai\claude-code\cli.js" %*`
+- **WHEN** the console starts Claude
+- **THEN** it runs `node` with that `cli.js` and the arguments, with no `cmd.exe` between
+
+#### Scenario: Windows shell
+- **GIVEN** Windows, with `pwsh` on PATH
+- **WHEN** the owner opens a shell
+- **THEN** it is `pwsh -NoLogo` on a ConPTY; without `pwsh` it is `powershell -NoLogo`
+
+#### Scenario: Windows folders
+- **GIVEN** Windows and a project folder `C:\Work\App`
+- **THEN** `c:\work\app\src\a.cs` is inside it and `C:\Work\Apple` is not
+
+### Requirement: CON-85 The agent proves itself
+The agent SHALL make a random secret at each start, keep it only in memory, and add it as the header
+`X-Dalan-Console-Agent` to every request it forwards to its console site (replacing one a visitor sent); it SHALL add
+it to no other site. With `auth dalan`, a loopback request with that header SHALL count as from the local agent on
+every system. Without it, only Linux SHALL take a request whose socket belongs to the same OS user (`/proc/net/tcp`),
+for a console run by hand in its own process.
+
+#### Scenario: A visitor's own header
+- **WHEN** a visitor sends `X-Dalan-Console-Agent: guess`
+- **THEN** the console gets the agent's value, not `guess`
+
+#### Scenario: Another program on the PC
+- **WHEN** another program on macOS or Windows connects to the console's port with no header or a wrong one
+- **THEN** it gets 401 "not from the local Dalan agent"
+
+### Requirement: CON-86 A pasted token is cleaned before the check
+When a Claude account is added, the console SHALL remove spaces, line breaks and invisible format marks (Unicode
+category Cf, such as U+200B, U+200D, U+FEFF) from the token and turn Unicode dashes into `-`, before it checks the
+`sk-ant-` format.
+
+#### Scenario: Token copied on a phone
+- **GIVEN** the pasted token starts with a zero-width joiner, wraps over two lines and has a non-breaking hyphen
+- **WHEN** the owner adds the account
+- **THEN** the account is saved and a Claude of it gets the clean token
+
+### Requirement: CON-83 The app icon fits a mask
+The console's manifest (the file and the one inside the page) SHALL list a "maskable" icon of its own, 512 by 512:
+the console icon in the safe zone on a full square of the manifest's `background_color`, with no clear or white
+pixels. No other icon SHALL be "maskable".
+
+#### Scenario: Android splash screen
+- **GIVEN** the console installed as an app on Android
+- **WHEN** the owner opens it
+- **THEN** the splash shows the console icon on the dark ground, with no white square around it
+
+#### Scenario: The page's manifest
+- **WHEN** the page is loaded
+- **THEN** its manifest has exactly one "maskable" icon, a 512 PNG whose corner pixels are the manifest's `background_color`
+
+### Requirement: CON-90 A local model gets a small prompt
+A chat on a local model (`ollama:`) SHALL start Claude Code with `--bare`, so plugins, MCP servers, skills, hooks,
+auto-memory and CLAUDE.md are not sent to the model. The console's `--settings` file (deny rules, the project's other
+folders, the Ollama settings) and its appended system prompt SHALL still be passed. A chat on a Claude account SHALL
+NOT get `--bare`.
+
+#### Scenario: A local model
+- **GIVEN** a chat on the account `pc`
+- **WHEN** the owner picks the local model `ollama:fake-local` and sends a message
+- **THEN** Claude Code starts with `--bare`, `--model fake-local`, `--settings` and `--append-system-prompt`
+- **AND** the deny rules still stop a read of `/etc/passwd`
+
+#### Scenario: A Claude account
+- **WHEN** a chat on a Claude account sends a message
+- **THEN** Claude Code starts without `--bare`
+
+### Requirement: CON-95 A switch shows only what the console confirmed
+A chat's account pick SHALL show as done only when the console's state confirms it; until then the account button SHALL
+show a moving skeleton with the picked account. The console SHALL answer every pick at once with the chat's state.
+With no answer in `switch_wait` seconds the page SHALL send it again once, then show an error and the account in use.
+Only a person's pick SHALL switch a session's account.
+
+#### Scenario: Confirmed
+- **GIVEN** an idle chat on `pc`
+- **WHEN** the owner picks `work` on the chat's account button
+- **THEN** the button shows a moving skeleton with `work` until the state says `work`, then "This session goes on with work"
+
+#### Scenario: While Claude answers
+- **GIVEN** a chat on `pc` while Claude answers
+- **WHEN** the owner picks `work`
+- **THEN** the console answers at once with the account `pc` and `next_account` `work`, and the page says it goes on with `work` after this answer
+
+#### Scenario: Lost
+- **GIVEN** a chat whose stream is dead though the page thinks it is open
+- **WHEN** the owner picks `work` and nothing answers within `switch_wait` seconds
+- **THEN** the page says the console did not answer, reconnects and sends the pick again
+- **AND** when that is not answered either, it shows an error and the button shows `pc` again, never "switched"
+
+### Requirement: CON-92 The console watches a session's pull requests
+The console SHALL watch every GitHub pull request link (`https://github.com/OWNER/REPO/pull/N`) in a session's AI text
+or tool result, at most `pr_watch_max` per session, with `gh pr view` every `pr_watch_interval` seconds, also with no
+page open, for `pr_watch_hours` at most. A link `gh` cannot find at its first check SHALL be dropped. The list SHALL be kept in the store. A state SHALL be `pending`, `success`,
+`failure`, `open` (no checks), `merged` or `closed`. `pr_watch` off SHALL stop it.
+
+#### Scenario: A new pull request
+- **GIVEN** a chat whose Claude prints `https://github.com/o/r/pull/7`
+- **WHEN** `gh` says its checks still run
+- **THEN** the chat gets a `prs` event with pull request 7 in state `pending`
+- **AND** `/api/sessions` lists it under that session
+
+#### Scenario: An old link
+- **WHEN** Claude prints the link of a pull request that is already merged or closed
+- **THEN** it is dropped at the first check and the session gets no message about it
+
+#### Scenario: A failed check
+- **WHEN** a check ends failed, cancelled or timed out
+- **THEN** the state is `failure` and the check's name is in its failed list
+
+#### Scenario: A link to no pull request
+- **WHEN** Claude prints `https://github.com/o/r/pull/99` and `gh` answers that it cannot resolve it
+- **THEN** it is dropped at the first check and shows no badge
+- **AND** a pull request `gh` cannot read for another reason (no network) stays and is checked again
+
+### Requirement: CON-93 A badge per pull request
+The chat bar (after the title) and the session's card SHALL show one badge per watched pull request: `PR` and its
+number, then a dot: amber and pulsing for `pending`, green for `success`, red for `failure`, violet for `merged`, grey
+otherwise. Its tooltip SHALL give the title, the state and the failed checks. A merged or closed one SHALL leave after
+`pr_watch_keep` seconds.
+
+#### Scenario: CI passes
+- **GIVEN** a watched pull request 7 in state `pending`
+- **WHEN** all its checks pass
+- **THEN** its badge `PR7` gets a green dot
+
+#### Scenario: Open it
+- **WHEN** the owner taps the badge in the chat bar
+- **THEN** the pull request opens in a new tab (an `a.button`, CON-48)
+
+#### Scenario: The Sessions page
+- **GIVEN** a session with a watched pull request that is not merged or closed
+- **THEN** it is listed under "Active"
+
+### Requirement: CON-94 The session is told when its pull request changes
+The console SHALL send a session one `[Console PR watch]` message when its pull request becomes `success`, `failure`,
+`merged` or `closed`: the number, repository, title, failed checks and what to do. A state SHALL be told once. A busy
+session SHALL get it after its turn; a session with no open chat SHALL be opened again on its account and told. Every
+Claude's system prompt SHALL say it need not wait for CI.
+
+#### Scenario: CI fails while nobody looks
+- **GIVEN** a watched pull request of a session with no open chat
+- **WHEN** its check `build` fails
+- **THEN** the console starts Claude with `--resume` of that session
+- **AND** sends it `[Console PR watch] PR #7 (o/r) … CI failed: build …`
+
+#### Scenario: Seen at the first check
+- **WHEN** the first check already finds `success` or `failure`
+- **THEN** that state is not told (the AI just saw it)
+
+#### Scenario: CI runs again
+- **GIVEN** a watched pull request whose `success` was seen or told
+- **WHEN** its CI runs again (a push or a rerun) and passes
+- **THEN** the session is told again that CI passed
+
+#### Scenario: Merged
+- **WHEN** the watched pull request is merged
+- **THEN** the session is told once that it was merged
+- **AND** its badge turns violet
+
+#### Scenario: Busy elsewhere
+- **GIVEN** the session is busy in a Claude on the PC, outside the console
+- **THEN** it is told at a later check
+
+### Requirement: CON-98 A limited account shows on its chat
+When Claude says a chat's account hit its usage limit, the chat SHALL show it: its state dot in red on the chat and on
+the Sessions page, and the title "Usage limit reached" with the reset time when known. It SHALL clear at the reset
+time, on a new message or on a switch of the account. The console SHALL NOT switch the account by itself.
+
+#### Scenario: Limit hit
+- **GIVEN** a chat on `pc`
+- **WHEN** Claude answers with a rejected rate limit that resets at 14:30
+- **THEN** the chat's dot is red and the title says "Usage limit reached · resets 14:30"
+- **AND** the session's card on the Sessions page says the same in red
+
+#### Scenario: Reset passed
+- **GIVEN** a limited chat whose reset time has passed
+- **WHEN** the page or the Sessions list reads its state
+- **THEN** it shows the normal dot and no limit note
+
+### Requirement: CON-97 A session keeps its own engine
+The console SHALL reopen a session on the engine it last ran on, whatever the page sends; a never switched session SHALL
+run on Claude. A chat's engine pick SHALL never change the default of new sessions. A Codex chat's account menu SHALL
+list the Claude accounts under "Back to Claude" to bring the chat back.
+
+#### Scenario: Another session after a Codex chat
+- **GIVEN** a session switched to Codex, and another one never switched
+- **WHEN** the page opens the other one while it still shows Codex
+- **THEN** it opens on Claude with the default model and effort
+- **AND** the first one reopens on Codex until it is switched back
+
+#### Scenario: Back to Claude from the account menu
+- **GIVEN** an idle Codex chat and a Claude account `work`
+- **WHEN** the owner opens the chat's account menu and taps `work` under "Back to Claude"
+- **THEN** the chat goes on with Claude on `work`, and new sessions still start on the app's default
+
+### Requirement: CON-99 A compact shows in the chat
+When Claude compacts a chat (`/compact` or by itself), the chat SHALL show "Compacting the chat…" while it works, then
+one line with the tokens before and after and whether it was manual or automatic, and the context meter SHALL take the
+new size. A reopened chat SHALL show the same line from its transcript and SHALL NOT show the summary as a message.
+
+#### Scenario: Manual compact
+- **GIVEN** an open chat of 49k tokens
+- **WHEN** the owner sends `/compact` and Claude ends it at 5k
+- **THEN** the chat shows "Compacting the chat…", then "Chat compacted: 49k → 5k tokens (manual)"
+- **AND** the context meter shows 5k
+
+#### Scenario: Reopened
+- **GIVEN** a session compacted earlier
+- **WHEN** the owner opens it again
+- **THEN** the compact line is in its place and the summary text is not a message
+
+### Requirement: CON-100 The console compacts while the cache is warm
+The console SHALL send `/compact` to an idle Claude chat with at least `compact_min_tokens` of context when its account
+gets its first limit warning (while the cache is warm), after `compact_idle` seconds without use, or before a manual
+account switch when the old account is not full. One chat at a time; a chat is compacted again only after a new turn.
+
+#### Scenario: Idle
+- **GIVEN** an open chat of 60k tokens and `compact_idle` 1500 seconds
+- **WHEN** nobody sends it anything for 25 minutes
+- **THEN** the console compacts it and the chat says "Chat compacted … (auto: idle)"
+
+#### Scenario: Before a switch
+- **GIVEN** an open chat of 60k tokens on account a
+- **WHEN** the owner switches it to account b
+- **THEN** the console compacts it on a first, then goes on with it on b
+
+#### Scenario: Small or off
+- **GIVEN** a chat of 10k tokens, or `compact_auto` off
+- **WHEN** any of these times comes
+- **THEN** the console does not compact it
+
+### Requirement: CON-101 A chat moves to another account as plain text
+A switch of a chat's account SHALL carry the chat as plain text to a new session on the new account when
+`switch_carry` is `text`, or `auto` with the old account full: user messages, Claude's replies, one line per tool call,
+no tool output, at most `carry_max_chars` (its end). Both sessions SHALL show as one thread.
+
+#### Scenario: Full account
+- **GIVEN** a chat whose account hit its limit, and `switch_carry` auto
+- **WHEN** the owner switches it to account b
+- **THEN** a new session starts on b with the chat as text and no tool output, and goes on with the cut turn
+- **AND** the chat shows one line "Moved to b as text" and keeps its earlier messages above it
+
+#### Scenario: One thread
+- **GIVEN** a chat carried to a new session
+- **WHEN** the owner opens the Sessions page or the new session
+- **THEN** only the new session is listed, and its chat shows the old messages, the move line, then the new ones
+
+### Requirement: CON-102 Settings suggest and install token-saving plugins
+Settings SHALL have a Plugins page listing codebase-memory, RTK and caveman (from the `plugins` setting), each as
+installed or not, with an Install button that runs the plugin's own installer from its GitHub, shows its progress and
+its last output lines on failure. The Plugins row SHALL show how many are missing. Nothing installs without a click.
+
+#### Scenario: Missing plugin
+- **GIVEN** RTK is not on the PC
+- **WHEN** the owner opens Settings
+- **THEN** the Plugins row shows 1 missing, and its page shows RTK with Install
+- **WHEN** the owner taps Install and the installer ends well
+- **THEN** RTK shows as installed
+
+### Requirement: CON-103 A project turns on OpenSpec and RTK with one button
+Each tool of a project (the `project_tools` setting) SHALL be a toggle in its first folder. Turning it on SHALL first
+get the tool's latest version, then turn it on there. Turning it off SHALL change only that project and SHALL NOT remove
+what the project wrote (`openspec/`). A tool SHALL show on when the folder has it, and the failure's last output lines
+when a command fails.
+
+#### Scenario: Spec-driven project
+- **GIVEN** project x whose folder has no OpenSpec skills
+- **WHEN** the owner taps OpenSpec on x
+- **THEN** `openspec init --tools claude --scope project` runs in its first folder and OpenSpec shows on
+
+#### Scenario: RTK off
+- **GIVEN** project x whose CLAUDE.md has the RTK block
+- **WHEN** the owner taps RTK on x
+- **THEN** the block and the `@RTK.md` line are cut from CLAUDE.md, `RTK.md` is removed, the rest stays, and RTK shows off
+
+#### Scenario: OpenSpec off
+- **GIVEN** project x with OpenSpec on and an `openspec/` folder
+- **WHEN** the owner taps OpenSpec on x
+- **THEN** only its Claude skills and commands are removed, `openspec/` stays, and OpenSpec shows off
+
+### Requirement: CON-105 The memory in folders
+⚙︎ Settings → Memory SHALL show a folder for all projects first, then one folder per project that has rules, each with
+its number of rules. A folder SHALL open and close; a rule SHALL show only its title (its first line) until opened, and
+open to its full text with edit and remove. A save SHALL keep open what was open.
+
+#### Scenario: A long rule does not fill the page
+- **GIVEN** a rule of many lines for ArcaneBot
+- **WHEN** the owner opens ⚙︎ Settings → Memory
+- **THEN** the folders "All projects" and "ArcaneBot" are shown closed, and inside ArcaneBot the rule shows one line until opened
+
+### Requirement: CON-106 Export the memory
+⚙︎ Settings → Memory SHALL have **Export all**, which downloads every rule as one Markdown file (a heading per folder, a
+list item per rule), and each folder with rules SHALL have a download button that downloads only that folder's rules.
+
+#### Scenario: Export one project
+- **WHEN** the owner taps the download button of the ArcaneBot folder
+- **THEN** a file `memory-ArcaneBot-<date>.md` downloads with the ArcaneBot rules and no rule of another folder
+
+### Requirement: CON-96 Add a device from the console's Settings
+The console's Settings SHALL have the row "Add a device" (with the note "A QR for your other phone or computer") in the group of the app. It SHALL open `/.dalan/passkey/device` (SITE-61) in the same tab.
+
+#### Scenario: The desktop
+- **WHEN** the owner taps Settings > "Add a device" on the phone
+- **THEN** the device page opens with a QR that the desktop can open
+
+### Requirement: CON-113 A sent message stays in the box until the console has it
+Each message sent from the page SHALL carry an id, and the console SHALL answer it with an `ack` event that says
+whether it was taken; one id SHALL be taken only once. The page SHALL keep the text and photos in the box, with the
+send button waiting, until a taken ack, and resend once on a fresh stream after `send_wait` seconds with no ack.
+
+#### Scenario: No ack at all
+- **GIVEN** a message sent and resent with no ack
+- **THEN** the text stays in the box and the page says it was not sent
+
+#### Scenario: The stream is half dead
+- **GIVEN** a stream that looks open but drops what the page sends
+- **WHEN** the owner sends "hello"
+- **THEN** "hello" stays in the box and the send button waits; after `send_wait` seconds the page reconnects and sends
+  it again; when it is taken the box is cleared
+
+#### Scenario: The same message twice
+- **WHEN** the console gets the message id `m1` twice
+- **THEN** the AI gets it once, and both get an ack that it was taken
+
+#### Scenario: Refused
+- **WHEN** the owner sends a message with a photo that has expired
+- **THEN** the ack says it was not taken, an error says why, and the text stays in the box
+
+#### Scenario: The page closed before the ack
+- **GIVEN** a message sent with no ack yet
+- **WHEN** the owner reloads the page and opens the session
+- **THEN** the text is back in the box, unless the chat already shows it
+
+### Requirement: CON-114 Messages show when they were sent
+The console SHALL give the time (`at`, Unix seconds) of each user message, answer and end of a turn, live and in the
+history. The page SHALL show a muted centered day and hour line above the first message with a time and above any
+message `time_gap` minutes or more after the one before it. Digits and calendar SHALL follow the page language.
+
+#### Scenario: Line text and tooltip
+- **WHEN** a message with a time is shown
+- **THEN** its line says the hour alone for today, the weekday within a week, else the date; the message has its full
+  date and time in a tooltip, and the ✓ line of a finished turn ends with its hour
+
+#### Scenario: History
+- **GIVEN** a session whose first message was sent on Thursday at 01:30, an answer at 01:31 and a message at 09:00
+- **WHEN** the English page opens it on a later week day
+- **THEN** a line "Thursday 01:30" is above the first message, none above the answer, and one above the 09:00 message
+
+#### Scenario: Persian
+- **WHEN** the Persian page shows a message of today at 14:05
+- **THEN** its line says "۱۴:۰۵"
+
+### Requirement: CON-115 codebase-memory indexes a project again after work
+When codebase-memory is installed and `reindex` is on, after a turn that used a tool able to change files the
+console SHALL run `codebase-memory-mcp cli index_repository` on each folder of the turn's project in the background,
+`reindex_delay` seconds after the last such turn, one run at a time per project. A project in `reindex_off` (its
+codebase-memory toggle) SHALL NOT be indexed.
+
+#### Scenario: A turn edits files
+- **GIVEN** codebase-memory is installed and project x is not in `reindex_off`
+- **WHEN** a turn in x runs Bash and ends
+- **THEN** after `reindex_delay` seconds the console runs `index_repository` with x's folder
+
+#### Scenario: Turned off
+- **GIVEN** the owner turned codebase-memory off on x
+- **WHEN** a turn in x edits files
+- **THEN** nothing is indexed
+
+### Requirement: CON-116 Claude plugins per project
+A project tool with a `plugin` id SHALL turn on in the project's first folder with `claude plugin install`, `update`
+and `enable`, each `--scope local`: downloaded once for the PC, its latest version on each turn-on. It SHALL turn off
+with `claude plugin disable <id> --scope local`, and show on by the folder's `enabledPlugins`. The defaults SHALL
+offer frontend-design, playwright, code-review, pr-review-toolkit, feature-dev, security-guidance, code-simplifier
+and context7.
+
+#### Scenario: A design plugin on one project
+- **GIVEN** frontend-design is off on project x
+- **WHEN** the owner taps it
+- **THEN** it is installed or updated, enabled only in x's `.claude/settings.local.json`, and shows on
+
+### Requirement: CON-117 Many plugins fit on a phone's project card
+The project card SHALL show one folded row "Plugins · N of M on". Opened, it SHALL show the tools as small toggle
+chips in two columns, grouped as Design and Code, each green with ✓ when on and grey when off, busy while its job
+runs, with the failure's last lines under the grid. The page SHALL NOT scroll sideways at 390 px.
+
+#### Scenario: Ten plugins on a phone
+- **GIVEN** a project with eleven tools, three on
+- **WHEN** the owner opens Settings → Projects on a phone
+- **THEN** the card shows "Plugins · 3 of 11 on", and a tap shows the chips in two columns without a sideways scroll
+
+### Requirement: CON-119 The header account follows the page
+The header's account button SHALL show the account of the page: the app's default on the sessions list, Settings and
+the new-session home; inside a chat or a thread, that chat's own account (its usage ring, or its Codex account or
+local model). A pick SHALL change only what the button shows.
+
+#### Scenario: In a chat
+- **GIVEN** the default account is `work` and an open chat runs on `pc`
+- **WHEN** the owner looks at the header in the chat
+- **THEN** it shows `pc`, and a pick of `work` there switches only that chat
+- **AND** on the sessions list the header shows `work`
+
+### Requirement: CON-120 A model picker in the chat bar
+The chat's second bar SHALL show the model of the chat (or thread, or the new one being drafted) as a button with a
+short name (`claude-opus-5-5` as `Opus 5.5`). It SHALL open a menu of the models that are on for the chat's engine. A
+pick SHALL change only that chat and SHALL apply from its next message, after the answer running now; the app's
+defaults SHALL NOT change.
+
+#### Scenario: A stronger model for one chat
+- **GIVEN** an open Claude chat on the default model
+- **WHEN** the owner picks `claude-opus-5-5` in the bar
+- **THEN** the bar shows `Opus 5.5` and the chat's next message runs with `--model claude-opus-5-5`
+- **AND** a new session still starts on the default model
+
+### Requirement: CON-121 Defaults for the main session and for threads
+⚙︎ Settings → Chat SHALL have two parts, Main session and Threads, each with engine, model, effort and permissions.
+The main part SHALL be the default of the sessions the owner starts (kept on the device); the threads part SHALL be
+kept on the PC (`thread_engine`, `thread_model`, `thread_effort`, `thread_mode`, and the `threads` switch, on) and be
+the setup of every new thread. A chat or thread changes its own model from its bar (CON-120).
+
+#### Scenario: Sonnet talks, Opus works
+- **GIVEN** the main part's model is `claude-sonnet-5-5` and the threads part's is `claude-opus-5-5`
+- **WHEN** the owner starts a session and it hands a task to a thread
+- **THEN** the session runs with `--model claude-sonnet-5-5` and the thread with `--model claude-opus-5-5`
+
+### Requirement: CON-122 The main session hands tasks to threads
+With `threads` on, a Claude chat that is not a thread SHALL be told it is the orchestrator: it talks, and hands each
+real task to a thread by a line `[[console:thread]] {"title": "...", "task": "..."}`. The console SHALL take the line
+out and start a new session in the chat's folder, on its account and the thread defaults, the task its first message.
+A task with the title of a thread of the same chat SHALL go to that thread.
+
+#### Scenario: A new thread
+- **GIVEN** threads are on and an open chat in project `work`
+- **WHEN** its answer has `[[console:thread]] {"title": "Fix login", "task": "fix the login page"}`
+- **THEN** the reply is shown without the line, and a new session starts in the same folder with the task
+- **AND** the thread is listed under the chat with the title `Fix login`
+
+#### Scenario: The same thread
+- **GIVEN** the chat has the thread `Fix login`
+- **WHEN** a later answer hands a task titled `Fix login`
+- **THEN** the task goes to that thread and no new session starts
+
+#### Scenario: Off
+- **GIVEN** `threads` is off
+- **THEN** the system prompt has no orchestrator rule and the marker starts nothing
+
+### Requirement: CON-123 Thread cards and the main session told
+The main chat SHALL show a card for each of its threads: its icon, title and state (working, waiting for a
+permission, has a question, done), updated live. A tap SHALL open the thread as a chat; inside a thread a "Main
+session" button SHALL go back to the main chat. When a thread ends a turn, the main session SHALL be told in a console
+message (CON-94) that the thread is done, or its question, with the thread's last reply in short.
+
+#### Scenario: Done
+- **GIVEN** a thread started by the chat
+- **WHEN** the thread's turn ends
+- **THEN** its card says done, and the chat gets a console message with the thread's title and its last reply
+
+#### Scenario: Back
+- **WHEN** the owner taps the card and then "Main session"
+- **THEN** the thread opens as a chat, then the main chat opens again
+
+### Requirement: CON-124 The threads list
+While a chat that has threads (or a thread) is open, the header SHALL show a threads button with the number of threads
+still working. It SHALL open a list of the main chat's threads with their state; a tap opens one.
+`GET /api/threads?sid=` SHALL return them: id, title, task, state, last reply in short.
+
+#### Scenario: Two threads
+- **GIVEN** a chat with a working thread and a done thread
+- **WHEN** the owner taps the threads button
+- **THEN** both are listed with their states, and the button shows 1
+
+### Requirement: CON-125 A thread is a worker
+A thread SHALL be told in its first message that it is a thread of the main session, its task, and that it ends its
+reply with `[[console:question]]` on its own last line when it needs the owner's answer. The console SHALL take the
+marker out and set the thread's state to "has a question". A thread SHALL get no orchestrator rule, and SHALL be marked
+with 🧵 in the session list.
+
+#### Scenario: A question
+- **WHEN** a thread's reply ends with `[[console:question]]`
+- **THEN** the reply is shown without it, the thread's state is "has a question", and the main session is told its question

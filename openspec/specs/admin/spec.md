@@ -2,7 +2,9 @@
 
 ## Purpose
 What the platform keeps and offers its owner: the access log that answers legal complaints, the admin door, the settings the admin changes, the audit log, and the user and bot lists.
+
 ## Requirements
+
 ### Requirement: ADM-01 Access log
 The server SHALL record who called from where, so the owner can answer a legal complaint. For every Bot API call with a valid token and every Client API call with a valid session it SHALL keep the caller (bot or user, with its id), the real client address (SEC-10), the source port when the proxy reported it, and the UTC time. A call SHALL NOT be served when its row cannot be written. A call without a known caller writes no row.
 
@@ -275,45 +277,48 @@ For every login code that is sent by email the server SHALL keep an access log r
 - **THEN** no new row is written
 
 ### Requirement: ADM-17 Contact messages
-`POST /api/contact` SHALL take `{"email", "text"}` with or without a session and answer 201. A logged-in user with an email SHALL get that email; others SHALL send a valid one, or 400 `bad_email`. The trimmed text SHALL have 1 to `Admin:ContactMaxLength` (2000) characters, or 400 `bad_text`. One address SHALL send at most `Admin:ContactPerAddressPerDay` (5) in 24 hours, or 429 `too_many_messages`. The message SHALL keep the email, user id or none, real address, port and time.
+
+`POST /api/contact` SHALL create a support conversation through the same submission path as the bubble and return 201 with its identifier. It SHALL derive any account ID from the session and prefer the account's verified email over a submitted address. Visitors SHALL provide a valid email and satisfy SUP-02. The server SHALL keep the sender reference, real client address, port and time. The existing public maximum length and per-address submission limit SHALL still apply.
 
 #### Scenario: Visitor sends a question
-- **WHEN** a visitor with no session from 203.0.113.9:40000 sends `{"email": "Ali@Example.com", "text": "  How much is it?  "}`
-- **THEN** the answer is 201, and the admin sees one unread message with email `ali@example.com`, text `How much is it?`, no user id and address `203.0.113.9` port 40000
+- **WHEN** a visitor with a valid challenge sends a trimmed question and valid email
+- **THEN** the endpoint returns 201 and the conversation waits for email proof
 
 #### Scenario: Visitor without email
-- **WHEN** a visitor sends `{"email": "", "text": "Hi"}`
-- **THEN** the answer is 400 `bad_email`
+- **WHEN** a visitor sends a question without a valid email address
+- **THEN** the endpoint returns 400 `bad_email` and creates no conversation
 
 #### Scenario: Logged-in user with an email
-- **GIVEN** Sara logged in with `sara@example.com`
-- **WHEN** she sends `{"email": "other@example.com", "text": "Hi"}`
-- **THEN** the message has email `sara@example.com` and her user id, and her call is in the access log (ADM-01)
+- **WHEN** an account with a verified email submits a different email with a question
+- **THEN** the conversation uses the session user ID and the account's verified address and records access under ADM-01
 
 #### Scenario: Logged-in user with no email
-- **GIVEN** Reza logged in by SMS only
-- **WHEN** he sends `{"email": "reza@example.com", "text": "Hi"}`
-- **THEN** the message has email `reza@example.com` and his user id
+- **WHEN** a phone-only account submits a question with a contact email
+- **THEN** the server stores the account ID and treats the address as pending proof before sending reply copies
 
 #### Scenario: Limits
-- **GIVEN** `Admin:ContactMaxLength` is 10 and `Admin:ContactPerAddressPerDay` is 2
-- **WHEN** one address sends an 11-character text, then three good messages
-- **THEN** the first is 400 `bad_text`, the next two are 201 and the last is 429 `too_many_messages`
+- **WHEN** a caller submits empty or overlong text or exceeds the per-address limit
+- **THEN** the endpoint returns 400 `bad_text` or 429 `too_many_messages` as appropriate and adds no conversation
 
 #### Scenario: Max length is public
-- **WHEN** a visitor asks for the public settings
-- **THEN** the answer has `contact_max_length` 2000
+- **WHEN** a visitor reads public settings
+- **THEN** the response still includes `contact_max_length`
 
 ### Requirement: ADM-18 Admin reads contact messages
-`GET /api/admin/contact` SHALL give an admin the contact messages newest first, a page at a time (`before`). `POST /api/admin/contact/{id}/read` with `{"read": true|false}` SHALL mark one message, and the audit log SHALL record it.
+
+The admin Messages page SHALL list conversations newest activity first with subject, sender, preview and unread state. An admin SHALL be able to open the full chronological history and send a reply. The existing contact list and read endpoints SHALL remain usable for legacy records, with audit logging. All admin lists, reads and writes SHALL require admin access.
+
+#### Scenario: Existing message after update
+- **WHEN** the admin opens the inbox after the update
+- **THEN** an existing contact message appears once with its previous state and a read action is audited
 
 #### Scenario: Read mark
-- **WHEN** the admin marks a message read
-- **THEN** the list shows it read and the audit log has `contact.read`
+- **WHEN** an admin marks a conversation or existing contact message read
+- **THEN** the list reflects the latest read state and the action is recorded in the audit log
 
 #### Scenario: Only the admin reads
-- **WHEN** a user who is not an admin asks for `/api/admin/contact`
-- **THEN** the answer is 403 `not_admin`
+- **WHEN** a normal account attempts an admin contact or conversation action
+- **THEN** the endpoint returns 403 and changes no state
 
 ### Requirement: ADM-19 Described settings with ranges
 `GET /api/admin/settings` SHALL give, with each setting, its group, name and help in Persian and English, its unit, its `min` and `max` for a number, and `risky`, from a description file kept with the settings catalog. A setting with no description SHALL still be listed, with its key as the name. `PUT` of a number outside its range SHALL get 400 `out_of_range` and change nothing. `GET /api/admin/overview` SHALL give the counts of CLI-82. Both SHALL need an admin (ADM-05).
@@ -498,17 +503,17 @@ The admin SHALL see every own domain of every site (host, site, owner id, state,
 - **THEN** the answer is 403
 
 ### Requirement: ADM-34 The admin hears of each contact message
-Each contact message that is kept (ADM-17) SHALL add a notice (NTF-12) for every admin, which is pushed at once and sent by SMS when no push takes it (NTF-13): the title has the sender's email; the text has the user's name and id, or "visitor" for no session, and the first `Admin:ContactNoticeLength` (start 100) characters of the message; the link is `/dashboard/admin/messages`. A refused message SHALL NOT add a notice. A failed notice SHALL NOT fail the send (owner, 2026-12-04).
+
+A stored user message or a newly verified guest conversation SHALL add a notice for each admin. The notice SHALL identify the sender as an account or visitor and link to the exact conversation in the admin Messages page. Support notices SHALL use the bell and enabled push. Pending or refused messages SHALL NOT add notices. A failed notice SHALL NOT undo a stored message.
 
 #### Scenario: A visitor writes
-- **WHEN** a visitor sends "How much is it?" from `ali@example.com`
-- **THEN** each admin's inbox has a notice with `ali@example.com`, the text and the link `/dashboard/admin/messages`
+- **WHEN** a guest proves their email for the first time
+- **THEN** each admin gets one notice with a link that opens the correct history
 
 #### Scenario: A user writes
-- **WHEN** user 7, Sara, sends a message
-- **THEN** the notice has "Sara" and id 7
+- **WHEN** user 7, Sara, sends an accepted message
+- **THEN** the admin bell notice shows her sender reference and opens her conversation
 
 #### Scenario: Refused
-- **WHEN** a message is refused (`bad_email`, `bad_text`, `too_many_messages`)
-- **THEN** no notice is added
-
+- **WHEN** a submission is pending proof, refused or the same proof is replayed
+- **THEN** it creates no additional admin notice

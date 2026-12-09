@@ -786,7 +786,7 @@ The account screen SHALL have a card to add a phone (CLI-34), add an email and l
 - **THEN** it explains why and has no "Merge" button
 
 ### Requirement: CLI-62 Logo and password first
-The login screen SHALL show the Dalan gate (`client/src/logo.ts`) above the card. The password form (login name, password, "Log in") SHALL be open at once, with no button to press first. A line "or" SHALL separate it from the other ways (CLI-36), and each other way SHALL have its own logo: a phone for SMS, an envelope for email, the GitHub mark for GitHub. `docs/UI.md` SHALL say so.
+The login screen SHALL show the Dalan gate (`client/src/logo.ts`) above the card, white on the `--logo-tile` square, like the app icon, in both themes. The password form (login name, password, "Log in") SHALL be open at once, with no button to press first. A line "or" SHALL separate it from the other ways (CLI-36), and each other way SHALL have its own logo: a phone for SMS, an envelope for email, the GitHub mark for GitHub. `docs/UI.md` SHALL say so.
 
 #### Scenario: Password form is first
 - **WHEN** the login screen opens
@@ -922,16 +922,28 @@ The account screen SHALL show a refused user the note that the admin refused, wi
 - **THEN** both get the about page and the contact page, and the server gives the page at both addresses
 
 ### Requirement: CLI-57 Contact page
-`/contact` SHALL be a public page with an email field and a text box (at most `contact_max_length` characters, ADM-17) and a send button. For a visitor, or a logged-in user with no email, the email field SHALL be empty and required. For a logged-in user with an email it SHALL hold that email and be read only. After a send that works the text box SHALL be emptied and a short "sent" note shown; a failure SHALL show its error.
+
+`/contact` SHALL remain a public entry from the footer and SHALL start a conversation through the same service as the support bubble. The form SHALL use the configured text limit and show a useful success or error state. Visitors SHALL be prompted to verify their email. A signed-in user SHALL see their verified email as read only. A guest or user without a verified email SHALL have an editable, required email field and be prompted to verify it.
 
 #### Scenario: Visitor
 - **WHEN** a visitor opens the contact page
-- **THEN** the email field is empty, required and not read only
+- **THEN** the email field is empty, required and editable
+
+#### Scenario: Visitor uses Contact us
+- **WHEN** a visitor enters from the footer and submits a valid message
+- **THEN** the page shows the email verification step for the new conversation
 
 #### Scenario: User with an email
-- **GIVEN** the user logged in with `sara@example.com`
-- **WHEN** the contact page is drawn
-- **THEN** the email field holds `sara@example.com` and is read only
+- **WHEN** an account with `sara@example.com` verified opens the contact page
+- **THEN** the email field shows that address and is read only
+
+#### Scenario: Signed-in contact
+- **WHEN** an account with a verified email sends a message from Contact us
+- **THEN** the page uses that email and opens the stored conversation
+
+#### Scenario: Failure
+- **WHEN** a field is invalid or the request fails
+- **THEN** the page keeps the draft and explains how to continue
 
 ### Requirement: CLI-71 Plain button boundaries are visible in both themes
 
@@ -2096,12 +2108,12 @@ Each row of the Backup page SHALL have Delete, which asks first; a row that wait
 - **THEN** the page asks the server to delete it and shows the row as "Deleting…"
 
 ### Requirement: CLI-142 Add a passkey on this device from My apps
-The login card of a site in mode `passkey` in My apps SHALL have the button "Add a passkey on this device". It SHALL call `POST /api/sites/passkeys/links` with the site and open the link it gets in the same tab, so the system window saves the passkey on this device (SITE-31).
+The login card of a site in mode `passkey` in My apps SHALL have the button "Add a device". It SHALL open the site's device page (SITE-61) in a new tab: a browser with the passkey shows the QR there; a browser without it logs in first, and only an owner with no passkey yet may log in with Dalan there (SITE-60).
 
 #### Scenario: The button
 - **GIVEN** `vault` is in mode `passkey`
-- **WHEN** the owner taps "Add a passkey on this device" for `vault`
-- **THEN** the page asks a link for `vault` and opens it
+- **WHEN** the owner taps "Add a device" for `vault`
+- **THEN** `<vault address>/.dalan/passkey/device` opens in a new tab
 
 ### Requirement: CLI-143 Dalan asks in its own box
 The client SHALL never use the browser's `confirm()`, `alert()` or `prompt()`. Every question before a step with no way back, and a bot's `show_alert` text, SHALL show in Dalan's own modal box (docs/UI.md). A question SHALL have Cancel, with the focus, and the step's own word, red when it removes something.
@@ -2379,7 +2391,7 @@ An app's page (CLI-140) SHALL have a "My domain" card: each host with its state 
 
 ### Requirement: CLI-162 The console guide
 My apps SHALL have a **Console** button that opens `/guide/console`, a setup flow (CLI-111) for a builder: install
-the agent (Linux), make a key and log in, a name and the one command `dalan console setup --name <name>` with Copy,
+the agent (the system picker, CLI-180), make a key and log in, a name and the one command `dalan console setup --name <name>` with Copy,
 the passkey link, and a live box that shows an **Open console** button when the site is online. A visitor logs in
 first (CLI-66).
 
@@ -2481,9 +2493,78 @@ The host SHALL expose /design-system only in Development. The gallery SHALL use 
 - **THEN** no gallery document is served
 
 ### Requirement: CLI-177 Who wrote a contact message
-On the admin Messages page (ADM-18), a message from a logged-in user SHALL show "User #<id>" as a small button to that user's admin page `/dashboard/admin/users/<id>`, so the admin sees who wrote. A message from a visitor SHALL show no such button.
+
+In admin Messages, a conversation with a linked user SHALL show a small button marked "User #<id>" opening `/dashboard/admin/users/<id>`. A visitor conversation SHALL be labelled as such. The reply composer SHALL send inside the open conversation.
 
 #### Scenario: From a user
-- **WHEN** the admin opens Messages and a message has `user_id` 11
-- **THEN** its card has a small button "User #11" that opens `/dashboard/admin/users/11`
+- **WHEN** the admin opens a conversation with `user_id` 11
+- **THEN** the card links to `/dashboard/admin/users/11` and the reply opens a composer inside the page
+
+#### Scenario: From a visitor
+- **WHEN** the admin opens a guest conversation with no linked account
+- **THEN** the sender is labelled as a visitor and the same composer is available
+
+### Requirement: CLI-179 Tables in messages
+The client SHALL draw a `table` entity (REL-68) as a real table, row 0 as header, each cell drawn with CLI-54. A cell SHALL take its own text's direction; a cell with no letters SHALL stay left-to-right. A column's `align` SHALL set its alignment. A wide table SHALL scroll sideways inside the message, never the page. Colours SHALL come from `docs/UI.md`, with 4.5:1 text contrast in both themes.
+
+#### Scenario: A Persian column
+- **GIVEN** a table with the header "نام | ساعت" and the row "علی | 12:30"
+- **WHEN** the message is drawn
+- **THEN** it is a `table` with a `th` "نام" drawn right-to-left and a `td` "12:30" drawn left-to-right
+
+#### Scenario: Narrow screen
+- **GIVEN** a table of 8 wide columns on a 360 px wide screen
+- **WHEN** the message is drawn
+- **THEN** the table scrolls sideways inside its bubble and the page has no sideways scroll
+
+#### Scenario: Contrast
+- **WHEN** a table is drawn in the light and in the dark theme
+- **THEN** the header and cell text have at least 4.5:1 contrast with their background
+
+#### Scenario: Markup stays text in a cell
+- **GIVEN** a cell with the text `<img src=x>`
+- **WHEN** the message is drawn
+- **THEN** the cell shows those characters and no image element exists
+
+### Requirement: CLI-180 The console guide for every system, linked from the guides
+`/guide` SHALL show a line with a button to the console guide under the bot and site cards, and the Documentation menu
+of My bots, My apps and Access keys SHALL have the console guide. The console guide's install step SHALL have the
+system picker (CLI-135) with Linux, Raspberry Pi, macOS and Windows, first the browser's own system when it is one of
+them, and each SHALL show its install line (PowerShell on Windows).
+
+#### Scenario: From the guide page
+- **WHEN** a visitor opens `/guide`
+- **THEN** a button opens `/guide/console`
+
+#### Scenario: Windows
+- **GIVEN** the console guide on a Windows browser
+- **THEN** the picker has Windows chosen, with the PowerShell install line
+- **WHEN** they pick Linux
+- **THEN** the Linux install line shows
+
+### Requirement: CLI-181 My consoles
+The user menu SHALL have "My consoles" (glyph `terminal`) after "My apps" only when the user has a console site (a site in mode `passkey`, CLI-164). It opens `/consoles`: each console with its light and "online" or "offline", its name and address, the buttons "Open console" and "Add a device" (the device page of SITE-61, in a new tab), and, when the site is not locked (SITE-62), a note with the command `dalan console setup`. With no console, `/consoles` shows the console guide's start.
+
+#### Scenario: A phone owner on a desktop
+- **GIVEN** the user has the console `terminal` and logs in to Dalan on a desktop
+- **WHEN** the user opens the user menu
+- **THEN** it has "My consoles"; `/consoles` shows `terminal` with "Open console" and "Add a device"
+
+#### Scenario: No console
+- **WHEN** a user with no site in mode `passkey` opens the user menu
+- **THEN** it has only "My bots", "Chats" and "My apps" in its first group
+
+### Requirement: CLI-182 The console guide teaches a new device
+The console guide (CLI-162) SHALL have, after "Open the console", the step "Add a new device": a passkey stays on the device that made it; for another phone or computer, open the console on a device with the passkey, Settings > "Add a device", and scan the QR (it works 5 minutes once); or on the computer run `dalan passkey link` (it asks for the sudo password).
+
+#### Scenario: The steps
+- **WHEN** a builder opens `/guide/console`
+- **THEN** the last step is "Add a new device" with Settings > "Add a device" and the command `dalan passkey link`
+
+### Requirement: CLI-183 My bots tells a builder about the console
+My bots (CLI-24) SHALL show a builder who has no console site a card "Console" with one short line of what it does (AI chat and the terminal of your computer from your phone, one chat per project, only you with your passkey) and the button "Install console" to `/guide/console`. A builder with a console does not see it.
+
+#### Scenario: A builder with bots and no console
+- **WHEN** they open My bots
+- **THEN** the card and "Install console" are there; after a console exists, they are gone
 

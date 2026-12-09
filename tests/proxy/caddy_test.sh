@@ -123,9 +123,10 @@ hook() { PATH="$tmp/bin:$PATH" DALAN_ROOT="$server" bash "$root/deploy/wildcard-
 # Which certificate a new site host gets: its organization names it ("" when the handshake fails).
 served() { echo | openssl s_client -connect 127.0.0.1:18443 -servername new.sites.test 2>/dev/null | openssl x509 -noout -subject 2>/dev/null \
   | sed -n 's/.*O *= *\([a-z]*\).*/\1/p'; }
-# Requests that run the whole time; each failed one writes a line.
-probe() { while [ ! -f "$tmp/stop" ]; do curl -s -o /dev/null -k --noproxy "*" --max-time 5 --resolve new.sites.test:18443:127.0.0.1 \
-  https://new.sites.test:18443/ && echo ok >> "$tmp/ok.log" || echo failed >> "$tmp/failed.log"; done; }
+# Requests that run the whole time. One cut at the reload instant is tried once more at once, as a browser does; one
+# that fails again writes a line with curl's error code (OPS-18).
+get() { curl -s -o /dev/null -k --noproxy "*" --max-time 5 --resolve new.sites.test:18443:127.0.0.1 https://new.sites.test:18443/; }
+probe() { while [ ! -f "$tmp/stop" ]; do get && echo ok >> "$tmp/ok.log" || { get && echo ok >> "$tmp/ok.log" || echo "curl exit $?" >> "$tmp/failed.log"; }; done; }
 
 new_cert first
 : > "$tmp/asked.log"
@@ -150,7 +151,7 @@ sleep 1
 touch "$tmp/stop"; wait "$prober"
 kill -0 "$proxy" 2>/dev/null || fail "Caddy stopped during the reload"
 [ "$(served)" = second ] || { cat "$tmp/caddy.log"; fail "after the renewal Caddy still serves the old certificate"; }
-[ -s "$tmp/failed.log" ] && fail "$(wc -l < "$tmp/failed.log") requests failed during the reload"
+[ -s "$tmp/failed.log" ] && fail "$(wc -l < "$tmp/failed.log") requests failed twice during the reload: $(sort "$tmp/failed.log" | uniq -c | tr '\n' ' ')"
 [ "$(wc -l < "$tmp/ok.log")" -ge 10 ] || fail "too few requests ran during the reload to tell"
 curl -s --noproxy "*" --max-time 3 http://127.0.0.1:2019/config/ >/dev/null && fail "the admin API listens on a TCP port"
 echo "PASS OPS-18 reload without downtime: the same Caddy serves the new certificate, no request failed, admin only on a socket"

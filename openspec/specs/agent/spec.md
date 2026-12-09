@@ -2,9 +2,7 @@
 
 ## Purpose
 Defines the site agent on the home computer: one native file per system, installed with one line from Dalan itself, that opens an outbound tunnel so a local web app is reachable with no public IP.
-
 ## Requirements
-
 ### Requirement: AGT-01 One file, no .NET
 The agent SHALL be published with Native AOT as one executable per system that runs with no .NET installed. The build SHALL fail on any trim or AOT warning.
 
@@ -220,10 +218,10 @@ The agent SHALL be built for ARM64 Linux (`dalan-linux-arm64`, a Raspberry Pi wi
 - **THEN** it has `https://dalan.test/downloads/dalan-linux-${TARGETARCH}` and `ENTRYPOINT ["dalan"]`, and `/downloads/dalan-linux-amd64` gives the x64 file
 
 ### Requirement: AGT-19 Passkeys from the command line
-`dalan passkey link [<site>]` SHALL print a one-time link (SITE-31). `dalan passkey reset [<site>]` SHALL remove all the owner's passkeys (SITE-33) and print a new link. `dalan passkey list` SHALL print the passkeys. `dalan passkey on <site> [--fresh /a,/b]` SHALL set the site to mode `passkey` with those fresh paths, and `dalan passkey off <site>` to mode `off`. Each needs the saved key.
+`dalan passkey link [<site>]` SHALL print a one-time link (SITE-31), asking for sudo when Dalan wants the computer's proof (AGT-36). `dalan passkey reset [<site>]` SHALL remove all the owner's passkeys (SITE-33) and print a new link. `dalan passkey list` SHALL print the passkeys. `dalan passkey on <site> [--fresh /a,/b]` SHALL set the site to mode `passkey` with those fresh paths, and `dalan passkey off <site>` to mode `off`. Each needs the saved key.
 
 #### Scenario: Link and reset
-- **GIVEN** a logged-in agent whose builder owns `vault`
+- **GIVEN** a logged-in agent whose builder owns `vault` and has no passkey and no lock
 - **WHEN** they run `dalan passkey on vault --fresh /admin`, then `dalan passkey link`, then `dalan passkey reset`
 - **THEN** `vault` is in mode `passkey` with fresh path `/admin`, each link command prints a link of `vault`, and after reset the owner has no passkey
 
@@ -351,3 +349,69 @@ After each update try the agent SHALL post `agent_version`, `from_version`, `os`
 - **GIVEN** the launcher runs 1.9.0 and the server's release is 1.10.0
 - **WHEN** the user runs `dalan update`
 - **THEN** 1.10.0 is downloaded, checked and made current
+
+### Requirement: AGT-33 The update also updates the file the user types
+`dalan update`, the launcher's start (`dalan start`) and each healthy switch to an update (AGT-30) SHALL replace the `dalan`
+file that runs them, when it is outside the versions folder and older than the version `current` names, with that version's
+checked file. The swap SHALL be atomic (a copy next to it, then a rename; on Windows the running file is renamed to `.old`
+first). When it cannot be written, the agent SHALL say so in one line and go on.
+
+#### Scenario: Old first copy
+- **GIVEN** `~/.local/bin/dalan` is 1.116.0 and `current` names 2.9.0
+- **WHEN** the user runs `dalan update` and the server's release is 2.9.0
+- **THEN** nothing is downloaded, `~/.local/bin/dalan` becomes the 2.9.0 file, and the next `dalan update` runs 2.9.0
+
+#### Scenario: Automatic update
+- **GIVEN** the launcher `~/.local/bin/dalan` runs 2.9.0 and switches to 2.10.0
+- **WHEN** 2.10.0 opens its tunnel in its time
+- **THEN** `~/.local/bin/dalan` becomes the 2.10.0 file
+
+#### Scenario: Same or newer file
+- **WHEN** the file is not older than `current`, or it is inside the versions folder
+- **THEN** it is not touched
+
+### Requirement: AGT-34 A passkey link a person can follow
+`dalan passkey link`, `dalan passkey reset` and `dalan console setup` SHALL print the new link (SITE-31) on its own line
+with numbered steps, the Windows Hello hint (set a Windows PIN when that choice is missing) and the command for a new
+link. On a desktop (the checks of AGT-16) the agent SHALL open the link in the browser and say so. In a Linux or macOS
+terminal the address SHALL be an OSC 8 link.
+
+#### Scenario: Windows desktop
+- **GIVEN** a logged-in agent on Windows in a terminal
+- **WHEN** the user runs `dalan passkey link`
+- **THEN** the link opens in the browser, and the output has the address, the steps and the Windows Hello hint
+
+#### Scenario: Plain text
+- **WHEN** the output is redirected, or on Windows
+- **THEN** the address is plain, with no escape codes
+
+#### Scenario: No browser
+- **WHEN** the user runs `dalan passkey link --no-open`, or the output is redirected
+- **THEN** nothing is opened and the steps say to open the link
+
+### Requirement: AGT-35 Setup locks the console to this computer, with sudo
+`dalan console setup` SHALL get the console's proof with `sudo <dalan> console proof <site>` (Windows: the Administrator prompt), which reads or makes once a random proof in a root-only file (`/etc/dalan/console/<site>.key`) and prints it. Setup SHALL lock the console with it and a new tunnel token (SITE-62), keep the token in the config, and on 202 print the code and wait. With no sudo it SHALL say "The console is not locked to this computer" and go on.
+
+#### Scenario: First setup
+- **GIVEN** a user with no passkey
+- **WHEN** they run `dalan console setup --name console` and type the sudo password
+- **THEN** `/etc/dalan/console/console.key` exists, owned by root with mode 0600, the lock answer is `locked:true`, and the config has the tunnel token of `console`
+
+#### Scenario: Setup again on a new computer
+- **GIVEN** the owner has a passkey
+- **WHEN** setup runs on a new computer
+- **THEN** it prints a six-digit code and the device page, and goes on once the phone approves it
+
+#### Scenario: No sudo
+- **GIVEN** the user cannot use sudo
+- **WHEN** they run `dalan console setup`
+- **THEN** it prints "The console is not locked to this computer" with the reason, and the console still starts
+
+### Requirement: AGT-36 A passkey link on the computer asks for sudo
+`dalan passkey link|reset` SHALL, when Dalan answers 403 `passkey_proof_required`, get the proof as AGT-35 does (sudo asks for the password) for the console site of the config (else the named site) and ask again with it. It SHALL print the link as before and the QR of the answer under it. With no sudo, or no proof file, it SHALL stop with "Run it on the console's computer as a user who can use sudo, or use Settings > Add a device on a device with your passkey."
+
+#### Scenario: The second device from the console's terminal
+- **GIVEN** the owner has a passkey and the console is locked
+- **WHEN** the owner runs `dalan passkey link` in the console's terminal and types the sudo password
+- **THEN** a link of the console and its QR are printed, and the link lives `Sites:PasskeyQrMinutes`
+

@@ -211,6 +211,29 @@ export interface ContactMessage {
   read: boolean;
 }
 
+export interface SupportTopic {
+  id: number;
+  subject: string | null;
+  preview: string;
+  updated_at: string;
+  resolved: boolean;
+  unread: boolean;
+  user_id: number | null;
+  email: string | null;
+}
+
+export interface SupportMessage { id: number | null; text: string; at: string; from_support: boolean }
+export interface SupportHistory {
+  id: number;
+  subject: string | null;
+  read: boolean;
+  resolved: boolean;
+  before: number | null;
+  sender: { user_id: number | null; email: string; guest_verified_at: string | null } | null;
+  messages: SupportMessage[];
+}
+export interface SupportChallenge { id: string; image_url: string; audio_url: string }
+
 /** ADM-21: one archive of the server. */
 export interface Backup {
   name: string;
@@ -317,11 +340,13 @@ export interface Site {
   login?: boolean;
   /** SITE-29: "off", "dalan" or "passkey" (only the owner). */
   login_mode?: LoginMode;
+  /** SITE-62: a console locked to its computer; false for a console set up before the lock. */
+  locked?: boolean;
 }
 
 /** SITE-48: one record to add in the DNS panel. `name` is as the panel wants it ("www", "@", "_dalan.www"). */
 export interface DomainRecord {
-  type: "CNAME" | "A" | "TXT";
+  type: "CNAME" | "TXT";
   name: string;
   full_name: string;
   value: string;
@@ -342,12 +367,11 @@ export interface Domain {
   records: DomainRecord[];
 }
 
-/** SITE-46: a site's own domains, whether they are on, the limit, the CNAME target and whether a main domain may be added. */
+/** SITE-46: a site's own domains, whether they are on, the limit and the CNAME target. */
 export interface SiteDomains {
   enabled: boolean;
   limit: number;
   target: string;
-  main_domains: boolean;
   domains: Domain[];
 }
 
@@ -578,7 +602,6 @@ export const api = {
   /** SITE-29: "off", "dalan" or "passkey" (CLI-139). */
   setLoginMode: (siteId: number, mode: LoginMode) => call<Site>("PUT", `/api/sites/${siteId}/login`, { mode }),
   /** SITE-31, CLI-142: a one-time link to add a passkey on the site; `url` holds the secret after "#". */
-  passkeyLink: (site: string) => call<{ site: string; url: string }>("POST", "/api/sites/passkeys/links", { site }),
   /** AUTH-40 */
   loginClients: async () => (await call<{ clients: LoginClient[] }>("GET", "/api/oauth/clients")).clients,
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),
@@ -639,9 +662,19 @@ export const api = {
   /** CLI-72: the live version and commit. */
   publicSettings: () => call<PublicNumbers>("GET", "/api/public/settings"),
   /** ADM-17 */
-  contact: (email: string, text: string) => call<{ id: number }>("POST", "/api/contact", { email, text }),
-  contactMessages: async (before?: number) =>
-    (await call<{ rows: ContactMessage[] }>("GET", `/api/admin/contact${before ? `?before=${before}` : ""}`)).rows,
+  contact: (email: string, subject: string, text: string, challenge_id?: string, challenge_answer?: string) =>
+    call<{ id: number; pending: boolean }>("POST", "/api/contact", { email, subject, text, challenge_id, challenge_answer }),
+  supportChallenge: () => call<SupportChallenge>("POST", "/api/support/challenge", {}),
+  verifySupport: (token: string) => call<{ id: number }>("POST", "/api/support/guest/verify", { token }),
+  resendSupport: (id: number, email: string, challenge_id: string, challenge_answer: string) =>
+    call<unknown>("POST", "/api/support/guest/resend", { id, email, challenge_id, challenge_answer }),
+  supportList: async (admin = false, before?: number) =>
+    (await call<{ rows: SupportTopic[] }>("GET", `/api/${admin ? "admin/" : ""}support${before ? `?before=${before}` : ""}`)).rows,
+  supportHistory: (id: number, admin: boolean, guest: boolean, before?: number) =>
+    call<SupportHistory>("GET", `/api/${admin ? "admin/" : ""}support/${guest ? "guest/" : ""}${id}${before ? `?before=${before}` : ""}`),
+  supportReply: (id: number, admin: boolean, guest: boolean, text: string, request_id: string) =>
+    call<SupportMessage>("POST", `/api/${admin ? "admin/" : ""}support/${guest ? "guest/" : ""}${id}/replies`, { text, request_id }),
+  supportResolve: (id: number, resolved: boolean) => call<{ resolved: boolean }>("POST", `/api/admin/support/${id}/status`, { resolved }),
   markMessage: (id: number, read: boolean) => call<ContactMessage>("POST", `/api/admin/contact/${id}/read`, { read }),
   /** REL-43 */
   showcase: (category: string, after?: number) => {

@@ -206,9 +206,29 @@ internal sealed record ChatJson(long Id, string Type, string? FirstName = null, 
     public const string Private = "private";
 }
 
-/// <summary>Telegram's MessageEntity (TG-06, TG-25). <see cref="Url"/> is for text_link, <see cref="Language"/> for pre.</summary>
-internal sealed record EntityJson(string Type, int Offset, int Length, string? Url = null, string? Language = null)
+/// <summary>
+/// Telegram's MessageEntity (TG-06, TG-25). <see cref="Url"/> is for text_link, <see cref="Language"/> for pre,
+/// <see cref="Table"/> for Dalan's table (REL-68), which a Telegram library skips as an unknown field.
+/// </summary>
+internal sealed record EntityJson(string Type, int Offset, int Length, string? Url = null, string? Language = null, TableJson? Table = null)
 {
     public static List<EntityJson>? Of(List<TextEntity>? entities) =>
-        entities is { Count: > 0 } ? entities.ConvertAll(e => new EntityJson(e.Type, e.Offset, e.Length, e.Url, e.Language)) : null;
+        entities is { Count: > 0 } ? entities.ConvertAll(e => new EntityJson(e.Type, e.Offset, e.Length, e.Url, e.Language, TableJson.Of(e.Table))) : null;
+
+    public TextEntity ToEntity() => new(Type, Offset, Length, Url, Language, Table?.ToTable());
 }
+
+/// <summary>REL-68: the cells of a table entity; row 0 is the header.</summary>
+internal sealed record TableJson(List<List<CellJson>> Rows, List<string?>? Align = null)
+{
+    public static TableJson? Of(TextTable? table) =>
+        table is null ? null : new(table.Rows.ConvertAll(row => row.ConvertAll(c => new CellJson(c.Text, EntityJson.Of(c.Entities)))), table.Align);
+
+    /// <summary>Missing rows or cells stay null, for the core to refuse (REL-68).</summary>
+    public TextTable ToTable() => new(
+        Rows?.ConvertAll(row => row?.ConvertAll(c => c is null ? null! : new TableCell(c.Text, c.Entities?.ConvertAll(e => e?.ToEntity()!)))!)!,
+        Align);
+}
+
+/// <summary>REL-68: one table cell.</summary>
+internal sealed record CellJson(string Text, List<EntityJson>? Entities = null);

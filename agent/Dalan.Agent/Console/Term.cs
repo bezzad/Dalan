@@ -50,11 +50,11 @@ sealed class Term : Hub
             if (model != "default") argv.InsertRange(1, ["-m", model]);
             if (Accounts.CodexEfforts.Contains(effort)) argv.InsertRange(1, ["-c", $"model_reasoning_effort={effort}"]);
             if (sid != null && Store.Doc.O("codex_threads").Str(sid) is { Length: > 0 } th) argv.AddRange(["resume", th]);
-            Accounts.NoClaudeEnv(env);
+            Accounts.CodexEnv(env, argv[0]);
         }
         else
         {
-            argv = [cfg.Shell, "-l"];
+            argv = Programs.ShellArgv(cfg.Shell, OperatingSystem.IsWindows());  // CON-84
             Accounts.NoClaudeEnv(env);
         }
         env["TERM"] = "xterm-256color";
@@ -71,6 +71,7 @@ sealed class Term : Hub
 
     void EmitBytes(byte[] data)
     {
+        if (kind != "shell") Idle.Touch();  // CON-67: a Claude or Codex terminal at work (a shell's `top` would never end it)
         List<Sse> subs;
         lock (Gate)
         {
@@ -156,12 +157,18 @@ sealed class Term : Hub
         return (t, "");
     }
 
-    /// <summary>Close shells no page has watched for shell_idle seconds.</summary>
+    /// <summary>Close all shells together when no page has watched any shell for shell_idle seconds: a page shows one
+    /// tab at a time, and the others live on while it is open (CON-71).</summary>
     public static void Reap()
     {
         var idle = Cfg.Load().ShellIdle;
         List<Term> old;
-        lock (All) old = All.Values.Where(t => t.kind == "shell" && !t.Watched && Sessions.Now - t.Seen > idle).ToList();
+        lock (All)
+        {
+            var shells = All.Values.Where(t => t.kind == "shell").ToList();
+            var used = shells.Count == 0 ? 0 : shells.Max(t => t.Watched ? Sessions.Now : t.Seen);
+            old = Sessions.Now - used > idle ? shells : [];
+        }
         foreach (var t in old)
         {
             Audit.Write("shell_idle_closed", ("key", t.key));

@@ -1,7 +1,7 @@
 /* The page's state and its two ways to the server: JSON calls and event streams. */
 "use strict";
 const S = {
-  st: null, usage: [], sid: null, cwd: null, title: "", account: "pc", ws: null, lastSeq: 0,
+  st: null, usage: [], sid: null, cwd: null, title: "", account: "pc", codexAccount: "pc", ws: null, lastSeq: 0,
   engine: store.get("engine", "claude"), mode: store.get("mode", "auto"),
   model: store.get("model.claude", "default"), effort: store.get("effort.claude", "default"), thinking: false,
   busy: false, tools: {}, perms: {}, stream: null, view: "chat", term: null, tws: null, kind: "shell",
@@ -47,12 +47,24 @@ function socket(path, q) {
   return c;
 }
 
-/** /api/upload: {image} for a photo kept in memory (CON-54), else {path} of the saved file. */
-async function putFile(file) {
-  const r = await fetch("api/upload?name=" + encodeURIComponent(file.name || "paste.png"), { method: "POST", headers: { "X-CSRF": S.st?.csrf || "" }, body: file });
-  const d = await r.json().catch(() => ({ error: "HTTP " + r.status }));
-  if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
-  return d;
+/** /api/upload: {image} for a photo kept in memory (CON-54), else {path} of the saved file. progress(0..1) while it
+    goes up; after 90 s it stops with an error, never a tile that waits forever. */
+const UPLOAD_LIMIT_MS = 90000;
+function putFile(file, progress) {
+  return new Promise((ok, fail) => {
+    const x = new XMLHttpRequest();
+    const limit = setTimeout(() => { x.abort(); fail(new Error(t("uploadSlow"))); }, UPLOAD_LIMIT_MS);
+    x.open("POST", "api/upload?name=" + encodeURIComponent(file.name || "paste.png"));
+    x.setRequestHeader("X-CSRF", S.st?.csrf || "");
+    x.upload.onprogress = (e) => { if (e.lengthComputable) progress?.(e.loaded / e.total); };
+    x.onload = () => {
+      clearTimeout(limit);
+      let d; try { d = JSON.parse(x.responseText); } catch { d = { error: "HTTP " + x.status }; }
+      if (x.status >= 200 && x.status < 300) ok(d); else fail(new Error(d.error || "HTTP " + x.status));
+    };
+    x.onerror = () => { clearTimeout(limit); fail(new Error(t("uploadFailed"))); };
+    x.send(file);
+  });
 }
 /** A pasted image has no real name: give it one. */
 const pasteName = (x, i = 0) => x.name && x.name !== "image.png" ? x

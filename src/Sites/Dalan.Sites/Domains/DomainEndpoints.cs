@@ -21,21 +21,17 @@ internal sealed record DomainJson(
 {
     public static DomainJson Of(DomainRow row, SitesOptions settings)
     {
-        var apex = row.Host == row.Zone;
-        var pointer = apex
-            ? new DomainRecordJson("A", "@", row.Host, settings.PublicIPv4)
-            : new DomainRecordJson("CNAME", DomainHost.Relative(row.Host, row.Zone), row.Host, $"{row.SiteName}.{DomainHost.HostOf(settings.Domain)}");
+        // m155: always a CNAME to the app's own name, also on "@": never an IP address of Dalan, so the server can move.
+        var pointer = new DomainRecordJson("CNAME", DomainHost.Relative(row.Host, row.Zone), row.Host,
+            $"{row.SiteName}.{DomainHost.HostOf(settings.Domain)}");
         var txt = new DomainRecordJson("TXT", DomainHost.Relative(DomainHost.TxtName(row.Host), row.Zone), DomainHost.TxtName(row.Host), row.Token);
         return new DomainJson(row.Id, row.Host, row.SiteName, row.OwnerUserId, row.State, row.LastError, $"{settings.Scheme}://{row.Host}",
             row.CreatedAt, row.VerifiedAt, row.LastCheckedAt, [pointer, txt]);
     }
 }
 
-/// <summary>
-/// SITE-46: the own domains of one site, what "My domain" needs: on or off, the limit, the address a CNAME points to, and
-/// whether a main domain can be added (<see cref="SitesOptions.PublicIPv4"/> is set).
-/// </summary>
-internal sealed record DomainsJson(bool Enabled, int Limit, string Target, bool MainDomains, IEnumerable<DomainJson> Domains);
+/// <summary>SITE-46: the own domains of one site, what "My domain" needs: on or off, the limit and the name a CNAME points to.</summary>
+internal sealed record DomainsJson(bool Enabled, int Limit, string Target, IEnumerable<DomainJson> Domains);
 
 /// <summary>SITE-48: the answer of Check: each part on its own.</summary>
 internal sealed record CheckJson(DomainJson Domain, bool Txt, bool Points, bool Certificate, string? TxtError, string? PointsError);
@@ -57,7 +53,7 @@ internal static class DomainEndpoints
             var settings = options.CurrentValue;
             var rows = await store.ListAsync(site.Id, http.RequestAborted);
             return SitesJson.Ok(new DomainsJson(settings.CustomDomainsEnabled, settings.CustomDomainsPerSite,
-                $"{site.Name}.{DomainHost.HostOf(settings.Domain)}", settings.PublicIPv4.Length > 0, rows.Select(row => DomainJson.Of(row, settings))));
+                $"{site.Name}.{DomainHost.HostOf(settings.Domain)}", rows.Select(row => DomainJson.Of(row, settings))));
         });
 
         domains.MapPost("", async (long siteId, HttpContext http, CustomDomains store, IAuditLog audit, IOptionsMonitor<SitesOptions> options) =>
@@ -133,8 +129,6 @@ internal static class DomainEndpoints
             "Write a domain like example.ir or www.example.ir, with no http:// and no path."),
         AddError.DalanDomain => SitesJson.Error(StatusCodes.Status400BadRequest, "dalan_domain",
             "This is one of Dalan's own domains. Use a domain of your own."),
-        AddError.ApexNotSupported => SitesJson.Error(StatusCodes.Status400BadRequest, "apex_not_supported",
-            "A main domain cannot point to Dalan on this server yet. Add a subdomain like www.example.ir."),
         AddError.Taken => SitesJson.Error(StatusCodes.Status409Conflict, "domain_taken",
             "This domain belongs to another site on Dalan. Remove it there first."),
         _ => SitesJson.Error(StatusCodes.Status409Conflict, "domain_limit",

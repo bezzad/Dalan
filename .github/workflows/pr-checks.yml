@@ -1,19 +1,23 @@
 name: pr-checks
 
-# DEL-01: the gate of a pull request. It runs only by hand, once for each pull request; scripts/ci.sh runs every step.
+# DEL-01: the gate of a pull request. It starts by itself when a pull request to main is opened, reopened or gets a new
+# commit; a newer commit cancels the older run (DEL-19). "Run workflow" stays only for recovery. scripts/ci.sh runs every step.
 # DEL-14: it runs only the parts the branch changes (scripts/ci-scope.sh): Web, Server, Agent, and always Specs and scripts.
 # DEL-17: the last job, result, is the one check to read before a merge.
 # DEL-10: Linux machines only. The agent for every system is built by agent-release (DEL-15); the site reaches the
 # server by the server's own build of main (DEL-06, OPS-16), so no job here deploys.
 # tests/delivery/ci_workflow_test.sh keeps this and scripts/ci.sh equal.
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.ref }}
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -171,6 +175,7 @@ jobs:
           bash tests/delivery/ci_workflow_test.sh
           bash tests/delivery/install_script_test.sh
           bash tests/delivery/sign_agent_test.sh
+          bash tests/delivery/pr_merge_test.sh
 
       - name: Deploy script tests
         run: |
@@ -216,6 +221,14 @@ jobs:
         run: |
           (cd client && npm ci && npm run build)
           bash tests/client-e2e/e2e_test.sh
+      # CON-107: the session card screenshots (both languages, both themes, phone to desktop) for the review
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: session-card
+          path: tests/client-e2e/test-results/session-card
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The image for local runs and container platforms; production does not use it.
   docker:

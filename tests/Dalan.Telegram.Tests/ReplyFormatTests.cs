@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dalan.Telegram.Tests;
 
-/// <summary>Replies, formatting, switch buttons and caption edits through the adapter (TG-14, TG-16, TG-24, TG-25).</summary>
+/// <summary>Replies, formatting, switch buttons and caption edits through the adapter (TG-14, TG-16, TG-24, TG-25, TG-29, TG-30).</summary>
 public class ReplyFormatTests(PostgresServer postgres)
 {
     private async Task<(DalanApp App, TelegramBot Bot, long BotId, long User)> StartedAsync()
@@ -158,6 +158,121 @@ public class ReplyFormatTests(PostgresServer postgres)
         answer.IsOk();
         Assert.Equal("link", answer.Result.GetProperty("text").GetString());
         Assert.Equal("https://x.dev/?q=a>b", answer.Result.GetProperty("entities")[0].GetProperty("url").GetString());
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-29")]
+    public async Task TG29_markdownv2_bold_and_link_are_stored_like_html()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var _1 = app;
+
+        var answer = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = "*Buy* & [see](https://dalanet.ir)", parse_mode = "MarkdownV2" });
+
+        answer.IsOk();
+        Assert.Equal("Buy & see", answer.Result.GetProperty("text").GetString());
+        var entities = answer.Result.GetProperty("entities");
+        Assert.Equal(("bold", 0, 3), (entities[0].GetProperty("type").GetString(), entities[0].GetProperty("offset").GetInt32(), entities[0].GetProperty("length").GetInt32()));
+        Assert.Equal(("text_link", 6, 3), (entities[1].GetProperty("type").GetString(), entities[1].GetProperty("offset").GetInt32(), entities[1].GetProperty("length").GetInt32()));
+        var stored = (await app.MessagesAsync())[^1].Content;
+        Assert.Equal("Buy & see", stored.Text);
+        Assert.Equal(2, stored.Entities!.Count);
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-29")]
+    public async Task TG29_markdownv2_escapes_and_an_unescaped_reserved_character_is_400()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var _1 = app;
+
+        var escaped = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = @"Price: 5\.00 \*net\*", parse_mode = "MarkdownV2" });
+        var bad = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = "Price: 5.00", parse_mode = "MarkdownV2" });
+
+        escaped.IsOk();
+        Assert.Equal("Price: 5.00 *net*", escaped.Result.GetProperty("text").GetString());
+        Assert.False(escaped.Result.TryGetProperty("entities", out _));
+        bad.IsError(400, @"Bad Request: can't parse entities: Character '.' is reserved and must be escaped with the preceding '\'");
+        Assert.Equal(2, (await app.MessagesAsync()).Count);
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-29")]
+    public async Task TG29_legacy_markdown_is_parsed()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var _1 = app;
+
+        var answer = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = "*Hi* _there_ `x`", parse_mode = "Markdown" });
+
+        answer.IsOk();
+        Assert.Equal("Hi there x", answer.Result.GetProperty("text").GetString());
+        Assert.Equal(["bold", "italic", "code"], answer.Result.GetProperty("entities").EnumerateArray().Select(e => e.GetProperty("type").GetString()));
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-30")]
+    [Trait("Rule", "REL-68")]
+    public async Task TG30_a_markdown_table_with_a_persian_column_is_a_table_entity()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var _1 = app;
+        const string table = "| نام | ساعت | مبلغ |\n|---|:---:|---:|\n| علی | 12:30 | 1500 |";
+
+        var answer = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = table, parse_mode = "MarkdownV2" });
+
+        answer.IsOk();
+        const string text = "نام | ساعت | مبلغ\nعلی | 12:30 | 1500";
+        Assert.Equal(text, answer.Result.GetProperty("text").GetString());
+        var entity = Assert.Single(answer.Result.GetProperty("entities").EnumerateArray());
+        Assert.Equal(("table", 0, text.Length), (entity.GetProperty("type").GetString(), entity.GetProperty("offset").GetInt32(), entity.GetProperty("length").GetInt32()));
+        var rows = entity.GetProperty("table").GetProperty("rows");
+        Assert.Equal(2, rows.GetArrayLength());
+        Assert.Equal(3, rows[0].GetArrayLength());
+        Assert.Equal("12:30", rows[1][1].GetProperty("text").GetString());
+        Assert.Equal(["", "center", "right"], entity.GetProperty("table").GetProperty("align").EnumerateArray().Select(a => a.GetString() ?? ""));
+
+        var stored = Assert.Single((await app.MessagesAsync())[^1].Content.Entities!);
+        Assert.Equal("table", stored.Type);
+        Assert.Contains("12:30", stored.Table, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-30")]
+    [Trait("Rule", "REL-68")]
+    public async Task TG30_an_html_table_is_the_same_entity_with_cell_formatting()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var _1 = app;
+
+        var answer = await bot.PostJsonAsync("sendMessage", new
+        {
+            chat_id = user, text = "<table><tr><th>a</th><th>b</th></tr><tr><td><b>1</b></td><td>2</td></tr></table>", parse_mode = "HTML",
+        });
+
+        answer.IsOk();
+        var entity = Assert.Single(answer.Result.GetProperty("entities").EnumerateArray());
+        var rows = entity.GetProperty("table").GetProperty("rows");
+        Assert.Equal(2, rows.GetArrayLength());
+        var cell = rows[1][0];
+        Assert.Equal("1", cell.GetProperty("text").GetString());
+        var bold = Assert.Single(cell.GetProperty("entities").EnumerateArray());
+        Assert.Equal(("bold", 0, 1), (bold.GetProperty("type").GetString(), bold.GetProperty("offset").GetInt32(), bold.GetProperty("length").GetInt32()));
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-30")]
+    public async Task TG30_a_broken_table_stays_text()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var _1 = app;
+        const string text = "| a | b |\n| 1 | 2 |";
+
+        var answer = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text, parse_mode = "Markdown" });
+
+        answer.IsOk();
+        Assert.Equal(text, answer.Result.GetProperty("text").GetString());
+        Assert.False(answer.Result.TryGetProperty("entities", out _));
     }
 
     [Theory]

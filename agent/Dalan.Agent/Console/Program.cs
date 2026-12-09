@@ -16,7 +16,7 @@ public static class ConsoleCommand
     const string Help = """
         dalan console: a web page for AI chat and a terminal on this PC (chat + terminal), behind the Dalan gateway.
 
-          setup [--name NAME] [--no-service]
+          setup [--name NAME] [--no-service] [--no-open]
                                      all of it once, on Linux: the Dalan site (only you, with your passkey), on, a
                                      project for this folder, and the dalan service runs the console (no serve needed)
           serve                      run the server by hand (the dalan service runs it for the setup's site)
@@ -26,11 +26,19 @@ public static class ConsoleCommand
           health [--live] [--json]   the AI CLI version vs the tested one; --live also tests the stream-json protocol
           accounts list | add NAME | edit NAME [--label T] [--note T] | remove NAME
                                      add reads the setup-token (`claude setup-token`) from stdin
-          projects list | add NAME PATH... | remove NAME [PATH...]
-                                     a project: a name and its folders; a session belongs to one project (add appends folders)
+          codex-accounts list | add NAME [--api-key] [--label T] [--note T] | edit NAME [--label T] [--note T]
+                         | remove NAME | default NAME
+                                     Codex accounts (CON-62..65): add signs in with ChatGPT here (a device code),
+                                     or with --api-key reads the key from stdin
+          projects list | add NAME PATH... | remove NAME [PATH...] | icon NAME ICON [COLOR]
+                                     a project: a name and its folders; a session belongs to one project (add appends folders);
+                                     icon: its icon and colour on the page (CON-72; `projects icon` alone lists them)
           memory list [--json] | add [--project NAME] TEXT... | remove ID | max N
                                      rules every Claude and Codex gets, on any account (all projects, or one)
-          shell on | off             the 🐚 Shell tab (a real shell, not bound by the project folders); only here, never the page
+          prs [on | off | interval N]
+          plugins [set JSON | tools JSON]   the plugins Settings suggest (CON-102), a project's buttons (CON-103)
+                                     the pull requests the console watches (CON-92); on/off; seconds between checks (60)
+          shell on | off             the 🐚 Shell tab (a real shell, not bound by the project folders); on by default, also in ⚙︎ Settings
           auth proxy | dalan         who gets in: proxy = the gateway's secret header (default); dalan = Dalan's "Only me,
                                      with my passkey" (it can add no header: local agent + forwarded host + passkey check)
           url https://HOST           the public address (the link, and the host Dalan forwards for); only here, never the page
@@ -209,10 +217,37 @@ public static class ConsoleCommand
                         return 0;
                 }
                 return Usage();
+            case "codex-accounts":
+                return CodexCmd(cfg, args);
             case "projects":
                 return Projects(cfg, args);
             case "memory":
                 return MemoryCmd(cfg, args, json);
+            case "plugins" when args.Length == 0:  // CON-102
+                foreach (var p in Plugins.Json(cfg).A("plugins").OfType<JsonObject>()) Say($"{p.Str("id"),-16} {(p.Bool("installed") ? "installed" : "missing")}  {p.Str("url")}");
+                return 0;
+            case "plugins" when args.Length == 2 && args[0] is "set" or "tools":
+            {
+                var tools = args[0] == "tools";
+                var (list, why) = Plugins.Check(J.Parse(args[1]), tools);
+                if (list == null) { System.Console.Error.WriteLine(why); return 1; }
+                var key = tools ? "project_tools" : "plugins";
+                SetCfg(key, list, c => c[key] = list.DeepClone());
+                Say($"{key}: {list.Count}");
+                return 0;
+            }
+            case "prs" when args.Length == 0:  // CON-92
+                foreach (var line in PrWatch.Lines()) Say(line);
+                Say(cfg.PrWatch ? $"watching every {cfg.PrWatchInterval} s" : "off");
+                return 0;
+            case "prs" when args.Length == 1 && args[0] is "on" or "off":
+                SetCfg("pr_watch", args[0] == "on", c => c["pr_watch"] = args[0] == "on");
+                Say($"pr watch {args[0]}");
+                return 0;
+            case "prs" when args.Length == 2 && args[0] == "interval" && long.TryParse(args[1], out var secs) && secs >= 1:
+                SetCfg("pr_watch_interval", secs, c => c["pr_watch_interval"] = secs);
+                Say($"pr watch every {secs} s");
+                return 0;
             case "shell" when args.Length == 1 && args[0] is "on" or "off":
                 SetCfg("shell_enabled", args[0] == "on", c => c["shell_enabled"] = args[0] == "on");
                 Say($"shell {args[0]}");
@@ -265,15 +300,64 @@ public static class ConsoleCommand
         return Usage();
     }
 
+    static int CodexCmd(Cfg cfg, string[] args)
+    {
+        string? Opt(string f) => Array.IndexOf(args, f) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        switch (args.FirstOrDefault() ?? "list")
+        {
+            case "list":
+                var def = CodexAccounts.Default(cfg);
+                foreach (var a in CodexAccounts.List())
+                    Say($"{(a.Str("name") == def ? "*" : " ")} {a.Str("name")} {a.Str("added")} {(a.Bool("ready") ? "" : "(no sign-in) ")}{a.Str("note")}".TrimEnd());
+                return 0;
+            case "add" when args.Length > 1:
+                if (args.Contains("--api-key")) CodexAccounts.AddKey(cfg, args[1], System.Console.In.ReadToEnd(), Opt("--label") ?? "", Opt("--note") ?? "");
+                else if (CodexAccounts.LoginHere(cfg, args[1], Opt("--label") ?? "", Opt("--note") ?? "") is var code and not 0)
+                {
+                    Say("codex login failed; nothing was added");
+                    return code;
+                }
+                Audit.Write("codex_account_added", ("name", args[1]), ("via", "cli"), ("way", args.Contains("--api-key") ? "key" : "chatgpt"));
+                Say($"{args[1]} added");
+                return 0;
+            case "edit" when args.Length > 1:
+                CodexAccounts.Edit(args[1], Opt("--label"), Opt("--note"));
+                Audit.Write("codex_account_edited", ("name", args[1]), ("via", "cli"));
+                Say($"{args[1]} edited");
+                return 0;
+            case "remove" when args.Length > 1:
+                var ok = CodexAccounts.Remove(args[1]);
+                Audit.Write("codex_account_removed", ("name", args[1]), ("via", "cli"), ("ok", ok));
+                Say(ok ? "removed" : "no such Codex account");
+                return ok ? 0 : 1;
+            case "default" when args.Length > 1:
+                if (!CodexAccounts.Exists(args[1])) throw new ArgumentException($"no Codex account {args[1]}");
+                CodexAccounts.SetDefault(args[1], "cli");
+                Say($"{args[1]} is the default Codex account");
+                return 0;
+        }
+        return Usage();
+    }
+
     static int Projects(Cfg cfg, string[] args)
     {
         var sub = args.FirstOrDefault() ?? "list";
         var ps = cfg.Projects();
-        if (sub is "add" or "remove" && args.Length > 1)
+        if (sub == "icon" && args.Length < 3)
+        {
+            Say($"icons: {string.Join(" ", Project.Icons)}\ncolours: {string.Join(" ", Project.Colors)}");
+            return args.Length == 1 ? 0 : 1;
+        }
+        if (sub is "add" or "remove" or "icon" && args.Length > 1)
         {
             var (name, paths) = (args[1], args[2..].Select(Policy.Real).ToList());
             var p = ps.FirstOrDefault(x => x.Name == name);
-            if (sub == "add")
+            if (sub == "icon")
+            {
+                if (p == null) { Say($"no project {name}"); return 1; }
+                ps[ps.IndexOf(p)] = p with { Icon = args[2], Color = args.Length > 3 ? args[3] : p.Color };  // CON-72
+            }
+            else if (sub == "add")
             {
                 if (p != null) p.Folders.AddRange(paths);
                 else ps.Add(new Project(name, paths));
@@ -290,7 +374,7 @@ public static class ConsoleCommand
             ps = Cfg.Load().Projects();
         }
         else if (sub != "list") return Usage();
-        Say(ps.Count > 0 ? string.Join("\n", ps.Select(p => $"{p.Name}: {string.Join("  ", p.Folders)}")) : "(none: no session can be opened)");
+        Say(ps.Count > 0 ? string.Join("\n", ps.Select(p => $"{p.Name}: {string.Join("  ", p.Folders)}" + (p.Icon.Length > 0 ? $"  [{p.Icon} {p.Color}]" : ""))) : "(none: no session can be opened)");
         return 0;
     }
 }

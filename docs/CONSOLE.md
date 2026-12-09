@@ -6,10 +6,13 @@ package, no extra download). Dalan carries the page to your phone over the agent
 needs no public IP. Rules: `openspec/specs/console/spec.md`; the next stages: `openspec/changes/m100-dalan-console`.
 Code: `agent/Dalan.Agent/Console/` (its `README.md` has the file and data details). Tests: `tests/console/run`.
 
-## 1. Quick start (Linux)
+## 1. Quick start (Linux, macOS, Windows)
 
-The easy way: on Dalan, **My apps → Console** (`/guide/console`) gives the commands with your key and name filled in.
-On the computer, as your own user (never root), in your project's folder:
+The easy way: on Dalan, **My apps → Console** (`/guide/console`) gives the commands for your system with your key and
+name filled in. On the computer, as your own user (never root or Administrator), in your project's folder. Claude Code
+(and Codex, if you use it) must already be installed and logged in on this computer.
+
+Linux, Raspberry Pi and macOS, in a terminal:
 
 ```sh
 curl -fsSL https://dalans.ir/install.sh | sh          # or: dalan update
@@ -17,29 +20,157 @@ dalan login <key>                                      # once; Dalan makes the k
 dalan console setup --name mypc                        # once (CON-28)
 ```
 
+Windows, in PowerShell (Windows 10 1809 or newer, or Windows 11):
+
+```powershell
+irm https://dalans.ir/install.ps1 | iex                # or: dalan update
+dalan login <key>
+dalan console setup --name mypc
+```
+
+The service is systemd on Linux, launchd on macOS and the user's "Run" key on Windows (AGT-14), so the console starts
+again after a restart or a new login.
+
 `setup` keeps the site `mypc`, sets it to "only me, with my passkey", turns the console on with `auth dalan` and the
 site's address, adds the current folder as a project when there is none, saves `mypc` as the console site and
 installs the Dalan service. The service runs the console inside the agent (CON-29): no `dalan console serve`, no
-second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link: open it on
-your phone. Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
+second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link with steps and opens it in the browser on a desktop
+(AGT-34; `--no-open` skips that). Make the passkey there, or open the link on your phone. On Windows pick "Windows
+Hello"; with no Windows PIN that choice is missing (Settings > Accounts > Sign-in options > PIN). Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
 any time (the site stays); `--no-service` skips the service (then `dalan start`).
+
+`setup` also locks the console to this computer (AGT-35, SITE-62): it asks for your sudo password once (Windows: the
+Administrator prompt) and keeps a secret, the proof, in a file only root can read (`/etc/dalan/console/<site>.key`;
+Windows `%ProgramData%\Dalan\console\<site>.key`). After that no other computer can take the console's name, and
+nobody with only your Dalan login can add a passkey. When you already have a passkey (or the console was locked to
+another computer), setup prints a six-digit code: open the console on a device with your passkey, Settings > "Add a
+device", and type the code there. With no sudo, setup says the console is not locked and goes on.
+
+### A new phone or computer
+
+A passkey stays on the device that made it (unless your password manager syncs it). To add another device:
+
+- On a device that has the passkey: console > Settings > **Add a device** (CON-96). It shows a QR that works once,
+  for 5 minutes. Scan it with the new device's camera (or open its link there) and make the passkey.
+- Or on the console's computer (also in the console's own terminal): `dalan passkey link`. Once you have a passkey it
+  asks for the sudo password (AGT-36), then prints the link and its QR.
+
+Logging in to Dalan alone never adds a passkey to a console that has one (SITE-60).
 
 By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second
 terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
 the AI works with the console.
 
-The Terminal tab is the terminal and, on a phone, a key bar under it (Esc, Tab, Shift, Ctrl, Enter, ^C, paste, photo, arrows, and ⟳ Reconnect at its top right; on a computer only ⟳). When the phone keyboard opens, the page fits the space above it, so the key bar and the message box sit right on the keyboard, and the bottom tabs step aside until it closes (CON-49).
+The Terminal tab works like a Linux terminal (CON-71): tabs on top, one per shell open on the PC; **+** at the end opens a new shell in a new tab, **×** on a tab closes its shell, and `exit` closes its tab too. A reload or another device shows the same tabs. Under the terminal, on a phone only, is a key bar (Esc, Tab, Shift, Ctrl, Enter, ^C, paste, photo, arrows); a dropped shell connects again by itself. When the phone keyboard opens, the page fits the space above it, so the key bar and the message box sit right on the keyboard, and the bottom tabs step aside until it closes; the browser's own bars never hide them (CON-49).
 
-Beside the message box is a microphone (CON-42 to CON-44, CON-46, CON-51, CON-52): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); a long press on the microphone opens a small menu to pick the speaking language alone (a tiny FA or EN badge shows it). If the browser refuses the microphone (`not-allowed`), a box gives the steps for your device (CON-46). If the device's speech recognition has no such language (`service-not-allowed` or `language-not-supported`; an iPhone has no Persian dictation, even in a Home Screen app where English works), the box says so, shows the code and language, and has a button to speak the other language (CON-51). A recognition that hears nothing says so (CON-52). Stopping and starting again is safe: a new dictation waits for the old one to end, and its late words are ignored (CON-60). If the session's stream drops, a sent message waits, the page reconnects at once and sends it (CON-61).
+Beside the message box is a microphone (CON-42 to CON-44, CON-46, CON-51, CON-52): press it and speak, the words appear live after the text already there; press it again to stop. It uses the browser's own speech recognition (Chrome on phone and PC, Safari), so the voice goes to the browser's speech service and not to the console; where the browser has none, there is no microphone. It listens in the page language (Persian or English); a long press on the microphone opens a small menu to pick the speaking language alone (a tiny FA or EN badge shows it). If the browser refuses the microphone (`not-allowed`), a box gives the steps for your device (CON-46). If the device's speech recognition has no such language (`service-not-allowed` or `language-not-supported`; an iPhone has no Persian dictation, even in a Home Screen app where English works), the box says so, shows the code and language, and has a button to speak the other language (CON-51). A recognition that hears nothing says so (CON-52). Stopping and starting again is safe: a new dictation waits for the old one to end, and its late words are ignored (CON-60). If the session's stream drops, a sent message waits, the page reconnects at once and sends it (CON-61). A sent message stays in the box, and the send button waits, until the console says it has it; only then the box is cleared (CON-113). With no answer in `send_wait` seconds the page reconnects and sends it once more (the console takes it only once); if it still does not arrive, or the console refuses it, the text stays and a note says so. Text that never arrived comes back to the box when you open that session again. Above the first message, and after a quiet `time_gap` minutes, a small line says the day and hour ("Thursday 01:30"); a message's full time is in its tooltip, and the ✓ line of an answer ends with its hour (CON-114). Every text Claude writes in a turn shows, also between tool calls, after a reconnect and when you open a running session (CON-77): the console keeps the turn's texts and tools and drops streaming pieces first, and a page that missed something reloads the transcript. A Persian answer with English words, `code` or a numbered list reads right to left: each paragraph, list, heading and table cell takes its own direction, and English runs and code are isolated (CON-76).
 
 On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
+Each project has a coloured icon, shown before its name everywhere: chips, session cards, the chat bar, ⚙︎ Settings
+(CON-72). Press the icon in ⚙︎ Settings → Projects to pick one of 20 icons and 8 colours. A project with no pick shows a
+folder in a colour taken from its name.
+
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
-`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): tap the
-account beside the session's state (Ready) to move only that session to another one; it stops and goes on with the
-same conversation. The account you pick there also becomes ⚙︎ Settings' default account, which only new sessions use; other open sessions keep theirs. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46).
+`claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): inside a chat
+the account button in the app header is that chat's own (CON-119; it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
+same conversation. The app's default account does not change. In ⚙︎ Settings → AI accounts, ✎ edits an account's display name and note (CON-46). The same menu also lists the local Ollama models that are on (CON-75): tap one and the chat goes on with it; tap an account to come back to Claude. A local model gets a small prompt (`claude --bare`: no plugins, MCP servers, skills or CLAUDE.md), so a CPU can answer it (CON-90). "This PC" is listed only while it is the account in use. On the sessions list, ⚙︎ Settings and the new-session home the same header button is the app's default: what you pick there (or in ⚙︎ Settings) is what new sessions start with; open sessions keep their own (CON-32). A pick inside a chat never changes the app's default. A session keeps its own engine (CON-97): it reopens on Claude or Codex as it last ran, and a Codex chat's menu lists the Claude accounts under "Back to Claude" to bring it back.
+
+The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
+this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
+is not cut. ⚙︎ Settings → Chat has two parts (CON-121): **Main session** (the engine, model, effort and permissions of
+the sessions you start, kept on this device) and **Threads** (the same for every new thread, kept on the PC), for
+example Sonnet for the main session and Opus for the threads.
+
+### Threads (CON-122 to CON-125)
+
+Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
+orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
+writes its task; the console starts it on the chat's account and the Threads defaults. The main chat shows a card per
+thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed or Stopped); tap
+it to open the thread, and **‹ Main session** in the thread's bar goes back. When a thread ends a turn, the main session
+gets a console message with the thread's last reply, so it can tell you or hand the next step. A related task goes to
+the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
+how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the session list
+marks threads with 🧵. Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
+does the work itself, as before.
+
+Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
+⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
+button and a one-time code; sign in on any device, enter the code, and the account appears by itself) or **API key**.
+On the PC: `dalan console codex-accounts add work` (the same device code, in the terminal) or
+`printenv OPENAI_API_KEY | dalan console codex-accounts add team --api-key`. The radio button sets the default
+Codex account of new Codex chats; in a Codex chat, the account button beside its state switches only that chat, from
+its next message, and becomes the default too. Each named account has its own folder
+(`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
+(sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
+
+### Saving tokens and plugins (CON-99 to CON-103, CON-115 to CON-118)
+
+Claude's prompt cache lives 1 hour (measured on Claude Code 2.1.337, a subscription), and `/compact` reads from it.
+After idle time, an account switch or a full account, the whole chat is read again at full price; so:
+
+- **A compact shows** (CON-99): "Compacting the chat…", then "Chat compacted: 49k → 5k tokens (manual)"; the context
+  meter takes the new size. A reopened chat shows the line from its transcript.
+- **Automatic compact** (CON-100, ⚙︎ Settings › Token saving): an idle Claude chat of at least `compact_min_tokens` is
+  compacted after `compact_idle`, when its account gets its first limit warning, and before a manual account switch;
+  one chat at a time, only while the cache is warm (`compact_cache`), once per turn.
+- **Carry as text** (CON-101, `switch_carry`): `auto` (default) moves a chat whose account is full to the new account as
+  plain text (user messages, replies, one line per tool call, no tool output) in a new session; `text` always, `resume`
+  never. Both sessions show as one thread: the Sessions page lists only the new one, its chat shows the old one first.
+- **Plugins** (CON-102, ⚙︎ Settings › Plugins): codebase-memory, RTK and caveman, installed or not; Install runs the
+  plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
+- **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 11 on"; open, a toggle
+  chip per plugin in two columns, Design then Code (`project_tools` setting, `plugins tools JSON`). All work in the
+  project's first folder. On gets the latest version first; off changes only that project:
+  - OpenSpec: `openspec init --tools claude --scope project`; off removes `.claude/skills/openspec-*` and
+    `.claude/commands/opsx`, never `openspec/`.
+  - RTK: `rtk init --auto-patch`; off cuts the RTK block and `@RTK.md` from CLAUDE.md and removes `RTK.md`
+    (`rtk init --uninstall` works only with `-g`); `.rtk/` stays.
+  - Claude plugins (CON-116): frontend-design, playwright, code-review, pr-review-toolkit, feature-dev,
+    security-guidance, code-simplifier, context7 from `anthropics/claude-plugins-official`. On: `claude plugin install`
+    and `update` with `--scope local` (downloaded once into Claude's plugin cache), then `enabledPlugins` true in the
+    folder's `.claude/settings.local.json`; off writes false there. Other projects and `~/.claude/settings.json` stay.
+  - A failure (CON-118): the card and the toast say why in one sentence (no permission to write in a folder, no
+    network, too slow, a program missing); the commands and their output are only in the agent's log
+    (`journalctl --user -u dalan`). A tool already on the PC whose update fails is used as it is. On Linux and macOS,
+    `npm install -g` installs into `~/.local` when npm's global folder is root's (a system Node).
+  - codebase-memory (CON-115): after a Claude or Codex turn that used Edit, Write, MultiEdit, NotebookEdit or Bash (Codex:
+    a command or file change), the console runs `codebase-memory-mcp cli index_repository` on each folder of the
+    project, `reindex_delay` seconds after the last such turn, one run at a time per project. On by default when
+    codebase-memory is installed; its chip adds the project to `reindex_off` or takes it out.
+
+### Pull requests (CON-92 to CON-94)
+
+When the AI prints a GitHub pull request link in a session (`gh pr create` does), the console watches it with the PC's
+own `gh` login, every minute, also with the page closed. The chat bar (after the title) and the session's card show a
+badge per pull request, like `PR336●`: amber and pulsing while CI runs, green when it passed, red when it failed (the
+failed checks in its tooltip), violet when merged. A tap opens it on GitHub. A merged or closed one goes away after 10
+minutes. A session with an open pull request is under "Active" on the Sessions page.
+
+When CI passes or fails, or the pull request is merged or closed, the console tells the session in a short message that
+starts with `[Console PR watch]` (shown as "From the console"): go on, fix and push, or go on after the merge. A busy
+session gets it after its turn; a session you are not in, or that is closed, is opened again for it on its own account.
+So the AI does not need to sit and wait for CI. `dalan console prs` lists what is watched; `prs off` stops it.
+
+### Models (CON-74)
+
+⚙︎ Settings → **Models** chooses what the engine and model pickers offer, like the Providers page of the T3 app. One
+part per engine: Claude, Local models (Ollama, when it has any) and Codex (when installed). Each has a switch for the
+engine, a switch per model, its count, Turn all off / Turn all on, and (Claude, Codex) a box to add a custom model; a
+filter box narrows the list. `default` is always on. One of Claude and Codex stays on. It is kept on the PC, so every
+device sees the same; an open session keeps its model. The Chat card (engine, model, effort, permissions) changes an open session from its next
+message; a pick made while it answers is kept and used then (CON-104).
+
+### Token history (CON-73)
+
+⚙︎ Settings → **Token history** (or the button in the header's account menu) shows how many tokens each engine and model used:
+the last 24 hours, 7, 30 or 90 days, all engines or one. A big total with the number of sessions, each engine's share,
+a chart per hour or per day, the totals (cached input, uncached input, cache write, output), a bar by type, and a table
+by model or by day. It reads the transcripts already on the PC (Claude's `~/.claude/projects` with subagents, Codex's
+`sessions` and `archived_sessions`); nothing new is stored and no cost is shown.
 
 ### How the page is served and updated (CON-38, CON-40, AGT-31)
 
@@ -49,9 +180,16 @@ service (`dalan service restart` does it by hand). An open page checks the build
 banner when a draft is typed. Files are sent with `no-cache`. ⚙︎ Settings → Console has **Restart** and **Hard refresh**
 (removes the app's service worker and cache, then loads the page again). Under `dalan start` or the service it also has
 **Check for update** (CON-53): the same signed download as `dalan update`, its steps and the old → new version on the button,
-then the agent restarts into the new version by itself and the page loads again.
+then the agent restarts into the new version by itself and the page loads again. `dalan update`, the service's start and
+each automatic update also replace an older `dalan` file you type (e.g. `~/.local/bin/dalan`) with the new one (AGT-33), so
+the next `dalan update` says "Already up to date".
+**Automatic update** (CON-67, on by default) checks every `auto_update_check` seconds (3600) and installs only when the
+console is idle: no chat works or waits for an answer, no Claude session on the PC is busy (`claude agents`), and nobody
+used the page or a terminal (nor did a Claude or Codex terminal print) for `auto_update_quiet` seconds (600). Until then
+the button says "installs when idle"; press it to install now. The server's own offer (AGT-26) waits the same way, and
+not at all while the switch is off.
 
-### Memory (CON-33, CON-34)
+### Memory (CON-33, CON-34, CON-105, CON-106)
 
 The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
 Every Claude gets them in its system prompt and every Codex chat before its first turn, so switching the account,
@@ -59,21 +197,27 @@ the model or the engine keeps them. Tell the AI "remember this": it proposes the
 you (for this project, for all, no). Only your answer saves it, so a file or web page Claude reads cannot plant a
 rule. See, add, edit and remove them in ⚙︎ Settings → Memory, or with `dalan console memory`. A change reaches an
 open chat at its next message (its Claude starts again with `--resume`). The Shell tab's Claude gets the rules too.
+The page shows a folder for all projects, then one per project with rules; a rule shows its title (first line) and
+opens to its full text, edit and remove (CON-105). **Export all** downloads every rule as one Markdown file; the ↓ of
+a folder downloads only that folder (CON-106).
 
 ## 2. Commands
 
 | Command | What it does |
 |---|---|
-| `setup [--name NAME] [--no-service]` | Everything of section 1 in one step (Linux) |
+| `setup [--name NAME] [--no-service] [--no-open]` | Everything of section 1 in one step (every system) |
 | `serve` | Run the console's web server (loopback only; refuses root) |
 | `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
 | `info [--json]` | On or off, the local address and the public URL |
 | `health [--live] [--json]` | Your Claude version against the tested one; `--live` also runs a real short chat |
+| `codex-accounts list` / `add NAME [--api-key] [--label T] [--note T]` / `edit NAME [--label T] [--note T]` / `remove NAME` / `default NAME` | Codex accounts (CON-62 to CON-65); `add` signs in with ChatGPT (device code) or, with `--api-key`, reads the key from stdin |
 | `accounts list` / `add NAME` / `edit NAME [--label T] [--note T]` / `remove NAME` | Claude accounts; `add` reads a `claude setup-token` from stdin; `edit` changes the display name and note (CON-46) |
-| `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` | Projects: a name and its folders. A session belongs to one project |
+| `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
-| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). Only here, never from the page |
+| `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
+| `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's toggles (CON-103) |
+| `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
 | `url https://HOST` | The public address. Only here, never from the page |
 | `name [TEXT]` | The installed app's name (default "Console") |
@@ -86,8 +230,13 @@ open chat at its next message (its Claude starts again with `--resume`). The She
 ## 3. Settings
 
 Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
-never the shell or the public URL. ⚙︎ Settings starts with **General** (CON-47): language, theme, names under the bottom
-tab icons and sessions outside the allowed folders, all kept on this device; the top bar has no language or theme button.
+the shell, never the public URL. ⚙︎ Settings is one list (CON-78): the AI accounts on top (a tap makes one the default,
+`···` opens its page), then **AI** (Chat, Models, Token history, Memory, Projects), **App** (language, names under the
+bottom tab icons, sessions outside the allowed folders, Shell, Automatic update, Console, Log), **Appearance** (Light,
+Dark or System, CON-79) and **Sign out** (CON-80). A row with › opens its page at `#settings/<page>`. Language, theme and
+the two view switches are kept on this device; the top bar has no language or theme button (CON-47). Sign out ends the
+console cookie, clears what the page keeps on this device and goes to Dalan's `/.dalan/logout`, so the next visit needs
+the passkey; accounts and sessions stay on the PC.
 Defaults:
 
 | Setting | Default | Meaning |
@@ -97,15 +246,34 @@ Defaults:
 | `public_url` | "" | The Dalan address; `auth dalan` needs it |
 | `auth.provider` | proxy | `proxy` or `dalan` |
 | `cookie_ttl` | 43200 s | Life of the console's login cookie |
-| `default_account` | PC | The Claude account new sessions use; an open session keeps its own (CON-32) |
-| `shell_enabled` | false | The 🐚 Shell |
+| `default_account` | PC | The Claude account new sessions use; open sessions keep their own (CON-32) |
+| `default_codex_account` | PC | The Codex account new Codex chats use; open chats keep their own (CON-64) |
+| `shell_enabled` | true | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
-| `shell_idle` | 900 s | A shell no page watches is closed after this |
+| `shell_idle` | 900 s | When no page has watched any shell this long, all shells are closed |
 | `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
 | `image_mb` | 5 | A photo (PNG, JPEG, GIF, WebP) up to this is never saved: it stays in memory for an hour and goes to Claude inside the message (CON-54) |
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
+| `claude_models`, `codex_models` | none; Codex: gpt-5.6-sol, -astra, -luna | Custom models, added in ⚙︎ Models (CON-74) |
+| `models_off` | none | Models the pickers hide, per engine (CON-74) |
+| `engines_off` | none | Engines the pickers hide: `claude`, `codex`, `ollama` (CON-74) |
+| `codex` | codex | Codex's file. Not on PATH: the console looks in the usual install folders (npm, nvm, Homebrew, …) and saves the path it finds (CON-81) |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
+| `pr_watch`, `pr_watch_interval` | true, 60 s | Watch the pull requests a session prints, how often (CON-92) |
+| `pr_watch_hours`, `pr_watch_keep`, `pr_watch_max` | 24, 600 s, 5 | Watched at most this long; a merged badge stays; per session |
+| `gh` | gh | GitHub's CLI; not on PATH: the usual install folders |
+| `switch_wait` | 5 s | How long the page waits for the console to confirm an account switch before it sends it again once (CON-95) |
+| `send_wait` | 10 s | How long the page waits for the console to take a message before it sends it again once; the text stays in the box until then (CON-113) |
+| `time_gap` | 10 min | A quiet gap this long between two messages brings a new day-and-hour line in the chat (CON-114) |
+| `compact_auto`, `compact_min_tokens` | true, 40000 | The console compacts big idle chats while the cache is warm (CON-100) |
+| `compact_idle`, `compact_cache` | 1500 s, 3600 s | Idle time before a compact; how long the prompt cache lives |
+| `compact_before_switch` | true | Compact on the old account before a manual switch |
+| `switch_carry`, `carry_max_chars` | auto, 120000 | A switch carries the chat as plain text: auto (full account), resume, text; its most characters (CON-101) |
+| `plugins`, `project_tools`, `install_timeout` | 3 plugins, 11 tools, 600 s | The plugins and a project's toggles with their own commands (CON-102, CON-103, CON-116) |
+| `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
+| `threads` | true | The main session hands each real task to a thread (CON-122) |
+| `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
@@ -114,7 +282,9 @@ The console listens on loopback only, so the only way in from outside is the Dal
 
 - **`auth dalan`** (for Dalan users): the site is locked with `dalan passkey on <site>` ("Only me, with my
   passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks three things:
-  the connection comes from the agent of this same OS user (Linux: from `/proc/net/tcp`), it was forwarded for
+  the request comes from the local agent (CON-85: the agent adds a secret it makes at each start and keeps only in
+  memory; on Linux a console run by hand in its own process is also taken from a socket of this same OS user,
+  `/proc/net/tcp`), it was forwarded for
   `public_url`'s host, and `public_url` still sends a visitor to the passkey page (it asks Dalan, cached briefly).
   If someone turns the passkey off, the console stops letting anyone in.
 - **`auth proxy`** (for another gateway): the gateway sends the secret of `dalan console init` in `X-Console-Auth`
@@ -123,22 +293,28 @@ The console listens on loopback only, so the only way in from outside is the Dal
 After that check the page gets a signed cookie `ac_session` (HttpOnly, SameSite=Strict, Secure on https) and every
 POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line).
 
-Limit today: `auth dalan` works on Linux only (macOS and Windows have no `/proc` check yet); use `auth proxy` there.
+`auth dalan` works the same on Linux, macOS and Windows when the agent runs the console (`dalan console setup`). Run
+by hand (`dalan console serve` and `dalan http` in two processes), it works on Linux only; elsewhere use `setup`.
 
 ## 5. Security
 
 - **Data**: one folder, `~/.config/dalan/console/` (macOS `~/Library/Application Support/dalan/console`, Windows
   `%APPDATA%\dalan\console`), mode 0700, files 0600. Settings, accounts and their tokens are in one sealed file
-  (AES-GCM, key in a separate 0600 `key` file of this computer). A copied store opens nowhere else.
+  (AES-GCM, key in a separate 0600 `key` file of this computer; on Windows that key is sealed with DPAPI for this
+  Windows user). A copied store opens nowhere else.
+  One exception: a named Codex account's sign-in (`codex/NAME/auth.json`) stays as Codex writes it (0600 in a 0700
+  folder), because Codex refreshes it itself (CON-62). The console folder is in every Claude's deny rules.
 - **Audit**: every login, setting change, account change, session action and shell start is a sealed line in
   `audit.sealed`; `dalan console audit` reads it.
 - **Token isolation**: each Claude gets its account's token only in its own environment and its own 0600
   `--settings` file, deleted when it ends. The console never writes `~/.claude/settings.json`.
 - **Folders**: Claude works only in the project's folders; file tool requests outside them are refused, and
   permission requests come to the page (✅/❌).
-- **Shell**: off by default, only `dalan console shell on` turns it on, never as root, needs a fresh passkey login,
+- **Shell**: on by default, ⚙︎ Settings or `dalan console shell off` turns it off, never as root, needs a fresh passkey login,
   closes when idle.
 - **No foreign host**: the page, fonts and terminal library are embedded in the agent file.
+- **New devices**: only from a device with the passkey (Settings > Add a device) or on the computer with sudo
+  (`dalan passkey link`); the console's lock keeps the name on this computer (SITE-60 to SITE-62, AGT-35, AGT-36).
 - **Turn off fast**: `dalan console disable`, or `dalan passkey reset <site>` (everyone logged out), or stop the agent.
 
 ## 6. Architecture
@@ -153,7 +329,9 @@ phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent �
   stream to the page and answers permission requests. Codex runs as `codex exec --json`.
 - Sessions are Claude's own transcripts (`~/.claude/projects`), so a session started on the computer can be
   resumed on the phone and back. A lock keeps one session driven from one place.
-- The terminal is a real pty (`posix_openpt` + `posix_spawn`); Windows ConPTY comes later.
+- The terminal is a real pty: `posix_openpt` + `posix_spawn` on Linux and macOS, ConPTY on Windows (CON-84). The
+  Shell tab starts the login shell (`bash`, macOS `zsh`), on Windows PowerShell (`pwsh` when installed); `shell`
+  changes it. On Windows, `claude` and `codex` are found with PATHEXT, and an npm `.cmd` runs its real program.
 
 ### Endpoints
 
@@ -166,20 +344,25 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/state` | Settings, accounts, projects, shell on or off |
 | GET `/api/build` | The build id (the page reloads on a new build) |
 | GET `/api/sessions` | Recent sessions |
-| GET `/api/history` | A session's visible conversation |
+| GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply (CON-124) |
+| GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage |
+| GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex; totals by kind, per engine, per model, per day, and the chart's series |
 | GET `/api/health` | Claude version check (`?live=1` for a live test) |
 | GET `/api/audit` | The last audit lines |
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
 | POST `/api/upload` | Upload a file for Claude to read. A photo up to `image_mb` stays in memory and answers `{image}`; any other file is saved and answers `{path}` (CON-54) |
 | GET `/api/image` | A photo: `?id=` from memory (an hour), or `?sid=&ref=line.block` from an allowed session's transcript (CON-54) |
-| POST `/api/settings` | Projects and default account |
+| POST `/api/settings` | Projects, default account and default Codex account, thread defaults (CON-121) |
+| POST `/api/logout` | Sign out (CON-80): ends the `ac_session` cookie, audited; answers `next`, `/.dalan/logout` behind Dalan, else `./` |
+| POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-63) |
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
 | POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
+| GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
@@ -188,7 +371,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | Message | Fix |
 |---|---|
 | 503 "the web console is off" | `dalan console enable` |
-| "not from the local Dalan agent" | `auth dalan` on macOS or Windows, or another user's agent: use the same user, or `auth proxy` |
+| "not from the local Dalan agent" | The console was run by hand on macOS or Windows, or by another user: use `dalan console setup` as the same user |
 | "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |
 | "public_url … passkey" | `dalan passkey on <site>` |
 | "refusing to run as root" | Run as your own user |

@@ -1,20 +1,30 @@
 """Black-box tests of `dalan console` in the built agent (the behaviour checklist in CHECKLIST.md): a fake `claude`,
 temp folders, a temp HOME; nothing real is touched. Run: tests/run (it builds the binary first)."""
 import base64
+import faulthandler
 import http.client
 import http.server
+import html
 import json
+from datetime import datetime, timezone
 import os
+import re
+import shutil
 import socket
 import stat
+import struct
 import subprocess
 import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "300")), exit=True)
 BIN = os.environ.get("DALAN_BIN") or str(HERE.parent.parent / "out/dalan")
 CMD = [BIN, "console"]
 TMP = Path(tempfile.mkdtemp())
@@ -23,12 +33,16 @@ CONSOLE = HOME / ".config/dalan/console"
 WORK, OUTSIDE = TMP / "work", TMP / "outside"
 SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 SID_OUT = "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee"
+SID_PR = "99999999-bbbb-cccc-dddd-eeeeeeeeeeee"  # CON-92..94: its own session, so a chat the console opens disturbs no other test
+GH = TMP / "gh"
 TOKEN = "sk-ant-oat01-" + "x" * 40
 OTHER = "sk-ant-oat01-" + "o" * 40  # another tool's token: in ~/.claude/settings.json and the inherited env
 USER_SETTINGS = HOME / ".claude/settings.json"
 ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"), "FAKE_CODEX_LOG": str(TMP / "codex.log"),
-       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
+       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "FAKE_GH_DIR": str(GH), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
 ENV.pop("DALAN_CONSOLE_HOME", None)
+ENV.pop("CODEX_HOME", None)
+PC_CODEX = HOME / ".codex"
 ENV.pop("DALAN_CONSOLE_UPLOADS", None)
 
 
@@ -48,6 +62,24 @@ def transcript(sid, cwd, text):
     (d / f"{sid}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
+def argv_of(pred, timeout=10):
+    """The argv of the last fake claude started that matches pred, once it has written it."""
+    end = time.time() + timeout
+    while time.time() < end:
+        found = [x["argv"] for x in fake_log() if "argv" in x and pred(x["argv"])]
+        if found:
+            return found[-1]
+        time.sleep(0.05)
+    raise AssertionError("no such claude started")
+
+
+def codex_log():
+    try:
+        return [json.loads(x) for x in (TMP / "codex.log").read_text().splitlines()]
+    except OSError:
+        return []
+
+
 def fake_log():
     try:
         return [json.loads(x) for x in (TMP / "fake.log").read_text().splitlines()]
@@ -65,8 +97,10 @@ class SSE:
         self.r = self.c.getresponse()
         self.status = self.r.status
 
-    def recv(self):
+    def recv(self, end=None):
         while True:
+            if end and time.time() > end:  # only keep-alive lines came: the wait is over
+                raise AssertionError("no event in time")
             line = self.r.fp.readline()
             if not line:
                 raise EOFError
@@ -87,7 +121,7 @@ class SSE:
     def until(self, pred, timeout=15):
         end, seen = time.time() + timeout, []
         while time.time() < end:
-            ev = self.recv()
+            ev = self.recv(end)
             seen.append(ev)
             if pred(ev):
                 return ev, seen
@@ -114,6 +148,7 @@ class Console(unittest.TestCase):
         cls.settings_before = USER_SETTINGS.read_bytes()
         transcript(SID, WORK, "سلام، این سشن داخل پوشه است")
         transcript(SID_OUT, OUTSIDE, "outside")
+        transcript(SID_PR, WORK, "open a pull request")
         cls.port = free_port()
         for args in (["init"], ["enable"], ["port", str(cls.port)], ["projects", "add", "work", str(WORK)]):
             code, out = cli(*args)
@@ -123,10 +158,31 @@ class Console(unittest.TestCase):
         cfg.write_text((HERE / "fake-claude").read_text())
         cfg.chmod(0o755)
         cls.set_claude(str(cfg))
+        GH.mkdir()
+        gh = TMP / "bin" / "gh"
+        gh.write_text((HERE / "fake-gh").read_text())
+        gh.chmod(0o755)
         cdx = TMP / "bin" / "codex"
         cdx.write_text((HERE / "fake-codex").read_text())
         cdx.chmod(0o755)
-        cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        # CON-74: a fake Ollama with one local model
+        class Tags(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps({"models": [{"name": "fake-local"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        cls.ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
+        threading.Thread(target=cls.ollama.serve_forever, daemon=True).start()
+        ENV["OLLAMA_URL"] = f"http://127.0.0.1:{cls.ollama.server_address[1]}"
+        # to a file, never an unread pipe: a full pipe froze the server (and the whole run) once the tests grew
+        cls.srv_log = open(TMP / "server.log", "w")
+        cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", cls.port), timeout=0.2).close()
@@ -149,6 +205,10 @@ class Console(unittest.TestCase):
     def tearDownClass(cls):
         cls.srv.terminate()
         cls.srv.wait(10)
+        cls.srv_log.close()
+        errors = [x for x in (TMP / "server.log").read_text(errors="replace").splitlines() if ": System." in x]
+        if errors:  # a request the server failed on: its first lines, to read in the CI log
+            print("\nserver errors:\n" + "\n".join(errors[:20]))
 
     # -- helpers ---------------------------------------------------------------------------------------------------
     def req(self, method, path, headers=None, body=None):
@@ -172,6 +232,11 @@ class Console(unittest.TestCase):
             h, csrf = self.login()
         status, _, data = self.req("POST", path, {**h, "X-CSRF": csrf, "Content-Type": "application/json"}, body)
         return status, json.loads(data or b"{}")
+
+    def back_to_claude(self, s):
+        """CON-97: a session keeps its engine; a test that moved a shared one to Codex brings it back."""
+        s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "claude")
 
     def chat(self, **q):
         h, csrf = self.login()
@@ -200,11 +265,41 @@ class Console(unittest.TestCase):
         self.assertIn(b'<link rel="manifest" href="data:application/manifest+json,', body)
         self.assertNotIn(b"{{", body)
 
+    # Rule: CON-83
+    def test_manifest_has_a_maskable_icon(self):
+        body = self.req("GET", "/", self.gw())[2].decode()
+        uri = html.unescape(re.search(r'<link rel="manifest" href="([^"]+)"', body).group(1))
+        m = json.loads(urllib.parse.unquote(uri.split(",", 1)[1]))
+        masks = [i for i in m["icons"] if "maskable" in i["purpose"].split()]
+        self.assertEqual(len(masks), 1, m["icons"])
+        self.assertEqual((masks[0]["purpose"], masks[0]["sizes"], masks[0]["type"]), ("maskable", "512x512", "image/png"))
+        png = base64.b64decode(masks[0]["src"].split(",", 1)[1])
+        self.assertEqual(struct.unpack(">II", png[16:24]), (512, 512))
+        self.assertEqual(png[25], 2)  # RGB: no clear pixels
+        idat, i = b"", 8
+        while i < len(png):
+            n, kind = struct.unpack(">I4s", png[i:i + 8])
+            if kind == b"IDAT": idat += png[i + 8:i + 8 + n]
+            i += 12 + n
+        self.assertEqual("#" + zlib.decompress(idat)[1:4].hex(), m["background_color"])  # first pixel = ground
+
     # Rule: CON-25
     def test_static_files_and_traversal(self):
         self.assertEqual(self.req("GET", "/static/app.js", self.gw())[0], 200)
         for bad in ("/static/../store", "/static/%2e%2e/key", "/static/../../etc/passwd", "/static/index.html", "/static/nope.js"):
             self.assertEqual(self.req("GET", bad, self.gw())[0], 404, bad)
+
+    # Rule: CON-80
+    def test_sign_out_ends_the_cookie(self):
+        h, csrf = self.login()
+        status, r, data = self.req("POST", "/api/logout", {**h, "X-CSRF": csrf, "Content-Type": "application/json"}, {})
+        self.assertEqual(status, 200)
+        cookie = r.getheader("Set-Cookie")
+        self.assertTrue(cookie.startswith("ac_session=;"), cookie)
+        self.assertIn("Max-Age=0", cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertEqual(json.loads(data)["next"], "./")  # behind another gateway: load the page again
+        self.assertEqual(self.req("POST", "/api/logout", h, {})[0], 403)  # no csrf: refused like any POST
 
     def test_build_matches_the_page(self):
         h, _ = self.login()
@@ -213,9 +308,19 @@ class Console(unittest.TestCase):
         self.assertIn(f'<meta name="build" content="{build}">'.encode(), page)
 
     # Rule: CON-19
-    def test_page_cannot_turn_on_the_shell_or_set_the_url(self):
-        self.assertEqual(self.post("/api/settings", {"shell_enabled": True})[0], 403)
+    def test_page_turns_the_shell_off_and_on_but_cannot_set_the_url(self):
         self.assertEqual(self.post("/api/settings", {"public_url": "https://x.example"})[0], 403)
+        h, _ = self.login()
+        self.assertTrue(json.loads(self.req("GET", "/api/state", h)[2])["shell_enabled"])  # on after install
+        try:
+            code, body = self.post("/api/settings", {"shell_enabled": False})
+            self.assertEqual(code, 200)
+            self.assertFalse(body["shell_enabled"])
+            code, body = self.post("/api/settings", {"shell_enabled": True})
+            self.assertEqual(code, 200)
+            self.assertTrue(body["shell_enabled"])
+        finally:
+            cli("shell", "on")
 
     # -- storage ----------------------------------------------------------------------------------------------------
     # Rule: CON-03 CON-04
@@ -277,6 +382,26 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"projects": [{"name": "w", "folders": ["/"]}]})[0], 400)
         self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})
 
+    # Rule: CON-72
+    def test_project_icon(self):
+        code, out = cli("projects", "icon", "work", "bot", "violet")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[bot violet]", out)
+        st = json.loads(self.req("GET", "/api/state", self.login()[0])[2])
+        work = next(p for p in st["projects"] if p["name"] == "work")
+        self.assertEqual((work["icon"], work["color"]), ("bot", "violet"))
+        self.assertNotEqual(cli("projects", "icon", "work", "ghost")[0], 0)  # not in the list: nothing changes
+        self.assertNotEqual(cli("projects", "icon", "work", "bot", "black")[0], 0)
+        self.assertNotEqual(cli("projects", "icon", "nope", "bot")[0], 0)
+        self.assertIn("[bot violet]", cli("projects", "list")[1])
+        # the page keeps them, and refuses a bad one
+        status, st = self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)], "icon": "monitor", "color": "green"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual((st["projects"][0]["icon"], st["projects"][0]["color"]), ("monitor", "green"))
+        self.assertEqual(self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)], "icon": "<svg>"}]})[0], 400)
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})  # back to no pick
+        self.assertEqual(json.loads(self.req("GET", "/api/state", self.login()[0])[2])["projects"][0]["icon"], "")
+
     # Rule: CON-01
     def test_cli(self):
         self.assertEqual(set(json.loads(cli("info", "--json")[1])), {"enabled", "url", "shell", "local", "secret_set"})
@@ -304,8 +429,138 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/sessions/remove", {"sid": sid}, h, csrf)[0], 200)
         self.assertFalse(list((TMP / "projects").rglob(f"{sid}.jsonl")))
         self.assertEqual(self.post("/api/sessions/remove", {"sid": SID_OUT}, h, csrf)[0], 409)
+        # CON-111: a stale page can not delete a session that is back in the list
+        back = "acacacac-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(back, WORK, "back in the list")
+        status, r = self.post("/api/sessions/remove", {"sid": back}, h, csrf)
+        self.assertEqual(status, 409)
+        self.assertTrue(list((TMP / "projects").rglob(f"{back}.jsonl")))
+
+    # Rule: CON-107
+    # Rule: CON-110
+    def test_session_list_says_who_answers_and_where_it_was_made(self):
+        old, ext, codex = "a0a0a0a0-bbbb-cccc-dddd-eeeeeeeeeeee", "a1a1a1a1-bbbb-cccc-dddd-eeeeeeeeeeee", "a2a2a2a2-bbbb-cccc-dddd-eeeeeeeeeeee"
+        h, csrf = self.login()
+        self.req("GET", "/api/sessions", h)  # the records begin by now
+        stamp = lambda: datetime.now().astimezone().isoformat()
+        for sid in (old, ext, codex): transcript(sid, WORK, "who answers")
+        for sid, when in ((ext, stamp()), (codex, stamp()), (old, "2020-01-01T00:00:00Z")):
+            f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+            rows = f.read_text().splitlines()
+            rows[0] = json.dumps({**json.loads(rows[0]), "timestamp": when}, ensure_ascii=False)
+            f.write_text("\n".join(rows) + "\n" + json.dumps({"type": "assistant", "cwd": str(WORK), "message": {"model": "claude-opus-5-5", "content": []}}) + "\n")
+        listed = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        s = listed()
+        self.assertEqual((s[ext]["origin"], s[old]["origin"]), ("external", "unknown"))  # never guessed from age
+        self.assertEqual((s[ext]["provider"], s[ext]["ai_model"], s[ext]["ai_account"]), ("claude", "claude-opus-5-5", None))  # no default account
+        self.assertNotIn("stamped", s[ext])
+        # a Codex session the console drove: its own model and Codex account
+        c, _, _ = self.chat(sid=codex, account="pc")
+        c.until(lambda e: e.get("t") == "state")
+        c.send({"t": "config", "engine": "codex", "model": "gpt-5", "effort": "default", "mode": "default"})
+        c.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        c.send({"t": "send", "text": "hi codex"})
+        c.until(lambda e: e.get("t") == "done")
+        self.assertEqual((listed()[codex]["provider"], listed()[codex]["ai_model"]), ("codex", "gpt-5"))
+        self.back_to_claude(c)
+        c.send({"t": "close"}); c.close(); time.sleep(0.3)
+        self.assertEqual((listed()[codex]["provider"], listed()[codex]["ai_model"]), ("claude", "claude-opus-5-5"))
+        # a session this console makes is "dalan"
+        n, _, _ = self.chat(cwd=str(WORK), account="pc")
+        n.until(lambda e: e.get("t") == "state")
+        n.send({"t": "send", "text": "calm"})
+        ev, _ = n.until(lambda e: e.get("t") == "init" and e.get("sid"))
+        n.until(lambda e: e.get("t") == "done")
+        transcript(ev["sid"], WORK, "made here")
+        self.assertEqual(listed()[ev["sid"]]["origin"], "dalan")
+        n.send({"t": "close"}); n.close(); time.sleep(0.3)
+
+    # Rule: CON-112
+    def test_an_archived_session_comes_back_only_on_an_own_message(self):
+        sid = "adadadad-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "archived and read")
+        h, csrf = self.login()
+        self.assertEqual(self.post("/api/sessions/archive", {"sid": sid, "archived": True}, h, csrf)[0], 200)
+        archived = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[sid]["archived"]
+        s, _, _ = self.chat(sid=sid, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        self.assertTrue(archived())                           # opened and read: still archived
+        s.send({"t": "send", "text": "   "})                  # nothing to send
+        s.send({"t": "send", "text": "with a photo", "images": ["/api/image/gone"]})  # refused: the photo expired
+        s.until(lambda e: e.get("t") == "error" and "photo" in e.get("text", ""))
+        self.assertTrue(archived())
+        s.send({"t": "send", "text": "calm"})                 # the owner's own message, taken
+        s.until(lambda e: e.get("t") == "done")
+        self.assertFalse(archived())
+        self.assertTrue(list((TMP / "projects").rglob(f"{sid}.jsonl")))  # the same session, its history kept
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-113
+    def test_a_send_is_acked_and_one_id_is_taken_once(self):
+        s, _, _ = self.chat(cwd=str(WORK), account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        (TMP / "fake.log").write_text("")
+        s.send({"t": "send", "id": "m1", "text": "plain once only"})
+        ack, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "m1")
+        self.assertTrue(ack["ok"])
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "send", "id": "m1", "text": "plain once only"})   # the page did not hear the ack and sends it again
+        again, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "m1")
+        self.assertTrue(again["ok"])
+        said = [x for x in fake_log() if x.get("type") == "user" and "once only" in json.dumps(x.get("message"))]
+        self.assertEqual(len(said), 1, said)
+        # refused: the photo expired; the ack says so and the error says why
+        s.send({"t": "send", "id": "m2", "text": "with a photo", "images": ["/api/image/gone"]})
+        no, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "m2")
+        self.assertFalse(no["ok"])
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-114
+    def test_messages_and_answers_carry_their_time(self):
+        sid = "abababab-1414-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "when was it")
+        f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+        rows = [json.loads(x) for x in f.read_text().splitlines()]
+        rows[0]["timestamp"], rows[1]["timestamp"] = "2026-12-03T01:30:05.123Z", "2026-12-03T01:31:00.000Z"
+        f.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        h, _ = self.login()
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        at = {i["kind"]: i.get("at") for i in items if i["kind"] in ("user", "assistant")}
+        self.assertEqual(at["user"], datetime(2026, 12, 3, 1, 30, 5, tzinfo=timezone.utc).timestamp() // 1)
+        self.assertEqual(at["assistant"], datetime(2026, 12, 3, 1, 31, tzinfo=timezone.utc).timestamp())
+        # live: the message, the answer and the end of the turn
+        s, _, _ = self.chat(sid=sid, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        before = time.time() - 1
+        s.send({"t": "send", "id": "t1", "text": "plain when"})
+        for kind in ("user", "assistant", "done"):
+            ev, _ = s.until(lambda e, k=kind: e.get("t") == k)
+            self.assertTrue(before <= ev["at"] <= time.time() + 1, (kind, ev))
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-88
+    def test_session_list_names_a_local_model(self):
+        local, claude = "fefefefe-bbbb-cccc-dddd-eeeeeeeeeeee", "fdfdfdfd-bbbb-cccc-dddd-eeeeeeeeeeee"
+        for sid, model in ((local, "gemma4:latest"), (claude, "claude-opus-5-5")):
+            transcript(sid, WORK, "which model")
+            f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+            f.write_text(f.read_text() + json.dumps({"type": "assistant", "cwd": str(WORK), "message": {"model": model, "content": [{"type": "text", "text": "hi"}]}}) + "\n"
+                         + json.dumps({"type": "assistant", "cwd": str(WORK), "message": {"model": "<synthetic>", "content": []}}) + "\n")
+        h, _ = self.login()
+        s = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertEqual(s[local]["local"], "gemma4:latest")
+        self.assertIsNone(s[claude]["local"])
+        # an open chat shows the local model picked now, before its first answer
+        c, _, _ = self.chat(sid=claude, account="pc")
+        c.until(lambda e: e.get("t") == "state")
+        c.send({"t": "config", "engine": "claude", "model": "ollama:fake-local", "effort": "default", "mode": "default"})
+        c.until(lambda e: e.get("t") == "state" and e.get("model") == "ollama:fake-local")
+        self.assertEqual({x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}[claude]["local"], "fake-local")
+        c.send({"t": "close"})
+        c.close()
 
     # Rule: CON-37
+    # Rule: CON-111
     def test_bulk_archive_and_remove(self):
         ids = [f"cdcdcdc{i}-bbbb-cccc-dddd-eeeeeeeeeeee" for i in range(3)]
         for i in ids: transcript(i, WORK, "bulk")
@@ -316,10 +571,12 @@ class Console(unittest.TestCase):
         self.assertTrue(all(listed()[i]["archived"] for i in ids))
         self.post("/api/sessions/bulk", {"sids": ids[:1], "action": "unarchive"}, h, csrf)
         self.assertFalse(listed()[ids[0]]["archived"])
-        # delete: the two in the project go, the one outside the folders stays and is named
+        # delete (CON-111): only the archived one goes; the one back in the list and the one outside the folders stay, named
         status, r = self.post("/api/sessions/bulk", {"sids": ids[:2] + [SID_OUT], "action": "remove"}, h, csrf)
-        self.assertEqual((status, r["done"], [f["sid"] for f in r["failed"]]), (200, 2, [SID_OUT]))
-        self.assertFalse(list((TMP / "projects").rglob(f"{ids[0]}.jsonl")))
+        self.assertEqual((status, r["done"], [f["sid"] for f in r["failed"]]), (200, 1, [ids[0], SID_OUT]))
+        self.assertIn("not archived", r["failed"][0]["why"])
+        self.assertTrue(list((TMP / "projects").rglob(f"{ids[0]}.jsonl")))
+        self.assertFalse(list((TMP / "projects").rglob(f"{ids[1]}.jsonl")))
         self.assertTrue(list((TMP / "projects").rglob(f"{ids[2]}.jsonl")))
         self.assertEqual(self.post("/api/sessions/bulk", {"sids": ids, "action": "nope"}, h, csrf)[0], 400)
 
@@ -370,6 +627,7 @@ class Console(unittest.TestCase):
         got = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["images"]
         self.assertEqual([(g["mode"], g["bytes"]) for g in got], [("0o600", png.hex())])
         self.assertFalse(Path(got[0]["path"]).exists())
+        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
         s.send({"t": "close"})
         s.close()
 
@@ -394,8 +652,9 @@ class Console(unittest.TestCase):
         self.assertEqual(self.req("GET", f"/api/image?sid={SID_OUT}&ref=0.1", h)[0], 403)  # outside the projects
 
     # -- chat ---------------------------------------------------------------------------------------------------------
-    def run_turn(self, s):
-        s.until(lambda e: e.get("t") == "state")
+    def run_turn(self, s, first=True):
+        if first:  # the state event comes once, when the socket opens
+            s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "hi"})
         ev, seen = s.until(lambda e: e.get("t") == "permission")
         self.assertEqual(ev["tool"], "Bash")  # the Read of /etc/passwd was denied by the policy, without asking
@@ -406,6 +665,124 @@ class Console(unittest.TestCase):
         for k in ("permission_done", "result", "delta", "assistant"):
             self.assertIn(k, kinds)
         self.assertEqual(next(e for e in seen if e.get("t") == "result" and e.get("id") == "t2")["text"], "hi")
+
+    # Rule: CON-87
+    def test_a_switch_shows_no_exit_of_the_stopped_claude(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        self.run_turn(s)
+        s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        with self.assertRaises(AssertionError):  # the stopped Claude says nothing
+            s.until(lambda e: e.get("t") == "exit", timeout=2)
+        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.3)
+
+    # -- CON-92..94: the PR watch ------------------------------------------------------------------------------------
+    @staticmethod
+    def pr(n, state="OPEN", checks=(), title="Add a thing"):
+        rollup = [{"__typename": "CheckRun", "name": name, "status": "COMPLETED" if c else "IN_PROGRESS", "conclusion": c or ""}
+                  for name, c in checks]
+        (GH / f"o_r_{n}.json").write_text(json.dumps({"number": n, "title": title, "state": state, "url": f"https://github.com/o/r/pull/{n}",
+                                                      "statusCheckRollup": rollup}))
+
+    def session_prs(self, sid):
+        h, _ = self.login()
+        _, _, data = self.req("GET", "/api/sessions", h)
+        return next(x for x in json.loads(data) if x["id"] == sid).get("prs", [])
+
+    # Rule: CON-92
+    # Rule: CON-93
+    # Rule: CON-94
+    # Rule: CON-112
+    def test_the_console_watches_the_pull_requests_of_a_session(self):
+        self.assertEqual(cli("prs", "interval", "1")[0], 0)
+        self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
+        self.pr(3, state="MERGED", checks=[("build", "SUCCESS")], title="Old one")  # and #99 is no pull request at all
+        s, _, _ = self.chat(sid=SID_PR, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "open pr"})
+        s.until(lambda e: e.get("t") == "done")
+        ev, _ = s.until(lambda e: e.get("t") == "prs" and any(p["n"] == 7 and p["state"] == "pending" for p in e["list"]))
+        p7 = next(p for p in ev["list"] if p["n"] == 7)
+        self.assertEqual((p7["repo"], p7["url"], p7["title"]), ("o/r", "https://github.com/o/r/pull/7", "Add a thing"))
+        time.sleep(2.5)  # several checks: the merged #3 is gone and never told
+        self.assertEqual([p["n"] for p in self.session_prs(SID_PR)], [7])
+        # CI passes: the open chat is told once, as a console message; an archived session stays archived (CON-112)
+        h, csrf = self.login()
+        self.post("/api/sessions/archive", {"sid": SID_PR, "archived": True}, h, csrf)
+        self.pr(7, checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+        self.assertTrue(told["text"].startswith("[Console PR watch] PR #7 (o/r)"), told["text"])
+        self.assertIn("passed", told["text"])
+        s.until(lambda e: e.get("t") == "done")
+        self.assertTrue(next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID_PR)["archived"])
+        self.post("/api/sessions/archive", {"sid": SID_PR, "archived": False}, h, csrf)
+        self.assertEqual(self.session_prs(SID_PR)[0]["state"], "success")
+        # CI runs again (a push or a rerun) and passes again: told again
+        self.pr(7, checks=[("build", None), ("lint", "SUCCESS")])
+        s.until(lambda e: e.get("t") == "prs" and e["list"] and e["list"][0]["state"] == "pending")
+        self.pr(7, checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        again, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+        self.assertIn("passed", again["text"])
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.5)
+        # CI fails with no chat open: the console opens the session itself (--resume) and tells it
+        (TMP / "fake.log").write_text("")
+        self.pr(7, checks=[("build", "FAILURE"), ("lint", "SUCCESS")])
+        msg = None
+        for _ in range(100):
+            msgs = [x["message"]["content"] for x in fake_log() if x.get("type") == "user" and isinstance(x["message"]["content"], str)]
+            if msgs:
+                msg = msgs[-1]
+                break
+            time.sleep(0.1)
+        self.assertIsNotNone(msg, "the session was not told")
+        self.assertIn("CI failed: build", msg)
+        self.assertNotIn("lint", msg)
+        started = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], SID_PR)
+        self.assertIn("watches", started["argv"][started["argv"].index("--append-system-prompt") + 1])
+        # merged: told once, the badge turns violet and stays for pr_watch_keep
+        self.pr(7, state="MERGED", checks=[("build", "SUCCESS"), ("lint", "SUCCESS")])
+        for _ in range(100):
+            if any("was merged" in x["message"]["content"] for x in fake_log() if x.get("type") == "user" and isinstance(x["message"]["content"], str)):
+                break
+            time.sleep(0.1)
+        time.sleep(2.5)
+        merged = [x for x in fake_log() if x.get("type") == "user" and "was merged" in str(x["message"]["content"])]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(self.session_prs(SID_PR)[0]["state"], "merged")
+        code, out = cli("prs")
+        self.assertIn("PR #7", out)
+        cli("prs", "interval", "60")
+        late, _, _ = self.chat(sid=SID_PR, account="pc")  # the console's own chat: close it
+        late.until(lambda e: e.get("t") == "state")
+        late.send({"t": "close"})
+        late.close()
+        time.sleep(0.3)
+
+    # Rule: CON-77
+    def test_a_late_page_sees_every_text_and_tool_of_a_long_turn(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "long turn"})
+        s.until(lambda e: e.get("t") == "done", timeout=30)
+        late, _, _ = self.chat(sid=SID, account="pc")
+        hello, _ = late.until(lambda e: e.get("t") == "hello")
+        self.assertEqual(hello["lost"], 0)
+        _, back = late.until(lambda e: e.get("t") == "done")
+        texts = [e["text"] for e in back if e.get("t") == "assistant"]
+        self.assertEqual(texts[-2:], ["text one", "text two"])
+        self.assertIn("t7", [e.get("id") for e in back if e.get("t") == "tool"])
+        self.assertEqual([e for e in back if e.get("t") == "delta"], [])  # the pieces of a finished text are gone
+        for x in (late, s):
+            x.send({"t": "close"})
+            x.close()
+        time.sleep(0.3)
 
     # Rule: CON-27
     def test_chat_turn_with_permissions(self):
@@ -425,6 +802,32 @@ class Console(unittest.TestCase):
         time.sleep(0.5)
         self.assertFalse(Path(settings).exists())
 
+    # Rule: CON-90
+    def test_a_local_model_runs_bare(self):
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="pc")
+        setup = lambda model: s.send({"t": "config", "engine": "claude", "model": model, "effort": "default", "mode": "default"})
+        try:
+            self.run_turn(s)
+            self.assertNotIn("--bare", [x for x in fake_log() if "argv" in x][-1]["argv"])  # a Claude account: the full prompt
+            setup("ollama:fake-local")
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "ollama:fake-local")
+            s.send({"t": "send", "text": "hi"})
+            ev, seen = s.until(lambda e: e.get("t") == "permission")
+            self.assertTrue(any(e.get("t") == "policy_denied" for e in seen))  # the deny rules still stop the Read of /etc/passwd
+            s.send({"t": "perm", "id": ev["id"], "allow": True})
+            s.until(lambda e: e.get("t") == "done")
+            argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+            self.assertIn("--bare", argv)
+            self.assertEqual(argv[argv.index("--model") + 1], "fake-local")
+            for flag in ("--settings", "--append-system-prompt"):
+                self.assertIn(flag, argv)
+        finally:  # the shared session goes back to Claude for the other tests
+            setup("default")
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "default")
+            s.send({"t": "close"})
+            s.close()
+
     # Rule: CON-27
     def test_token_account_and_switch_resume_same_session(self):
         self.post("/api/accounts/add", {"name": "tok", "token": TOKEN})
@@ -443,6 +846,512 @@ class Console(unittest.TestCase):
         self.assertEqual(last["token"], "")
         s.send({"t": "close"})
         s.close()
+
+    # Rule: CON-95
+    def test_every_account_pick_is_answered_at_once(self):
+        self.post("/api/accounts/add", {"name": "tok", "token": TOKEN})
+        h, _ = self.login()
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["switch_wait"], 5)  # the setting the page waits
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "account", "name": "pc"})  # the account in use: still answered, so the page stops waiting
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc" and "next_account" in e and e["next_account"] is None)
+        s.send({"t": "send", "text": "hi"})
+        ev, _ = s.until(lambda e: e.get("t") == "permission")  # Claude is answering
+        s.send({"t": "account", "name": "tok"})
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc" and e.get("next_account") == "tok", timeout=3)
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        s.until(lambda e: e.get("t") == "state" and e.get("account") == "tok" and e.get("next_account") is None)
+        s.send({"t": "close"})
+        s.close()
+        self.post("/api/accounts/remove", {"name": "tok"})
+
+    # Rule: CON-104
+    def test_a_setup_picked_while_answering_is_kept_for_the_next_message(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "hi"})
+        ev, _ = s.until(lambda e: e.get("t") == "permission")  # Claude is answering
+        s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "bypassPermissions"})
+        _, seen = s.until(lambda e: e.get("t") == "state" and e.get("mode") == "bypassPermissions", timeout=3)  # kept, not refused
+        self.assertFalse(any(e.get("t") == "error" for e in seen))
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "send", "text": "hi"})  # the next message runs with it
+        ev, _ = s.until(lambda e: e.get("t") == "permission")
+        argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
+        s.send({"t": "perm", "id": ev["id"], "allow": True})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})  # back, for the other tests
+        s.until(lambda e: e.get("t") == "state" and e.get("mode") == "default")
+        s.send({"t": "close"})
+        s.close()
+        time.sleep(0.3)
+
+    # Rule: CON-98
+    def test_a_full_account_marks_the_chat_limited_with_its_reset(self):
+        h, _ = self.login()
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        later = int(time.time()) + 3600
+        s.send({"t": "send", "text": f"hit limit {later}"})
+        ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
+        self.assertEqual(datetime.fromisoformat(ev["limited_until"]).timestamp(), later)
+        card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
+        self.assertTrue(card["limited"])
+        self.assertEqual(datetime.fromisoformat(card["limited_until"]).timestamp(), later)
+        # a reset time that has passed: no longer limited
+        s.send({"t": "send", "text": f"hit limit {int(time.time()) - 5}"})
+        s.until(lambda e: e.get("t") == "done")
+        card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
+        self.assertFalse(card.get("limited", False))
+        s.send({"t": "close"})
+        s.close()
+
+    # Rule: CON-99
+    def test_a_compact_shows_its_tokens_and_the_context_meter(self):
+        sid = "c1c1c1c1-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "compact me")
+        s, h, _ = self.chat(sid=sid, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "/compact"})
+        ev, seen = s.until(lambda e: e.get("t") == "compact" and e.get("state") == "done")
+        self.assertTrue(any(e.get("t") == "compact" and e.get("state") == "start" for e in seen))
+        self.assertEqual((ev["pre"], ev["post"], ev["trigger"], ev.get("why")), (60000, 5000, "manual", None))
+        self.assertTrue(any(e.get("t") == "ctx" and e["used"] == 5000 for e in seen))
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"})
+        s.close()
+        # reopened: the line from the transcript in its place, the summary is not a message
+        with open(TMP / "projects" / str(WORK).replace("/", "-") / f"{sid}.jsonl", "a") as f:
+            for r in ({"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto", "preTokens": 150000, "postTokens": 9000}},
+                      {"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": "This session is being continued from a previous one."}},
+                      {"type": "user", "message": {"role": "user", "content": "after"}}):
+                f.write(json.dumps(r) + "\n")
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        c = next(i for i in items if i["kind"] == "compact")
+        self.assertEqual((c["trigger"], c["pre"], c["post"]), ("auto", 150000, 9000))
+        self.assertFalse(any("being continued" in i.get("text", "") for i in items))
+        self.assertEqual((items[-1]["kind"], items[-1]["text"]), ("user", "after"))
+
+    # Rule: CON-100
+    def test_the_console_compacts_a_big_idle_chat_once(self):
+        sid = "c2c2c2c2-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "idle me")
+        done = lambda e: e.get("t") == "done"
+        compact = lambda e: e.get("t") == "compact"
+        self.post("/api/settings", {"compact_idle": 1})
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "calm"})  # a small chat: never
+            s.until(done)
+            with self.assertRaises(AssertionError):
+                s.until(compact, timeout=4)
+            s.send({"t": "send", "text": "big"})
+            s.until(done)
+            ev, _ = s.until(lambda e: compact(e) and e.get("state") == "done")
+            self.assertEqual(ev["why"], "idle")
+            s.until(done)
+            with self.assertRaises(AssertionError):  # once per turn
+                s.until(compact, timeout=4)
+            _, st = self.post("/api/settings", {"compact_auto": False})
+            self.assertFalse(st["compact"]["auto"])
+            s.send({"t": "send", "text": "big"})
+            s.until(done)
+            with self.assertRaises(AssertionError):  # off: never
+                s.until(compact, timeout=4)
+            self.assertEqual(self.post("/api/settings", {"compact_idle": 0})[0], 400)
+            self.assertEqual(self.post("/api/settings", {"switch_carry": "maybe"})[0], 400)
+        finally:
+            self.post("/api/settings", {"compact_idle": 1500, "compact_auto": True})
+            s.send({"t": "close"})
+            s.close()
+
+    # Rule: CON-100
+    def test_a_limit_warning_compacts_the_warm_chats_of_its_account(self):
+        sid = "c5c5c5c5-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "warn me")
+        self.post("/api/accounts/add", {"name": "warned", "token": TOKEN})
+        s, _, _ = self.chat(sid=sid, account="warned")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "big warn"})
+            ev, _ = s.until(lambda e: e.get("t") == "compact" and e.get("state") == "done")
+            self.assertEqual(ev["why"], "limit")
+            s.until(lambda e: e.get("t") == "done")
+            s.send({"t": "send", "text": "calm"})
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"})
+            s.close()
+            self.post("/api/accounts/remove", {"name": "warned"})
+
+    # Rule: CON-100
+    def test_a_switch_compacts_on_the_old_account_first(self):
+        sid = "c3c3c3c3-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "switch me")
+        self.post("/api/accounts/add", {"name": "after", "token": TOKEN})
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "big"})
+            s.until(lambda e: e.get("t") == "done")
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "account", "name": "after"})
+            ev, seen = s.until(lambda e: e.get("t") == "state" and e.get("account") == "after")
+            done = next(e for e in seen if e.get("t") == "compact" and e.get("state") == "done")
+            self.assertEqual(done["why"], "switch")
+            self.assertLess(seen.index(done), seen.index(ev))  # compacted on pc, then switched
+            self.assertIn("/compact", json.dumps([x for x in fake_log() if "message" in x]))
+            for _ in range(50):  # the new claude writes its line when it starts, a moment after the state
+                started = [x for x in fake_log() if "argv" in x]
+                if started:
+                    break
+                time.sleep(0.1)
+            self.assertIn(sid, started[-1]["argv"])  # the switch resumes the same session
+        finally:
+            s.send({"t": "close"})
+            s.close()
+            self.post("/api/accounts/remove", {"name": "after"})
+
+    # Rule: CON-121
+    def test_thread_defaults_are_checked_and_kept_on_the_pc(self):
+        self.assertEqual(self.post("/api/settings", {"thread_engine": "gpt"})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"thread_mode": "yolo"})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"thread_model": "two words"})[0], 400)
+        code, st = self.post("/api/settings", {"thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "high", "thread_mode": "plan"})
+        self.assertEqual(code, 200)
+        self.assertEqual(st["thread_defaults"], {"on": True, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
+        self.post("/api/settings", {"thread_effort": "default", "thread_mode": "acceptEdits", "thread_model": "default"})
+
+    # Rule: CON-122
+    # Rule: CON-123
+    # Rule: CON-124
+    # Rule: CON-125
+    def test_the_main_session_hands_tasks_to_threads(self):
+        main, thread, asks = "a1a1a1a1-1222-cccc-dddd-eeeeeeeeeeee", "77777777-2222-3333-4444-555555555555", "78787878-2222-3333-4444-555555555555"
+        transcript(main, WORK, "plan the work")
+        _, st = self.post("/api/settings", {"threads": True, "thread_model": "claude-opus-5-5", "thread_mode": "acceptEdits"})
+        self.assertTrue(st["thread_defaults"]["on"])
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            prompt = lambda argv: argv[argv.index("--append-system-prompt") + 1]
+            first = argv_of(lambda a: main in a)
+            self.assertIn("[[console:thread]]", prompt(first))  # the main session is the orchestrator
+            self.assertEqual(first[first.index("--model") + 1], "claude-sonnet-5-5")
+            s.send({"t": "send", "id": "th1", "text": "thread Fix login|fix the login page"})
+            said, seen = s.until(lambda e: e.get("t") == "assistant")
+            self.assertEqual(said["text"], "On it.")  # the marker line is taken out
+            done, seen = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
+            self.assertEqual((done["title"], done["sid"], done["summary"]), ("Fix login", thread, "did it"))
+            self.assertIn("working", [e.get("state") for e in seen if e.get("t") == "thread"])
+            # the thread: a new session in the same folder, on the thread defaults, told its task, no orchestrator rule
+            argv = argv_of(lambda a: "--resume" not in a)
+            self.assertEqual(argv[argv.index("--model") + 1], "claude-opus-5-5")
+            self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
+            self.assertNotIn("[[console:thread]]", prompt(argv))
+            task = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread"))
+            self.assertIn("fix the login page", task)
+            self.assertIn("[[console:question]]", task)
+            # the main session is told, as a console message
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            self.assertIn('The thread "Fix login" is done', told["text"])
+            self.assertIn("did it", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+            # CON-124: the list, from the main session and from the thread
+            got = json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])
+            self.assertEqual(got["main"], main)
+            self.assertEqual([(x["title"], x["sid"], x["state"]) for x in got["threads"]], [("Fix login", thread, "done")])
+            transcript(thread, WORK, "[Console thread] You are a thread")
+            self.assertEqual(json.loads(self.req("GET", f"/api/threads?sid={thread}", h)[2])["main"], main)
+            row = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == thread)
+            self.assertEqual((row["thread_of"], row["thread_title"]), (main, "Fix login"))
+            # the same title: the task goes to the same thread, no new session
+            starts = len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]])
+            s.send({"t": "send", "id": "th2", "text": "thread Fix login|now the logout"})
+            s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "working", timeout=20)
+            s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "done", timeout=20)
+            self.assertEqual(len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]), starts)
+            self.assertTrue(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] A new task from the main session:\nnow the logout") for x in fake_log()))
+            s.until(lambda e: e.get("t") == "done")
+            # CON-125: a question: the marker is taken out, the state says so and the main session hears it
+            s.send({"t": "send", "id": "th3", "text": "thread Colours|ask me the colour"})
+            q, _ = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "question", timeout=20)
+            self.assertEqual((q["title"], q["sid"], q["summary"]), ("Colours", asks, "Which colour?"))
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Colours" in e.get("text", ""))
+            self.assertIn("has a question", told["text"])
+            self.assertNotIn("[[console:question]]", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # off: a new chat gets no orchestrator rule
+        self.post("/api/settings", {"threads": False})
+        try:
+            (TMP / "fake.log").write_text("")
+            s2, _, _ = self.chat(cwd=str(WORK), account="pc")
+            s2.until(lambda e: e.get("t") == "state")
+            argv = argv_of(lambda a: True)
+            self.assertNotIn("[[console:thread]]", argv[argv.index("--append-system-prompt") + 1])
+            s2.send({"t": "close"}); s2.close(); time.sleep(0.3)
+        finally:
+            self.post("/api/settings", {"threads": True, "thread_model": "default"})
+
+    # Rule: CON-101
+    def test_a_switch_can_carry_the_chat_as_text_in_one_thread(self):
+        sid, carried = "c4c4c4c4-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
+        transcript(sid, WORK, "plan the work")
+        self.post("/api/accounts/add", {"name": "carry2", "token": TOKEN})
+        _, st = self.post("/api/settings", {"switch_carry": "text"})
+        self.assertEqual(st["compact"]["switch_carry"], "text")
+        s, h, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "account", "name": "carry2"})
+            ev, _ = s.until(lambda e: e.get("t") == "carried")
+            self.assertEqual((ev["from"], ev["account"]), (sid, "carry2"))
+            s.until(lambda e: e.get("t") == "init" and e.get("sid") == carried)
+            _, seen = s.until(lambda e: e.get("t") == "done")
+            self.assertFalse(any(e.get("t") == "user" for e in seen))  # the text itself is not a bubble
+            sent = next(x["message"]["content"] for x in fake_log() if isinstance((x.get("message") or {}).get("content"), str)
+                        and x["message"]["content"].startswith("<console-carry>"))
+            for part in ("User: plan the work", "Claude: باشه", "[tool Bash: ls]"):
+                self.assertIn(part, sent)
+            self.assertNotIn("a.txt", sent)  # no tool output
+            argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+            self.assertNotIn("--resume", argv)
+            # one thread: the new session lists alone, its chat starts with the old one
+            transcript(carried, WORK, "<console-carry>\nx")
+            ids = [x["id"] for x in json.loads(self.req("GET", "/api/sessions", h)[2])]
+            self.assertIn(carried, ids)
+            self.assertNotIn(sid, ids)
+            items = json.loads(self.req("GET", f"/api/history?sid={carried}", h)[2])["items"]
+            self.assertEqual(items[0]["text"], "plan the work")
+            move = next(i for i in items if i["kind"] == "carried")
+            self.assertEqual(move["account"], "carry2")
+        finally:
+            self.post("/api/settings", {"switch_carry": "auto"})
+            s.send({"t": "close"})
+            s.close()
+            self.post("/api/accounts/remove", {"name": "carry2"})
+
+    def wait_job(self, h, pick):
+        for _ in range(100):
+            job = pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["job"]
+            if job and job["state"] != "running":
+                return job
+            time.sleep(0.1)
+        self.fail("the job did not end")
+
+    # Rule: CON-102
+    def test_plugins_are_suggested_and_installed_by_their_own_installer(self):
+        h, csrf = self.login()
+        local = HOME / ".local/bin/fakeplug-xyz"
+        plugins = [{"id": "fakeplug", "url": "https://github.com/o/fakeplug", "bin": "fakeplug-xyz",
+                    "install": [["sh", "-c", f"mkdir -p {local.parent} && printf '#!/bin/sh\\n' > {local} && chmod +x {local} && echo installed"]]},
+                   {"id": "badplug", "url": "https://github.com/o/badplug", "bin": "badplug-xyz", "install": [["sh", "-c", "echo nope >&2; exit 3"]]}]
+        self.assertEqual(cli("plugins", "set", "[{}]")[0], 1)
+        code, out = cli("plugins", "set", json.dumps(plugins))
+        self.assertEqual(code, 0, out)
+        got = json.loads(self.req("GET", "/api/plugins", h)[2])
+        self.assertEqual(got["missing"], 2)
+        self.assertEqual([(p["id"], p["installed"]) for p in got["plugins"]], [("fakeplug", False), ("badplug", False)])
+        self.assertEqual(self.post("/api/plugins/install", {"id": "fakeplug"}, h, csrf)[0], 200)
+        job = self.wait_job(h, lambda g: g["plugins"][0])
+        self.assertEqual(job["state"], "ok")
+        got = json.loads(self.req("GET", "/api/plugins", h)[2])
+        self.assertTrue(got["plugins"][0]["installed"])
+        self.assertEqual(got["missing"], 1)
+        self.assertEqual(self.post("/api/plugins/install", {"id": "badplug"}, h, csrf)[0], 200)
+        job = self.wait_job(h, lambda g: g["plugins"][1])
+        self.assertEqual((job["state"], job["why"]), ("failed", "failed"))
+        self.assertNotIn("nope", json.dumps(job))  # CON-118: the output is only in the agent's log
+        self.assertIn("nope", (TMP / "server.log").read_text())
+        self.assertEqual(self.post("/api/plugins/install", {"id": "nosuch"}, h, csrf)[0], 409)
+
+    # Rule: CON-103
+    def test_a_project_turns_tools_on_and_off(self):
+        h, csrf = self.login()
+        tools = [{"id": "openspec", "url": "https://github.com/o/spec", "bin": "fakespec-xyz", "on_dir": ".claude/skills/openspec-propose",
+                  "get": ["sh", "-c", "mkdir -p $HOME/.local/bin && printf '#!/bin/sh\\nmkdir -p openspec .claude/skills/openspec-propose .claude/skills/openspec-explore .claude/skills/mine\\n' > $HOME/.local/bin/fakespec-xyz && chmod +x $HOME/.local/bin/fakespec-xyz"],
+                  "run": ["fakespec-xyz", "init"], "off_remove": [".claude/skills/openspec-*", ".claude/commands/opsx"]},
+                 {"id": "rtk", "url": "https://github.com/o/rtk", "bin": "nortk-xyz", "needs": "rtk", "on_text": ["rtk-instructions", "@RTK.md"],
+                  "run": ["nortk-xyz", "init"], "off_cut": [["CLAUDE.md", "<!-- rtk-instructions", "<!-- /rtk-instructions -->"], ["CLAUDE.md", "@RTK.md", "@RTK.md"]],
+                  "off_remove": ["RTK.md"]}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        tool = lambda i: next(p for p in json.loads(self.req("GET", "/api/plugins", h)[2])["projects"] if p["name"] == "work")["tools"][i]
+        md = WORK / "CLAUDE.md"
+        try:
+            # OpenSpec on, then off: its skills go, openspec/ and the owner's own skill stay
+            self.assertFalse(tool(0)["on"])
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0])["state"], "ok")
+            self.assertTrue(tool(0)["on"])
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec", "on": False}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0])["state"], "ok")
+            self.assertFalse(tool(0)["on"])
+            self.assertTrue((WORK / "openspec").is_dir())
+            self.assertFalse((WORK / ".claude/skills/openspec-explore").exists())
+            self.assertTrue((WORK / ".claude/skills/mine").is_dir())
+            # RTK off: its block and @RTK.md are cut from CLAUDE.md, the rest stays
+            md.write_text("# Work\n\nkeep this\n\n@RTK.md\n<!-- rtk-instructions v2 -->\n# Command output\nuse rtk\n<!-- /rtk-instructions -->\n\n## Last\nstays\n")
+            (WORK / "RTK.md").write_text("rtk")
+            self.assertTrue(tool(1)["on"])
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "rtk"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][1])["state"], "ok")
+            self.assertEqual(md.read_text(), "# Work\n\nkeep this\n\n## Last\nstays\n")
+            self.assertFalse((WORK / "RTK.md").exists())
+            self.assertFalse(tool(1)["on"])
+            # RTK on, but rtk is not on this PC and has no way to get it
+            code, body = self.post("/api/projects/tool", {"project": "work", "tool": "rtk"}, h, csrf)
+            self.assertEqual(code, 409)
+            self.assertIn("Plugins", json.dumps(body))
+        finally:
+            shutil.rmtree(WORK / "openspec", ignore_errors=True)
+            shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
+            md.unlink(missing_ok=True)
+
+    # Rule: CON-118
+    def test_a_failed_plugin_says_why_and_npm_installs_into_the_users_folder(self):
+        h, csrf = self.login()
+        root = TMP / "npmroot"
+        (root / "lib/node_modules").mkdir(parents=True, exist_ok=True)
+        npm = TMP / "npmbin/npm"
+        npm.parent.mkdir(exist_ok=True)
+        # a system npm: its global folder is not the user's; with a user prefix it installs there
+        npm.write_text(f"""#!/bin/sh
+if [ "$1" = prefix ]; then echo {root}; exit 0; fi
+if [ -n "$npm_config_prefix" ]; then mkdir -p "$npm_config_prefix/bin" && printf '#!/bin/sh\\nmkdir -p .claude/skills/openspec-propose\\n' > "$npm_config_prefix/bin/npmspec-xyz" && chmod +x "$npm_config_prefix/bin/npmspec-xyz"; exit 0; fi
+echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" >&2; exit 243
+""")
+        npm.chmod(0o755)
+        spec = HOME / ".local/bin/npmspec-xyz"
+        tools = [{"id": "openspec", "url": "https://github.com/o/spec", "bin": "npmspec-xyz", "on_dir": ".claude/skills/openspec-propose",
+                  "get": [str(npm), "install", "-g", "spec"], "run": ["npmspec-xyz", "init"], "off_remove": [".claude/skills/openspec-*"]},
+                 {"id": "denied", "url": "https://github.com/o/d", "bin": "nodenied-xyz", "on_dir": ".nodenied",
+                  "get": ["sh", "-c", "echo \"Error: EACCES: permission denied, mkdir '/opt/x'\" >&2; exit 1"], "run": ["nodenied-xyz"]},
+                 {"id": "update", "url": "https://github.com/o/u", "bin": "npmspec-xyz", "on_dir": ".claude/skills/openspec-propose",
+                  "get": ["sh", "-c", "echo 'could not resolve host github.com' >&2; exit 6"], "run": ["npmspec-xyz", "init"]}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        pick = lambda i: (lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][i])
+        root.chmod(0o555)
+        (root / "lib/node_modules").chmod(0o555)
+        try:
+            # npm's global folder is not the user's: the console installs into ~/.local and it turns on
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "openspec", "on": True}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, pick(0))["state"], "ok")
+            self.assertTrue(spec.exists())
+            self.assertTrue(pick(0)(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            # a failure: why in one word and the folder, never the output
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "denied", "on": True}, h, csrf)[0], 200)
+            job = self.wait_job(h, pick(1))
+            self.assertEqual(job, {"state": "failed", "why": "denied", "what": "/opt/x"})
+            self.assertIn("permission denied, mkdir '/opt/x'", (TMP / "server.log").read_text())
+            # already on the PC, its update fails: the one on the PC is used
+            shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "update", "on": True}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, pick(2))["state"], "ok")
+            self.assertTrue((WORK / ".claude/skills/openspec-propose").is_dir())
+        finally:
+            (root / "lib/node_modules").chmod(0o755)
+            root.chmod(0o755)
+            spec.unlink(missing_ok=True)
+            shutil.rmtree(WORK / ".claude/skills", ignore_errors=True)
+
+    # Rule: CON-116
+    def test_a_claude_plugin_turns_on_and_off_only_in_one_project(self):
+        h, csrf = self.login()
+        tools = [{"id": "frontend-design", "url": "https://github.com/o/p", "group": "design", "plugin": "frontend-design@official", "market": "o/official"}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        local = WORK / ".claude/settings.local.json"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
+        tool = lambda g: next(p for p in g["projects"] if p["name"] == "work")["tools"][0]
+        try:
+            got = tool(json.loads(self.req("GET", "/api/plugins", h)[2]))
+            self.assertEqual((got["on"], got["group"]), (False, "design"))
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "frontend-design"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, tool)["state"], "ok")
+            calls = [x for x in fake_log() if "plugin" in x][-3:]
+            self.assertEqual([c["plugin"] for c in calls], [["marketplace", "add", "o/official"],
+                                                           ["install", "frontend-design@official", "--scope", "local", "-y"],
+                                                           ["update", "frontend-design@official", "--scope", "local", "-y"]])
+            self.assertTrue(all(os.path.realpath(c["cwd"]) == os.path.realpath(WORK) for c in calls))
+            saved = json.loads(local.read_text())
+            self.assertEqual(saved["enabledPlugins"], {"frontend-design@official": True})
+            self.assertEqual(saved["permissions"], {"allow": ["Bash(ls)"]})
+            self.assertTrue(tool(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            n = len(fake_log())
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "frontend-design"}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, tool)["state"], "ok")
+            self.assertFalse([x for x in fake_log()[n:] if "plugin" in x])  # off: nothing downloaded, only this folder's setting
+            self.assertEqual(json.loads(local.read_text())["enabledPlugins"], {"frontend-design@official": False})
+            self.assertFalse(tool(json.loads(self.req("GET", "/api/plugins", h)[2]))["on"])
+            self.assertNotIn("enabledPlugins", USER_SETTINGS.read_text())
+        finally:
+            local.unlink(missing_ok=True)
+
+    # Rule: CON-115
+    def test_codebase_memory_indexes_a_project_after_a_turn_that_changed_files(self):
+        h, csrf = self.login()
+        log = TMP / "index.log"
+        fake = HOME / ".local/bin/fakeindex-xyz"
+        fake.parent.mkdir(parents=True, exist_ok=True)
+        fake.write_text(f"#!/bin/sh\necho \"$*\" >> {log}\n")
+        fake.chmod(0o755)
+        tools = [{"id": "codebase-memory", "url": "https://github.com/o/cbm", "bin": "fakeindex-xyz", "reindex": True}]
+        code, out = cli("plugins", "tools", json.dumps(tools))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.post("/api/settings", {"reindex_delay": 0}, h, csrf)[0], 200)
+        self.assertEqual(self.post("/api/settings", {"reindex_delay": -1}, h, csrf)[0], 400)
+        tool = lambda: next(p for p in json.loads(self.req("GET", "/api/plugins", h)[2])["projects"] if p["name"] == "work")["tools"][0]
+        s, _, _ = self.chat(sid=SID, account="pc")
+        try:
+            self.assertTrue(tool()["on"])
+            self.run_turn(s)  # Bash: files may have changed
+            for _ in range(100):
+                if log.exists() and log.read_text():
+                    break
+                time.sleep(0.1)
+            line = log.read_text().splitlines()[0]
+            self.assertTrue(line.startswith("cli index_repository "), line)
+            self.assertEqual(os.path.realpath(json.loads(line.split(" ", 2)[2])["repo_path"]), os.path.realpath(WORK))
+            # turned off on this project: a turn indexes nothing
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "codebase-memory"}, h, csrf)[0], 200)
+            self.assertFalse(tool()["on"])
+            time.sleep(0.5)
+            log.write_text("")
+            self.run_turn(s, first=False)
+            time.sleep(1)
+            self.assertEqual(log.read_text(), "")
+            self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "codebase-memory", "on": True}, h, csrf)[0], 200)
+            self.assertTrue(tool()["on"])
+        finally:
+            s.close()
+            self.post("/api/settings", {"reindex_delay": 30}, h, csrf)
+            fake.unlink(missing_ok=True)
+
+    # Rule: CON-86
+    def test_pasted_token_with_invisible_marks_is_cleaned(self):
+        h = len(TOKEN) // 2
+        pasted = "\u200d" + TOKEN[:2] + "\u2011" + TOKEN[3:h] + "\u200b\n " + TOKEN[h:] + "\ufeff"  # ZWJ, odd dash, wrap, BOM
+        code, st = self.post("/api/accounts/add", {"name": "phone", "token": pasted})
+        self.assertEqual(code, 200)
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="phone")
+        self.run_turn(s)
+        first = [x for x in fake_log() if "argv" in x][-1]
+        self.assertEqual((first["token"], first["env_token"]), (TOKEN, TOKEN))
+        s.send({"t": "close"})
+        s.close()
+        self.post("/api/accounts/remove", {"name": "phone"})
 
     # Rule: CON-45
     def test_add_and_edit_an_account_name_and_note(self):
@@ -482,10 +1391,12 @@ class Console(unittest.TestCase):
         started = [x for x in fake_log() if "argv" in x and x["token"] == TOKEN][-1]
         self.assertEqual(started["argv"][started["argv"].index("--resume") + 1], a)  # only a moved, the same session
         self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
-        # CON-32: the pick in the chat is also the default of new sessions; the other open chat keeps its own
-        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "work")
+        # CON-32: the pick in the chat changes only that chat, never the app's default
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")
         self.assertEqual(chats()[b], "pc")
-        # the default set in Settings changes no open chat
+        # the app's default is for new sessions only: no open chat moves (CON-32)
+        self.post("/api/settings", {"default_account": "work"})
+        self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
         self.post("/api/settings", {"default_account": "pc"})
         self.assertEqual((chats()[a], chats()[b]), ("work", "pc"))
         # closed and reopened, a session runs on the account it last ran on
@@ -498,6 +1409,178 @@ class Console(unittest.TestCase):
         self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["account"], "work")
         sa.send({"t": "close"})
         sa.close()
+
+    # Rule: CON-97
+    def test_a_session_reopens_on_its_own_engine(self):
+        a, b = "a7000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b7000000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(a, WORK, "went to codex")
+        transcript(b, WORK, "stays on claude")
+        sa, h, _ = self.chat(sid=a, engine="claude", model="default", effort="default", mode="default")
+        sa.until(lambda e: e.get("t") == "state")
+        sa.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        sa.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        sa.send({"t": "close"})
+        sa.close()
+        time.sleep(0.3)
+        listed = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertEqual((listed[a]["engine"], listed[b]["engine"]), ("codex", "claude"))
+        # the page still shows the last chat's Codex: another session opens on its own engine, Claude, on the default model
+        sb, _, _ = self.chat(sid=b, engine="codex", model="gpt-x", effort="high", mode="default")
+        st = sb.until(lambda e: e.get("t") == "state")[0]
+        self.assertEqual((st["engine"], st["model"], st["effort"]), ("claude", "default", "default"))
+        sb.send({"t": "close"})
+        sb.close()
+        # the one that went to Codex reopens on Codex, whatever the page shows; back to Claude, it reopens on Claude
+        sa, _, _ = self.chat(sid=a, engine="claude", model="default", effort="default", mode="default")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["engine"], "codex")
+        sa.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})
+        sa.until(lambda e: e.get("t") == "state" and e.get("engine") == "claude")
+        sa.send({"t": "close"})
+        sa.close()
+        time.sleep(0.3)
+        sa, _, _ = self.chat(sid=a, engine="codex", model="default", effort="default", mode="default")
+        self.assertEqual(sa.until(lambda e: e.get("t") == "state")[0]["engine"], "claude")
+        sa.send({"t": "close"})
+        sa.close()
+
+    # -- Codex accounts (CON-62..65) ---------------------------------------------------------------------------------
+    def codex_accounts(self, st=None):
+        if st is None:
+            st = json.loads(self.req("GET", "/api/state", self.login()[0])[2])
+        return {a["name"]: a for a in st["codex_accounts"]}
+
+    def codex_run(self, **q):
+        """One Codex message in a new chat; returns (the fake's log line, the chat's last state)."""
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", **q)
+        st = s.until(lambda e: e.get("t") == "state")[0]
+        s.send({"t": "send", "text": "hi codex"})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"})
+        s.close()
+        return [x for x in codex_log() if "prompt" in x][-1], st
+
+    def sign_in(self, name, result):
+        """CON-63: a ChatGPT sign-in from the page, ended by the fake with result ("ok" or not); returns the last state."""
+        status, r = self.post("/api/codex-accounts/add", {"name": name, "label": name.upper(), "note": "n", "way": "chatgpt"})
+        self.assertEqual(status, 200, r)
+        self.assertEqual((r["state"], r["url"], r["code"]), ("waiting", "https://auth.example.test/codex/device", "ABCD-12345"))
+        h = self.login()[0]
+        get = lambda: json.loads(self.req("GET", f"/api/codex-accounts/login?name={name}", h)[2])
+        self.assertEqual(get()["state"], "waiting")
+        self.assertNotIn(name, self.codex_accounts())  # saved only after the sign-in worked
+        (CONSOLE / "codex" / name / ".go").write_text(result)
+        end = time.time() + 10
+        while get()["state"] == "waiting" and time.time() < end:
+            time.sleep(0.05)
+        return get()
+
+    # Rule: CON-63
+    def test_codex_add_with_chatgpt_or_an_api_key(self):
+        PC_CODEX.joinpath("sessions").mkdir(parents=True, exist_ok=True)
+        self.assertEqual(self.sign_in("cgpt", "ok")["state"], "done")
+        a = self.codex_accounts()["cgpt"]
+        self.assertEqual((a["label"], a["note"], a["ready"]), ("CGPT", "n", True))
+        st = self.sign_in("late", "expired")
+        self.assertEqual(st["state"], "failed")
+        self.assertIn("expired", st["error"])
+        self.assertNotIn("late", self.codex_accounts())
+        self.assertFalse((CONSOLE / "codex" / "late").exists())  # a failed sign-in leaves nothing
+        key = "sk-proj-" + "k" * 30
+        status, st = self.post("/api/codex-accounts/add", {"name": "team", "way": "key", "key": key})
+        self.assertEqual(status, 200, st)
+        self.assertTrue(self.codex_accounts(st)["team"]["ready"])
+        self.assertEqual(json.loads((CONSOLE / "codex/team/auth.json").read_text())["OPENAI_API_KEY"], key)  # on stdin only
+        self.assertFalse(any(key in " ".join(x.get("login", [])) for x in codex_log()))
+        self.assertNotIn(key, json.dumps(st))
+        status, err = self.post("/api/codex-accounts/add", {"name": "badk", "way": "key", "key": "bad-key-000000"})
+        self.assertEqual(status, 400)
+        self.assertIn("refused", err["error"])
+        self.assertNotIn("badk", self.codex_accounts())
+        self.assertEqual(self.post("/api/codex-accounts/add", {"name": "team", "way": "key", "key": key})[0], 400)  # taken
+        self.assertEqual(self.post("/api/codex-accounts/add", {"name": "pc", "way": "key", "key": key})[0], 400)
+        code, out = cli("codex-accounts", "add", "clik", "--api-key", "--label", "From CLI", stdin=key)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.codex_accounts()["clik"]["label"], "From CLI")
+        audit = cli("audit", "300")[1]
+        self.assertIn('"codex_account_added"', audit)
+        self.assertIn('"codex_login_failed"', audit)
+        self.assertNotIn(key, audit)
+        for n in ("cgpt", "team", "clik"):
+            self.post("/api/codex-accounts/remove", {"name": n})
+
+    # Rule: CON-62
+    def test_codex_runs_in_its_account_folder(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        (PC_CODEX / "sessions" / "old.jsonl").write_text("{}")
+        (PC_CODEX / "auth.json").write_text('{"pc": 1}')
+        self.post("/api/codex-accounts/add", {"name": "cw", "way": "key", "key": "sk-proj-" + "w" * 30})
+        self.post("/api/settings", {"default_codex_account": "pc"})
+        run, st = self.codex_run(codex_account="pc")
+        self.assertEqual((st["codex_account"], run["home"]), ("pc", ""))  # this PC: Codex's own folder
+        run, st = self.codex_run(codex_account="cw")
+        home = CONSOLE / "codex" / "cw"
+        self.assertEqual((st["codex_account"], run["home"]), ("cw", str(home)))
+        self.assertIn('cli_auth_credentials_store="file"', run["argv"])
+        self.assertEqual(Path(os.readlink(home / "sessions")), PC_CODEX / "sessions")  # shared: a thread goes on anywhere
+        self.assertFalse((home / "auth.json").is_symlink())
+        self.assertNotEqual((home / "auth.json").read_text(), '{"pc": 1}')
+        self.assertEqual(stat.S_IMODE(home.stat().st_mode), 0o700)
+        self.post("/api/codex-accounts/remove", {"name": "cw"})
+
+    # Rule: CON-64
+    def test_codex_default_and_one_chat_switch(self):
+        self.post("/api/codex-accounts/add", {"name": "cd", "way": "key", "key": "sk-proj-" + "d" * 30})
+        _, st = self.post("/api/settings", {"default_codex_account": "cd"})
+        self.assertEqual(st["default_codex_account"], "cd")
+        self.assertEqual(self.post("/api/settings", {"default_codex_account": "ghost"})[0], 400)
+        run, st = self.codex_run()  # the page sends no Codex account: the default one
+        self.assertEqual((st["codex_account"], run["home"]), ("cd", str(CONSOLE / "codex" / "cd")))
+        # one chat switches, only that chat (the default stays); the next message runs on it
+        (TMP / "codex.log").write_text("")
+        s, h, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="cd")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "one"})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "codex_account", "name": "pc"})
+        self.assertEqual(s.until(lambda e: e.get("t") == "state" and e.get("codex_account") == "pc")[0]["codex_account"], "pc")
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_codex_account"], "cd")
+        s.send({"t": "send", "text": "two"})
+        s.until(lambda e: e.get("t") == "done")
+        homes = [x["home"] for x in codex_log() if "prompt" in x]
+        self.assertEqual(homes, [str(CONSOLE / "codex" / "cd"), ""])
+        s.send({"t": "codex_account", "name": "ghost"})
+        self.assertIn("unknown Codex account", s.until(lambda e: e.get("t") == "error")[0]["text"])
+        s.send({"t": "close"})
+        s.close()
+        self.assertEqual(cli("codex-accounts", "default", "cd")[0], 0)
+        self.assertIn("* cd", cli("codex-accounts", "list")[1])
+        self.post("/api/settings", {"default_codex_account": "pc"})
+        self.post("/api/codex-accounts/remove", {"name": "cd"})
+
+    # Rule: CON-65
+    def test_codex_edit_and_remove(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        (PC_CODEX / "sessions" / "keep.jsonl").write_text("{}")
+        self.post("/api/codex-accounts/add", {"name": "ce", "way": "key", "key": "sk-proj-" + "e" * 30})
+        _, st = self.post("/api/codex-accounts/edit", {"name": "ce", "label": "  Work   Pro ", "note": "second"})
+        a = self.codex_accounts(st)["ce"]
+        self.assertEqual((a["label"], a["note"]), ("Work Pro", "second"))
+        self.assertEqual(self.post("/api/codex-accounts/edit", {"name": "pc", "label": "x"})[0], 400)
+        self.assertEqual(cli("codex-accounts", "edit", "ce", "--note", "cli note")[0], 0)
+        self.assertEqual(self.codex_accounts()["ce"]["note"], "cli note")
+        self.post("/api/settings", {"default_codex_account": "ce"})
+        self.codex_run()  # the folder gets its links
+        _, st = self.post("/api/codex-accounts/remove", {"name": "ce"})
+        self.assertNotIn("ce", self.codex_accounts(st))
+        self.assertEqual(st["default_codex_account"], "pc")
+        self.assertFalse((CONSOLE / "codex" / "ce").exists())
+        self.assertTrue((PC_CODEX / "sessions" / "keep.jsonl").exists())  # the links went, never what they point to
+        self.assertEqual(self.post("/api/codex-accounts/remove", {"name": "pc"})[1]["default_codex_account"], "pc")
+        self.assertEqual(cli("codex-accounts", "remove", "ce")[0], 1)
+        audit = cli("audit", "300")[1]
+        self.assertIn('"codex_account_edited"', audit)
+        self.assertIn('"codex_account_removed"', audit)
 
     # Rule: CON-35
     def test_cli_account_shows_and_restart_reloads(self):
@@ -526,6 +1609,21 @@ class Console(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertEqual(json.loads(self.req("GET", "/api/update", h)[2])["state"], "idle")
         self.assertEqual(self.post("/api/update", {}, h, "bad")[0], 403)  # no CSRF token, no update
+
+    # Rule: CON-67
+    def test_automatic_update_switch(self):
+        h, csrf = self.login()
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertTrue(st["auto_update"])  # on by default
+        status, r = self.post("/api/settings", {"auto_update": False}, h, csrf)
+        self.assertEqual(status, 200)
+        self.assertFalse(r["auto_update"])
+        self.assertFalse(json.loads(self.req("GET", "/api/state", h)[2])["auto_update"])
+        self.assertTrue(any(e.get("event") == "settings_changed" and e.get("auto_update") is False
+                            for e in map(json.loads, cli("audit", "20")[1].splitlines())))
+        self.assertEqual(self.post("/api/settings", {"auto_update": True}, h, "bad")[0], 403)  # no CSRF token, no change
+        self.post("/api/settings", {"auto_update": True}, h, csrf)
+        self.assertEqual(json.loads(self.req("GET", "/api/update", h)[2])["state"], "idle")  # `serve` by hand never checks
 
     # Rule: CON-33 CON-34
     def test_memory_for_every_account_and_engine(self):
@@ -583,11 +1681,12 @@ class Console(unittest.TestCase):
         for text in ("one", "two"):
             s.send({"t": "send", "text": text})
             s.until(lambda e: e.get("t") == "done")
-        got = [json.loads(x)["prompt"] for x in (TMP / "codex.log").read_text().splitlines()]
+        got = [x["prompt"] for x in codex_log() if "prompt" in x]
         self.assertTrue(got[0].startswith("[Console memory and rules:]"))
         self.assertIn("never push to main", got[0])
         self.assertIn("Always answer in Persian", got[0])
         self.assertNotIn("never push to main", got[1])
+        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
         s.send({"t": "close"})
         s.close()
         # the page shows and changes it; too long is refused and nothing changes
@@ -661,7 +1760,157 @@ class Console(unittest.TestCase):
             self.assertEqual(ev["code"], 0)
             s.close()
         finally:
-            cli("shell", "off")
+            cli("shell", "on")
+
+
+    # Rule: CON-71
+    def test_shell_tabs(self):
+        h, csrf = self.login()
+        bad = SSE(self.port, "/sse/term?kind=shell&name=..%2Fx&cols=80&rows=24", h, csrf)
+        self.assertIn("bad shell name", bad.until(lambda e: isinstance(e, dict) and e.get("t") == "error")[0]["text"])
+        bad.close()
+        tabs = [SSE(self.port, f"/sse/term?kind=shell&name=tab{i}&cols=80&rows=24", h, csrf) for i in (1, 2)]
+        for s in tabs:
+            s.until(lambda e: isinstance(e, dict) and e.get("t") == "stream")
+        terms = json.loads(self.req("GET", "/api/state", h)[2])["terms"]
+        self.assertIn("shell:tab1", terms)
+        self.assertIn("shell:tab2", terms)
+        self.assertEqual(self.post("/api/close", {"term": "shell:tab1"}, h, csrf)[0], 200)  # × on a tab
+        tabs[0].until(lambda e: isinstance(e, dict) and e.get("t") == "exit")
+        tabs[0].close()
+        end = time.time() + 10
+        while "shell:tab1" in json.loads(self.req("GET", "/api/state", h)[2])["terms"]:
+            self.assertLess(time.time(), end)
+            time.sleep(0.2)
+        self.assertIn("shell:tab2", json.loads(self.req("GET", "/api/state", h)[2])["terms"])
+        self.post("/api/close", {"term": "shell:tab2"}, h, csrf)
+        tabs[1].close()
+
+
+    # Rule: CON-73
+    def test_token_history(self):
+        from datetime import datetime, timedelta, timezone
+        stamp = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        sid = "12345678-aaaa-bbbb-cccc-000000000072"
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        d.mkdir(parents=True, exist_ok=True)
+        use = {"input_tokens": 10, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 200, "output_tokens": 50}
+        answer = lambda mid, days, model="claude-hist-1": {"type": "assistant", "cwd": str(WORK), "sessionId": sid, "timestamp": stamp(days),
+                                                           "message": {"id": mid, "model": model, "usage": use, "content": []}}
+        rows = [{"type": "user", "cwd": str(WORK), "sessionId": sid, "timestamp": stamp(0), "message": {"role": "user", "content": "hi"}},
+                answer("m1", 0), answer("m1", 0),  # one answer, two lines (one per content block)
+                answer("m2", 40), answer("m3", 0, "<synthetic>")]  # 40 days old; a synthetic line has no real model
+        (d / f"{sid}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        sub = d / sid / "subagents"
+        sub.mkdir(parents=True, exist_ok=True)
+        (sub / "agent-a1.jsonl").write_text(json.dumps(answer("m9", 0, "claude-hist-2")) + "\n")
+        cdx = PC_CODEX / "sessions" / "2026" / "12" / "06"
+        cdx.mkdir(parents=True, exist_ok=True)
+        total = lambda i, c, o: {"input_tokens": i, "cached_input_tokens": c, "cache_write_input_tokens": 0, "output_tokens": o, "total_tokens": i + o}
+        tc = lambda t: {"timestamp": stamp(0), "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": t}}}
+        (cdx / "rollout-hist.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [
+            {"timestamp": stamp(0), "type": "session_meta", "payload": {"id": "019f0000-0000-7000-8000-000000000072"}},
+            {"timestamp": stamp(0), "type": "turn_context", "payload": {"model": "gpt-hist"}},
+            tc(total(100, 60, 5)), tc(total(100, 60, 5)), tc(total(300, 200, 25))]))
+        h, _ = self.login()
+        get = lambda q: (lambda r: (r[0], json.loads(r[2])))(self.req("GET", "/api/usage/history?" + q, h))
+        status, week = get("days=7")
+        self.assertEqual(status, 200)
+        models = {m["model"]: m for m in week["models"]}
+        one = models["claude-hist-1"]
+        self.assertEqual((one["engine"], one["input"], one["cache_read"], one["cache_write"], one["output"], one["processed"]),
+                         ("claude", 10, 1000, 200, 50, 1260))  # once, not twice
+        self.assertEqual(models["claude-hist-2"]["processed"], 1260)  # the subagent counts
+        self.assertNotIn("<synthetic>", models)
+        g = models["gpt-hist"]  # Codex: the growth of the total, cached input apart from input
+        self.assertEqual((g["engine"], g["input"], g["cache_read"], g["output"], g["processed"]), ("codex", 100, 200, 25, 325))
+        eng = {e["engine"]: e for e in week["engines"]}
+        self.assertGreaterEqual(eng["claude"]["sessions"], 1)
+        self.assertGreaterEqual(eng["codex"]["sessions"], 1)
+        self.assertEqual(week["total"]["processed"], sum(m["processed"] for m in week["models"]))
+        self.assertEqual(sum(p["claude"] + p["codex"] for p in week["series"]), week["total"]["processed"])
+        self.assertEqual(len(week["series"]), 7)
+        self.assertEqual(sum(x["processed"] for x in week["by_day"]), week["total"]["processed"])
+        self.assertEqual(len(get("days=1")[1]["series"]), 24)  # hours
+        self.assertEqual(models["claude-hist-1"]["processed"], 1260)
+        self.assertEqual({m["model"]: m for m in get("days=30")[1]["models"]}["claude-hist-1"]["processed"], 1260)
+        self.assertEqual({m["model"]: m for m in get("days=90")[1]["models"]}["claude-hist-1"]["processed"], 2520)  # the old one too
+        only = get("days=7&engine=codex")[1]
+        self.assertEqual({m["engine"] for m in only["models"]}, {"codex"})
+        self.assertEqual([e["engine"] for e in only["engines"]], ["codex"])
+        # appended later: read from where it stopped
+        with (d / f"{sid}.jsonl").open("a") as f:
+            f.write(json.dumps(answer("m4", 0)) + "\n")
+        self.assertEqual({m["model"]: m for m in get("days=7")[1]["models"]}["claude-hist-1"]["processed"], 2520)
+        self.assertEqual(get("days=5")[0], 400)
+        self.assertEqual(get("days=7&engine=gemini")[0], 400)
+
+    # Rule: CON-81
+    def test_codex_found_outside_path(self):
+        on_path, npm = TMP / "bin" / "codex", HOME / ".npm-global/bin/codex"
+        npm.parent.mkdir(parents=True, exist_ok=True)
+        on_path.rename(npm)  # like `npm i -g` with a prefix the service's PATH does not have
+        try:
+            h, _ = self.login()
+            self.assertTrue(json.loads(self.req("GET", "/api/state", h)[2])["models"]["codex_installed"])
+            audit = cli("audit", "500")[1]
+            self.assertIn("codex_found", audit)
+            self.assertIn(str(npm), audit)
+            # a turn runs the found file, with its folder first on PATH (nvm keeps node there)
+            (TMP / "codex.log").write_text("")
+            s, _, _ = self.chat(sid=SID, account="pc")
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+            s.send({"t": "send", "text": "where are you"})
+            s.until(lambda e: e.get("t") == "done")
+            run = json.loads((TMP / "codex.log").read_text().splitlines()[-1])
+            self.assertEqual(run["path"].split(":")[0], str(npm.parent))
+            self.back_to_claude(s)  # CON-97: the shared session keeps its engine
+            s.send({"t": "close"})
+            s.close()
+        finally:
+            npm.rename(on_path)
+
+    # Rule: CON-74
+    def test_model_choice(self):
+        h, csrf = self.login()
+        state = lambda: json.loads(self.req("GET", "/api/state", h)[2])["models"]
+        save = lambda body: self.post("/api/settings", body, h, csrf)
+        m = state()
+        self.assertIn("haiku", m["claude"])
+        self.assertIn("ollama:fake-local", m["claude"])  # the fake Ollama of setUpClass
+        self.assertEqual(m["off"], {"claude": [], "codex": []})
+        try:
+            # a model turned off: gone from the pickers, still in the full list; default stays
+            status, st = save({"models_off": {"claude": ["haiku", "default"], "codex": []}})
+            self.assertEqual(status, 200)
+            m = st["models"]
+            self.assertNotIn("haiku", m["claude"])
+            self.assertIn("haiku", m["all"]["claude"])
+            self.assertEqual(m["off"]["claude"], ["haiku"])
+            self.assertEqual(m["claude"][0], "default")
+            # the local engine off: no ollama: model
+            m = save({"engines_off": ["ollama"]})[1]["models"]
+            self.assertFalse([x for x in m["claude"] if x.startswith("ollama:")])
+            self.assertEqual(m["engines_off"], ["ollama"])
+            # a custom model, and wrong names
+            m = save({"claude_models": ["claude-custom-1"], "codex_models": ["gpt-custom"]})[1]["models"]
+            self.assertIn("claude-custom-1", m["claude"])
+            self.assertIn("gpt-custom", m["codex"])
+            self.assertEqual(m["custom"], {"claude": ["claude-custom-1"], "codex": ["gpt-custom"]})
+            for bad in ["-p", "two words", "", "x" * 81]:
+                self.assertEqual(save({"claude_models": [bad]})[0], 400, bad)
+            self.assertEqual(save({"engines_off": ["gemini"]})[0], 400)
+            # the last engine stays on
+            self.assertEqual(save({"engines_off": ["codex", "claude"]})[0], 400)
+            save({"engines_off": ["codex"]})
+            self.assertEqual(save({"engines_off": ["codex", "claude"]})[0], 400)
+            m = save({"engines_off": ["claude"]})[1]["models"]  # Codex is installed and on: Claude may go off
+            self.assertEqual(m["engines_off"], ["claude"])
+            self.assertIn("models_off", cli("audit", "50")[1])
+        finally:
+            save({"models_off": {"claude": [], "codex": []}, "engines_off": [], "claude_models": [], "codex_models": ["gpt-5.6-sol", "gpt-5.6-astra", "gpt-5.6-luna"]})
 
 
 class DalanPasskey(unittest.TestCase):

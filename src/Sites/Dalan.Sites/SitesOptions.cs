@@ -91,6 +91,9 @@ public sealed class SitesOptions
     /// <summary>SITE-31: life of a one-time link to add a passkey.</summary>
     public int PasskeyLinkMinutes { get; set; }
 
+    /// <summary>SITE-61, SITE-62: life of the device page's QR link, of a link made with the computer's proof, and of a computer's approval code.</summary>
+    public int PasskeyQrMinutes { get; set; }
+
     /// <summary>SITE-32: life of the passkey session cookie on a site host.</summary>
     public int PasskeyLoginHours { get; set; }
 
@@ -129,9 +132,6 @@ public sealed class SitesOptions
 
     /// <summary>SITE-48: comma separated DNS servers for the checks, for example "1.1.1.1,8.8.8.8". Empty: the server's own.</summary>
     public string CustomDomainDnsServers { get; set; } = "";
-
-    /// <summary>SITE-48: the server's public IPv4 address, the A record of a main domain. Empty: main domains are refused.</summary>
-    public string PublicIPv4 { get; set; } = "";
 
     /// <summary>SITE-48: "host:port" of the front proxy for the certificate check, for example "127.0.0.1:443". Empty: not checked.</summary>
     public string CertificateProbe { get; set; } = "";

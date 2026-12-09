@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEL-01: the gate. Runs on the owner's computer every step of .github/workflows/pr-checks.yml (which runs only by hand,
+# DEL-01: the gate. Runs on the owner's computer every step of .github/workflows/pr-checks.yml (which starts by itself for each pull request,
 # and only the parts a branch changes: scripts/ci-scope.sh, DEL-14). This runs every part.
 # tests/delivery/ci_workflow_test.sh fails when a step or test project is in one of the two and not in the other.
 # Prints PASS or FAIL for each step and the total time, and stops at the first failure.
@@ -48,7 +48,7 @@ step release 'bash scripts/publish.sh "$work/out" && bash tests/delivery/release
 step agent 'bash tests/delivery/agent_smoke_test.sh "$work/agent" linux-x64'
 step specs 'npx --yes @fission-ai/openspec@2.1.0 validate --all --strict'
 step rules 'bash scripts/check-rules.sh && bash tests/scripts/check_rules_test.sh && bash tests/delivery/ci_workflow_test.sh &&
-  bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh'
+  bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh && bash tests/delivery/pr_merge_test.sh'
 # The agent release (GitHub only, with the secret) also signs the agent files with scripts/sign-agent.sh (DEL-11).
 step deploy-scripts 'bash tests/deploy/deploy_test.sh && bash tests/deploy/agent_deploy_test.sh && bash tests/deploy/setup_test.sh && bash tests/deploy/backup_test.sh &&
   bash tests/deploy/drill_test.sh && bash tests/deploy/pull_deploy_test.sh && bash tests/deploy/units_test.sh && bash tests/deploy/wildcard_cert_test.sh &&

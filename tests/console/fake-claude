@@ -8,6 +8,10 @@ args = sys.argv[1:]
 if "--version" in args:
     print(os.environ.get("FAKE_VERSION", "2.1.332 (Claude Code)"))
     sys.exit(0)
+if args[:1] == ["plugin"]:  # CON-116: `claude plugin marketplace add|install|update ...`, noted with its folder
+    with open(os.environ["FAKE_LOG"], "a") as f:
+        f.write(json.dumps({"plugin": args[1:], "cwd": os.getcwd()}) + "\n")
+    sys.exit(0)
 if args[:1] == ["agents"]:
     print(json.dumps(json.loads(os.environ.get("FAKE_AGENTS", "[]"))))
     sys.exit(0)
@@ -30,6 +34,9 @@ log.write(json.dumps({"argv": args, "token": env.get("CLAUDE_CODE_OAUTH_TOKEN", 
                       "cwd": os.getcwd()}) + "\n")
 log.flush()
 sid = args[args.index("--resume") + 1] if "--resume" in args else "11111111-2222-3333-4444-555555555555"
+CARRIED = "cccccccc-2222-3333-4444-555555555555"  # CON-101: the new session a chat is carried to
+THREAD = "77777777-2222-3333-4444-555555555555"  # CON-122: the new session of a thread
+THREAD2 = "78787878-2222-3333-4444-555555555555"  # CON-125: a thread that asks a question
 
 
 def out(o):
@@ -54,8 +61,12 @@ for line in sys.stdin:
     if o.get("type") == "control_request":
         out({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"], "response": {}}})
         continue
-    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     text = (o.get("message") or {}).get("content")
+    if isinstance(text, str) and text.startswith("<console-carry>") and "--resume" not in args:
+        sid = CARRIED
+    if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
+        sid = THREAD2 if "ask me" in text else THREAD  # CON-122: a thread's own new session
+    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
         said = " ".join(b.get("text", "") if b["type"] == "text" else f'{b["source"]["media_type"]}:{len(b["source"]["data"])}' for b in text)
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "got " + said}]}})
@@ -63,6 +74,64 @@ for line in sys.stdin:
         continue
     if isinstance(text, str) and text.startswith("remember "):  # CON-34: the owner asks to remember: the marker, no tools
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "OK.\n[[console:remember]] " + text[9:]}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("thread "):  # CON-122: the orchestrator hands a task: "thread <title>|<task>"
+        title, task = text[7:].split("|", 1)
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "On it.\n[[console:thread]] " + json.dumps({"title": title, "task": task})}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("[Console thread]"):  # CON-123, CON-125: a thread works, or the main session hears it
+        reply = "noted" if "The thread" in text else "Which colour?\n[[console:question]]" if "ask me" in text else "did it"
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("[Console PR watch]"):  # CON-94: the console's message: noted, no tools
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "noted"}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("hit limit"):  # CON-98: the account is full; resetsAt in Unix seconds
+        out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "rateLimitType": "five_hour", "resetsAt": int(text.split()[-1])}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": True, "result": "Claude AI usage limit reached"})
+        continue
+    if isinstance(text, str) and text.startswith("<console-carry>"):  # CON-101: the chat as text, on a new session
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "I have the context."}], "usage": {"input_tokens": int(os.environ.get("FAKE_CARRY_TOKENS", "500"))}}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("big"):  # CON-100: a big chat (60k tokens); "big warn": its account is near the limit
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "a long answer"}], "usage": {"input_tokens": 60000}}})
+        if text == "big warn":
+            out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "rateLimitType": "seven_day", "utilization": 0.8, "resetsAt": 1797120000}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("plain "):  # CON-113, CON-114: a short answer, no tools
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok: " + text[6:]}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if text == "calm":  # CON-100: the account is fine again
+        out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.1, "resetsAt": 1797120000}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if text == "/compact":  # CON-99: Claude Code 2.1.337's events, as seen on a real run
+        out({"type": "system", "subtype": "status", "status": "compacting", "session_id": sid})
+        out({"type": "system", "subtype": "status", "status": None, "compact_result": "success", "session_id": sid})
+        out({"type": "system", "subtype": "compact_boundary", "session_id": sid, "compact_metadata": {"trigger": "manual", "pre_tokens": 60000, "post_tokens": 5000}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "num_turns": 0, "result": ""})
+        continue
+    if text == "open pr":  # CON-92: a new pull request in a tool result, an old one in the text
+        out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t9", "name": "Bash", "input": {"command": "gh pr create"}}]}})
+        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t9", "content": "https://github.com/o/r/pull/7\n"}]}})
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Opened it; like https://github.com/o/r/pull/3 before, not https://github.com/o/r/pull/99."}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if text == "long turn":  # CON-77: a long text, a tool call and another long text, as many pieces as the backlog holds
+        for part in ("one", "two"):
+            for _ in range(450):
+                out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "x"}}})
+            out({"type": "assistant", "message": {"content": [{"type": "text", "text": "text " + part}]}})
+            if part == "one":
+                out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t7", "name": "Bash", "input": {"command": "ls"}}]}})
+                out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t7", "content": "ok"}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     out({"type": "brand_new_type"})

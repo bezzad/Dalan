@@ -154,7 +154,7 @@ Dalan has its own core API with its own names, plus a thin Telegram adapter so e
 | Buttons | `ReplyKeyboardMarkup`, `ReplyKeyboardRemove`, `InlineKeyboardMarkup`, `answerCallbackQuery` |
 | Commands | `setMyCommands`, `getMyCommands` |
 | Files | `getFile` and file download |
-| Text | `parse_mode` HTML and MarkdownV2, message entities |
+| Text | `parse_mode` HTML, MarkdownV2 and Markdown, message entities; tables (Dalan only, REL-68) |
 
 **Built in milestone 5:** `getMe`, `getUpdates` (type `message`, commands marked as `bot_command` entities), `sendMessage` with text and `ReplyKeyboardMarkup` / `ReplyKeyboardRemove`, `deleteWebhook` and `sendChatAction` (both answer `true`). `parse_mode` is accepted and ignored for now: the text is shown as sent. The rest of the table comes with milestone 6 (rich messages, in the core first) and a later webhook change.
 
@@ -283,7 +283,7 @@ In Layer 2 the builder's frontend and backend stay unchanged. The page is served
 - Every bot gets a subdomain automatically, with no setup: `<bot>.<sites domain>`.
 - The page is a normal top-level page on its own origin. No iframe.
 - **The sites domain must be a different registered domain from `dalanet.ir`.** If app sites lived under `dalanet.ir`, any app's script could set cookies for the whole domain and attack user logins. GitHub keeps user sites on `github.io` for the same reason. The sites domain is a configuration value. `dalancloud.ir` was free on 2026-11-16 but has not been bought.
-- Custom domain (m112): the builder adds a CNAME (an A record for a main domain like `example.ir`) and a TXT record `_dalan.<host>` with a token, in "My domain" on the app's page or the guide `/guide/domain`. Dalan checks both, then Caddy gets the certificate on the first visit. The builder does not move DNS to Dalan. The Dalan login works on the own domain; the passkey mode stays on the Dalan address.
+- Custom domain (m112): the builder adds a CNAME to the app's Dalan name (on `@` for a main domain like `example.ir`, with CNAME flattening; never an IP of Dalan, m155) and a TXT record `_dalan.<host>` with a token, in "My domain" on the app's page or the guide `/guide/domain`. Dalan checks both, then Caddy gets the certificate on the first visit. The builder does not move DNS to Dalan. The Dalan login works on the own domain; the passkey mode stays on the Dalan address.
 
 **Routing on the server.** Because the page is opened from a Dalan address, `fetch("/api/...")` already reaches Dalan.
 
@@ -293,7 +293,7 @@ In Layer 2 the builder's frontend and backend stay unchanged. The page is served
 
 **Dalan Agent.** A small program from Dalan that the builder runs beside the unchanged backend: `dalan login <key>` once, then `dalan http 3000 --name mysite` (more `<port> --name <name>` pairs for more sites in one agent; `dalan start` runs the saved ones). It connects out to `tunnel.dalanet.ir` by WebSocket, or by long polling when WebSocket is blocked. The builder writes no polling code. Built in Layer 2 milestone 1 (decisions 60 to 63). `dalan http` is for trying: it runs while the terminal is open. `dalan service install` keeps the saved sites online in the background and after a restart; `dalan status` shows them. A name can be reserved in "My apps" before any agent runs (milestone 15).
 
-**Only the owner, with a passkey.** A builder can make a site open only to themselves: `dalan passkey on <site>` (or the switch in My apps). Nothing reaches the app without the owner's passkey (Face ID, Touch ID, a device lock); a passkey is added only with a one-time link from `dalan passkey link` or the owner's own bot, and `dalan passkey reset` removes them all. Sensitive paths can ask for a fresh check (`--fresh /admin`). Visitor WebSockets are not carried by the tunnel yet; the gate already refuses an upgrade with no session.
+**Only the owner, with a passkey.** A builder can make a site open only to themselves: `dalan passkey on <site>` (or the switch in My apps). Nothing reaches the app without the owner's passkey (Face ID, Touch ID, a device lock); the first passkey comes with a one-time link from `dalan passkey link` (or the owner's own bot, or "Log in with Dalan" on the passkey page); after that a new device comes only from a device that has the passkey (Settings > Add a device shows a QR for five minutes) or from the console's computer, where `dalan passkey link` asks for sudo. `dalan passkey reset` removes them all. Sensitive paths can ask for a fresh check (`--fresh /admin`). Visitor WebSockets are not carried by the tunnel yet; the gate already refuses an upgrade with no session.
 
 **Demo link.** `dalan demo 3000` gives a test link with no name to claim: `https://dalans.ir/<random id>/`, open for 24 hours, at most 3 live demos per builder, ended at once by Ctrl+C. The first visit sets a cookie, so the app's own links (`/app.js`) keep going to the same demo. All demos share one origin, so a demo is for tests, not for real accounts (decision 67).
 
@@ -535,6 +535,7 @@ None of these is planned work. They are recorded so the design does not block th
 | Login with Dalan: signing key (`Identity:OAuthSigningKey`) | ES256, made once by `deploy/setup.sh`; never changed (the sites' user ids come from it) | Assumed (milestone 39) |
 | Proxy login on a site: cookie life, time to log in (`Sites:LoginCookieHours`, `Sites:LoginStateMinutes`) | 24 hours, 10 minutes | Assumed (milestone 39) |
 | Passkey sites: one-time link life (`Sites:PasskeyLinkMinutes`) | 15 minutes, one use | Assumed (milestone 78) |
+| Passkey sites: QR of "Add a device", a link made with the computer's proof, a new computer's code (`Sites:PasskeyQrMinutes`) | 5 minutes, one use | Owner (2026-12-07, m173) |
 | Passkey sites: session life, fresh check for sensitive paths (`Sites:PasskeyLoginHours`, `Sites:PasskeyFreshMinutes`) | 12 hours, 5 minutes | Assumed (milestone 78) |
 | Passkey sites: how old the owner's Dalan login may be for "Add this device" (`Sites:PasskeyAddLoginMinutes`) | 5 minutes | Assumed (milestone 82) |
 | Passkey sites: life of the device mark that asks for the passkey at once (`Sites:PasskeyDeviceDays`) | 400 days | Assumed (milestone 124) |

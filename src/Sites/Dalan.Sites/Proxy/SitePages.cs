@@ -26,11 +26,20 @@ internal static class SitePages
             "This site is only for its owner. Open the page and log in with your passkey."),
         ["fresh_passkey_required"] = ("این بخش حساس است. صفحه را باز کنید و دوباره با کلید عبور تأیید کنید.",
             "This part is sensitive. Open the page and confirm with your passkey again."),
+        ["passkey_proof_required"] = ("شما کلید عبور دارید. این سایت را روی دستگاهی که کلید عبور را دارد باز کنید، بعد تنظیمات › افزودن دستگاه.",
+            "You already have a passkey. Open this site on a device that has it, then Settings > Add a device."),
         ["cross_origin"] = ("این درخواست از سایت دیگری آمده است و پذیرفته نمی‌شود.", "This request came from another site and is refused."),
     };
 
-    /// <summary>CLI-40: the tunnel of Dalan arches (like the not-found page of the site), for the pages of an address that does not exist.</summary>
-    private const string Tunnel = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" class="tunnel" aria-hidden="true"><defs><radialGradient id="tl" cx="50%" cy="60%" r="70%"><stop offset="0" stop-color="#e9fff6"/><stop offset=".55" stop-color="#7fe0bb"/><stop offset="1" stop-color="#0b7a61"/></radialGradient><radialGradient id="tg"><stop offset="0" stop-color="#5fd3a8" stop-opacity=".4"/><stop offset="1" stop-color="#5fd3a8" stop-opacity="0"/></radialGradient></defs><ellipse cx="120" cy="118.8" rx="75" ry="65" fill="url(#tg)"/><path d="M40 200L103.8 139.2M200 200L136.2 139.2" stroke="currentColor" stroke-width="1.2" opacity=".2"/><path d="M40.0 200.0V110.0a80.0 80.0 0 0 1 160.0 0V200.0" fill="none" stroke="currentColor" stroke-width="11.0" stroke-linecap="round" opacity="1.00"/><path d="M50.4 189.6V111.3a69.6 69.6 0 0 1 139.2 0V189.6" fill="none" stroke="currentColor" stroke-width="9.6" stroke-linecap="round" opacity="0.86"/><path d="M60.8 179.2V112.6a59.2 59.2 0 0 1 118.4 0V179.2" fill="none" stroke="currentColor" stroke-width="8.1" stroke-linecap="round" opacity="0.72"/><path d="M71.2 168.8V113.9a48.8 48.8 0 0 1 97.6 0V168.8" fill="none" stroke="currentColor" stroke-width="6.7" stroke-linecap="round" opacity="0.58"/><path d="M81.6 158.4V115.2a38.4 38.4 0 0 1 76.8 0V158.4" fill="none" stroke="currentColor" stroke-width="5.3" stroke-linecap="round" opacity="0.44"/><path d="M92.0 148.0V116.5a28.0 28.0 0 0 1 56.0 0V148.0" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" opacity="0.30"/><path d="M103.8 139.2V114.6a16.2 16.2 0 0 1 32.4 0V139.2z" fill="url(#tl)"/><text x="120" y="130.6" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-weight="800" font-size="13.0" fill="#06352a">۴۰۴</text></svg>""";
+    /// <summary>CLI-40: the same approved image as the client, embedded for an unknown host.</summary>
+    private static readonly Lazy<string> Tunnel = new(() =>
+    {
+        using var stream = typeof(SitePages).Assembly.GetManifestResourceStream("Dalan.Sites.Ui.dalan-tunnel.webp")
+            ?? throw new InvalidOperationException("Missing tunnel artwork.");
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return "data:image/webp;base64," + Convert.ToBase64String(bytes.ToArray());
+    });
 
     /// <summary>SITE-58: pages of a site that may answer next time get a "Try again" button (an installed app has no reload).</summary>
     private static readonly string[] Retry = ["site_offline", "site_timeout", "bad_answer", "too_many_requests"];
@@ -62,13 +71,13 @@ internal static class SitePages
         {
             // SITE-57: the look of the not-found page of the client: the tunnel, a title and one sentence, in one language.
             var persian = PersianFirst(acceptLanguage);
-            var picture = Tunnel.Replace("۴۰۴", persian ? "۴۰۴" : "404", StringComparison.Ordinal);
+            var digits = persian ? "۴۰۴" : "404";
             return $$"""
                 <!doctype html>
                 <html lang="{{(persian ? "fa" : "en")}}" dir="{{(persian ? "rtl" : "ltr")}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
                 <title>Dalan</title>
-                <style>{{UiStyles.Tokens}}{{style}}.tunnel{width:min(320px,80vw);height:auto;color:var(--text)}h1{font-size:1.6rem;margin:var(--space-m) 0 .25rem}</style>
-                </head><body><main>{{picture}}<h1>{{(persian ? TitleFa : TitleEn)}}</h1><p>{{WebUtility.HtmlEncode(persian ? fa : en)}}</p></main></body></html>
+                <style>{{UiStyles.Tokens}}{{style}}{{UiStyles.NotFound}}body.not-found-page{padding:0;display:block}body.not-found-page main{min-block-size:100vh;min-block-size:100svh}</style>
+                </head><body class="not-found-page"><main class="not-found"><div class="tunnel-art"><img class="tunnel" src="{{Tunnel.Value}}" alt="{{digits}}" width="773" height="960"></div><h1>{{(persian ? TitleFa : TitleEn)}}</h1><p>{{WebUtility.HtmlEncode(persian ? fa : en)}}</p></main></body></html>
                 """;
         }
         return $$"""

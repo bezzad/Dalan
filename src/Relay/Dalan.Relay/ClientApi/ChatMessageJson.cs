@@ -43,18 +43,38 @@ public sealed record ChatMessageJson(
         message.Delivery is DeliveryState.Received or DeliveryState.Delivered && !message.Deleted ? true : null);
 }
 
-/// <summary>REL-53: one formatted part of a text.</summary>
+/// <summary>REL-53: one formatted part of a text. <see cref="Table"/> only on a table (REL-68).</summary>
 public sealed record EntityJson(
     string Type, int Offset, int Length,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Language = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Language = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TableJson? Table = null)
 {
     public static List<EntityJson>? Of(List<TextEntity>? entities) =>
-        entities?.ConvertAll(e => new EntityJson(e.Type, e.Offset, e.Length, e.Url, e.Language));
+        entities?.ConvertAll(e => new EntityJson(e.Type, e.Offset, e.Length, e.Url, e.Language, TableJson.Of(e.Table)));
 
     public static List<TextEntity>? ToEntities(List<EntityJson>? entities) =>
-        entities?.ConvertAll(e => e is null ? null! : new TextEntity(e.Type, e.Offset, e.Length, e.Url, e.Language));
+        entities?.ConvertAll(e => e is null ? null! : new TextEntity(e.Type, e.Offset, e.Length, e.Url, e.Language, e.Table?.ToTable()));
 }
+
+/// <summary>REL-68: the cells of a table entity; row 0 is the header.</summary>
+public sealed record TableJson(
+    List<List<CellJson>> Rows,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string?>? Align = null)
+{
+    public static TableJson? Of(TextTable? table) =>
+        table is null ? null : new(table.Rows.ConvertAll(row => row.ConvertAll(c => new CellJson(c.Text, EntityJson.Of(c.Entities)))), table.Align);
+
+    /// <summary>Missing rows or cells stay null, for the check of REL-68 to refuse.</summary>
+    public TextTable ToTable() => new(
+        Rows?.ConvertAll(row => row?.ConvertAll(c => c is null ? null! : new TableCell(c.Text, EntityJson.ToEntities(c.Entities)))!)!,
+        Align);
+}
+
+/// <summary>REL-68: one table cell.</summary>
+public sealed record CellJson(
+    string Text,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null);
 
 /// <summary>REL-52: the copy of the message replied to. <see cref="From"/> is "user" or "bot".</summary>
 public sealed record ReplyJson(

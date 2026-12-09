@@ -1,7 +1,8 @@
-// Rules: CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 async function openNewSession(page: Page, language: "en" | "fa", theme: "light" | "dark") {
   await page.addInitScript(([lang, th]) => {
@@ -13,13 +14,14 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
   await page.locator("#home-project .chip, #home-field .chip").first().click();
   await page.locator("#input").fill("hello");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
-  await expect(page.locator("#chat-title")).toContainText("ArcaneBot");
+  await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
+  await expect(page.locator("#input")).toHaveValue("");  // CON-113: the console took "hello" (its ack), so the box is free again
 }
 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-31 the title of a new session carries the project (${language}, ${theme})`, async ({ page }) => {
     await openNewSession(page, language, theme);
-    const badge = page.locator("#chat-title .badge");
+    const badge = page.locator("#chat-project .badge");
     await expect(badge).toHaveText("ArcaneBot");
     await expect(page.locator("#chat-title")).toContainText(language === "en" ? "New session" : "سشن جدید");
     // it fits the bar: nothing scrolls sideways
@@ -63,7 +65,7 @@ async function openSessions(page: Page, language: "en" | "fa", theme: "light" | 
 }
 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-36 CON-39 select mode: tap ticks and never opens, select all, delete with one question (${language}, ${theme})`, async ({ page }) => {
+  test(`CON-36 CON-39 select mode: tap ticks and never opens, select all, archive them (${language}, ${theme})`, async ({ page }) => {
     await openSessions(page, language, theme);
     const boxes = page.locator("#sessions .sess-check");
     await expect(boxes).toHaveCount(0);                 // no checkbox until select mode is on
@@ -80,12 +82,12 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator("#sel-all").check();
     expect(await boxes.evaluateAll(list => list.every(b => (b as HTMLInputElement).checked))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    await page.locator("#sel-delete").click();
-    await expect(page.locator("dialog.modal")).toBeVisible();
-    await page.locator("dialog.modal button.danger").click();
+    // CON-111: none of them is archived, so Delete can not take them; Archive takes all three
+    await expect(page.locator("#sel-delete")).toBeDisabled();
+    await page.locator("#sel-archive").click();
     await expect.poll(() => page.evaluate(() => (window as any).bulkBodies.length)).toBe(1);
     const body = await page.evaluate(() => (window as any).bulkBodies[0]);
-    expect(body.action).toBe("remove");
+    expect(body.action).toBe("archive");
     expect(body.sids).toHaveLength(3);
     expect(body.sids).not.toContain("ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee");
   });
@@ -101,6 +103,43 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#sel-bar")).toBeVisible();
     await expect(page.locator("#sessions .sess-check").first()).toBeChecked();
     await expect(page.locator("#view-sessions")).toBeVisible();     // the release is not a tap that opens it
+  });
+}
+
+// CON-88, CON-89: a card shows the session's own account (none when unknown), a local model as Ollama / model / Local;
+// title and state start at the page's side; the one action sits at the top end. More in sessionCard.spec.ts.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-88 CON-89 a session card shows its own account, rows at the page side, one action at the top end (${language}, ${theme})`, async ({ page }) => {
+    await page.route("**/console/api/sessions", async route => {
+      const list = await (await route.fetch()).json();
+      const ok = list.filter((s: any) => s.allowed);
+      ok.forEach((s: any, i: number) => { s.provider = i === 2 ? "ollama" : "claude"; s.ai_account = i === 0 ? "work" : null; s.ai_model = i === 2 ? "gemma4:latest" : null; });
+      ok[2].title = "Local one";
+      ok[0].title = "نصب کنسول دالان و حل مشکل";  // a Persian title on both pages
+      await route.fulfill({ json: list });
+    });
+    await openSessions(page, language, theme);
+    const cards = page.locator("#sessions .sess:not(.off)");
+    await expect(cards.first().locator(".sess-ai .sess-badge")).toHaveText(["Claude", "work"]);
+    await expect(cards.nth(1).locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);   // no default account
+    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge")).toHaveText(["Ollama", "gemma4", language === "en" ? "Local" : "محلی"]);
+    const first = cards.first();
+    // the title's text and the state row's first box (the state, or the outlined time badge) start at the same edge
+    const edge = async (sel: string, text: boolean) => {
+      const r = await first.locator(sel).evaluate((el, text) => {
+        let b = el.getBoundingClientRect();
+        if (text) { const range = document.createRange(); range.selectNodeContents(el); b = range.getBoundingClientRect(); }
+        return { l: b.left, r: b.right };
+      }, text);
+      return language === "en" ? r.l : r.r;
+    };
+    expect(Math.abs(await edge(".sess-title", true) - await edge(".sess-status > :first-child", false))).toBeLessThanOrEqual(2);
+    const card = (await first.boundingBox())!, act = (await first.locator(".sess-act .icon-btn").boundingBox())!;
+    await expect(first.locator(".sess-act .icon-btn")).toHaveCount(1);
+    expect(act.y - card.y).toBeLessThanOrEqual(20);
+    expect(act.width).toBeGreaterThanOrEqual(40); expect(act.height).toBeGreaterThanOrEqual(40);
+    if (language === "en") expect(card.x + card.width - (act.x + act.width)).toBeLessThanOrEqual(20);
+    else expect(act.x - card.x).toBeLessThanOrEqual(20);
   });
 }
 
@@ -125,7 +164,7 @@ test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, 
     });
   };
   await state(["work", "personal"]);
-  await page.goto("/console/#settings");
+  await page.goto("/console/#settings/accounts");
   await expect(page.locator("#card-accounts .acct-row:not(.head)")).toHaveCount(3);
   await expect(page.locator("#acct-folder-hint")).toHaveCount(0);
   expect(await page.locator("#card-accounts").innerText()).not.toContain("null");
@@ -133,10 +172,9 @@ test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, 
   await state([]);
   await page.reload();
   await expect(page.locator("#acct-folder-hint")).toContainText("/home/me/.config/dalan/console");
-  await page.locator("#card-console summary").first().click().catch(() => {});
+  await page.goto("/console/#settings/console");
   await page.evaluate(() => (window as any).__before = 1);
   const button = page.locator("#btn-hard");
-  if (!(await button.isVisible())) await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
   await Promise.all([page.waitForEvent("load"), button.click()]);
   expect(await page.evaluate(() => (window as any).__before)).toBeUndefined();   // a fresh page
 });
@@ -262,7 +300,7 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
     body.accounts = ["pc", "work"].map(name => ({ name, label: name === "work" ? "Work" : name, added: "2026-12-01", note: "main" }));
     await route.fulfill({ json: body });
   });
-  await page.goto("/console/#settings");
+  await page.goto("/console/#settings/accounts");
   await page.locator("#card-accounts [data-icon=plus]").click();
   const form = page.locator("#card-accounts form.add-form:not(.edit-form)");
   await expect(form).toBeVisible();
@@ -281,47 +319,289 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   await expect(edit.locator("[name=note]")).toHaveValue("main");
 });
 
-// CON-47: no language or theme button in the top bar; Settings → General has them and keeps them after a reload.
-test("CON-47 language and theme are set in Settings → General, not in the top bar", async ({ page }) => {
+// CON-63..57: the Codex accounts card: the default one, add with a ChatGPT sign-in (the address as a button, the code with a
+// copy button), edit; it stays open through a redraw.
+test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in code, edit", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as any).copied = text; } }, configurable: true });
+  });
+  await page.route("**/console/api/state", async route => {
+    const real = await route.fetch(); const body = await real.json();
+    body.models = { ...body.models, codex_installed: true };
+    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "work", label: "Work", added: "2026-12-04", note: "main", ready: true }];
+    body.default_codex_account = "pc";
+    await route.fulfill({ json: body });
+  });
+  const posted: any[] = [];
+  await page.route("**/console/api/codex-accounts/add", async route => {
+    posted.push(route.request().postDataJSON());
+    await route.fulfill({ json: { state: "waiting", url: "https://auth.example.test/codex/device", code: "ABCD-12345" } });
+  });
+  await page.route("**/console/api/codex-accounts/login*", route => route.fulfill({ json: { state: "waiting", url: "", code: "" } }));
+  await page.route("**/console/api/settings", async route => {
+    posted.push(route.request().postDataJSON());
+    await route.fulfill({ json: { default_codex_account: "work" } });
+  });
+  await page.goto("/console/#settings/codex");
+  const card = page.locator("#card-codex");
+  await expect(card.locator(".acct-row")).toHaveCount(2);
+  // CON-64: the default of new Codex chats
+  await card.locator("input[value=work]").check();
+  await expect.poll(() => posted.some(p => p.default_codex_account === "work")).toBe(true);
+  // CON-63: the API key field only for an API key
+  await card.locator("[data-icon=plus]").click();
+  const form = card.locator("form.add-form:not(.edit-form)");
+  await expect(form.locator(".key-field")).toBeHidden();
+  await form.locator("select[name=way]").selectOption("key");
+  await expect(form.locator(".key-field")).toBeVisible();
+  await form.locator("select[name=way]").selectOption("chatgpt");
+  await form.locator("[name=name]").fill("pers");
+  await form.locator("button[type=submit]").click();
+  const box = card.locator(".login-box");
+  await expect(box.locator(".login-code")).toHaveText("ABCD-12345");
+  await expect(box.locator("a.button")).toHaveAttribute("href", "https://auth.example.test/codex/device");
+  await box.locator("button.icon-btn").click();
+  expect(await page.evaluate(() => (window as any).copied)).toBe("ABCD-12345");
+  expect(posted.find(p => p.name === "pers")).toMatchObject({ way: "chatgpt", key: "" });
+  await page.evaluate(() => (window as any).renderCodex());   // a redraw keeps the sign-in box
+  await expect(box.locator(".login-code")).toBeVisible();
+  // CON-65: edit opens with the current display name and note
+  await card.locator(".acct-row").nth(1).locator("button.edit-account").click();
+  await expect(card.locator("form.edit-form [name=label]")).toHaveValue("Work");
+  await expect(card.locator("form.edit-form [name=note]")).toHaveValue("main");
+});
+
+// CON-47: no language or theme button in the top bar; Settings → App has the language, Appearance the theme; both stay after a reload.
+test("CON-47 language and theme are set in Settings, not in the top bar", async ({ page }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", "light"); sessionStorage.setItem("seeded", "1"); } });
   await page.goto("/console/#settings");
   await expect(page.locator("header.top #btn-lang, header.top #btn-theme")).toHaveCount(0);
-  await expect(page.locator("#settings > details").first()).toHaveId("card-general");
-  await expect(page.locator("#card-display, #card-sessions")).toHaveCount(0);
-  const general = page.locator("#card-general");
-  if (!(await general.evaluate(el => (el as HTMLDetailsElement).open))) await general.locator("summary").click();
-  await expect(general.locator("input[name=tabLabels]")).toBeVisible();
-  await expect(general.locator("input[name=showOutside]")).toBeVisible();
-  await page.locator("#set-theme").selectOption("dark");
+  const list = page.locator("#set-home");
+  await expect(list.locator("input[name=tabLabels]")).toBeAttached();
+  await expect(list.locator("input[name=showOutside]")).toBeAttached();
+  await list.locator(".theme-opt").filter({ has: page.locator("input[value=dark]") }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.locator("#set-lang").selectOption("en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-  await expect(page.locator("#card-general summary")).toContainText("General");
+  await expect(page.locator("#set-home .set-group-title")).toContainText(["AI", "App", "Appearance"]);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#set-lang")).toHaveValue("en");
-  await expect(page.locator("#set-theme")).toHaveValue("dark");
+  await expect(page.locator("#set-home input[name=theme][value=dark]")).toBeChecked();
+});
+
+// CON-78: Settings is one list: the accounts on top, the groups, Sign out last; a row opens its page; back (button or browser) shows the list.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-78 Settings is one list; a row opens its page and back comes to the list (${language}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    let st: any = null;
+    const posted: any[] = [];
+    await page.route("**/console/api/state", async route => {
+      if (!st) {
+        st = await (await route.fetch()).json();
+        st.accounts = ["pc", "work"].map(name => ({ name, label: name === "work" ? "Work" : name, added: "2026-12-01", note: "" }));
+        st.default_account = "pc";
+      }
+      await route.fulfill({ json: st });
+    });
+    await page.route("**/console/api/settings", async route => {
+      const b = route.request().postDataJSON(); posted.push(b);
+      if (b.default_account) st.default_account = b.default_account;
+      await route.fulfill({ json: { default_account: st.default_account } });
+    });
+    await page.goto("/console/#chat");
+    await page.locator("#btn-settings").click();
+    await expect(page).toHaveURL(/#settings$/);
+    await expect(page.locator("#set-home details")).toHaveCount(0);   // nothing folds in the list
+    await expect(page.locator("#set-home")).toBeVisible();
+    for (const k of ["chat", "models", "accounts", "codex", "memory", "folders", "console", "log"]) await expect(page.locator("#card-" + k)).toBeHidden();
+    await expect(page.locator("#set-home .set-group")).toHaveCount(3);
+    await expect(page.locator("#set-accts .acct-item")).toHaveCount(2);
+    await expect(page.locator('#set-accts .set-pick[data-account="pc"]')).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("#btn-signout")).toBeVisible();
+    // the last thing of the list is Sign out
+    const lastRow = await page.locator("#set-home .set-row").last().getAttribute("id");
+    expect(lastRow).toBe("btn-signout");
+    // a tap on an account makes it the default
+    await page.locator('#set-accts .set-pick[data-account="work"]').click();
+    await expect.poll(() => posted.some(p => p.default_account === "work")).toBe(true);
+    await expect(page.locator('#set-accts .set-pick[data-account="work"]')).toHaveAttribute("aria-checked", "true");
+    // a row opens its page, with its title and a back button
+    await page.locator('#set-home .set-row[data-page="models"]').click();
+    await expect(page).toHaveURL(/#settings\/models$/);
+    await expect(page.locator("#card-models")).toBeVisible();
+    await expect(page.locator("#set-home")).toBeHidden();
+    await expect(page.locator("#set-title")).toHaveText(language === "en" ? "Models" : "مدل‌ها");
+    await page.locator("#set-back").click();
+    await expect(page).toHaveURL(/#settings$/);
+    await expect(page.locator("#set-home")).toBeVisible();
+    await expect(page.locator("#set-back")).toBeHidden();
+    // the browser's back comes back to the list too
+    await page.locator('#set-home .set-row[data-page="console"]').click();
+    await expect(page.locator("#card-console")).toBeVisible();
+    await page.goBack();
+    await expect(page.locator("#set-home")).toBeVisible();
+    await expect(page.locator("#card-console")).toBeHidden();
+    // ··· of an account opens the accounts page
+    await page.locator("#set-accts .acct-item").first().locator(".acct-more").click();
+    await expect(page.locator("#card-accounts")).toBeVisible();
+    // the back icon points to the start of the line: left in English, right in Persian
+    const back = (await page.locator("#set-back").boundingBox())!, title = (await page.locator("#set-title").boundingBox())!;
+    expect(language === "en" ? back.x < title.x : back.x > title.x).toBe(true);
+    // it fits the phone: nothing scrolls sideways
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // every switch is a whole pill (44×26), its knob inside it, on or off
+    await page.locator("#set-back").click();
+    const switches = await page.locator("#set-home input.switch").evaluateAll(list => list.map(el => {
+      const box = el.getBoundingClientRect(), knob = getComputedStyle(el, "::after");
+      const shift = new DOMMatrix(knob.transform === "none" ? undefined : knob.transform).m41;
+      const start = parseFloat(knob.insetInlineStart), size = parseFloat(knob.width);
+      return { w: box.width, h: box.height, end: start + Math.abs(shift) + size, on: (el as HTMLInputElement).checked };
+    }));
+    expect(switches.length).toBeGreaterThanOrEqual(3);
+    expect(switches.some(s => s.on)).toBe(true);
+    for (const s of switches) { expect(s.w).toBe(44); expect(s.h).toBe(26); expect(s.end).toBeLessThanOrEqual(44); }
+  });
+}
+
+// CON-79: System follows the device; Light and Dark are kept.
+test("CON-79 the System theme follows the device", async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "en"); localStorage.setItem("dalan.theme", "dark"); sessionStorage.setItem("seeded", "1"); } });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/console/#settings");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.locator(".theme-opt").filter({ has: page.locator("input[value=system]") }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
+  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector(".set-list")!).backgroundColor);
+  const light = await bg();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(bg).not.toBe(light);
+  await page.reload();
+  await expect(page.locator("#set-home input[name=theme][value=system]")).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem("dalan.theme"))).toBeNull();
+});
+
+// CON-80: Sign out asks first; then the console's cookie ends, this device forgets the page, and Dalan's logout ends the passkey.
+for (const language of ["en", "fa"] as const) {
+  test(`CON-80 Sign out asks, then clears this device and goes to the logout (${language})`, async ({ page }) => {
+    await page.addInitScript((lang) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", lang); localStorage.setItem("ac.model.claude", "opus"); sessionStorage.setItem("seeded", "1"); } }, language);
+    let calls = 0;
+    await page.route("**/console/api/logout", route => { calls++; return route.fulfill({ json: { next: "#signed-out" } }); });
+    await page.goto("/console/#settings");
+    // changed mind: nothing happens
+    await page.locator("#btn-signout").click();
+    await page.locator("dialog.modal button[value='']").click();
+    expect(calls).toBe(0);
+    expect(await page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
+    // agreed: the console is told, this device keeps nothing, and the page goes to the logout
+    await page.locator("#btn-signout").click();
+    await expect(page.locator("dialog.modal p")).toContainText(language === "en" ? "Sign out of the console?" : "از کنسول خارج می‌شوی؟");
+    await page.locator("dialog.modal button.danger").click();
+    await expect(page).toHaveURL(/#signed-out$/);
+    expect(calls).toBe(1);
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  });
+}
+
+// CON-96: Settings > Add a device opens Dalan's device page (SITE-61) in the same tab.
+for (const language of ["en", "fa"] as const) {
+  test(`CON-96 Add a device opens the device page (${language})`, async ({ page }) => {
+    await page.addInitScript((lang) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", lang); sessionStorage.setItem("seeded", "1"); } }, language);
+    await page.route("**/.dalan/passkey/device*", route => route.fulfill({ contentType: "text/html", body: "<h1>device page</h1>" }));
+    await page.goto("/console/#settings");
+    const row = page.locator("#btn-add-device");
+    await expect(row).toContainText(language === "en" ? "Add a device" : "افزودن دستگاه");
+    await expect(row).toContainText(language === "en" ? "A QR for your other phone or computer" : "یک QR برای گوشی یا کامپیوتر دیگرتان");
+    await row.click();
+    await expect(page).toHaveURL(/\/\.dalan\/passkey\/device\?r=%2F$/);
+    await expect(page.locator("h1")).toHaveText("device page");
+  });
+}
+
+// CON-49: a long message with a photo: the message box shrinks so it and the send button stay above the keyboard.
+test("CON-49 a long message with a photo stays above the phone keyboard", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only a phone has this keyboard");
+  await openNewSession(page, "en", "dark");
+  const full = await page.evaluate(() => visualViewport!.height), seen = Math.round(full * 0.55);
+  await page.locator("#attach").evaluate(el => {
+    (el as HTMLElement).hidden = false;
+    el.innerHTML = '<span class="tile"></span>';
+  });
+  const input = page.locator("#input");
+  await input.focus();
+  await input.fill("a long line of a long message\n".repeat(40));
+  await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), seen);
+  for (const id of ["#input", "#btn-send"]) {
+    await expect.poll(async () => { const b = (await page.locator(id).boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(seen + 1);
+    expect((await page.locator(id).boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  }
+  await input.blur();
+  await page.evaluate(() => (window as any).fitKeyboard());
+  await expect(page.locator(".tabs")).toBeVisible();
 });
 
 // CON-49: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
 // height the keyboard leaves, as the visualViewport event does.
-test("CON-49 the terminal keys stay above the phone keyboard; Reconnect is a key and there is no bar above the terminal", async ({ page, isMobile }) => {
+test("CON-49 the terminal keys stay above the phone keyboard; no Reconnect key, only the tab bar above the terminal", async ({ page, isMobile }) => {
   await page.goto("/console/#term");
-  await expect(page.locator('.keys [data-k="reconnect"]')).toBeVisible();
-  await expect(page.locator(".term-bar, #term-reconnect")).toHaveCount(0);
+  await expect(page.locator('[data-k="reconnect"], .term-bar, #term-reconnect')).toHaveCount(0);
+  await expect(page.locator("#view-term > :visible").first()).toHaveClass("term-head");
   await expect(page.locator("#term-note")).toBeHidden();
-  if (!isMobile) { await expect(page.locator(".keys button:visible")).toHaveCount(1); return; }
+  if (!isMobile) { await expect(page.locator(".keys")).toBeHidden(); return; }
   const full = await page.evaluate(() => visualViewport!.height), half = Math.round(full / 2);
   const tabs = page.locator(".tabs"), keys = page.locator(".keys");
   const gap = async () => { const k = (await keys.boundingBox())!; return (await tabs.boundingBox())!.y - (k.y + k.height); };
   expect(Math.abs(await gap())).toBeLessThanOrEqual(1);  // no empty band under the keys
+  // a browser's own bars make the view shorter too, with no field in use: the tabs stay
+  await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), half);
+  await expect(tabs).toBeVisible();
+  await page.locator(".xterm-helper-textarea").focus();
   await page.evaluate(h => (window as any).fitKeyboard(h, 0, visualViewport!.width), half);
   await expect(tabs).toBeHidden();
   await expect.poll(async () => { const b = (await keys.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(half + 1);
   await page.evaluate(() => (window as any).fitKeyboard());
   await expect(tabs).toBeVisible();
   expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+});
+
+// CON-71: tabs above the terminal like a Linux terminal: + opens a shell in a new tab, × closes one, the last one is replaced.
+test("CON-71 terminal tabs: + opens a new shell, × closes it, the bar is only in the Terminal tab", async ({ page }) => {
+  await page.route("**/console/api/state", async route => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, shell_enabled: true, terms: ["shell:main"] } });
+  });
+  const opened: string[] = [], closed: string[] = [];
+  page.on("request", r => {
+    const url = new URL(r.url());
+    if (url.pathname.endsWith("/sse/term")) opened.push(url.searchParams.get("name")!);
+    if (url.pathname.endsWith("/api/close")) closed.push(r.postDataJSON().term);
+  });
+  await page.goto("/console/#term");
+  const tabs = page.locator("#term-tabs .term-tab"), add = page.locator("#btn-term-new");
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs.first()).toHaveClass(/\bon\b/);
+  expect((await add.boundingBox())!.y + (await add.boundingBox())!.height).toBeLessThanOrEqual((await page.locator("#term").boundingBox())!.y + 1);
+  await expect.poll(() => opened).toEqual(["main"]);
+  await add.click();
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveClass(/\bon\b/);
+  await expect(tabs.nth(0)).not.toHaveClass(/\bon\b/);
+  await expect.poll(() => opened).toEqual(["main", "2"]);
+  await tabs.nth(0).locator(".term-tab-name").click();  // back to the first: its screen comes again
+  await expect(tabs.nth(0)).toHaveClass(/\bon\b/);
+  await expect.poll(() => opened).toEqual(["main", "2", "main"]);
+  await tabs.nth(1).locator(".icon-btn").click();  // × on the second
+  await expect(tabs).toHaveCount(1);
+  await expect.poll(() => closed).toEqual(["shell:2"]);
+  await tabs.nth(0).locator(".icon-btn").click();  // × on the last: a new shell takes its place
+  await expect(tabs).toHaveCount(1);
+  await expect.poll(() => closed).toEqual(["shell:2", "shell:main"]);
+  await expect.poll(() => opened.at(-1)).toBe("2");
+  await page.locator('.tabs button[data-view="chat"]').click();
+  await expect(page.locator("#term-tabs")).toBeHidden();
+  await expect(add).toBeHidden();
 });
 
 // CON-51: each speech error says its own cause; a quick silent end says so; starting does not focus the box.
@@ -362,13 +642,12 @@ test("CON-53 check for update shows each step on its button and the new version 
   let started = false;
   await page.route("**/console/api/update", async route => {
     if (route.request().method() === "POST") { started = true; await route.fulfill({ json: { state: "checking", from: "2.5.0", to: "", percent: -1, error: "" } }); return; }
+    if (!started) { await route.fulfill({ json: { state: "idle", from: "", to: "", percent: -1, error: "" } }); return; }  // the card's first look (CON-67)
     const step = steps.length > 1 ? steps.shift()! : steps[0];
     if (step.state === "ready") version = "2.6.0";   // the agent restarts into the new version
     await route.fulfill({ json: step });
   });
-  await page.goto("/console/#settings");
-  const card = page.locator("#card-console");
-  if (!(await card.evaluate(el => (el as HTMLDetailsElement).open))) await card.evaluate(el => ((el as HTMLDetailsElement).open = true));
+  await page.goto("/console/#settings/console");
   const button = page.locator("#btn-update");
   await expect(button).toHaveText("Check for update");
   await expect(button).toHaveClass(/update-btn/);   // a button of the card's row, never a link (CON-48)
@@ -383,6 +662,32 @@ test("CON-53 check for update shows each step on its button and the new version 
   await expect(page.locator(".toast").filter({ hasText: "Updated: 2.5.0 → 2.6.0" })).toBeVisible();
 });
 
+// CON-67: the Automatic update switch in Settings → App, and a downloaded update that waits for an idle console.
+test("CON-67 automatic update switch saves, and a waiting update shows on the button", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/console/api/state", async route => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, can_update: true, inside_agent: true, auto_update: true, server_version: "2.5.0" } });
+  });
+  await page.route("**/console/api/update", route => route.fulfill({ json: { state: "waiting", from: "2.5.0", to: "2.6.0", percent: -1, error: "" } }));
+  let saved: unknown = null;
+  await page.route("**/console/api/settings", async route => {
+    saved = route.request().postDataJSON();
+    await route.fulfill({ json: { auto_update: false } });
+  });
+  await page.goto("/console/#settings/console");
+  await expect(page.locator("#btn-update")).toContainText("2.5.0 → 2.6.0 · installs when idle; press to install now");
+  await expect(page.locator("#btn-update")).toBeEnabled();
+  await page.locator("#set-back").click();
+  const box = page.locator('#set-home label.set-toggle input[name="auto_update"]');
+  await expect(box).toBeChecked();
+  await expect(page.locator("#set-home label.set-toggle").filter({ has: page.locator('input[name="auto_update"]') })).toContainText("Automatic update");
+  await box.uncheck();
+  await expect(page.locator(".toast").filter({ hasText: "Saved" })).toBeVisible();
+  expect(saved).toEqual({ auto_update: false });
+  await expect(box).not.toBeChecked();
+});
+
 test("CON-53 up to date: the button says so and comes back; no button when the console runs by hand", async ({ page }) => {
   let can = true;
   await page.addInitScript(() => localStorage.setItem("dalan.lang", "fa"));
@@ -391,8 +696,7 @@ test("CON-53 up to date: the button says so and comes back; no button when the c
     await route.fulfill({ json: { ...body, can_update: can, server_version: "2.6.0" } });
   });
   await page.route("**/console/api/update", route => route.fulfill({ json: { state: "current", from: "2.6.0", to: "2.6.0", percent: -1, error: "" } }));
-  await page.goto("/console/#settings");
-  await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
+  await page.goto("/console/#settings/console");
   const button = page.locator("#btn-update");
   await expect(button).toHaveText("بررسی به‌روزرسانی");
   await button.click();
@@ -400,7 +704,6 @@ test("CON-53 up to date: the button says so and comes back; no button when the c
   await expect(button).toBeEnabled();
   can = false;
   await page.reload();
-  await page.locator("#card-console").evaluate(el => ((el as HTMLDetailsElement).open = true));
   await expect(page.locator("#btn-hard")).toBeVisible();
   await expect(page.locator("#btn-update")).toHaveCount(0);
 });
@@ -486,18 +789,114 @@ test("CON-61 a message sent while the stream is down is sent after it reconnects
   await expect(page.locator("#input")).toHaveValue("");
 });
 
+// CON-113: a stream that looks open but drops what it gets: the text stays and the send button waits; after send_wait the
+// page reconnects and sends the same message (same id) again; only the console's ack clears the box.
+test("CON-113 the text stays until the console has it, and goes again on a fresh stream", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await expect(page.locator("#input")).toHaveValue("");
+  await page.evaluate("S.st.send_wait = 1");
+  const ids: string[] = [];
+  let drop = true;
+  await page.route("**/console/api/stream", async route => {
+    const send = (JSON.parse(route.request().postData() || "{}").msgs ?? []).find((m: any) => m.t === "send");
+    if (send) ids.push(send.id);
+    if (send && drop) { drop = false; await route.fulfill({ json: { ok: true } }); return; }  // lost on the way
+    await route.continue();
+  });
+  await page.locator("#input").fill("half dead");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#input")).toHaveValue("half dead");
+  await expect.poll(() => ids.length, { timeout: 8000 }).toBe(2);
+  expect(ids[1]).toBe(ids[0]);
+  await expect(page.locator("#input")).toHaveValue("");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+});
+
+test("CON-113 with no ack at all the text stays and the page says it was not sent", async ({ page }) => {
+  await openNewSession(page, "fa", "dark");
+  await page.evaluate("S.st.send_wait = 1");
+  await page.route("**/console/api/stream", route => route.fulfill({ json: { ok: true } }));
+  await page.locator("#input").fill("هیچ‌وقت نرسید");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect(page.locator("#messages .note.bad").last()).toContainText("فرستاده نشد", { timeout: 8000 });
+  await expect(page.locator("#input")).toHaveValue("هیچ‌وقت نرسید");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+});
+
+test("CON-113 a refused message stays in the box", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await page.route("**/console/api/stream", route => route.fulfill({ json: { ok: true } }));
+  await page.locator("#input").fill("too soon");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await page.evaluate("onEvent({ t: 'error', text: 'still answering: wait, or stop it (■) first' }); onEvent({ t: 'ack', id: S.pending.id, ok: false })");
+  await expect(page.locator("#input")).toHaveValue("too soon");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+});
+
+test("CON-113 text not yet taken comes back when the session opens again, unless the chat has it", async ({ page }) => {
+  let items: any[] = [{ kind: "user", text: "earlier" }];
+  await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items } }));
+  await page.route("**/console/api/stream", route => route.fulfill({ json: { ok: true } }));  // never acked
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await page.locator("#input").fill("kept across a reload");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("ac.unsent") || "")).toContain("kept across a reload");
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await expect(page.locator("#input")).toHaveValue("kept across a reload");
+  items = [{ kind: "user", text: "kept across a reload" }];  // it had arrived after all: not put back
+  await page.evaluate("input.value = ''");
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await expect(page.locator("#messages .msg.user")).toContainText("kept across a reload");
+  await expect(page.locator("#input")).toHaveValue("");
+});
+
+// CON-114: a muted centered line with the day and hour above the first message and after a gap; the full time in a tooltip.
+test.describe("CON-114 times", () => {
+  test.use({ timezoneId: "UTC" });
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  test("CON-114 the day and hour show above the first message and after a gap", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-07T10:00:00Z"));  // a Monday
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "first", at: at("2026-12-03T01:30:00Z") },
+      { kind: "assistant", text: "answer", at: at("2026-12-03T01:31:00Z") },
+      { kind: "user", text: "later", at: at("2026-12-03T09:00:00Z") },
+      { kind: "assistant", text: "today", at: at("2026-12-07T09:58:00Z") }] } }));
+    await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+    const lines = page.locator("#messages .time-sep");
+    await expect(lines).toHaveText(["Thursday 01:30", "Thursday 09:00", "09:58"]);
+    await expect(page.locator("#messages .msg.user").first()).toHaveAttribute("title", /Thursday.*3.*December.*2026.*01:30/);
+    await page.evaluate("onEvent({ t: 'done', ms: 1200, at: " + at("2026-12-07T09:59:00Z") + " })");
+    await expect(page.locator("#messages .note").last()).toContainText("09:59");
+  });
+  test("CON-114 Persian digits", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-07T15:00:00Z"));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "سلام", at: at("2026-12-07T14:05:00Z") }] } }));
+    await page.addInitScript(() => localStorage.setItem("dalan.lang", "fa"));
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title").first().click();
+    await expect(page.locator("#messages .time-sep")).toHaveText(["۱۴:۰۵"]);
+  });
+});
+
 // CON-54: a photo shows as a thumbnail before sending and goes as a photo, not a path; in a bubble a tap opens it large.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 test("CON-54 a photo is a thumbnail before sending and is sent as a photo, not a path", async ({ page }) => {
   await page.route("**/console/api/upload**", route => route.fulfill({ json: { image: "api/image?id=t1", name: "paste.png", size: PNG.length } }));
   await page.route("**/console/api/image**", route => route.fulfill({ body: PNG, contentType: "image/png" }));
   const sent: any[] = [];
-  await page.route("**/console/api/stream", async route => { sent.push(...JSON.parse(route.request().postData() || "{}").msgs); await route.fulfill({ json: { ok: true } }); });
+  await page.route("**/console/api/stream", async route => { sent.push(...JSON.parse(route.request().postData() || "{}").msgs); await route.continue(); });  // the fake console acks it (CON-113)
   await openNewSession(page, "en", "light");
   await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
-  const thumb = page.locator("#attach .chip.thumb img");
+  const thumb = page.locator("#attach .tile img");
   await expect(thumb).toBeVisible();
-  await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1);   // the photo itself, loaded
+  await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);   // the photo itself, loaded
   await expect(page.locator("#attach")).not.toContainText("paste.png");
   await page.locator("#input").fill("look");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
@@ -523,3 +922,993 @@ test("CON-54 the photos of a message show in its bubble, and a tap opens one lar
   await page.locator("dialog.modal button.primary").click();
   await expect(page.locator("dialog.modal")).toHaveCount(0);
 });
+
+/** Width and height of a JPEG, from its SOF0 or SOF2 part. */
+function jpegSize(b: Buffer) {
+  for (let i = 2; i < b.length - 9;) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m === 0xc0 || m === 0xc2) return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+// CON-54 (m142): a phone's big screenshot shows at once as a square tile with its percent, and goes up as a JPEG of at most 1568 px.
+test("CON-54 a big screenshot shows at once with its percent and goes up smaller, as a JPEG", async ({ page }) => {
+  let release!: () => void; const held = new Promise<void>(done => { release = done; });
+  let body: Buffer | null = null;
+  await page.route("**/console/api/upload**", async route => { body = route.request().postDataBuffer(); await held; await route.fulfill({ json: { image: "api/image?id=t2", name: "shot.jpg", size: 1 } }); });
+  await page.route("**/console/api/image**", route => route.fulfill({ body: PNG, contentType: "image/png" }));
+  await openNewSession(page, "fa", "dark");
+  const big = await page.evaluate(async () => {   // a 1179×2556 screenshot, drawn as a PNG in the browser
+    const c = document.createElement("canvas"); c.width = 1179; c.height = 2556;
+    const g = c.getContext("2d")!; for (let y = 0; y < 2556; y += 40) { g.fillStyle = `hsl(${y % 360} 60% 50%)`; g.fillRect(0, y, 1179, 40); }
+    g.fillStyle = "#000"; g.font = "48px sans-serif"; for (let y = 60; y < 2556; y += 120) g.fillText("Dalan console " + y, 40, y);
+    const blob: Blob = await new Promise(done => c.toBlob(b => done(b!), "image/png"));
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  const png = Buffer.from(big);
+  await page.locator("#file").setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: png });
+  const tile = page.locator("#attach .tile");
+  await expect(tile.locator("img")).toBeVisible();          // the photo, before the upload ends
+  await expect(tile.locator(".pct")).toContainText("٪");     // the percent, in Persian digits
+  const box = await tile.boundingBox();
+  expect(Math.round(box!.width)).toBe(Math.round(box!.height));   // square
+  await expect.poll(() => body?.length ?? 0).toBeGreaterThan(0);
+  expect([body![0], body![1]]).toEqual([0xff, 0xd8]);       // a JPEG
+  expect(body!.length).toBeLessThan(png.length);
+  const size = jpegSize(body!)!;
+  expect(Math.max(size.width, size.height)).toBe(1568);
+  expect(size.width).toBe(Math.round(1179 * 1568 / 2556));
+  release();
+  await expect(tile.locator(".pct")).toHaveCount(0);
+  await expect(tile.locator("button.photo img")).toBeVisible();
+});
+
+test("CON-54 an upload that hangs stops after 90 s with an error, and its tile goes away", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/console/api/upload**", () => { /* never answers */ });
+  await openNewSession(page, "en", "light");
+  await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.locator("#attach .tile")).toBeVisible();
+  await page.clock.runFor(91_000);
+  await expect(page.locator("#attach .tile")).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("took too long");
+});
+
+for (const lang of ["en", "fa"]) {
+  for (const theme of ["light", "dark"]) {
+    test(`CON-66 component gallery ${lang} ${theme} fits a narrow phone and supports keyboard selection`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.addInitScript(({ lang, theme }) => {
+        localStorage.setItem("dalan.lang", lang);
+        localStorage.setItem("dalan.theme", theme);
+      }, { lang, theme });
+      await page.goto("/console/#gallery");
+      const gallery = page.locator("#view-gallery");
+      await expect(gallery).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const primary = gallery.locator(".button.primary");
+      const centers = await primary.evaluate(el => [...el.children].map(child => {
+        const { top, bottom } = child.getBoundingClientRect();
+        return (top + bottom) / 2;
+      }));
+      expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
+      const pills = await gallery.locator(".status-pill").evaluateAll(items => items.map(el => {
+        const [dot, label] = [...el.children].map(child => child.getBoundingClientRect());
+        const luminance = (color: string) => {
+          const rgb = color.match(/\d+/g)!.slice(0, 3).map(x => Number(x) / 255)
+            .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+          return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        };
+        const sorted = [luminance(getComputedStyle(el).color), luminance(getComputedStyle(el.closest(".card")!).backgroundColor)]
+          .sort((a, b) => b - a);
+        return { dotOnRight: dot.left > label.left, contrast: (sorted[0] + 0.05) / (sorted[1] + 0.05) };
+      }));
+      for (const pill of pills) {
+        expect(pill.dotOnRight).toBe(lang === "fa");
+        expect(pill.contrast).toBeGreaterThanOrEqual(4.5);
+      }
+      const toggle = gallery.locator("#gallery-toggle");
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const panel = gallery.locator(".popover");
+      const rows = panel.locator(".selection-row");
+      await page.keyboard.press("Tab");
+      await expect(rows.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(rows.first()).toHaveAttribute("aria-pressed", "false");
+      const box = await panel.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(toggle).toBeFocused();
+    });
+  }
+}
+
+for (const lang of ["en", "fa"] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    for (const viewport of [{ width: 320, height: 740 }, { width: 740, height: 360 }]) {
+      test(`CON-68 session header and composer at ${viewport.width}×${viewport.height} in ${lang} ${theme}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.route("**/console/api/state", async route => {
+          const response = await route.fetch();
+          const state = await response.json();
+          state.accounts.push({ name: "work", label: "A very long account name for this session", added: "", note: "" });
+          state.default_account = "work";
+          await route.fulfill({ json: state });
+        });
+        await openNewSession(page, lang, theme);
+        await page.evaluate(`S.title = "A long session title that cannot fit on a narrow phone ".repeat(3);
+          onEvent({ t: "state", busy: true, sid: "fixture" });`);
+        if (viewport.width === 320) {
+          const label = page.locator("#chat-title .title-text");
+          await expect.poll(() => label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+        }
+        const settings = page.locator("#btn-settings");
+        const account = page.locator("#chat-model");  // CON-120: the bar shows the chat's model; its account is in the header (CON-119)
+        await expect(settings).toBeVisible();
+        await expect(account).toBeVisible();
+        await expect(page.locator(".top #chat-acct .ring")).toBeVisible();
+        await expect(page.locator("#btn-usage")).toBeHidden();
+        await expect(page.locator("#btn-session-details, #session-details")).toHaveCount(0);
+        // two rows: the state dot, then the title; then the model and project on the left, End, Archive and New on the right
+        const box = async (s: string) => (await page.locator(s).boundingBox())!;
+        const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
+        const [dot, title, project] = [await box("#chat-state"), await box("#chat-title"), await box("#chat-project")];
+        const actions = [await box("#btn-end"), await box("#btn-archive"), await box("#btn-home")];
+        const acct = await box("#chat-model");
+        const boxes = [dot, title, project, acct, ...actions];
+        expect(Math.abs(mid(dot) - mid(title))).toBeLessThanOrEqual(2);
+        for (const b of [project, ...actions]) expect(Math.abs(mid(b) - mid(acct))).toBeLessThanOrEqual(2);
+        expect(acct.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+        const statusRight = Math.max(acct.x + acct.width, project.x + project.width);
+        for (const b of actions) expect(b.x).toBeGreaterThanOrEqual(statusRight);
+        expect(Math.max(...actions.map(b => b.x + b.width))).toBeGreaterThan(viewport.width - 40);
+        expect(Math.min(acct.x, project.x)).toBeLessThan(40);
+        for (const b of boxes) {
+          expect(b.x).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
+        }
+        const state = page.locator("#chat-state");
+        expect(dot.width).toBeLessThanOrEqual(12);
+        // the row follows the title's own direction: a Latin title starts at the left, a Persian one at the right
+        expect(dot.x).toBeLessThan(title.x);
+        await page.evaluate(`S.title = "عنوان فارسی این سشن"; chatBar();`);
+        const [faDot, faText] = [await box("#chat-state"), await box("#chat-title .title-text")];
+        expect(faDot.x).toBeGreaterThan(faText.x + faText.width - 1);
+        await page.evaluate(`S.title = "A long session title that cannot fit on a narrow phone ".repeat(3); chatBar();`);
+        await expect(state).toHaveAttribute("title", lang === "fa" ? /در حال/ : /Working|Thinking/);
+        for (const id of ["#btn-end", "#btn-archive", "#btn-home"]) {
+          const button = page.locator(id);
+          await expect(button).toHaveAttribute("aria-label", /.+/);
+          await expect(button).toHaveAttribute("title", /.+/);
+          expect((await button.innerText()).trim()).toBe("");
+        }
+        await page.locator("#mic-anchor").evaluate(el => ((el as HTMLElement).hidden = false));
+        await expect(page.locator("#btn-stop")).toBeVisible();
+        const bounds = await page.locator("#composer").evaluate(form => ({
+          width: document.documentElement.scrollWidth,
+          controls: [...form.querySelectorAll("button.round, textarea")].map(el => {
+            const box = el.getBoundingClientRect();
+            return { left: box.left, right: box.right, height: box.height, bottom: box.bottom };
+          }),
+        }));
+        expect(bounds.width).toBe(viewport.width);
+        expect(bounds.controls).toHaveLength(5);
+        for (const control of bounds.controls) {
+          expect(control.left).toBeGreaterThanOrEqual(0);
+          expect(control.right).toBeLessThanOrEqual(viewport.width);
+          expect(control.height).toBe(bounds.controls[0].height);
+          expect(control.bottom).toBe(bounds.controls[0].bottom);
+        }
+        await account.click();
+        const accountPanel = page.locator("#model-pop");
+        await expect(accountPanel).toBeVisible();
+        const header = (await page.locator(".chat-bar").boundingBox())!;
+        const panel = (await accountPanel.boundingBox())!;
+        const messages = (await page.locator("#messages").boundingBox())!;
+        expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(messages.y).toBeGreaterThanOrEqual(panel.y + panel.height);
+        const composer = (await page.locator("#composer").boundingBox())!;
+        expect(composer.y).toBeGreaterThanOrEqual(panel.y + panel.height);
+        expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
+        expect(panel.x).toBeGreaterThanOrEqual(0);
+        expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width);
+        await page.keyboard.press("Escape");
+        await expect(accountPanel).toBeHidden();
+        await expect(account).toBeFocused();
+        await settings.click();
+        await expect(settings).toBeVisible();
+        await expect(page.locator("#view-settings")).toBeVisible();
+      });
+    }
+  }
+}
+
+for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], ["fa", "dark"]] as const) {
+  test(`CON-69 Claude account picker shows both windows and full labels in ${lang} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.clock.setFixedTime(new Date("2026-12-05T09:00:00Z"));
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "pqpgy work" }, { name: "part", label: "Partial account" });
+      state.default_account = "work";
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "not signed in" },
+      { name: "work", five_hour: { used: 0, resets_at: "2026-12-05T14:00:00Z" },
+        seven_day: { used: 100, resets_at: "2026-12-06T10:00:00Z" } },
+      { name: "part", five_hour: { used: 12, resets_at: null } },
+    ] }));
+    await openNewSession(page, lang, theme);
+    const header = page.locator(".top");
+    await expect(header.locator("#btn-settings")).toBeVisible();
+    await expect(header.locator(".build")).toBeVisible();
+    await expect(header.locator("#chat-acct")).toBeVisible();  // CON-119: inside a chat the header is the chat's account
+    await expect(header.locator("#chat-acct .usage-num")).toHaveText(lang === "fa" ? "۰% · ۱۰۰%" : "0% · 100%");
+    await page.locator("#chat-acct").click();
+    const work = page.locator("#acct-pop .account-option").filter({ hasText: "pqpgy work" });
+    await expect(work.locator('[role="meter"]')).toHaveCount(2);
+    await expect(work.locator('[role="meter"]').first()).toHaveAttribute("aria-valuenow", "0");
+    await expect(work.locator('[role="meter"]').last()).toHaveAttribute("aria-valuenow", "100");
+    await expect(work.locator(".meter small")).toHaveCount(2);
+    const label = work.locator(".acct-label");
+    const trim = await label.evaluate(el => getComputedStyle(el).getPropertyValue("text-box-trim"));
+    expect(trim).toBe("none");
+    const partial = page.locator("#acct-pop .account-option").filter({ hasText: "Partial account" });
+    await expect(partial.locator(".meter.none")).toContainText(lang === "fa" ? "داده‌ای در دسترس نیست" : "Data unavailable");
+    await expect(partial.locator(".meter small")).toContainText(lang === "fa" ? "زمان بازنشانی در دسترس نیست" : "Reset time unavailable");
+    await expect(page.locator('#acct-pop .account-option[data-choice="pc"]')).toHaveCount(0);  // CON-75: This PC only while in use
+    // only the active account is marked: a filled circle and the Active tag; every row stays small
+    const active = page.locator("#acct-pop .acct-active");
+    await expect(active).toHaveCount(1);
+    await expect(work.locator(".acct-active")).toHaveText(lang === "fa" ? "فعال" : "Active");
+    await expect(work.locator('.selection-row[aria-pressed="true"] .radio')).toBeVisible();
+    for (const row of await page.locator("#acct-pop .account-option").all()) {
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(84);
+    }
+    const pop = (await page.locator("#acct-pop").boundingBox())!;
+    expect(pop.x + pop.width).toBeLessThanOrEqual(320);
+    // a tap on another row's usage picks that account for this session only (CON-32): the app's default stays
+    await partial.locator(".account-windows").click();
+    await expect(page.locator("#acct-pop")).toBeHidden();
+    expect(await page.evaluate("S.st.default_account")).toBe("work");
+  });
+}
+
+// CON-91: a phone has no hover, so an account with no numbers says why in a visible line
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-91 the usage menu shows why an account has no numbers (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "friend", label: "Friend", added: "", note: "" });
+      state.default_account = "pc";
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "no Claude login on the PC" },
+      { name: "friend", error: "Claude answered 401: OAuth token has expired" },
+    ] }));
+    await openNewSession(page, lang, "light");
+    await expect(page.locator("#chat-acct .usage-num")).toHaveText("– · –");
+    await page.locator("#chat-acct").click();
+    const pc = page.locator('#acct-pop .account-option[data-choice="pc"] .usage-why small');
+    await expect(pc).toBeVisible();
+    await expect(pc).toHaveText(lang === "fa" ? /وارد نشده/ : /not signed in to Claude/);
+    const friend = page.locator('#acct-pop .account-option[data-choice="friend"] .usage-why small');
+    await expect(friend).toBeVisible();
+    await expect(friend).toHaveText("Claude answered 401: OAuth token has expired");
+  });
+}
+
+// CON-72: each project has an icon in its colour before its name everywhere; ⚙︎ Settings picks it like Claude does.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-72 a project's coloured icon comes before its name and is picked in Settings (${language}, ${theme})`, async ({ page }) => {
+    let look = { icon: "bot", color: "violet" };
+    const saved: any[] = [];
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.route("**/console/api/state", async route => {
+      const answer = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...answer, projects: [{ name: "ArcaneBot", folders: ["/work/arcane"], ...look }] } });
+    });
+    await page.route("**/console/api/settings", async route => {
+      const body = route.request().postDataJSON(); saved.push(body); look = { icon: body.projects[0].icon, color: body.projects[0].color };
+      await route.fulfill({ json: { projects: body.projects } });
+    });
+    const shows = async (where: string, icon: string, color: string, outermost = false) => {
+      const label = page.locator(where).first();
+      await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-icon", icon);
+      await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-color", color);
+      await expect(label.locator(".proj-icon svg")).toBeVisible();
+      // the icon first, then the name; on a session card the name, then the icon outermost (CON-109)
+      expect(await label.evaluate((el, last) => (last ? el.lastElementChild : el.firstElementChild)!.classList.contains("proj-icon"), outermost)).toBe(true);
+      expect(await label.locator(".proj-icon").evaluate(el => getComputedStyle(el).color)).not.toBe(
+        await page.locator("body").evaluate(el => getComputedStyle(el).color));  // in its own colour
+    };
+    await page.goto("/console/#sessions");
+    await expect(page.locator("#sessions .sess")).toHaveCount(4);
+    for (const card of await page.locator("#sessions .sess .sess-sig").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
+    await shows("#sessions .sess .sess-sig", "bot", "violet", true);
+    await page.locator("#btn-new").click();
+    await shows("#new-box .proj-label", "bot", "violet");
+    await page.locator("#new-box .chip").click();
+    await shows("#chat-project .badge .proj-label", "bot", "violet");
+    await expect(page.locator("#chat-project .badge")).toHaveText("ArcaneBot");
+    // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
+    await page.locator("#btn-settings").click();
+    await page.locator('#set-home .set-row[data-page="folders"]').click();
+    await page.locator("#card-folders .proj-pick").click();
+    const picker = page.locator("dialog.modal");
+    await expect(picker.locator(".look-icons .look-opt")).toHaveCount(20);
+    await expect(picker.locator(".look-colors .look-opt")).toHaveCount(8);
+    await picker.locator('input[name="icon"][value="monitor"]').check();
+    await picker.locator('input[name="color"][value="green"]').check();
+    await expect(picker.locator(".look-icons")).toHaveClass(/\bpc-green\b/);
+    await picker.locator("button.primary").click();
+    await expect.poll(() => saved.length).toBe(1);
+    expect(saved[0].projects[0]).toMatchObject({ name: "ArcaneBot", folders: ["/work/arcane"], icon: "monitor", color: "green" });
+    await expect(page.locator("#card-folders .proj-pick .proj-icon")).toHaveAttribute("data-proj-icon", "monitor");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+test("CON-72 a project with no pick gets the folder in a colour its name gives, the same every time", async ({ page }) => {
+  await page.route("**/console/api/state", async route => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, projects: [{ name: "ArcaneBot", folders: ["/work/arcane"], icon: "", color: "" }] } });
+  });
+  await page.goto("/console/#sessions");
+  const icon = page.locator("#sessions .sess .proj-icon").first();
+  await expect(icon).toHaveAttribute("data-proj-icon", "folder");
+  const color = await icon.getAttribute("data-proj-color");
+  expect(["green", "blue", "violet", "amber", "red", "pink", "teal", "gray"]).toContain(color);
+  await page.reload();
+  await expect(page.locator("#sessions .sess .proj-icon").first()).toHaveAttribute("data-proj-color", color!);
+});
+
+// CON-73: Token history from Settings: the total, each engine, the chart, the totals, the type bar, by model and by day.
+const history = (days: number, engine: string) => {
+  const models = [
+    { model: "claude-opus-5-5", engine: "claude", input: 3_000_000, cache_read: 160_000_000, cache_write: 5_000_000, output: 1_000_000, processed: 169_000_000 },
+    { model: "gpt-6.2-sol", engine: "codex", input: 2_000_000, cache_read: 50_000_000, cache_write: 0, output: 1_200_000, processed: 53_200_000 },
+  ].filter(m => engine === "all" || m.engine === engine);
+  const sum = (k: string) => models.reduce((s, m: any) => s + m[k], 0);
+  const total = { input: sum("input"), cache_read: sum("cache_read"), cache_write: sum("cache_write"), output: sum("output"), processed: sum("processed"), sessions: 176 };
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    days, engine, from: now - days * 86400, total,
+    engines: models.map(m => ({ ...m, sessions: m.engine === "claude" ? 118 : 58 })),
+    models,
+    series: Array.from({ length: days === 1 ? 24 : days }, (_, i) => ({ at: now - (days - i) * 86400, claude: i % 3 ? 0 : 5_000_000, codex: i % 4 ? 0 : 2_000_000 })),
+    by_day: [{ day: "2026-12-06", claude: 169_000_000, codex: 53_200_000, processed: 222_200_000 }],
+  };
+};
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-73 token history opens from Settings (${language}, ${theme})`, async ({ page }) => {
+    const asked: string[] = [];
+    await page.route("**/console/api/usage/history*", route => {
+      const u = new URL(route.request().url());
+      asked.push(u.search);
+      return route.fulfill({ json: history(+u.searchParams.get("days")!, u.searchParams.get("engine")!) });
+    });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.goto("/console/#settings");
+    await page.locator("#btn-token-history").click();
+    await expect(page.locator("#view-tokens")).toBeVisible();
+    await expect(page.locator(".hist-big")).toHaveText(language === "en" ? "222M" : "۲۲۲M");  // page digits
+    await expect(page.locator(".hist-engine")).toHaveCount(2);
+    await expect(page.locator(".hist-chart path.line")).toHaveCount(2);
+    await expect(page.locator(".hist-bar i")).toHaveCount(4);
+    await expect(page.locator(".hist-table tbody tr")).toHaveCount(2);
+    await expect(page.locator(".hist-table tbody tr").first()).toContainText("claude-opus-5-5");
+    expect(asked[0]).toBe("?days=30&engine=all");
+    // one engine, a shorter range, by day
+    await page.locator(".hist-seg .chip", { hasText: "Codex" }).click();
+    await expect(page.locator(".hist-engine")).toHaveCount(1);
+    await page.locator(".hist-seg").first().locator(".chip").first().click();
+    await expect.poll(() => asked.at(-1)).toBe("?days=1&engine=codex");
+    await expect(page.locator(".hist-chart-box .card-title")).toHaveText(language === "en" ? "Tokens per hour" : "توکن در هر ساعت");
+    await page.locator(".hist-table").locator("..").locator(".hist-seg .chip").nth(1).click();
+    await expect(page.locator(".hist-table thead")).toContainText("Codex");
+    // it fits the screen: nothing scrolls sideways
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-74: Settings → Models: a part per engine, a switch per model, filter, a custom model; the pickers show only what is on.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-74 Models card chooses what the pickers offer (${language}, ${theme})`, async ({ page }) => {
+    const cfg = { off: { claude: [] as string[], codex: [] as string[] }, engines_off: [] as string[], custom: { claude: [] as string[], codex: ["gpt-6.2-sol"] } };
+    const models = () => {
+      const all = { claude: ["default", "opus", "sonnet", "haiku", ...cfg.custom.claude, "ollama:qwen3"], codex: ["default", ...cfg.custom.codex] };
+      const on = (e: "claude" | "codex") => all[e].filter(x => !cfg.off[e].includes(x) && !(cfg.engines_off.includes("ollama") && x.startsWith("ollama:")));
+      return { claude: on("claude"), codex: on("codex"), all, custom: cfg.custom, off: cfg.off, engines_off: cfg.engines_off,
+        efforts: { claude: ["high"], codex: ["medium"] }, codex_installed: true };
+    };
+    const posted: any[] = [];
+    await page.route("**/console/api/state", async route => {
+      const body = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...body, models: models() } });
+    });
+    await page.route("**/console/api/settings", async route => {
+      const b = route.request().postDataJSON(); posted.push(b);
+      if (b.models_off) cfg.off = b.models_off;
+      if (b.engines_off) cfg.engines_off = b.engines_off;
+      if (b.claude_models) cfg.custom.claude = b.claude_models;
+      await route.fulfill({ json: { models: models() } });
+    });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    await page.goto("/console/#settings/models");
+    const card = page.locator("#card-models");
+    await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
+    await expect(card.locator('[data-engine="claude"] .model-row[data-model="default"] input')).toBeDisabled();
+    // filter
+    await card.locator('input[name="model-filter"]').fill("hai");
+    await expect(card.locator(".model-row:visible")).toHaveCount(1);
+    await card.locator('input[name="model-filter"]').fill("");
+    // a model off: gone from the Chat card's picker
+    await card.locator('.model-row[data-model="haiku"] input').uncheck();
+    await expect.poll(() => posted.at(-1)?.models_off?.claude).toEqual(["haiku"]);
+    const picker = page.locator("#card-chat select").nth(1);
+    await expect(picker.locator("option")).toHaveCount(4);
+    await expect(picker.locator('option[value="haiku"]')).toHaveCount(0);
+    // the local engine off
+    await card.locator('[data-engine="ollama"] input[data-key="engine:ollama"]').uncheck();
+    await expect(picker.locator('option[value="ollama:qwen3"]')).toHaveCount(0);
+    // a custom model
+    await card.locator('input[name="model-claude"]').fill("claude-custom-1");
+    await card.locator('[data-engine="claude"] form button[type="submit"]').click();
+    await expect(picker.locator('option[value="claude-custom-1"]')).toHaveCount(1);
+    await expect(card.locator('[data-engine="claude"] .model-row[data-model="claude-custom-1"] .icon-btn')).toBeVisible();
+    await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
+    // it fits the screen: nothing scrolls sideways
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-76: a Persian answer with English words, code and a numbered list, on an iPhone, on the Persian and the English page.
+for (const language of ["fa", "en"] as const) {
+  test(`CON-76 a mixed Persian and English answer reads right to left at iPhone size (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openNewSession(page, language, "light");
+    await page.evaluate(() => (window as any).add((window as any).md(
+      "3. **Dalan agent** روی ویندوز نصب می‌شود\n4. `npm test` را در پوشه‌ی پروژه اجرا کن\n\n" +
+      "**Claude Code** روی کامپیوتر شما کار می‌کند و `dalan console` آن را به گوشی می‌آورد.\n\nRun the tests in the project folder."), "msg assistant"));
+    const msg = page.locator("#messages .msg.assistant").last();
+    const ol = msg.locator("ol");
+    await expect(ol).toHaveAttribute("start", "3");
+    const box = (selector: string) => msg.locator(selector).first().evaluate(el => {
+      const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, dir: getComputedStyle(el).direction, bidi: getComputedStyle(el).unicodeBidi };
+    });
+    for (const n of [1, 2]) {
+      const li = await box(`li:nth-child(${n})`), first = await box(`li:nth-child(${n}) > :first-child`);
+      expect(li.dir).toBe("rtl");  // the number is on the right, for both items
+      expect(first.right).toBeGreaterThan(li.right - 4);  // the English start begins the line on the right
+    }
+    const p = await box("p"), bold = await box("p > b"), code = await box("p code");
+    expect(p.dir).toBe("rtl");
+    expect(bold.right).toBeGreaterThan(p.right - 4);
+    expect(code.bidi).toBe("isolate");
+    expect(await msg.locator("p").nth(1).evaluate(el => getComputedStyle(el).direction)).toBe("ltr");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-77: a finished text replaces its streaming box in place, so a message sent during the answer stays below it;
+// every text of the turn shows; a page that missed a dropped event reloads the transcript.
+test("CON-77 every text of a turn shows in its order; a missed event reloads the transcript", async ({ page }) => {
+  await openNewSession(page, "en", "light");
+  await page.evaluate(() => {
+    const on = (window as any).onEvent;
+    on({ t: "delta", text: "Part one" });
+    on({ t: "user", text: "wait" });
+    on({ t: "assistant", text: "Part one done" });
+    on({ t: "tool", id: "x1", name: "Bash", summary: "ls", input: { command: "ls" } });
+    on({ t: "delta", text: "Part two" });
+    on({ t: "assistant", text: "Part two done" });
+  });
+  const texts = await page.locator("#messages > .msg").evaluateAll(els => els.map(el => el.classList.contains("user") ? "user:" + el.textContent!.trim()
+    : el.querySelector(".tool") ? "tool" : el.classList.contains("assistant") ? el.textContent!.trim() : ""));
+  expect(texts.slice(-4)).toEqual(["Part one done", "user:wait", "tool", "Part two done"]);
+  // the backlog dropped events this page had not seen: it reloads the transcript, then follows from its end
+  let asked = 0;
+  await page.route("**/console/api/history*", route => { asked++; route.fulfill({ json: { session: {}, items: [{ kind: "assistant", text: "from the transcript" }], seq: 900, run: "r1" } }); });
+  await page.evaluate(() => {
+    const s = (window as any).eval("S");
+    Object.assign(s, { sid: "abc", cwd: "/work/arcane", lastSeq: 5, run: "r1", fresh: false });
+    (window as any).onEvent({ t: "hello", last: 900, lost: 50, run: "r1" });
+  });
+  await expect(page.locator("#messages .msg.assistant")).toHaveText(["from the transcript"]);
+  expect(asked).toBe(1);
+  expect(await page.evaluate(() => (window as any).eval("S").lastSeq)).toBeGreaterThanOrEqual(900);
+});
+
+// CON-75: one account menu in two places: the header's usage button (the app's default) and the session's chip (this chat).
+// The same rows: the accounts without This PC, then the local models; a local model in the chat, then back to Claude.
+for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-75 one account menu with the local models, in the header and the session (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.default_account = "work";
+      state.models = { ...state.models, claude: [...state.models.claude, "ollama:qwen3"] };
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "not signed in" },
+      { name: "work", five_hour: { used: 10, resets_at: "2026-12-06T22:00:00Z" }, seven_day: { used: 20, resets_at: "2026-12-08T10:00:00Z" } },
+    ] }));
+    await openNewSession(page, lang, theme);
+    const chip = page.locator("#chat-acct"), head = page.locator("#btn-usage");
+    const choices = (pop: string) => page.locator(`${pop} .account-option`).evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    const tab = (view: string) => page.locator(`.tabs [data-view="${view}"]`).click();
+    // CON-119: inside the chat the header's account is the chat's own; the app's default is not shown there
+    await expect(page.locator(".top #chat-acct")).toBeVisible();
+    await expect(head).toBeHidden();
+    // the session's menu: Work, then the local model under its heading; no This PC
+    await chip.click();
+    await expect(page.locator("#acct-pop")).toBeVisible();
+    expect(await choices("#acct-pop")).toEqual(["work", "ollama:qwen3"]);
+    await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "مدل‌های محلی (Ollama)" : "Local models (Ollama)");
+    // the chat goes on with the local model: the header button shows the model's name
+    await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
+    await expect(page.locator("#acct-pop")).toBeHidden();
+    await expect.poll(() => page.evaluate("S.model")).toBe("ollama:qwen3");
+    await expect(chip).toContainText("qwen3");
+    await expect(chip.locator(".ring")).toHaveCount(0);
+    // on the sessions list the header is the app's default, with the same rows and Token history, inside the screen
+    await tab("sessions");
+    await expect(chip).toBeHidden();
+    await head.click();
+    const pop = page.locator("#usage-pop");
+    await expect(pop).toBeVisible();
+    expect(await choices("#usage-pop")).toEqual(["work", "ollama:qwen3"]);
+    // the chat's pick never changes the app's default (CON-75): the header still shows Work
+    await expect(pop.locator('[data-choice="work"] [aria-pressed="true"]')).toHaveCount(1);
+    await expect(head.locator(".ring")).toHaveCount(1);
+    await expect(page.locator("#top-setup")).not.toContainText("qwen3");
+    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude") ?? "")).not.toContain("qwen3");
+    await expect(pop.getByRole("button", { name: lang === "fa" ? "تاریخچهٔ توکن" : "Token history" })).toBeVisible();
+    const box = (await pop.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(740);
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+    await expect(head).toBeFocused();
+    // in the header, the local model becomes the default of new sessions; the open chat keeps its own
+    await head.click();
+    await pop.locator('[data-choice="ollama:qwen3"]').click();
+    await expect(pop).toBeHidden();
+    await expect(head).toContainText("qwen3");
+    await expect(page.locator("#top-setup")).toContainText("qwen3");
+    // and back to Work: the open chat keeps its local model
+    await head.click();
+    await pop.locator('[data-choice="work"]').click();
+    await expect(pop).toBeHidden();
+    await expect(head.locator(".ring")).toHaveCount(1);
+    await expect(head.locator(".usage-num")).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");
+    await expect(head).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");  // only the numbers: no "null" before them
+    await tab("chat");
+    await expect(chip).toContainText("qwen3");
+    expect(await page.evaluate("S.model")).toBe("ollama:qwen3");
+    // a Claude account in the chat's menu brings the chat back to Claude
+    await chip.click();
+    await page.locator('#acct-pop [data-choice="work"]').click();
+    await expect.poll(() => page.evaluate("S.model")).toBe("default");
+    await expect(chip.locator(".ring")).toHaveCount(1);
+    // the chat's pick of a local model leaves the app's default on Work (the owner's bug, CON-75)
+    await chip.click();
+    await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
+    await expect(chip).toContainText("qwen3");
+    await tab("sessions");
+    await expect(head.locator(".ring")).toHaveCount(1);
+    await expect(head).not.toContainText("qwen3");
+  });
+}
+
+// CON-119, CON-120: the header's account follows the page; the bar's model chip changes only this chat, from its next message
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-119 CON-120 the header account follows the page and the bar picks the chat's model (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.default_account = "work";
+      state.models = { ...state.models, claude: ["default", "claude-opus-5-5", "claude-sonnet-5-5"] };
+      await route.fulfill({ json: state });
+    });
+    const sent: string[] = [];
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream")) sent.push(r.postData() ?? ""); });
+    await openNewSession(page, lang, "light");
+    await page.evaluate("onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd })");
+    // in the chat: the chat's account (This PC); on the sessions list: the app's default (Work)
+    await expect(page.locator("#chat-acct")).toBeVisible();
+    await expect(page.locator("#chat-acct")).toHaveAttribute("title", lang === "fa" ? /همین PC/ : /This PC/);
+    await page.locator('.tabs [data-view="sessions"]').click();
+    await expect(page.locator("#chat-acct")).toBeHidden();
+    await expect(page.locator("#btn-usage")).toBeVisible();
+    await expect(page.locator("#btn-usage")).toHaveAttribute("title", /Work/);
+    await page.locator('.tabs [data-view="chat"]').click();
+    // the bar's model: its short name; a pick goes to this chat only
+    const model = page.locator("#chat-model");
+    await expect(model).toContainText(lang === "fa" ? "مدل پیش‌فرض" : "Default model");
+    await model.click();
+    await expect(page.locator("#model-pop")).toBeVisible();
+    const rows = page.locator("#model-pop .selection-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText("Opus 5");
+    await rows.nth(1).click();
+    await expect(page.locator("#model-pop")).toBeHidden();
+    await expect(model).toContainText("Opus 5");
+    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"model":"claude-opus-5-5"'))).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem("ac.model.claude") ?? "")).not.toContain("opus");
+    // inside the screen, in the page flow under the bar
+    const pop = await page.locator(".chat-bar").boundingBox();
+    expect(pop!.x).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate("shortModel('claude-sonnet-5-5')")).toBe("Sonnet 5.5");
+    expect(await page.evaluate("shortModel('claude-opus-5-5[1m]')")).toBe("Opus 5.5 1M");
+  });
+}
+
+// CON-121: Settings → Chat has the main session and the threads, each with engine, model, effort and permissions
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-121 Settings has a main session part and a threads part (${lang})`, async ({ page }) => {
+    const posts: string[] = [];
+    await page.route("**/console/api/settings", async route => {
+      posts.push(route.request().postData() ?? "");
+      const state = await (await page.request.get("/console/api/state")).json();
+      await route.fulfill({ json: { ...state, thread_defaults: { on: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
+    });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#settings/chat");
+    const main = page.locator('#card-chat [data-part="main"]'), threads = page.locator('#card-chat [data-part="thread"]');
+    await expect(main).toBeVisible();
+    await expect(threads).toBeVisible();
+    await expect(main.locator("h3")).toHaveText(lang === "fa" ? "سشن اصلی" : "Main session");
+    await expect(threads.locator("h3")).toHaveText(lang === "fa" ? "تردها" : "Threads");
+    await expect(main.locator("select")).toHaveCount(4);
+    await expect(threads.locator("select")).toHaveCount(4);
+    await expect(threads.locator('input[name="threads"]')).toBeChecked();
+    await threads.locator("#thread-mode").selectOption("plan");
+    await expect.poll(() => posts.some(p => p.includes('"thread_mode":"plan"'))).toBe(true);
+    await expect(page.locator("#thread-mode")).toHaveValue("plan");
+  });
+}
+
+// CON-122..CON-124: a thread's card in the main chat, the threads list in the header, and the way back
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-123 CON-124 thread cards, the threads list and the main session button (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    let main = true;
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: main
+      ? { main: new URL(route.request().url()).searchParams.get("sid"), main_title: "Main", threads: [] }
+      : { main: "fixture", main_title: "Main", threads: [{ id: "t1", title: "Fix login", state: "done", sid: "thread-1", summary: "did it" }] } }));
+    await openNewSession(page, lang, "light");
+    await page.evaluate("S.sid = 'fixture'; drawThreads()");
+    await expect(page.locator("#btn-threads")).toBeHidden();  // no thread yet
+    await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null })");
+    const card = page.locator('.thread-card[data-thread="t1"]');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Fix login");
+    await expect(card).toContainText(lang === "fa" ? "در حال انجام در ترد…" : "Working in a thread…");
+    await expect(page.locator("#btn-threads")).toBeVisible();
+    await expect(page.locator("#threads-n")).toHaveText(lang === "fa" ? "۱" : "1");
+    // the same card is updated in place
+    await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'question', sid: 'thread-1' })");
+    await expect(page.locator(".thread-card")).toHaveCount(1);
+    await expect(card).toHaveAttribute("data-state", "question");
+    await expect(card).toContainText(lang === "fa" ? "سؤال دارد" : "Has a question");
+    await expect(page.locator("#threads-n")).toHaveText("");
+    // the list in the header
+    await page.locator("#btn-threads").click();
+    await expect(page.locator("#threads-pop")).toBeVisible();
+    await expect(page.locator("#threads-pop .thread-row")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#threads-pop")).toBeHidden();
+    // a tap opens the thread; its bar has the way back to the main session
+    main = false;
+    await card.locator(".thread-open").click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    await expect(page.locator("#chat-title")).toContainText("Fix login");
+    await expect(page.locator("#btn-main")).toBeVisible();
+    await expect(page.locator("#btn-main")).toHaveAttribute("title", lang === "fa" ? "سشن اصلی" : "Main session");
+    await expect(page.locator(".thread-card")).toHaveCount(0);  // cards only in the main chat
+    main = true;
+    await page.locator("#btn-main").click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("fixture");
+    await expect(page.locator("#btn-main")).toBeHidden();
+  });
+}
+
+// CON-95: a pick shows "switched" only when the console's state confirms it; the chip waits with a moving skeleton.
+async function openWithWork(page: Page, lang: "en" | "fa", wait = 30) {
+  await page.route("**/console/api/state", async route => {
+    const state = await (await route.fetch()).json();
+    state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+    state.switch_wait = wait;
+    await route.fulfill({ json: state });
+  });
+  const picks: string[] = [];
+  page.on("request", r => { if (r.url().endsWith("/console/api/stream") && (r.postData() ?? "").includes('"account"')) picks.push(r.postData()!); });
+  await openNewSession(page, lang, "light");
+  await page.locator("#chat-acct").click();
+  await page.locator('#acct-pop .account-option[data-choice="work"]').click();
+  return picks;
+}
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-95 the chip waits for the console's state before it says switched (${lang})`, async ({ page }) => {
+    const picks = await openWithWork(page, lang);
+    const chip = page.locator("#chat-acct");
+    await expect(chip).toHaveClass(/waiting/);
+    await expect(chip).toHaveAttribute("aria-busy", "true");
+    await expect(chip).toHaveAttribute("title", /Work/);  // CON-119: the header button: ring and numbers, the name in its tooltip
+    await expect.poll(() => picks.length).toBe(1);
+    await expect(page.locator(".toast")).toHaveCount(0);  // nothing is said before the console answers
+    await page.evaluate("onEvent({ t: 'state', account: 'work', next_account: null, busy: false, cwd: S.cwd })");
+    await expect(chip).not.toHaveClass(/waiting/);
+    await expect(chip).not.toHaveAttribute("aria-busy", "true");
+    await expect(page.locator(".toast").filter({ hasText: "Work" })).toBeVisible();
+  });
+
+  test(`CON-95 a pick that waits for the end of the answer says so (${lang})`, async ({ page }) => {
+    await openWithWork(page, lang);
+    await page.evaluate("onEvent({ t: 'state', account: 'pc', next_account: 'work', busy: true, cwd: S.cwd })");
+    await expect(page.locator("#chat-acct")).not.toHaveClass(/waiting/);
+    await expect(page.locator(".toast").filter({ hasText: lang === "fa" ? "بعد از همین جواب" : "After this answer" })).toBeVisible();
+  });
+
+  test(`CON-95 no answer: the page sends again once, then shows an error and the real account (${lang})`, async ({ page }) => {
+    const picks = await openWithWork(page, lang, 1);
+    const chip = page.locator("#chat-acct");
+    await expect(page.locator(".toast").filter({ hasText: lang === "fa" ? "دوباره" : "again" })).toBeVisible({ timeout: 4000 });
+    await expect.poll(() => picks.length, { timeout: 4000 }).toBe(2);
+    await expect(page.locator('.toast.error')).toBeVisible({ timeout: 4000 });
+    await expect(chip).not.toHaveClass(/waiting/);
+    await expect(chip).not.toHaveAttribute("title", /Work/);
+    expect(picks.length).toBe(2);
+    expect(await page.evaluate("S.account")).toBe("pc");
+  });
+}
+
+// CON-97: a Codex chat's account menu lists the Claude accounts too: a tap brings the chat back to Claude on that account.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-97 a Codex chat goes back to Claude from its account menu (${lang})`, async ({ page }) => {
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.models = { ...state.models, codex_installed: true };
+      state.codex_accounts = [{ name: "pc", label: "", added: "", note: "" }];  // Codex on this PC
+      await route.fulfill({ json: state });
+    });
+    const sent: string[] = [];
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream")) sent.push(r.postData() ?? ""); });
+    await openNewSession(page, lang, "light");
+    await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
+    const before = await page.evaluate(() => localStorage.getItem("ac.engine"));
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    const chip = page.locator("#chat-acct");
+    await chip.click();
+    const choices = await page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    expect(choices).toEqual(["pc", "claude:pc", "claude:work"]);  // This PC: the Claude account this chat last ran on
+    await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "برگشت به Claude" : "Back to Claude");
+    await page.locator('#acct-pop [data-choice="claude:work"]').click();
+    await expect.poll(() => page.evaluate("S.engine")).toBe("claude");
+    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"engine":"claude"'))).toBe(true);
+    await expect.poll(() => sent.some(p => p.includes('"account"') && p.includes('"work"'))).toBe(true);
+    // the chat's engine is its own: the app's default for new sessions stays as it was
+    expect(await page.evaluate(() => localStorage.getItem("ac.engine"))).toBe(before);
+  });
+}
+
+// CON-98: a full account turns the chat's dot red, and the title and the session card say until when.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-98 a limited chat shows a red dot and its reset time (${lang})`, async ({ page }) => {
+    const until = new Date(Date.now() + 2 * 3600e3).toISOString();
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd, limited: true, limited_until: '${until}' })`);
+    const dot = page.locator("#chat-state");
+    await expect(dot).toHaveClass(/limited/);
+    const red = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bad").trim());
+    expect(await dot.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(
+      await page.locator("body").evaluate(el => getComputedStyle(el).backgroundColor));
+    expect(red.length).toBeGreaterThan(0);
+    const note = page.locator("#chat-title .title-limit");
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(lang === "fa" ? /سقف مصرف.*باز می‌شود [۰-۹]/ : /Usage limit reached · resets \d/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // the reset time passed: back to normal
+    await page.evaluate(`onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd, limited: false, limited_until: null })`);
+    await expect(dot).not.toHaveClass(/limited/);
+    await expect(note).toHaveCount(0);
+  });
+
+  test(`CON-98 the Sessions page shows a limited session in red with its reset (${lang})`, async ({ page }) => {
+    const until = new Date(Date.now() + 3600e3).toISOString();
+    await page.route("**/console/api/sessions", async route => {
+      const list = await (await route.fetch()).json();
+      Object.assign(list[0], { limited: true, limited_until: until });
+      await route.fulfill({ json: list });
+    });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#sessions");
+    const mark = page.locator("#sessions .sess .sess-state.limited");
+    await expect(mark).toHaveCount(1);
+    await expect(mark).toHaveText(lang === "fa" ? /سقف مصرف/ : /Usage limit reached · resets/);
+  });
+}
+
+// CON-99: a compact shows "Compacting…", then one line with the tokens before and after; the context meter follows.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-99 a compact shows in the chat with its tokens (${lang})`, async ({ page }) => {
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`onEvent({ t: 'compact', state: 'start' })`);
+    const line = page.locator("#messages .note.compact");
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveText(lang === "fa" ? /خلاصه‌سازی چت/ : /Compacting the chat/);
+    await page.evaluate(`onEvent({ t: 'ctx', used: 5396, max: 200000 })`);
+    await page.evaluate(`onEvent({ t: 'compact', state: 'done', trigger: 'manual', pre: 48897, post: 5396 })`);
+    await expect(line).toHaveCount(1);  // the same line, in place
+    await expect(line).toHaveText(lang === "fa" ? /چت خلاصه شد: ۴۹k → ۵k توکن \(دستی\)/ : /Chat compacted: 49k → 5k tokens \(manual\)/);
+    await page.evaluate(`onEvent({ t: 'compact', state: 'start', why: 'idle' })`);
+    await page.evaluate(`onEvent({ t: 'compact', state: 'done', trigger: 'manual', why: 'idle', pre: 60000, post: 4000 })`);
+    await expect(line.nth(1)).toHaveText(lang === "fa" ? /خودکار: بیکاری/ : /auto: idle/);
+    expect(await page.evaluate(() => S.ctx.used)).toBe(5396);
+  });
+
+  // CON-101: a chat carried as text says so, and its new session id comes with init
+  test(`CON-101 a carried chat says it moved as text (${lang})`, async ({ page }) => {
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`onEvent({ t: 'carried', from: S.sid, account: 'pc', chars: 34000 })`);
+    await expect(page.locator("#messages .note").last()).toHaveText(lang === "fa" ? /به‌صورت متن رفت \(۳۴٬?۰۰۰/ : /went as text \(34,?000 characters/);
+    expect(await page.evaluate(() => S.sid)).toBeNull();
+  });
+
+  // CON-102: the Plugins page lists each plugin, installed or not, with Install and a GitHub button; the row counts the missing
+  test(`CON-102 Settings suggest the missing plugins (${lang})`, async ({ page }) => {
+    const list = { missing: 1, projects: [{ name: "ArcaneBot", folder: "/tmp", tools: [{ id: "openspec", on: false, job: null }, { id: "rtk", on: true, job: null }] }],
+      plugins: [{ id: "codebase-memory", url: "https://github.com/DeusData/codebase-memory-mcp", installed: true, can_install: true, job: null },
+        { id: "rtk", url: "https://github.com/rtk-ai/rtk", installed: false, can_install: true, job: null },
+        { id: "caveman", url: "https://github.com/JuliusBrussee/caveman", installed: true, can_install: true, job: null }] };
+    let asked = "";
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.route("**/console/api/plugins/install", async route => { asked = route.request().postDataJSON().id; await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings");
+    await expect(page.locator("#set-plugins-n")).toHaveText(lang === "fa" ? "۱ نصب نشده" : "1 missing");
+    await page.goto("/console/#settings/plugins");
+    const rtk = page.locator('#card-plugins [data-plugin="rtk"]');
+    await expect(rtk).toContainText(lang === "fa" ? "نصب نیست" : "Not installed");
+    await expect(page.locator('#card-plugins [data-plugin="caveman"] .install')).toHaveCount(0);
+    await expect(rtk.locator("a.button")).toHaveAttribute("href", "https://github.com/rtk-ai/rtk");
+    await rtk.locator(".install").click();
+    await expect.poll(() => asked).toBe("rtk");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  // CON-103, CON-117: a project's plugins fold into one row; open, each is a toggle chip in two columns, by group
+  test(`CON-103 CON-117 a project's plugins are toggle chips (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const name = "ArcaneBot";
+    const ids = ["frontend-design", "playwright", "openspec", "rtk", "codebase-memory", "code-review", "pr-review-toolkit", "feature-dev", "security-guidance", "code-simplifier", "context7"];
+    const tools = ids.map((id) => ({ id, group: id === "frontend-design" || id === "playwright" ? "design" : "code", on: ["rtk", "openspec", "context7"].includes(id), job: null }));
+    const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools }] };
+    let asked: any = null;
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.route("**/console/api/projects/tool", async route => { asked = route.request().postDataJSON(); await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/folders");
+    const box = page.locator("#card-folders details.project-tools").first();
+    await expect(box.locator("summary")).toHaveText(lang === "fa" ? "افزونه‌ها · ۳ از ۱۱ روشن" : "Plugins · 3 of 11 on");
+    await expect(box.locator(".tool-chip").first()).toBeHidden();
+    await box.locator("summary").click();
+    await expect(box.locator(".field-label")).toHaveText(lang === "fa" ? ["طراحی", "کد"] : ["Design", "Code"]);
+    const rtk = box.locator('[data-tool="rtk"]');
+    await expect(rtk).toHaveAttribute("aria-checked", "true");
+    await expect(box.locator('[data-tool="playwright"]')).toHaveAttribute("aria-checked", "false");
+    // two columns: the second chip sits beside the first
+    const [a1, a2] = [await box.locator(".tool-chip").nth(0).boundingBox(), await box.locator(".tool-chip").nth(1).boundingBox()];
+    expect(Math.abs(a1!.y - a2!.y)).toBeLessThan(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await rtk.click();
+    await expect.poll(() => asked).toEqual({ project: name, tool: "rtk", on: false });
+    await box.locator('[data-tool="playwright"]').click();
+    await expect.poll(() => asked).toEqual({ project: name, tool: "playwright", on: true });
+    await expect(box).toHaveAttribute("open", "");  // a redraw keeps it open
+  });
+
+  // CON-118: a failed plugin says why in one short line; the installer's output never reaches the page
+  test(`CON-118 a failed plugin says why, not its output (${lang})`, async ({ page }) => {
+    const name = "ArcaneBot";  // a project the test server has
+    const job = { state: "failed", why: "denied", what: "/usr/local/lib/node_modules" };
+    const list = { missing: 0, plugins: [], projects: [{ name, folder: "/tmp", tools: [{ id: "openspec", group: "code", on: false, job }] }] };
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/folders");
+    const box = page.locator("#card-folders details.project-tools").first();
+    await box.locator("summary").click();
+    await expect(box.locator(".job-why")).toHaveText(lang === "fa" ? "اجازهٔ نوشتن در /usr/local/lib/node_modules نیست." : "No permission to write in /usr/local/lib/node_modules.");
+    await expect(page.locator("#card-folders pre")).toHaveCount(0);
+  });
+
+  // CON-100: Token saving: the automatic compact's settings are saved on the PC
+  test(`CON-100 the token saving page saves the compact settings (${lang})`, async ({ page }) => {
+    let sent: any = null;
+    await page.route("**/console/api/settings", async route => {
+      if (route.request().method() === "POST") sent = route.request().postDataJSON();
+      await route.continue();
+    });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/saving");
+    const idle = page.locator('#card-saving input[name="compact_idle"]');
+    await expect(idle).toHaveValue("25");
+    await idle.fill("20");
+    await idle.dispatchEvent("change");
+    await expect.poll(() => sent?.compact_idle).toBe(1200);
+    await page.locator("#card-saving select").selectOption("text");
+    await expect.poll(() => sent?.switch_carry).toBe("text");
+  });
+}
+
+// CON-105, CON-106: Settings → Memory: a folder for all projects, one per project; a rule folds to its title; export as Markdown.
+for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-105 CON-106 the memory is in folders, rules fold, and it exports (${language}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
+    const long = "Dalan releases: fetch first\n" + "check open PRs and other sessions' work. ".repeat(20);
+    const items = [
+      { id: "a1", text: "Always answer in Persian", project: "", added: "2026-12-01" },
+      { id: "b1", text: long, project: "ArcaneBot", added: "2026-12-02" },
+      { id: "b2", text: "Keep DDD", project: "ArcaneBot", added: "2026-12-03" },
+    ];
+    await page.route("**/console/api/memory", route => route.fulfill({ json: { items, max: 8000, used: 100 } }));
+    await page.goto("/console/#settings/memory");
+    const card = page.locator("#card-memory");
+    await expect(card).toBeVisible();
+    const folders = card.locator(".mem-folder");
+    await expect(folders).toHaveCount(2);
+    await expect(folders.first()).toContainText(language === "en" ? "All projects" : "همهٔ پروژه‌ها");
+    await expect(folders.nth(1)).toContainText("ArcaneBot");
+    // closed: no rule text shows, the page is short
+    await expect(card.locator(".mem-rule").first()).toBeHidden();
+    await folders.nth(1).locator("summary").first().click();
+    const rule = folders.nth(1).locator(".mem-rule").first();
+    await expect(rule.locator("summary")).toHaveText("Dalan releases: fetch first");
+    await expect(rule.locator(".mem-text")).toBeHidden();
+    const closed = (await rule.boundingBox())!.height;
+    await rule.locator("summary").click();
+    await expect(rule.locator(".mem-text")).toBeVisible();
+    expect((await rule.boundingBox())!.height).toBeGreaterThan(closed * 3);
+    await expect(rule.locator("button[aria-label]")).toHaveCount(2);   // edit, remove
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // the folder's export: only its rules; the folder stays open
+    let wait = page.waitForEvent("download");
+    await folders.nth(1).locator("summary .icon-btn").click();
+    let file = await wait;
+    expect(file.suggestedFilename()).toMatch(/^memory-ArcaneBot-\d{4}-\d\d-\d\d\.md$/);
+    let text = readFileSync(await file.path(), "utf8");
+    expect(text).toContain("## ArcaneBot");
+    expect(text).toContain("- Keep DDD");
+    expect(text).not.toContain("Always answer in Persian");
+    await expect(folders.nth(1)).toHaveAttribute("open", "");
+    // export all: every folder
+    wait = page.waitForEvent("download");
+    await page.locator("#mem-export-all").click();
+    file = await wait;
+    expect(file.suggestedFilename()).toMatch(/^memory-all-/);
+    text = readFileSync(await file.path(), "utf8");
+    expect(text).toContain("- Always answer in Persian");
+    expect(text).toContain("- Keep DDD");
+  });
+}

@@ -1,7 +1,10 @@
 // Rules: CLI-97, AUTH-41, AUTH-43
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, passkeyLinkTarget, proxySamples } from "../src/loginGuide.ts";
+import { devicePageUrl } from "../src/consoleGuide.ts";
+import { texts } from "../src/i18n.ts";
+import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
 import { loginTarget, safeNext } from "../src/next.ts";
 import { pageFor, type PublicNumbers } from "../src/pages.ts";
 
@@ -61,14 +64,13 @@ test("AUTH-43 the consent screen says what the site gets, never the phone", () =
 });
 
 // Rule: CLI-142
-test("CLI-142 the button opens only the site's own one-time register page", () => {
-  const link = "https://vault.dalans.ir/.dalan/passkey/register#abc";
-  assert.equal(passkeyLinkTarget(link, "vault"), link);
-  assert.equal(passkeyLinkTarget(link, "diary"), null);
-  assert.equal(passkeyLinkTarget("https://vault.dalans.ir/.dalan/passkey/register", "vault"), null);
-  assert.equal(passkeyLinkTarget("http://vault.dalans.ir/.dalan/passkey/register#abc", "vault"), null);
-  assert.equal(passkeyLinkTarget("https://vault.evil.ir/elsewhere#abc", "vault"), null);
-  assert.equal(passkeyLinkTarget("not a link", "vault"), null);
+test("CLI-142 My apps opens the site's device page in a new tab, never makes a link itself", () => {
+  assert.equal(devicePageUrl("https://vault.dalans.ir"), "https://vault.dalans.ir/.dalan/passkey/device");
+  assert.equal(devicePageUrl("https://vault.dalans.ir/"), "https://vault.dalans.ir/.dalan/passkey/device");
+  const page = readFileSync(new URL("../src/appPage.ts", import.meta.url), "utf8");
+  assert.match(page, /window\.open\(devicePageUrl\(site\.url\), "_blank", "noopener"\)/);
+  assert.doesNotMatch(page, /passkeyLink/);
+  for (const lang of ["fa", "en"] as const) assert.ok(texts[lang].addDevice.length > 0 && texts[lang].addDeviceNote.length > 0, lang);
 });
 
 // Rule: CLI-139

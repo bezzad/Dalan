@@ -1,0 +1,65 @@
+/* CON-66: synthetic examples using the same factories as the console screens. */
+"use strict";
+
+function renderGallery() {
+  const fa = L.lang === "fa";
+  const label = (en, persian) => fa ? persian : en;
+  const title = label("Console components", "کنترل‌های کنسول");
+  const controls = label("Buttons and status", "دکمه‌ها و وضعیت");
+  const select = label("Session account", "اکانت سشن");
+  const statuses = [
+    ["ok", label("Working", "در حال کار")],
+    ["warn", label("Waiting", "در انتظار")],
+    ["bad", label("Offline", "قطع اتصال")],
+  ];
+  const pills = statuses.map(([state, name]) =>
+    h("span", { class: "status-pill " + state }, h("span", { class: "dot", "aria-hidden": "true" }), h("span", {}, name)));
+
+  const open = button({
+    id: "gallery-toggle", class: "small", "aria-expanded": "false", "aria-controls": "gallery-popover",
+    onclick: () => setPopover(open, panel, panel.hidden),
+  }, icon("down", 16), label("Choose account", "انتخاب اکانت"));
+  const panel = h("div", { id: "gallery-popover", class: "popover", hidden: true });
+  const accounts = ["This PC", "Demo account"];
+  const rows = accounts.map((name, i) => button({
+    class: "selection-row", "aria-pressed": String(i === 0),
+    onclick: () => rows.forEach((row, index) => row.setAttribute("aria-pressed", String(index === i))),
+  }, icon(i === 0 ? "monitor" : "user", 16), i === 0 ? label(name, "همین رایانه") : label(name, "اکانت آزمایشی")));
+  panel.append(...rows);
+  const chooser = h("div", { class: "gallery-actions" }, open, panel);
+  chooser.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || panel.hidden) return;
+    setPopover(open, panel, false);
+    open.focus();
+  });
+  const actions = h("div", { class: "gallery-controls" },
+    button({ class: "primary" }, icon("plus", 16), label("New session", "سشن جدید")),
+    button({}, label("Cancel", "لغو")),
+    button({ class: "danger" }, label("Stop", "توقف")),
+    button({ disabled: true }, label("Unavailable", "در دسترس نیست")),
+    iconButton("cog", label("Settings", "تنظیمات")));
+  const status = h("div", { class: "gallery-controls" }, ...pills);
+  $("#view-gallery > .page").replaceChildren(h("h1", {}, title), card(controls, actions, status), card(select, chooser),
+    card(label("Thread cards", "کارت ترد"), h("div", { class: "gallery-threads" }, ...[["working", label("Fix the login page", "درست کردن صفحهٔ ورود")],
+      ["question", label("Pick the colours", "انتخاب رنگ‌ها")], ["done", label("Update the docs", "به‌روزرسانی مستندات")]]
+      .map(([state, title]) => h("div", { class: "thread-card", "data-state": state }, threadOpen({ id: state, title, state }, () => {}))))),
+    card(label("Session cards", "کارت سشن"), h("div", { class: "gallery-sessions" }, ...demoSessions(label).map(([s, o]) => sessCard(s, { ...o, demo: true })))));
+}
+
+/** CON-107..CON-111: synthetic sessions for the real card renderer (sessCard with demo: no request, no navigation). */
+function demoSessions(label) {
+  const now = Date.now() / 1000, base = { allowed: true, archived: false, waiting: false, busy: false, active: "", cwd: "/work/demo", prs: [] };
+  const pr = (n, state) => ({ n, state, repo: "demo/app", title: "Demo", url: "#" });
+  return [
+    [{ ...base, id: "g1", title: label("Check the checkout tests", "بررسی تست‌های پرداخت"), waiting: true, last_activity: now - 15 * 3600, origin: "external",
+      provider: "claude", ai_model: "claude-opus-5-5", ai_account: "work", project: "EasyKala", prs: [pr(353, "failure"), pr(392, "success")] }, {}],
+    [{ ...base, id: "g2", title: label("Tune the local model", "تنظیم گفت‌وگوی محلی"), busy: true, last_activity: now - 3 * 3600, origin: "dalan",
+      provider: "ollama", ai_model: "gemma4:latest", project: "Dalan" }, { current: true }],
+    [{ ...base, id: "g3", title: label("Previous deployment notes", "یادداشت‌های انتشار قبلی"), archived: true, last_activity: now - 3 * 86400, origin: "dalan",
+      provider: "codex", ai_model: "gpt-5", ai_account: "mofid-team", project: "Dalan" }, {}],
+    [{ ...base, id: "g4", title: label("Open and made outside Dalan", "باز و ساخته‌شده بیرون از دالان"), active: "console", last_activity: now - 120, origin: "external",
+      provider: "claude", ai_model: "claude-sonnet-5-5", ai_account: "pc", project: "Dalan", prs: [pr(401, "pending"), pr(377, "merged"), pr(360, "closed")] }, { current: true }],
+    [{ ...base, id: "g5", title: label("Review Ubuntu setup", "مرور نصب سرویس اوبونتو"), busy: true, last_activity: now - 3 * 3600, origin: "unknown",
+      provider: "ollama", ai_model: "gemma4", project: "EasyKala" }, { picking: true, picked: true }],
+  ];
+}

@@ -3,10 +3,15 @@ using System.Text.Json.Nodes;
 namespace Dalan.WebConsole;
 
 /// <summary>A project of ⚙︎ Settings: a name and its folders (resolved). A session starts in the first folder and its
-/// file tools reach only these folders.</summary>
-sealed record Project(string Name, List<string> Folders)
+/// file tools reach only these folders. Icon and Color (CON-72): "" = the page's default (folder, colour by name).</summary>
+sealed record Project(string Name, List<string> Folders, string Icon = "", string Color = "")
 {
-    public JsonObject Json() => new() { ["name"] = Name, ["folders"] = J.Arr(Folders) };
+    /// <summary>The icons and colours a project may have; the page draws them (web/ui.js PROJECT_ICONS, PROJECT_COLORS).</summary>
+    public static readonly string[] Icons = ["folder", "code", "terminal", "monitor", "globe", "bot", "database", "cloud", "box", "cart",
+        "chart", "book", "cap", "rocket", "star", "heart", "bolt", "leaf", "phone", "game"];
+    public static readonly string[] Colors = ["green", "blue", "violet", "amber", "red", "pink", "teal", "gray"];
+
+    public JsonObject Json() => new() { ["name"] = Name, ["folders"] = J.Arr(Folders), ["icon"] = Icon, ["color"] = Color };
 }
 
 /// <summary>The settings (the "config" part of the store, over the defaults) and the folder policy.</summary>
@@ -28,19 +33,52 @@ sealed class Cfg(JsonObject raw)
         ["claude"] = "claude",
         ["codex"] = "codex",
         ["default_account"] = Accounts.PC,
-        ["shell_enabled"] = false,         // the 🐚 Shell: only from the CLI, never from the page
+        ["default_codex_account"] = Accounts.PC,  // CON-64: the Codex account of new Codex chats
+        ["shell_enabled"] = true,          // CON-19: the 🐚 Shell; ⚙︎ Settings or `dalan console shell off` turns it off
         ["shell_reauth"] = 600,            // seconds: a new shell needs a login newer than this
-        ["shell_idle"] = 900,              // seconds: a shell no page watches is closed after this
-        ["shell"] = OperatingSystem.IsMacOS() ? "/bin/zsh" : "/bin/bash",
+        ["shell_idle"] = 900,              // seconds: all shells close when no page has watched any shell this long (CON-71)
+        ["shell"] = DefaultShell(),        // CON-84: Windows: PowerShell
         ["upload_mb"] = 20,
         ["image_mb"] = 5,                  // CON-54: a photo up to this goes to Claude inside the message, kept only in memory
         ["deny_rules"] = J.Arr(["Read(~/.ssh/**)", "Edit(~/.ssh/**)", "Read(~/.gnupg/**)", "Edit(~/.gnupg/**)",
                                 "Read(~/.claude/.credentials.json)", "Edit(~/.claude/settings.json)"]),  // + the console folder (DenyRules)
         ["claude_models"] = new JsonArray(),
         ["codex_models"] = J.Arr(["gpt-5.6-sol", "gpt-5.6-astra", "gpt-5.6-luna"]),
+        ["models_off"] = new JsonObject { ["claude"] = new JsonArray(), ["codex"] = new JsonArray() },  // CON-74: hidden from the pickers
+        ["engines_off"] = new JsonArray(), // CON-74: claude, codex, ollama
         ["codex_sandbox"] = "workspace-write",
         ["ollama"] = "",
+        ["switch_wait"] = 5,               // CON-95: seconds the page waits for the console to confirm an account switch
+        ["send_wait"] = 10,                // CON-113: seconds the page waits for the console to take a message before it sends it again
+        ["time_gap"] = 10,                 // CON-114: minutes between two messages that bring a new day-and-hour line
         ["memory_chars"] = 8000,           // CON-33: the most characters the memory holds, all rules together
+        ["auto_update"] = true,            // CON-67: check for an update by itself and install it when the console is idle
+        ["auto_update_check"] = 3600,      // CON-67: seconds between two checks
+        ["auto_update_quiet"] = 600,       // CON-67: seconds without use before the agent may restart into a new version
+        ["pr_watch"] = true,               // CON-92: watch the GitHub pull requests a session prints
+        ["pr_watch_interval"] = 60,        // CON-92: seconds between two checks
+        ["pr_watch_hours"] = 24,           // CON-92: a pull request is watched this long at most
+        ["pr_watch_keep"] = 600,           // CON-93: seconds a merged or closed badge stays
+        ["pr_watch_max"] = 5,              // CON-92: pull requests watched per session (the oldest goes)
+        ["gh"] = "gh",                     // CON-92: GitHub's CLI
+        ["compact_auto"] = true,           // CON-100: the console compacts big idle chats while the prompt cache is warm
+        ["compact_min_tokens"] = 40000,    // CON-100: a smaller chat is never compacted by the console
+        ["compact_idle"] = 1500,           // CON-100: seconds without use before an idle compact (the console closes unwatched chats at 1800)
+        ["compact_cache"] = 3600,          // CON-100: seconds the prompt cache lives (measured: 1 hour on a subscription)
+        ["compact_before_switch"] = true,  // CON-100: compact on the old account before a manual switch
+        ["switch_carry"] = "auto",         // CON-101: auto (as text only when the old account is full), resume, text
+        ["carry_max_chars"] = 120000,      // CON-101: the most characters a chat carries as text (its end)
+        ["plugins"] = Plugins.Defaults(),  // CON-102: the plugins Settings suggest, and their own installers
+        ["project_tools"] = Plugins.ProjectDefaults(),  // CON-103: the buttons of a project
+        ["install_timeout"] = 600,         // CON-102: seconds an installer may run
+        ["reindex"] = true,                // CON-115: codebase-memory indexes a project again after a turn that changed files
+        ["reindex_delay"] = 30,            // CON-115: seconds after the last such turn
+        ["reindex_off"] = new JsonArray(), // CON-115: projects that turned it off
+        ["threads"] = true,                // CON-122: the main session hands real tasks to threads
+        ["thread_engine"] = "claude",      // CON-121: the setup of a new thread
+        ["thread_model"] = "default",
+        ["thread_effort"] = "default",
+        ["thread_mode"] = "acceptEdits",
     };
 
     public static readonly HashSet<string> Keys = Defaults().Select(kv => kv.Key).ToHashSet();
@@ -73,14 +111,48 @@ sealed class Cfg(JsonObject raw)
     public JsonObject Auth => Raw.O("auth");
     public long CookieTtl => Raw.Long("cookie_ttl", 43200);
     public string Claude => Raw.Str("claude", "claude");
-    public string Codex => Raw.Str("codex", "codex");
-    public bool ShellEnabled => Raw.Bool("shell_enabled");
+    public string Codex => Proc.Codex(this) ?? Raw.Str("codex", "codex");  // CON-81
+    public bool ShellEnabled => Raw.Bool("shell_enabled", true);
     public long ShellReauth => Raw.Long("shell_reauth", 600);
     public long ShellIdle => Raw.Long("shell_idle", 900);
-    public string Shell => Raw.Str("shell", "/bin/bash");
+    public string Shell => Raw.Str("shell", DefaultShell());
+
+    static string? defaultShell;
+
+    static string DefaultShell() => defaultShell ??= OperatingSystem.IsWindows() ? Proc.Which("pwsh") != null ? "pwsh" : "powershell"
+        : OperatingSystem.IsMacOS() ? "/bin/zsh" : "/bin/bash";
     public long UploadMb => Raw.Long("upload_mb", 20);
     public long ImageMb => Raw.Long("image_mb", 5);  // CON-54: a bigger photo is saved and sent as a path
+    public int SwitchWait => (int)Math.Clamp(Raw.Long("switch_wait", 5), 1, 120);
+    public int SendWait => (int)Math.Clamp(Raw.Long("send_wait", 10), 2, 120);
+    public int TimeGap => (int)Math.Clamp(Raw.Long("time_gap", 10), 1, 1440);
     public int MemoryChars => (int)Math.Clamp(Raw.Long("memory_chars", 8000), 0, 200000);
+    public bool AutoUpdate => Raw.Bool("auto_update", true);
+    public long AutoUpdateCheck => Math.Max(300, Raw.Long("auto_update_check", 3600));
+    public long AutoUpdateQuiet => Math.Max(0, Raw.Long("auto_update_quiet", 600));
+    public bool PrWatch => Raw.Bool("pr_watch", true);
+    public long PrWatchInterval => Math.Max(1, Raw.Long("pr_watch_interval", 60));
+    public long PrWatchHours => Math.Max(1, Raw.Long("pr_watch_hours", 24));
+    public long PrWatchKeep => Math.Max(0, Raw.Long("pr_watch_keep", 600));
+    public int PrWatchMax => (int)Math.Clamp(Raw.Long("pr_watch_max", 5), 1, 50);
+    /// <summary>gh: on PATH, else the usual install folders (the service's PATH is short, like CON-81).</summary>
+    public string Gh => Proc.Which(Raw.Str("gh", "gh")) ?? new[] { "/usr/bin/gh", "/usr/local/bin/gh", "/opt/homebrew/bin/gh", Path.Combine(Paths.User, ".local/bin/gh"),
+        @"C:\Program Files\GitHub CLI\gh.exe" }.FirstOrDefault(File.Exists) ?? Raw.Str("gh", "gh");
+    public bool CompactAuto => Raw.Bool("compact_auto", true);
+    public long CompactMinTokens => Math.Max(1000, Raw.Long("compact_min_tokens", 40000));
+    public long CompactIdle => Math.Max(1, Raw.Long("compact_idle", 1500));
+    public long CompactCache => Math.Max(1, Raw.Long("compact_cache", 3600));
+    public bool CompactBeforeSwitch => Raw.Bool("compact_before_switch", true);
+    public string SwitchCarry => Raw.Str("switch_carry", "auto") is "resume" or "text" ? Raw.Str("switch_carry") : "auto";
+    public int CarryMaxChars => (int)Math.Clamp(Raw.Long("carry_max_chars", 120000), 1000, 2000000);
+    public bool Reindex => Raw.Bool("reindex", true);
+    public long ReindexDelay => Math.Clamp(Raw.Long("reindex_delay", 30), 0, 86400);
+    public long InstallTimeout => Math.Clamp(Raw.Long("install_timeout", 600), 10, 7200);
+    public bool Threads => Raw.Bool("threads", true);
+    public string ThreadEngine => Raw.Str("thread_engine", "claude") is "codex" ? "codex" : "claude";
+    public string ThreadModel => Raw.Str("thread_model", "default") is { Length: > 0 } m ? m : "default";
+    public string ThreadEffort => Raw.Str("thread_effort", "default") is { Length: > 0 } e ? e : "default";
+    public string ThreadMode => Chat.Modes.Contains(Raw.Str("thread_mode")) ? Raw.Str("thread_mode") : "acceptEdits";
     public string CodexSandbox => Raw.Str("codex_sandbox", "workspace-write");
     public string Ollama => (Raw.Str("ollama") is { Length: > 0 } o ? o
         : Environment.GetEnvironmentVariable("OLLAMA_URL") is { Length: > 0 } e ? e : "http://127.0.0.1:11434").TrimEnd('/');
@@ -88,7 +160,9 @@ sealed class Cfg(JsonObject raw)
     /// <summary>The deny rules of every Claude process: the configured ones and the console's own folder.</summary>
     public List<string> DenyRules()
     {
-        var home = Paths.Home.StartsWith(Paths.User + "/") ? "~" + Paths.Home[Paths.User.Length..] : "/" + Paths.Home;
+        // Claude's rules use "/" on every system; "//" starts an absolute path.
+        var sep = Path.DirectorySeparatorChar;
+        var home = Paths.Home.StartsWith(Paths.User + sep) ? "~" + Paths.Home[Paths.User.Length..].Replace('\\', '/') : "/" + Paths.Home.Replace('\\', '/');
         return Raw.Strings("deny_rules").Concat([$"Read({home}/**)", $"Edit({home}/**)"]).Distinct().ToList();
     }
 
@@ -100,7 +174,7 @@ sealed class Cfg(JsonObject raw)
         {
             var name = p.Str("name").Trim();
             var folders = p.Strings("folders").Select(Policy.Real).Distinct().ToList();
-            if (name.Length > 0 && folders.Count > 0) res.Add(new Project(name, folders));
+            if (name.Length > 0 && folders.Count > 0) res.Add(new Project(name, folders, p.Str("icon"), p.Str("color")));
         }
         return res;
     }
@@ -121,7 +195,8 @@ sealed class Cfg(JsonObject raw)
 
 static class Policy
 {
-    static string Expand(string p) => p == "~" ? Paths.User : p.StartsWith("~/") ? Path.Combine(Paths.User, p[2..]) : p;
+    static string Expand(string p) => p == "~" ? Paths.User
+        : p.StartsWith("~/") || (OperatingSystem.IsWindows() && p.StartsWith("~\\")) ? Path.Combine(Paths.User, p[2..]) : p;
 
     /// <summary>The path with every symlink resolved, like Python's os.path.realpath (a missing tail is kept as is).</summary>
     public static string Real(string path)
@@ -141,7 +216,7 @@ static class Policy
         var p = Expand(path);
         if (baseDir != null && !Path.IsPathRooted(p)) p = Path.Combine(baseDir, p);
         var real = Real(p);
-        return allowed.Any(r => real == r || real.StartsWith(r.TrimEnd('/') + "/", StringComparison.Ordinal));
+        return allowed.Any(r => Programs.Under(real, r, OperatingSystem.IsWindows()));  // CON-84: Windows' own rules
     }
 
     static readonly string[] PathKeys = ["file_path", "path", "notebook_path"];
@@ -168,9 +243,12 @@ static class Policy
             if (!names.Add(name)) return (null, $"two projects named {name}");
             var folders = item.Strings("folders").Select(f => f.Trim()).Where(f => f.Length > 0).Select(Real).Distinct().ToList();
             if (folders.Count == 0) return (null, $"project {name} has no folder");
-            var bad = folders.FirstOrDefault(f => !Directory.Exists(f) || f == "/");
+            var bad = folders.FirstOrDefault(f => !Directory.Exists(f) || Path.GetPathRoot(f)?.TrimEnd('\\', '/') == f.TrimEnd('\\', '/'));  // never a whole drive
             if (bad != null) return (null, $"not a folder (or /): {bad}");
-            res.Add((JsonNode)new Project(name, folders).Json());
+            var (icon, color) = (item.Str("icon"), item.Str("color"));
+            if (icon.Length > 0 && !Project.Icons.Contains(icon)) return (null, $"no icon {icon} (one of: {string.Join(" ", Project.Icons)})");
+            if (color.Length > 0 && !Project.Colors.Contains(color)) return (null, $"no colour {color} (one of: {string.Join(" ", Project.Colors)})");
+            res.Add((JsonNode)new Project(name, folders, icon, color).Json());
         }
         return (res, "");
     }

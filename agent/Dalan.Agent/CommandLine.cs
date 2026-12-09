@@ -44,7 +44,8 @@ public static class CommandLine
                                                   only you can open this site, with Face ID, Touch ID or your device lock;
                                                   paths after --fresh ask for the passkey again after a few minutes
           dalan passkey off <site>                anyone can open the site again
-          dalan passkey link [<site>]             a one-time link to add a passkey on your phone or computer (works once, a few minutes)
+          dalan passkey link [<site>]             a one-time link and QR to add a passkey on your phone or computer (works once,
+                                                  a few minutes); once you have a passkey it asks for the sudo password
           dalan passkey list                      your passkeys
           dalan passkey reset [<site>]            remove all your passkeys (everyone is logged out at once) and print a new link
           dalan update                            download the newest version from Dalan, check its signature, and use it from the
@@ -54,7 +55,8 @@ public static class CommandLine
 
           --server <url>   another Dalan server (also the environment DALAN_SERVER)
           --config <file>  another config file (also the environment DALAN_CONFIG)
-          --no-open        with "dalan http": do not open the site in the browser (it opens once, on a desktop)
+          --no-open        with "dalan http", "passkey link" or "passkey reset": do not open the site or the link in the
+                           browser (it opens once, on a desktop)
           --login          with "dalan http": visitors log in with Dalan first, and your app gets X-Dalan-User and X-Dalan-Name
                            (it stays on; turn it off in "My apps")
 
@@ -101,7 +103,7 @@ public static class CommandLine
     }
 
     /// <summary>AGT-19: "passkey link|reset [site]", "passkey list", "passkey on|off site".</summary>
-    private static Command Passkey(List<string> rest, string? server)
+    private static Command Passkey(List<string> rest, string? server, bool noOpen)
     {
         const string use = "Use: dalan passkey link [<site>], reset [<site>], list, on <site> [--fresh /admin], or off <site>";
         var action = rest.Count > 1 ? rest[1] : throw new AgentStopException(use);
@@ -113,7 +115,7 @@ public static class CommandLine
             _ => false,
         };
         if (!ok) throw new AgentStopException(use);
-        return new(CommandKind.Passkey, null, server, [], action) { Site = rest.Count == 3 ? rest[2].ToLowerInvariant() : null };
+        return new(CommandKind.Passkey, null, server, [], action, NoOpen: noOpen) { Site = rest.Count == 3 ? rest[2].ToLowerInvariant() : null };
     }
 
     private static Command Read(List<string> rest, string? server, bool noOpen, bool login)
@@ -134,7 +136,7 @@ public static class CommandLine
             "status" => new(CommandKind.Status, null, server, []),
             "update" when rest.Count == 1 => new(CommandKind.Update, null, server, []),
             "update" => throw new AgentStopException("Use: dalan update"),
-            "passkey" => Passkey(rest, server),
+            "passkey" => Passkey(rest, server, noOpen),
             "version" or "--version" => new(CommandKind.Version, null, server, []),
             "help" or "--help" or "-h" => new(CommandKind.Help, null, server, []),
             _ => throw new AgentStopException($"Unknown command \"{rest[0]}\". Run \"dalan help\"."),
@@ -158,7 +160,8 @@ public static class CommandLine
             var siteName = name?.ToLowerInvariant() ?? saved.FirstOrDefault(s => s.Port == port)?.Name ?? RandomName();
             // AGT-20: the site keeps its saved headers; CON-29: and stays the console site on the same port.
             var before = saved.FirstOrDefault(s => s.Name == siteName);
-            var site = new SiteEntry(siteName, port, before?.Headers, before?.Port == port ? before.Console : null);
+            var same = before?.Port == port;
+            var site = new SiteEntry(siteName, port, before?.Headers, same ? before!.Console : null, same ? before!.Lock : null);
             saved.RemoveAll(s => s.Port == site.Port || s.Name == site.Name);
             saved.Add(site);
             sites.Add(site);

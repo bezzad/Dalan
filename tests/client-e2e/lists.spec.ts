@@ -111,7 +111,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("main.wide header button.console-open").click();
     await expect(page).toHaveURL(/\/guide\/console$/);
     const steps = page.locator("ol.flow > li.flow-step");
-    await expect(steps).toHaveCount(5);
+    await expect(steps).toHaveCount(6);  // CLI-182: the last step adds a new device
     await page.locator("#console-name").fill("mypc");
     await expect(steps.nth(2).locator("code")).toHaveText("dalan console setup --name mypc");
     await expect(steps.nth(4).locator(".waiting")).toBeVisible();
