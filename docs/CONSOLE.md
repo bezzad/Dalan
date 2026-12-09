@@ -324,7 +324,9 @@ by hand (`dalan console serve` and `dalan http` in two processes), it works on L
 - **Token isolation**: each Claude gets its account's token only in its own environment and its own 0600
   `--settings` file, deleted when it ends. The console never writes `~/.claude/settings.json`.
 - **Folders**: Claude works only in the project's folders; file tool requests outside them are refused, and
-  permission requests come to the page (✅/❌).
+  permission requests come to the page (✅/❌). Claude's multiple-choice questions (`AskUserQuestion`) open a question
+  form instead: Send gives Claude the chosen answers, Cancel tells it there is no answer (CON-132). Codex asks nothing
+  during a turn (`codex exec`).
 - **Shell**: on by default, ⚙︎ Settings or `dalan console shell off` turns it off, never as root, needs a fresh passkey login,
   closes when idle.
 - **No foreign host**: the page, fonts and terminal library are embedded in the agent file.
@@ -341,7 +343,7 @@ phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent �
 - A small HTTP/1.1 server of its own (`Http.cs`). The page reads by SSE and writes by POST, because the tunnel
   carries no WebSocket.
 - Claude runs as `claude -p --input-format stream-json --output-format stream-json`; the console passes the
-  stream to the page and answers permission requests. Codex runs as `codex exec --json`.
+  stream to the page and answers permission requests (and `AskUserQuestion` with the owner's answers, CON-132). Codex runs as `codex exec --json`.
 - Sessions are Claude's own transcripts (`~/.claude/projects`), so a session started on the computer can be
   resumed on the phone and back. A lock keeps one session driven from one place.
 - The terminal is a real pty: `posix_openpt` + `posix_spawn` on Linux and macOS, ConPTY on Windows (CON-84). The

@@ -666,6 +666,40 @@ class Console(unittest.TestCase):
             self.assertIn(k, kinds)
         self.assertEqual(next(e for e in seen if e.get("t") == "result" and e.get("id") == "t2")["text"], "hi")
 
+    # Rule: CON-132
+    def test_ask_user_question_gets_real_answers(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        try:
+            s.send({"t": "send", "text": "ask me"})
+            ev, seen = s.until(lambda e: e.get("t") == "question")
+            self.assertFalse(any(e.get("t") == "permission" for e in seen))  # never Allow/Deny
+            self.assertEqual([q["header"] for q in ev["questions"]], ["Colour", "Sizes"])
+            late, _, _ = self.chat(sid=SID, account="pc")  # a page that opens later sees it waiting
+            late.until(lambda e: e.get("t") == "question" and e.get("id") == ev["id"])
+            late.close()  # only this page goes; the chat stays
+            s.send({"t": "perm", "id": ev["id"], "allow": True})  # Allow alone is no answer
+            s.send({"t": "answer", "id": ev["id"], "answers": {"Which colour?": "Green"}})  # one question unanswered: dropped
+            s.send({"t": "answer", "id": ev["id"], "answers": {"Which colour?": "Green", "Which sizes?": "S, Teal", "Other?": "x"}})
+            done, _ = s.until(lambda e: e.get("t") == "question_done")
+            self.assertEqual(done["answers"], {"Which colour?": "Green", "Which sizes?": "S, Teal"})
+            reply, _ = s.until(lambda e: e.get("t") == "assistant")
+            self.assertEqual(reply["text"], 'heard {"Which colour?": "Green", "Which sizes?": "S, Teal"}')
+            s.until(lambda e: e.get("t") == "done")
+            # Cancel: Claude hears that the owner did not answer
+            s.send({"t": "send", "text": "ask me"})
+            ev, _ = s.until(lambda e: e.get("t") == "question")
+            s.send({"t": "answer", "id": ev["id"], "cancel": True})
+            done, _ = s.until(lambda e: e.get("t") == "question_done")
+            self.assertTrue(done["cancelled"])
+            reply, _ = s.until(lambda e: e.get("t") == "assistant")
+            self.assertTrue(reply["text"].startswith("heard denied: The owner closed the questions without answering"))
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"})
+            s.close()
+            time.sleep(0.3)
+
     # Rule: CON-87
     def test_a_switch_shows_no_exit_of_the_stopped_claude(self):
         s, _, _ = self.chat(sid=SID, account="pc")
