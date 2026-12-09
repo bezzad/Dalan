@@ -6,7 +6,8 @@ import { test, expect, type Page } from "@playwright/test";
 async function open(page: Page, lang: "en" | "fa") {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  // The browser's own line for an answer of 400 (a wrong code) is not a script error.
+  page.on("console", message => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) errors.push(message.text()); });
   await page.context().addCookies([{ name: "lang", value: lang, url: "http://localhost:4173" }]);
   await page.goto("/.dalan/passkey/device?r=%2F");
   return errors;
