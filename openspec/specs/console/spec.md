@@ -1260,3 +1260,31 @@ the home list and the thread sheet in both languages and fail on a misalignment 
 - **GIVEN** a header icon button 2 px lower than the others
 - **WHEN** the alignment test runs
 - **THEN** it fails and names the button
+
+### Requirement: CON-45 Add and edit an account's name and note
+Adding an account SHALL take its name (the id), a display name, a note and the token. Every account but "This PC" SHALL have an edit button for its display name and note (never the id or the token); `dalan console accounts edit NAME [--label TEXT] [--note TEXT]` does the same, and every change is in the audit log. The add and edit forms SHALL stay open, with what was typed, when the usage refresh redraws the card or the focus leaves a field.
+
+#### Scenario: Add with a display name
+- **GIVEN** the owner adds `work` with the display name "Work Max" and a note
+- **WHEN** the account is saved
+- **THEN** the list and the chat bar show "Work Max", and the note is under it
+
+#### Scenario: Edit
+- **GIVEN** the account `work`
+- **WHEN** the owner edits its display name and note
+- **THEN** the new texts are shown and the token is unchanged
+
+#### Scenario: The form stays
+- **GIVEN** the Add account form is open with text typed in it
+- **WHEN** the usage refresh redraws the card, or the focus leaves a field
+- **THEN** the form is still open and keeps its text
+
+### Requirement: CON-87 A switch shows no false error
+The console SHALL NOT send an "exit" event for a Claude process it stops on purpose (a switch of engine, model, effort,
+mode or account, or a memory change); only a process that ends by itself does, with its own error lines.
+A switch refused because Claude is answering SHALL send the chat's state again, so the picker shows the real setup.
+
+#### Scenario: Local model to Claude
+- **GIVEN** a chat whose Claude process runs after a turn
+- **WHEN** the owner switches the model or engine
+- **THEN** the page gets the new state and no "exit" event

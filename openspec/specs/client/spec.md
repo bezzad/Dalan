@@ -2155,16 +2155,21 @@ In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see it
 - **THEN** the question names `@mofidbot`, and only after yes is its token replaced
 
 ### Requirement: CLI-145 Changelog
-`/changelog` SHALL be a public page, linked in the Resources column of every public page's footer. The client build SHALL write `changelog.json` from the first-parent history of main, with no person or AI writing it: one entry per commit, newest first, with the version the server shows (OPS-17), the time, the title and the pull request. A fix SHALL get a "Fix" tag. The file SHALL NOT be part of the service worker's hash (CLI-124).
+`/changelog` SHALL be a public page, linked in the Resources column of every public page's footer. The client build SHALL write `changelog.json` from the first-parent history of main, with no person or AI writing it: one entry per main or major release (revision 0, OPS-17), newest first, with its version, the time, the title and the pull request. A docs-only commit SHALL have no entry. A fix SHALL get a "Fix" tag. The file SHALL NOT be part of the service worker's hash (CLI-124).
 
 #### Scenario: A release
-- **GIVEN** VERSION is `1.1` and main has 212 commits after it changed
+- **GIVEN** VERSION holds main `1` and main has 88 code commits since main 1 began
 - **WHEN** the newest commit is built
-- **THEN** the first entry is `v1.1.212 / 2026-11-30 19:26` with its title, the same version as `/health`
+- **THEN** the first entry is `v1.88.0 / 2026-11-30 19:26` with its title, the same version as `/health`
+
+#### Scenario: A docs-only commit
+- **GIVEN** the release `v1.88.0`
+- **WHEN** a commit that changes only `openspec/` is built (`v1.88.1`)
+- **THEN** the changelog has no entry for it, and the first entry is still `v1.88.0`
 
 #### Scenario: Before any VERSION
-- **WHEN** the 7th commit of main, older than VERSION, is listed
-- **THEN** its version is `v0.0.7`
+- **WHEN** the 7th code commit of main, older than VERSION, is listed
+- **THEN** its version is `v0.7.0`
 
 #### Scenario: How an entry looks
 - **WHEN** the page shows an entry, in Persian or in English
@@ -2579,3 +2584,54 @@ and the dashboard's list rows in both languages and fail on a misalignment over 
 - **GIVEN** the home page in Persian and in English
 - **WHEN** the alignment test runs
 - **THEN** the language and theme buttons have the same size and centre line, and the test passes
+
+### Requirement: CLI-151 The bot is answering
+On an `action` event (LIVE-11) for the open chat, the chat header SHALL show the action in words under the bot's name, with three moving dots (still with reduced motion), in the user's language: "typing", "sending a photo", "sending a video", "sending a voice message", "sending a file", "recording a voice message", "recording a video". It SHALL go after the event's `seconds`, or at once when a message of that bot arrives. A new action SHALL replace it and start the time again.
+
+#### Scenario: Typing
+- **GIVEN** the chat of `@mofidbot` is open in English
+- **WHEN** an `action` event "typing" with `seconds` 5 arrives for that bot
+- **THEN** the header shows "typing" with moving dots under the bot's name
+
+#### Scenario: Gone after the time
+- **GIVEN** the header shows "typing"
+- **WHEN** 5 seconds pass with no new action
+- **THEN** the line is gone
+
+#### Scenario: Gone with the answer
+- **GIVEN** the header shows "typing"
+- **WHEN** the bot's message arrives
+- **THEN** the line is gone at once
+
+#### Scenario: Persian
+- **WHEN** an `action` event "upload_document" arrives in Persian
+- **THEN** the line reads "در حال ارسال فایل"
+
+### Requirement: CLI-152 Ticks on the user's messages
+The time line of a user message SHALL end with one tick when it has neither `received` nor `not_delivered` (saved on the server), and with two ticks when it has `received` (the bot got it, REL-63). A message with `not_delivered` SHALL show the "not delivered" mark (CLI-20) and no tick. A bot message SHALL have no tick. Each tick mark SHALL have a text for screen readers: "sent" or "received by the bot".
+
+#### Scenario: Sent
+- **WHEN** a user message with no `received` and no `not_delivered` is drawn
+- **THEN** its time line ends with one tick, labelled "sent"
+
+#### Scenario: Bot got it
+- **GIVEN** a user message with one tick
+- **WHEN** a `message` event brings it with `received` true
+- **THEN** its time line ends with two ticks, labelled "received by the bot"
+
+#### Scenario: Not delivered
+- **WHEN** a user message with `not_delivered` true is drawn
+- **THEN** its time line ends with the "not delivered" mark and has no tick
+
+### Requirement: CLI-174 Note and status boxes have room and a small button after the sentence
+A box that warns, explains or shows a live status (`.waiting`, `.console-have`, `.card.problems`) SHALL keep at least 5px from every element that is neither inside it nor around it, on a computer and on a phone, in both languages. Its sentence SHALL be whole, and its one action SHALL be a small (32px) button after the sentence, never inside it: at the end side on a computer, under the text on a phone. `docs/UI.md` "Note and status boxes" SHALL hold the rule.
+
+#### Scenario: A console that is on
+- **GIVEN** a builder whose console "terminal" is online, on an iPhone
+- **WHEN** `/guide/console` opens
+- **THEN** the box says the console is "terminal" and that it is on now, the small "Open console" button is under the sentence, and the box is at least 5px above the number of step 1
+
+#### Scenario: A new box that touches
+- **GIVEN** a change that puts a status box right on a step number
+- **WHEN** CI runs the browser tests
+- **THEN** `boxes.spec.ts` fails and names the box and what it touches

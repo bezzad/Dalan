@@ -9,4 +9,4 @@
 - [x] 3.3 Settings: add form with label and note, edit button, form not rebuilt by the refresh
 - [x] 3.4 docs/CONSOLE.md
 ## 4. CI, merge, archive
-- [ ] 4.1 CI green, merge, archive
+- [x] 4.1 CI green, merge, archive

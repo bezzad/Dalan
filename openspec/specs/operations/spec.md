@@ -2,7 +2,9 @@
 
 ## Purpose
 Defines how the running Dalan server reports its health, starts, stops, logs and reads settings, so it can run under systemd or any container platform.
+
 ## Requirements
+
 ### Requirement: OPS-01 Liveness endpoint
 The server SHALL answer `GET /health` with HTTP 200 and a JSON body with `status` set to `ok` and `version` set to the release version. It MUST NOT call the database or any other dependency.
 
@@ -239,17 +241,30 @@ The server SHALL make one archive `dalan-<UTC date and time>.tar.gz` in `/var/ba
 - **THEN** the key is not made again and the same DKIM record is printed
 
 ### Requirement: OPS-17 A version that counts up
-`VERSION` at the root of the repository SHALL hold `<major>.<minor>` (start `1.1`; the owner raises it). A release of main (OPS-16) SHALL have `Dalan__Version=v<major>.<minor>.<n>` in `version.env`, `<n>` being the commits on main since `VERSION` changed, and `Dalan__Commit=<12 characters of the sha>`. `/health` (private, OPS-06) SHALL give both. The release folder SHALL keep the sha as its name.
+A release of main (OPS-16) SHALL have `Dalan__Version=v<main>.<major>.<revision>` and `Dalan__Commit=<12-char sha>` in `version.env`; `/health` (private, OPS-06) gives both; the release folder keeps the sha as its name. On the first-parent history of main: `<main>` is the first number in `VERSION` (the owner raises it); a docs-only commit (`openspec/`, `docs/`, `*.md`) SHALL add 1 to `<revision>`; any other commit SHALL add 1 to `<major>` and set `<revision>` to 0.
 
 #### Scenario: A new VERSION
-- **GIVEN** the commit of main that set `VERSION` to `1.1`
+- **GIVEN** the commit of main that sets `VERSION` to a new main, `1`
 - **WHEN** the server builds and deploys it
-- **THEN** the version is `v1.1.0`, and the release folder is named by the sha
+- **THEN** the version is `v1.0.0`, and the release folder is named by the sha
 
 #### Scenario: Every update counts up
-- **GIVEN** the server runs `v1.1.0`
-- **WHEN** the next commit of main is deployed
-- **THEN** the version is `v1.1.1`
+- **GIVEN** the server runs `v1.87.2`
+- **WHEN** the next commit of main changes code (a feature, a fix, a script or a test)
+- **THEN** the version is `v1.88.0`
+
+#### Scenario: A docs update
+- **GIVEN** the server runs `v1.88.0`
+- **WHEN** the next commit of main changes only `openspec/`, `docs/` or `*.md` files
+- **THEN** the version is `v1.88.1`
+
+#### Scenario: Same main
+- **WHEN** a commit changes `VERSION` from `1.1` to `1`
+- **THEN** main stays `1` and the commit counts as a code update
+
+#### Scenario: Before any VERSION
+- **WHEN** a commit older than any `VERSION` is counted
+- **THEN** its main is `0`
 
 #### Scenario: Local run
 - **WHEN** Dalan runs with no `version.env`
@@ -451,3 +466,13 @@ After a deploy that succeeded, `pull-deploy.sh` SHALL copy the commit's `deploy/
 - **WHEN** `units.sh` runs
 - **THEN** none of them is installed, and the journal names the new unit, which needs `install.sh`
 
+### Requirement: OPS-28 Every deploy path shows the version
+Every deploy of the site SHALL give the shown version of OPS-17, worked out by `deploy/version.sh` on the full history of main, as the third argument of `deploy.sh`, so `version.env` holds `v<main>.<major>.<revision>` and the footer (CLI-72) shows it: the server's own build (OPS-16) and the fallback from the owner's computer (DEL-06, its command in `docs/SERVER.md`).
+
+#### Scenario: Server build
+- **WHEN** the server builds and deploys main
+- **THEN** `deploy.sh` gets the version of the commit (not only its 12 characters), and the footer shows it
+
+#### Scenario: From the owner's computer
+- **WHEN** the owner runs the fallback command of `docs/SERVER.md`
+- **THEN** it passes `deploy/version.sh` of the commit to `deploy.sh`

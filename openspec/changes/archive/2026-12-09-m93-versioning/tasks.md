@@ -7,4 +7,4 @@ documentation updates ... change log just display main and major updates". Plan 
 - [x] 2. `client/src/changelog.ts` and `client/history.ts`: the same count; only revision-0 entries (CLI-145); tests
 - [x] 3. `VERSION` holds main only (`1`); docs/SERVER.md
 - [x] 4. Archive m92 (the owner saw the changelog live)
-- [ ] 5. Check the live version and the changelog, then archive this change
+- [x] 5. Check the live version and the changelog, then archive this change
