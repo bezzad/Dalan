@@ -2635,6 +2635,7 @@ A box that warns, explains or shows a live status (`.waiting`, `.console-have`, 
 - **GIVEN** a change that puts a status box right on a step number
 - **WHEN** CI runs the browser tests
 - **THEN** `boxes.spec.ts` fails and names the box and what it touches
+
 ### Requirement: CLI-185 Every button can be read
 The words of every button and link button SHALL have a contrast of at least 4.5:1 against the colour behind them, on every page, in both themes and both languages. A primary link button on a public page SHALL keep its green background.
 
