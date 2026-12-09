@@ -1291,6 +1291,113 @@ class Console(unittest.TestCase):
             s.close()
             self.post("/api/accounts/remove", {"name": "carry2"})
 
+    # Rule: CON-136
+    # Rule: CON-137
+    def test_a_session_keeps_its_title_through_a_carry_and_only_rename_changes_it(self):
+        sid, carried = "c6c6c6c6-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
+        transcript(sid, WORK, "fix the login page")
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        with open(d / f"{sid}.jsonl", "a") as f:  # Claude Code's first title, then a later one and a compact's summary
+            for row in ({"type": "ai-title", "aiTitle": "Fix the login page", "sessionId": sid}, {"type": "summary", "summary": "Something else"},
+                        {"type": "ai-title", "aiTitle": "Another title", "sessionId": sid}):
+                f.write(json.dumps(row) + "\n")
+        self.post("/api/accounts/add", {"name": "carry4", "token": TOKEN})
+        self.post("/api/settings", {"switch_carry": "text"})
+        s, h, _ = self.chat(sid=sid, account="pc")
+        title = lambda x: next(r["title"] for r in json.loads(self.req("GET", "/api/sessions", h)[2]) if r["id"] == x)
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.assertEqual(title(sid), "Fix the login page")
+            s.send({"t": "account", "name": "carry4"})
+            s.until(lambda e: e.get("t") == "init" and e.get("sid") == carried)
+            s.until(lambda e: e.get("t") == "done")
+            transcript(carried, WORK, "<console-carry>\nx")  # the fake Claude writes no transcript
+            with open(d / f"{carried}.jsonl", "a") as f:
+                f.write(json.dumps({"type": "user", "sessionId": carried, "message": {"role": "user", "content": "[Console thread] The thread \"x\" is done"}}) + "\n")
+            self.assertEqual(title(carried), "Fix the login page")  # the carried session is the same session
+            # CON-137: the old id opens its newest one
+            s2, _, _ = self.chat(sid=sid, account="pc")
+            ev, _ = s2.until(lambda e: e.get("t") == "state")
+            self.assertEqual(ev["sid"], carried)
+            s2.close()
+            # only /rename changes it: nothing goes to Claude, the title is written as Claude Code's own line
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "send", "id": "rn1", "text": "/rename Login work"})
+            ev, _ = s.until(lambda e: e.get("t") == "title")
+            self.assertEqual(ev["title"], "Login work")
+            self.assertFalse(any("rename" in json.dumps(x) for x in fake_log() if "message" in x))
+            self.assertEqual(title(carried), "Login work")
+            rows = [json.loads(x) for x in (d / f"{carried}.jsonl").read_text().splitlines()]
+            self.assertEqual(rows[-1], {"type": "custom-title", "customTitle": "Login work", "sessionId": carried})
+            s.send({"t": "send", "id": "rn2", "text": "/rename"})
+            ev, _ = s.until(lambda e: e.get("t") == "error")
+            self.assertIn("/rename", ev["text"])
+        finally:
+            self.post("/api/settings", {"switch_carry": "auto"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/accounts/remove", {"name": "carry4"})
+
+    # Rule: CON-138
+    def test_a_limit_notice_is_not_chat_content(self):
+        sid, carried = "c7c7c7c7-bbbb-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
+        limit = "You've hit your 5-hour limit · resets 10:10pm (Asia/Tehran)"
+        transcript(sid, WORK, "plan the work")
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        with open(d / f"{sid}.jsonl", "a") as f:  # Claude Code's limit message, and an old console report that quoted it
+            f.write(json.dumps({"type": "user", "sessionId": sid, "message": {"role": "user", "content": "go on"}}) + "\n")
+            f.write(json.dumps({"type": "assistant", "sessionId": sid, "isApiErrorMessage": True, "error": "rate_limit",
+                                "message": {"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": limit}]}}) + "\n")
+            f.write(json.dumps({"type": "user", "sessionId": sid, "message": {"role": "user", "content":
+                                f'[Console thread] The thread "x" stopped with an error. Its last reply:\n{limit}'}}) + "\n")
+        self.post("/api/accounts/add", {"name": "carry5", "token": TOKEN})
+        s, h, _ = self.chat(sid=sid, account="pc")
+        try:
+            items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+            self.assertEqual([i["text"] for i in items if i["kind"] == "notice"], [limit])
+            self.assertFalse(any(limit in i.get("text", "") for i in items if i["kind"] in ("assistant", "user")))
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "ln1", "text": "limit notice"})
+            ev, seen = s.until(lambda e: e.get("t") == "notice")
+            self.assertEqual((ev["kind"], ev["text"]), ("limit", limit))
+            s.until(lambda e: e.get("t") == "state" and e.get("limited"))
+            _, seen2 = s.until(lambda e: e.get("t") == "done")
+            self.assertFalse(any(e.get("t") == "assistant" for e in seen + seen2))  # never Claude's answer
+            # a carry leaves it out; a /compact is told to leave such notices out
+            (TMP / "fake.log").write_text("")
+            self.post("/api/settings", {"switch_carry": "text"})
+            s.send({"t": "account", "name": "carry5"})
+            s.until(lambda e: e.get("t") == "init" and e.get("sid") == carried)
+            s.until(lambda e: e.get("t") == "done")
+            sent = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("<console-carry>"))
+            self.assertIn("User: go on", sent)
+            self.assertNotIn("hit your", sent)
+            s.send({"t": "send", "id": "ln2", "text": "/compact"})
+            s.until(lambda e: e.get("t") == "compact" and e.get("state") == "done")
+            compact = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("/compact"))
+            self.assertIn("usage-limit", compact)
+        finally:
+            self.post("/api/settings", {"switch_carry": "auto"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/accounts/remove", {"name": "carry5"})
+
+    # Rule: CON-139
+    def test_a_thread_stopped_by_the_limit_says_so_and_sends_no_limit_text(self):
+        main, thread = "a5a5a5a5-1222-cccc-dddd-eeeeeeeeeeee", "7c7c7c7c-2222-3333-4444-555555555555"
+        transcript(main, WORK, "plan the walls")
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "tw1", "text": "thread Wall|hit the wall"})
+            ev, _ = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "limited", timeout=20)
+            self.assertEqual((ev["title"], ev["sid"], ev["summary"]), ("Wall", thread, ""))
+            time.sleep(1.5)
+            self.assertFalse(any("hit your" in str((x.get("message") or {}).get("content", "")) for x in fake_log()))
+            got = json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])
+            self.assertEqual([x["state"] for x in got["threads"] if x["title"] == "Wall"], ["limited"])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     def wait_job(self, h, pick):
         for _ in range(100):
             job = pick(json.loads(self.req("GET", "/api/plugins", h)[2]))["job"]

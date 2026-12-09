@@ -92,7 +92,7 @@ reopens on the model it last ran on or was set to (a thread on the Threads model
 Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
 orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
 writes its task; the console starts it on the chat's account and the Threads defaults. The main chat shows a card per
-thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed or Stopped); tap
+thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed, Stopped, or the usage limit with its reset); tap
 it to open the thread, and **‹ Main session** in the thread's bar goes back. When a thread ends a turn, the main session
 gets a console message with the thread's last reply, so it can tell you or hand the next step. A related task goes to
 the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
@@ -129,6 +129,15 @@ After idle time, an account switch or a full account, the whole chat is read aga
   plain text (user messages, replies, one line per tool call, no tool output) in a new session; `text` always, `resume`
   never. Both sessions show as one thread: the Sessions page lists only the new one, its chat shows the old one first.
   A main session's threads are listed in the carried text and move to the new session (CON-135).
+- **One title, one session** (CON-136, CON-137): a session's title is set once, when it starts (Claude Code's first title,
+  else one short title from its first message). A compact, an account switch, a carry, a thread, a model change or a new
+  session id never changes it; only `/rename <name>` typed in the chat does (it writes Claude Code's own `custom-title`
+  line and sends nothing to the AI). A carried session keeps its first title, and a message or open of an old id goes to
+  its newest one.
+- **Limit and error notices are not chat** (CON-138, CON-139): "You've hit your 5-hour limit · resets …" and other API
+  errors show as one red note, never as Claude's answer; they stay out of carries, the other engine's context and a
+  thread's result, and `/compact` is told to leave them out. A thread stopped by the limit says "Usage limit reached ·
+  resets 14:30" on its card; its main session is not sent the limit text.
 - **Plugins** (CON-102, ⚙︎ Settings › Plugins): codebase-memory, RTK and caveman, installed or not; Install runs the
   plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
 - **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 11 on"; open, a toggle
