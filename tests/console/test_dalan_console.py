@@ -1845,6 +1845,102 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertEqual(get("days=5")[0], 400)
         self.assertEqual(get("days=7&engine=gemini")[0], 400)
 
+    # Rule: CON-128
+    def test_session_sources(self):
+        def made(sid, entry, text="where from"):
+            transcript(sid, WORK, text)
+            f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+            f.write_text("".join(json.dumps({**json.loads(x), "entrypoint": entry}, ensure_ascii=False) + "\n" for x in f.read_text().splitlines()))
+        bot, cli_sid, other = "b0b0b0b0-bbbb-cccc-dddd-000000000128", "b1b1b1b1-bbbb-cccc-dddd-000000000128", "b2b2b2b2-bbbb-cccc-dddd-000000000128"
+        made(bot, "sdk-cli", "Unattended review of MR 1")
+        made(cli_sid, "cli")
+        made(other, "sdk-cli")
+        # a program my-bot runs a headless claude, which writes ~/.claude/sessions/PID.json as Claude Code does
+        bins = TMP / "src-bin"
+        bins.mkdir(exist_ok=True)
+        claude = bins / "claude"
+        claude.write_text("#!/usr/bin/env python3\nimport json, os, sys, time\nd = os.path.expanduser('~/.claude/sessions')\nos.makedirs(d, exist_ok=True)\n"
+                          "open(os.path.join(d, f'{os.getpid()}.json'), 'w').write(json.dumps({'pid': os.getpid(), 'sessionId': sys.argv[1], 'entrypoint': 'sdk-cli'}))\n"
+                          "time.sleep(30)\n")
+        bot_py = bins / "my-bot"
+        bot_py.write_text(f"#!/usr/bin/env python3\nimport subprocess\nsubprocess.run([{str(claude)!r}, {bot!r}, '-p', 'review'])\n")
+        for f in (claude, bot_py): f.chmod(0o755)
+        # started from a shell that ends at once: my-bot is the topmost program left above claude (like a service)
+        subprocess.run(["/bin/sh", "-c", f"{bot_py} >/dev/null 2>&1 &"], env=ENV, start_new_session=True)
+        h, _ = self.login()
+        listed = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        end = time.time() + 15
+        while time.time() < end and listed()[bot]["source"] != "app:MyBot": time.sleep(0.3)
+        try:
+            s = listed()
+            self.assertEqual(s[bot]["source"], "app:MyBot")
+            self.assertEqual(s[cli_sid]["source"], "cli")   # Claude Code in a terminal: its entrypoint
+            self.assertEqual(s[other]["source"], "other")   # headless and never seen running: never guessed
+        finally:
+            for f in (HOME / ".claude/sessions").glob("*.json"):  # the fake claude's pid is its file's name
+                if json.loads(f.read_text()).get("sessionId") == bot:
+                    try: os.kill(int(f.stem), 9)
+                    except ProcessLookupError: pass
+        time.sleep(0.5)
+        self.assertEqual(listed()[bot]["source"], "app:MyBot")  # kept after it ended
+        # a session this console makes is the console's, whatever ran it
+        n, _, _ = self.chat(cwd=str(WORK), account="pc")
+        n.until(lambda e: e.get("t") == "state")
+        n.send({"t": "send", "text": "mine"})
+        ev, _ = n.until(lambda e: e.get("t") == "init" and e.get("sid"))
+        n.until(lambda e: e.get("t") == "done")
+        transcript(ev["sid"], WORK, "made here")
+        self.assertEqual(listed()[ev["sid"]]["source"], "console")
+        n.send({"t": "close"}); n.close(); time.sleep(0.3)
+
+    # Rule: CON-130
+    def test_history_turn_lines(self):
+        sid = "c0c0c0c0-bbbb-cccc-dddd-000000000130"
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        d.mkdir(parents=True, exist_ok=True)
+        use = {"input_tokens": 10, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 200, "output_tokens": 50}
+        at = lambda sec: f"2026-12-09T10:00:{sec:02d}.000Z"
+        user = lambda text, sec: {"type": "user", "cwd": str(WORK), "sessionId": sid, "entrypoint": "sdk-cli", "timestamp": at(sec), "message": {"role": "user", "content": text}}
+        answer = lambda mid, sec, stop, text="ok": {"type": "assistant", "cwd": str(WORK), "sessionId": sid, "timestamp": at(sec),
+                                                   "message": {"id": mid, "model": "claude-opus-5-5", "stop_reason": stop, "usage": use, "content": [{"type": "text", "text": text}]}}
+        rows = [user("first", 0), answer("a1", 2, "tool_use"), answer("a1", 2, "tool_use"), answer("a2", 4, "end_turn"),  # a1 on two lines: once
+                user("second", 10), answer("a3", 13, "end_turn"),
+                {"type": "cost-state", "sessionId": sid, "totalCostUSD": 0.5, "startTime": 1, "totalDuration": 3000},
+                user("third", 20), answer("a4", 21, "tool_use")]  # still running: no line
+        (d / f"{sid}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        h, _ = self.login()
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        done = [i for i in items if i["kind"] == "done"]
+        self.assertEqual(len(done), 2)
+        self.assertEqual((done[0]["tokens"], done[0]["ms"], done[0].get("cost")), (2520, 4000, None))
+        self.assertEqual((done[1]["tokens"], done[1]["ms"], done[1]["cost"]), (1260, 3000, 0.5))
+        kinds = [i["kind"] for i in items if i["kind"] in ("user", "done")]
+        self.assertEqual(kinds, ["user", "done", "user", "done", "user"])  # each line after its turn
+
+    # Rule: CON-131
+    def test_token_history_by_app(self):
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        d = TMP / "projects" / str(WORK).replace("/", "-")
+        d.mkdir(parents=True, exist_ok=True)
+        use = {"input_tokens": 1, "cache_read_input_tokens": 2, "cache_creation_input_tokens": 3, "output_tokens": 4}
+        for sid, entry, mid in (("d0d0d0d0-bbbb-cccc-dddd-000000000131", "cli", "z1"), ("d1d1d1d1-bbbb-cccc-dddd-000000000131", "sdk-cli", "z2")):
+            (d / f"{sid}.jsonl").write_text(json.dumps({"type": "assistant", "cwd": str(WORK), "sessionId": sid, "entrypoint": entry, "timestamp": now,
+                                                        "message": {"id": mid, "model": "claude-app-131", "usage": use, "content": []}}) + "\n")
+        h, _ = self.login()
+        get = lambda q: (lambda r: (r[0], json.loads(r[2])))(self.req("GET", "/api/usage/history?" + q, h))
+        status, week = get("days=7")
+        self.assertEqual(status, 200)
+        src = {x["source"]: x for x in week["sources"]}
+        self.assertGreaterEqual(src["cli"]["processed"], 10)
+        self.assertGreaterEqual(src["other"]["processed"], 10)
+        self.assertEqual(sum(x["processed"] for x in week["sources"]), week["total"]["processed"])  # each file once, under one app
+        only = get("days=7&source=cli")[1]
+        self.assertEqual(only["total"]["processed"], src["cli"]["processed"])
+        self.assertEqual({x["source"] for x in only["sources"]}, set(src))  # the picker still lists every app
+        self.assertEqual(get("days=7&source=app:Bad!")[0], 400)
+        self.assertEqual(get("days=7&source=gemini")[0], 400)
+
     # Rule: CON-81
     def test_codex_found_outside_path(self):
         on_path, npm = TMP / "bin" / "codex", HOME / ".npm-global/bin/codex"
