@@ -24,7 +24,7 @@ const prefs = {
 };
 async function prefsSave() {
   const body = prefsOut; prefsOut = null;
-  try { const r = await api("/api/settings", body); S.st = { ...S.st, main_defaults: r.main_defaults, main_saved: true }; }
+  try { const r = await api("/api/settings", body); S.st = { ...S.st, main_defaults: r?.main_defaults ?? S.st.main_defaults, main_saved: true }; }
   catch (e) { toast(e.message, "error"); }
 }
 /** CON-142: once, the defaults this browser kept before (localStorage) go to the PC. */
