@@ -84,7 +84,7 @@ is not cut. ⚙︎ Settings → Chat has two parts (CON-121): **Main session** (
 the sessions you start, kept on this device) and **Threads** (the same for every new thread, kept on the PC), for
 example Sonnet for the main session and Opus for the threads.
 
-### Threads (CON-122 to CON-125)
+### Threads (CON-122 to CON-126)
 
 Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
 orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
@@ -93,8 +93,9 @@ thread (its title, "Working in a thread…", then Done, Has a question, Waiting 
 it to open the thread, and **‹ Main session** in the thread's bar goes back. When a thread ends a turn, the main session
 gets a console message with the thread's last reply, so it can tell you or hand the next step. A related task goes to
 the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
-how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the session list
-marks threads with 🧵. Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
+how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
+Sessions tab list sessions only: a session with threads has a **Threads** button (with their number) just before
+Archive, which lists its threads; tap one to open it (CON-126). Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
 does the work itself, as before.
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:

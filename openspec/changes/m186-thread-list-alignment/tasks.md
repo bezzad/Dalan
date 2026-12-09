@@ -1,0 +1,4 @@
+- [x] 1.1 CON-125, CON-126, CON-127, CLI-184 rules and failing browser tests
+- [x] 1.2 CON-126: sessions only in the lists; the Threads button and its sheet
+- [x] 1.3 CON-127, CLI-184: docs/UI.md "Alignment"; fix every misalignment the test finds
+- [x] 1.4 docs/CONSOLE.md, docs/UI.md, gallery example
