@@ -1566,9 +1566,10 @@ for (const lang of ["en", "fa"] as const) {
 for (const lang of ["en", "fa"] as const) {
   test(`CON-121 Settings has a main session part and a threads part (${lang})`, async ({ page }) => {
     const posts: string[] = [];
+    // Read the state once, before any route: a read inside the handler raced the page and its response was disposed.
+    const state = await (await page.request.get("/console/api/state")).json();
     await page.route("**/console/api/settings", async route => {
       posts.push(route.request().postData() ?? "");
-      const state = await (await page.request.get("/console/api/state")).json();
       await route.fulfill({ json: { ...state, thread_defaults: { on: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
     });
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
