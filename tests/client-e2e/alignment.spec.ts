@@ -1,0 +1,196 @@
+// Rules: CON-126, CON-127, CLI-184
+// docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
+// have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
+// Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
+import { expect, test, type Page } from "@playwright/test";
+import { FIXED_NOW, IDS, projects, sessions } from "./session-fixture";
+
+type Lang = "en" | "fa";
+const TOL = 1;  // px
+
+/** Measures groups in the page. rows: lists whose rows share both edges; groups: controls on one centre line (same size
+ * when `same`), equal gaps when `gaps`; acts: [row selector, action selector] at one distance from the row's end. */
+async function problems(page: Page, spec: { rows?: string[]; groups?: { sel: string; same?: boolean; gaps?: boolean }[]; acts?: [string, string][] }) {
+  return page.evaluate(({ spec, tol }) => {
+    const out: string[] = [];
+    const rtl = document.documentElement.dir === "rtl";
+    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+    const name = (el: Element) => el.id ? "#" + el.id : el.tagName.toLowerCase() + "." + [...el.classList].join(".") + (el.getAttribute("aria-label") ? `[${el.getAttribute("aria-label")}]` : "");
+    const all = (sel: string) => [...document.querySelectorAll(sel)].filter(seen);
+    const off = (a: number, b: number) => Math.abs(a - b) > tol;
+    for (const sel of spec.rows ?? []) {
+      const rows = all(sel).map((el) => [el, el.getBoundingClientRect()] as const);
+      if (!rows.length) out.push(`${sel}: no rows`);
+      const [first, r0] = rows[0] ?? [];
+      for (const [el, r] of rows.slice(1))
+        if (off(r.left, r0!.left) || off(r.right, r0!.right)) out.push(`${sel}: ${name(el)} edges ${r.left}..${r.right} vs ${name(first!)} ${r0!.left}..${r0!.right}`);
+    }
+    for (const g of spec.groups ?? []) {
+      const els = all(g.sel);
+      if (!els.length) { out.push(`${g.sel}: nothing to measure`); continue; }
+      const boxes = els.map((el) => el.getBoundingClientRect()), b0 = boxes[0], mid = (b: DOMRect) => (b.top + b.bottom) / 2;
+      boxes.forEach((b, i) => {
+        if (off(mid(b), mid(b0))) out.push(`${g.sel}: ${name(els[i])} centre ${mid(b)} vs ${name(els[0])} ${mid(b0)}`);
+        if (g.same && (off(b.width, b0.width) || off(b.height, b0.height))) out.push(`${g.sel}: ${name(els[i])} ${b.width}×${b.height} vs ${name(els[0])} ${b0.width}×${b0.height}`);
+      });
+      if (g.gaps && boxes.length > 2) {
+        const sorted = [...boxes].sort((a, b) => a.left - b.left), gaps = sorted.slice(1).map((b, i) => b.left - sorted[i].right);
+        if (gaps.some((x) => off(x, gaps[0]))) out.push(`${g.sel}: unequal gaps ${gaps.join(", ")}`);
+      }
+    }
+    for (const [rowSel, actSel] of spec.acts ?? []) {
+      const ends: [string, number][] = [];
+      for (const row of all(rowSel)) {
+        const acts = [...row.querySelectorAll(actSel)].filter(seen);
+        if (!acts.length) continue;
+        const r = row.getBoundingClientRect(), boxes = acts.map((a) => a.getBoundingClientRect());
+        const end = rtl ? Math.min(...boxes.map((b) => b.left)) - r.left : r.right - Math.max(...boxes.map((b) => b.right));
+        ends.push([name(row) + (row.getAttribute("data-sid") ?? ""), end]);
+        if (end > 32) out.push(`${rowSel}: actions of ${name(row)} are ${end}px from the row's end (mirrored wrong?)`);
+        const mid = (b: DOMRect) => (b.top + b.bottom) / 2;
+        boxes.forEach((b, i) => {
+          if (off(mid(b), mid(boxes[0])) || off(b.height, boxes[0].height) || off(b.width, boxes[0].width)) out.push(`${rowSel}: ${name(acts[i])} not the size or line of ${name(acts[0])}`);
+        });
+      }
+      for (const [n, e] of ends) if (off(e, ends[0][1])) out.push(`${rowSel}: ${n} actions ${e}px from the end vs ${ends[0][1]}px`);
+    }
+    if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push("the page scrolls sideways");
+    return out;
+  }, { spec, tol: TOL });
+}
+
+/* ---- the console ---- */
+const THREADS = (lang: Lang) => [
+  { id: "a31000t1-bbbb-cccc-dddd-eeeeeeeeeeee", thread_of: IDS.work, thread_title: lang === "fa" ? "رفع ورود" : "Fix login", busy: true, active: "console", waiting: false },
+  { id: "a31000t2-bbbb-cccc-dddd-eeeeeeeeeeee", thread_of: IDS.work, thread_title: lang === "fa" ? "نوشتن تست" : "Write the test", busy: false, active: "", waiting: false },
+  { id: "a31000t3-bbbb-cccc-dddd-eeeeeeeeeeee", thread_of: IDS.idle, thread_title: lang === "fa" ? "مرور" : "Review", busy: true, active: "console", waiting: false },
+].map((x) => ({ ...sessions(lang)[1], ...x, title: x.thread_title, project: "Dalan", archived: false, allowed: true, prs: [] }));
+
+async function openConsole(page: Page, lang: Lang, path: string, width = 375) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.clock.setFixedTime(new Date(FIXED_NOW * 1000));
+  await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", "light"); }, lang);
+  await page.route("**/console/api/state", async (route) => {
+    const state = await (await route.fetch()).json(); state.projects = projects; await route.fulfill({ json: state });
+  });
+  await page.route("**/console/api/sessions", (route) => route.fulfill({ json: [...sessions(lang), ...THREADS(lang)] }));
+  await page.goto(path);
+  await page.evaluate(async () => { await document.fonts.ready; });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-126 the Sessions tab lists sessions only; a Threads button before Archive opens the threads (${lang})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/#sessions");
+    await expect(page.locator("#sessions .sess").first()).toBeVisible();
+    for (const th of THREADS(lang)) await expect(page.locator(`#sessions .sess[data-sid="${th.id}"]`)).toHaveCount(0);
+    const card = page.locator(`#sessions .sess[data-sid="${IDS.work}"]`);
+    const acts = card.locator(".sess-act .icon-btn");
+    await expect(acts).toHaveCount(2);
+    await expect(acts.nth(0)).toHaveClass(/threads-btn/);
+    await expect(acts.nth(0).locator(".threads-n")).toHaveText(lang === "fa" ? "۲" : "2");
+    await expect(acts.nth(1)).toHaveAttribute("aria-label", lang === "fa" ? "بایگانی" : "Archive");
+    // just before Archive, on the inline-start side of it (RTL mirrored)
+    const [a, b] = [(await acts.nth(0).boundingBox())!, (await acts.nth(1).boundingBox())!];
+    if (lang === "fa") expect(a.x).toBeGreaterThanOrEqual(b.x + b.width); else expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+    // a session with no thread has no Threads button
+    await expect(page.locator(`#sessions .sess[data-sid="${IDS.limited}"] .threads-btn`)).toHaveCount(0);
+    await acts.nth(0).click();
+    const sheet = page.locator("dialog.threads-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(".thread-row")).toHaveCount(2);
+    await expect(sheet.locator(".thread-row").first()).toContainText(lang === "fa" ? "رفع ورود" : "Fix login");
+    expect(await problems(page, { rows: ["dialog.threads-sheet .thread-row"], groups: [{ sel: "dialog.threads-sheet .pop-head > *" }] })).toEqual([]);
+    await sheet.locator(".thread-row").first().click();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(() => page.evaluate("S.sid")).toBe(THREADS(lang)[0].id);
+  });
+
+  test(`CON-126 the home lists a main session whose thread works, never the thread (${lang})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/");
+    const home = page.locator("#home-active");
+    await expect(home.locator(`.sess[data-sid="${IDS.idle}"]`)).toBeVisible();  // idle itself, its thread works
+    await expect(home.locator(`.sess[data-sid="${IDS.idle}"] .threads-btn`)).toBeVisible();
+    for (const th of THREADS(lang)) await expect(home.locator(`.sess[data-sid="${th.id}"]`)).toHaveCount(0);
+    await expect(home.locator(".sess .sess-act .icon-btn:not(.threads-btn)")).toHaveCount(0);  // the home has no other action
+  });
+
+  for (const width of [375, 1280]) {
+    test(`CON-127 the console is aligned: header, list head, session cards, tabs (${lang}, ${width}px)`, async ({ page }) => {
+      await openConsole(page, lang, "/console/#sessions", width);
+      await expect(page.locator("#sessions .sess").first()).toBeVisible();
+      await page.locator("#btn-archived").click();
+      expect(await problems(page, {
+        rows: width < 800 ? ["#sessions > .sess"] : [],
+        groups: [
+          { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
+          { sel: ".top .icon-btn", same: true },
+          { sel: ".list-head > *" },
+          { sel: ".list-head > .icon-btn", same: true, gaps: true },
+          { sel: ".tabs > button", same: true },
+        ],
+        acts: [["#sessions > .sess", ".sess-act .icon-btn"]],
+      })).toEqual([]);
+    });
+  }
+
+  test(`CON-127 the console home and a chat bar are aligned (${lang})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/");
+    await expect(page.locator("#home-active .sess").first()).toBeVisible();
+    expect(await problems(page, {
+      rows: ["#home-active > .sess"],
+      groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }, { sel: ".top .icon-btn", same: true }],
+      acts: [["#home-active > .sess", ".sess-act .icon-btn"]],
+    })).toEqual([]);
+  });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-127 an open chat is aligned: header, chat bar, thread cards, the threads list, composer (${lang})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/");
+    await page.locator("#home-field .chip").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator("#chat-title")).toBeVisible();
+    await page.evaluate(`onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null });
+      onEvent({ t: 'thread', id: 't2', title: 'Write the test for the payment page and its gateway', state: 'question', sid: 'x2' })`);
+    await expect(page.locator(".thread-card")).toHaveCount(2);
+    await page.locator("#btn-threads").click();
+    await expect(page.locator("#threads-pop")).toBeVisible();
+    expect(await problems(page, {
+      rows: [".thread-card", "#threads-pop .thread-row"],
+      groups: [
+        { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
+        { sel: ".top .icon-btn", same: true },
+        { sel: ".chat-actions > button", same: true, gaps: true },
+        { sel: ".chat-info > *, .chat-actions" },
+        { sel: "#threads-pop .pop-head > *" },
+        { sel: ".composer > button.round, .composer > .anchor:not([hidden]) > button.round", same: true },
+      ],
+    })).toEqual([]);
+  });
+}
+
+test("CON-127 the check names a header button 2 px lower than the others", async ({ page }) => {
+  await openConsole(page, "en", "/console/#sessions");
+  await expect(page.locator("#sessions .sess").first()).toBeVisible();
+  await page.locator("#btn-settings").evaluate((b) => { (b as HTMLElement).style.position = "relative"; (b as HTMLElement).style.top = "2px"; });
+  const found = await problems(page, { groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }] });
+  expect(found.join("\n")).toContain("#btn-settings");
+});
+
+/* ---- the site ---- */
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [375, 1280]) {
+    test(`CLI-184 the site header tools and the list rows are aligned (${lang}, ${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+      await page.goto("/");
+      await expect(page.locator("header .tools").first()).toBeVisible();
+      expect(await problems(page, { groups: [{ sel: "header .tools > *" }, { sel: "header .tools > button.round", same: true, gaps: true }] }), "home").toEqual([]);
+      await page.context().addCookies([{ name: "full", value: "1", url: "http://localhost:4173" }]);
+      await page.goto("/dashboard/bots");
+      await expect(page.locator(".bot-list li").first()).toBeVisible();
+      expect(await problems(page, { rows: [".bot-list > li"], groups: [{ sel: "header .tools > *" }] }), "bots").toEqual([]);
+    });
+  }
+}
