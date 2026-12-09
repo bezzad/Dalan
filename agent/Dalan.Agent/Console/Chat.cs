@@ -530,8 +530,9 @@ sealed partial class Chat : Hub
         Health.Ok();
         Emit(new JsonObject
         {
-            ["t"] = "done", ["subtype"] = o["subtype"]?.DeepClone(), ["error"] = isError, ["cost"] = o["total_cost_usd"]?.DeepClone(),
-            ["ms"] = o["duration_ms"]?.DeepClone(), ["turns"] = o["num_turns"]?.DeepClone(), ["text"] = isError && !noticed ? o["result"]?.DeepClone() : null,
+            ["t"] = "done", ["subtype"] = o["subtype"]?.DeepClone(), ["error"] = isError && !noticed,  // CON-138: the notice said it
+            ["cost"] = o["total_cost_usd"]?.DeepClone(),
+            ["ms"] = o["duration_ms"]?.DeepClone(), ["turns"] = o["num_turns"]?.DeepClone(), ["text"] = isError ? o["result"]?.DeepClone() : null,
             ["tokens"] = o["usage"] is JsonObject tu  // CON-130: the turn's tokens, like a turn line of the history
                 ? tu.Long("input_tokens") + tu.Long("cache_read_input_tokens") + tu.Long("cache_creation_input_tokens") + tu.Long("output_tokens") : null,
         });
