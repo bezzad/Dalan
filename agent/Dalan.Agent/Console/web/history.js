@@ -26,7 +26,7 @@ function openHistory() { popUsage(false); show("tokens"); }
 async function loadHistory() {
   const box = $("#hist");
   if (!hist.data) box.replaceChildren(h("p", { class: "note" }, t("reading")));
-  try { hist.data = await api(`/api/usage/history?days=${hist.days}&engine=${hist.engine}&source=${encodeURIComponent(hist.source)}`); }
+  try { hist.data = await api(`/api/usage/history?days=${hist.days}&engine=${hist.engine}` + (hist.source === "all" ? "" : `&source=${encodeURIComponent(hist.source)}`)); }
   catch (e) {
     if (hist.source !== "all") { hist.source = "all"; store.set("hist.source", "all"); return loadHistory(); }  // a kept app no longer valid
     toast(e.message, "error"); return;

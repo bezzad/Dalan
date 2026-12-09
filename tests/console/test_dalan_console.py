@@ -1886,7 +1886,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         # a session this console makes is the console's, whatever ran it
         n, _, _ = self.chat(cwd=str(WORK), account="pc")
         n.until(lambda e: e.get("t") == "state")
-        n.send({"t": "send", "text": "mine"})
+        n.send({"t": "send", "text": "plain mine"})
         ev, _ = n.until(lambda e: e.get("t") == "init" and e.get("sid"))
         n.until(lambda e: e.get("t") == "done")
         transcript(ev["sid"], WORK, "made here")

@@ -1947,8 +1947,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       { source: "cli", processed: 10_000_000, sessions: 3 }, { source: "other", processed: 2_200_000, sessions: 2 }];
     await page.route("**/console/api/usage/history*", route => {
       const u = new URL(route.request().url());
-      asked.push(u.searchParams.get("source")!);
-      const pick = u.searchParams.get("source")!;
+      const pick = u.searchParams.get("source") || "all";
+      asked.push(pick);
       const n = pick === "all" ? 222_200_000 : sources.find((x) => x.source === pick)!.processed;
       const now = Math.floor(Date.now() / 1000);
       route.fulfill({ json: { days: 30, engine: "all", source: pick, from: now - 30 * 86400, sources,
