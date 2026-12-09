@@ -10,4 +10,4 @@
 
 ## 3. Docs and gate
 - [x] 3.1 ARCHITECTURE.md, UI.md, DESIGN.md, llms.txt
-- [ ] 3.2 CI green on GitHub; review the whole diff; merge; archive m97
+- [x] 3.2 CI green on GitHub; review the whole diff; merge; archive m97

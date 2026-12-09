@@ -2,7 +2,9 @@
 
 ## Purpose
 The Telegram-shaped door for bots: a bot written for Telegram works on Dalan with only the server address and the token changed. It follows Telegram Bot API 10.4 (2026-11-09) and serves only what the core can do.
+
 ## Requirements
+
 ### Requirement: TG-01 Telegram-shaped address and token
 The server SHALL serve Telegram Bot API calls at `/bot<token>/<method>`, at the root of the address as Telegram does, for GET and POST. The token SHALL be the bot's Dalan token (REL-03). The method name SHALL match without regard to letter case. A wrong or malformed token SHALL get HTTP 401 with `{"ok":false,"error_code":401,"description":"Unauthorized"}`, and the call SHALL do nothing.
 
@@ -162,7 +164,7 @@ A `message` whose text has commands SHALL carry `entities` with one `bot_command
 - **THEN** the response is 400 and nothing is stored
 
 ### Requirement: TG-09 Other methods get a clear error
-A method the adapter does not serve SHALL get 400 with `{"ok":false,"error_code":400,"description":"Bad Request: method <name> is not supported by Dalan"}`, and SHALL do nothing. `deleteWebhook` (no webhook to delete), `sendChatAction`, and `setChatMenuButton` with no `menu_button` or type `commands` or `default` SHALL answer `true` and do nothing. A `web_app` menu button SHALL get 400 "Bad Request: web_app menu button is not supported by Dalan".
+A method the adapter does not serve SHALL get 400 with `{"ok":false,"error_code":400,"description":"Bad Request: method <name> is not supported by Dalan"}`, and SHALL do nothing. `deleteWebhook` (no webhook to delete) and `setChatMenuButton` with no `menu_button` or type `commands` or `default` SHALL answer `true` and do nothing. A `web_app` menu button SHALL get 400 "Bad Request: web_app menu button is not supported by Dalan".
 
 #### Scenario: Method Dalan does not have yet
 - **WHEN** a bot calls `sendSticker`, `setWebhook` or `noSuchMethod`
@@ -174,7 +176,7 @@ A method the adapter does not serve SHALL get 400 with `{"ok":false,"error_code"
 
 #### Scenario: Typing
 - **WHEN** a bot calls `sendChatAction` with `chat_id` and `action` "typing"
-- **THEN** the response is 200 with `"result":true`
+- **THEN** the response is 200 with `"result":true`, and the user sees it (TG-28)
 
 #### Scenario: Commands menu button
 - **WHEN** a bot calls `setChatMenuButton` with `menu_button` `{"type":"commands"}`
@@ -464,3 +466,17 @@ The Dalan-only method `sendPasskeyLink` (optional `site`) SHALL make a one-time 
 - **WHEN** the bot calls `sendPasskeyLink`
 - **THEN** the answer is 403 and no message is sent
 
+### Requirement: TG-28 sendChatAction
+`sendChatAction` with `chat_id` and `action` SHALL send the action through the gateway (REL-62) and answer `true`. The actions of REL-62 pass as they are; `record_video_note` SHALL become `record_video`, `upload_video_note` SHALL become `upload_video`, `choose_sticker` and `find_location` SHALL become `typing`. Another action SHALL get 400 "Bad Request: wrong parameter action in request". A chat that is not active SHALL get the error of `sendMessage`.
+
+#### Scenario: Typing
+- **WHEN** a bot calls `sendChatAction` with the `chat_id` of a user who started it and `action` "typing"
+- **THEN** the response is 200 with `"result":true` and the user's stream gets an `action` event "typing"
+
+#### Scenario: Video note
+- **WHEN** a bot calls `sendChatAction` with `action` "upload_video_note"
+- **THEN** the user's stream gets an `action` event "upload_video"
+
+#### Scenario: Wrong action
+- **WHEN** a bot calls `sendChatAction` with `action` "dancing"
+- **THEN** the response is 400 and the `description` is "Bad Request: wrong parameter action in request"

@@ -1,7 +1,0 @@
-- [x] 1.1 CON-119..CON-125 rules and failing tests (console black-box, browser)
-- [x] 1.2 CON-119: the header account follows the page; the chat's account button moves to the header
-- [x] 1.3 CON-120: the model chip and menu in the second bar
-- [x] 1.4 CON-121: Settings → Chat in two parts; thread settings on the PC
-- [x] 1.5 CON-122, CON-125: the orchestrator prompt, the thread marker, threads started and fed
-- [x] 1.6 CON-123, CON-124: thread cards, states, back button, the threads list, the main session told
-- [x] 1.7 docs/CONSOLE.md, docs/UI.md, memory

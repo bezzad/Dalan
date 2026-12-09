@@ -1,6 +1,0 @@
-- [x] 1.1 CON-103, CON-115..CON-117 rules and failing tests (console black-box, browser)
-- [x] 1.2 CON-103: toggles: off commands, cut text, remove paths; latest version on each turn-on
-- [x] 1.3 CON-115: re-index after a turn that changed files, its settings
-- [x] 1.4 CON-116: Claude plugins per project with --scope local
-- [x] 1.5 CON-117: the folded plugins row and the chip grid
-- [x] 1.6 docs/CONSOLE.md, docs/UI.md
