@@ -1633,6 +1633,84 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+// CON-132: Claude's AskUserQuestion is a question form, not Allow/Deny; Send gives the answers, Cancel says there is none
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-132 Claude's questions open a form and send real answers (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const sent: any[] = [];
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream") && (r.postData() ?? "").includes('"answer"'))
+      sent.push(...JSON.parse(r.postData()!).msgs.filter((m: any) => m.t === "answer")); });
+    await openNewSession(page, lang, "light");
+    const ev = { t: "question", id: "q1", questions: [
+      { header: "Colour", question: "Which colour?", multiSelect: false, options: [{ label: "Green", description: "brand" }, { label: "Blue", description: "calm" }] },
+      { header: "Sizes", question: "Which sizes?", multiSelect: true, options: [{ label: "S", description: "phone" }, { label: "M", description: "tablet" }] }] };
+    await page.evaluate(`onEvent(${JSON.stringify(ev)})`);
+    await expect(page.locator(".perm.ask")).toBeVisible();
+    // the tool's card is in words, never raw JSON, and reads in its own direction
+    await page.evaluate("onEvent({ t: 'tool', id: 'tu1', name: 'AskUserQuestion', summary: 'کدام رنگ؟', input: { questions: [{ header: 'رنگ', question: 'کدام رنگ؟', multiSelect: false, options: [{ label: 'سبز', description: 'برند' }, { label: 'آبی', description: 'آرام' }] }] } })");
+    const tool = page.locator(".tool.ask");
+    await expect(tool).toContainText("کدام رنگ؟");
+    await expect(tool).toContainText("سبز · آبی");
+    await expect(tool).not.toContainText("{");
+    await expect(tool.locator("li").first()).toHaveAttribute("dir", "auto");
+    expect(await tool.locator(".ask-question").first().evaluate(el => getComputedStyle(el).direction)).toBe("rtl");
+    await expect(page.locator(".perm.ask .allow, .perm.ask .deny")).toHaveCount(0);  // never Allow/Deny
+    const form = page.locator("dialog.ask-sheet");
+    await expect(form).toBeVisible();
+    await expect(form.locator(".ask-head")).toHaveText(["Colour", "Sizes"]);
+    await expect(form.locator('input[type="radio"]')).toHaveCount(3);  // two options and Other
+    await expect(form.locator('input[type="checkbox"]')).toHaveCount(3);
+    await expect(form.locator(".note").first()).toHaveText("brand");
+    const send = form.locator('button[value="send"]');
+    await expect(send).toBeDisabled();
+    await form.locator(".ask-option", { hasText: "Green" }).click();
+    await expect(send).toBeDisabled();  // the second question still waits
+    await form.locator(".ask-option", { hasText: "phone" }).click();
+    await form.locator(".ask-q").nth(1).locator(".ask-other-text").fill("XL");
+    await expect(send).toBeEnabled();
+    expect(await form.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);  // no sideways scroll at 320px
+    await send.click();
+    await expect(form).toHaveCount(0);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ t: "answer", id: "q1", answers: { "Which colour?": "Green", "Which sizes?": "S, XL" } });
+    await page.evaluate("onEvent({ t: 'question_done', id: 'q1', answers: { 'Which colour?': 'Green', 'Which sizes?': 'S, XL' }, cancelled: false })");
+    await expect(page.locator(".perm.ask.done")).toContainText(lang === "fa" ? "جواب داده شد" : "Answered");
+    await page.evaluate(`onEvent({ t: 'result', id: 'tu1', error: false, text: 'Your questions have been answered: "کدام رنگ؟"="سبز". You can now continue with these answers in mind.' })`);
+    await expect(tool.locator(".ask-out")).toContainText("کدام رنگ؟");
+    await expect(tool.locator(".ask-out b")).toHaveText("سبز");
+    await expect(tool).not.toContainText("You can now continue");
+    await page.evaluate("onEvent({ t: 'tool', id: 'tu2', name: 'AskUserQuestion', summary: 'x', input: { questions: [] } })");
+    await page.evaluate("onEvent({ t: 'result', id: 'tu2', error: false, text: 'The user did not answer the questions.' })");
+    await expect(page.locator(".tool.ask").nth(1).locator(".ask-out")).toContainText(lang === "fa" ? "بی‌جواب بسته شد" : "Closed without an answer");
+    // a second question: Esc keeps it, the card opens it again, Cancel tells Claude there is no answer
+    await page.evaluate(`onEvent(${JSON.stringify({ ...ev, id: "q2" })})`);
+    await expect(form).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    expect(sent.length).toBe(1);
+    await page.locator(".perm.ask:not(.done) .open-ask").click();
+    await form.locator('button[value="skip"]').click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toMatchObject({ t: "answer", id: "q2", cancel: true });
+  });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-132 the gallery opens the question form (${lang})`, async ({ page }) => {
+    await page.addInitScript(l => localStorage.setItem("dalan.lang", l), lang);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/console/#gallery");
+    await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
+    await page.locator("#gallery-ask").click();
+    const form = page.locator("dialog.ask-sheet");
+    await expect(form).toBeVisible();
+    await expect(form.locator(".ask-q")).toHaveCount(2);
+    expect(await form.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+    await form.locator('button[value="skip"]').click();
+    await expect(form).toHaveCount(0);
+  });
+}
+
 // CON-95: a pick shows "switched" only when the console's state confirms it; the chip waits with a moving skeleton.
 async function openWithWork(page: Page, lang: "en" | "fa", wait = 30) {
   await page.route("**/console/api/state", async route => {

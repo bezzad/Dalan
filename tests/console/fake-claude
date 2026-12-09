@@ -108,6 +108,19 @@ for line in sys.stdin:
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok: " + text[6:]}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
+    if text == "ask me":  # CON-132: AskUserQuestion; the reply says what came back
+        qs = [{"header": "Colour", "question": "Which colour?", "multiSelect": False, "options": [{"label": "Green", "description": "brand"}, {"label": "Blue", "description": "calm"}]},
+              {"header": "Sizes", "question": "Which sizes?", "multiSelect": True, "options": [{"label": "S", "description": "phone"}, {"label": "M", "description": "tablet"}]}]
+        out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t5", "name": "AskUserQuestion", "input": {"questions": qs}}]}})
+        r = ask("r5", "AskUserQuestion", {"questions": qs})
+        got = (r.get("updatedInput") or {}).get("answers") if r["behavior"] == "allow" else None
+        # Claude Code 2.1.337's own words for the tool's result
+        said = ("Your questions have been answered: " + ", ".join(f'"{q}"="{a}"' for q, a in got.items()) + ". You can now continue with these answers in mind."
+                if got else "The user did not answer the questions." if r["behavior"] == "allow" else "denied: " + r.get("message", ""))
+        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t5", "content": said, "is_error": r["behavior"] != "allow"}]}})
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "heard " + said}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
     if text == "calm":  # CON-100: the account is fine again
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.1, "resetsAt": 1797120000}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
