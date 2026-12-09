@@ -1317,8 +1317,8 @@ class Console(unittest.TestCase):
             self.assertEqual(title(carried), "Fix the login page")  # the carried session is the same session
             # CON-137: the old id opens its newest one
             s2, _, _ = self.chat(sid=sid, account="pc")
-            ev, _ = s2.until(lambda e: e.get("t") == "state")
-            self.assertEqual(ev["sid"], carried)
+            _, seen = s2.until(lambda e: e.get("t") == "prs")  # the join's own state comes after the chat's backlog, before its PRs
+            self.assertEqual([e for e in seen if e.get("t") == "state"][-1]["sid"], carried)
             s2.close()
             # only /rename changes it: nothing goes to Claude, the title is written as Claude Code's own line
             (TMP / "fake.log").write_text("")
