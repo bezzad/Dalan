@@ -1638,7 +1638,8 @@ for (const lang of ["en", "fa"] as const) {
   test(`CON-132 Claude's questions open a form and send real answers (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     const sent: any[] = [];
-    page.on("request", r => { if (r.url().endsWith("/console/api/stream") && (r.postData() ?? "").includes('"answer"')) sent.push(JSON.parse(r.postData()!)); });
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream") && (r.postData() ?? "").includes('"answer"'))
+      sent.push(...JSON.parse(r.postData()!).msgs.filter((m: any) => m.t === "answer")); });
     await openNewSession(page, lang, "light");
     const ev = { t: "question", id: "q1", questions: [
       { header: "Colour", question: "Which colour?", multiSelect: false, options: [{ label: "Green", description: "brand" }, { label: "Blue", description: "calm" }] },
