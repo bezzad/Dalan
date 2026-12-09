@@ -10,6 +10,7 @@
     <Compile Include="$(UiSource)/src/Sites/Dalan.Sites/Proxy/SitePages.cs" />
     <Compile Include="$(UiSource)/src/Sites/Dalan.Sites/UiStyles.cs" Condition="Exists('$(UiSource)/src/Sites/Dalan.Sites/UiStyles.cs')" />
     <EmbeddedResource Include="$(UiSource)/src/Sites/Dalan.Sites/Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
+    <EmbeddedResource Include="$(UiSource)/src/Sites/Dalan.Sites/Passkeys/device.js" LogicalName="Dalan.Sites.Passkeys.device.js" Condition="Exists('$(UiSource)/src/Sites/Dalan.Sites/Passkeys/device.js')" />
     <EmbeddedResource Include="$(UiSource)/ui/tokens.css;$(UiSource)/ui/controls.css"
                       LogicalName="Dalan.Sites.Ui.%(Filename)%(Extension)" Condition="Exists('$(UiSource)/ui/tokens.css')" />
     <EmbeddedResource Include="$(UiSource)/ui/not-found.css" LogicalName="Dalan.Sites.Ui.not-found.css" Condition="Exists('$(UiSource)/ui/not-found.css')" />

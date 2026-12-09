@@ -14,6 +14,7 @@
     <EmbeddedResource Include="../../../ui/tokens.css;../../../ui/controls.css;../../../ui/not-found.css" LogicalName="Dalan.Sites.Ui.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../../client/public/dalan-tunnel.webp" LogicalName="Dalan.Sites.Ui.dalan-tunnel.webp" />
     <EmbeddedResource Include="Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
+    <EmbeddedResource Include="Passkeys/device.js" LogicalName="Dalan.Sites.Passkeys.device.js" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Admin/Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />

@@ -899,6 +899,9 @@ public class PasskeyTests(PostgresServer postgres)
         var html = await page.Content.ReadAsStringAsync(Cancel);
         Assert.Contains("Add a device", html);
         Assert.Contains("Approve a computer", html);
+        // The real script (device.js) is in the page, and the toast every action ends in.
+        Assert.Contains("/.dalan/passkey/approve", html);
+        Assert.Contains("id=\"toast\"", html);
         Assert.Contains("frame-ancestors 'none'", page.Headers.GetValues("Content-Security-Policy").Single());
         Assert.Equal(HttpStatusCode.OK, made.StatusCode);
         var link = await JsonOf(made);

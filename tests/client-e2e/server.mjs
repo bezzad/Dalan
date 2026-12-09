@@ -180,6 +180,8 @@ function consoleAnswer(request, response, path) {
 // The cookie `mark=1` is the device mark (SITE-54). The options name the credential "cred1" (base64url Y3JlZDE), which the spec
 // may put in Chromium's virtual authenticator; the calls that finish answer where the page goes next.
 const passkeyScript = join(uiRoot, "src/Sites/Dalan.Sites/Passkeys/passkey.js");
+const deviceScript = join(uiRoot, "src/Sites/Dalan.Sites/Passkeys/device.js");
+let deviceCodes = 0;
 const challenge = Buffer.from("challenge-challenge-challenge-32").toString("base64url");
 function passkeyAnswer(request, response, path) {
   if (!path.startsWith("/.dalan/passkey")) return false;
@@ -193,7 +195,34 @@ function passkeyAnswer(request, response, path) {
       excludeCredentials: [{ type: "public-key", id: "Y3JlZDE" }] });
     else if (path === "/.dalan/passkey/login") json({ next: "/passkey-done?by=login" });
     else if (path === "/.dalan/passkey/register") json({ next: "/passkey-done?by=register" });
+    else if (path === "/.dalan/passkey/device") {
+      deviceCodes++;
+      json({ url: `http://localhost:4173/.dalan/passkey/register#token${deviceCodes}`, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" data-code="${deviceCodes}"><rect width="29" height="29" fill="#ffffff"/><path fill="#000000" d="M4 4h7v7H4zM18 4h7v7h-7zM4 18h7v7H4z"/></svg>` });
+    }
+    else if (path === "/.dalan/passkey/approve") {
+      let text = "";
+      request.on("data", part => { text += part; });
+      request.on("end", () => {
+        const { code } = JSON.parse(text || "{}");
+        if (code === "123456") json({ site: "console" });
+        else response.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "code_not_found" }));
+      });
+    }
     else response.writeHead(404).end();
+    return true;
+  }
+  if (path === "/.dalan/passkey/device") {
+    // SITE-61, SITE-62: the device page with its real script (device.js) under the production CSP: only the nonce runs.
+    const lang = /(?:^|; )lang=en/.test(request.headers.cookie ?? "") ? "en" : "fa";
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; script-src 'nonce-n1'; style-src 'nonce-n1'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" })
+      .end(`<!doctype html><html lang="${lang}" dir="${lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><title>device</title></head><body>
+<main data-kind="device" data-back="/"><h1>Add a device</h1><div id="qr" role="img" aria-label="QR"></div><p id="left"></p>
+<button id="copy" type="button">Copy link</button><button id="new" type="button">New code</button>
+<input id="code" maxlength="6" aria-label="Code"><button id="approve" type="button">Approve the computer</button>
+<a id="back" href="/">Back</a></main><div id="toast" role="status" hidden></div>
+<script nonce="n1">${readFileSync(deviceScript, "utf8")}</script></body></html>`);
     return true;
   }
   const kind = path === "/.dalan/passkey/register" ? "register" : path === "/.dalan/passkey" ? "login" : "";
