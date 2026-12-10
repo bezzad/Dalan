@@ -91,7 +91,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       const before = beforeRoot ? entry.before : undefined;
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
-      if (entry.settings) await page.locator('.tabs [data-view="settings"]').click();
+      if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
       await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
       if (entry.activeConsole) {
         await page.locator(entry.ready).first().click();
