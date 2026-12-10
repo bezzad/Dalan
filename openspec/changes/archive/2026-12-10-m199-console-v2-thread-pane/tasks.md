@@ -19,12 +19,14 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
       CON-151, browser and alignment tests in both languages, docs/CONSOLE-UI.md
 - [x] 5. m198: one main session per project, nothing deleted (CON-152; owner's pick on a card: the newest
       session with threads)
-- [ ] 6. m199 (this change): projects-first navigation (phone bottom nav, back stack, edge swipe); on a desktop the thread opens in a
-      second pane beside the main session (owner, 2026-12-10, after the Claude app's thread view; the prototype has no
-      split view, so this is the one owner-asked addition), on a phone full screen with Back
-- [ ] 7. m200: swipe a message to reply, the reply kept with the message
-- [ ] 8. m201: chat list cards with Pin and Archive inside, source filter beside Search
-- [ ] 9. m202: usage as two concentric rings, non-modal popover
-- [ ] 10. m203: Settings (one title, General first, Updates in Console, Devices, project settings), new-project form
+- [x] 6. m199: on a desktop (1100px or more) the thread opens in a second pane beside the main session, both live
+      (owner, 2026-12-10, after the Claude app's thread view; the prototype has no split view, so this is the one
+      owner-asked addition), on a phone full screen with Back. Done: CON-153, browser test in both languages,
+      `frame-ancestors 'self'` for the pane, docs/CONSOLE.md and docs/CONSOLE-UI.md
+- [ ] 6b. m200: projects-first navigation (phone bottom nav Projects / Chat / Terminal / Settings, back stack, edge swipe)
+- [ ] 7. m201: swipe a message to reply, the reply kept with the message
+- [ ] 8. m202: chat list cards with Pin and Archive inside, source filter beside Search
+- [ ] 9. m203: usage as two concentric rings, non-modal popover
+- [ ] 10. m204: Settings (one title, General first, Updates in Console, Devices, project settings), new-project form
 - [ ] 11. Final check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360, both languages and
       themes; archive m195

@@ -94,7 +94,8 @@ Like a project in Claude desktop, the main session of a project only talks with 
 orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
 writes its task; the console starts it on the chat's account and the Threads defaults. The main chat shows a card per
 thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed, Stopped, or the usage limit with its reset); tap
-it to open the thread, and **‹ Main session** in the thread's bar goes back. When a thread ends a turn, the main session
+it to open the thread, and **‹ Main session** in the thread's bar goes back. On a wide screen (1100px or more) the
+thread opens in a second pane beside the main session, both live, and its ✕ closes only the pane (CON-153). When a thread ends a turn, the main session
 gets a console message with the thread's last reply, so it can tell you or hand the next step. A related task goes to
 the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
 how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
@@ -372,6 +373,8 @@ by hand (`dalan console serve` and `dalan http` in two processes), it works on L
   during a turn (`codex exec`).
 - **Shell**: on by default, ⚙︎ Settings or `dalan console shell off` turns it off, never as root, needs a fresh passkey login,
   closes when idle.
+- **Frames**: only the console's own page may frame it (`frame-ancestors 'self'`, for the thread's pane); another
+  site never can.
 - **No foreign host**: the page, fonts and terminal library are embedded in the agent file.
 - **New devices**: only from a device with the passkey (Settings > Add a device) or on the computer with sudo
   (`dalan passkey link`); the console's lock keeps the name on this computer (SITE-60 to SITE-62, AGT-35, AGT-36).
