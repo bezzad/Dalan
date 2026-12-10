@@ -1437,6 +1437,56 @@ test("CON-77 every text of a turn shows in its order; a missed event reloads the
 // CON-75: one account menu in two places: the header's usage button (the app's default) and the session's chip (this chat).
 // The same rows: the accounts without This PC, then the local models; a local model in the chat, then back to Claude.
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-157 usage as two concentric rings with a non-modal panel (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
+      state.default_account = "work";
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", error: "not signed in" },
+      { name: "work", five_hour: { used: 30, resets_at: "2026-12-06T22:00:00Z" }, seven_day: { used: 90, resets_at: "2026-12-08T10:00:00Z" } },
+    ] }));
+    await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
+    await page.goto("/console/");
+    const head = page.locator("#btn-usage");
+    await expect(head).toBeVisible();
+    // the outer ring is the 5 hours (30%), the inner one the week (90%, red)
+    const five = head.locator('circle.value[data-window="five-hour"]'), week = head.locator('circle.value[data-window="seven-day"]');
+    await expect(five).toHaveAttribute("r", "16");
+    await expect(five).toHaveAttribute("stroke-dasharray", "30 100");
+    await expect(week).toHaveAttribute("r", "11");
+    await expect(week).toHaveAttribute("stroke-dasharray", "90 100");
+    await expect(week).toHaveClass(/bad/);
+    // each number takes its own colour
+    await expect(head.locator(".usage-num")).toHaveText(lang === "fa" ? "۳۰% · ۹۰%" : "30% · 90%");
+    await expect(head.locator('.usage-num [data-window="five-hour"]')).toHaveClass("ok");
+    await expect(head.locator('.usage-num [data-window="seven-day"]')).toHaveClass("bad");
+    // the panel is a non-modal dialog: the chosen account under its title, Close, and its actions at the foot
+    await head.click();
+    const pop = page.locator("#usage-pop");
+    await expect(pop).toBeVisible();
+    await expect(pop).toHaveAttribute("role", "dialog");
+    await expect(pop).toHaveAttribute("aria-modal", "false");
+    await expect(pop.locator(".pop-title .note")).toHaveText("Work");
+    await expect(pop.locator(".pop-actions .button")).toHaveCount(2);
+    expect(await page.evaluate(() => document.querySelector("dialog[open]") === null)).toBe(true);
+    const box = (await pop.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    // the page under it stays usable: a tab works at once
+    await page.locator('.tabs [data-view="settings"]').click();
+    await expect(pop).toBeHidden();
+    await expect(page.locator("#view-settings")).toBeVisible();
+    await page.locator('.tabs [data-view="chat"]').click();
+    await head.click();
+    await pop.locator(".pop-close").click();
+    await expect(pop).toBeHidden();
+    await expect(head).toBeFocused();
+  });
+
   test(`CON-75 one account menu with the local models, in the header and the session (${lang}, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.route("**/console/api/state", async route => {

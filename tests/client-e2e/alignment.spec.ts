@@ -172,6 +172,19 @@ for (const lang of ["en", "fa"] as const) {
 }
 
 for (const lang of ["en", "fa"] as const) {
+  test(`CON-157 the account panel's head and actions are aligned (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openConsole(page, lang, "/console/");
+    await page.locator("#btn-usage").click();
+    await expect(page.locator("#usage-pop")).toBeVisible();
+    expect(await problems(page, {
+      rows: ["#usage-pop .account-option"],
+      groups: [{ sel: "#usage-pop .pop-head > *" }, { sel: "#usage-pop .pop-actions > *", same: true, gaps: true }],
+    })).toEqual([]);
+  });
+}
+
+for (const lang of ["en", "fa"] as const) {
   test(`CON-127 CON-150 the task checklist and its line above the box are aligned (${lang})`, async ({ page }) => {
     const tk = (state: string, priority = "normal") => [{ id: "k" + state, task: "x", priority, created: 1, state }];
     const threads = [{ id: "t1", title: "Fix login", state: "done", sid: "s1", tasks: tk("done") },
