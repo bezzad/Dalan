@@ -513,6 +513,48 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+// CON-159: every screen fits each approved size, in both languages: no sideways scroll, no clipped title.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-159 every screen fits every approved size (${lang})`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/console/");
+    await page.locator("#home-project .chip, #home-field .chip").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator("#chat-title")).toBeVisible();
+    await page.evaluate(`onEvent({ t: 'assistant', text: 'Two threads.', threads: ['Fix login', 'Write the test for the payment page and its gateway'] });
+      onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null });
+      onEvent({ t: 'thread', id: 't2', title: 'Write the test for the payment page and its gateway', state: 'question', sid: 'x2' })`);
+    const fits = async (where: string) => {
+      const bad = await page.evaluate(() => {
+        const out: string[] = [];
+        if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push("page scrolls sideways");
+        for (const el of document.querySelectorAll<HTMLElement>("h1, h2, .card-title, #chat-title, .set-label, .project-copy strong")) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || getComputedStyle(el).visibility === "hidden" || el.closest("[hidden], .sr-only")) continue;
+          if (r.left < -1 || r.right > innerWidth + 1) out.push(`${el.tagName}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
+        }
+        return out;
+      });
+      expect(bad, where).toEqual([]);
+    };
+    for (const [w, hgt] of [[320, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [740, 360]] as const) {
+      await page.setViewportSize({ width: w, height: hgt });
+      for (const view of ["projects", "settings", "term"] as const) {
+        await page.locator(`.tabs [data-view="${view}"]`).click();
+        await fits(`${view} at ${w}×${hgt}`);
+      }
+      await page.locator('.tabs [data-view="chat"]').click();  // the open chat
+      if (!(await page.locator("#view-chat").isVisible())) await page.locator('.tabs [data-view="chat"]').click();
+      await fits(`chat at ${w}×${hgt}`);
+      await page.locator('.tabs [data-view="chat"]').click();  // the chat list
+      await fits(`chat list at ${w}×${hgt}`);
+    }
+  });
+}
+
 // CON-79: System follows the device; Light and Dark are kept.
 test("CON-79 the System theme follows the device", async ({ page }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "en"); localStorage.setItem("dalan.theme", "dark"); sessionStorage.setItem("seeded", "1"); } });
@@ -1118,8 +1160,9 @@ for (const lang of ["en", "fa"] as const) {
         expect(acct.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
         const statusRight = Math.max(acct.x + acct.width, project.x + project.width);
         for (const b of actions) expect(b.x).toBeGreaterThanOrEqual(statusRight);
-        expect(Math.max(...actions.map(b => b.x + b.width))).toBeGreaterThan(viewport.width - 40);
-        expect(Math.min(acct.x, project.x)).toBeLessThan(40);
+        const pane = await box("#view-chat");  // CON-159: on its side the phone has the dock, so the chat's own edges count
+        expect(Math.max(...actions.map(b => b.x + b.width))).toBeGreaterThan(pane.x + pane.width - 40);
+        expect(Math.min(acct.x, project.x)).toBeLessThan(pane.x + 40);
         for (const b of boxes) {
           expect(b.x).toBeGreaterThanOrEqual(0);
           expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
