@@ -25,7 +25,8 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
       `frame-ancestors 'self'` for the pane, docs/CONSOLE.md and docs/CONSOLE-UI.md
 - [x] 6b. m200: projects-first navigation (phone bottom nav Projects / Chat / Terminal / Settings, a dock on a computer,
       back stack, edge swipe). Done: CON-154, CON-68 modified, browser and alignment tests in both languages, docs
-- [ ] 7. m201 (this change): swipe a message to reply, the reply kept with the message
+- [x] 7. m201: swipe a message to reply, the reply kept with the message. Done: CON-155, browser test in both
+      languages, docs
 - [ ] 8. m202: chat list cards with Pin and Archive inside, source filter beside Search
 - [ ] 9. m203: usage as two concentric rings, non-modal popover
 - [ ] 10. m204: Settings (one title, General first, Updates in Console, Devices, project settings), new-project form
