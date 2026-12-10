@@ -120,14 +120,13 @@ for (const lang of ["en", "fa"] as const) {
       await expect(page.locator("#sessions .sess").first()).toBeVisible();
       await page.locator("#btn-archived").click();
       expect(await problems(page, {
-        rows: width < 800 ? ["#sessions > .sess, #sessions > .sec-head"] : ["#sessions > .sec-head"],
+        rows: width < 800 ? ["#sessions > .sess, #sessions > .sec-head"] : ["#sessions > .sec-head", "nav.tabs > button"],  // CON-154: a dock on a computer
         groups: [
           { sel: "#sessions > button.sec-head:first-of-type > *" },  // CON-129: chevron, title and count on one line
           { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
-          { sel: ".top .icon-btn", same: true },
           { sel: ".list-head > *" },
           { sel: ".list-head > .icon-btn", same: true, gaps: true },
-          { sel: ".tabs > button", same: true },
+          ...(width < 800 ? [{ sel: ".tabs > button", same: true }] : []),  // CON-154: the bottom bar on a phone
         ],
         acts: [["#sessions > .sess", ".sess-act .icon-btn"]],
       })).toEqual([]);
@@ -139,7 +138,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#home-active .sess").first()).toBeVisible();
     expect(await problems(page, {
       rows: ["#home-active > .sess"],
-      groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }, { sel: ".top .icon-btn", same: true }],
+      groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }],
       acts: [["#home-active > .sess", ".sess-act .icon-btn"]],
     })).toEqual([]);
   });
@@ -194,12 +193,12 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-test("CON-127 the check names a header button 2 px lower than the others", async ({ page }) => {
-  await openConsole(page, "en", "/console/#sessions");
+test("CON-127 the check names a tab 2 px lower than the others", async ({ page }) => {
+  await openConsole(page, "en", "/console/#sessions", 375);
   await expect(page.locator("#sessions .sess").first()).toBeVisible();
-  await page.locator("#btn-settings").evaluate((b) => { (b as HTMLElement).style.position = "relative"; (b as HTMLElement).style.top = "2px"; });
-  const found = await problems(page, { groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }] });
-  expect(found.join("\n")).toContain("#btn-settings");
+  await page.locator('.tabs [data-view="term"]').evaluate((b) => { (b as HTMLElement).style.position = "relative"; (b as HTMLElement).style.top = "2px"; });
+  const found = await problems(page, { groups: [{ sel: ".tabs > button" }] });
+  expect(found.join("\n")).toContain("Terminal");
 });
 
 /* ---- the site ---- */

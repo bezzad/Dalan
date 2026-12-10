@@ -412,7 +412,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       await route.fulfill({ json: { default_account: st.default_account } });
     });
     await page.goto("/console/#chat");
-    await page.locator("#btn-settings").click();
+    await page.locator('.tabs [data-view="settings"]').click();
     await expect(page).toHaveURL(/#settings$/);
     await expect(page.locator("#set-home details")).toHaveCount(0);   // nothing folds in the list
     await expect(page.locator("#set-home")).toBeVisible();
@@ -1052,7 +1052,7 @@ for (const lang of ["en", "fa"] as const) {
           const label = page.locator("#chat-title .title-text");
           await expect.poll(() => label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
         }
-        const settings = page.locator("#btn-settings");
+        const settings = page.locator('.tabs [data-view="settings"]');
         const account = page.locator("#chat-model");  // CON-120: the bar shows the chat's model; its account is in the header (CON-119)
         await expect(settings).toBeVisible();
         await expect(account).toBeVisible();
@@ -1151,7 +1151,7 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     ] }));
     await openNewSession(page, lang, theme);
     const header = page.locator(".top");
-    await expect(header.locator("#btn-settings")).toBeVisible();
+    await expect(page.locator('.tabs [data-view="settings"]')).toBeVisible();
     await expect(header.locator(".build")).toBeVisible();
     await expect(header.locator("#chat-acct")).toBeVisible();  // CON-119: inside a chat the header is the chat's account
     await expect(header.locator("#chat-acct .usage-num")).toHaveText(lang === "fa" ? "۰% · ۱۰۰%" : "0% · 100%");
@@ -1245,7 +1245,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await shows("#chat-project .badge .proj-label", "bot", "violet");
     await expect(page.locator("#chat-project .badge")).toHaveText("ArcaneBot");
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
-    await page.locator("#btn-settings").click();
+    await page.locator('.tabs [data-view="settings"]').click();
     await page.locator('#set-home .set-row[data-page="folders"]').click();
     await page.locator("#card-folders .proj-pick").click();
     const picker = page.locator("dialog.modal");
@@ -1452,7 +1452,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await openNewSession(page, lang, theme);
     const chip = page.locator("#chat-acct"), head = page.locator("#btn-usage");
     const choices = (pop: string) => page.locator(`${pop} .account-option`).evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
-    const tab = (view: string) => page.locator(`.tabs [data-view="${view}"]`).click();
+    const tab = (view: string) => page.locator(`.tabs [data-view="${view === "sessions" ? "chat" : view}"]`).click();  // CON-154: Chat toggles the list and the chat
     // CON-119: inside the chat the header's account is the chat's own; the app's default is not shown there
     await expect(page.locator(".top #chat-acct")).toBeVisible();
     await expect(head).toBeHidden();
@@ -1536,7 +1536,7 @@ for (const lang of ["en", "fa"] as const) {
     // in the chat: the chat's account (This PC); on the sessions list: the app's default (Work)
     await expect(page.locator("#chat-acct")).toBeVisible();
     await expect(page.locator("#chat-acct")).toHaveAttribute("title", lang === "fa" ? /همین PC/ : /This PC/);
-    await page.locator('.tabs [data-view="sessions"]').click();
+    await page.locator('.tabs [data-view="chat"]').click();  // CON-154: in a chat, Chat shows the list
     await expect(page.locator("#chat-acct")).toBeHidden();
     await expect(page.locator("#btn-usage")).toBeVisible();
     await expect(page.locator("#btn-usage")).toHaveAttribute("title", /Work/);
@@ -1832,6 +1832,75 @@ for (const lang of ["en", "fa"] as const) {
     await expect(pane).toBeHidden();
     await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
     await expect(page.locator("#btn-main")).toBeVisible();
+  });
+}
+
+// CON-154: projects first: Projects, Chat, Terminal, Settings; Back (button or a swipe from the back edge) walks the stack
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-154 projects-first navigation with a back stack and an edge swipe (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
+    await page.route("**/console/api/state", async route => {
+      const st = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...st, project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main, main_title: "Session one", threads: [{ id: "t1", title: "Fix login", state: "working", sid: "thread-1" }] } }));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "assistant", text: 'One thread.\n[[console:thread]] {"title":"Fix login","task":"fix it"}' }] } }));
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#projects");
+    const tabs = page.locator("nav.tabs > button");
+    await expect(tabs).toHaveCount(4);
+    expect(await tabs.evaluateAll(bs => bs.map(b => (b as HTMLElement).dataset.view))).toEqual(["projects", "chat", "term", "settings"]);
+    await expect(page.locator('.tabs [data-view="projects"]')).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".top [data-icon=cog], #btn-settings")).toHaveCount(0);  // Settings lives in the navigation
+    // a project opens its main session; Back goes to the projects again
+    const row = page.locator('#projects .project-row[data-project="ArcaneBot"]');
+    await expect(row).toContainText("ArcaneBot");
+    await row.click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await expect(page.locator('.tabs [data-view="chat"]')).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#btn-list")).toBeVisible();
+    await page.locator("#btn-list").click();
+    await expect(page.locator("#view-projects")).toBeVisible();
+    // Chat: the open chat comes back; in the chat it shows the chat list
+    await page.locator('.tabs [data-view="chat"]').click();
+    await expect(page.locator("#view-chat")).toBeVisible();
+    await page.locator('.tabs [data-view="chat"]').click();
+    await expect(page.locator("#view-sessions")).toBeVisible();
+    await page.locator('.tabs [data-view="chat"]').click();
+    // a swipe from the back edge: thread → main session → the projects, never the Terminal
+    const swipe = (from: number, to: number) => page.evaluate(([a, b]) => {
+      const t = (x: number) => new Touch({ identifier: 1, target: document.body, clientX: x, clientY: 400 });
+      document.body.dispatchEvent(new TouchEvent("touchstart", { touches: [t(a)], changedTouches: [t(a)], bubbles: true }));
+      document.body.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [t(b)], bubbles: true }));
+    }, [from, to]);
+    const edge = lang === "fa" ? [385, 285] : [5, 105], middle = lang === "fa" ? [200, 100] : [190, 290];
+    await page.locator('.tabs [data-view="term"]').click();
+    await page.locator('.tabs [data-view="chat"]').click();
+    await page.locator('#messages .thread-ref[data-thread="t1"]').click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    await expect(page.locator("#btn-main")).toBeVisible();  // the thread knows its main session
+    await swipe(middle[0], middle[1]);  // not from the edge: nothing
+    await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    await swipe(edge[0], edge[1]);
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await swipe(edge[0], edge[1]);
+    await expect(page.locator("#view-projects")).toBeVisible();
+    await swipe(edge[0], edge[1]);  // nothing behind the projects: the Terminal never opens
+    await expect(page.locator("#view-projects")).toBeVisible();
+    await expect(page.locator("#view-term")).toBeHidden();
+    // Settings: a page, then a swipe back to the list
+    await page.locator('.tabs [data-view="settings"]').click();
+    await page.locator('#set-home .set-row[data-page="folders"]').click();
+    await expect(page).toHaveURL(/#settings\/folders$/);
+    await swipe(edge[0], edge[1]);
+    await expect(page).toHaveURL(/#settings$/);
+    await expect(page.locator("#set-home")).toBeVisible();
+    // New project in the projects opens Settings › Projects
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-new").click();
+    await expect(page).toHaveURL(/#settings\/folders$/);
   });
 }
 
