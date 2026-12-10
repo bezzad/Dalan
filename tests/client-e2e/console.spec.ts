@@ -1685,9 +1685,9 @@ for (const lang of ["en", "fa"] as const) {
         const kind = await g.getAttribute("data-kind");
         expect(transform === "none").toBe(lang === "fa" && kind !== "result");  // the message's own direction; a report sits on the left
       }
-      // a card opens its thread
+      // a card opens its thread: in the one pane on a phone, beside the main session on a wide screen (CON-153)
       await page.locator('#messages .thread-ref[data-thread="t1"]').first().click();
-      await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+      await expect.poll(() => page.evaluate(width < 1100 ? "S.sid" : "S.paneSid")).toBe("thread-1");
     });
   }
 }
@@ -1784,6 +1784,54 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("#input").fill("next step");
     await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
     await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+  });
+}
+
+// CON-153: on a wide screen a thread opens in a second pane beside its main session, both live; ✕ closes only the pane
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-153 the thread beside its main session on a desktop (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const threads = [{ id: "t1", title: "Fix login", state: "working", sid: "thread-1" }];
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main, main_title: "Session one", threads } }));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "fix the login" },
+      { kind: "assistant", text: (lang === "fa" ? "یک ترد." : "One thread.") + '\n[[console:thread]] {"title":"Fix login","task":"fix it"}' }] } }));
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+    const card = page.locator('#messages .thread-ref[data-thread="t1"]');
+    await card.click();
+    const pane = page.locator("#thread-pane"), frame = page.frameLocator("#thread-pane iframe");
+    await expect(pane).toBeVisible();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);  // the main session stays open
+    await expect(card).toHaveAttribute("aria-current", "true");
+    // the pane: only the thread's chat, its ✕ in place of Back, its own message box
+    await expect(frame.locator("#chat-title")).toContainText("Fix login");
+    await expect(frame.locator(".top")).toBeHidden();
+    await expect(frame.locator("nav.tabs")).toBeHidden();
+    await expect(frame.locator("#btn-main")).toBeVisible();
+    await expect(frame.locator("#btn-main")).toHaveAttribute("title", lang === "fa" ? "بستن ترد" : "Close the thread");
+    await expect(frame.locator("#btn-home")).toBeHidden();
+    await expect(frame.locator("#input")).toBeEditable();
+    await expect(page.locator("#input")).toBeEditable();
+    // side by side: the thread at the end side of the chat, neither one too narrow
+    const chat = (await page.locator("#view-chat").boundingBox())!, side = (await pane.boundingBox())!;
+    expect(lang === "fa" ? side.x + side.width <= chat.x + 1 : side.x >= chat.x + chat.width - 1).toBe(true);
+    expect(Math.min(chat.width, side.width)).toBeGreaterThan(400);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // ✕ closes the pane only
+    await frame.locator("#btn-main").click();
+    await expect(pane).toBeHidden();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await expect(card).not.toHaveAttribute("aria-current", "true");
+    // a narrow screen: one pane, the open thread moves into it with Back
+    await card.click();
+    await expect(pane).toBeVisible();
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(pane).toBeHidden();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    await expect(page.locator("#btn-main")).toBeVisible();
   });
 }
 
