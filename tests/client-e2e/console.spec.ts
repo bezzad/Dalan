@@ -1588,27 +1588,29 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-122..CON-124: a thread's card in the main chat, the threads list in the header, and the way back
+// CON-122..CON-124, CON-148, CON-149: a thread's card under its message, the threads list in the header, and the way back
 for (const lang of ["en", "fa"] as const) {
-  test(`CON-123 CON-124 thread cards, the threads list and the main session button (${lang})`, async ({ page }) => {
+  test(`CON-123 CON-124 CON-149 thread cards, the threads list and the thread's header (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     let main = true;
+    const thread = { id: "t1", title: "Fix login", state: "done", sid: "thread-1", summary: "did it" };
     await page.route("**/console/api/threads*", route => route.fulfill({ json: main
       ? { main: new URL(route.request().url()).searchParams.get("sid"), main_title: "Main", threads: [] }
-      : { main: "fixture", main_title: "Main", threads: [{ id: "t1", title: "Fix login", state: "done", sid: "thread-1", summary: "did it" }] } }));
+      : { main: "fixture", main_title: "Main", threads: [thread] } }));
     await openNewSession(page, lang, "light");
     await page.evaluate("S.sid = 'fixture'; drawThreads()");
     await expect(page.locator("#btn-threads")).toBeHidden();  // no thread yet
+    await page.evaluate("onEvent({ t: 'assistant', text: 'I hand it to a thread.', threads: ['Fix login'] })");
     await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null })");
-    const card = page.locator('.thread-card[data-thread="t1"]');
+    const card = page.locator('.thread-ref[data-thread="t1"]');
     await expect(card).toBeVisible();
     await expect(card).toContainText("Fix login");
-    await expect(card).toContainText(lang === "fa" ? "در حال انجام در ترد…" : "Working in a thread…");
+    await expect(card).toContainText(lang === "fa" ? "در حال کار" : "Working");
     await expect(page.locator("#btn-threads")).toBeVisible();
     await expect(page.locator("#threads-n")).toHaveText(lang === "fa" ? "۱" : "1");
     // the same card is updated in place
     await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'question', sid: 'thread-1' })");
-    await expect(page.locator(".thread-card")).toHaveCount(1);
+    await expect(page.locator(".thread-ref")).toHaveCount(1);
     await expect(card).toHaveAttribute("data-state", "question");
     await expect(card).toContainText(lang === "fa" ? "سؤال دارد" : "Has a question");
     await expect(page.locator("#threads-n")).toHaveText("");
@@ -1618,19 +1620,76 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#threads-pop .thread-row")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.locator("#threads-pop")).toBeHidden();
-    // a tap opens the thread; its bar has the way back to the main session
+    // CON-149: a tap opens the thread: Back at the start of the bar, the title, one state badge, no threads button
     main = false;
-    await card.locator(".thread-open").click();
+    await card.click();
     await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
     await expect(page.locator("#chat-title")).toContainText("Fix login");
     await expect(page.locator("#btn-main")).toBeVisible();
     await expect(page.locator("#btn-main")).toHaveAttribute("title", lang === "fa" ? "سشن اصلی" : "Main session");
-    await expect(page.locator(".thread-card")).toHaveCount(0);  // cards only in the main chat
+    await expect(page.locator(".chat-head > :not([hidden])").first()).toHaveId("btn-main");
+    await expect(page.locator("#chat-thread-state")).toBeVisible();
+    await expect(page.locator("#chat-thread-state")).toHaveClass(/\bdone\b/);
+    await expect(page.locator("#chat-thread-state")).toContainText(lang === "fa" ? "تمام شد" : "Done");
+    await expect(page.locator("#chat-state")).toBeHidden();
+    await expect(page.locator("#btn-threads")).toBeHidden();
+    await expect(page.locator(".thread-ref")).toHaveCount(0);  // cards only in the main chat
     main = true;
     await page.locator("#btn-main").click();
     await expect.poll(() => page.evaluate("S.sid")).toBe("fixture");
     await expect(page.locator("#btn-main")).toBeHidden();
+    await expect(page.locator("#chat-thread-state")).toBeHidden();
   });
+}
+
+// CON-148: the cards sit under the message that named the thread, with the owner-approved arrows, and come back on reload
+const DOWN = ["M58 3 C55 19 27 14 12 33", "M11 24.6 L12 33 L20.5 32"], UP = ["M58 35 C54 17 27 24 12 5", "M50.8 30.4 L58 35 L62.6 27.8"];
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [390, 1280]) {
+    test(`CON-148 a thread's card under its message, a later one and its result, after a reload too (${lang}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const threads = [{ id: "t1", title: "Fix login", state: "done", sid: "thread-1" }, { id: "t2", title: "Write the tests", state: "queued", sid: null }];
+      await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", main_title: "Session one", threads } }));
+      await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+        { kind: "user", text: "fix the login and test it" },
+        { kind: "assistant", text: (lang === "fa" ? "دو ترد." : "Two threads.") + '\n[[console:thread]] {"title":"Fix login","task":"fix it"}\n[[console:thread]] {"title":"Write the tests","task":"test it","after":["Fix login"]}' },
+        { kind: "user", text: '[Console thread] The thread "Fix login" is done. Its last reply:\nfixed' },
+        { kind: "assistant", text: (lang === "fa" ? "یک تغییر دیگر." : "One more change.") + '\n[[console:thread]] {"title":"Fix login","task":"also the logout"}' },
+        { kind: "assistant", text: "Nothing else." }] } }));
+      await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+      await page.goto("/console/#sessions");
+      await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+      const groups = page.locator("#messages .thread-ref-group");
+      await expect(groups).toHaveCount(3);
+      // under the first answer: both new threads, the arrow bowing down
+      const first = page.locator("#messages .msg.assistant").first();
+      await expect(first.locator("+ .thread-refs .thread-ref-group")).toHaveAttribute("data-kind", "delegation");
+      await expect(first.locator("+ .thread-refs .thread-ref")).toHaveCount(2);
+      // under the console's report: the result; under the later answer: the same thread again, the arrow bowing up
+      await expect(page.locator("#messages .console-note + .thread-refs .thread-ref-group")).toHaveAttribute("data-kind", "result");
+      const later = page.locator("#messages .msg.assistant").nth(1);
+      await expect(later.locator("+ .thread-refs .thread-ref-group")).toHaveAttribute("data-kind", "followup");
+      await expect(later.locator("+ .thread-refs .thread-ref")).toHaveAttribute("data-thread", "t1");
+      await expect(page.locator("#messages .msg.assistant").nth(2).locator("+ .thread-refs")).toHaveCount(0);
+      // the frozen artwork, mirrored in LTR, inside its own message, ending above its card
+      const paths = (kind: string) => page.locator(`.thread-ref-group[data-kind="${kind}"] .thread-branch path`).evaluateAll(ps => ps.map(p => p.getAttribute("d")));
+      expect(await paths("delegation")).toEqual(DOWN);
+      expect(await paths("followup")).toEqual(UP);
+      for (const g of await groups.all()) {
+        const box = await g.boundingBox(), arrow = await g.locator(".thread-branch svg").boundingBox(), ref = await g.locator(".thread-ref").first().boundingBox();
+        expect(arrow!.y).toBeGreaterThanOrEqual(box!.y);
+        expect(arrow!.y + arrow!.height).toBeLessThanOrEqual(ref!.y);
+        expect(arrow!.width).toBe(width < 600 ? 59 : 64);
+        expect(ref!.height).toBeGreaterThanOrEqual(width < 600 ? 42 : 44);
+        const transform = await g.locator(".thread-branch svg").evaluate(el => getComputedStyle(el).transform);
+        const kind = await g.getAttribute("data-kind");
+        expect(transform === "none").toBe(lang === "fa" && kind !== "result");  // the message's own direction; a report sits on the left
+      }
+      // a card opens its thread
+      await page.locator('#messages .thread-ref[data-thread="t1"]').first().click();
+      await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    });
+  }
 }
 
 // CON-132: Claude's AskUserQuestion is a question form, not Allow/Deny; Send gives the answers, Cancel says there is none

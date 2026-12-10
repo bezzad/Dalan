@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: A thread's reference under its message (CON-148)
+### Requirement: CON-148 A thread's reference under its message
 In the main chat, each message that hands a task to a thread (CON-122) SHALL show right under it one reference card
 per thread it named, and each console message with a thread's result (CON-123) one for that thread. A card SHALL be
 one button (state icon, title in its own direction, state, chevron) that opens the thread. The kind (`delegation`,
@@ -15,14 +15,15 @@ one button (state icon, title in its own direction, state, chevron) that opens t
 #### Scenario: The approved arrow
 - **WHEN** a card is drawn
 - **THEN** a 64×40 curved arrow (the owner-approved paths) goes from the message to the card and stops before it,
-  `brand` bowing down for a delegation or result, `muted` bowing up for a follow-up, mirrored in LTR
+  `brand` bowing down for a delegation or result, `muted` bowing up for a follow-up, mirrored when the message's text
+  is left to right (a console report sits on the left, so its arrow starts there)
 - **AND** no line crosses another message
 
 #### Scenario: The result
 - **WHEN** the thread ends its turn and the console tells the main session
 - **THEN** that console message shows a card for the thread, with its real state
 
-### Requirement: A thread's header (CON-149)
+### Requirement: CON-149 A thread's header
 Inside a thread the chat bar SHALL show a back button to the main session at the start, the thread's title and one
 state badge (its icon and word, the same states as its card) on one centre line. The header's threads button
 (CON-124) SHALL NOT show inside a thread.

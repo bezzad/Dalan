@@ -146,19 +146,20 @@ for (const lang of ["en", "fa"] as const) {
 }
 
 for (const lang of ["en", "fa"] as const) {
-  test(`CON-127 an open chat is aligned: header, chat bar, thread cards, the threads list, composer (${lang})`, async ({ page }) => {
+  test(`CON-127 CON-148 an open chat is aligned: header, chat bar, thread cards, the threads list, composer (${lang})`, async ({ page }) => {
     await openConsole(page, lang, "/console/");
     await page.locator("#home-field .chip").first().click();
     await page.locator("#input").fill("hello");
     await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
     await expect(page.locator("#chat-title")).toBeVisible();
-    await page.evaluate(`onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null });
+    await page.evaluate(`onEvent({ t: 'assistant', text: 'Two threads.', threads: ['Fix login', 'Write the test for the payment page and its gateway'] });
+      onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null });
       onEvent({ t: 'thread', id: 't2', title: 'Write the test for the payment page and its gateway', state: 'question', sid: 'x2' })`);
-    await expect(page.locator(".thread-card")).toHaveCount(2);
+    await expect(page.locator(".thread-ref:not([hidden])")).toHaveCount(2);  // CON-148: under the answer
     await page.locator("#btn-threads").click();
     await expect(page.locator("#threads-pop")).toBeVisible();
     expect(await problems(page, {
-      rows: [".thread-card", "#threads-pop .thread-row"],
+      rows: [".thread-ref", "#threads-pop .thread-row"],
       groups: [
         { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
         { sel: ".top .icon-btn", same: true },
