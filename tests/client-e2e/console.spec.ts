@@ -1692,6 +1692,58 @@ for (const lang of ["en", "fa"] as const) {
   }
 }
 
+// CON-150, CON-151: the parent's tasks as a checklist in the threads panel, and its folded line above the box
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-150 CON-151 the task checklist, its controls and the folded line above the box (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const posts: any[] = [];
+    const tasks = (state: string, extra = {}) => [{ id: "k" + state, task: "do it", priority: "normal", created: 1, state, waits_for: null, ...extra }];
+    let threads = [
+      { id: "t1", title: "Fix login", state: "done", sid: "s1", tasks: tasks("done") },
+      { id: "t2", title: "Write the tests", state: "blocked", sid: null, tasks: tasks("blocked", { waits_for: "Pay page", priority: "high", created: 3 }) },
+      { id: "t3", title: "Pay page", state: "working", sid: "s3", tasks: tasks("running", { created: 2 }) },
+      { id: "t4", title: "Docs", state: "queued", sid: null, tasks: tasks("queued", { priority: "low", created: 4 }) }];
+    await page.route("**/console/api/threads/control", async route => {
+      posts.push(JSON.parse(route.request().postData() || "{}"));
+      threads = threads.map(th => th.title === "Pay page" ? { ...th, state: "stopped", tasks: tasks("stopped") } : th);
+      await route.fulfill({ json: { main: "fixture", threads, said: "stopped" } });
+    });
+    await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
+    await openNewSession(page, lang, "light");
+    await page.evaluate("S.sid = 'fixture'; loadThreads()");
+    // CON-151: the folded line and the chip, above the box
+    const strip = page.locator("#task-strip");
+    await expect(strip).toBeVisible();
+    await expect(strip.locator(".task-line")).toContainText("Pay page");
+    await expect(strip.locator(".task-line .task-mark.running")).toHaveCount(1);
+    await expect(strip.locator(".task-chip")).toContainText(lang === "fa" ? "۴ ترد" : "4 threads");
+    const box = await strip.boundingBox(), composer = await page.locator("#composer").boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(composer!.y + 1);
+    // CON-150: a tap opens the panel: done first, then running, then queued by priority, then blocked
+    await strip.locator(".task-chip").click();
+    const rows = page.locator("#threads-pop .task-row");
+    await expect(rows).toHaveCount(4);
+    expect(await rows.evaluateAll(rs => rs.map(r => (r as HTMLElement).dataset.state))).toEqual(["done", "running", "queued", "blocked"]);
+    await expect(rows.nth(0).locator(".task-title")).toHaveCSS("text-decoration-line", "line-through");
+    await expect(rows.nth(0).locator(".task-mark.done svg")).toHaveCount(1);
+    await expect(rows.nth(2).locator(".task-mark.queued")).toHaveCSS("border-top-style", "dashed");
+    await expect(rows.nth(3)).toContainText(lang === "fa" ? "منتظر «Pay page»" : "Waits for “Pay page”");
+    await expect(rows.nth(3).locator(".task-prio.high")).toBeVisible();
+    await expect(page.locator("#threads-pop .thread-row")).toHaveCount(0);  // every thread has its tasks there
+    // the owner's controls fit the state, and go to the real API
+    await expect(rows.nth(0).locator(".task-act")).toHaveCount(0);
+    await expect(rows.nth(3).locator(".task-act")).toHaveCount(2);  // priority, cancel
+    await rows.nth(1).locator(".task-act").first().click();  // Stop
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toMatchObject({ sid: "fixture", title: "Pay page", action: "stop" });
+    await expect(page.locator('#threads-pop .task-row[data-thread="t3"]')).toHaveAttribute("data-state", "stopped");
+    // a row opens its thread
+    await page.locator('#threads-pop .task-row[data-thread="t1"] .task-text').click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe("s1");
+    await expect(page.locator("#task-strip")).toBeHidden();  // only in the main session
+  });
+}
+
 // CON-132: Claude's AskUserQuestion is a question form, not Allow/Deny; Send gives the answers, Cancel says there is none
 for (const lang of ["en", "fa"] as const) {
   test(`CON-132 Claude's questions open a form and send real answers (${lang})`, async ({ page }) => {

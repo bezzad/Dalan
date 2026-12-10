@@ -12,11 +12,12 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
 - [x] 3. m196: thread references under each parent message with the frozen curved arrows (delegation, follow-up,
       result); the thread's header (back, title, one state, no threads button). Done: CON-148, CON-149, browser tests
       in both languages on a phone and a desktop, docs/CONSOLE-UI.md, the gallery
-- [ ] 4. m197 (this change): the threads panel: grouped by state, priority and prerequisites, the controls (same API); the parent's
+- [x] 4. m197: the threads panel: grouped by state, priority and prerequisites, the controls (same API); the parent's
       task list as a checklist card (owner, 2026-12-10, after the Claude app's to-do card): done struck through with a
       tick, running with a turning ring, queued dotted, blocked with a lock, the priority, Show more / Show less; a
-      folded copy above the parent's message box and an "N threads" chip there that opens the panel
-- [ ] 5. m198: one parent session per project, nothing deleted
+      folded copy above the parent's message box and an "N threads" chip there that opens the panel. Done: CON-150,
+      CON-151, browser and alignment tests in both languages, docs/CONSOLE-UI.md
+- [ ] 5. m198 (this change): one parent session per project, nothing deleted
 - [ ] 6. m199: projects-first navigation (phone bottom nav, back stack, edge swipe); on a desktop the thread opens in a
       second pane beside the main session (owner, 2026-12-10, after the Claude app's thread view; the prototype has no
       split view, so this is the one owner-asked addition), on a phone full screen with Back
