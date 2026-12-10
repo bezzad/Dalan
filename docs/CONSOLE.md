@@ -116,6 +116,14 @@ console really does it. **Stop** interrupts the turn and keeps the history; **Co
 a running thread. There is no pause: no engine can hold a turn half way. The main session hears every result with the
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.
+The threads button and the "N threads" chip above the box open the task checklist, with Stop, Continue, a priority
+step and Cancel on each thread's current task (CON-150, CON-151).
+
+**One main session per project (CON-152).** Only a project's main session hands work to threads. The console keeps
+which one it is: your pick, else the newest console session of the project that has threads, else its newest one; a new
+project's first chat. A message from the home in that project goes to it. Another chat of the project says it is not
+the main one and has a **Make it the main session** button; it then starts again with the main session's rules. Nothing
+is deleted: older sessions stay as plain chats.
 
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
@@ -397,6 +405,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/build` | The build id (the page reloads on a new build) |
 | GET `/api/sessions` | Recent sessions |
 | GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply, priority, tasks (state, priority, what it waits for), and `thread_max` (CON-124, CON-147) |
+| POST `/api/projects/main` | `{sid}`: this session becomes its project's one main session (CON-152); `/api/state` lists `project_mains`, `/api/sessions` marks `main` |
 | POST `/api/threads/control` | `{sid, title, action, priority}`: stop, continue, cancel, close or priority of a thread, as the main session's control line; the main session is told (CON-145) |
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage |

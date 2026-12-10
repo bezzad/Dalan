@@ -17,8 +17,9 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
       tick, running with a turning ring, queued dotted, blocked with a lock, the priority, Show more / Show less; a
       folded copy above the parent's message box and an "N threads" chip there that opens the panel. Done: CON-150,
       CON-151, browser and alignment tests in both languages, docs/CONSOLE-UI.md
-- [ ] 5. m198 (this change): one parent session per project, nothing deleted
-- [ ] 6. m199: projects-first navigation (phone bottom nav, back stack, edge swipe); on a desktop the thread opens in a
+- [x] 5. m198: one main session per project, nothing deleted (CON-152; owner's pick on a card: the newest
+      session with threads)
+- [ ] 6. m199 (this change): projects-first navigation (phone bottom nav, back stack, edge swipe); on a desktop the thread opens in a
       second pane beside the main session (owner, 2026-12-10, after the Claude app's thread view; the prototype has no
       split view, so this is the one owner-asked addition), on a phone full screen with Back
 - [ ] 7. m200: swipe a message to reply, the reply kept with the message
