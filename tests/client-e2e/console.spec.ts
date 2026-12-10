@@ -1904,6 +1904,60 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+// CON-155: pull a message sideways to reply: its quote waits above the box, goes with the message and shows on its bubble
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-155 swipe a message to reply (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sent: string[] = [];
+    page.on("request", r => { if (r.url().endsWith("/console/api/stream")) for (const m of JSON.parse(r.postData() || "{}").msgs ?? []) if (m.t === "send") sent.push(m.text); });
+    await openNewSession(page, lang, "light");
+    await page.evaluate("onEvent({ t: 'assistant', text: 'The login token expires after one hour.' })");
+    const answer = page.locator("#messages .msg.assistant").last();
+    const pull = (dx: number, fromEdge = false) => answer.evaluate((el, [d, edge, rtl]) => {
+      const r = el.getBoundingClientRect(), y = r.top + r.height / 2, sign = rtl ? -1 : 1;
+      const x0 = edge ? (rtl ? innerWidth - 8 : 8) : r.left + r.width / 2;
+      const ev = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true }));
+      ev("pointerdown", x0);
+      for (let i = 1; i <= 8; i++) ev("pointermove", x0 + sign * d * i / 8);
+      ev("pointerup", x0 + sign * d);
+    }, [dx, fromEdge, lang === "fa"] as [number, boolean, boolean]);
+    const bar = page.locator("#reply-bar");
+    await pull(30);  // a short pull: the message goes back, no reply
+    await expect(bar).toBeHidden();
+    await expect(answer).not.toHaveClass(/pulling/);
+    await pull(120, true);  // from the back edge: that is Back, not a reply
+    await expect(bar).toBeHidden();
+    await pull(120);
+    await expect(bar).toBeVisible();
+    await expect(bar.locator(".reply-quote b")).toHaveText("Claude");
+    await expect(bar.locator(".reply-quote span")).toHaveText("The login token expires after one hour.");
+    await expect(answer.locator(".reply-glyph")).toHaveCount(0);
+    // ✕ removes it; a pull again brings it back; the message carries it
+    await bar.getByRole("button").click();
+    await expect(bar).toBeHidden();
+    await pull(120);
+    await page.locator("#input").fill(lang === "fa" ? "یک ساعت کم است" : "one hour is too short");
+    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect.poll(() => sent.at(-1)).toBe("> Claude: The login token expires after one hour.\n\n" + (lang === "fa" ? "یک ساعت کم است" : "one hour is too short"));
+    await expect(bar).toBeHidden();
+    // the bubble shows the quote on top, live and after a reload of the chat
+    await page.evaluate((text) => (window as any).onEvent({ t: "user", text }), sent.at(-1)!);
+    const mine = page.locator("#messages .msg.user").last();
+    await expect(mine.locator(".reply-quote b")).toHaveText("Claude");
+    await expect(mine).toContainText(lang === "fa" ? "یک ساعت کم است" : "one hour is too short");
+    await expect(mine).not.toContainText("> Claude:");
+    // a user message too: its own words, not its quote
+    await mine.evaluate((el, rtl) => {
+      const r = el.getBoundingClientRect(), y = r.top + r.height / 2, x0 = r.left + r.width / 2, sign = rtl ? -1 : 1;
+      const ev = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 8, pointerType: "touch", clientX: x, clientY: y, bubbles: true }));
+      ev("pointerdown", x0); for (let i = 1; i <= 8; i++) ev("pointermove", x0 + sign * 15 * i); ev("pointerup", x0 + sign * 120);
+    }, lang === "fa");
+    await expect(bar.locator(".reply-quote b")).toHaveText(lang === "fa" ? "شما" : "You");
+    await expect(bar.locator(".reply-quote span")).toHaveText(lang === "fa" ? "یک ساعت کم است" : "one hour is too short");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
 // CON-132: Claude's AskUserQuestion is a question form, not Allow/Deny; Send gives the answers, Cancel says there is none
 for (const lang of ["en", "fa"] as const) {
   test(`CON-132 Claude's questions open a form and send real answers (${lang})`, async ({ page }) => {
