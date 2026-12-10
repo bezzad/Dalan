@@ -31,6 +31,7 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
       and browser tests, docs
 - [x] 9. m203: usage as two concentric rings, non-modal popover. Done: CON-157, browser test in both languages,
       docs/CONSOLE-UI.md
-- [ ] 10. m204 (this change): Settings (one title, General first, Updates in Console, Devices, project settings), new-project form
-- [ ] 11. Final check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360, both languages and
+- [x] 10. m204: Settings (one title, General first, Updates in Console, Devices, project settings), new-project form.
+      Done: CON-158, CON-78 modified, browser and alignment tests in both languages, docs
+- [ ] 11. m205 (this change): final check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360, both languages and
       themes; archive m195
