@@ -377,22 +377,23 @@ test("CON-47 language and theme are set in Settings, not in the top bar", async 
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", "light"); sessionStorage.setItem("seeded", "1"); } });
   await page.goto("/console/#settings");
   await expect(page.locator("header.top #btn-lang, header.top #btn-theme")).toHaveCount(0);
-  const list = page.locator("#set-home");
-  await expect(list.locator("input[name=tabLabels]")).toBeAttached();
-  await expect(list.locator("input[name=showOutside]")).toBeAttached();
-  await list.locator(".theme-opt").filter({ has: page.locator("input[value=dark]") }).click();
+  // CON-158: the switches are in General, the theme in Appearance, the language in Language
+  await expect(page.locator("#card-general input[name=tabLabels]")).toBeAttached();
+  await expect(page.locator("#card-general input[name=showOutside]")).toBeAttached();
+  await page.locator('#set-home .set-row[data-page="appearance"]').click();
+  await page.locator("#card-appearance .theme-opt").filter({ has: page.locator("input[value=dark]") }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.locator('#set-home .set-row[data-page="language"]').click();
   await page.locator("#set-lang").selectOption("en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-  await expect(page.locator("#set-home .set-group-title")).toContainText(["AI", "App", "Appearance"]);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#set-lang")).toHaveValue("en");
-  await expect(page.locator("#set-home input[name=theme][value=dark]")).toBeChecked();
+  await expect(page.locator("#card-appearance input[name=theme][value=dark]")).toBeChecked();
 });
 
-// CON-78: Settings is one list: the accounts on top, the groups, Sign out last; a row opens its page; back (button or browser) shows the list.
+// CON-78, CON-158: Settings is one list, General first, Sign out last; a row opens its page; back (button or browser) shows the list.
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-78 Settings is one list; a row opens its page and back comes to the list (${language}, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -418,17 +419,23 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#set-home details")).toHaveCount(0);   // nothing folds in the list
     await expect(page.locator("#set-home")).toBeVisible();
     for (const k of ["chat", "models", "accounts", "codex", "memory", "folders", "console", "log"]) await expect(page.locator("#card-" + k)).toBeHidden();
-    await expect(page.locator("#set-home .set-group")).toHaveCount(3);
-    await expect(page.locator("#set-accts .acct-item")).toHaveCount(2);
-    await expect(page.locator('#set-accts .set-pick[data-account="pc"]')).toHaveAttribute("aria-checked", "true");
+    // CON-158: the approved menu, General first; "Settings" is written once (the page title on a phone)
+    expect(await page.locator("#set-home .set-row[data-page]").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.page)))
+      .toEqual(["general", "accounts", "models", "memory", "plugins", "devices", "appearance", "language", "console"]);
+    await expect(page.locator("#set-home .set-row").nth(3)).toHaveAttribute("id", "btn-token-history");
+    await expect(page.locator("#set-title")).toHaveText(language === "en" ? "Settings" : "تنظیمات");
+    await expect(page.locator(".set-menu-title")).toBeHidden();
+    await expect(page.locator('#set-home .set-row[data-page="accounts"] .set-value')).toHaveText(language === "en" ? "This PC" : "همین PC");
     await expect(page.locator("#btn-signout")).toBeVisible();
     // the last thing of the list is Sign out
     const lastRow = await page.locator("#set-home .set-row").last().getAttribute("id");
     expect(lastRow).toBe("btn-signout");
-    // a tap on an account makes it the default
-    await page.locator('#set-accts .set-pick[data-account="work"]').click();
+    // AI accounts: a pick there makes an account the default, and the list says so
+    await page.locator('#set-home .set-row[data-page="accounts"]').click();
+    await page.locator('#card-accounts input[name="default-account"][value="work"]').check();
     await expect.poll(() => posted.some(p => p.default_account === "work")).toBe(true);
-    await expect(page.locator('#set-accts .set-pick[data-account="work"]')).toHaveAttribute("aria-checked", "true");
+    await page.locator("#set-back").click();
+    await expect(page.locator('#set-home .set-row[data-page="accounts"] .set-value')).toHaveText("Work");
     // a row opens its page, with its title and a back button
     await page.locator('#set-home .set-row[data-page="models"]').click();
     await expect(page).toHaveURL(/#settings\/models$/);
@@ -445,17 +452,15 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.goBack();
     await expect(page.locator("#set-home")).toBeVisible();
     await expect(page.locator("#card-console")).toBeHidden();
-    // ··· of an account opens the accounts page
-    await page.locator("#set-accts .acct-item").first().locator(".acct-more").click();
-    await expect(page.locator("#card-accounts")).toBeVisible();
+    await page.locator('#set-home .set-row[data-page="general"]').click();
+    await expect(page.locator("#card-general")).toBeVisible();
     // the back icon points to the start of the line: left in English, right in Persian
     const back = (await page.locator("#set-back").boundingBox())!, title = (await page.locator("#set-title").boundingBox())!;
     expect(language === "en" ? back.x < title.x : back.x > title.x).toBe(true);
     // it fits the phone: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // every switch is a whole pill (44×26), its knob inside it, on or off
-    await page.locator("#set-back").click();
-    const switches = await page.locator("#set-home input.switch").evaluateAll(list => list.map(el => {
+    const switches = await page.locator("#card-general input.switch").evaluateAll(list => list.map(el => {
       const box = el.getBoundingClientRect(), knob = getComputedStyle(el, "::after");
       const shift = new DOMMatrix(knob.transform === "none" ? undefined : knob.transform).m41;
       const start = parseFloat(knob.insetInlineStart), size = parseFloat(knob.width);
@@ -467,11 +472,52 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   });
 }
 
+// CON-158: Settings as in the approved design: on a computer the menu and one page side by side, General first and
+// "Settings" written once; the app's Settings never opens a project's; a project's gear opens its own block.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-158 settings menu beside its page, and a project's gear opens its own settings (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/");
+    await page.locator("#home-project .chip, #home-field .chip").first().click();  // inside a project's chat
+    await page.locator('.tabs [data-view="settings"]').click();
+    const menu = page.locator("#set-home"), word = lang === "en" ? "Settings" : "تنظیمات";
+    await expect(menu).toBeVisible();
+    await expect(page.locator("#card-general")).toBeVisible();
+    await expect(page.locator("#card-folders")).toBeHidden();
+    await expect(page.locator('#set-home .set-row[data-page="general"]')).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#set-title")).toHaveText(lang === "en" ? "General" : "عمومی");
+    await expect(page.locator("#set-back")).toBeHidden();
+    expect(await page.locator("#view-settings :is(h1, h2):visible").evaluateAll((els, w) => els.filter(e => e.textContent!.trim() === w).length, word)).toBe(1);
+    // side by side: the menu at the start, the page at the end
+    const m = (await menu.boundingBox())!, g = (await page.locator("#card-general").boundingBox())!;
+    expect(Math.abs(m.y - g.y)).toBeLessThan(80);
+    expect(lang === "en" ? m.x < g.x : m.x > g.x).toBe(true);
+    // a row opens its page beside the menu, and marks itself
+    await page.locator('#set-home .set-row[data-page="devices"]').click();
+    await expect(page.locator("#card-devices")).toBeVisible();
+    await expect(menu).toBeVisible();
+    await expect(page.locator('#set-home .set-row[data-page="devices"]')).toHaveAttribute("aria-current", "page");
+    // a project's gear opens Projects at that project, its icon button focused
+    await page.locator('.tabs [data-view="projects"]').click();
+    const gear = page.locator(".project-item .project-gear").first();
+    await expect(gear).toHaveAttribute("aria-label", new RegExp(lang === "en" ? "Project settings" : "تنظیمات پروژه"));
+    await gear.click();
+    await expect(page).toHaveURL(/#settings\/folders$/);
+    await expect(page.locator("#card-folders .project .proj-pick").first()).toBeFocused();
+    // New project opens the form there, its first box focused
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-new").click();
+    await expect(page.locator("#card-folders .new-project input").first()).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
 // CON-79: System follows the device; Light and Dark are kept.
 test("CON-79 the System theme follows the device", async ({ page }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "en"); localStorage.setItem("dalan.theme", "dark"); sessionStorage.setItem("seeded", "1"); } });
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/console/#settings");
+  await page.goto("/console/#settings/appearance");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.locator(".theme-opt").filter({ has: page.locator("input[value=system]") }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
@@ -480,7 +526,7 @@ test("CON-79 the System theme follows the device", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(bg).not.toBe(light);
   await page.reload();
-  await expect(page.locator("#set-home input[name=theme][value=system]")).toBeChecked();
+  await expect(page.locator("#card-appearance input[name=theme][value=system]")).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem("dalan.theme"))).toBeNull();
 });
 
@@ -511,7 +557,8 @@ for (const language of ["en", "fa"] as const) {
   test(`CON-96 Add a device opens the device page (${language})`, async ({ page }) => {
     await page.addInitScript((lang) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", lang); sessionStorage.setItem("seeded", "1"); } }, language);
     await page.route("**/.dalan/passkey/device*", route => route.fulfill({ contentType: "text/html", body: "<h1>device page</h1>" }));
-    await page.goto("/console/#settings");
+    await page.goto("/console/#settings/devices");  // CON-158: on the Devices page, with the other real ways
+    await expect(page.locator("#card-devices pre")).toHaveText(["dalan console setup --name mypc", "dalan passkey link"]);
     const row = page.locator("#btn-add-device");
     await expect(row).toContainText(language === "en" ? "Add a device" : "افزودن دستگاه");
     await expect(row).toContainText(language === "en" ? "A QR for your other phone or computer" : "یک QR برای گوشی یا کامپیوتر دیگرتان");
@@ -679,10 +726,9 @@ test("CON-67 automatic update switch saves, and a waiting update shows on the bu
   await page.goto("/console/#settings/console");
   await expect(page.locator("#btn-update")).toContainText("2.5.0 → 2.6.0 · installs when idle; press to install now");
   await expect(page.locator("#btn-update")).toBeEnabled();
-  await page.locator("#set-back").click();
-  const box = page.locator('#set-home label.set-toggle input[name="auto_update"]');
+  const box = page.locator('#card-console label.set-toggle input[name="auto_update"]');  // CON-158: Updates inside Console
   await expect(box).toBeChecked();
-  await expect(page.locator("#set-home label.set-toggle").filter({ has: page.locator('input[name="auto_update"]') })).toContainText("Automatic update");
+  await expect(page.locator("#card-console label.set-toggle").filter({ has: page.locator('input[name="auto_update"]') })).toContainText("Automatic update");
   await box.uncheck();
   await expect(page.locator(".toast").filter({ hasText: "Saved" })).toBeVisible();
   expect(saved).toEqual({ auto_update: false });
@@ -1247,7 +1293,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#chat-project .badge")).toHaveText("ArcaneBot");
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
     await page.locator('.tabs [data-view="settings"]').click();
-    await page.locator('#set-home .set-row[data-page="folders"]').click();
+    await page.locator('#set-home .set-row[data-page="general"]').click();
+    await page.locator('#card-general .set-row[data-page="folders"]').click();
     await page.locator("#card-folders .proj-pick").click();
     const picker = page.locator("dialog.modal");
     await expect(picker.locator(".look-icons .look-opt")).toHaveCount(20);
@@ -1943,8 +1990,11 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#view-term")).toBeHidden();
     // Settings: a page, then a swipe back to the list
     await page.locator('.tabs [data-view="settings"]').click();
-    await page.locator('#set-home .set-row[data-page="folders"]').click();
+    await page.locator('#set-home .set-row[data-page="general"]').click();
+    await page.locator('#card-general .set-row[data-page="folders"]').click();
     await expect(page).toHaveURL(/#settings\/folders$/);
+    await swipe(edge[0], edge[1]);  // CON-158: Projects is a part of General
+    await expect(page).toHaveURL(/#settings\/general$/);
     await swipe(edge[0], edge[1]);
     await expect(page).toHaveURL(/#settings$/);
     await expect(page.locator("#set-home")).toBeVisible();

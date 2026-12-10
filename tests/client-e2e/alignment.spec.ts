@@ -171,6 +171,17 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
+  test(`CON-158 the settings menu and the project gears are aligned (${lang}, ${width})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/#settings", width);
+    await expect(page.locator("#set-home .set-menu")).toBeVisible();
+    expect(await problems(page, { rows: ["#set-home .set-menu .set-row"], groups: [] })).toEqual([]);
+    await page.locator('.tabs [data-view="projects"]').click();
+    await expect(page.locator(".project-item").first()).toBeVisible();
+    expect(await problems(page, { rows: width < 800 ? [".projects .project-item"] : [], groups: [{ sel: ".project-item:nth-child(1) > *" }, { sel: ".project-item:nth-child(2) > *" }] })).toEqual([]);
+  });
+}
+
 for (const lang of ["en", "fa"] as const) {
   test(`CON-157 the account panel's head and actions are aligned (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

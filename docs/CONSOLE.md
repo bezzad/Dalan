@@ -298,10 +298,13 @@ a folder downloads only that folder (CON-106).
 ## 3. Settings
 
 Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
-the shell, never the public URL. ⚙︎ Settings is one list (CON-78): the AI accounts on top (a tap makes one the default,
-`···` opens its page), then **AI** (Chat, Models, Token history, Memory, Projects), **App** (language, names under the
-bottom tab icons, sessions outside the allowed folders, Shell, Automatic update, Console, Log), **Appearance** (Light,
-Dark or System, CON-79) and **Sign out** (CON-80). A row with › opens its page at `#settings/<page>`. Language, theme and
+the shell, never the public URL. ⚙︎ Settings is one list (CON-78, CON-158): **General** (Projects,
+Chat, Shell, sessions outside the allowed folders, names under the bottom tab icons, Token saving), **AI accounts** (the
+default is picked there; Codex accounts too), **Models**, **Token history**, **Memory**, **Plugins**, **Devices** (Add a
+device, `dalan console setup` for another computer, `dalan passkey link` here), **Appearance** (Light, Dark or System,
+CON-79), **Language**, **Console** (version, restart, Updates with Automatic update, Log), then **Sign out** (CON-80).
+On a computer the menu and one page sit side by side. A project's gear in the Projects tab opens that project's own
+block. A row with › opens its page at `#settings/<page>`. Language, theme and
 the two view switches are kept on this device; the top bar has no language or theme button (CON-47). Sign out ends the
 console cookie, clears what the page keeps on this device and goes to Dalan's `/.dalan/logout`, so the next visit needs
 the passkey; accounts and sessions stay on the PC.
