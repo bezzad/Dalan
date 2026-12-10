@@ -106,6 +106,17 @@ update waits for it (CON-134). A compact of the main session keeps its threads i
 account takes them along (CON-135). Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
 does the work itself, as before.
 
+**The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. Each task it hands has a
+priority (high, normal or low) and may wait for other threads (`after`). The console starts the most urgent tasks whose
+prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3), one task at a time per thread. A task
+that waits for a thread that failed, stopped or was cancelled stays blocked until the main session decides. Say it in
+words: "stop A", "go on with A", "cancel B", "close C", "make B urgent": the main session writes a control line and the
+console really does it. **Stop** interrupts the turn and keeps the history; **Continue** goes on in the same thread;
+**Cancel** drops the task; **Close** ends the thread's process (a new task opens it again); a priority change never stops
+a running thread. There is no pause: no engine can hold a turn half way. The main session hears every result with the
+queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
+itself; the queued ones start. `POST /api/threads/control` does the same for the page.
+
 Codex has its own accounts (CON-62 to CON-65). "This PC" is your own `codex login`. To add another subscription:
 ⚙︎ Settings → Codex accounts → **Add Codex account**, give a name, and pick **ChatGPT** (the page shows a sign-in
 button and a one-time code; sign in on any device, enter the code, and the account appears by itself) or **API key**.
@@ -310,6 +321,7 @@ Defaults:
 | `plugins`, `project_tools`, `install_timeout` | 3 plugins, 11 tools, 600 s | The plugins and a project's toggles with their own commands (CON-102, CON-103, CON-116) |
 | `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
+| `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
 | `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
 | `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Chat (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
@@ -384,7 +396,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/state` | Settings, accounts, projects, shell on or off |
 | GET `/api/build` | The build id (the page reloads on a new build) |
 | GET `/api/sessions` | Recent sessions |
-| GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply (CON-124) |
+| GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply, priority, tasks (state, priority, what it waits for), and `thread_max` (CON-124, CON-147) |
+| POST `/api/threads/control` | `{sid, title, action, priority}`: stop, continue, cancel, close or priority of a thread, as the main session's control line; the main session is told (CON-145) |
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage |
 | GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex, `source` all or one app (CON-131); totals by kind, per engine, per model, per app, per day, and the chart's series |

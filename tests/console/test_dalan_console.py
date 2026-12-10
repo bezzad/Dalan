@@ -1174,6 +1174,159 @@ class Console(unittest.TestCase):
         finally:
             self.post("/api/settings", {"threads": True, "thread_model": "default"})
 
+    # -- CON-143..CON-147: the parent's orchestration (spec 07 of the Console v2 handoff) ---------------------------------
+    def threads_of(self, main, h):
+        return {x["title"]: x for x in json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"]}
+
+    def wait_threads(self, main, h, pred, timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            t = self.threads_of(main, h)
+            if pred(t):
+                return t
+            time.sleep(0.1)
+        raise AssertionError(f"threads never got there: {self.threads_of(main, h)}")
+
+    @staticmethod
+    def say(*lines):
+        return "say " + "\\n".join(lines)
+
+    @staticmethod
+    def hand(title, task, **more):
+        return "[[console:thread]] " + json.dumps({"title": title, "task": task, **more})
+
+    @staticmethod
+    def control(title, action, **more):
+        return "[[console:control]] " + json.dumps({"title": title, "action": action, **more})
+
+    @staticmethod
+    def thread_starts():
+        return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread")]
+
+    # Rule: CON-143
+    # Rule: CON-144
+    # Rule: CON-147
+    def test_the_parent_queues_tasks_by_priority_and_prerequisites(self):
+        main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/settings", {"threads": True, "thread_max": 1})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.assertIn("[[console:control]]", argv_of(lambda a: main in a)[argv_of(lambda a: main in a).index("--append-system-prompt") + 1])
+            # "Implement A and B, B after A; fix urgent C first": one place, so C first, A waits, B is blocked
+            s.send({"t": "send", "id": "q1", "text": self.say("Planned.",
+                self.hand("Task A", "worker qa wait 1"), self.hand("Task B", "worker qb", priority="high", after=["Task A"]),
+                self.hand("Task C", "worker qc wait 3", priority="high"))})
+            said, _ = s.until(lambda e: e.get("t") == "assistant")
+            self.assertEqual((said["text"], said["threads"]), ("Planned.", ["Task A", "Task B", "Task C"]))  # CON-143: the cards' titles
+            t = self.wait_threads(main, h, lambda t: len(t) == 3 and t["Task C"]["state"] in ("starting", "working"))
+            self.assertEqual((t["Task A"]["state"], t["Task B"]["state"]), ("queued", "blocked"))
+            self.assertEqual(t["Task B"]["tasks"][0]["waits_for"], "Task A")
+            self.assertEqual((t["Task B"]["priority"], t["Task C"]["priority"]), ("high", "high"))
+            # B's priority changes while it is blocked: it stays blocked, nothing running stops
+            s.send({"t": "send", "id": "q2", "text": self.say("OK.", self.control("Task B", "priority", priority="low"))})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "priority low" in e.get("text", ""))
+            self.assertIn('- blocked: "Task B" (low), waits for "Task A"', told["text"])  # CON-147: the queue
+            t = self.threads_of(main, h)
+            self.assertEqual((t["Task B"]["state"], t["Task B"]["priority"]), ("blocked", "low"))
+            self.assertIn(t["Task C"]["state"], ("starting", "working"))
+            # C ends: the main session hears it with the queue; A starts, then B after it
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and 'The thread "Task C" is done' in e.get("text", ""), timeout=20)
+            self.assertIn('- running: "Task A"', told["text"])
+            self.wait_threads(main, h, lambda t: t["Task B"]["state"] == "done", timeout=30)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["qc", "qa", "qb"])
+            # thread_max 2: two independent tasks work at once
+            self.post("/api/settings", {"thread_max": 2})
+            s.send({"t": "send", "id": "q3", "text": self.say("Both.", self.hand("Task D", "worker qd wait 3"), self.hand("Task E", "worker qe wait 3"))})
+            self.wait_threads(main, h, lambda t: "Task E" in t and t["Task D"]["state"] == "working" and t["Task E"]["state"] == "working")
+            self.wait_threads(main, h, lambda t: t["Task D"]["state"] == "done" and t["Task E"]["state"] == "done", timeout=20)
+            # CON-144: a cycle and an unknown prerequisite are refused, and the main session is told
+            s.send({"t": "send", "id": "q4", "text": self.say("Loop.", self.hand("Task X", "worker qx", after=["Task Y"]),
+                self.hand("Task Y", "worker qy", after=["Task X"]), self.hand("Task Z", "worker qz", after=["Nobody"]))})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "cycle" in e.get("text", ""), timeout=20)
+            self.assertIn('no thread "Nobody"', told["text"])
+            self.assertFalse({"Task X", "Task Y", "Task Z"} & set(self.threads_of(main, h)))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_max": 3})
+
+    # Rule: CON-145
+    def test_the_parent_and_the_owner_stop_continue_cancel_and_close_threads(self):
+        main = "f2f2f2f2-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/settings", {"threads": True, "thread_max": 2})
+        (TMP / "fake.log").write_text("")
+        s, h, csrf = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "c1", "text": self.say("Go.", self.hand("Task A", "worker ca wait 30"), self.hand("Task C", "worker cc wait 30"))})
+            t = self.wait_threads(main, h, lambda t: len(t) == 2 and all(x["state"] == "working" for x in t.values()))
+            a_sid = t["Task A"]["sid"]
+            # "Stop A for now": the turn is really interrupted; the history stays
+            s.send({"t": "send", "id": "c2", "text": self.say("Stopping A.", self.control("Task A", "stop"))})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "was stopped" in e.get("text", ""), timeout=20)
+            self.assertIn("interrupted", told["text"])
+            self.wait_threads(main, h, lambda t: t["Task A"]["state"] == "stopped")
+            self.assertTrue(any((x.get("request") or {}).get("subtype") == "interrupt" for x in fake_log()))
+            self.assertIn('- stopped: "Task A"', told["text"])
+            # the owner continues it from the page: the same thread and session go on
+            code, got = self.post("/api/threads/control", {"sid": main, "title": "Task A", "action": "continue"}, h, csrf)
+            self.assertEqual(code, 200)
+            self.assertIn("queued again", got["said"])
+            t = self.wait_threads(main, h, lambda t: t["Task A"]["state"] == "working")
+            self.assertEqual(t["Task A"]["sid"], a_sid)
+            self.assertTrue(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] Go on with your task") for x in fake_log()))
+            self.assertEqual(len(self.thread_starts()), 2)  # no new thread
+            # cancel: for good, history kept
+            s.send({"t": "send", "id": "c3", "text": self.say("Dropping A.", self.control("Task A", "cancel"))})
+            self.wait_threads(main, h, lambda t: t["Task A"]["state"] == "cancelled")
+            self.assertEqual(self.threads_of(main, h)["Task A"]["tasks"][-1]["state"], "cancelled")
+            # close C: its process ends, the thread stays; a new task opens it again
+            code, got = self.post("/api/threads/control", {"sid": main, "title": "Task C", "action": "close"}, h, csrf)
+            self.assertIn("was closed", got["said"])
+            t = self.wait_threads(main, h, lambda t: t["Task C"]["state"] == "stopped")
+            transcript(t["Task C"]["sid"], WORK, "[Console thread] You are a thread")  # the fake writes none; Claude would
+            s.send({"t": "send", "id": "c4", "text": self.say("More for C.", self.hand("Task C", "worker cc short job"))})
+            self.wait_threads(main, h, lambda t: t["Task C"]["state"] == "done", timeout=20)
+            self.assertEqual(len(self.thread_starts()), 2)
+            # a bad action, an unknown thread
+            self.assertEqual(self.post("/api/threads/control", {"sid": main, "title": "Task C", "action": "pause"}, h, csrf)[0], 400)
+            self.assertIn("no thread", self.post("/api/threads/control", {"sid": main, "title": "Nobody", "action": "stop"}, h, csrf)[1]["said"])
+            self.assertIn('"thread_control"', cli("audit", "300")[1])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_max": 3})
+
+    # Rule: CON-146
+    def test_the_queue_survives_a_restart_without_running_a_task_twice(self):
+        main = "f3f3f3f3-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/settings", {"threads": True, "thread_max": 1})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "r1", "text": self.say("Go.", self.hand("Task A", "worker ra wait 30"), self.hand("Task B", "worker rb"))})
+            self.wait_threads(main, h, lambda t: len(t) == 2 and t["Task A"]["state"] == "working" and t["Task B"]["state"] == "queued")
+        finally:
+            s.close()
+        self.srv.terminate(); self.srv.wait(10)
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        h, _ = self.login()
+        t = self.wait_threads(main, h, lambda t: t["Task B"]["state"] == "done", timeout=30)
+        self.assertEqual(t["Task A"]["state"], "stopped")  # stopped by the restart, not run again by itself
+        self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["ra", "rb"])
+        self.assertFalse(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] Go on") for x in fake_log()))
+        self.post("/api/settings", {"thread_max": 3})
+
     # Rule: CON-133
     def test_a_session_and_a_thread_reopen_on_their_own_model(self):
         sid = "d1d1d1d1-bbbb-cccc-dddd-eeeeeeeeeeee"

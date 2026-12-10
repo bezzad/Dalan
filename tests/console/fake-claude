@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """A fake `claude` for the C# console tests (from console/tests): --version, agents --json, and -p stream-json with two permission prompts."""
+import hashlib
 import json
 import os
+import re
+import select
 import sys
 import time
 
@@ -71,7 +74,10 @@ for line in sys.stdin:
     text = (o.get("message") or {}).get("content")
     if isinstance(text, str) and text.startswith("<console-carry>") and "--resume" not in args:
         sid = CARRIED
-    if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
+    if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args and re.search(r"worker (\w+)", text):
+        h = hashlib.md5(re.search(r"worker (\w+)", text).group(1).encode()).hexdigest()  # CON-143: each worker its own session
+        sid = f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
+    elif isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
         sid = THREAD2 if "ask me" in text else THREAD3 if "slow work" in text else THREAD4 if "keep me" in text else THREAD5 if "my model" in text else THREAD6 if "hit the wall" in text else THREAD7 if "run again" in text else THREAD  # CON-122: a thread's own new session
     out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
@@ -82,6 +88,27 @@ for line in sys.stdin:
     if isinstance(text, str) and text.startswith("remember "):  # CON-34: the owner asks to remember: the marker, no tools
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "OK.\n[[console:remember]] " + text[9:]}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("say "):  # CON-143..CON-145: the orchestrator says these words ("\\n" is a new line)
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": text[4:].replace("\\n", "\n")}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
+    if isinstance(text, str) and text.startswith("[Console thread]") and "The thread" not in text and re.search(r"worker \w+ wait (\d+)", text):
+        # CON-145: a worker that works N seconds, unless the console interrupts it
+        end, stopped = time.time() + int(re.search(r"wait (\d+)", text).group(1)), False
+        while time.time() < end and not stopped:
+            if select.select([sys.stdin], [], [], 0.1)[0]:
+                c = json.loads(sys.stdin.readline())
+                log.write(json.dumps(c) + "\n")
+                log.flush()
+                if c.get("type") == "control_request":
+                    out({"type": "control_response", "response": {"subtype": "success", "request_id": c["request_id"], "response": {}}})
+                    stopped = (c.get("request") or {}).get("subtype") == "interrupt"
+        if stopped:
+            out({"type": "result", "subtype": "error_during_execution", "session_id": sid, "is_error": True, "result": ""})
+        else:
+            out({"type": "assistant", "message": {"content": [{"type": "text", "text": "did it"}]}})
+            out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     if isinstance(text, str) and text.startswith("thread "):  # CON-122: the orchestrator hands a task: "thread <title>|<task>"
         title, task = text[7:].split("|", 1)

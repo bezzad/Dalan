@@ -3,8 +3,8 @@
 ### Requirement: CON-143 The parent's task queue
 Each task the main session hands (`[[console:thread]]` with `priority` and `after`) SHALL be kept in the sealed
 store as a task of its thread with a priority (`high`, `normal`, `low`). A thread SHALL run one task at a time. The
-console SHALL start eligible tasks by priority, then age, while fewer than `thread_max` threads work, at every
-change, never only when a page is open.
+console SHALL start eligible tasks by priority, then age, while fewer than `thread_max` threads work (one waiting for
+the owner's answer or a usage limit holds no place), at every change, never only when a page is open.
 
 #### Scenario: Urgent first, one place
 - **GIVEN** `thread_max` is 1

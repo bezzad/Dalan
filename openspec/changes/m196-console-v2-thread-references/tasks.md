@@ -4,12 +4,12 @@ One step = one milestone and PR (plain-word title), then its archive. Rule IDs a
 starts. Visual reference: the owner's approved prototype and arrow close-ups; the SVG paths are in `proposal.md`.
 Each UI step is checked in Persian and English, phone and desktop, with screenshots.
 
-- [x] 1. m195: audit, decisions and plan (this folder)
-- [ ] 2. m195: the orchestration engine (CON-143 to CON-147): tasks with priority and prerequisites, the queue and
+- [x] 1. m195: audit, decisions and plan
+- [x] 2. m195: the orchestration engine (CON-143 to CON-147): tasks with priority and prerequisites, the queue and
       `thread_max`, the parent's controls (stop, continue, cancel, close, priority) by marker and by
       `POST /api/threads/control`, the queue told to the parent, restart without double starts; black-box tests of
       spec 07's scenario with the fake Claude; docs (CONSOLE.md)
-- [ ] 3. m196: thread references under each parent message with the frozen curved arrows (delegation, follow-up,
+- [ ] 3. m196 (this change): thread references under each parent message with the frozen curved arrows (delegation, follow-up,
       result); the thread's header (back, title, one state, no threads button)
 - [ ] 4. m197: the threads panel: grouped by state, priority and prerequisites, the controls (same API)
 - [ ] 5. m198: one parent session per project, nothing deleted
