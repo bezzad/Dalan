@@ -1,0 +1,24 @@
+# Tasks
+
+Owner, 2026-12-10, after m205 (decision card): the console must also LOOK exactly like the approved HTML
+(`DALAN_CONSOLE_V2_BUSINESS_COMPLETE_HANDOFF/prototype/dalan-console-v2-APPROVED.html`), not only behave like it.
+m195 to m205 kept the green Dalan console tokens. The skin lives only in the console's own files
+(`agent/Dalan.Agent/Console/web/console-tokens.css`, `app.css`, `console-controls.css`); `docs/UI.md`, `ui/tokens.css`
+and `ui/controls.css` stay untouched (Codex owns them). One step = one PR, then its archive. Each step: fa/en, light/dark,
+phone and desktop screenshots side by side with the prototype at the same size.
+
+- [ ] 1. m206 (this change): the look: the prototype's palette and surfaces (canvas, surface, raised, line, text, muted,
+      violet accent, success/warning/danger and their soft tones) in console-tokens.css for dark and light, its radii,
+      type sizes and density; Appearance gets the accent picker (violet default, Persian Blue, Green, custom); the brand
+      "Dalan Console v2" with the prototype's C/corridor icon (also the PWA icons). Contrast tests updated (CON-160)
+- [ ] 2. m207: desktop three panes like the prototype: dock, the project/chat list column, the conversation, the thread
+      pane; panes collapse and resize, each scrolls on its own (CON-161)
+- [ ] 3. m208: composer as in the prototype: the box on top; tools, context ring, model and send under it; the chat
+      header trimmed to the prototype's (CON-162)
+- [ ] 4. m209: Memory page as in the prototype: rules by scope (global, per project) and proposed rules to accept or
+      refuse, on the existing memory store (CON-163)
+- [ ] 5. m210: project settings from the project's gear as in the prototype (identity, memory, instructions,
+      coordinator and thread defaults, sources); All / Pinned / Archived filters on the projects list (CON-164)
+- [ ] 6. m211: Language page (interface language, dictation language, mixed-language preview); Devices with the QR and
+      the six-digit code flow inside the console where Dalan's API allows (CON-165)
+- [ ] 7. m212: final side-by-side check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360
