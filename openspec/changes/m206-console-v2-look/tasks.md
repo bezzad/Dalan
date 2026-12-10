@@ -7,10 +7,12 @@ m195 to m205 kept the green Dalan console tokens. The skin lives only in the con
 and `ui/controls.css` stay untouched (Codex owns them). One step = one PR, then its archive. Each step: fa/en, light/dark,
 phone and desktop screenshots side by side with the prototype at the same size.
 
-- [ ] 1. m206 (this change): the look: the prototype's palette and surfaces (canvas, surface, raised, line, text, muted,
+- [x] 1. m206 (this change): the look: the prototype's palette and surfaces (canvas, surface, raised, line, text, muted,
       violet accent, success/warning/danger and their soft tones) in console-tokens.css for dark and light, its radii,
       type sizes and density; Appearance gets the accent picker (violet default, Persian Blue, Green, custom); the brand
-      "Dalan Console v2" with the prototype's C/corridor icon (also the PWA icons). Contrast tests updated (CON-160)
+      "Dalan Console v2" with the prototype's C/corridor icon (also the PWA icons). Contrast tests updated (CON-160). Done: tokens, accent tiles (11 colours + custom), brand and C mark in the
+      header, icon.svg and PWA PNGs; `--control-line` darkened to 3:1 (WCAG 1.4.11). Side-by-side shots in project files
+      `console-v2/m206/`. Left for later steps: header layout (always LTR, usage on the end), code blocks on a surface
 - [ ] 2. m207: each thread's own checklist (owner, 2026-12-10, after the Claude app's to-do card; not in the HTML, kept
       in its look): the thread's steps read from its real Claude to-do list (TodoWrite), done / total and percent, the
       step it is on now; done struck through with a tick, running with a turning ring, pending dotted, Show more / Show

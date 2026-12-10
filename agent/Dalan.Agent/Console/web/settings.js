@@ -886,13 +886,14 @@ function renderLook() { setPage("appearance", "groupLook", "appearanceNote", the
 function accentPicker() {
   const cur = L.accent(), custom = cur.startsWith("#") ? cur : "#2874a6";
   const pick = (v) => { L.setAccent(v); renderLook(); toast(t("saved")); };
+  const dot = (hex) => { const d = h("span", { class: "accent-dot", "aria-hidden": "true" }); d.style.setProperty("--dot", hex); return d; };
   const swatch = ([id, hex]) => h("label", { class: "accent-opt", title: t("accent_" + id) },
     h("input", { type: "radio", name: "accent", value: id, checked: cur === id, onchange: () => pick(id), "aria-label": t("accent_" + id) }),
-    h("span", { class: "accent-dot", "data-accent": id, "aria-hidden": "true" }));
+    dot(hex), h("span", {}, t("accent_" + id)));
   const own = h("input", { type: "color", class: "accent-custom", value: custom, "aria-label": t("accentCustom"), onchange: (e) => pick(e.target.value.toLowerCase()) });
-  return setGroup(t("accent"), h("div", { class: "set-row accent-row" },
+  return setGroup(t("accent"),
     h("div", { class: "accent-opts", role: "radiogroup", "aria-label": t("accent") }, ...L.ACCENTS.map(swatch),
-      h("label", { class: "accent-opt custom" + (cur.startsWith("#") ? " on" : ""), title: t("accentCustom") }, own))));
+      h("label", { class: "accent-opt custom" + (cur.startsWith("#") ? " on" : ""), title: t("accentCustom") }, own, h("span", {}, t("accentCustom")))));
 }
 function renderLanguage() {
   setPage("language", "uiLanguage", "languageNote", h("div", { class: "set-list" },
