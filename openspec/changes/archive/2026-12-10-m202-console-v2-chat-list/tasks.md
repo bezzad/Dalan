@@ -27,7 +27,8 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
       back stack, edge swipe). Done: CON-154, CON-68 modified, browser and alignment tests in both languages, docs
 - [x] 7. m201: swipe a message to reply, the reply kept with the message. Done: CON-155, browser test in both
       languages, docs
-- [ ] 8. m202 (this change): chat list cards with Pin and Archive inside, source filter beside Search
+- [x] 8. m202: chat list cards with Pin and Archive inside, source filter beside Search. Done: CON-156, black-box
+      and browser tests, docs
 - [ ] 9. m203: usage as two concentric rings, non-modal popover
 - [ ] 10. m204: Settings (one title, General first, Updates in Console, Devices, project settings), new-project form
 - [ ] 11. Final check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360, both languages and

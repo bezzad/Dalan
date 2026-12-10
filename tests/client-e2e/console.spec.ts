@@ -134,8 +134,9 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       return language === "en" ? r.l : r.r;
     };
     expect(Math.abs(await edge(".sess-title", true) - await edge(".sess-status > :first-child", false))).toBeLessThanOrEqual(2);
-    const card = (await first.boundingBox())!, act = (await first.locator(".sess-act .icon-btn").boundingBox())!;
-    await expect(first.locator(".sess-act .icon-btn")).toHaveCount(1);
+    // the one main action (Archive) at the top end; Pin (CON-156) sits before it
+    const card = (await first.boundingBox())!, act = (await first.locator(".sess-act .icon-btn:not(.pin)").boundingBox())!;
+    await expect(first.locator(".sess-act .icon-btn:not(.pin)")).toHaveCount(1);
     expect(act.y - card.y).toBeLessThanOrEqual(20);
     expect(act.width).toBeGreaterThanOrEqual(40); expect(act.height).toBeGreaterThanOrEqual(40);
     if (language === "en") expect(card.x + card.width - (act.x + act.width)).toBeLessThanOrEqual(20);
@@ -1954,6 +1955,54 @@ for (const lang of ["en", "fa"] as const) {
     }, lang === "fa");
     await expect(bar.locator(".reply-quote b")).toHaveText(lang === "fa" ? "شما" : "You");
     await expect(bar.locator(".reply-quote span")).toHaveText(lang === "fa" ? "یک ساعت کم است" : "one hour is too short");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+// CON-156: Pin inside each chat card (pinned first), and the app filter beside Search
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-156 chat cards with Pin inside and the app filter by Search (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const base = { cwd: "/work/arcane", named: true, first: "", last: "", created: 1, allowed: true, archived: false, project: "ArcaneBot" };
+    const list = [
+      { ...base, id: "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Session one", last_activity: 1764700000, source: "console" },
+      { ...base, id: "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Session two", last_activity: 1764600000, source: "vscode", pinned: true },
+      { ...base, id: "aaaaaaa2-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Session three", last_activity: 1764500000, source: "console" }];
+    const pins: any[] = [];
+    await page.route("**/console/api/sessions", route => route.fulfill({ json: list }));
+    await page.route("**/console/api/sessions/pin", async route => { pins.push(route.request().postDataJSON()); await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#sessions");
+    const heads = page.locator("#sessions > .sec-head");
+    await expect(heads.first()).toContainText(lang === "fa" ? "سنجاق‌شده" : "Pinned");
+    const card = (title: string) => page.locator("#sessions .sess", { hasText: title });
+    await expect(page.locator("#sessions .sess").first()).toContainText("Session two");
+    // Pin sits inside the card, before Archive (still the outermost)
+    const pinned = card("Session two").locator(".sess-act .icon-btn.pin");
+    await expect(pinned).toHaveAttribute("aria-pressed", "true");
+    await expect(card("Session two").locator(".sess-act .icon-btn").last()).toHaveAttribute("title", lang === "fa" ? "بایگانی" : "Archive");
+    const box = (await card("Session one").boundingBox())!, pin = (await card("Session one").locator(".icon-btn.pin").boundingBox())!;
+    expect(pin.x >= box.x && pin.x + pin.width <= box.x + box.width && pin.y + pin.height <= box.y + box.height).toBe(true);
+    await card("Session one").locator(".icon-btn.pin").click();
+    await expect.poll(() => pins).toEqual([{ sid: "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", pinned: true }]);
+    await expect(page.locator("#sessions .sess").nth(0)).toContainText("Session one");  // now in Pinned too, in the list order
+    await expect(page.locator("#sessions .sess").nth(1)).toContainText("Session two");
+    await expect(page.locator("#view-sessions")).toBeVisible();  // the press did not open the chat
+    // the app filter beside Search: All apps and each app; a pick keeps only its chats
+    const filter = page.locator(".list-head > #source-filter");
+    await expect(filter).toBeVisible();
+    // on a phone Search has its own row; the filter shares the next with the list's buttons, on one centre line
+    const s = (await page.locator("#search").boundingBox())!, f = (await filter.boundingBox())!, b = (await page.locator("#btn-new").boundingBox())!;
+    expect(f.y).toBeGreaterThanOrEqual(s.y + s.height);
+    expect(Math.abs((b.y + b.height / 2) - (f.y + f.height / 2))).toBeLessThanOrEqual(1);
+    expect(f.height).toBe(s.height);
+    expect((await filter.locator("option").evaluateAll(o => o.map(x => (x as HTMLOptionElement).value))).sort()).toEqual(["", "console", "vscode"]);  // by name in the page language
+    await filter.selectOption("vscode");
+    await expect(page.locator("#sessions .sess")).toHaveCount(1);
+    await page.reload();
+    await expect(page.locator("#source-filter")).toHaveValue("vscode");  // kept in this browser
+    await page.locator("#source-filter").selectOption("");
+    await expect(page.locator("#sessions .sess")).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

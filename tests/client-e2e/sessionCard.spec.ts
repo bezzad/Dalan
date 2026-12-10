@@ -153,7 +153,7 @@ for (const lang of ["fa", "en"] as const) {
     await expect(tip).toContainText(lang === "en" ? "CI failed" : "CI خطا داد");
     await page.mouse.move(1, 1);
     await expect(tip).toBeHidden();
-    // keyboard: the card, then its PR badges, then its one action
+    // keyboard: the card, then its PR badges, then Pin (CON-156), then its one main action
     await c.focus();
     await page.keyboard.press("Tab");
     await expect(failed).toBeFocused();
@@ -161,8 +161,10 @@ for (const lang of ["fa", "en"] as const) {
     await page.keyboard.press("Tab");
     await expect(c.locator(".pr-badge").nth(1)).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(c.locator(".sess-act .icon-btn")).toBeFocused();
-    const ring = await c.locator(".sess-act .icon-btn").evaluate(el => getComputedStyle(el).outlineStyle);
+    await expect(c.locator(".sess-act .icon-btn.pin")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(c.locator(".sess-act .icon-btn:not(.pin)")).toBeFocused();
+    const ring = await c.locator(".sess-act .icon-btn:not(.pin)").evaluate(el => getComputedStyle(el).outlineStyle);
     expect(ring).not.toBe("none");
     // tap: the tooltip, and the card neither opens nor gets selected
     await failed.click();
@@ -223,17 +225,17 @@ for (const theme of ["light", "dark"] as const) {
 test("CON-111 one action: Archive on a card, Delete (asks first) once archived; never Unarchive", async ({ page }) => {
   await load(page, "en", "light");
   await expect(page.locator("#sessions .icon-btn[aria-label='Unarchive'], #sessions .icon-btn[aria-label='More']")).toHaveCount(0);
-  await expect(card(page, IDS.arch).locator(".sess-act .icon-btn")).toHaveAttribute("aria-label", "Delete");
-  await expect(card(page, IDS.work).locator(".sess-act .icon-btn")).toHaveAttribute("aria-label", "Archive");
-  await card(page, IDS.work).locator(".sess-act .icon-btn").click();
+  await expect(card(page, IDS.arch).locator(".sess-act .icon-btn:not(.pin)")).toHaveAttribute("aria-label", "Delete");
+  await expect(card(page, IDS.work).locator(".sess-act .icon-btn:not(.pin)")).toHaveAttribute("aria-label", "Archive");
+  await card(page, IDS.work).locator(".sess-act .icon-btn:not(.pin)").click();
   await expect.poll(async () => (await posts(page)).map(p => [p.url.split("/api/")[1], p.body])).toEqual([["sessions/archive", { sid: IDS.work, archived: true }]]);
   await expect(page.locator("#view-sessions")).toBeVisible();          // the action does not open the card
   // Delete: Cancel keeps it, Delete removes it
-  await card(page, IDS.arch).locator(".sess-act .icon-btn").click();
+  await card(page, IDS.arch).locator(".sess-act .icon-btn:not(.pin)").click();
   await expect(page.locator("dialog.modal")).toBeVisible();
   await page.locator("dialog.modal button:not(.danger)").first().click();
   expect((await posts(page)).some(p => p.url.includes("remove"))).toBe(false);
-  await card(page, IDS.arch).locator(".sess-act .icon-btn").click();
+  await card(page, IDS.arch).locator(".sess-act .icon-btn:not(.pin)").click();
   await page.locator("dialog.modal button.danger").click();
   await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("remove")).map(p => p.body.sid)).toEqual([IDS.arch]);
 });
@@ -288,7 +290,7 @@ for (const lang of ["fa", "en"] as const) {
       await expect(page.locator("#view-gallery .sess.picked .sess-check")).toBeChecked();
       await expect(page.locator("#view-gallery .sess.ext.on")).toHaveCount(1);
       await expect(page.locator("#view-gallery .sess.arch .sess-act .icon-btn.danger")).toHaveCount(1);
-      await page.locator("#view-gallery .sess .sess-act .icon-btn").first().click();
+      await page.locator("#view-gallery .sess .sess-act .icon-btn:not(.pin)").first().click();
       await page.locator("#view-gallery .sess").first().click();
       await expect(page.locator("#view-gallery")).toBeVisible();              // nothing opened
       expect(await posts(page)).toEqual([]);                                  // nothing sent

@@ -66,6 +66,9 @@ session, New project opens Settings › Projects), **Chat** (the chat list, or t
 **Settings**. On a phone they are the bottom bar, on a computer a dock at the side. Back in a chat, or a swipe from the
 screen's back edge, goes thread → main session → the list; it never opens the Terminal.
 
+In the chat list, **Pin** on a card keeps that chat first on every device, and the app filter beside Search shows only
+the chats one app made (CON-156).
+
 To reply to a message, pull it sideways with a finger (or double click it with a mouse): its quote waits above the
 box with ✕, and the message you send starts with it, so Claude knows what you answer (CON-155).
 
@@ -431,7 +434,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/logout` | Sign out (CON-80): ends the `ac_session` cookie, audited; answers `next`, `/.dalan/logout` behind Dalan, else `./` |
 | POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-63) |
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
-| POST `/api/sessions/archive`, `/remove`, `/takeover` | Archive, delete, or take a session from the computer |
+| POST `/api/sessions/archive`, `/pin`, `/remove`, `/takeover` | Archive, pin (CON-156), delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
