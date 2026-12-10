@@ -172,6 +172,28 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-127 CON-150 the task checklist and its line above the box are aligned (${lang})`, async ({ page }) => {
+    const tk = (state: string, priority = "normal") => [{ id: "k" + state, task: "x", priority, created: 1, state }];
+    const threads = [{ id: "t1", title: "Fix login", state: "done", sid: "s1", tasks: tk("done") },
+      { id: "t2", title: "Write the test for the payment page and its gateway", state: "working", sid: "s2", tasks: tk("running", "high") },
+      { id: "t3", title: "Docs", state: "queued", sid: null, tasks: tk("queued", "low") }];
+    await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "fixture", threads } }));
+    await openConsole(page, lang, "/console/");
+    await page.locator("#home-field .chip").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await page.evaluate("S.sid = 'fixture'; loadThreads()");
+    await page.locator("#task-strip .task-chip").click();
+    await expect(page.locator("#threads-pop .task-row")).toHaveCount(3);
+    expect(await problems(page, {
+      rows: ["#threads-pop .task-row"],
+      groups: [{ sel: "#task-strip > button" }, { sel: "#threads-pop .task-row.running .task-act", same: true }],
+      acts: [["#threads-pop .task-row", ".task-act"]],
+    })).toEqual([]);
+  });
+}
+
 test("CON-127 the check names a header button 2 px lower than the others", async ({ page }) => {
   await openConsole(page, "en", "/console/#sessions");
   await expect(page.locator("#sessions .sess").first()).toBeVisible();
