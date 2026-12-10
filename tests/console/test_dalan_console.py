@@ -423,6 +423,20 @@ class Console(unittest.TestCase):
         self.assertEqual([i["kind"] for i in hist], ["user", "assistant", "tool", "result"])
         self.assertEqual(self.req("GET", f"/api/history?sid={SID_OUT}", h)[0], 403)
 
+    def test_pin_a_session(self):
+        """CON-156: a pinned session is marked in the list for every device; unpin takes it off; a bad id is refused."""
+        sid = "adadadad-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "to pin")
+        h, csrf = self.login()
+        self.assertEqual(self.post("/api/sessions/pin", {"sid": sid, "pinned": True}, h, csrf)[0], 200)
+        s = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertTrue(s[sid]["pinned"])
+        self.assertFalse(s[SID]["pinned"])
+        self.assertEqual(self.post("/api/sessions/pin", {"sid": sid, "pinned": False}, h, csrf)[0], 200)
+        s = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        self.assertFalse(s[sid]["pinned"])
+        self.assertEqual(self.post("/api/sessions/pin", {"sid": "../x", "pinned": True}, h, csrf)[0], 400)
+
     def test_archive_and_remove(self):
         sid = "abababab-bbbb-cccc-dddd-eeeeeeeeeeee"
         transcript(sid, WORK, "to remove")

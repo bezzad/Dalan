@@ -84,7 +84,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#sessions .sess").first()).toBeVisible();
     for (const th of THREADS(lang)) await expect(page.locator(`#sessions .sess[data-sid="${th.id}"]`)).toHaveCount(0);
     const card = page.locator(`#sessions .sess[data-sid="${IDS.work}"]`);
-    const acts = card.locator(".sess-act .icon-btn");
+    const acts = card.locator(".sess-act .icon-btn:not(.pin)");  // CON-156: Pin comes first, before these
     await expect(acts).toHaveCount(2);
     await expect(acts.nth(0)).toHaveClass(/threads-btn/);
     await expect(acts.nth(0).locator(".threads-n")).toHaveText(lang === "fa" ? "۲" : "2");
@@ -124,7 +124,7 @@ for (const lang of ["en", "fa"] as const) {
         groups: [
           { sel: "#sessions > button.sec-head:first-of-type > *" },  // CON-129: chevron, title and count on one line
           { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
-          { sel: ".list-head > *" },
+          { sel: width < 480 ? ".list-head > :not(#search)" : ".list-head > *" },  // CON-156: a phone gives Search its own row
           { sel: ".list-head > .icon-btn", same: true, gaps: true },
           ...(width < 800 ? [{ sel: ".tabs > button", same: true }] : []),  // CON-154: the bottom bar on a phone
         ],
