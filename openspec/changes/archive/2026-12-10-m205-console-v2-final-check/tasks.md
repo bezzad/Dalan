@@ -33,5 +33,7 @@ Each UI step is checked in Persian and English, phone and desktop, with screensh
       docs/CONSOLE-UI.md
 - [x] 10. m204: Settings (one title, General first, Updates in Console, Devices, project settings), new-project form.
       Done: CON-158, CON-78 modified, browser and alignment tests in both languages, docs
-- [ ] 11. m205 (this change): final check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360, both languages and
+- [x] 11. m205: final check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360, both languages and
       themes; archive m195
+      Done: CON-159 (every screen at every size, both languages), landscape dock, 320 px header; 168 screenshots
+      reviewed. Console v2 plan complete.
