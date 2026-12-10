@@ -1744,6 +1744,49 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+// CON-152: one main session per project: its badge, the owner's pick, and the home's first message goes to it
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-152 the project's main session: badge, Make main, and the home sends to it (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", other = "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const posts: any[] = [];
+    await page.route("**/console/api/state", async route => {
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...json, project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/sessions", async route => {
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: json.map((x: any) => ({ ...x, main: x.id === main })) });
+    });
+    await page.route("**/console/api/projects/main", async route => {
+      posts.push(JSON.parse(route.request().postData() || "{}"));
+      await route.fulfill({ json: { project: "ArcaneBot", main: other } });
+    });
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [{ kind: "assistant", text: "the plan" }] } }));
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#sessions");
+    const card = (sid: string) => page.locator(`#sessions .sess[data-sid="${sid}"]`);
+    await expect(card(main).locator(".sess-main")).toContainText(lang === "fa" ? "سشن اصلی" : "Main session");
+    await expect(card(other).locator(".sess-main")).toHaveCount(0);
+    // another chat of the project says it is not the main one, and one button makes it so
+    await card(other).click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(other);
+    const note = page.locator("#main-note");
+    await expect(note).toBeVisible();
+    await expect(note).toContainText(lang === "fa" ? "سشن اصلی پروژه‌ی ArcaneBot نیست" : "not the main session of ArcaneBot");
+    await note.locator("button.small").click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toEqual({ sid: other });
+    await expect(note).toBeHidden();
+    // the home: the project's first message opens its main session, not a new one
+    await page.goto("/console/");
+    await page.locator("#home-project .chip, #home-field .chip").first().click();
+    await page.locator("#input").fill("next step");
+    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+  });
+}
+
 // CON-132: Claude's AskUserQuestion is a question form, not Allow/Deny; Send gives the answers, Cancel says there is none
 for (const lang of ["en", "fa"] as const) {
   test(`CON-132 Claude's questions open a form and send real answers (${lang})`, async ({ page }) => {

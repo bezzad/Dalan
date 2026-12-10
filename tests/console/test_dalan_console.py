@@ -1107,6 +1107,7 @@ class Console(unittest.TestCase):
     def test_the_main_session_hands_tasks_to_threads(self):
         main, thread, asks = "a1a1a1a1-1222-cccc-dddd-eeeeeeeeeeee", "77777777-2222-3333-4444-555555555555", "78787878-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         _, st = self.post("/api/settings", {"threads": True, "thread_model": "claude-opus-5-5", "thread_mode": "acceptEdits"})
         self.assertTrue(st["thread_defaults"]["on"])
         (TMP / "fake.log").write_text("")
@@ -1209,6 +1210,7 @@ class Console(unittest.TestCase):
     def test_the_parent_queues_tasks_by_priority_and_prerequisites(self):
         main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_max": 1})
         (TMP / "fake.log").write_text("")
         s, h, _ = self.chat(sid=main, account="pc", engine="claude")
@@ -1256,6 +1258,7 @@ class Console(unittest.TestCase):
     def test_the_parent_and_the_owner_stop_continue_cancel_and_close_threads(self):
         main = "f2f2f2f2-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_max": 2})
         (TMP / "fake.log").write_text("")
         s, h, csrf = self.chat(sid=main, account="pc", engine="claude")
@@ -1299,10 +1302,52 @@ class Console(unittest.TestCase):
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
             self.post("/api/settings", {"thread_max": 3})
 
+    # Rule: CON-152
+    def test_one_main_session_per_project_hands_tasks(self):
+        a, b = "f4f4f4f4-1222-cccc-dddd-eeeeeeeeeeee", "f5f5f5f5-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(a, WORK, "plan the project")
+        transcript(b, WORK, "a second chat")
+        self.post("/api/settings", {"threads": True, "thread_max": 3})
+        self.post("/api/projects/main", {"sid": a})  # the owner's pick (a new project's first chat that hands a task takes it by itself)
+        if True:
+            s, h, _ = self.chat(sid=a, account="pc", engine="claude", project="work")
+            try:
+                s.until(lambda e: e.get("t") == "state")
+                s.send({"t": "send", "id": "m1", "text": self.say("Planned.", self.hand("Solo A", "worker sa"))})
+                s.until(lambda e: e.get("t") == "assistant")
+                self.wait_threads(a, h, lambda t: "Solo A" in t)
+            finally:
+                s.close()
+            st = json.loads(self.req("GET", "/api/state", h)[2])
+            self.assertEqual(st["project_mains"].get("work"), a)
+            # a second chat of the same project: its markers stay text, nothing is queued for it
+            s, h, csrf = self.chat(sid=b, account="pc", engine="claude", project="work")
+            try:
+                s.until(lambda e: e.get("t") == "state")
+                s.send({"t": "send", "id": "m2", "text": self.say("Me too.", self.hand("Solo B", "worker sb"))})
+                said, _ = s.until(lambda e: e.get("t") == "assistant")
+                self.assertIn("[[console:thread]]", said["text"])
+                self.assertFalse(said.get("threads"))
+                time.sleep(0.5)
+                self.assertEqual(self.threads_of(b, h), {})
+                self.assertEqual(list(self.threads_of(a, h)), ["Solo A"])
+                self.assertEqual({x["id"]: x["main"] for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] in (a, b)}, {a: True, b: False})
+                # the owner makes B the main one: from its next answer it hands tasks
+                self.assertEqual(self.post("/api/projects/main", {"sid": b}, h, csrf)[0], 200)
+                s.send({"t": "send", "id": "m3", "text": self.say("Now me.", self.hand("Solo B", "worker sb"))})
+                said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "Now me.")
+                self.assertEqual(said["threads"], ["Solo B"])
+                self.wait_threads(b, h, lambda t: "Solo B" in t)
+                self.assertIn('"project_main"', cli("audit", "300")[1])
+            finally:
+                s.close()
+            self.assertEqual(self.post("/api/projects/main", {"sid": "00000000-0000-0000-0000-000000000000"})[0], 403)
+
     # Rule: CON-146
     def test_the_queue_survives_a_restart_without_running_a_task_twice(self):
         main = "f3f3f3f3-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_max": 1})
         (TMP / "fake.log").write_text("")
         s, h, _ = self.chat(sid=main, account="pc", engine="claude")
@@ -1354,6 +1399,7 @@ class Console(unittest.TestCase):
         # a thread of one turn reopens on the thread model, not on the page's default
         main, thread = "d2d2d2d2-1222-cccc-dddd-eeeeeeeeeeee", "7b7b7b7b-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_model": "claude-opus-5-5"})
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
         try:
@@ -1402,6 +1448,7 @@ class Console(unittest.TestCase):
     def test_a_working_thread_keeps_the_console_from_restarting(self):
         main = "a2a2a2a2-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan more work")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_engine": "codex"})
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
         state = lambda: json.loads(self.req("GET", "/api/state", h)[2])
@@ -1430,6 +1477,7 @@ class Console(unittest.TestCase):
     def test_a_thread_run_again_shows_working_live(self):
         main, thread = "a4a4a4a4-1222-cccc-dddd-eeeeeeeeeeee", "7d7d7d7d-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan again")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
         states = lambda: [x["state"] for x in json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"]]
@@ -1464,6 +1512,7 @@ class Console(unittest.TestCase):
     def test_a_compact_and_a_carry_keep_the_threads(self):
         main, carried = "a3a3a3a3-1222-cccc-dddd-eeeeeeeeeeee", "cccccccc-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan a lot")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/accounts/add", {"name": "carry3", "token": TOKEN})
         self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
@@ -1629,6 +1678,7 @@ class Console(unittest.TestCase):
     def test_a_thread_stopped_by_the_limit_says_so_and_sends_no_limit_text(self):
         main, thread = "a5a5a5a5-1222-cccc-dddd-eeeeeeeeeeee", "7c7c7c7c-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan the walls")
+        self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
         try:
