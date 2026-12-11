@@ -1,4 +1,4 @@
-// Rules: CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -286,6 +286,20 @@ test("CON-43 dictation follows the page language; a long press opens the languag
   await expect(page.locator("#btn-lang-dict")).toHaveCount(0);  // no separate language button
 });
 
+test("CON-166 the recognition language picked in Settings drives the microphone and stays when the page language changes", async ({ page }) => {
+  await openWithSpeech(page, "fa");
+  await page.evaluate(() => { location.hash = "settings/language"; });
+  await page.locator("#set-dict").selectOption("en-GB");
+  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await page.locator('#card-language .lang-opt[data-lang="en"]').click();
+  await page.locator('#card-language .lang-opt[data-lang="fa"]').click();
+  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await page.goBack();  // back to the new chat, where the microphone is
+  await expect(page.locator("#home")).toBeVisible();
+  await page.locator("#btn-mic").click();
+  expect(await page.evaluate(() => (window as any).recLang)).toBe("en-GB");
+});
+
 test("CON-43 a press held for half a second opens the language menu and the release does not start dictation", async ({ page }) => {
   await openWithSpeech(page, "en");
   const box = (await page.locator("#btn-mic").boundingBox())!;
@@ -384,12 +398,12 @@ test("CON-47 language and theme are set in Settings, not in the top bar", async 
   await page.locator("#card-appearance .theme-opt").filter({ has: page.locator("input[value=dark]") }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.locator('#set-home .set-row[data-page="language"]').click();
-  await page.locator("#set-lang").selectOption("en");
+  await page.locator('#card-language .lang-opt[data-lang="en"]').click();  // CON-166: two choices
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("#set-lang")).toHaveValue("en");
+  await expect(page.locator('#card-language .lang-opt[data-lang="en"]')).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#card-appearance input[name=theme][value=dark]")).toBeChecked();
 });
 
@@ -594,19 +608,91 @@ for (const language of ["en", "fa"] as const) {
   });
 }
 
-// CON-96: Settings > Add a device opens Dalan's device page (SITE-61) in the same tab.
+// CON-96, CON-167: Settings > Devices runs the device flows inside the console, on Dalan's own calls (SITE-61, SITE-62).
+const QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h2v2H0z"/></svg>';
 for (const language of ["en", "fa"] as const) {
-  test(`CON-96 Add a device opens the device page (${language})`, async ({ page }) => {
-    await page.addInitScript((lang) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", lang); sessionStorage.setItem("seeded", "1"); } }, language);
-    await page.route("**/.dalan/passkey/device*", route => route.fulfill({ contentType: "text/html", body: "<h1>device page</h1>" }));
-    await page.goto("/console/#settings/devices");  // CON-158: on the Devices page, with the other real ways
-    await expect(page.locator("#card-devices pre")).toHaveText(["dalan console setup --name mypc", "dalan passkey link"]);
-    const row = page.locator("#btn-add-device");
-    await expect(row).toContainText(language === "en" ? "Add a device" : "افزودن دستگاه");
-    await expect(row).toContainText(language === "en" ? "A QR for your other phone or computer" : "یک QR برای گوشی یا کامپیوتر دیگرتان");
-    await row.click();
-    await expect(page).toHaveURL(/\/\.dalan\/passkey\/device\?r=%2F$/);
-    await expect(page.locator("h1")).toHaveText("device page");
+  test(`CON-96 CON-167 a phone gets the QR of a one-time link, with the time left, Copy link and New code (${language})`, async ({ page }) => {
+    await page.addInitScript((lang) => {
+      localStorage.setItem("dalan.lang", lang);
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as any).copied = text; } }, configurable: true });
+    }, language);
+    let made = 0;
+    await page.route("**/.dalan/passkey/device", route => {
+      made++;
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ url: `https://mypc.dalans.ir/.dalan/passkey/register#t${made}`, svg: QR, expires_at: new Date(Date.now() + 300_000).toISOString() }) });
+    });
+    await page.goto("/console/#settings/devices");
+    await expect(page.locator("#card-devices pre, #card-devices code")).toHaveText(["dalan passkey link"]);  // only Other ways before a pick
+    await page.locator("#dev-kind").selectOption("phone");
+    await page.locator("#btn-add-device").click();
+    await expect(page.locator("#dev-flow .dev-qr-frame svg")).toBeVisible();
+    await expect(page.locator("#dev-left")).toHaveText(language === "en" ? /Works for 4:5\d|Works for 5:00/ : /تا ۴:۵|تا ۵:۰۰/);
+    await page.locator("#dev-flow button", { hasText: language === "en" ? "Copy link" : "کپی پیوند" }).click();
+    expect(await page.evaluate(() => (window as any).copied)).toBe("https://mypc.dalans.ir/.dalan/passkey/register#t1");
+    await page.locator("#dev-new").click();
+    await expect(page.locator(".toast").last()).toContainText(language === "en" ? "A new code is ready." : "کد جدید ساخته شد.");
+    expect(made).toBe(2);
+    await page.locator("#dev-flow button", { hasText: language === "en" ? "Cancel" : "انصراف" }).click();
+    await expect(page.locator("#dev-flow")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test(`CON-167 a computer's six-digit code is sent to Dalan; a wrong one says so (${language})`, async ({ page }) => {
+    await page.addInitScript((lang) => localStorage.setItem("dalan.lang", lang), language);
+    const sent: string[] = [];
+    await page.route("**/.dalan/passkey/approve", route => {
+      const code = JSON.parse(route.request().postData() || "{}").code; sent.push(code);
+      route.fulfill(code === "123456"
+        ? { contentType: "application/json", body: JSON.stringify({ site: "mypc" }) }
+        : { status: 400, contentType: "application/json", body: JSON.stringify({ error: "code_not_found" }) });
+    });
+    await page.goto("/console/#settings/devices");
+    await page.locator("#btn-add-device").click();  // Computer is the first kind
+    await expect(page.locator("#dev-flow code")).toHaveText("dalan console setup --name mypc");
+    await page.locator("#dev-code").fill("12");
+    await page.locator("#dev-flow button[type=submit]").click();
+    await expect(page.locator("#dev-flow .dev-error")).toHaveText(language === "en" ? "Type the six-digit code." : "کد شش‌رقمی را بزنید.");
+    expect(sent).toEqual([]);
+    await page.locator("#dev-code").fill("654321");
+    await page.locator("#dev-flow button[type=submit]").click();
+    await expect(page.locator("#dev-flow .dev-error")).toHaveText(language === "en" ? "This code was not found, or it is too old." : "این کد پیدا نشد یا وقتش گذشته است.");
+    await expect(page.locator("#dev-code")).toHaveValue("654321");
+    await page.locator("#dev-code").fill("123456");
+    await page.locator("#dev-flow button[type=submit]").click();
+    await expect(page.locator("#dev-flow .mem-status")).toContainText("mypc");
+    expect(sent).toEqual(["654321", "123456"]);
+  });
+}
+
+test("CON-167 a console not opened through Dalan says where adding a device works", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/.dalan/passkey/device", route => route.fulfill({ status: 404, contentType: "text/plain", body: "not found" }));
+  await page.goto("/console/#settings/devices");
+  await page.locator("#dev-kind").selectOption("phone");
+  await page.locator("#btn-add-device").click();
+  await expect(page.locator("#dev-flow .dev-error")).toContainText("Dalan address");
+  await expect(page.locator("#dev-flow .dev-qr-frame svg.icon")).toBeVisible();  // no QR, only the phone icon
+});
+
+// CON-166: the language page: two choices, the dictation language apart from the page's, the mixed-language preview.
+for (const theme of ["light", "dark"] as const) {
+  test(`CON-166 the language page as the prototype (${theme})`, async ({ page }) => {
+    await page.addInitScript((th) => { if (!sessionStorage.getItem("seeded")) { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", th); sessionStorage.setItem("seeded", "1"); } }, theme);
+    await page.goto("/console/#settings/language");
+    const fa = page.locator('#card-language .lang-opt[data-lang="fa"]'), en = page.locator('#card-language .lang-opt[data-lang="en"]');
+    await expect(fa).toHaveAttribute("aria-checked", "true");
+    await expect(en).toHaveAttribute("aria-checked", "false");
+    await expect(page.locator("#set-dict")).toHaveValue("");
+    await expect(page.locator("#card-language .lang-sample pre")).toHaveAttribute("dir", "ltr");
+    await page.locator("#set-dict").selectOption("en-GB");
+    expect(await page.evaluate(() => localStorage.getItem("ac.dict"))).toBe('"en-GB"');
+    await en.click();
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(page.locator("#set-dict")).toHaveValue("en-GB");  // the dictation language stays
+    expect(await page.evaluate(() => (window as any).dictCode())).toBe("en-GB");
+    await page.locator("#set-dict").selectOption("");
+    expect(await page.evaluate(() => (window as any).dictCode())).toBe("en-US");  // follows the page again
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
 
