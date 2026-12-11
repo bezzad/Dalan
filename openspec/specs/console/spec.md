@@ -2088,3 +2088,10 @@ The Console page in Settings SHALL show a hero card (the Console name, its tagli
 #### Scenario: The page rows
 - **WHEN** the Console page is open
 - **THEN** the hero card, the Installation box and the Maintenance box show, and Hard refresh is a button at the end of its row
+
+### Requirement: CON-179 Projects tab icon like the approved prototype
+The Projects tab of the console SHALL show one plain folder icon, as in the approved prototype, with no extra stacked shape.
+
+#### Scenario: One folder
+- **WHEN** the console shows its tab bar
+- **THEN** the Projects tab icon is a single folder shape
