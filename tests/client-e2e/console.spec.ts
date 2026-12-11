@@ -1490,20 +1490,20 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       const body = route.request().postDataJSON(); saved.push(body); look = { icon: body.projects[0].icon, color: body.projects[0].color };
       await route.fulfill({ json: { projects: body.projects } });
     });
-    const shows = async (where: string, icon: string, color: string, outermost = false) => {
+    const shows = async (where: string, icon: string, color: string) => {
       const label = page.locator(where).first();
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-icon", icon);
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-color", color);
       await expect(label.locator(".proj-icon svg")).toBeVisible();
-      // the icon first, then the name; on a session card the name, then the icon outermost (CON-109)
-      expect(await label.evaluate((el, last) => (last ? el.lastElementChild : el.firstElementChild)!.classList.contains("proj-icon"), outermost)).toBe(true);
+      // the icon first, then the name (on a session card too: its project chip, CON-175)
+      expect(await label.evaluate((el) => el.firstElementChild!.classList.contains("proj-icon"))).toBe(true);
       expect(await label.locator(".proj-icon").evaluate(el => getComputedStyle(el).color)).not.toBe(
         await page.locator("body").evaluate(el => getComputedStyle(el).color));  // in its own colour
     };
     await page.goto("/console/#sessions");
     await expect(page.locator("#sessions .sess")).toHaveCount(4);
     for (const card of await page.locator("#sessions .sess .sess-sig").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
-    await shows("#sessions .sess .sess-sig", "bot", "violet", true);
+    await shows("#sessions .sess .sess-sig", "bot", "violet");
     await page.locator("#btn-new").click();
     await shows("#new-box .proj-label", "bot", "violet");
     await page.locator("#new-box .chip").click();
