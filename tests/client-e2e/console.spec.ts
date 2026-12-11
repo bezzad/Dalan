@@ -524,6 +524,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator('.tabs [data-view="projects"]').click();
     const gear = page.locator(".project-item .project-gear").first();
     await expect(gear).toHaveAttribute("aria-label", new RegExp(lang === "en" ? "Project settings" : "تنظیمات پروژه"));
+    await page.locator(".project-item").first().hover();  // CON-176: the gear shows on hover where there is a mouse
     await gear.click();
     await expect(page.locator("dialog.ps-dialog")).toBeVisible();
     await expect(page.locator(".ps-subtitle")).toHaveText("ArcaneBot");
@@ -3061,6 +3062,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/console/#projects");
+    await page.locator("#projects .project-item").first().hover();  // CON-176
     await page.locator("#projects .project-gear").first().click();
     const dlg = page.locator("dialog.ps-dialog");
     await expect(dlg).toBeVisible();
@@ -3107,5 +3109,31 @@ for (const lang of ["en", "fa"] as const) {
       expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(w + 1); expect(r.y + r.height).toBeLessThanOrEqual(hgt + 1);
       expect(await dlg.locator(".ps-body").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     }
+  });
+}
+
+// CON-176: the Projects list as the approved design: a Pinned group over All projects, the threads line whole, and the gear
+// (the project's settings) only on hover or focus where there is a mouse.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-176 projects are grouped Pinned over All projects and the row keeps its room (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route("**/console/api/state", async route => {
+      const answer = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...answer, projects: [
+        { name: "ArcaneBot", folders: ["/work/arcane"], pinned: true }, { name: "Website", folders: ["/work/web"] }] } });
+    });
+    await page.goto("/console/#projects");
+    await expect(page.locator("#projects .list-label")).toHaveText(lang === "en" ? ["Pinned", "All projects"] : ["سنجاق‌شده", "همهٔ پروژه‌ها"]);
+    const rows = page.locator("#projects .project-item");
+    await expect(rows).toHaveCount(2);
+    // the gear takes no room until the row is hovered; the threads line is not cut
+    const gear = rows.nth(1).locator(".project-gear");
+    expect((await gear.boundingBox())?.width ?? 0).toBeLessThan(4);
+    await rows.nth(1).hover();
+    await expect(gear).toBeVisible();
+    await page.mouse.move(0, 0);
+    const line = rows.nth(1).locator(".project-copy small");
+    expect(await line.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
   });
 }
