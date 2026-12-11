@@ -78,6 +78,8 @@ Beside the message box is a microphone (CON-42 to CON-44, CON-46, CON-51, CON-52
 
 On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
+Under Search, the chat list has the filters **All** (every chat not archived), **Active** (working, waiting or with an open PR), **Pinned** and **Archived**; the Projects list has **All**, **Pinned** and **Archived**, and the threads column **All**, **Active** (with its count) and **Waiting** (CON-165). A chat or project list keeps its pick in this browser. A project's Pin is in its row; Archive is on its card in ⚙︎ Settings → Projects and only hides it from the list (folders, chats and memory stay); an archived project has Restore in its row.
+
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
 Each project has a coloured icon, shown before its name everywhere: chips, session cards, the chat bar, ⚙︎ Settings

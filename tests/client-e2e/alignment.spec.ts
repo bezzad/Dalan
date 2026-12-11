@@ -118,7 +118,6 @@ for (const lang of ["en", "fa"] as const) {
     test(`CON-127 the console is aligned: header, list head, session cards, tabs (${lang}, ${width}px)`, async ({ page }) => {
       await openConsole(page, lang, "/console/#sessions", width);
       await expect(page.locator("#sessions .sess").first()).toBeVisible();
-      await page.locator("#btn-archived").click();
       expect(await problems(page, {
         rows: width < 800 ? ["#sessions > .sess, #sessions > .sec-head"] : ["#sessions > .sec-head", "nav.tabs > button"],  // CON-154: a dock on a computer
         groups: [
@@ -126,6 +125,7 @@ for (const lang of ["en", "fa"] as const) {
           { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
           { sel: width < 480 ? ".list-head > :not(#search)" : ".list-head > *" },  // CON-156: a phone gives Search its own row
           { sel: ".list-head > .icon-btn", same: true, gaps: true },
+          { sel: "#sess-filters > .segment", same: true, gaps: true },  // CON-165: the filters, one line, one size
           ...(width < 800 ? [{ sel: ".tabs > button", same: true }] : []),  // CON-154: the bottom bar on a phone
         ],
         acts: [["#sessions > .sess", ".sess-act .icon-btn"]],
@@ -181,7 +181,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
     expect(await problems(page, { rows: ["#set-home .set-menu .set-row"], groups: [] })).toEqual([]);
     await page.locator('.tabs [data-view="projects"]').click();
     await expect(page.locator(".project-item").first()).toBeVisible();
-    expect(await problems(page, { rows: width < 800 ? [".projects .project-item"] : [], groups: [{ sel: ".project-item:nth-child(1) > *" }, { sel: ".project-item:nth-child(2) > *" }] })).toEqual([]);
+    expect(await problems(page, { rows: width < 800 ? [".projects .project-item"] : [], groups: [{ sel: ".projects > .list-label + .project-item > *" }, { sel: ".projects > .list-label + .project-item + .project-item > *" }] })).toEqual([]);
   });
 }
 

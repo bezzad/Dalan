@@ -406,6 +406,18 @@ class Console(unittest.TestCase):
         self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})  # back to no pick
         self.assertEqual(json.loads(self.req("GET", "/api/state", self.login()[0])[2])["projects"][0]["icon"], "")
 
+    # Rule: CON-165
+    def test_project_pin_archive(self):
+        status, st = self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)], "pinned": True},
+                                                              {"name": "out", "folders": [str(OUTSIDE)], "archived": True}]})
+        self.assertEqual(status, 200)
+        got = {p["name"]: (p.get("pinned", False), p.get("archived", False)) for p in st["projects"]}
+        self.assertEqual(got, {"work": (True, False), "out": (False, True)})
+        st = json.loads(self.req("GET", "/api/state", self.login()[0])[2])  # kept by the console, for every device
+        self.assertEqual({p["name"]: (p.get("pinned", False), p.get("archived", False)) for p in st["projects"]}, got)
+        self.assertIn(str(OUTSIDE), [f for p in st["projects"] for f in p["folders"]])  # archived keeps its folders
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})
+
     # Rule: CON-01
     def test_cli(self):
         self.assertEqual(set(json.loads(cli("info", "--json")[1])), {"enabled", "url", "shell", "local", "secret_set"})
