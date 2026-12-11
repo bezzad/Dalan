@@ -120,11 +120,12 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     });
     await openSessions(page, language, theme);
     const cards = page.locator("#sessions .sess:not(.off)");
-    await expect(cards.first().locator(".sess-ai .sess-badge")).toHaveText(["Claude", "work"]);
+    await expect(cards.first().locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);
+    await expect(cards.first().locator(".sess-meta")).toContainText("work");   // CON-175: the account is on the last line
     await expect(cards.nth(1).locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);   // no default account
-    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge")).toHaveText(["Ollama", "gemma4", language === "en" ? "Local" : "محلی"]);
+    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge")).toHaveText(["Ollama", "gemma4"]);
     const first = cards.first();
-    // the title's text and the state row's first box (the state, or the outlined time badge) start at the same edge
+    // the title's text and the chips row's first box start at the same edge
     const edge = async (sel: string, text: boolean) => {
       const r = await first.locator(sel).evaluate((el, text) => {
         let b = el.getBoundingClientRect();
@@ -133,12 +134,12 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       }, text);
       return language === "en" ? r.l : r.r;
     };
-    expect(Math.abs(await edge(".sess-title", true) - await edge(".sess-status > :first-child", false))).toBeLessThanOrEqual(2);
-    // the one main action (Archive) at the top end; Pin (CON-156) sits before it
+    expect(Math.abs(await edge(".sess-title", true) - await edge(".sess-ai .sess-group > :first-child", false))).toBeLessThanOrEqual(2);
+    // the one main action (Archive) at the bottom end (CON-175); Pin (CON-156) sits before it
     const card = (await first.boundingBox())!, act = (await first.locator(".sess-act .icon-btn:not(.pin)").boundingBox())!;
     await expect(first.locator(".sess-act .icon-btn:not(.pin)")).toHaveCount(1);
-    expect(act.y - card.y).toBeLessThanOrEqual(20);
-    expect(act.width).toBeGreaterThanOrEqual(40); expect(act.height).toBeGreaterThanOrEqual(40);
+    expect(card.y + card.height - (act.y + act.height)).toBeLessThanOrEqual(20);
+    expect(act.width).toBeGreaterThanOrEqual(32); expect(act.height).toBeGreaterThanOrEqual(32);
     if (language === "en") expect(card.x + card.width - (act.x + act.width)).toBeLessThanOrEqual(20);
     else expect(act.x - card.x).toBeLessThanOrEqual(20);
   });
@@ -1489,20 +1490,20 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       const body = route.request().postDataJSON(); saved.push(body); look = { icon: body.projects[0].icon, color: body.projects[0].color };
       await route.fulfill({ json: { projects: body.projects } });
     });
-    const shows = async (where: string, icon: string, color: string, outermost = false) => {
+    const shows = async (where: string, icon: string, color: string) => {
       const label = page.locator(where).first();
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-icon", icon);
       await expect(label.locator(".proj-icon")).toHaveAttribute("data-proj-color", color);
       await expect(label.locator(".proj-icon svg")).toBeVisible();
-      // the icon first, then the name; on a session card the name, then the icon outermost (CON-109)
-      expect(await label.evaluate((el, last) => (last ? el.lastElementChild : el.firstElementChild)!.classList.contains("proj-icon"), outermost)).toBe(true);
+      // the icon first, then the name (on a session card too: its project chip, CON-175)
+      expect(await label.evaluate((el) => el.firstElementChild!.classList.contains("proj-icon"))).toBe(true);
       expect(await label.locator(".proj-icon").evaluate(el => getComputedStyle(el).color)).not.toBe(
         await page.locator("body").evaluate(el => getComputedStyle(el).color));  // in its own colour
     };
     await page.goto("/console/#sessions");
     await expect(page.locator("#sessions .sess")).toHaveCount(4);
     for (const card of await page.locator("#sessions .sess .sess-sig").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
-    await shows("#sessions .sess .sess-sig", "bot", "violet", true);
+    await shows("#sessions .sess .sess-sig", "bot", "violet");
     await page.locator("#btn-new").click();
     await shows("#new-box .proj-label", "bot", "violet");
     await page.locator("#new-box .chip").click();

@@ -1,4 +1,4 @@
-// Rules: CON-107, CON-108, CON-109, CON-110, CON-111, CON-93
+// Rules: CON-107, CON-108, CON-109, CON-110, CON-111, CON-93, CON-175
 // The A3.1a session card in a real browser: rows, the project signature on the last row, PR badges and their tooltip,
 // origin borders, one action, select mode, both languages and themes, phone to desktop. Screenshots go to
 // test-results/session-card (CI keeps them as an artifact).
@@ -52,22 +52,19 @@ async function layout(page: Page, lang: Lang) {
       const id = c.dataset.sid, r = c.getBoundingClientRect();
       if (c.scrollWidth > c.clientWidth + 1) out.push(`${id}: card overflows`);
       const last = c.querySelector(".sess-row.last");
-      if (!last || last !== [...c.querySelectorAll(".sess-row")].at(-1)) out.push(`${id}: last row`);
+      if (!last || last !== [...c.querySelectorAll(".sess-row")].at(-1) || !last.querySelector(".sess-time")) out.push(`${id}: last row is not account and time`);
       const sigs = c.querySelectorAll(".sess-sig");
-      if (sigs.length > 1 || (sigs.length && !last!.contains(sigs[0]))) out.push(`${id}: signature not in the last row`);
+      if (sigs.length > 1 || (sigs.length && !c.querySelector(".sess-ai")!.contains(sigs[0]))) out.push(`${id}: project chip not in the chips row`);
       if (sigs.length) {
         const sig = sigs[0].getBoundingClientRect(), icon = sigs[0].querySelector(".proj-icon")!.getBoundingClientRect(), name = sigs[0].querySelector(".proj-name")!.getBoundingClientRect();
-        const badges = [...last!.querySelectorAll(".sess-group > *")].map(b => b.getBoundingClientRect());
-        const lastLine = badges.filter(b => Math.abs(b.bottom - Math.max(...badges.map(x => x.bottom))) < 2);
-        const mid = (b: DOMRect) => (b.top + b.bottom) / 2;
-        if (lastLine.length && Math.abs(mid(sig) - mid(lastLine[0])) > 2) out.push(`${id}: signature not centred on the last badge line (${mid(sig)} vs ${mid(lastLine[0])})`);
-        if (rtl ? icon.left > name.left : icon.right < name.right) out.push(`${id}: project icon not outermost`);
-        if (rtl ? icon.left - r.left > 24 : r.right - icon.right > 24) out.push(`${id}: project icon not at the card's end`);
-        if (sig.left < r.left || sig.right > r.right) out.push(`${id}: signature outside the card`);
-        for (const b of badges) if (b.left < sig.right - 1 && b.right > sig.left + 1 && b.top < sig.bottom - 1 && b.bottom > sig.top + 1) out.push(`${id}: a badge overlaps the signature`);
+        if (rtl ? icon.right < name.right : icon.left > name.left) out.push(`${id}: project icon not before its name`);
+        if (sig.left < r.left || sig.right > r.right) out.push(`${id}: project chip outside the card`);
+        for (const b of c.querySelectorAll(".sess-badge")) { const x = b.getBoundingClientRect(); if (x.left < sig.right - 1 && x.right > sig.left + 1 && x.top < sig.bottom - 1 && x.bottom > sig.top + 1) out.push(`${id}: a badge overlaps the project chip`); }
       }
-      for (const b of c.querySelectorAll(".sess-badge, .pr-badge, .sess-time")) {
-        const box = b.getBoundingClientRect(), svg = b.querySelector("svg"), text = b.querySelector("bdi, .pr-num, .sess-time > span");
+      const act = c.querySelector(".sess-act"), meta = c.querySelector(".sess-meta .sess-time");
+      if (act && meta) { const a = act.getBoundingClientRect(), m = meta.getBoundingClientRect(); if (a.left < m.right - 1 && a.right > m.left + 1 && a.top < m.bottom - 1 && a.bottom > m.top + 1) out.push(`${id}: the actions cover the account line`); }
+      for (const b of c.querySelectorAll(".sess-badge, .pr-badge")) {
+        const box = b.getBoundingClientRect(), svg = b.querySelector("svg"), text = b.querySelector("bdi, .pr-num");
         for (const part of [svg, text]) if (part) {
           const p = part.getBoundingClientRect();
           if (Math.abs((p.top + p.bottom) / 2 - (box.top + box.bottom) / 2) > 1.5) out.push(`${id}: ${b.className} content off centre`);
@@ -94,12 +91,12 @@ for (const lang of ["fa", "en"] as const) {
 }
 
 for (const lang of ["fa", "en"] as const) {
-  test(`CON-107 rows: state, time badge, provider / model / account, no id (${lang})`, async ({ page }) => {
+  test(`CON-107 CON-175 rows: state, provider / model, project chip, account and time, no id (${lang})`, async ({ page }) => {
     await load(page, lang, "light");
     const fa = lang === "fa";
     const badges = (id: string) => card(page, id).locator(".sess-ai .sess-badge");
-    await expect(badges(IDS.wait)).toHaveText(["Claude", "Opus", "bezzadkaccount"]);
-    await expect(badges(IDS.work)).toHaveText(["Ollama", "gemma4", fa ? "محلی" : "Local"]);
+    await expect(badges(IDS.wait)).toHaveText(["Claude", "Opus"]);
+    await expect(badges(IDS.work)).toHaveText(["Ollama", "gemma4"]);
     await expect(badges(IDS.locked)).toHaveText(["Claude"]);                       // unknown model and account left out
     await expect(card(page, IDS.wait).locator(".sess-state")).toHaveText(fa ? "منتظر جواب شما" : "waiting for your answer");
     await expect(card(page, IDS.work).locator(".sess-state")).toHaveText(fa ? "در حال کار" : "Working");
@@ -109,15 +106,18 @@ for (const lang of ["fa", "en"] as const) {
     await expect(card(page, IDS.idle).locator(".sess-time")).toBeVisible();
     const old = [IDS.arch, IDS.arch2];  // CON-165: under the Archived filter
     for (const id of Object.values(IDS).filter(id => !old.includes(id))) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
-    // the state and the time badge: together at the start, about 14 px apart
-    const st = (await card(page, IDS.wait).locator(".sess-state").boundingBox())!, tm = (await card(page, IDS.wait).locator(".sess-time").boundingBox())!;
-    const gap = fa ? st.x - (tm.x + tm.width) : tm.x - (st.x + st.width);
-    expect(gap).toBeGreaterThanOrEqual(12); expect(gap).toBeLessThanOrEqual(16);
+    // CON-175: the last line is the account, then the time; a card with no account has only its time
+    await expect(card(page, IDS.wait).locator(".sess-meta .sess-time")).toContainText("bezzadkaccount");
+    await expect(card(page, IDS.work).locator(".sess-meta .sess-time")).toContainText(fa ? "محلی" : "Local");
+    await expect(card(page, IDS.locked).locator(".sess-meta .sess-time")).not.toContainText("·");
+    await expect(card(page, IDS.wait).locator(".sess-sig")).toContainText("EasyKala");
+    await expect(card(page, IDS.wait).locator(".sess-preview")).toContainText(fa ? "تست‌های پرداخت" : "payment tests");   // the last prompt, one line
+    await expect(card(page, IDS.work).locator(".sess-preview")).toHaveCount(0);                                   // none known: no empty line
     // a long title is one line with its full text kept
     const title = card(page, IDS.wait).locator(".sess-title");
     await expect(title).toHaveAttribute("title", sessions(lang)[0].title);
     await archived(page);
-    await expect(badges(IDS.arch)).toHaveText(["Codex", "gpt-5", "mofid-team"]);
+    await expect(badges(IDS.arch)).toHaveText(["Codex", "gpt-5"]);
     await expect(card(page, IDS.arch).locator(".sess-state")).toHaveText(fa ? "بایگانی‌شده" : "Archived");
     for (const id of old) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
   });
