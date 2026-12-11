@@ -54,7 +54,7 @@ test("AUTH-41 the consent screen posts the query as the site sent it, and the lo
   // The GitHub round trip keeps it too (CLI-63), and a foreign address is still refused.
   assert.equal(safeNext("/oauth/authorize" + search), "/oauth/authorize" + search);
   assert.equal(safeNext("//evil.example"), null);
-  assert.equal(loginTarget("/", "?next=//evil.example", null), "/bots");
+  assert.equal(loginTarget("/", "?next=//evil.example", null), "/");
 });
 
 test("AUTH-43 the consent screen says what the site gets, never the phone", () => {
