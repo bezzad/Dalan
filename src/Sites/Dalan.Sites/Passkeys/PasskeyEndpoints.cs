@@ -21,6 +21,11 @@ internal sealed record PasskeysJson(IEnumerable<PasskeyJson> Passkeys);
 
 internal sealed record RemovedJson(int Removed);
 
+/// <summary>SITE-63: one of the owner's devices as the console's Settings > Devices shows it.</summary>
+internal sealed record SiteDeviceJson(long Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, bool Current);
+
+internal sealed record SiteDevicesJson(IEnumerable<SiteDeviceJson> Devices);
+
 /// <summary>SITE-31, SITE-33: the owner's passkey links and passkeys, with a session or an access key (the CLI, AGT-19).</summary>
 internal static class PasskeyEndpoints
 {

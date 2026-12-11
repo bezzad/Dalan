@@ -2088,3 +2088,14 @@ The Console page in Settings SHALL show a hero card (the Console name, its tagli
 #### Scenario: The page rows
 - **WHEN** the Console page is open
 - **THEN** the hero card, the Installation box and the Maintenance box show, and Hard refresh is a button at the end of its row
+
+### Requirement: CON-179 Connected devices in Settings → Devices
+Settings → Devices SHALL start with "Connected devices": one row per passkey of the owner from `GET
+/.dalan/passkey/devices` (SITE-63), with its name and when it was added and last used; this browser's row SHALL have a
+"This device" badge, every other row a small Revoke that asks first and then posts `/.dalan/passkey/revoke`. A console not
+opened through Dalan SHALL say so in the box. No sample device.
+
+#### Scenario: Revoke the old laptop
+- **GIVEN** the owner's passkeys "iPhone" (this device) and "Old laptop"
+- **WHEN** the owner presses Revoke on "Old laptop" and confirms
+- **THEN** the row goes, a toast says it was revoked, and "iPhone" stays with "This device"

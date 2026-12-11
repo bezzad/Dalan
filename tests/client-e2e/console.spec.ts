@@ -1,4 +1,4 @@
-// Rules: CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -699,6 +699,41 @@ test("CON-167 a console not opened through Dalan says where adding a device work
   await expect(page.locator("#dev-flow .dev-error")).toContainText("Dalan address");
   await expect(page.locator("#dev-flow .dev-qr-frame svg.icon")).toBeVisible();  // no QR, only the phone icon
 });
+
+// CON-179: Connected devices from Dalan (SITE-63): this browser marked, Revoke asks first, then the row goes.
+for (const language of ["en", "fa"] as const) {
+  test(`CON-179 connected devices with This device and Revoke (${language})`, async ({ page }) => {
+    await page.addInitScript((lang) => localStorage.setItem("dalan.lang", lang), language);
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    let devices = [
+      { id: 1, name: "iPhone", created_at: ago(72), last_used_at: ago(1), current: true },
+      { id: 2, name: "Old laptop", created_at: ago(240), last_used_at: null, current: false },
+    ];
+    const revoked: number[] = [];
+    await page.route("**/.dalan/passkey/devices", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ devices }) }));
+    await page.route("**/.dalan/passkey/revoke", route => {
+      const id = JSON.parse(route.request().postData() || "{}").id; revoked.push(id);
+      devices = devices.filter(d => d.id !== id);
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ removed: 1 }) });
+    });
+    await page.goto("/console/#settings/devices");
+    const rows = page.locator("#card-devices .dev-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("iPhone");
+    await expect(rows.first().locator(".badge")).toHaveText(language === "en" ? "This device" : "همین دستگاه");
+    await expect(rows.first().locator("button")).toHaveCount(0);
+    const revoke = rows.nth(1).locator("button");
+    await revoke.click();
+    await page.locator("dialog button", { hasText: language === "en" ? "Cancel" : "انصراف" }).click();
+    expect(revoked).toEqual([]);
+    await revoke.click();
+    await page.locator("dialog button.danger").click();
+    await expect(rows).toHaveCount(1);
+    await expect(page.locator(".toast").last()).toContainText("Old laptop");
+    expect(revoked).toEqual([2]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
 
 // CON-166: the language page: two choices, the dictation language apart from the page's, the mixed-language preview.
 for (const theme of ["light", "dark"] as const) {
