@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: AUTH-16 Login settings for the client
-`GET /api/auth/settings` SHALL need no session and SHALL return `dev_login` (is the development login on), `email_login` (is an email provider set, NTF-10), `github_login` (are `Identity:GitHub:ClientId` and `Identity:GitHub:ClientSecret` set, AUTH-27), `password_min_length`, `name_max_length` and `next_seconds` (the longer of `Identity:GitHub:StateSeconds` and `Identity:Google:StateSeconds`: how long the client keeps a return address for a round trip, CLI-186), so the client hard-codes none of them.
+`GET /api/auth/settings` SHALL need no session and SHALL return `dev_login`, `email_login` (NTF-10), `github_login` (AUTH-27), `password_min_length`, `name_max_length` and `next_seconds` (the longer of `Identity:GitHub:StateSeconds` and `Identity:Google:StateSeconds`, CLI-186), so the client hard-codes none of them.
 
 #### Scenario: Read
 - **WHEN** a client with no session calls `GET /api/auth/settings`
