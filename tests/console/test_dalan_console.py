@@ -2270,6 +2270,44 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             cli("memory", "remove", i["id"])
         cli("projects", "remove", "other")
 
+    # Rule: CON-164
+    def test_memory_page_answers_the_proposals_of_open_chats(self):
+        other = TMP / "other"
+        other.mkdir(exist_ok=True)
+        cli("projects", "add", "other", str(other))
+        mem = lambda: {i["text"]: i["project"] for i in json.loads(cli("memory", "list", "--json")[1])["items"]}
+        s, h, csrf = self.chat(project="work", account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        page = lambda: json.loads(self.req("GET", "/api/memory", h)[2])
+        # a proposal waits on ⚙︎ Memory with its chat's project; the owner saves it for another project there
+        s.send({"t": "send", "text": "remember Keep the box two rows high"})
+        ev = s.until(lambda e: e.get("t") == "remember")[0]
+        s.until(lambda e: e.get("t") == "done")
+        waiting = [p for p in page()["pending"] if p["id"] == ev["id"]]
+        self.assertEqual([(p["text"], p["project"], p["thread"]) for p in waiting], [("Keep the box two rows high", "work", None)])
+        self.assertNotIn("Keep the box two rows high", mem())
+        self.assertEqual(self.post("/api/memory/answer", {"id": ev["id"], "scope": "maybe"}, h, csrf)[0], 400)
+        status, m = self.post("/api/memory/answer", {"id": ev["id"], "scope": "project", "project": "other"}, h, csrf)
+        self.assertEqual(status, 200)
+        self.assertEqual(m["pending"], [])
+        self.assertEqual(mem()["Keep the box two rows high"], "other")
+        done = s.until(lambda e: e.get("t") == "remember_done")[0]
+        self.assertEqual((done["id"], done["saved"]), (ev["id"], True))  # the chat's own card closes too
+        self.assertEqual(self.post("/api/memory/answer", {"id": ev["id"], "scope": "all"}, h, csrf)[0], 404)  # answered once
+        # Dismiss: nothing is saved
+        s.send({"t": "send", "text": "remember not this one"})
+        ev = s.until(lambda e: e.get("t") == "remember")[0]
+        s.until(lambda e: e.get("t") == "done")
+        self.assertEqual(self.post("/api/memory/answer", {"id": ev["id"], "scope": ""}, h, csrf)[0], 200)
+        self.assertFalse(s.until(lambda e: e.get("t") == "remember_done")[0]["saved"])
+        self.assertNotIn("not this one", mem())
+        self.assertTrue(any(e.get("event") == "memory_declined" and e.get("via") == "page" for e in map(json.loads, cli("audit", "50")[1].splitlines())))
+        s.send({"t": "close"})
+        s.close()
+        for i in json.loads(cli("memory", "list", "--json")[1])["items"]:
+            cli("memory", "remove", i["id"])
+        cli("projects", "remove", "other")
+
     # Rule: CON-17
     def test_session_outside_is_refused(self):
         s, _, _ = self.chat(sid=SID_OUT)
