@@ -10,7 +10,7 @@ The owner finds CI slow (2026-12-11), even for a pull request that changes only 
 - Tests: endpoints made at build time and test databases copied from a migrated template (no rule; PR 468).
 - DEL-14: a change of only a test project runs only that project's group.
 - DEL-20 (new): the agent is built on its own machine next to the build; NuGet, npm and the browser come from a cache.
-- Later in this change (tasks.md): the agent release does not wait for a server build of an agent-only merge.
+- OPS-29 (new): the server does not build the site for an agent-only merge; the agent publish waits as long as the server lock.
 
 ## Kept
 The Result check (DEL-17), ui-test stays advisory, no branch protection, the per-area version streams (OPS-17, DEL-16).
