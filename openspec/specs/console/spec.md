@@ -2099,3 +2099,10 @@ opened through Dalan SHALL say so in the box. No sample device.
 - **GIVEN** the owner's passkeys "iPhone" (this device) and "Old laptop"
 - **WHEN** the owner presses Revoke on "Old laptop" and confirms
 - **THEN** the row goes, a toast says it was revoked, and "iPhone" stays with "This device"
+
+### Requirement: CON-180 Projects tab icon like the approved prototype
+The Projects tab of the console SHALL show one plain folder icon, as in the approved prototype, with no extra stacked shape.
+
+#### Scenario: One folder
+- **WHEN** the console shows its tab bar
+- **THEN** the Projects tab icon is a single folder shape
