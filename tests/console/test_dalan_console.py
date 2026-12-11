@@ -2449,6 +2449,31 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         tabs[1].close()
 
 
+    # Rule: CON-172
+    def test_shell_tells_the_page_when_it_waits_for_a_password(self):
+        h, csrf = self.login()
+        s = SSE(self.port, "/sse/term?kind=shell&name=pw&cols=80&rows=24", h, csrf)
+        try:
+            s.until(lambda e: isinstance(e, dict) and e.get("t") == "stream")
+            s.send({"t": "in", "d": "stty -echo; printf 'Secret: '; read p; stty echo; echo; echo got-${#p}\n"})
+            ev, seen = s.until(lambda e: isinstance(e, dict) and e.get("t") == "secret" and e["on"])
+            out = b"".join(x for x in seen if isinstance(x, bytes))
+            self.assertIn(b"read p", out)  # only once the command runs: at the prompt readline also turns echo off, but reads raw keys
+            s.send({"t": "in", "d": "hunter2\n"})
+            ev, more = s.until(lambda e: isinstance(e, dict) and e.get("t") == "secret" and not e["on"])
+            out += b"".join(x for x in more if isinstance(x, bytes))
+            end = time.time() + 10
+            while b"got-7" not in out:
+                ev = s.recv(end)
+                if isinstance(ev, bytes):
+                    out += ev
+            self.assertNotIn(b"hunter2", out)  # the shell never echoed it, and the console added nothing
+            self.assertNotIn("hunter2", cli("audit", "300")[1])  # nor any log of the console
+        finally:
+            self.post("/api/close", {"term": "shell:pw"}, h, csrf)
+            s.close()
+
+
     # Rule: CON-73
     def test_token_history(self):
         from datetime import datetime, timedelta, timezone
