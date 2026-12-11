@@ -1,4 +1,4 @@
-// Rules: CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1758,7 +1758,7 @@ for (const lang of ["en", "fa"] as const) {
     // the list in the header
     await page.locator("#btn-threads").click();
     await expect(page.locator("#threads-pop")).toBeVisible();
-    await expect(page.locator("#threads-pop .thread-row")).toHaveCount(1);
+    await expect(page.locator("#threads-pop .thread-card")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.locator("#threads-pop")).toBeHidden();
     // CON-149: a tap opens the thread: Back at the start of the bar, the title, one state badge, no threads button
@@ -1833,16 +1833,17 @@ for (const lang of ["en", "fa"] as const) {
   }
 }
 
-// CON-150, CON-151: the parent's tasks as a checklist in the threads panel, and its folded line above the box
+// CON-150, CON-151, CON-161: the parent's threads grouped by state as the prototype's cards, their controls, and the folded line above the box
 for (const lang of ["en", "fa"] as const) {
-  test(`CON-150 CON-151 the task checklist, its controls and the folded line above the box (${lang})`, async ({ page }) => {
+  test(`CON-150 CON-151 the grouped thread cards, their controls and the folded line above the box (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const posts: any[] = [];
     const tasks = (state: string, extra = {}) => [{ id: "k" + state, task: "do it", priority: "normal", created: 1, state, waits_for: null, ...extra }];
     let threads = [
-      { id: "t1", title: "Fix login", state: "done", sid: "s1", tasks: tasks("done") },
+      { id: "t1", title: "Fix login", state: "done", sid: "s1", tasks: tasks("done"), steps: [{ text: "Read", state: "done" }] },
       { id: "t2", title: "Write the tests", state: "blocked", sid: null, tasks: tasks("blocked", { waits_for: "Pay page", priority: "high", created: 3 }) },
-      { id: "t3", title: "Pay page", state: "working", sid: "s3", tasks: tasks("running", { created: 2 }) },
+      { id: "t3", title: "Pay page", state: "working", sid: "s3", model: "claude-sonnet-5-5", tasks: tasks("running", { created: 2 }),
+        steps: [{ text: "Read the page", state: "done" }, { text: "Fix the form", state: "running" }, { text: "Test it", state: "pending" }, { text: "Open a PR", state: "pending" }] },
       { id: "t4", title: "Docs", state: "queued", sid: null, tasks: tasks("queued", { priority: "low", created: 4 }) }];
     await page.route("**/console/api/threads/control", async route => {
       posts.push(JSON.parse(route.request().postData() || "{}"));
@@ -1860,28 +1861,64 @@ for (const lang of ["en", "fa"] as const) {
     await expect(strip.locator(".task-chip")).toContainText(lang === "fa" ? "۴ ترد" : "4 threads");
     const box = await strip.boundingBox(), composer = await page.locator("#composer").boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(composer!.y + 1);
-    // CON-150: a tap opens the panel: done first, then running, then queued by priority, then blocked
+    // CON-161: a tap opens the panel: one group per state in the prototype's order, a card per thread
     await strip.locator(".task-chip").click();
-    const rows = page.locator("#threads-pop .task-row");
-    await expect(rows).toHaveCount(4);
-    expect(await rows.evaluateAll(rs => rs.map(r => (r as HTMLElement).dataset.state))).toEqual(["done", "running", "queued", "blocked"]);
-    await expect(rows.nth(0).locator(".task-title")).toHaveCSS("text-decoration-line", "line-through");
-    await expect(rows.nth(0).locator(".task-mark.done svg")).toHaveCount(1);
-    await expect(rows.nth(2).locator(".task-mark.queued")).toHaveCSS("border-top-style", "dashed");
-    await expect(rows.nth(3)).toContainText(lang === "fa" ? "منتظر «Pay page»" : "Waits for “Pay page”");
-    await expect(rows.nth(3).locator(".task-prio.high")).toBeVisible();
-    await expect(page.locator("#threads-pop .thread-row")).toHaveCount(0);  // every thread has its tasks there
+    const pop = page.locator("#threads-pop");
+    expect(await pop.locator(".thread-group").evaluateAll(gs => gs.map(g => (g as HTMLElement).dataset.group))).toEqual(["running", "queued", "blocked", "resolved"]);
+    await expect(pop.locator(".thread-group-toggle").first()).toContainText(lang === "fa" ? "در حال اجرا" : "Running");
+    const pay = pop.locator('.thread-card[data-thread="t3"]');
+    await expect(pay.locator(".thread-card-meta")).toContainText("Sonnet 5.5");
+    await expect(pay.locator(".thread-card-meta")).toContainText(lang === "fa" ? "۲۵٪" : "25%");
+    await expect(pay.locator(".step-meter")).toHaveAttribute("aria-valuenow", "25");
+    // its own checklist: done struck through, running turning, pending dotted; four rows, then Show more
+    const steps = pay.locator(".step-row");
+    await expect(steps).toHaveCount(4);
+    await expect(steps.nth(0).locator(".step-text")).toHaveCSS("text-decoration-line", "line-through");
+    await expect(steps.nth(1).locator(".task-mark.running")).toHaveCount(1);
+    await expect(steps.nth(2).locator(".task-mark.queued")).toHaveCSS("border-top-style", "dashed");
+    await expect(pop.locator('.thread-card[data-thread="t2"] .dependency-note')).toContainText(lang === "fa" ? "وابسته به Pay page" : "Blocked by Pay page");
+    // a group folds and opens again
+    await pop.locator('.thread-group[data-group="queued"] .thread-group-toggle').click();
+    await expect(pop.locator('.thread-group[data-group="queued"] .thread-card')).toHaveCount(0);
+    await pop.locator('.thread-group[data-group="queued"] .thread-group-toggle').click();
+    await expect(pop.locator('.thread-group[data-group="queued"] .thread-card')).toHaveCount(1);
     // the owner's controls fit the state, and go to the real API
-    await expect(rows.nth(0).locator(".task-act")).toHaveCount(0);
-    await expect(rows.nth(3).locator(".task-act")).toHaveCount(2);  // priority, cancel
-    await rows.nth(1).locator(".task-act").first().click();  // Stop
+    await expect(pop.locator('.thread-card[data-thread="t1"] .task-act')).toHaveCount(0);
+    await expect(pop.locator('.thread-card[data-thread="t2"] .task-act')).toHaveCount(2);  // priority, cancel
+    await pay.locator(".task-act").first().click();  // Stop
     await expect.poll(() => posts.length).toBe(1);
     expect(posts[0]).toMatchObject({ sid: "fixture", title: "Pay page", action: "stop" });
-    await expect(page.locator('#threads-pop .task-row[data-thread="t3"]')).toHaveAttribute("data-state", "stopped");
-    // a row opens its thread
-    await page.locator('#threads-pop .task-row[data-thread="t1"] .task-text').click();
+    await expect(pop.locator('.thread-card[data-thread="t3"]')).toHaveAttribute("data-group", "stopped");
+    // a card opens its thread
+    await pop.locator('.thread-card[data-thread="t1"] .thread-card-open').click();
     await expect.poll(() => page.evaluate("S.sid")).toBe("s1");
     await expect(page.locator("#task-strip")).toBeHidden();  // only in the main session
+  });
+
+  test(`CON-161 a thread's own checklist on top of its chat, live from its to-do list (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const steps = [{ text: "Read the code", state: "done" }, { text: "Fix the bug", state: "running" }, { text: "Test it", state: "pending" }];
+    await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "parent", main_title: "Main",
+      threads: [{ id: "t1", title: "Fix login", state: "working", sid: "s1", tasks: [], steps }] } }));
+    await openNewSession(page, lang, "dark");
+    await page.evaluate("S.sid = 's1'; loadThreads()");
+    const card = page.locator("#thread-steps .steps-card");
+    await expect(card).toBeVisible();
+    await expect(card.locator(".steps-count")).toHaveText(lang === "fa" ? "۱ از ۳ گام · ۳۳٪" : "1 of 3 steps · 33%");
+    await expect(card.locator(".step-row")).toHaveCount(3);
+    const top = (await card.boundingBox())!, msgs = (await page.locator("#messages").boundingBox())!;
+    expect(top.y + top.height).toBeLessThanOrEqual(msgs.y + 1);  // above the messages
+    // the thread's TodoWrite moves it on at once
+    await page.evaluate(`onEvent({ t: 'tool', id: 'x', name: 'TodoWrite', summary: '', input: { todos: [
+      { content: 'Read the code', status: 'completed', activeForm: 'Reading' }, { content: 'Fix the bug', status: 'completed', activeForm: 'Fixing' },
+      { content: 'Test it', status: 'in_progress', activeForm: 'Testing' }, { content: 'Open a PR', status: 'pending', activeForm: 'Opening' }] } })`);
+    await expect(card.locator(".steps-count")).toHaveText(lang === "fa" ? "۲ از ۴ گام · ۵۰٪" : "2 of 4 steps · 50%");
+    await expect(card.locator(".step-row.running .step-text")).toHaveText("Test it");
+    // the head folds the list, the count stays
+    await card.locator(".steps-head").click();
+    await expect(card.locator(".step-row")).toHaveCount(0);
+    await expect(card.locator(".steps-head")).toHaveAttribute("aria-expanded", "false");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
 
@@ -2603,8 +2640,7 @@ for (const lang of ["en", "fa"] as const) {
     // the threads column at the end side, with the parent's tasks and its count
     await expect(col).toBeVisible();
     await expect(col.locator(".panel-count")).toHaveText(fa ? "۲" : "2");
-    await expect(col.locator(".task-row")).toHaveCount(1);
-    await expect(col.locator(".thread-row")).toHaveCount(1);
+    await expect(col.locator(".thread-card")).toHaveCount(2);
     const at = async () => ({ l: (await list.boundingBox())!, c: (await chat.boundingBox())!, t: (await col.boundingBox())! });
     let b = await at();
     if (fa) expect(b.l.x >= b.c.x + b.c.width - 1 && b.t.x + b.t.width <= b.c.x + 1).toBe(true);
