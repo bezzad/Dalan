@@ -337,7 +337,7 @@ While a phone keyboard is open, the console page SHALL fit the part of the scree
 
 #### Scenario: Reconnect
 - **WHEN** the shell's connection drops
-- **THEN** it connects again by itself; there is no Reconnect key, and the only bar above the terminal is the tab bar (CON-71)
+- **THEN** it connects again by itself; there is no Reconnect key, and the bars above the terminal are the tab bar and its tool row (CON-71, CON-169)
 - **AND** there is no empty band under the key bar
 
 #### Scenario: A long message with a photo on a phone
@@ -1939,3 +1939,26 @@ project's goal and instructions SHALL go to every session and thread of the proj
 #### Scenario: Unsaved changes
 - **WHEN** the owner changes the instructions and presses Close
 - **THEN** the dialog asks to keep editing, discard or save and close, and closes only after the answer
+
+### Requirement: CON-169 The terminal page as the approved prototype
+The Terminal tab SHALL be one card: the shell tabs (CON-71), a tool row with the shell's name and the buttons Rename,
+Command history, Search, Copy and Clear, the real shell screen, quick command chips, a command box that starts with `$`,
+the phone key bar, and a status line with the connection and "Ready · N shells". The screen SHALL be light in the light
+theme and dark in the dark theme. The shell stays the real one.
+
+#### Scenario: A command from the box
+- **WHEN** the owner types `ls` in the command box and presses Enter
+- **THEN** `ls` and Enter go to the shown shell, the box is empty, and `ls` is in the command history and the chips
+
+#### Scenario: A chip
+- **WHEN** the owner presses the chip `git status`
+- **THEN** that command goes to the shown shell
+
+#### Scenario: Rename, search, copy, clear
+- **WHEN** the owner renames a shell
+- **THEN** its tab and the tool row show the new name, kept in this browser
+- **AND** Search finds lines of the screen and its history and scrolls to them; Copy puts the selection (or all lines) on the clipboard; Clear empties the screen
+
+#### Scenario: Both languages
+- **WHEN** the page is Persian
+- **THEN** the card mirrors, and the command box, chips and screen stay left to right

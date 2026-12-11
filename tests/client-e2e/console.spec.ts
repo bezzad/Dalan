@@ -728,7 +728,7 @@ test("CON-49 a long message with a photo stays above the phone keyboard", async 
 test("CON-49 the terminal keys stay above the phone keyboard; no Reconnect key, only the tab bar above the terminal", async ({ page, isMobile }) => {
   await page.goto("/console/#term");
   await expect(page.locator('[data-k="reconnect"], .term-bar, #term-reconnect')).toHaveCount(0);
-  await expect(page.locator("#view-term > :visible").first()).toHaveClass("term-head");
+  await expect(page.locator("#view-term .term-card > :visible").first()).toHaveClass("term-head");
   await expect(page.locator("#term-note")).toBeHidden();
   if (!isMobile) { await expect(page.locator(".keys")).toBeHidden(); return; }
   const full = await page.evaluate(() => visualViewport!.height), half = Math.round(full / 2);
@@ -746,6 +746,50 @@ test("CON-49 the terminal keys stay above the phone keyboard; no Reconnect key, 
   await expect(tabs).toBeVisible();
   expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
 });
+
+// CON-169: the terminal as one card: tool row, command box, quick commands, status line; the screen takes the theme's colours.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-169 the terminal card: command box, chips, tools, status (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.route("**/console/api/state", async route => {
+      const answer = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...answer, shell_enabled: true, terms: ["shell:main"] } });
+    });
+    await page.goto("/console/#term");
+    await expect(page.locator("#term-tabs .term-tab")).toHaveCount(1);
+    await page.evaluate("window.__sent = []; S.tws = { readyState: 1, send: (m) => window.__sent.push(JSON.parse(m)), close() {} }");
+    const typed = async () => (await page.evaluate(() => (window as any).__sent)).filter((m: any) => m.t === "in").map((m: any) => m.d);
+    // the command box runs a command in the shown shell and keeps it in the history and the chips
+    await page.locator("#term-input").fill("ls -la");
+    await page.locator("#term-input").press("Enter");
+    expect(await typed()).toEqual(["ls -la\r"]);
+    await expect(page.locator("#term-input")).toHaveValue("");
+    await expect(page.locator("#term-chips .term-chip").first()).toHaveText("ls -la");
+    await page.locator("#term-chips .term-chip", { hasText: "git status" }).click();
+    expect(await typed()).toEqual(["ls -la\r", "git status\r"]);
+    // the tool row: rename shows in the tab and the row; history lists the commands; search opens and closes
+    await page.locator("#term-rename").click();
+    await page.locator("dialog input").fill("Build");
+    await page.locator("dialog input").press("Enter");
+    await expect(page.locator("#term-tabs .term-tab.on")).toContainText("Build");
+    await expect(page.locator("#term-where")).toHaveText("Build");
+    await page.locator("#term-history").click();
+    await expect(page.locator("dialog .term-hist-row").first()).toContainText("git status");
+    await page.locator("dialog .term-hist-row").nth(1).click();
+    await expect(page.locator("#term-input")).toHaveValue("ls -la");
+    await page.locator("#term-find").click();
+    await expect(page.locator("#term-search")).toBeVisible();
+    await page.locator("#term-search-close").click();
+    await expect(page.locator("#term-search")).toBeHidden();
+    // the status line
+    await expect(page.locator("#term-count")).toContainText(lang === "fa" ? "۱" : "1");
+    // one centre line for the tool row, no sideways scroll
+    const dir = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(dir).toBe(true);
+    const tools = await page.locator(".term-tools .icon-btn").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.y + r.height / 2); }));
+    expect(new Set(tools).size).toBe(1);
+  });
+}
 
 // CON-71: tabs above the terminal like a Linux terminal: + opens a shell in a new tab, × closes one, the last one is replaced.
 test("CON-71 terminal tabs: + opens a new shell, × closes it, the bar is only in the Terminal tab", async ({ page }) => {
