@@ -1,4 +1,4 @@
-// Rules: CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -2571,5 +2571,96 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator(".hist-big")).toHaveText(language === "en" ? "150M" : "۱۵۰M");
     await expect(page.locator(".hist-apps tr.on")).toContainText("ArcaneBot");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-162: the desktop workspace of the approved prototype: the list beside the conversation, the parent's threads at the
+// end side; both columns hide and take a width; a tablet has no threads column; a phone keeps one view at a time
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-162 three columns on a desktop, two on a tablet, one on a phone (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", fa = lang === "fa";
+    await page.route("**/console/api/state", async route => {
+      const st = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...st, project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main, main_title: "Session one", threads: [
+      { id: "t1", title: "Fix login", state: "working", sid: "thread-1", tasks: [{ id: "k1", task: "x", priority: "normal", created: 1, state: "running" }] },
+      { id: "t2", title: "Docs", state: "done", sid: "thread-2" }] } }));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [{ kind: "assistant", text: "Two threads." }] } }));
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#projects");
+    const list = page.locator("#view-projects"), chat = page.locator("#view-chat"), col = page.locator("#threads-col");
+    await expect(list).toBeVisible();
+    await expect(chat).toBeVisible();  // the conversation beside the list
+    await expect(list.locator(".panel-head h2")).toHaveText(fa ? "پروژه‌ها" : "Projects");
+    await page.locator('#projects .project-row[data-project="ArcaneBot"]').click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await expect(list).toBeVisible();  // the list stays, the open project marked
+    await expect(page.locator('#projects .project-row[data-project="ArcaneBot"]')).toHaveAttribute("aria-current", "true");
+    await expect(page.locator('.tabs [data-view="projects"]')).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#btn-list")).toBeHidden();
+    // the threads column at the end side, with the parent's tasks and its count
+    await expect(col).toBeVisible();
+    await expect(col.locator(".panel-count")).toHaveText(fa ? "۲" : "2");
+    await expect(col.locator(".task-row")).toHaveCount(1);
+    await expect(col.locator(".thread-row")).toHaveCount(1);
+    const at = async () => ({ l: (await list.boundingBox())!, c: (await chat.boundingBox())!, t: (await col.boundingBox())! });
+    let b = await at();
+    if (fa) expect(b.l.x >= b.c.x + b.c.width - 1 && b.t.x + b.t.width <= b.c.x + 1).toBe(true);
+    else expect(b.l.x + b.l.width <= b.c.x + 1 && b.t.x >= b.c.x + b.c.width - 1).toBe(true);
+    expect(Math.round(b.l.width)).toBe(270); expect(Math.round(b.t.width)).toBe(326);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // each column scrolls on its own
+    for (const sel of ["#projects", "#messages", "#threads-col .threads-body"]) await expect(page.locator(sel)).toHaveCSS("overflow-y", "auto");
+    // the header's threads button hides and shows the column (no popover on a desktop)
+    await expect(page.locator("#btn-threads")).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#btn-threads").click();
+    await expect(col).toBeHidden();
+    await expect(page.locator("#threads-pop")).toBeHidden();
+    await page.locator("#btn-threads").click();
+    await expect(col).toBeVisible();
+    await col.locator(".threads-off").click();
+    await expect(col).toBeHidden();
+    await page.locator("#btn-threads").click();
+    // a column's edge takes a width (the arrow keys here), kept in this browser, within its limits
+    const edge = list.locator(".ws-handle");
+    await edge.focus();
+    await page.keyboard.press(fa ? "ArrowLeft" : "ArrowRight");
+    await expect.poll(async () => Math.round((await list.boundingBox())!.width)).toBe(286);
+    await expect(edge).toHaveAttribute("aria-valuenow", "286");
+    for (let i = 0; i < 10; i++) await page.keyboard.press(fa ? "ArrowLeft" : "ArrowRight");
+    await expect.poll(async () => Math.round((await list.boundingBox())!.width)).toBe(360);
+    await page.reload();
+    await expect.poll(async () => Math.round((await page.locator("#view-projects").boundingBox())?.width ?? 0)).toBe(360);
+    // the list hides with its own button and comes back from the conversation's bar or its tab
+    await page.locator("#view-projects .list-off").click();
+    await expect(list).toBeHidden();
+    await expect(page.locator("#btn-list-on")).toBeVisible();
+    await page.locator("#btn-list-on").click();
+    await expect(list).toBeVisible();
+    await page.locator("#view-projects .list-off").click();
+    await page.locator('.tabs [data-view="chat"]').click();
+    await expect(page.locator("#view-sessions")).toBeVisible();  // the chat list in the same column
+    await expect(chat).toBeVisible();
+    await expect(page.locator('.tabs [data-view="chat"]')).toHaveAttribute("aria-current", "page");
+    // a tablet: the list and the conversation; the threads are the header's popover
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator('#projects .project-row[data-project="ArcaneBot"]').click();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(col).toBeHidden();
+    await expect(list).toBeVisible();
+    await page.locator("#btn-threads").click();
+    await expect(page.locator("#threads-pop")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // a phone: one view at a time, Back to the list
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(list).toBeHidden();
+    await expect(chat).toBeVisible();
+    await expect(page.locator("#btn-list")).toBeVisible();
+    await page.locator("#btn-list").click();
+    await expect(list).toBeVisible();
+    await expect(chat).toBeHidden();
+    await expect(list.locator(".list-off")).toBeHidden();
   });
 }
