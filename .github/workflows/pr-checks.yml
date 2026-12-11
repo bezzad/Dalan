@@ -35,7 +35,7 @@ jobs:
       server: ${{ steps.scope.outputs.server }}
       agent: ${{ steps.scope.outputs.agent }}
       tests: ${{ steps.scope.outputs.tests }}
-      build: ${{ steps.scope.outputs.web == 'true' || steps.scope.outputs.server == 'true' || steps.scope.outputs.agent == 'true' }}
+      build: ${{ steps.scope.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,7 +47,7 @@ jobs:
 
   # Builds once. The tests use these files; nothing builds again.
   build:
-    name: Build (client, .NET${{ needs.scope.outputs.agent == 'true' && ', agent' || '' }})
+    name: Build (client, .NET)
     needs: scope
     if: needs.scope.outputs.build == 'true'
     runs-on: ubuntu-24.04
@@ -60,6 +60,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      # DEL-20: the NuGet packages of the last run with the same package list.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -80,13 +86,6 @@ jobs:
           bash scripts/publish.sh out
           bash tests/delivery/release_smoke_test.sh out
 
-      # AGT-01: the agent is one native file. CON-01: the black-box tests of `dalan console` run against it.
-      - name: Agent with Native AOT (linux-x64) and console tests
-        if: needs.scope.outputs.agent == 'true'
-        run: |
-          bash tests/delivery/agent_smoke_test.sh agent-out linux-x64
-          DALAN_BIN="$PWD/agent-out/dalan" tests/console/run
-
       # tar keeps the file modes. ProcessTests run the host build.
       - name: Pack
         if: needs.scope.outputs.tests != '[]'
@@ -97,6 +96,30 @@ jobs:
           name: tests
           path: tests.tar
           retention-days: 1
+
+  # AGT-01: the agent is one native file. CON-01: the black-box tests of `dalan console` run against it.
+  # DEL-20: on its own machine, next to the build and the tests; nothing else waits for it.
+  agent:
+    name: Agent (Native AOT, linux-x64) and console tests
+    needs: scope
+    if: needs.scope.outputs.agent == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # DEL-20: the NuGet packages of the last run with the same package list.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Agent with Native AOT (linux-x64) and console tests
+        run: |
+          bash tests/delivery/agent_smoke_test.sh agent-out linux-x64
+          DALAN_BIN="$PWD/agent-out/dalan" tests/console/run
 
   # One machine for each group of scripts/ci-scope.sh (only the groups the changed parts need).
   test:
@@ -216,6 +239,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            tests/client-e2e/package-lock.json
+      # DEL-20: the browser of the last run with the same Playwright (its system packages still come from Ubuntu).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('tests/client-e2e/package-lock.json') }}
 
       - name: Browser tests
         run: |
@@ -249,7 +281,7 @@ jobs:
   # DEL-17: always runs; fails when a part that ran failed or was cancelled. A skipped part was not needed.
   result:
     name: Result
-    needs: [scope, build, test, checks, e2e, docker]
+    needs: [scope, build, agent, test, checks, e2e, docker]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

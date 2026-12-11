@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # DEL-14: the parts of pr-checks that the changed files need. Reads the changed file names (one a line) on stdin and
-# prints web=, server=, agent= (true or false) and tests= (the JSON list of .NET test groups to run, one machine each).
+# prints web=, server=, agent= (true or false), build= (true when anything must be built) and tests= (the JSON list of
+# .NET test groups to run, one machine each). A change of only a test project runs only that project (DEL-14).
 # No file (a run on main itself) runs every part. Usage: git diff --name-only origin/main...HEAD | scripts/ci-scope.sh
 set -euo pipefail
 web=false server=false agent=false any=false
+changed_tests=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   any=true
@@ -16,25 +18,38 @@ while IFS= read -r file; do
     .github/*) ;;
     client/*|ui/*|tests/client-e2e/*|VERSION) web=true ;;
     agent/*|tests/console/*) agent=true ;;
+    # Relay's test app is also compiled into the Telegram tests.
+    tests/Dalan.Relay.Tests/*) changed_tests+=(Dalan.Relay.Tests Dalan.Telegram.Tests) ;;
+    tests/Dalan.*.Tests/*) project="${file#tests/}"; changed_tests+=("${project%%/*}") ;;
     src/*|tests/Dalan.*|tests/Shared/*|tests/Directory.Build.props|Dalan.slnx|global.json|Directory.*|Dockerfile|.dockerignore) server=true ;;
     *) web=true server=true agent=true ;;
   esac
 done
 $any || { web=true server=true agent=true; }
 
-# Each group is one machine; Identity (about 9 minutes) and Relay (about 7) run alone.
+# Each group is one machine; Identity, Relay and Sites (about 2 minutes each) run alone.
 # tests/delivery/ci_workflow_test.sh fails when a test project is in no group.
+all_groups=("Dalan.Identity.Tests" "Dalan.Relay.Tests" "Dalan.Admin.Tests Dalan.Architecture.Tests Dalan.Telegram.Tests"
+            "Dalan.Host.Tests" "Dalan.Sites.Tests")
 groups=()
 if $server; then
-  groups=("Dalan.Identity.Tests" "Dalan.Relay.Tests" "Dalan.Admin.Tests Dalan.Architecture.Tests Dalan.Telegram.Tests"
-          "Dalan.Host.Tests" "Dalan.Sites.Tests")
+  groups=("${all_groups[@]}")
 else
   # The server embeds the client; the Sites tests test the agent.
   $web && groups+=("Dalan.Host.Tests")
   $agent && groups+=("Dalan.Sites.Tests")
 fi
+# The group of each changed test project that is not run already.
+for project in "${changed_tests[@]}"; do
+  for group in "${all_groups[@]}"; do
+    case " $group " in *" $project "*) ;; *) continue ;; esac
+    case " ${groups[*]} " in *" $group "*) ;; *) groups+=("$group") ;; esac
+  done
+done
 tests=""; for group in "${groups[@]}"; do tests+="${tests:+,}\"$group\""; done
+build=false; { $web || $server || $agent || [ -n "$tests" ]; } && build=true
 echo "web=$web"
 echo "server=$server"
 echo "agent=$agent"
+echo "build=$build"
 echo "tests=[$tests]"
