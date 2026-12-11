@@ -11,4 +11,4 @@
 - [x] 3.2 The publish job waits as long as the server lock (no timeout before LOCK_WAIT)
 
 ## 4. Close
-- [ ] 4.1 Archive the change
+- [x] 4.1 Archive the change
