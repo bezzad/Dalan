@@ -161,11 +161,14 @@ for (const lang of ["en", "fa"] as const) {
       rows: [".thread-ref", "#threads-pop .thread-card"],
       groups: [
         { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
-        { sel: ".top .icon-btn", same: true },
-        { sel: ".chat-actions > button", same: true, gaps: true },
-        { sel: ".chat-info > *, .chat-actions" },
+        // CON-163: the header is one row (the tile, the title's block, the actions); its actions share one centre line and gaps
+        { sel: "#chat-mark, .chat-head, .chat-actions" },
+        { sel: ".chat-actions > button, .chat-actions > .anchor > button", gaps: true },
+        { sel: ".chat-actions > button, #more-anchor > button", same: true },
         { sel: "#threads-pop .pop-head > *" },
-        { sel: ".composer > button.round, .composer > .anchor:not([hidden]) > button.round", same: true },
+        // the message box's tools: one centre line under the text; attach and dictation one size
+        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx" },
+        { sel: ".composer-start .icon-btn", same: true },
       ],
     })).toEqual([]);
   });

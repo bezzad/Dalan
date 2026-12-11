@@ -27,8 +27,12 @@ phone and desktop screenshots side by side with the prototype at the same size.
       prototype's, browser test in both languages at 1440/1024/390. Shots in project files `console-v2/m208/`. Left
       for m207/later: the threads column's content keeps the m197 checklist (the prototype's grouped cards with
       filters come with m207), list filters All/Pinned/Archived (m211), the tablet's threads drawer is the popover
-- [ ] 4. m209: composer as in the prototype: the box on top; tools, context ring, model and send under it; the chat
-      header trimmed to the prototype's (CON-163)
+- [x] 4. m209: composer as in the prototype: the box on top; tools, context ring, model and send under it; the chat
+      header trimmed to the prototype's (CON-163). Done: one-row header (tile, title and grey line, threads toggle with
+      count, gear, ⋯ with New/Archive/End), the two-row message box with context ring (real numbers only) and model menu
+      above it, code blocks with a language head and Copy, the phone's threads as a page, the app header left to right.
+      Shots in project files `console-v2/m209/`. Left for later: the account chip in the header's grey line (it stays
+      in the app header, CON-119), the C mark on top of the dock
 - [ ] 5. m210: Memory page as in the prototype: rules by scope (global, per project) and proposed rules to accept or
       refuse, on the existing memory store (CON-164)
 - [ ] 6. m211: project settings from the project's gear as in the prototype (identity, memory, instructions,
