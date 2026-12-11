@@ -60,6 +60,8 @@ internal static class SessionEndpoints
             NameMaxLength = options.CurrentValue.MaxNameLength,
             // AUTH-36: the client shows a word of the user's language in the delete card.
             DeleteWords = DeleteWords(options.CurrentValue),
+            // CLI-186: the client keeps a return address only as long as a GitHub or Google round trip may take.
+            NextSeconds = Math.Max(options.CurrentValue.GitHub.StateSeconds, options.CurrentValue.Google.StateSeconds),
         });
 
     /// <summary>AUTH-36: the words that confirm "delete my account" (Identity:DeleteConfirmWords).</summary>
