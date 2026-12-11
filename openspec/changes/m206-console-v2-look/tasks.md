@@ -18,8 +18,12 @@ phone and desktop screenshots side by side with the prototype at the same size.
       step it is on now; done struck through with a tick, running with a turning ring, pending dotted, Show more / Show
       less; shown under each thread in the parent's task tree (the decision tree of how the parent split the work) and
       at the top of the thread itself; a thread is not resolved while steps remain (CON-161)
-- [ ] 3. m208: desktop three panes like the prototype: dock, the project/chat list column, the conversation, the thread
-      pane; panes collapse and resize, each scrolls on its own (CON-162)
+- [x] 3. m208: desktop three panes like the prototype: dock, the project/chat list column, the conversation, the thread
+      pane; panes collapse and resize, each scrolls on its own (CON-162). Done: list column beside the chat over 900 px,
+      threads column from 1100 px (the header's popover only below that), hide/resize/keep, project rows as the
+      prototype's, browser test in both languages at 1440/1024/390. Shots in project files `console-v2/m208/`. Left
+      for m207/later: the threads column's content keeps the m197 checklist (the prototype's grouped cards with
+      filters come with m207), list filters All/Pinned/Archived (m211), the tablet's threads drawer is the popover
 - [ ] 4. m209: composer as in the prototype: the box on top; tools, context ring, model and send under it; the chat
       header trimmed to the prototype's (CON-163)
 - [ ] 5. m210: Memory page as in the prototype: rules by scope (global, per project) and proposed rules to accept or
