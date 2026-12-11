@@ -214,7 +214,7 @@ public class ShowcaseTests(PostgresServer postgres)
     [Trait("Rule", "REL-41")]
     public async Task REL41_icons_saved_with_a_showcase_entry_move_to_the_bot()
     {
-        var database = await postgres.NewDatabaseAsync();
+        var database = await postgres.NewEmptyDatabaseAsync();
         var options = new DbContextOptionsBuilder<RelayDb>()
             .UseNpgsql(database, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", RelayDb.Schema))
             .UseSnakeCaseNamingConvention().ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)).Options;
