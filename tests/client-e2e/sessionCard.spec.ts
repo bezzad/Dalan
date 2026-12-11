@@ -31,12 +31,13 @@ async function load(page: Page, lang: Lang, theme: Theme, size = { width: 375, h
   await page.goto(path);
   if (path.endsWith("#sessions")) {
     await expect(page.locator("#sessions .sess").first()).toBeVisible();
-    await page.locator("#btn-archived").click();                          // archived ones shown too
     await page.evaluate(`S.sid = "${IDS.extOpen}"; renderSessions()`);   // the open session: made outside Dalan
-    await expect(page.locator("#sessions .sess")).toHaveCount(8);
+    await expect(page.locator("#sessions .sess")).toHaveCount(6);        // CON-165: All leaves the archived ones out
     await page.evaluate(async () => { await document.fonts.ready; });
   }
 }
+/** CON-165: the Archived filter: only the archived chats. */
+const archived = async (page: Page, n = 2) => { await page.locator("#btn-archived").click(); await expect(page.locator("#sessions .sess")).toHaveCount(n); };
 const card = (page: Page, id: string) => page.locator(`#sessions .sess[data-sid="${id}"]`);
 const SENT = new WeakMap<Page, { url: string; body: any }[]>();
 const posts = async (page: Page) => [...(SENT.get(page) ?? [])];
@@ -99,16 +100,15 @@ for (const lang of ["fa", "en"] as const) {
     const badges = (id: string) => card(page, id).locator(".sess-ai .sess-badge");
     await expect(badges(IDS.wait)).toHaveText(["Claude", "Opus", "bezzadkaccount"]);
     await expect(badges(IDS.work)).toHaveText(["Ollama", "gemma4", fa ? "محلی" : "Local"]);
-    await expect(badges(IDS.arch)).toHaveText(["Codex", "gpt-5", "mofid-team"]);
     await expect(badges(IDS.locked)).toHaveText(["Claude"]);                       // unknown model and account left out
     await expect(card(page, IDS.wait).locator(".sess-state")).toHaveText(fa ? "منتظر جواب شما" : "waiting for your answer");
     await expect(card(page, IDS.work).locator(".sess-state")).toHaveText(fa ? "در حال کار" : "Working");
-    await expect(card(page, IDS.arch).locator(".sess-state")).toHaveText(fa ? "بایگانی‌شده" : "Archived");
     await expect(card(page, IDS.limited).locator(".sess-state.limited")).toBeVisible();
     await expect(card(page, IDS.locked).locator(".sess-state.locked")).toBeVisible();
     await expect(card(page, IDS.idle).locator(".sess-state")).toHaveCount(0);       // idle: no state, only its time
     await expect(card(page, IDS.idle).locator(".sess-time")).toBeVisible();
-    for (const id of Object.values(IDS)) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
+    const old = [IDS.arch, IDS.arch2];  // CON-165: under the Archived filter
+    for (const id of Object.values(IDS).filter(id => !old.includes(id))) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
     // the state and the time badge: together at the start, about 14 px apart
     const st = (await card(page, IDS.wait).locator(".sess-state").boundingBox())!, tm = (await card(page, IDS.wait).locator(".sess-time").boundingBox())!;
     const gap = fa ? st.x - (tm.x + tm.width) : tm.x - (st.x + st.width);
@@ -116,6 +116,10 @@ for (const lang of ["fa", "en"] as const) {
     // a long title is one line with its full text kept
     const title = card(page, IDS.wait).locator(".sess-title");
     await expect(title).toHaveAttribute("title", sessions(lang)[0].title);
+    await archived(page);
+    await expect(badges(IDS.arch)).toHaveText(["Codex", "gpt-5", "mofid-team"]);
+    await expect(card(page, IDS.arch).locator(".sess-state")).toHaveText(fa ? "بایگانی‌شده" : "Archived");
+    for (const id of old) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
   });
 }
 
@@ -209,8 +213,6 @@ for (const theme of ["light", "dark"] as const) {
     const open = await style(IDS.extOpen);
     expect(open.border).toBe(v.text);
     expect(open.shadow).toContain(v.brand);
-    expect((await style(IDS.arch)).bg).toBe(v.surface2);
-    expect((await style(IDS.arch2)).border).toBe(v.text);                // archived and external: both
     await expect(card(page, IDS.extOpen)).toHaveAttribute("role", "button"); // external alone never locks
     // the locked card: not a button, no action, nothing happens on a tap
     const locked = card(page, IDS.locked);
@@ -219,18 +221,22 @@ for (const theme of ["light", "dark"] as const) {
     await expect(locked.locator(".sess-act")).toHaveCount(0);
     await locked.click();
     await expect(page.locator("#view-sessions")).toBeVisible();
+    await archived(page);
+    expect((await style(IDS.arch)).bg).toBe(v.surface2);
+    expect((await style(IDS.arch2)).border).toBe(v.text);                // archived and external: both
   });
 }
 
 test("CON-111 one action: Archive on a card, Delete (asks first) once archived; never Unarchive", async ({ page }) => {
   await load(page, "en", "light");
   await expect(page.locator("#sessions .icon-btn[aria-label='Unarchive'], #sessions .icon-btn[aria-label='More']")).toHaveCount(0);
-  await expect(card(page, IDS.arch).locator(".sess-act .icon-btn:not(.pin)")).toHaveAttribute("aria-label", "Delete");
   await expect(card(page, IDS.work).locator(".sess-act .icon-btn:not(.pin)")).toHaveAttribute("aria-label", "Archive");
   await card(page, IDS.work).locator(".sess-act .icon-btn:not(.pin)").click();
   await expect.poll(async () => (await posts(page)).map(p => [p.url.split("/api/")[1], p.body])).toEqual([["sessions/archive", { sid: IDS.work, archived: true }]]);
   await expect(page.locator("#view-sessions")).toBeVisible();          // the action does not open the card
   // Delete: Cancel keeps it, Delete removes it
+  await archived(page, 3);  // the one just archived is there too
+  await expect(card(page, IDS.arch).locator(".sess-act .icon-btn:not(.pin)")).toHaveAttribute("aria-label", "Delete");
   await card(page, IDS.arch).locator(".sess-act .icon-btn:not(.pin)").click();
   await expect(page.locator("dialog.modal")).toBeVisible();
   await page.locator("dialog.modal button:not(.danger)").first().click();
@@ -253,21 +259,23 @@ for (const lang of ["fa", "en"] as const) {
     await expect(page.locator("#sel-delete")).toBeDisabled();                  // only a non-archived one picked
     await page.screenshot({ path: `${SHOTS}/select-${lang}-dark-375x740.png`, fullPage: true, animations: "disabled" });
     await page.locator("#sel-all").check();
-    await page.locator("#sel-delete").click();
-    await page.locator("dialog.modal button.danger").click();
-    await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("bulk")).length).toBe(1);
-    const del = (await posts(page)).find(p => p.url.includes("bulk"))!.body;
-    expect(del.action).toBe("remove");
-    expect(del.sids.sort()).toEqual([IDS.arch, IDS.arch2].sort());
-    await page.locator("#btn-select").click();
-    await page.locator("#sel-all").check();
     await page.locator("#sel-archive").click();
-    await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("bulk")).length).toBe(2);
-    const arch = (await posts(page)).filter(p => p.url.includes("bulk"))[1].body;
+    await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("bulk")).length).toBe(1);
+    const arch = (await posts(page)).find(p => p.url.includes("bulk"))!.body;
     expect(arch.action).toBe("archive");
     expect(arch.sids).not.toContain(IDS.arch);
     expect(arch.sids).not.toContain(IDS.locked);
     expect(arch.sids).toContain(IDS.wait);
+    await archived(page);                                                   // CON-165: the archived ones are under Archived
+    await page.locator("#btn-select").click();
+    await page.locator("#sel-all").check();
+    await expect(page.locator("#sel-archive")).toBeDisabled();
+    await page.locator("#sel-delete").click();
+    await page.locator("dialog.modal button.danger").click();
+    await expect.poll(async () => (await posts(page)).filter(p => p.url.includes("bulk")).length).toBe(2);
+    const del = (await posts(page)).filter(p => p.url.includes("bulk"))[1].body;
+    expect(del.action).toBe("remove");
+    expect(del.sids.sort()).toEqual([IDS.arch, IDS.arch2].sort());
   });
 }
 

@@ -38,8 +38,10 @@ phone and desktop screenshots side by side with the prototype at the same size.
       chosen scope (`/api/memory/answer`), folders with full rules, inline Remove, budget bar, New/Edit rule form, code
       index row; the C mark on top of the dock. Shots in project files `console-v2/m210/`. Left for later: the account
       chip in the chat header's grey line (changes CON-119), the settings page heading with icon and description (m213)
-- [ ] 6. m211: project settings from the project's gear as in the prototype (identity, memory, instructions,
-      coordinator and thread defaults, sources); All / Pinned / Archived filters on the projects list (CON-165)
+- [x] 6. m211: list filters as in the prototype: chats All / Active / Pinned / Archived, projects All / Pinned /
+      Archived with Pin, Archive and Restore, threads All / Active / Waiting (CON-165). Shots in project files
+      `console-v2/m211/`. The project settings from the project's gear (identity, memory, instructions, coordinator and
+      thread defaults, sources) move to m213 (owner's coordinator, 2026-12-11)
 - [ ] 7. m212: Language page (interface language, dictation language, mixed-language preview); Devices with the QR and
       the six-digit code flow inside the console where Dalan's API allows (CON-166)
-- [ ] 8. m213: final side-by-side check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360
+- [ ] 8. m213: project settings from the project's gear as in the prototype; final side-by-side check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360

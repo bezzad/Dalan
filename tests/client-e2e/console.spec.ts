@@ -2780,3 +2780,88 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#btn-threads")).toBeFocused();
   });
 }
+
+// CON-165: the lists' filters of the approved prototype: chats (All, Active, Pinned, Archived), projects (All, Pinned,
+// Archived, with Pin in the row and Restore once archived) and the parent's threads (All, Active with its count, Waiting)
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-165 list filters for chats, projects and threads (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fa = lang === "fa", main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const base = { cwd: "/work/arcane", named: true, first: "", last: "", created: 1, allowed: true, archived: false, project: "ArcaneBot", source: "console" };
+    const sessions = [
+      { ...base, id: main, title: "Working one", last_activity: 1764700000, busy: true, active: "console" },
+      { ...base, id: "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Pinned one", last_activity: 1764600000, pinned: true },
+      { ...base, id: "aaaaaaa2-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Idle one", last_activity: 1764500000 },
+      { ...base, id: "aaaaaaa3-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Archived one", last_activity: 1764400000, archived: true }];
+    let projects: any[] = [{ name: "ArcaneBot", folders: ["/work/arcane"] }, { name: "Dalan", folders: ["/work/dalan"], pinned: true },
+      { name: "Old shop", folders: ["/work/shop"], archived: true }];
+    const saved: any[] = [];
+    await page.route("**/console/api/state", async route => {
+      const st = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...st, projects, project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/settings", async route => {
+      projects = route.request().postDataJSON().projects; saved.push(projects);
+      await route.fulfill({ json: { projects } });
+    });
+    await page.route("**/console/api/sessions", route => route.fulfill({ json: sessions }));
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main, main_title: "Working one", threads: [
+      { id: "t1", title: "Fix login", state: "working", sid: "thread-1" }, { id: "t2", title: "Answer me", state: "question", sid: "thread-2" },
+      { id: "t3", title: "Docs", state: "done", sid: "thread-3" }] } }));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [] } }));
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    const label = (en: string, f: string) => (fa ? f : en);
+
+    // chats: All leaves the archived out; each filter keeps its own; the pick stays after a reload
+    await page.goto("/console/#sessions");
+    const seg = page.locator("#sess-filters > .segment");
+    await expect(seg).toHaveText([label("All", "همه"), label("Active", "فعال"), label("Pinned", "سنجاق‌شده"), label("Archived", "بایگانی‌شده")]);
+    await expect(seg.nth(0)).toHaveAttribute("aria-pressed", "true");
+    const titles = () => page.locator("#sessions .sess .sess-title");
+    await expect(titles()).toHaveCount(3);
+    await seg.nth(1).click();
+    await expect(titles()).toHaveText(["Working one"]);
+    await seg.nth(2).click();
+    await expect(titles()).toHaveText(["Pinned one"]);
+    await seg.nth(3).click();
+    await expect(titles()).toHaveText(["Archived one"]);
+    await page.reload();
+    await expect(page.locator("#sess-filters > .segment").nth(3)).toHaveAttribute("aria-pressed", "true");
+    await expect(titles()).toHaveText(["Archived one"]);
+    await page.locator("#sess-filters > .segment").nth(0).click();
+
+    // projects: pinned first under its label; Archived shows only the archived one, with Restore in place of Pin
+    await page.goto("/console/#projects");
+    const pseg = page.locator("#project-filters > .segment");
+    await expect(pseg).toHaveText([label("All", "همه"), label("Pinned", "سنجاق‌شده"), label("Archived", "بایگانی‌شده")]);
+    const names = () => page.locator("#projects .project-row strong");
+    await expect(names()).toHaveText(["Dalan", "ArcaneBot"]);
+    await expect(page.locator("#projects > .list-label")).toHaveText([label("Pinned", "سنجاق‌شده"), label("All projects", "همهٔ پروژه‌ها")]);
+    await page.locator('#projects .project-item:has([data-project="ArcaneBot"]) .project-act.pin').click();
+    await expect.poll(() => saved.at(-1)?.find((p: any) => p.name === "ArcaneBot")?.pinned).toBe(true);
+    await expect(names()).toHaveText(["ArcaneBot", "Dalan"]);
+    await pseg.nth(1).click();
+    await expect(names()).toHaveText(["ArcaneBot", "Dalan"]);
+    await pseg.nth(2).click();
+    await expect(names()).toHaveText(["Old shop"]);
+    await expect(page.locator("#projects > .list-label")).toHaveText([label("Archived projects", "پروژه‌های بایگانی‌شده")]);
+    await page.locator("#projects .project-item.arch .project-act").click();  // Restore
+    await expect.poll(() => saved.at(-1)?.find((p: any) => p.name === "Old shop")?.archived).toBe(false);
+    await expect(page.locator("#projects .empty")).toBeVisible();
+    await pseg.nth(0).click();
+    await expect(names()).toHaveText(["ArcaneBot", "Dalan", "Old shop"]);
+
+    // threads: All, Active with its count (not done or cancelled), Waiting (on you)
+    await page.locator('#projects .project-row[data-project="ArcaneBot"]').click();
+    const col = page.locator("#threads-col");
+    const tseg = col.locator(".thread-filter > .segment");
+    await expect(tseg).toHaveText([label("All", "همه"), label("Active 2", "فعال ۲"), label("Waiting", "منتظر")]);
+    await expect(col.locator(".thread-card")).toHaveCount(3);
+    await tseg.nth(1).click();
+    await expect(col.locator(".thread-card")).toHaveCount(2);
+    await tseg.nth(2).click();
+    await expect(col.locator(".thread-card")).toHaveCount(1);
+    await expect(col.locator(".thread-card")).toContainText("Answer me");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
