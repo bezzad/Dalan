@@ -1,4 +1,4 @@
-// Rules: CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -156,7 +156,7 @@ test("CON-38 a new build with a typed draft shows a Reload banner", async ({ pag
 });
 
 // CON-41: every account of the store is listed; with only This PC the card names the folder. CON-40: Hard refresh reloads the page.
-test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, and hard refresh reloads", async ({ page }) => {
+test("CON-41 CON-40 CON-171 accounts card lists every account, explains a lone This PC, and hard refresh reloads", async ({ page }) => {
   const state = async (accounts: string[]) => {
     await page.route("**/console/api/state", async route => {
       const real = await route.fetch(); const body = await real.json();
@@ -166,9 +166,13 @@ test("CON-41 CON-40 accounts card lists every account, explains a lone This PC, 
   };
   await state(["work", "personal"]);
   await page.goto("/console/#settings/accounts");
-  await expect(page.locator("#card-accounts .acct-row:not(.head)")).toHaveCount(3);
+  await expect(page.locator("#card-accounts .acct-card")).toHaveCount(3);
   await expect(page.locator("#acct-folder-hint")).toHaveCount(0);
   expect(await page.locator("#card-accounts").innerText()).not.toContain("null");
+  // CON-171: cards, the PC one without Edit and Remove, the default one marked
+  await expect(page.locator("#card-accounts .acct-card.on")).toHaveCount(1);
+  await expect(page.locator("#card-accounts .acct-card").first().locator("button.edit-account")).toHaveCount(0);
+  await expect(page.locator("#card-accounts .acct-card").nth(1).locator("button.edit-account")).toHaveCount(1);
   await page.unroute("**/console/api/state");
   await state([]);
   await page.reload();
@@ -328,7 +332,7 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   await expect(form.locator("[name=name]")).toHaveValue("pers");
   await expect(form.locator("[name=label]")).toHaveValue("Personal");
   // edit: opens a form with the current display name and note
-  await page.locator("#card-accounts .acct-row:not(.head)").nth(1).locator("button.edit-account").click();
+  await page.locator("#card-accounts .acct-card").nth(1).locator("button.edit-account").click();
   const edit = page.locator("#card-accounts form.edit-form");
   await expect(edit.locator("[name=label]")).toHaveValue("Work");
   await expect(edit.locator("[name=note]")).toHaveValue("main");
