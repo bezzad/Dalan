@@ -174,7 +174,7 @@ The agent release (DEL-15) SHALL build every agent file with the agent's version
 - **THEN** `dalan version` prints `dalan 2.7.0` and the manifest's version is 2.7.0
 
 ### Requirement: DEL-14 Checks by changed area
-`pr-checks` SHALL run only the parts the branch changes against main: Web (`client/`, `ui/`, `tests/client-e2e/`, `VERSION`), Server (`src/`, .NET tests and build files), Agent (`agent/`, `tests/console/`), and always Specs and scripts. Docs, scripts and other workflows add no part; any other file SHALL run every part.
+`pr-checks` SHALL run only the parts the branch changes against main: Web (`client/`, `ui/`, `tests/client-e2e/`, `VERSION`), Server (`src/`, .NET tests and build files), Agent (`agent/`, `tests/console/`), and always Specs and scripts. Docs, scripts and other workflows add no part; any other file SHALL run every part. A change of a .NET test project with no other part SHALL run only that project's group (Relay's test app also runs the Telegram tests).
 
 #### Scenario: Only the client
 - **WHEN** `pr-checks` runs for a branch that changes only `client/src/pages/not-found.ts`
@@ -199,6 +199,10 @@ The agent release (DEL-15) SHALL build every agent file with the agent's version
 #### Scenario: Only scripts
 - **WHEN** the branch changes only `deploy/deploy.sh` and `tests/deploy/deploy_test.sh`
 - **THEN** only the always part runs
+
+#### Scenario: Only a test project
+- **WHEN** the branch changes only `tests/Dalan.Identity.Tests/SessionTests.cs`
+- **THEN** the build and only `Dalan.Identity.Tests` run with the always part; no agent, browser tests or Docker image
 
 ### Requirement: DEL-15 The agent release
 Workflow `agent-release` SHALL start when a push to main changes a non-`.md` file under `agent/` (or the workflow), and by hand. It SHALL build the six agent files of DEL-08 with the agent's version (DEL-16), each on its own system, sign them (DEL-11), put them in the server's agent folder by `deploy/agent-deploy.sh`, and tag the commit `agent-v<version>`. It SHALL NOT build or deploy the site.
@@ -277,3 +281,16 @@ No routine CI/CD step SHALL need the owner: the checks of a pull request (DEL-01
 #### Scenario: A doc asks for a manual check run
 - **WHEN** `CLAUDE.md`, `AGENTS.md` or a doc says to start `pr-checks` by hand
 - **THEN** the workflow test fails
+
+### Requirement: DEL-20 Fast checks
+`pr-checks` SHALL build the agent and run its console tests on their own machine, next to the build and the tests, so
+nothing waits for them. The build and agent jobs SHALL restore NuGet packages from a cache keyed on the package list;
+the browser tests SHALL take npm packages and the Playwright browser from a cache.
+
+#### Scenario: Only the agent
+- **WHEN** the branch changes only `agent/Dalan.Agent/Updater.cs`
+- **THEN** the agent job and the build start together, and `Dalan.Sites.Tests` starts when the build ends
+
+#### Scenario: A second run
+- **WHEN** a pull request gets a new commit that changes no package
+- **THEN** NuGet packages, npm packages and the browser come from the cache
