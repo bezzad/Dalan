@@ -1038,13 +1038,14 @@ when a command fails.
 
 ### Requirement: CON-105 The memory in folders
 ⚙︎ Settings → Memory SHALL show a folder for all projects first, then one folder per project that has rules, each with
-its number of rules. A folder SHALL open and close; a rule SHALL show only its title (its first line) until opened, and
-open to its full text with edit and remove. A save SHALL keep open what was open.
+its icon, name, number of rules and a download button. A folder SHALL open and close; open, it SHALL show each rule in
+full with Edit and Remove (CON-164). The folder for all projects and the project open now SHALL start open; a save
+SHALL keep open what was open.
 
-#### Scenario: A long rule does not fill the page
-- **GIVEN** a rule of many lines for ArcaneBot
+#### Scenario: Folders
+- **GIVEN** a rule for all projects and two for ArcaneBot
 - **WHEN** the owner opens ⚙︎ Settings → Memory
-- **THEN** the folders "All projects" and "ArcaneBot" are shown closed, and inside ArcaneBot the rule shows one line until opened
+- **THEN** "All projects" is open with its rule, and "ArcaneBot" is closed with the number 2 and opens to both rules
 
 ### Requirement: CON-106 Export the memory
 ⚙︎ Settings → Memory SHALL have **Export all**, which downloads every rule as one Markdown file (a heading per folder, a
@@ -1829,3 +1830,22 @@ Copy. On a phone the threads SHALL be a page of their own. The app header SHALL 
 #### Scenario: Threads on a phone
 - **WHEN** the owner presses the threads toggle on a 390 px screen
 - **THEN** the threads fill the screen between the app header and the tabs, with their footer, and Back returns to the chat
+
+### Requirement: CON-164 The memory page as the approved prototype
+⚙︎ Settings → Memory SHALL show the saved rules count and Export all, "Waiting for your approval" with every rule an
+open chat proposed (CON-34) and not yet answered (its project, who suggested it, Save for, Approve & save, Dismiss), the
+folders (CON-105), the characters used as a bar, the New rule form that Edit fills, and the code index row. A page
+answer SHALL act as the chat's card: only the owner saves, it is audited, the card closes. Remove SHALL ask inline.
+
+#### Scenario: A proposal saved for another project
+- **GIVEN** a chat of `work` whose Claude proposed "Keep the box two rows high"
+- **WHEN** the owner picks `other` under Save for on ⚙︎ Memory and presses Approve & save
+- **THEN** the memory has the rule for `other`, the proposal leaves the page, and the chat's card says it was saved
+
+#### Scenario: Dismiss
+- **WHEN** the owner presses Dismiss on a proposal
+- **THEN** the memory is unchanged and the proposal leaves the page
+
+#### Scenario: Remove asks first
+- **WHEN** the owner presses Remove on a rule
+- **THEN** "Remove this rule?" shows under it with Remove rule and Keep rule, and only Remove rule removes it

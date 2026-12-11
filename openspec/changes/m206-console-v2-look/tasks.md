@@ -33,8 +33,11 @@ phone and desktop screenshots side by side with the prototype at the same size.
       above it, code blocks with a language head and Copy, the phone's threads as a page, the app header left to right.
       Shots in project files `console-v2/m209/`. Left for later: the account chip in the header's grey line (it stays
       in the app header, CON-119), the C mark on top of the dock
-- [ ] 5. m210: Memory page as in the prototype: rules by scope (global, per project) and proposed rules to accept or
-      refuse, on the existing memory store (CON-164)
+- [x] 5. m210: Memory page as in the prototype: rules by scope (global, per project) and proposed rules to accept or
+      refuse, on the existing memory store (CON-164). Done: proposals of every open chat answered on the page with a
+      chosen scope (`/api/memory/answer`), folders with full rules, inline Remove, budget bar, New/Edit rule form, code
+      index row; the C mark on top of the dock. Shots in project files `console-v2/m210/`. Left for later: the account
+      chip in the chat header's grey line (changes CON-119), the settings page heading with icon and description (m213)
 - [ ] 6. m211: project settings from the project's gear as in the prototype (identity, memory, instructions,
       coordinator and thread defaults, sources); All / Pinned / Archived filters on the projects list (CON-165)
 - [ ] 7. m212: Language page (interface language, dictation language, mixed-language preview); Devices with the QR and

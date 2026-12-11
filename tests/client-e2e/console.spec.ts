@@ -2496,37 +2496,71 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-105, CON-106: Settings → Memory: a folder for all projects, one per project; a rule folds to its title; export as Markdown.
+// CON-105, CON-106, CON-164: Settings → Memory as the approved design: a folder for all projects, one per project, each
+// rule in full with Edit and Remove; the proposals of open chats wait on top; export as Markdown.
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-105 CON-106 the memory is in folders, rules fold, and it exports (${language}, ${theme})`, async ({ page }) => {
+  test(`CON-105 CON-106 CON-164 the memory is in folders, proposals wait for the owner, and it exports (${language}, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
     const long = "Dalan releases: fetch first\n" + "check open PRs and other sessions' work. ".repeat(20);
-    const items = [
+    let items = [
       { id: "a1", text: "Always answer in Persian", project: "", added: "2026-12-01" },
       { id: "b1", text: long, project: "ArcaneBot", added: "2026-12-02" },
       { id: "b2", text: "Keep DDD", project: "ArcaneBot", added: "2026-12-03" },
     ];
-    await page.route("**/console/api/memory", route => route.fulfill({ json: { items, max: 8000, used: 100 } }));
+    let pending = [{ id: "m1", sid: "s1", text: "Keep the composer two rows high", project: "ArcaneBot", thread: null }];
+    const posts: { path: string; body: Record<string, string> }[] = [];
+    const view = () => ({ items, max: 8000, used: items.reduce((n, i) => n + i.text.length, 0), pending });
+    await page.route("**/console/api/memory", route => route.fulfill({ json: view() }));
+    await page.route("**/console/api/memory/*", route => {
+      const path = new URL(route.request().url()).pathname.replace("/console", ""), body = route.request().postDataJSON();
+      posts.push({ path, body });
+      if (path === "/api/memory/answer") {
+        if (body.scope) items = [...items, { id: "n1", text: pending[0].text, project: body.project, added: "2026-12-11" }];
+        pending = [];
+      }
+      if (path === "/api/memory/remove") items = items.filter(i => i.id !== body.id);
+      return route.fulfill({ json: view() });
+    });
     await page.goto("/console/#settings/memory");
     const card = page.locator("#card-memory");
     await expect(card).toBeVisible();
+    await expect(card.locator(".mem-toolbar .mem-badge")).toContainText(language === "en" ? "3 saved rules" : "۳");
+    // the proposal: its project, Not saved, Save for, Approve & save
+    const proposal = card.locator(".mem-proposal");
+    await expect(proposal).toHaveCount(1);
+    await expect(proposal.locator(".mem-eyebrow")).toHaveText("ArcaneBot");
+    await proposal.locator("select").selectOption("");
+    await expect(proposal.locator(".mem-eyebrow")).toHaveText(language === "en" ? "All projects" : "همهٔ پروژه‌ها");
+    await proposal.locator(".button.primary").click();
+    await expect.poll(() => posts.at(-1)).toEqual({ path: "/api/memory/answer", body: { id: "m1", scope: "all", project: "" } });
+    await expect(card.locator(".mem-proposal")).toHaveCount(0);
+    await expect(card.locator(".mem-status")).toBeVisible();
+    // folders: all projects first (open), then ArcaneBot; a rule shows in full with Edit and Remove
     const folders = card.locator(".mem-folder");
     await expect(folders).toHaveCount(2);
     await expect(folders.first()).toContainText(language === "en" ? "All projects" : "همهٔ پروژه‌ها");
+    await expect(folders.first()).toHaveAttribute("open", "");
     await expect(folders.nth(1)).toContainText("ArcaneBot");
-    // closed: no rule text shows, the page is short
-    await expect(card.locator(".mem-rule").first()).toBeHidden();
-    await folders.nth(1).locator("summary").first().click();
+    await folders.nth(1).locator("summary").click();
     const rule = folders.nth(1).locator(".mem-rule").first();
-    await expect(rule.locator("summary")).toHaveText("Dalan releases: fetch first");
-    await expect(rule.locator(".mem-text")).toBeHidden();
-    const closed = (await rule.boundingBox())!.height;
-    await rule.locator("summary").click();
-    await expect(rule.locator(".mem-text")).toBeVisible();
-    expect((await rule.boundingBox())!.height).toBeGreaterThan(closed * 3);
-    await expect(rule.locator("button[aria-label]")).toHaveCount(2);   // edit, remove
+    await expect(rule.locator("p")).toContainText("check open PRs");
+    await expect(rule.locator(".mem-actions .button")).toHaveCount(2);   // Edit, Remove
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // Remove asks inline first; Keep rule takes the question away
+    await rule.locator(".mem-actions .button").nth(1).click();
+    await expect(rule.locator(".mem-confirm")).toBeVisible();
+    await rule.locator(".mem-confirm .button").nth(1).click();
+    await expect(card.locator(".mem-confirm")).toHaveCount(0);
+    await folders.nth(1).locator(".mem-rule").nth(1).locator(".mem-actions .button").nth(1).click();
+    await card.locator(".mem-confirm .button.danger").click();
+    await expect.poll(() => posts.at(-1)).toEqual({ path: "/api/memory/remove", body: { id: "b2" } });
+    // Edit fills the form below: Save rule and Cancel
+    await card.locator(".mem-folder").first().locator(".mem-rule").first().locator(".mem-actions .button").first().click();
+    await expect(card.locator("#mem-form textarea")).toHaveValue("Always answer in Persian");
+    await expect(card.locator("#mem-form .button")).toHaveCount(2);
+    await card.locator("#mem-form .button").nth(1).click();
+    await expect(card.locator("#mem-form textarea")).toHaveValue("");
     // the folder's export: only its rules; the folder stays open
     let wait = page.waitForEvent("download");
     await folders.nth(1).locator("summary .icon-btn").click();
@@ -2534,7 +2568,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(file.suggestedFilename()).toMatch(/^memory-ArcaneBot-\d{4}-\d\d-\d\d\.md$/);
     let text = readFileSync(await file.path(), "utf8");
     expect(text).toContain("## ArcaneBot");
-    expect(text).toContain("- Keep DDD");
+    expect(text).toContain("- Dalan releases");
     expect(text).not.toContain("Always answer in Persian");
     await expect(folders.nth(1)).toHaveAttribute("open", "");
     // export all: every folder
@@ -2544,7 +2578,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(file.suggestedFilename()).toMatch(/^memory-all-/);
     text = readFileSync(await file.path(), "utf8");
     expect(text).toContain("- Always answer in Persian");
-    expect(text).toContain("- Keep DDD");
+    expect(text).toContain("- Keep the composer two rows high");
   });
 }
 

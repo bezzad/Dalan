@@ -257,7 +257,7 @@ used the page or a terminal (nor did a Claude or Codex terminal print) for `auto
 the button says "installs when idle"; press it to install now. GET /api/state says in `working` what works now. The server's own offer (AGT-26) waits the same way, and
 not at all while the switch is off.
 
-### Memory (CON-33, CON-34, CON-105, CON-106)
+### Memory (CON-33, CON-34, CON-105, CON-106, CON-164)
 
 The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
 Every Claude gets them in its system prompt and every Codex chat before its first turn, so switching the account,
@@ -265,8 +265,10 @@ the model or the engine keeps them. Tell the AI "remember this": it proposes the
 you (for this project, for all, no). Only your answer saves it, so a file or web page Claude reads cannot plant a
 rule. See, add, edit and remove them in ⚙︎ Settings → Memory, or with `dalan console memory`. A change reaches an
 open chat at its next message (its Claude starts again with `--resume`). The Shell tab's Claude gets the rules too.
-The page shows a folder for all projects, then one per project with rules; a rule shows its title (first line) and
-opens to its full text, edit and remove (CON-105). **Export all** downloads every rule as one Markdown file; the ↓ of
+A proposal also waits on ⚙︎ Settings → Memory under "Waiting for your approval" while its chat is open; there you pick
+the scope (Save for) and press Approve & save or Dismiss, the same as the chat's card (CON-164). The page shows a
+folder for all projects, then one per project with rules; an open folder shows each rule in full with Edit (fills the
+form below) and Remove (asks inline) (CON-105). **Export all** downloads every rule as one Markdown file; the ↓ of
 a folder downloads only that folder (CON-106).
 
 ## 2. Commands
@@ -440,7 +442,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/sessions/archive`, `/pin`, `/remove`, `/takeover` | Archive, pin (CON-156), delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
-| GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33) |
+| GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33); GET also gives `pending`, the proposals of open chats |
+| POST `/api/memory/answer` | Answer a proposal from the page: `{id, scope: all\|project\|"", project}` (CON-164) |
 | GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
