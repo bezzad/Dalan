@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: CON-170 Token history inside Settings as the approved prototype
-Token history SHALL be the Settings page `#settings/tokens`, with the Settings menu beside it on a computer, the page
-heading (icon, "Token history" and one grey line) and, on a phone, Back to the Settings list. Its parts SHALL be, in
-order: the range, engine and app chips with Refresh; three stat cards (tokens processed, output tokens, sessions); a
-"Tokens per day" section with each engine's total and the chart; By app; Tokens by type; Breakdown by model or day;
-Totals. Each part SHALL be a Settings section (a title over one bordered box). The old address `#tokens` SHALL open the page.
+Token history SHALL be the Settings page `#settings/tokens`, with the Settings menu and the page heading, and Back to the Settings list on a phone. Its parts SHALL be Settings sections (a title over one bordered box): the filter chips, three stat cards, "Tokens per day" with each engine's total, By app, Tokens by type, Breakdown and Totals. The old address `#tokens` SHALL open the page.
+
+#### Scenario: Parts in order
+- **WHEN** the page shows data
+- **THEN** the filters come first, then the stat cards (tokens processed, output tokens, sessions), the chart section, By app, Tokens by type, Breakdown and Totals
 
 #### Scenario: Opened from Settings
 - **WHEN** the owner presses the Token history row in Settings
