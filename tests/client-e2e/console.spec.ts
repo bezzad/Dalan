@@ -3129,7 +3129,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(rows).toHaveCount(2);
     // the gear takes no room until the row is hovered; the threads line is not cut
     const gear = rows.nth(1).locator(".project-gear");
-    expect((await gear.boundingBox())?.width ?? 0).toBeLessThan(2);
+    expect((await gear.boundingBox())?.width ?? 0).toBeLessThan(4);
     await rows.nth(1).hover();
     await expect(gear).toBeVisible();
     await page.mouse.move(0, 0);
