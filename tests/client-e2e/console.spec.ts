@@ -1,4 +1,4 @@
-// Rules: CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -21,7 +21,7 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-31 the title of a new session carries the project (${language}, ${theme})`, async ({ page }) => {
     await openNewSession(page, language, theme);
-    const badge = page.locator("#chat-project .badge");
+    const badge = page.locator("#chat-project .proj-name");  // CON-163: the project names the header's grey line
     await expect(badge).toHaveText("ArcaneBot");
     await expect(page.locator("#chat-title")).toContainText(language === "en" ? "New session" : "سشن جدید");
     // it fits the bar: nothing scrolls sideways
@@ -1148,47 +1148,51 @@ for (const lang of ["en", "fa"] as const) {
         await expect(page.locator(".top #chat-acct .ring")).toBeVisible();
         await expect(page.locator("#btn-usage")).toBeHidden();
         await expect(page.locator("#btn-session-details, #session-details")).toHaveCount(0);
-        // two rows: the state dot, then the title; then the model and project on the left, End, Archive and New on the right
+        // CON-163: one row as the approved prototype: Back, the project's tile, the title over its grey line (the state dot and
+        // the project), then the gear and ⋯ at the end; the model is in the message box
         const box = async (s: string) => (await page.locator(s).boundingBox())!;
         const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
-        const [dot, title, project] = [await box("#chat-state"), await box("#chat-title"), await box("#chat-project")];
-        const actions = [await box("#btn-end"), await box("#btn-archive"), await box("#btn-home")];
-        const acct = await box("#chat-model");
-        const boxes = [dot, title, project, acct, ...actions];
-        expect(Math.abs(mid(dot) - mid(title))).toBeLessThanOrEqual(2);
-        for (const b of [project, ...actions]) expect(Math.abs(mid(b) - mid(acct))).toBeLessThanOrEqual(2);
-        expect(acct.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
-        const statusRight = Math.max(acct.x + acct.width, project.x + project.width);
-        for (const b of actions) expect(b.x).toBeGreaterThanOrEqual(statusRight);
-        const pane = await box("#view-chat");  // CON-159: on its side the phone has the dock, so the chat's own edges count
-        expect(Math.max(...actions.map(b => b.x + b.width))).toBeGreaterThan(pane.x + pane.width - 40);
-        expect(Math.min(acct.x, project.x)).toBeLessThan(pane.x + 40);
-        for (const b of boxes) {
+        const [mark, title, dot, project] = [await box("#chat-mark"), await box("#chat-title"), await box("#chat-state"), await box("#chat-project")];
+        const actions = [await box("#btn-gear"), await box("#btn-more")];
+        for (const b of actions) expect(Math.abs(mid(b) - mid(mark))).toBeLessThanOrEqual(2);
+        expect(Math.abs(mid(dot) - mid(project))).toBeLessThanOrEqual(2);
+        const pane = await box("#view-chat");
+        if (lang === "en") expect(Math.max(...actions.map(b => b.x + b.width))).toBeGreaterThan(pane.x + pane.width - 40);  // at the end side
+        else expect(Math.min(...actions.map(b => b.x))).toBeLessThan(pane.x + 40);
+        for (const b of [mark, title, dot, project, ...actions]) {
           expect(b.x).toBeGreaterThanOrEqual(0);
           expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
         }
+        // the title and its line start beside the tile, on the page's start side
+        if (lang === "en") { expect(title.x).toBeGreaterThan(mark.x + mark.width - 1); for (const b of actions) expect(b.x).toBeGreaterThan(title.x); }
+        else { expect(title.x + title.width).toBeLessThan(mark.x + 1); for (const b of actions) expect(b.x).toBeLessThan(title.x + title.width); }
         const state = page.locator("#chat-state");
         expect(dot.width).toBeLessThanOrEqual(12);
-        // the row follows the title's own direction: a Latin title starts at the left, a Persian one at the right
-        expect(dot.x).toBeLessThan(title.x);
-        await page.evaluate(`S.title = "عنوان فارسی این سشن"; chatBar();`);
-        const [faDot, faText] = [await box("#chat-state"), await box("#chat-title .title-text")];
-        expect(faDot.x).toBeGreaterThan(faText.x + faText.width - 1);
-        await page.evaluate(`S.title = "A long session title that cannot fit on a narrow phone ".repeat(3); chatBar();`);
         await expect(state).toHaveAttribute("title", lang === "fa" ? /در حال/ : /Working|Thinking/);
-        for (const id of ["#btn-end", "#btn-archive", "#btn-home"]) {
+        for (const id of ["#btn-gear", "#btn-more"]) {
           const button = page.locator(id);
           await expect(button).toHaveAttribute("aria-label", /.+/);
           await expect(button).toHaveAttribute("title", /.+/);
           expect((await button.innerText()).trim()).toBe("");
         }
+        // ⋯ holds New session, Archive and End, each with its words
+        await page.locator("#btn-more").click();
+        for (const id of ["#btn-home", "#btn-end"]) await expect(page.locator(id)).toBeVisible();
+        const menu = await box("#more-pop");
+        expect(menu.x).toBeGreaterThanOrEqual(0);
+        expect(menu.x + menu.width).toBeLessThanOrEqual(viewport.width);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#more-pop")).toBeHidden();
+        await expect(page.locator("#btn-more")).toBeFocused();
+        // the message box: the text on top; under it attach and dictation, then the model, Stop and Send, on one line
         await page.locator("#mic-anchor").evaluate(el => ((el as HTMLElement).hidden = false));
         await expect(page.locator("#btn-stop")).toBeVisible();
         const bounds = await page.locator("#composer").evaluate(form => ({
           width: document.documentElement.scrollWidth,
-          controls: [...form.querySelectorAll("button.round, textarea")].map(el => {
+          text: form.querySelector("textarea")!.getBoundingClientRect().bottom,
+          controls: [...form.querySelectorAll(".composer-tools button:not(.ctx-btn)")].filter(el => (el as HTMLElement).offsetParent).map(el => {
             const box = el.getBoundingClientRect();
-            return { left: box.left, right: box.right, height: box.height, bottom: box.bottom };
+            return { left: box.left, right: box.right, mid: box.top + box.height / 2, top: box.top };
           }),
         }));
         expect(bounds.width).toBe(viewport.width);
@@ -1196,19 +1200,17 @@ for (const lang of ["en", "fa"] as const) {
         for (const control of bounds.controls) {
           expect(control.left).toBeGreaterThanOrEqual(0);
           expect(control.right).toBeLessThanOrEqual(viewport.width);
-          expect(control.height).toBe(bounds.controls[0].height);
-          expect(control.bottom).toBe(bounds.controls[0].bottom);
+          expect(Math.abs(control.mid - bounds.controls[0].mid)).toBeLessThanOrEqual(1);
+          expect(control.top).toBeGreaterThanOrEqual(bounds.text - 1);
         }
         await account.click();
         const accountPanel = page.locator("#model-pop");
         await expect(accountPanel).toBeVisible();
-        const header = (await page.locator(".chat-bar").boundingBox())!;
+        // its menu opens above the message box, inside the screen
         const panel = (await accountPanel.boundingBox())!;
-        const messages = (await page.locator("#messages").boundingBox())!;
-        expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
-        expect(messages.y).toBeGreaterThanOrEqual(panel.y + panel.height);
         const composer = (await page.locator("#composer").boundingBox())!;
-        expect(composer.y).toBeGreaterThanOrEqual(panel.y + panel.height);
+        expect(panel.y + panel.height).toBeLessThanOrEqual(composer.y + 1);
+        expect(panel.y).toBeGreaterThanOrEqual(0);
         expect(composer.y + composer.height).toBeLessThanOrEqual(viewport.height);
         expect(panel.x).toBeGreaterThanOrEqual(0);
         expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width);
@@ -1332,8 +1334,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator("#btn-new").click();
     await shows("#new-box .proj-label", "bot", "violet");
     await page.locator("#new-box .chip").click();
-    await shows("#chat-project .badge .proj-label", "bot", "violet");
-    await expect(page.locator("#chat-project .badge")).toHaveText("ArcaneBot");
+    await shows("#chat-mark", "bot", "violet");  // CON-163: the header's tile, then the title and the project's name
+    await expect(page.locator("#chat-project .proj-name")).toHaveText("ArcaneBot");
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
     await page.locator('.tabs [data-view="settings"]').click();
     await page.locator('#set-home .set-row[data-page="general"]').click();
@@ -1768,7 +1770,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#chat-title")).toContainText("Fix login");
     await expect(page.locator("#btn-main")).toBeVisible();
     await expect(page.locator("#btn-main")).toHaveAttribute("title", lang === "fa" ? "سشن اصلی" : "Main session");
-    await expect(page.locator(".chat-head > :not([hidden])").first()).toHaveId("btn-main");
+    await expect(page.locator(".chat-bar > :not([hidden])").first()).toHaveId("btn-main");
     await expect(page.locator("#chat-thread-state")).toBeVisible();
     await expect(page.locator("#chat-thread-state")).toHaveClass(/\bdone\b/);
     await expect(page.locator("#chat-thread-state")).toContainText(lang === "fa" ? "تمام شد" : "Done");
@@ -2698,5 +2700,49 @@ for (const lang of ["en", "fa"] as const) {
     await expect(list).toBeVisible();
     await expect(chat).toBeHidden();
     await expect(list.locator(".list-off")).toBeHidden();
+  });
+}
+
+// CON-163: the header and the message box as the approved prototype: a message's code block has a head with its language
+// and Copy; the context ring opens its numbers above the box; on a phone the threads are a page of their own.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-163 code head, context ring and the phone's threads page (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openNewSession(page, lang, "dark");
+    await page.evaluate(() => (window as any).add((window as any).md("```python\nprint(1)\n```"), "msg assistant"));
+    const code = page.locator("#messages .codebox.framed").last();
+    await expect(code.locator(".code-lang")).toHaveText("python");
+    const head = (await code.locator(".code-head").boundingBox())!, pre = (await code.locator("pre").boundingBox())!;
+    expect(head.y + head.height).toBeLessThanOrEqual(pre.y + 1);
+    await code.locator(".code-copy").click();
+    expect(await page.evaluate(() => (window as any).copied)).toBe("print(1)");
+    // the context ring: hidden numbers until Claude says them, then the percent and the tokens, above the box
+    await page.locator("#btn-ctx").click();
+    await expect(page.locator("#ctx-pop .ctx-none")).toBeVisible();
+    await page.evaluate(`onEvent({ t: "ctx", used: 50000, max: 200000 })`);
+    await expect(page.locator("#ctx-pop .ctx-big")).toContainText(lang === "fa" ? "۲۵" : "25");
+    const pop = (await page.locator("#ctx-pop").boundingBox())!, box = (await page.locator("#composer").boundingBox())!;
+    expect(pop.y + pop.height).toBeLessThanOrEqual(box.y + 1);
+    expect(pop.x).toBeGreaterThanOrEqual(0); expect(pop.x + pop.width).toBeLessThanOrEqual(390);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#ctx-pop")).toBeHidden();
+    await expect(page.locator("#btn-ctx")).toBeFocused();
+    // the model is in the box, not in the header
+    expect(await page.locator("#composer #chat-model").count()).toBe(1);
+    // threads: a page between the header and the tabs, with Back
+    await page.evaluate(`onEvent({ t: 'assistant', text: 'One thread.', threads: ['Fix login'] }); onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null })`);
+    await page.locator("#btn-threads").click();
+    const sheet = page.locator("#threads-pop");
+    await expect(sheet).toBeVisible();
+    const s = (await sheet.boundingBox())!, top = (await page.locator(".top").boundingBox())!, tabs = (await page.locator(".tabs").boundingBox())!;
+    expect(s.x).toBe(0); expect(s.width).toBe(390);
+    expect(Math.abs(s.y - (top.y + top.height))).toBeLessThanOrEqual(1);
+    expect(Math.abs(s.y + s.height - tabs.y)).toBeLessThanOrEqual(1);
+    await expect(sheet.locator(".threads-back")).toBeFocused();
+    await expect(sheet.locator(".thread-card")).toHaveCount(1);
+    await expect(sheet.locator(".thread-panel-footer")).toBeVisible();
+    await sheet.locator(".threads-back").click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator("#btn-threads")).toBeFocused();
   });
 }
