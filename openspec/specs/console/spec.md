@@ -1631,20 +1631,20 @@ state badge (its icon and word, the same states as its card) on one centre line.
 - **WHEN** the owner taps a thread's card
 - **THEN** the bar shows the back button, the thread's title and its state, and no threads button
 
-### Requirement: CON-150 The parent's task checklist in the threads panel
-The threads panel of a main session SHALL show its tasks as one checklist card: done (struck through, a tick),
-running (a turning ring), queued (a dotted circle), blocked (a lock, what it waits for), then the ended ones; by
-priority, then age. Over five rows it SHALL fold. Each thread's current task SHALL offer the controls that fit
-(CON-145); a tap on a row opens the thread.
+### Requirement: CON-150 The parent's threads grouped by state in the threads panel
+The threads panel of a main session SHALL show its threads as the approved prototype: a group per state (Running,
+Waiting on you, Queued, Blocked, Stopped, Resolved, Cancelled) with its count and a fold, and one card per thread: its
+state's icon, title, model, done steps in percent, time and a meter. Each card SHALL offer the controls that fit its
+current task (CON-145); a tap on the card opens the thread.
 
 #### Scenario: Controls
-- **WHEN** the owner taps Stop on a running task, or the priority step or Cancel on a waiting one
-- **THEN** the console gets that control for the thread (`POST /api/threads/control`) and the row shows the new state
+- **WHEN** the owner taps Stop on a running thread, or the priority step or Cancel on a waiting one
+- **THEN** the console gets that control for the thread (`POST /api/threads/control`) and the card moves to its new group
 
-#### Scenario: Three tasks
-- **GIVEN** a main session with a done task, a running task and a task blocked by the running one
+#### Scenario: Groups
+- **GIVEN** a main session with a done thread, a running thread, a queued one and one blocked by the running one
 - **WHEN** the owner opens the threads panel
-- **THEN** the checklist shows the three rows in that order with their marks, and the blocked one names its prerequisite
+- **THEN** the groups are Running, Queued, Blocked, Resolved in that order, and the blocked card names its prerequisite
 
 ### Requirement: CON-151 The folded checklist above the message box
 While a main session has tasks that are not done, the chat SHALL show above its message box one folded line of the
@@ -1789,3 +1789,19 @@ one view at a time with Back.
 #### Scenario: A phone
 - **WHEN** the console opens at 390 px
 - **THEN** the list and the chat are separate views and the chat has Back to the list
+
+### Requirement: CON-161 Each thread's own checklist
+The console SHALL keep each thread's steps from its own to-do list (Claude's TodoWrite, Codex's todo_list), cleared
+for a new task, and show them under its card and on top of its own chat with "N of M steps" and the percent: done
+struck through, running turning, pending dotted, then Show more. A turn that ends with open steps SHALL NOT end the
+task: the thread is told to go on, at most twice per task, then it waits like a question.
+
+#### Scenario: Live steps
+- **GIVEN** a thread's chat with 1 of 3 steps done
+- **WHEN** its Claude writes a new to-do list with 2 of 4 done
+- **THEN** the card on top of the chat shows "2 of 4 steps · 50%" and the running step
+
+#### Scenario: Not done while steps are open
+- **GIVEN** a running thread whose checklist has 2 open steps
+- **WHEN** its turn ends without a question
+- **THEN** its task stays running and the thread is told to go on with the open steps

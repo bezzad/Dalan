@@ -13,11 +13,14 @@ phone and desktop screenshots side by side with the prototype at the same size.
       "Dalan Console v2" with the prototype's C/corridor icon (also the PWA icons). Contrast tests updated (CON-160). Done: tokens, accent tiles (11 colours + custom), brand and C mark in the
       header, icon.svg and PWA PNGs; `--control-line` darkened to 3:1 (WCAG 1.4.11). Side-by-side shots in project files
       `console-v2/m206/`. Left for later steps: header layout (always LTR, usage on the end), code blocks on a surface
-- [ ] 2. m207: each thread's own checklist (owner, 2026-12-10, after the Claude app's to-do card; not in the HTML, kept
+- [x] 2. m207: each thread's own checklist (owner, 2026-12-10, after the Claude app's to-do card; not in the HTML, kept
       in its look): the thread's steps read from its real Claude to-do list (TodoWrite), done / total and percent, the
       step it is on now; done struck through with a tick, running with a turning ring, pending dotted, Show more / Show
       less; shown under each thread in the parent's task tree (the decision tree of how the parent split the work) and
-      at the top of the thread itself; a thread is not resolved while steps remain (CON-161)
+      at the top of the thread itself; a thread is not resolved while steps remain (CON-161). Done: TodoWrite / Codex
+      todo_list kept per thread, the prototype's grouped cards (Running … Cancelled) with model, percent, meter and the
+      steps, the checklist on top of the thread's chat, open steps keep the task running (two nudges, then it waits).
+      Shots in project files `console-v2/m207/`. Left for later: the threads column's All/Active/Waiting filters (m211)
 - [x] 3. m208: desktop three panes like the prototype: dock, the project/chat list column, the conversation, the thread
       pane; panes collapse and resize, each scrolls on its own (CON-162). Done: list column beside the chat over 900 px,
       threads column from 1100 px (the header's popover only below that), hide/resize/keep, project rows as the
