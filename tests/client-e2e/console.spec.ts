@@ -751,9 +751,9 @@ test("CON-49 the terminal keys stay above the phone keyboard; no Reconnect key, 
   expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
 });
 
-// CON-169: the terminal as one card: tool row, command box, quick commands, status line; the screen takes the theme's colours.
+// CON-169: the terminal as one card: tool row, command box, status line; the screen takes the theme's colours.
 for (const lang of ["en", "fa"] as const) {
-  test(`CON-169 the terminal card: command box, chips, tools, status (${lang})`, async ({ page }) => {
+  test(`CON-169 the terminal card: command box, tools, status (${lang})`, async ({ page }) => {
     await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.route("**/console/api/state", async route => {
       const answer = await (await route.fetch()).json();
@@ -763,24 +763,17 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#term-tabs .term-tab")).toHaveCount(1);
     await page.evaluate("window.__sent = []; S.tws = { readyState: 1, send: (m) => window.__sent.push(JSON.parse(m)), close() {} }");
     const typed = async () => (await page.evaluate(() => (window as any).__sent)).filter((m: any) => m.t === "in").map((m: any) => m.d);
-    // the command box runs a command in the shown shell and keeps it in the history and the chips
+    // the command box types into the shown shell (CON-172)
     await page.locator("#term-input").fill("ls -la");
     await page.locator("#term-input").press("Enter");
     expect(await typed()).toEqual(["ls -la\r"]);
     await expect(page.locator("#term-input")).toHaveValue("");
-    await expect(page.locator("#term-chips .term-chip").first()).toHaveText("ls -la");
-    await page.locator("#term-chips .term-chip", { hasText: "git status" }).click();
-    expect(await typed()).toEqual(["ls -la\r", "git status\r"]);
-    // the tool row: rename shows in the tab and the row; history lists the commands; search opens and closes
+    // the tool row: rename shows in the tab and the row; search opens and closes
     await page.locator("#term-rename").click();
     await page.locator("dialog input").fill("Build");
     await page.locator("dialog input").press("Enter");
     await expect(page.locator("#term-tabs .term-tab.on")).toContainText("Build");
     await expect(page.locator("#term-where")).toHaveText("Build");
-    await page.locator("#term-history").click();
-    await expect(page.locator("dialog .term-hist-row").first()).toContainText("git status");
-    await page.locator("dialog .term-hist-row").nth(1).click();
-    await expect(page.locator("#term-input")).toHaveValue("ls -la");
     await page.locator("#term-find").click();
     await expect(page.locator("#term-search")).toBeVisible();
     await page.locator("#term-search-close").click();
@@ -794,6 +787,43 @@ for (const lang of ["en", "fa"] as const) {
     expect(new Set(tools).size).toBe(1);
   });
 }
+
+// CON-172: the command box is only a way to type into the shell: Enter sends its text exactly (also empty), nothing typed
+// is kept or shown elsewhere, and while the shell waits for a password the box shows dots.
+test("CON-172 a password typed in the command box is never shown or kept", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("ac.term.hist", JSON.stringify(["sudo ls", "old-secret"])); });
+  await page.route("**/console/api/state", async route => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, shell_enabled: true, terms: ["shell:main"] } });
+  });
+  const sent: string[] = [];
+  page.on("request", r => { if (r.url().endsWith("/console/api/stream")) for (const m of r.postDataJSON().msgs) if (m.t === "in") sent.push(m.d); });
+  await page.goto("/console/#term");
+  await expect(page.locator("#term-conn")).not.toHaveClass(/off/);  // the shell's stream is open
+  const box = page.locator("#term-input");
+  await expect(box).not.toHaveClass(/secret/);
+  await page.request.post("/console/test/term-event", { data: { t: "secret", on: true } });  // the shell waits for a password
+  await expect(box).toHaveClass(/secret/);
+  await box.fill("hunter2");
+  expect(await box.evaluate((e) => getComputedStyle(e).getPropertyValue("-webkit-text-security") || "none")).toBe("disc");
+  await box.press("Enter");
+  await expect.poll(() => sent).toEqual(["hunter2\r"]);
+  await expect(box).toHaveValue("");
+  // nowhere on the page or in this browser's storage; the old history (m215) is gone
+  const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.documentElement.outerHTML);
+  expect(kept).not.toContain("hunter2");
+  expect(kept).not.toContain("old-secret");
+  await expect(page.locator("#term-history, #term-chips, .term-chip")).toHaveCount(0);
+  // the shell left the prompt: the box shows text again; Enter sends exactly what is there, an empty box too
+  await page.request.post("/console/test/term-event", { data: { t: "secret", on: false } });
+  await expect(box).not.toHaveClass(/secret/);
+  await box.fill("echo  a ");
+  await box.press("Enter");
+  await expect.poll(() => sent).toEqual(["hunter2\r", "echo  a \r"]);
+  await box.press("Enter");
+  await expect.poll(() => sent).toEqual(["hunter2\r", "echo  a \r", "\r"]);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("echo  a");
+});
 
 // CON-71: tabs above the terminal like a Linux terminal: + opens a shell in a new tab, × closes one, the last one is replaced.
 test("CON-71 terminal tabs: + opens a new shell, × closes it, the bar is only in the Terminal tab", async ({ page }) => {
