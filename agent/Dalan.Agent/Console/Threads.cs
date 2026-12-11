@@ -423,7 +423,7 @@ static partial class Threads
             var state = codex ? i.Bool("completed") ? "done" : running ? "pending" : "running"
                 : i.Str("status") switch { "completed" => "done", "in_progress" => "running", _ => "pending" };
             running |= state == "running";
-            steps.Add(new JsonObject { ["text"] = Cut(text, 200), ["state"] = state });
+            steps.Add((JsonNode)new JsonObject { ["text"] = Cut(text, 200), ["state"] = state });
         }
         lock (Gate)
         {
