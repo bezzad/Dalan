@@ -2,7 +2,9 @@
 
 ## Purpose
 Who the users are, and the little that other services and bots may learn about them.
+
 ## Requirements
+
 ### Requirement: AUTH-01 Identity owns the users
 Identity SHALL keep users in the PostgreSQL schema `identity`. A user has a numeric id that never changes, a phone number or an email address or both, a display name, an optional username and an optional GitHub account id. A phone number SHALL belong to one user only, an email address SHALL belong to one user only (it is stored in lower case), a GitHub account id SHALL belong to one user only, and a username SHALL be unique without regard to letter case.
 
@@ -353,11 +355,11 @@ When a refresh token that was already replaced is sent again later than `Identit
 - **THEN** the response is 409 `username_taken`
 
 ### Requirement: AUTH-16 Login settings for the client
-`GET /api/auth/settings` SHALL need no session and SHALL return `dev_login` (is the development login on), `email_login` (is an email provider set, NTF-10), `github_login` (are `Identity:GitHub:ClientId` and `Identity:GitHub:ClientSecret` set, AUTH-27), `password_min_length` and `name_max_length`, so the client hard-codes none of them.
+`GET /api/auth/settings` SHALL need no session and SHALL return `dev_login`, `email_login` (NTF-10), `github_login` (AUTH-27), `password_min_length`, `name_max_length` and `next_seconds` (the longer of `Identity:GitHub:StateSeconds` and `Identity:Google:StateSeconds`, CLI-186), so the client hard-codes none of them.
 
 #### Scenario: Read
 - **WHEN** a client with no session calls `GET /api/auth/settings`
-- **THEN** the response is 200 with `dev_login`, `email_login`, `github_login`, `password_min_length` 8 and `name_max_length` 64
+- **THEN** the response is 200 with `dev_login`, `email_login`, `github_login`, `password_min_length` 8, `name_max_length` 64 and `next_seconds` 600
 
 #### Scenario: GitHub on
 - **GIVEN** `Identity:GitHub:ClientId` and `Identity:GitHub:ClientSecret` are set
@@ -1064,4 +1066,3 @@ An active own domain of a site (SITE-48) SHALL be an allowed return address of t
 - **GIVEN** `www.example.ir` is added to `shop` but not active
 - **WHEN** a login of client `shop` asks to return to `https://www.example.ir/cb`
 - **THEN** it is refused with `invalid_redirect_uri`
-
