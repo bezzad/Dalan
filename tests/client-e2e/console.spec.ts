@@ -2585,7 +2585,7 @@ for (const lang of ["en", "fa"] as const) {
   });
 
   // CON-102: the Plugins page lists each plugin, installed or not, with Install and a GitHub button; the row counts the missing
-  test(`CON-102 Settings suggest the missing plugins (${lang})`, async ({ page }) => {
+  test(`CON-102 CON-174 Settings suggest the missing plugins (${lang})`, async ({ page }) => {
     const list = { missing: 1, projects: [{ name: "ArcaneBot", folder: "/tmp", tools: [{ id: "openspec", on: false, job: null }, { id: "rtk", on: true, job: null }] }],
       plugins: [{ id: "codebase-memory", url: "https://github.com/DeusData/codebase-memory-mcp", installed: true, can_install: true, job: null },
         { id: "rtk", url: "https://github.com/rtk-ai/rtk", installed: false, can_install: true, job: null },
