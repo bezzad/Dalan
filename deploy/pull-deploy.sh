@@ -28,6 +28,7 @@ sha=$(retry git ls-remote --exit-code "$repo" "$ref" | cut -f1)
 version="${sha::12}"
 [ ! -d "$dir/releases/$version" ] || exit 0
 [ "$(cat "$dir/pull-failed" 2>/dev/null)" != "$version" ] || exit 0
+[ "$(cat "$dir/pull-skipped" 2>/dev/null)" != "$version" ] || exit 0
 give_up() { echo "$version" > "$dir/pull-failed"; echo "$1 of $version failed; it is not tried again. The server keeps the running release." >&2; exit 1; }
 
 echo "Building $version"
@@ -38,6 +39,19 @@ git -C "$src" checkout --quiet --force --detach "$sha"
 # OPS-16: the copy setup installed only fetches; the steps below come from the commit being built, so a change here reaches the server.
 if [ -z "${DALAN_PULL_INNER:-}" ] && [ -f "$src/deploy/pull-deploy.sh" ] && ! cmp -s "$0" "$src/deploy/pull-deploy.sh"; then
   exec env DALAN_PULL_INNER=1 bash "$src/deploy/pull-deploy.sh"
+fi
+# OPS-29: a merge that changes no file of the site (only the agent, its console tests or the workflows) is not built:
+# the site would be the same, and the build would hold pull.lock while the agent release (DEL-15) waits for it.
+# The next site commit builds everything since the running release.
+running=$(basename "$(readlink -f "$dir/current" 2>/dev/null || true)")
+if base=$(git -C "$src" rev-parse -q --verify "$running^{commit}" 2>/dev/null) &&
+   git -C "$src" merge-base --is-ancestor "$base" "$sha"; then
+  changed=$(git -C "$src" diff --name-only "$base" "$sha")
+  if [ -n "$changed" ] && ! grep -qvE '^(agent/|tests/console/|\.github/)' <<< "$changed"; then
+    echo "$version" > "$dir/pull-skipped"
+    echo "Skipped $version: it changes only the agent or the workflows; the site stays ${running}"
+    exit 0
+  fi
 fi
 out="$dir/build"
 rm -rf "$out"

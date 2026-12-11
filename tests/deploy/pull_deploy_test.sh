@@ -4,6 +4,7 @@
 # Rule: DEL-11
 # Rule: OPS-23
 # Rule: OPS-27
+# Rule: OPS-29
 # deploy/pull-deploy.sh against a local git repository whose build and deploy scripts are fakes.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -174,3 +175,24 @@ bash "$script" > /dev/null || fail "the run after a signed release failed"
 [ "$(cat "$DEPLOY_DIR/releases/$sha/agent/dalan-linux-x64")" = "signed linux" ] || fail "the server's build replaced the signed Linux agent"
 cmp -s "$DEPLOY_DIR/releases/old/agent/manifest.sig" "$DEPLOY_DIR/releases/$sha/agent/manifest.sig" || fail "the signature was not kept"
 echo "PASS DEL-11 a server build keeps the signed agent files of the running release"
+
+# Rule: OPS-29 a merge that changes only the agent, its console tests or the workflows is not built; the next site commit is.
+cp "$script" "$work/deploy/pull-deploy.sh"
+commit "site before agent"; git -C "$work" push -q "$DALAN_REPO" main
+bash "$script" > /dev/null || fail "the site commit before the agent failed"
+# The fake deploy.sh does not switch: point current at the new release, as the real one does.
+ln -sfn "$DEPLOY_DIR/releases/$(git -C "$work" rev-parse HEAD | cut -c1-12)" "$DEPLOY_DIR/current"
+before=$(deploys)
+mkdir -p "$work/agent/Dalan.Agent" "$work/tests/console" "$work/.github/workflows"
+echo a > "$work/agent/Dalan.Agent/Updater.cs"; echo b > "$work/tests/console/run"; echo c > "$work/.github/workflows/agent-release.yml"
+git -C "$work" add -A; git -C "$work" -c user.name=t -c user.email=t@t commit -qm "agent only"; git -C "$work" push -q "$DALAN_REPO" main
+out=$(bash "$script") || fail "an agent-only merge failed the run"
+[ "$(deploys)" = "$before" ] || fail "an agent-only merge built and deployed the site"
+grep -q '^Skipped' <<< "$out" || fail "the skip is not in the journal: $out"
+: > "$tmp/git.log"
+bash "$script" > /dev/null || fail "the run after a skip failed"
+grep -q fetch "$tmp/git.log" && fail "a skipped commit was fetched again: $(cat "$tmp/git.log")"
+echo d > "$work/agent/Dalan.Agent/Updater.cs"; commit "agent and site"; git -C "$work" push -q "$DALAN_REPO" main
+bash "$script" > /dev/null || fail "the site commit after the agent failed"
+[ "$(deploys)" = $((before + 1)) ] || fail "a commit that changes the site and the agent was not deployed"
+echo "PASS OPS-29 an agent-only merge does not build the site; the next site commit does"
