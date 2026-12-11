@@ -486,7 +486,7 @@ dialog.modal:has(.photo-large) { width: min(var(--console-size-960), calc(100vw 
 .term-where { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--field-gap); color: var(--muted); font-size: var(--console-text-13); }
 .term-where > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .term-where svg { flex: none; width: var(--console-size-15); height: var(--console-size-15); }
-.term-tools { flex: none; display: flex; align-items: center; gap: 2px; }
+.term-tools { flex: none; display: flex; align-items: center; gap: var(--console-size-2-5); }
 .term-tools .icon-btn, .term-search .icon-btn { width: var(--console-size-32); height: var(--console-size-32); min-height: var(--console-size-32); border: 0; background: transparent; color: var(--muted); }
 .term-tools .icon-btn:hover, .term-tools .icon-btn.on, .term-search .icon-btn:hover { background: var(--brand-soft); color: var(--brand); }
 .term-tools .icon-btn svg, .term-search .icon-btn svg { width: var(--console-size-18); height: var(--console-size-18); }
@@ -501,7 +501,7 @@ dialog.modal:has(.photo-large) { width: min(var(--console-size-960), calc(100vw 
 .term-cmd { display: flex; align-items: flex-start; gap: var(--console-space-sm); margin: var(--field-gap) var(--space-s) var(--space-s); padding: var(--field-gap) var(--field-gap) var(--field-gap) var(--console-space-sm); border: var(--console-border) solid var(--control-line); border-radius: var(--radius-m); background: var(--surface); }
 .term-cmd:focus-within { border-color: var(--brand); }
 .term-prompt { color: var(--brand); font-family: var(--mono); font-size: var(--console-text-16); line-height: var(--console-size-32); }
-.term-cmd textarea { flex: 1; min-width: 0; min-height: var(--console-size-32); max-height: 100px; padding: var(--console-size-3) 0; resize: none; border: 0; background: transparent; color: var(--text); font-family: var(--mono); font-size: var(--console-text-16); line-height: 1.5; outline: none; box-shadow: none; }
+.term-cmd textarea { flex: 1; min-width: 0; min-height: var(--console-size-32); max-height: 6lh; padding: var(--console-size-3) 0; resize: none; border: 0; background: transparent; color: var(--text); font-family: var(--mono); font-size: var(--console-text-16); line-height: 1.5; outline: none; box-shadow: none; }
 .term-cmd .term-run { flex: none; width: var(--console-size-32); height: var(--console-size-32); min-height: var(--console-size-32); border: 0; background: var(--brand-soft); color: var(--brand); }
 .term-status { display: flex; justify-content: space-between; align-items: center; gap: var(--space-s); padding: var(--console-space-xs) var(--space-s); border-top: var(--console-border) solid var(--line); background: var(--surface); color: var(--muted); font-size: var(--console-text-12); }
 .term-conn { display: inline-flex; align-items: center; gap: var(--field-gap); }

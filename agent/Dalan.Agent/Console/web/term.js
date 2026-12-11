@@ -175,7 +175,7 @@ function runCommand(cmd) {
   const hist = store.get(histKey, []).filter((x) => x !== cmd); hist.push(cmd); store.set(histKey, hist.slice(-30)); chips();
   S.term?.focus();
 }
-function growInput() { const i = $("#term-input"); i.style.height = "auto"; i.style.height = Math.min(i.scrollHeight, 100) + "px"; }
+function growInput() { const i = $("#term-input"); i.style.height = "auto"; i.style.height = i.scrollHeight + "px"; }
 $("#term-form").onsubmit = (e) => { e.preventDefault(); const i = $("#term-input"); runCommand(i.value); i.value = ""; growInput(); };
 $("#term-input").addEventListener("input", growInput);
 $("#term-input").addEventListener("keydown", (e) => {  // Enter runs it; Shift+Enter and a phone's own Enter key... a new line is Shift+Enter only
@@ -196,7 +196,7 @@ $("#term-rename").onclick = async () => {
 };
 $("#term-history").onclick = async () => {
   const hist = store.get(histKey, []).slice().reverse();
-  const rows = hist.length ? hist.map((c) => h("button", { type: "submit", value: "h:" + c, class: "button term-hist-row", dir: "ltr" }, icon("history"), h("code", {}, c)))
+  const rows = hist.length ? hist.map((c) => button({ type: "submit", value: "h:" + c, class: "term-hist-row", dir: "ltr" }, icon("history"), h("code", {}, c)))
     : [h("p", { class: "note" }, t("termNoHistory"))];
   const v = await dialog([h("h3", {}, t("termHistory")), h("div", { class: "term-hist" }, ...rows)], [{ value: "", label: t("close") }]);
   if (v.startsWith("h:")) { const i = $("#term-input"); i.value = v.slice(2); growInput(); i.focus(); }
