@@ -2072,6 +2072,16 @@ The Projects list SHALL show a Pinned group over an All projects group when a pr
 - **WHEN** the mouse is over a row
 - **THEN** its gear shows and opens that project's settings
 
+### Requirement: CON-178 General as rows like the approved prototype
+Settings → General SHALL be three titled boxes of tall rows (Workspace, Navigation & history, Context & continuity), each
+row with its icon, its name, one grey line and its control at the end. The automatic compact, the compact before an account
+switch, the smallest context (tokens), the idle time (minutes) and the account-switch carry SHALL be rows of Context &
+continuity, saved as before.
+
+#### Scenario: Context settings in General
+- **WHEN** the owner changes the idle time in General
+- **THEN** the console saves it in seconds and shows the new value, with no other page opened
+
 ### Requirement: CON-177 The Console page like the approved prototype
 The Console page in Settings SHALL show a hero card (the Console name, its tagline and a Ready state), then an Installation box with the version and the data folder, then a Maintenance box with one row each for Restart, Hard refresh, Check for update (only when the console can update), Automatic update (same condition) and the Log. Each row SHALL show its name, one grey note and its button or switch at the end. What each button does SHALL not change.
 
