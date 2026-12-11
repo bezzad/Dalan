@@ -1,4 +1,4 @@
-// Rules: CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1617,6 +1617,12 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
     await page.goto("/console/#settings/models");
     const card = page.locator("#card-models");
+    // CON-173: the default model is one radio list per engine; a pick saves the engine and its model, like the Chat page
+    await expect(card.locator(".model-defaults .model-group")).toHaveCount(3);  // Claude, local, Codex
+    await expect(card.locator('.model-defaults [aria-checked="true"]')).toHaveCount(1);
+    await card.locator('.model-defaults [data-model="sonnet"]').click();
+    await expect(card.locator('.model-defaults [data-model="sonnet"]')).toHaveAttribute("aria-checked", "true");
+    await expect.poll(() => posted.some(b => b.main_model_claude === "sonnet" && b.main_engine === "claude")).toBe(true);
     await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="default"] input')).toBeDisabled();
     // filter
