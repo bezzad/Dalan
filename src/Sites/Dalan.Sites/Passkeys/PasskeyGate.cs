@@ -145,6 +145,12 @@ internal sealed partial class PasskeyGate(
                 }
                 else await OwnPageAsync(http, site, PasskeyPage.Device);
             }
+            // SITE-63: the owner's devices, for the console's Settings > Devices; JSON with no CORS, so only this site reads it.
+            else if (rest == "/devices" && passkeySite)
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                await Json(http, await DevicesAsync(http, site, mode!));
+            }
             else await PageAsync(http, StatusCodes.Status404NotFound, "site_not_found");
             return;
         }
@@ -179,6 +185,7 @@ internal sealed partial class PasskeyGate(
             "/register" => await RegisterAsync(http, site, body),
             "/device" when mode?.Mode == LoginMode.Passkey => await DeviceLinkAsync(http, site, mode),
             "/approve" when mode?.Mode == LoginMode.Passkey => await ApproveAsync(http, site, mode, body),
+            "/revoke" when mode?.Mode == LoginMode.Passkey => await RevokeAsync(http, site, mode, body),
             _ => SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "No such passkey call here."),
         };
         await Json(http, result);
@@ -336,6 +343,31 @@ internal sealed partial class PasskeyGate(
         return approved is null
             ? SitesJson.Error(StatusCodes.Status400BadRequest, "code_not_found", "This code was not found, or it is too old.")
             : SitesJson.Ok(new { site = approved });
+    }
+
+    /// <summary>SITE-63: the owner's passkeys by name and time, and which one this browser uses; never a key or credential.</summary>
+    private async Task<IResult> DevicesAsync(HttpContext http, string site, SiteLogin login)
+    {
+        if (Read(http, site, login.OwnerUserId) is not { } ticket)
+            return SitesJson.Error(StatusCodes.Status401Unauthorized, "passkey_required", "Log in with your passkey first.");
+        var keys = await store.ListAsync(login.OwnerUserId, http.RequestAborted);
+        return SitesJson.Ok(new SiteDevicesJson([.. keys.Select(k => new SiteDeviceJson(k.Id, k.Name, k.CreatedAt, k.LastUsedAt, k.Id == ticket.Passkey))]));
+    }
+
+    /// <summary>SITE-63: removes another passkey of the owner's; the one of this browser stays, so the owner is never locked out here.</summary>
+    private async Task<IResult> RevokeAsync(HttpContext http, string site, SiteLogin login, JsonElement? body)
+    {
+        if (Read(http, site, login.OwnerUserId) is not { } ticket)
+            return SitesJson.Error(StatusCodes.Status401Unauthorized, "passkey_required", "Log in with your passkey first.");
+        if (body is not { ValueKind: JsonValueKind.Object } json || !json.TryGetProperty("id", out var id) || !id.TryGetInt64(out var passkeyId))
+            return SitesJson.Error(StatusCodes.Status400BadRequest, "bad_request", "Send {\"id\"}.");
+        if (passkeyId == ticket.Passkey)
+            return SitesJson.Error(StatusCodes.Status409Conflict, "this_device", "This is the passkey of this device. Remove it from another device or the dashboard.");
+        if (await store.DeleteAsync(login.OwnerUserId, passkeyId, http.RequestAborted) == 0)
+            return SitesJson.Error(StatusCodes.Status404NotFound, "passkey_not_found", "You have no passkey with this id.");
+        await audit.RecordAsync(login.OwnerUserId, "site.passkey.revoke", $"passkey {passkeyId}",
+            string.Create(CultureInfo.InvariantCulture, $"site {site}; address {Address(http)}; from passkey {ticket.Passkey}"), http.RequestAborted);
+        return SitesJson.Ok(new RemovedJson(1));
     }
 
     /// <summary>
