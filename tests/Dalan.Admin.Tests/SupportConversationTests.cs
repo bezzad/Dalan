@@ -41,7 +41,7 @@ public class SupportConversationTests(PostgresServer postgres)
     [Trait("Rule", "ADM-18")]
     public async Task Migration_preserves_legacy_message_and_read_state()
     {
-        var connection = await postgres.NewDatabaseAsync();
+        var connection = await postgres.NewEmptyDatabaseAsync();
         var options = new DbContextOptionsBuilder<AdminDb>()
             .UseNpgsql(connection, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", AdminDb.Schema))
             .UseSnakeCaseNamingConvention().Options;

@@ -103,7 +103,7 @@ public class AutoBuilderTests(PostgresServer postgres)
     [Trait("Rule", "AUTH-48")]
     public async Task AUTH39_install_approves_every_user_but_the_refused_and_old_ways_are_proven()
     {
-        var database = await postgres.NewDatabaseAsync();
+        var database = await postgres.NewEmptyDatabaseAsync();
         var options = new DbContextOptionsBuilder<IdentityDb>()
             .UseNpgsql(database, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", IdentityDb.Schema))
             .UseSnakeCaseNamingConvention().ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)).Options;

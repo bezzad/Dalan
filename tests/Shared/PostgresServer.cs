@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -29,15 +30,53 @@ public sealed class PostgresServer : IAsyncLifetime
         _server = _container.GetConnectionString();
     }
 
-    /// <summary>Creates an empty database and returns its connection string. Every test gets its own.</summary>
+    /// <summary>
+    /// Creates a database with every service's migrations applied and returns its connection string. Every test gets
+    /// its own. It is a copy of one template database that was migrated once, so a test does not pay for the
+    /// migrations (about 4 of a test's 5 seconds); the server's start-up finds nothing left to apply.
+    /// </summary>
     public async Task<string> NewDatabaseAsync()
+    {
+        var template = await TemplateAsync();
+        var name = $"dalan_test_{Guid.NewGuid():N}";
+        await ExecuteAsync(_server, $"CREATE DATABASE {name} TEMPLATE {template}");
+        return Database(name);
+    }
+
+    /// <summary>Creates an empty database (no schema), for the tests of the migrations themselves.</summary>
+    public async Task<string> NewEmptyDatabaseAsync()
     {
         var name = $"dalan_test_{Guid.NewGuid():N}";
         await ExecuteAsync(_server, $"CREATE DATABASE {name}");
+        return Database(name);
+    }
 
-        // No pooling: hundreds of short-lived test databases must not keep idle connections open.
-        return new NpgsqlConnectionStringBuilder(_server) { Database = name, Pooling = false, IncludeErrorDetail = true }
-            .ConnectionString;
+    // No pooling: hundreds of short-lived test databases must not keep idle connections open, and a template may
+    // have no open connection while it is copied.
+    private string Database(string name) =>
+        new NpgsqlConnectionStringBuilder(_server) { Database = name, Pooling = false, IncludeErrorDetail = true }.ConnectionString;
+
+    private readonly SemaphoreSlim _templateLock = new(1, 1);
+    private string? _template;
+
+    // The server itself migrates the template once (the same start-up work as production), then it is closed.
+    private async Task<string> TemplateAsync()
+    {
+        if (_template is not null) return _template;
+        await _templateLock.WaitAsync();
+        try
+        {
+            if (_template is not null) return _template;
+            var name = $"dalan_template_{Guid.NewGuid():N}";
+            await ExecuteAsync(_server, $"CREATE DATABASE {name}");
+            await using (var app = new DalanApp(Database(name)))
+                await app.Services.GetRequiredService<Dalan.Host.Startup>().Done.WaitAsync(TimeSpan.FromMinutes(3));
+            return _template = name;
+        }
+        finally
+        {
+            _templateLock.Release();
+        }
     }
 
     public static async Task<T> ScalarAsync<T>(string connectionString, string sql)
@@ -58,6 +97,8 @@ public sealed class PostgresServer : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        // On a shared DALAN_TEST_POSTGRES server the template would stay; the test databases are left as before.
+        if (_container is null && _template is not null) await ExecuteAsync(_server, $"DROP DATABASE IF EXISTS {_template}");
         if (_container is not null) await _container.DisposeAsync();
     }
 }
