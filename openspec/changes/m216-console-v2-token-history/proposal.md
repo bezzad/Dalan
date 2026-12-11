@@ -9,7 +9,7 @@ view (`#tokens`) with no Settings menu or heading.
 - CON-170 (added): Token history is the Settings page `#settings/tokens` (menu row "Token history", page heading, one grey
   line). Same filters, then three stat cards (tokens processed, output tokens, sessions), a "Tokens per day" section with
   each engine's key and the chart, By app, Tokens by type, Breakdown (model or day) and Totals, each as a Settings section.
-- CON-73 (modified): the page is part of Settings; the old address `#tokens` opens it.
+- CON-73 stays as it is (its numbers and filters); only where the page lives changes.
 
 ## Not changed
 The numbers (`/api/usage/history`), the filters and the chart. The prototype's example cost, "Export CSV" and sample
