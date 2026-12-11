@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-172 Models list like the approved prototype
+### Requirement: CON-173 Models list like the approved prototype
 The Settings page `#settings/models` SHALL start with the default model as one radio list grouped by engine, and then list the available engines and models as a card per engine with switches. Choosing a model in the radio list SHALL save the same default of new sessions that the Chat page saves, and SHALL NOT change an open session.
 
 #### Scenario: Pick the default model

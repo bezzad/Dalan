@@ -145,13 +145,23 @@ const consoleAnswers = {
     { id: "a2", text: "Run the tests before each pull request.", project: "ArcaneBot", added: "2026-12-09" },
   ] },
 };
-const chatStreams = new Set();
+const chatStreams = new Set(), termStreams = new Set();
 function consoleAnswer(request, response, path) {
   if (!path.startsWith("/console/")) return false;
   if (path === "/console/sse/chat" || path === "/console/sse/term") {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     response.write(`data: ${JSON.stringify({ t: "stream", id: "s1" })}\n\n`);
-    if (path === "/console/sse/chat") { chatStreams.add(response); response.on("close", () => chatStreams.delete(response)); }
+    const streams = path === "/console/sse/chat" ? chatStreams : termStreams;
+    streams.add(response); response.on("close", () => streams.delete(response));
+    return true;
+  }
+  if (path === "/console/test/term-event" && request.method === "POST") {  // CON-172: a test plays the console's shell events
+    let text = "";
+    request.on("data", part => { text += part; });
+    request.on("end", () => {
+      for (const s of termStreams) s.write(`data: ${text}\n\n`);
+      response.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true}');
+    });
     return true;
   }
   if (path === "/console/api/stream") {  // CON-113: like the console, every message the page sends is answered with an ack

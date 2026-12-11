@@ -89,7 +89,7 @@ async function saveModels(body, focusKey) {
   } catch (e) { toast(e.message, "error"); renderModelsCard(); }
   if (focusKey) $(`#card-models [data-key="${CSS.escape(focusKey)}"]`)?.focus();
 }
-/** CON-172: the default model of new sessions as one radio list per engine (the approved prototype's "Parent defaults").
+/** CON-173: the default model of new sessions as one radio list per engine (the approved prototype's "Parent defaults").
     A pick saves the same defaults the Chat page saves (engine and that engine's model); an open session keeps its own. */
 function defaultModelList(m) {
   const on = enginesOn(m), isLocal = (x) => x.startsWith("ollama:");
