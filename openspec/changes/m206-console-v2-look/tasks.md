@@ -42,6 +42,10 @@ phone and desktop screenshots side by side with the prototype at the same size.
       Archived with Pin, Archive and Restore, threads All / Active / Waiting (CON-165). Shots in project files
       `console-v2/m211/`. The project settings from the project's gear (identity, memory, instructions, coordinator and
       thread defaults, sources) move to m213 (owner's coordinator, 2026-12-11)
-- [ ] 7. m212: Language page (interface language, dictation language, mixed-language preview); Devices with the QR and
-      the six-digit code flow inside the console where Dalan's API allows (CON-166)
+- [x] 7. m212: Language page (interface language, dictation language, mixed-language preview); Devices with the QR and
+      the six-digit code flow inside the console where Dalan's API allows (CON-166, CON-167). Done: two language choices,
+      the recognition language read by the microphone, the preview; Add a device asks the kind, then the QR of Dalan's
+      one-time link (time left, Copy link, New code) or the setup command and the six-digit code, with each error in
+      words. Shots in project files `console-v2/m212/`. Left out (needs a new Dalan call from the console): the list of
+      connected devices and the device name of the prototype
 - [ ] 8. m213: project settings from the project's gear as in the prototype; final side-by-side check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360
