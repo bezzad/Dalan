@@ -141,6 +141,10 @@ grep -qF 'include: ${{ fromJSON(needs.missing.outputs.systems) }}' "$release" ||
 jq -e 'all(.[]; .fallback != null)' "$systems" > /dev/null || fail "a system has no fallback image"
 [ "$(jq -r '.[] | select(.rid == "osx-arm64") | .fallback' "$systems")" != macos-26 ] || fail "macOS arm64 has no other image to fall back on"
 grep -qF 'Every system is there' "$release" || fail "the release does not check that every file is there"
+# The publish job waits for the server's build (LOCK_WAIT of deploy/agent-deploy.sh) longer than its own timeout never.
+lock_wait=$(sed -nE 's/.*LOCK_WAIT:-([0-9]+).*/\1/p' "$root/deploy/agent-deploy.sh" | head -n 1)
+publish_timeout=$(awk '/^  publish:/ { on = 1 } on && /timeout-minutes:/ { print $2; exit }' "$release")
+[ -n "$lock_wait" ] && [ $((publish_timeout * 60)) -gt "$lock_wait" ] || fail "the publish job times out ($publish_timeout min) before the server lock wait ($lock_wait s)"
 echo "PASS DEL-18 a failed system is built again"
 
 # DEL-10: pr-checks uses Linux machines only; the tests file is deleted after the tests.
