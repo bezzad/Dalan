@@ -469,7 +469,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator('#set-home .set-row[data-page="general"]').click();
     await expect(page.locator("#card-general")).toBeVisible();
     // the back icon points to the start of the line: left in English, right in Persian
-    const back = (await page.locator("#set-back").boundingBox())!, title = (await page.locator("#set-title").boundingBox())!;
+    const back = (await page.locator("#set-back .icon").boundingBox())!, title = (await page.locator("#set-title").boundingBox())!;
     expect(language === "en" ? back.x < title.x : back.x > title.x).toBe(true);
     // it fits the phone: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -504,21 +504,26 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#set-back")).toBeHidden();
     expect(await page.locator("#view-settings :is(h1, h2):visible").evaluateAll((els, w) => els.filter(e => e.textContent!.trim() === w).length, word)).toBe(1);
     // side by side: the menu at the start, the page at the end
-    const m = (await menu.boundingBox())!, g = (await page.locator("#card-general").boundingBox())!;
-    expect(Math.abs(m.y - g.y)).toBeLessThan(80);
+    const m = (await menu.boundingBox())!, g = (await page.locator("#card-general").boundingBox())!, top = (await page.locator(".set-bar").boundingBox())!;
+    expect(Math.abs(m.y - top.y)).toBeLessThan(80);  // CON-168: the page starts with its heading, beside the menu's top
     expect(lang === "en" ? m.x < g.x : m.x > g.x).toBe(true);
     // a row opens its page beside the menu, and marks itself
     await page.locator('#set-home .set-row[data-page="devices"]').click();
     await expect(page.locator("#card-devices")).toBeVisible();
     await expect(menu).toBeVisible();
     await expect(page.locator('#set-home .set-row[data-page="devices"]')).toHaveAttribute("aria-current", "page");
-    // a project's gear opens Projects at that project, its icon button focused
+    // CON-168: the page heading: the page's icon in a tile, its title and one line under it
+    await expect(page.locator("#set-icon svg")).toBeVisible();
+    await expect(page.locator("#set-desc")).toHaveText(lang === "en" ? "Your workspace, across your devices." : "محیط کار شما در دستگاه‌های مختلف.");
+    // a project's gear opens that project's own settings (CON-168)
     await page.locator('.tabs [data-view="projects"]').click();
     const gear = page.locator(".project-item .project-gear").first();
     await expect(gear).toHaveAttribute("aria-label", new RegExp(lang === "en" ? "Project settings" : "تنظیمات پروژه"));
     await gear.click();
-    await expect(page).toHaveURL(/#settings\/folders$/);
-    await expect(page.locator("#card-folders .project .proj-pick").first()).toBeFocused();
+    await expect(page.locator("dialog.ps-dialog")).toBeVisible();
+    await expect(page.locator(".ps-subtitle")).toHaveText("ArcaneBot");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.ps-dialog")).toHaveCount(0);
     // New project opens the form there, its first box focused
     await page.locator('.tabs [data-view="projects"]').click();
     await page.locator("#projects .project-new").click();
@@ -577,7 +582,7 @@ test("CON-79 the System theme follows the device", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.locator(".theme-opt").filter({ has: page.locator("input[value=system]") }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
-  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector(".set-list")!).backgroundColor);
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const light = await bg();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(bg).not.toBe(light);
@@ -1231,8 +1236,11 @@ for (const lang of ["en", "fa"] as const) {
         const account = page.locator("#chat-model");  // CON-120: the bar shows the chat's model; its account is in the header (CON-119)
         await expect(settings).toBeVisible();
         await expect(account).toBeVisible();
-        await expect(page.locator(".top #chat-acct .ring")).toBeVisible();
-        await expect(page.locator("#btn-usage")).toBeHidden();
+        // CON-119, CON-168: the chat's account is a small button on the header's grey line; the app header keeps the default
+        await expect(page.locator(".chat-sub #chat-acct")).toBeVisible();
+        await expect(page.locator("#btn-usage")).toBeVisible();
+        const acct = (await page.locator("#chat-acct").boundingBox())!, sub = (await page.locator(".chat-sub").boundingBox())!;
+        expect(acct.y).toBeGreaterThanOrEqual(sub.y - 1); expect(acct.y + acct.height).toBeLessThanOrEqual(sub.y + sub.height + 1);
         await expect(page.locator("#btn-session-details, #session-details")).toHaveCount(0);
         // CON-163: one row as the approved prototype: Back, the project's tile, the title over its grey line (the state dot and
         // the project), then the gear and ⋯ at the end; the model is in the message box
@@ -1331,8 +1339,8 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     const header = page.locator(".top");
     await expect(page.locator('.tabs [data-view="settings"]')).toBeVisible();
     await expect(header.locator(".build")).toBeVisible();
-    await expect(header.locator("#chat-acct")).toBeVisible();  // CON-119: inside a chat the header is the chat's account
-    await expect(header.locator("#chat-acct .usage-num")).toHaveText(lang === "fa" ? "۰% · ۱۰۰%" : "0% · 100%");
+    await expect(page.locator(".chat-sub #chat-acct")).toBeVisible();  // CON-119: inside a chat its account is on the grey line
+    await expect(page.locator("#chat-acct")).toHaveAttribute("title", lang === "fa" ? /۰%.*۱۰۰%/ : /0%.*100%/);
     await page.locator("#chat-acct").click();
     const work = page.locator("#acct-pop .account-option").filter({ hasText: "pqpgy work" });
     await expect(work.locator('[role="meter"]')).toHaveCount(2);
@@ -1378,7 +1386,7 @@ for (const lang of ["en", "fa"] as const) {
       { name: "friend", error: "Claude answered 401: OAuth token has expired" },
     ] }));
     await openNewSession(page, lang, "light");
-    await expect(page.locator("#chat-acct .usage-num")).toHaveText("– · –");
+    await expect(page.locator("#chat-acct")).toHaveAttribute("title", /–.*–/);
     await page.locator("#chat-acct").click();
     const pc = page.locator('#acct-pop .account-option[data-choice="pc"] .usage-why small');
     await expect(pc).toBeVisible();
@@ -1683,8 +1691,8 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     const choices = (pop: string) => page.locator(`${pop} .account-option`).evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
     const tab = (view: string) => page.locator(`.tabs [data-view="${view === "sessions" ? "chat" : view}"]`).click();  // CON-154: Chat toggles the list and the chat
     // CON-119: inside the chat the header's account is the chat's own; the app's default is not shown there
-    await expect(page.locator(".top #chat-acct")).toBeVisible();
-    await expect(head).toBeHidden();
+    await expect(page.locator(".chat-sub #chat-acct")).toBeVisible();
+    await expect(head).toBeVisible();  // CON-168: the app header always shows the app's default
     // the session's menu: Work, then the local model under its heading; no This PC
     await chip.click();
     await expect(page.locator("#acct-pop")).toBeVisible();
@@ -1736,7 +1744,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await chip.click();
     await page.locator('#acct-pop [data-choice="work"]').click();
     await expect.poll(() => page.evaluate("S.model")).toBe("default");
-    await expect(chip.locator(".ring")).toHaveCount(1);
+    await expect(chip).toContainText("Work");  // CON-168: the grey line's button names the account; its usage is in the tooltip
     // the chat's pick of a local model leaves the app's default on Work (the owner's bug, CON-75)
     await chip.click();
     await page.locator('#acct-pop [data-choice="ollama:qwen3"]').click();
@@ -2949,5 +2957,68 @@ for (const lang of ["en", "fa"] as const) {
     await expect(col.locator(".thread-card")).toHaveCount(1);
     await expect(col.locator(".thread-card")).toContainText("Answer me");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+// CON-168: a project's own settings as the approved design: General, Memory, Folders and Usage in one dialog; Save sends the
+// project's own values, a new name goes through rename, unsaved changes are asked about, and every size fits.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-168 project settings from the project's gear (${lang})`, async ({ page }) => {
+    const posts: { path: string; body: any }[] = [];
+    await page.route("**/console/api/settings", async route => {
+      const body = route.request().postDataJSON(); posts.push({ path: "settings", body });
+      await route.fulfill({ json: { projects: body.projects } });
+    });
+    await page.route("**/console/api/projects/rename", async route => { posts.push({ path: "rename", body: route.request().postDataJSON() }); await route.fulfill({ json: { ok: true } }); });
+    await page.route("**/console/api/memory/add", async route => { posts.push({ path: "memory", body: route.request().postDataJSON() }); await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/console/#projects");
+    await page.locator("#projects .project-gear").first().click();
+    const dlg = page.locator("dialog.ps-dialog");
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator('[role="tab"]')).toHaveCount(4);
+    await expect(dlg.locator('#ps-tab-general')).toHaveAttribute("aria-selected", "true");
+    // General: instructions with a counter, the two models with Use default, auto-continue on by default
+    await dlg.locator("#ps-instructions").fill("Write tests first.");
+    await expect(dlg.locator(".ps-counter").first()).toContainText(lang === "en" ? "18 / 16,000" : "۱۸");
+    await expect(dlg.locator("#ps-main_model")).toBeVisible();
+    await expect(dlg.locator("#ps-thread_model")).toBeVisible();
+    await expect(dlg.locator("#ps-auto")).toBeChecked();
+    await expect(dlg.locator(".ps-status")).toHaveText(lang === "en" ? "Unsaved changes" : "تغییرات ذخیره‌نشده");
+    // closing with unsaved changes asks first; Keep editing stays
+    await dlg.locator(".ps-close").click();
+    await expect(dlg.locator(".ps-unsaved")).toBeVisible();
+    await dlg.locator("#ps-keep").click();
+    await expect(dlg.locator(".ps-unsaved")).toHaveCount(0);
+    // Memory: the goal, this project's rules and every project's, a new rule for this project
+    await dlg.locator("#ps-tab-memory").click();
+    await dlg.locator("#ps-goal").fill("Ship the shop");
+    await expect(dlg.locator(".ps-memory-file")).toHaveCount(2);
+    await dlg.locator("#ps-note").fill("Keep the README short.");
+    await dlg.locator(".ps-note-form button[type=submit]").click();
+    await expect.poll(() => posts.find(p => p.path === "memory")?.body).toEqual({ text: "Keep the README short.", project: "ArcaneBot" });
+    // Usage: the totals and one row per session or thread
+    await dlg.locator("#ps-tab-usage").click();
+    await expect(dlg.locator(".ps-usage-table tbody tr")).toHaveCount(3);
+    await expect(dlg.locator(".ps-stat strong").first()).toHaveText(lang === "en" ? "184,250" : "۱۸۴٬۲۵۰");
+    // the keyboard moves between the tabs
+    await dlg.locator("#ps-tab-usage").focus();
+    await page.keyboard.press("Home");
+    await expect(dlg.locator("#ps-tab-general")).toBeFocused();
+    // a new name and Save: rename first, then the project's own values
+    await dlg.locator("#ps-name").fill("Shop");
+    await dlg.locator(".ps-save").click();
+    await expect.poll(() => posts.find(p => p.path === "rename")?.body).toEqual({ from: "ArcaneBot", to: "Shop" });
+    await expect.poll(() => posts.find(p => p.path === "settings")?.body.projects[0]).toMatchObject({
+      name: "Shop", folders: ["/work/arcane"], goal: "Ship the shop", instructions: "Write tests first.", main_model: "", thread_model: "", auto_resume: true });
+    await expect(dlg.locator(".ps-status")).toHaveText(lang === "en" ? "Changes saved." : "تغییرات ذخیره شد.");
+    // every approved size: nothing scrolls sideways and the dialog stays on the screen
+    for (const [w, hgt] of [[320, 740], [390, 844], [768, 1024], [1024, 768], [1920, 1080], [740, 360]] as const) {
+      await page.setViewportSize({ width: w, height: hgt });
+      const r = (await dlg.boundingBox())!;
+      expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(w + 1); expect(r.y + r.height).toBeLessThanOrEqual(hgt + 1);
+      expect(await dlg.locator(".ps-body").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    }
   });
 }

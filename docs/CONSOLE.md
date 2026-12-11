@@ -80,7 +80,9 @@ Beside the message box is a microphone (CON-42 to CON-44, CON-46, CON-51, CON-52
 
 On the Sessions page press **Select** (or long-press a card): every card gets a big checkbox and a tap ticks it instead of opening it. "Select all", then Archive or Delete for all of them; Delete asks once (CON-36, CON-37, CON-39). Archive is the console's own list: sessions you archived in an older console are not in it, so archive them again here, all at once.
 
-Under Search, the chat list has the filters **All** (every chat not archived), **Active** (working, waiting or with an open PR), **Pinned** and **Archived**; the Projects list has **All**, **Pinned** and **Archived**, and the threads column **All**, **Active** (with its count) and **Waiting** (CON-165). A chat or project list keeps its pick in this browser. A project's Pin is in its row; Archive is on its card in ⚙︎ Settings → Projects and only hides it from the list (folders, chats and memory stay); an archived project has Restore in its row.
+Under Search, the chat list has the filters **All** (every chat not archived), **Active** (working, waiting or with an open PR), **Pinned** and **Archived**; the Projects list has **All**, **Pinned** and **Archived**, and the threads column **All**, **Active** (with its count) and **Waiting** (CON-165). A chat or project list keeps its pick in this browser. A project's Pin is in its row; Archive is in its settings and only hides it from the list (folders, chats and memory stay); an archived project has Restore in its row.
+
+A project's gear (its row and the chat header) opens **Project settings** (CON-168): General (name, icon and colour, instructions, the models of its main sessions and threads, "Continue threads automatically when usage limits reset", Archive, Delete), Memory (the initial goal, the rules, add a rule), Folders and Usage (its tokens of the last 90 days). The goal and instructions go to every session and thread of the project. The chat's own account is the chip on the grey line under the title (CON-119).
 
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
@@ -443,6 +445,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/logout` | Sign out (CON-80): ends the `ac_session` cookie, audited; answers `next`, `/.dalan/logout` behind Dalan, else `./` |
 | POST `/api/codex-accounts/add`, `/cancel`, `/edit`, `/remove`; GET `/api/codex-accounts/login?name=` | Codex accounts; `add` with `way: chatgpt` answers the sign-in address and code, `login` its state (CON-63) |
 | POST `/api/accounts/add`, `/api/accounts/edit`, `/api/accounts/remove` | Accounts |
+| POST `/api/projects/rename` | Rename a project with its rules, sessions and threads (CON-168) |
+| GET `/api/projects/usage?project=` | A project's tokens of the last 90 days (CON-168) |
 | POST `/api/sessions/archive`, `/pin`, `/remove`, `/takeover` | Archive, pin (CON-156), delete, or take a session from the computer |
 | POST `/api/sessions/bulk` | `{sids, action: archive\|unarchive\|remove}` for many sessions; answers `{done, failed: [{sid, why}]}` |
 | POST `/api/close` | Close a chat or a terminal |
