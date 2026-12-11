@@ -185,6 +185,21 @@ test("CON-41 CON-40 CON-171 accounts card lists every account, explains a lone T
   expect(await page.evaluate(() => (window as any).__before)).toBeUndefined();   // a fresh page
 });
 
+// CON-177: the Console page is a hero card over an Installation box and a Maintenance box.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-177 the Console page has a hero card and two boxes (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/console/#settings/console");
+    await expect(page.locator("#card-console .con-hero")).toBeVisible();
+    await expect(page.locator("#card-console .con-hero .status-pill.ok")).toBeVisible();
+    await expect(page.locator("#card-console .set-sec")).toHaveCount(2);
+    await expect(page.locator("#card-console .set-sec").first().locator(".set-row")).toHaveCount(2);
+    await expect(page.locator("#card-console .set-sec").nth(1).locator("#btn-hard")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
 // CON-42, CON-43: voice dictation. A fake SpeechRecognition stands in for the browser's.
 async function openWithSpeech(page: Page, language: "en" | "fa", supported = true) {
   await page.addInitScript(([lang, ok]) => {
