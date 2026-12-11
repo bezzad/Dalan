@@ -284,6 +284,8 @@ export interface AuthSettings {
   name_max_length: number;
   /** AUTH-36: the words that confirm "Delete my account" (`Identity:DeleteConfirmWords`). */
   delete_words?: string[];
+  /** CLI-186: how long a return address is kept for a GitHub or Google round trip. */
+  next_seconds?: number;
 }
 
 export interface Bot {

@@ -10,6 +10,7 @@
 # Rule: DEL-17
 # Rule: DEL-18
 # Rule: DEL-19
+# Rule: DEL-20
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps by itself for each pull request.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -156,7 +157,7 @@ echo "PASS DEL-10 pr-checks uses Linux only"
 
 # DEL-14: each job runs for its parts only.
 job build | grep -qxF "    if: needs.scope.outputs.build == 'true'" || fail "the build does not follow the parts"
-job build | grep -qF "if: needs.scope.outputs.agent == 'true'" || fail "the agent is built when the agent did not change"
+job agent | grep -qxF "    if: needs.scope.outputs.agent == 'true'" || fail "the agent is built when the agent did not change"
 job build | grep -qF "if: needs.scope.outputs.server == 'true'" || fail "the release smoke test runs when the server did not change"
 job test | grep -qF 'projects: ${{ fromJSON(needs.scope.outputs.tests) }}' || fail "the tests do not follow the parts"
 job e2e | grep -qxF "    if: needs.scope.outputs.web == 'true' || needs.scope.outputs.server == 'true'" || fail "the browser tests do not follow the parts"
@@ -164,7 +165,8 @@ job docker | grep -qxF "    if: needs.scope.outputs.server == 'true'" || fail "t
 job checks | grep -qxF '    needs: scope' || fail "the checks do not run always"
 job checks | grep -qF "if: needs.scope.outputs.build != 'true'" || fail "a run with no other part does not run the client tests"
 job scope | grep -qF 'bash scripts/ci-scope.sh' || fail "the scope job does not use scripts/ci-scope.sh"
-parts() { printf '%s\n' "$@" | bash "$scope" | grep -v '^tests=' | tr '\n' ' '; }
+parts() { printf '%s\n' "$@" | bash "$scope" | grep -vE '^(tests|build)=' | tr '\n' ' '; }
+built() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^build=//p'; }
 tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(parts client/src/pages/not-found.ts)" = "web=true server=false agent=false " ] || fail "client only: $(parts client/src/pages/not-found.ts)"
 [ "$(tests client/src/pages/not-found.ts)" = '["Dalan.Host.Tests"]' ] || fail "client only tests: $(tests client/src/pages/not-found.ts)"
@@ -174,6 +176,15 @@ tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(tests src/Relay/Dalan.Relay/Bots/BotEndpoints.cs | jq length)" = 5 ] || fail "a server change does not run every test group"
 [ "$(parts docs/UI.md openspec/specs/client/spec.md README.md)" = "web=false server=false agent=false " ] || fail "docs only runs a part"
 [ "$(tests docs/UI.md)" = '[]' ] || fail "docs only runs .NET tests"
+[ "$(built docs/UI.md)" = false ] || fail "docs only builds"
+# A change of only a test project runs only that project's group (Relay's test app is also in the Telegram tests).
+[ "$(parts tests/Dalan.Identity.Tests/SessionTests.cs)" = "web=false server=false agent=false " ] || fail "a test only change is a part"
+[ "$(tests tests/Dalan.Identity.Tests/SessionTests.cs)" = '["Dalan.Identity.Tests"]' ] || fail "test only: $(tests tests/Dalan.Identity.Tests/SessionTests.cs)"
+[ "$(built tests/Dalan.Identity.Tests/SessionTests.cs)" = true ] || fail "a test only change is not built"
+[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Admin.Tests Dalan.Architecture.Tests Dalan.Telegram.Tests"]' ] ||
+  fail "a Relay test change does not run the Telegram tests: $(tests tests/Dalan.Relay.Tests/RelayApp.cs)"
+[ "$(tests client/src/a.ts tests/Dalan.Host.Tests/a.cs)" = '["Dalan.Host.Tests"]' ] || fail "a test group runs twice"
+[ "$(tests tests/Shared/DalanApp.cs | jq length)" = 5 ] || fail "a change of the shared test code does not run every group"
 [ "$(parts deploy/deploy.sh tests/deploy/deploy_test.sh .github/workflows/ui-test.yml)" = "web=false server=false agent=false " ] || fail "scripts only runs a part"
 [ "$(parts nuget.config)" = "web=true server=true agent=true " ] || fail "an unknown file does not run every part"
 [ "$(parts)" = "web=true server=true agent=true " ] || fail "a run on main itself does not run every part"
@@ -182,8 +193,18 @@ tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(parts tests/console/test_dalan_console.py)" = "web=false server=false agent=true " ] || fail "the console tests are not Agent"
 echo "PASS DEL-14 pr-checks runs only the changed parts"
 
+# DEL-20: the agent is built on its own machine next to the build; packages and the browser come from a cache.
+job build | grep -qF 'agent_smoke_test.sh' && fail "the build waits for the agent"
+job agent | grep -qxF '    needs: scope' || fail "the agent job waits for another job"
+for name in build agent; do
+  job "$name" | grep -qF 'path: ~/.nuget/packages' || fail "the $name job has no NuGet cache"
+done
+job e2e | grep -qF 'path: ~/.cache/ms-playwright' || fail "the browser tests have no browser cache"
+job e2e | grep -qF 'cache: npm' || fail "the browser tests have no npm cache"
+echo "PASS DEL-20 the agent builds in parallel and the jobs use caches"
+
 # DEL-17: one result job reads every part.
-job result | grep -qxF '    needs: [scope, build, test, checks, e2e, docker]' || fail "the result does not read every part"
+job result | grep -qxF '    needs: [scope, build, agent, test, checks, e2e, docker]' || fail "the result does not read every part"
 job result | grep -qxF '    if: always()' || fail "the result does not always run"
 result=$(job result | sed -n '/^        run: |/,$p' | sed '1d; s/^          //')
 check() { NEEDS="$1" bash -euo pipefail -c "$result" > /dev/null 2>&1; }

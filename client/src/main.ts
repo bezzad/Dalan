@@ -10,7 +10,7 @@ import { closeOverlays } from "./overlays.ts";
 import { Language, type TextKey } from "./i18n.ts";
 import { Live } from "./live.ts";
 import { loginErrorKey, loginScreen, markReturning } from "./login.ts";
-import { askedNext, loginTarget, rememberNext, startsAtTop, takeNext } from "./next.ts";
+import { askedNext, clearNext, loginTarget, rememberNext, startsAtTop, takeNext } from "./next.ts";
 import { initial, pageFor } from "./pages.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
@@ -95,7 +95,7 @@ function showLogin(asked?: unknown): void {
   app = live = screen = null;
   connection.reset();
   authSettings().then(settings => show(loginScreen(language, theme, settings, user => {
-    // CLI-63: after login, the address the person came from; from the landing page, "My bots".
+    // CLI-63: after login, the address the person came from; from the landing page, the landing page.
     history.replaceState(null, "", loginTarget(location.pathname, location.search, takeNext()));
     void enter(user).catch(fail);
   }, () => {
@@ -137,15 +137,20 @@ function guest(): void {
   // CLI-36: the GitHub login came back with an error. Show it once, and clean the address.
   const error = loginErrorText(location.search);
   if (error) {
+    // CLI-186: the round trip ended; its kept address must not steer a later login.
+    clearNext();
     history.replaceState(null, "", location.pathname);
     return showLogin(error);
   }
   // CLI-63: "/?next=/guide/site" asks for the login and comes back to that address; the address is kept and cleaned.
   const asked = askedNext(location.search, null);
   if (asked) {
-    rememberNext(asked);
     history.replaceState(null, "", location.pathname);
-    return showLogin();
+    void authSettings().then(settings => {
+      rememberNext(asked, settings.next_seconds ?? 0);
+      showLogin();
+    }, () => connection.setDown());
+    return;
   }
   // CLI-63: a path kept for a GitHub round trip that was left halfway must not steer a later login.
   takeNext();
@@ -262,6 +267,8 @@ async function enter(user: User): Promise<void> {
     go: navigate,
     refresh: render,
     logout() {
+      // CLI-186: no kept address outlives the session.
+      clearNext();
       // CLI-21: the next person on this browser must not get this user's notifications.
       void turnOff().catch(() => {}).then(() => api.logout()).finally(showLogin);
     },

@@ -10,7 +10,7 @@ import { field as controlField } from "./field.ts";
 import { type Language, type LangStorage, type TextKey, texts } from "./i18n.ts";
 import { glyph } from "./icon.ts";
 import { gate } from "./logo.ts";
-import { rememberNext } from "./next.ts";
+import { peekNext, rememberNext } from "./next.ts";
 import { solve } from "./pow.ts";
 import { type Theme, themeButton } from "./theme.ts";
 import { isTotpStep, totpTicketIn } from "./totp.ts";
@@ -186,19 +186,22 @@ export function loginScreen(
     },
   } as const;
 
+  /** CLI-63, CLI-186: an address asked before (`?next=`, already cleaned from the bar) wins over the current one. */
+  const keepForRoundTrip = () => rememberNext(peekNext() ?? location.pathname + location.search, settings.next_seconds ?? 0);
+
   /** CLI-62, CLI-36: the first card: the password form, then one equal button per other way, in the order for this browser. */
   function choices(error: TextKey | null = null): void {
     const buttons = loginLayout(settings, isReturning()).others.map(({ way }) => way === "github"
       // CLI-63: GitHub sends the person back to "/", so the address is kept for after the login.
       ? h("a", {
         class: "button way github", href: "/api/auth/github",
-        onclick: () => rememberNext(location.pathname + location.search),
+        onclick: keepForRoundTrip,
       }, githubMark(), t("byGitHub"))
       : way === "google"
       // CLI-123: Google sends the person back to "/" too.
       ? h("a", {
         class: "button way google", href: "/api/auth/google",
-        onclick: () => rememberNext(location.pathname + location.search),
+        onclick: keepForRoundTrip,
       }, googleMark(), t("byGoogle"))
       : h("button", { type: "button", class: `button way ${way}`, onclick: () => open(way) },
         way === "sms" ? smsMark() : emailMark(), t(way === "sms" ? "bySms" : "byEmail")));

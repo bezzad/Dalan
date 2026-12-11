@@ -1,0 +1,4 @@
+- [x] 1.1 CLI-63 changed, CLI-186 and AUTH-16 rules; failing tests
+- [x] 1.2 Server: `next_seconds` in `/api/auth/settings`
+- [x] 1.3 Client: a login from `/` stays there; the kept address ends, is taken once and is cleared on logout and on a login error
+- [x] 1.4 docs/PAGES.md

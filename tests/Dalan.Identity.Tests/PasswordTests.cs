@@ -365,6 +365,18 @@ public class PasswordTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-16")]
+    [Trait("Rule", "CLI-186")]
+    public async Task AUTH16_next_seconds_is_the_longer_round_trip()
+    {
+        await using var app = await StartAsync(postgres, ("Identity:GitHub:StateSeconds", "300"), ("Identity:Google:StateSeconds", "900"));
+
+        var json = await JsonAsync(await app.Browser().GetAsync("/api/auth/settings", Cancel));
+
+        Assert.Equal(900, json.GetProperty("next_seconds").GetInt32());
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-16")]
     public async Task AUTH16_dev_login_is_false_when_the_setting_is_off()
     {
         await using var app = await StartAsync(postgres, ("Identity:DevLogin", "false"));
