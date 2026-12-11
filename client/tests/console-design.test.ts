@@ -65,3 +65,43 @@ test("CON-75 the account menu drops its empty parts, so no \"null\" shows under 
   const menu = /function accountMenu\([\s\S]*?\n\}/.exec(read("chat.js"))?.[0] ?? "";
   assert.match(menu, /\]\.filter\(Boolean\);/);
 });
+
+/* CON-160: the approved Console v2 look: its palette reads in both themes, and the brand is "Dalan Console" with the C mark. */
+const hexRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+const luminance = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = hexRgb(hex).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+};
+const ratio = (a: string, b: string) => {
+  const [x = 0, y = 0] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + .05) / (y + .05);
+};
+
+test("CON-160 the approved palette has readable text and accent in light and dark", () => {
+  const css = read("console-tokens.css");
+  const look = css.slice(css.indexOf("CON-160"));
+  const pair = (name: string) => {
+    const m = new RegExp(`--${name}:\\s*light-dark\\((?:var\\([\\w-]+,\\s*)?(#[\\da-f]{6})\\)?,\\s*(?:var\\([\\w-]+,\\s*)?(#[\\da-f]{6})`, "i").exec(look);
+    assert.ok(m, name);
+    return { light: m[1] ?? "", dark: m[2] ?? "" };
+  };
+  assert.deepEqual(pair("bg"), { light: "#f5f4f8", dark: "#0c0c14" });
+  assert.deepEqual(pair("brand"), { light: "#7040af", dark: "#b79af6" });
+  for (const theme of ["light", "dark"] as const) {
+    for (const back of ["bg", "surface", "surface-2"]) {
+      for (const fore of ["text", "muted", "faint", "brand", "danger", "light-on", "light-slow"])
+        assert.ok(ratio(pair(fore)[theme], pair(back)[theme]) >= 4.5, `${fore} on ${back} (${theme})`);
+      assert.ok(ratio(pair("control-line")[theme], pair(back)[theme]) >= 3, `control-line on ${back} (${theme})`);
+    }
+  }
+});
+
+test("CON-160 the brand is Dalan Console with the C mark, and the accent swatches are the approved ones", () => {
+  const html = read("index.html");
+  assert.match(html, /<a class="brand"[^>]*dir="ltr"[^>]*>.*class="brand-mark".*<strong>Dalan<\/strong><span class="brand-product">Console<\/span>/s);
+  assert.match(html, /<meta name="theme-color" content="#0c0c14">/);
+  assert.match(read("icon.svg"), /M44 19H32a13 13 0 0 0 0 26h12/);
+  const i18n = read("i18n.js");
+  for (const [id, hex] of [["purple", "#7947C7"], ["persian-blue", "#2838B8"], ["persian-green", "#009B8B"], ["green", "#56812B"]] as const)
+    assert.ok(i18n.includes(`["${id}", "${hex}"]`), id);
+});
