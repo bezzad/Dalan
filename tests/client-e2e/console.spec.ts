@@ -1525,7 +1525,7 @@ const history = (days: number, engine: string) => {
   };
 };
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-73 token history opens from Settings (${language}, ${theme})`, async ({ page }) => {
+  test(`CON-73, CON-170 token history opens from Settings (${language}, ${theme})`, async ({ page }) => {
     const asked: string[] = [];
     await page.route("**/console/api/usage/history*", route => {
       const u = new URL(route.request().url());
@@ -1535,9 +1535,11 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
     await page.goto("/console/#settings");
     await page.locator("#btn-token-history").click();
-    await expect(page.locator("#view-tokens")).toBeVisible();
-    await expect(page.locator(".hist-big")).toHaveText(language === "en" ? "222M" : "۲۲۲M");  // page digits
+    await expect(page.locator("#card-tokens")).toBeVisible();
+    expect(page.url()).toContain("#settings/tokens");  // CON-170: a Settings page, not a view of its own
+    await expect(page.locator(".hist-big").first()).toHaveText(language === "en" ? "222M" : "۲۲۲M");  // page digits
     await expect(page.locator(".hist-engine")).toHaveCount(2);
+    await expect(page.locator(".hist-stat")).toHaveCount(3);
     await expect(page.locator(".hist-chart path.line")).toHaveCount(2);
     await expect(page.locator(".hist-bar i")).toHaveCount(4);
     await expect(page.locator(".hist-table tbody tr")).toHaveCount(2);
@@ -1548,8 +1550,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator(".hist-engine")).toHaveCount(1);
     await page.locator(".hist-seg").first().locator(".chip").first().click();
     await expect.poll(() => asked.at(-1)).toBe("?days=1&engine=codex");
-    await expect(page.locator(".hist-chart-box .card-title")).toHaveText(language === "en" ? "Tokens per hour" : "توکن در هر ساعت");
-    await page.locator(".hist-table").locator("..").locator(".hist-seg .chip").nth(1).click();
+    await expect(page.locator(".hist-chart-sec .set-sec-head h3")).toHaveText(language === "en" ? "Tokens per hour" : "توکن در هر ساعت");
+    await page.locator("#card-tokens .set-sec-head .hist-seg .chip").nth(1).click();
     await expect(page.locator(".hist-table thead")).toContainText("Codex");
     // it fits the screen: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -2779,7 +2781,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(picker.locator(".chip")).toHaveCount(5);
     await picker.locator(".chip", { hasText: "ArcaneBot" }).click();
     await expect.poll(() => asked.at(-1)).toBe("app:ArcaneBot");
-    await expect(page.locator(".hist-big")).toHaveText(language === "en" ? "150M" : "۱۵۰M");
+    await expect(page.locator(".hist-big").first()).toHaveText(language === "en" ? "150M" : "۱۵۰M");
     await expect(page.locator(".hist-apps tr.on")).toContainText("ArcaneBot");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
