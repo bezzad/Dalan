@@ -41,7 +41,7 @@ public class StartupTests(PostgresServer postgres)
     [Trait("Rule", "OPS-07")]
     public async Task OPS07_empty_database_gets_every_schema_with_its_own_history()
     {
-        await using var app = new DalanApp(await postgres.NewDatabaseAsync());
+        await using var app = new DalanApp(await postgres.NewEmptyDatabaseAsync());
         await app.ReadyAsync();
 
         foreach (var table in new[] { "identity.__ef_migrations_history", "relay.__ef_migrations_history", "admin.__ef_migrations_history" })
