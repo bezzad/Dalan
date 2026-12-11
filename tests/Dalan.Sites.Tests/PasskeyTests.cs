@@ -968,4 +968,51 @@ public class PasskeyTests(PostgresServer postgres)
             $"SELECT count(*) FROM sites.console_locks WHERE proof_hash = convert_to('{newPc}', 'UTF8')"));
         Assert.Equal(2, await AuditCountAsync(app, "site.console.lock"));
     }
+    [Fact]
+    [Trait("Rule", "SITE-63")]
+    public async Task SITE63_the_owners_devices_are_listed_and_revoked_on_the_sites_own_address()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (phone, passkey) = await RegisteredAsync(app, owner);
+        var (desktop, second) = await RegisteredAsync(app, owner, "5.6.7.9:2");
+        var stranger = app.Visitor("vault", "9.9.9.9:1");
+        var ids = (await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys")
+            .EnumerateArray().Select(p => p.GetProperty("id").GetInt64()).ToArray();
+
+        var listed = await phone.GetAsync("/.dalan/passkey/devices", Cancel);
+        var away = await stranger.GetAsync("/.dalan/passkey/devices", Cancel);
+        var awayRevoke = await PostAsync(stranger, "/.dalan/passkey/revoke", new { id = ids[1] });
+        var foreign = await PostAsync(phone, "/.dalan/passkey/revoke", new { id = ids[1] }, "https://evil.example");
+        var own = await PostAsync(phone, "/.dalan/passkey/revoke", new { id = ids[0] });
+        var none = await PostAsync(phone, "/.dalan/passkey/revoke", new { id = 999_999 });
+
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+        Assert.Equal("no-store", listed.Headers.CacheControl!.ToString());
+        Assert.False(listed.Headers.Contains("Access-Control-Allow-Origin"));
+        var text = await listed.Content.ReadAsStringAsync(Cancel);
+        var devices = JsonElement.Parse(text).GetProperty("devices").EnumerateArray().ToArray();
+        Assert.Equal(2, devices.Length);
+        Assert.Equal([true, false], devices.Select(d => d.GetProperty("current").GetBoolean()));
+        Assert.Equal("iPhone", devices[1].GetProperty("name").GetString());
+        Assert.Equal(ids, devices.Select(d => d.GetProperty("id").GetInt64()));
+        // Only what the list shows: no key, credential or handle.
+        Assert.Equal(["created_at", "current", "id", "last_used_at", "name"], devices[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(HttpStatusCode.Unauthorized, away.StatusCode);
+        Assert.Equal("passkey_required", await away.ErrorCodeAsync());
+        Assert.Equal("passkey_required", await awayRevoke.ErrorCodeAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        Assert.Equal("this_device", await own.ErrorCodeAsync());
+        Assert.Equal("passkey_not_found", await none.ErrorCodeAsync());
+        Assert.Equal(0, await AuditCountAsync(app, "site.passkey.revoke"));
+
+        // The phone revokes the desktop: gone, its session ends at once, and the audit log has it.
+        var revoked = await PostAsync(phone, "/.dalan/passkey/revoke", new { id = ids[1] });
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        Assert.Single((await owner.Builder.GetFromJsonAsync<JsonElement>("/api/sites/passkeys", Cancel)).GetProperty("passkeys").EnumerateArray());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await desktop.GetAsync("/.dalan/passkey/devices", Cancel)).StatusCode);
+        Assert.Equal(1, await AuditCountAsync(app, "site.passkey.revoke"));
+        passkey.Dispose();
+        second.Dispose();
+    }
 }
