@@ -19,7 +19,7 @@ export function sessions(lang: "en" | "fa") {
   return [
     { ...base, id: IDS.wait, source: "app:ArcaneBot", cwd: "/work/easykala", project: "EasyKala", waiting: true, last_activity: FIXED_NOW - 15, origin: "external",
       title: fa ? "بررسی تست‌های پرداخت و رفع خطای درگاه بانکی در صفحهٔ تسویه‌حساب فروشگاه" : "Check the checkout tests and fix the bank gateway error on the store's payment page",
-      provider: "claude", ai_model: "claude-opus-5-5", ai_account: "bezzadkaccount", prs: [pr(353, "failure"), pr(392, "success")] },
+      last: fa ? "لطفاً تست‌های پرداخت را دوباره اجرا کن و گزارش خطا را بفرست" : "Please run the payment tests again and send me the error report", provider: "claude", ai_model: "claude-opus-5-5", ai_account: "bezzadkaccount", prs: [pr(353, "failure"), pr(392, "success")] },
     { ...base, id: IDS.work, source: "console", project: "Dalan", busy: true, active: "console", last_activity: FIXED_NOW - 3 * 3600, origin: "dalan",
       title: fa ? "تنظیم گفت‌وگوی محلی" : "Tune the local model", provider: "ollama", ai_model: "gemma4:latest", ai_account: null },
     { ...base, id: IDS.arch, source: "console", project: "Dalan", archived: true, last_activity: FIXED_NOW - 3 * 86400, origin: "dalan",
