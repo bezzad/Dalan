@@ -134,6 +134,16 @@ const consoleAnswers = {
     ...["one", "two", "three"].map((name, index) => ({ id: `aaaaaaa${index}-bbbb-cccc-dddd-eeeeeeeeeeee`, cwd: "/work/arcane", title: `Session ${name}`, named: true, first: "", last: "", created: 1, last_activity: 1764700000 - index, allowed: true, archived: false, project: "ArcaneBot" })),
     { id: "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee", cwd: "/elsewhere", title: "Outside", named: true, first: "", last: "", created: 1, last_activity: 1764600000, allowed: false, archived: false, project: null },
   ], "/console/api/build": { build: "test" },
+  // CON-168: the project's usage on its settings' Usage tab, and the memory its Memory tab lists
+  "/console/api/projects/usage": { project: "ArcaneBot", days: 90, total: 184250, sessions: 2, threads: 1, rows: [
+    { sid: "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Session one", thread: false, tokens: 120400 },
+    { sid: "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Review the release notes", thread: true, tokens: 51850 },
+    { sid: "aaaaaaa2-bbbb-cccc-dddd-eeeeeeeeeeee", title: "Session three", thread: false, tokens: 12000 },
+  ] },
+  "/console/api/memory": { max: 8000, used: 96, items: [
+    { id: "a1", text: "Never push straight to main.", project: "", added: "2026-12-01" },
+    { id: "a2", text: "Run the tests before each pull request.", project: "ArcaneBot", added: "2026-12-09" },
+  ] },
 };
 const chatStreams = new Set();
 function consoleAnswer(request, response, path) {

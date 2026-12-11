@@ -48,4 +48,7 @@ phone and desktop screenshots side by side with the prototype at the same size.
       one-time link (time left, Copy link, New code) or the setup command and the six-digit code, with each error in
       words. Shots in project files `console-v2/m212/`. Left out (needs a new Dalan call from the console): the list of
       connected devices and the device name of the prototype
-- [ ] 8. m213: project settings from the project's gear as in the prototype; final side-by-side check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360
+- [x] 8. m213: project settings from the project's gear as in the prototype; final side-by-side check against the prototype at 320, 390, 768, 1024, 1440, 1920 and 740×360
+      (CON-168, CON-119 changed). Done: the dialog (General, Memory, Folders, Usage) on real data, rename everywhere, goal and
+      instructions in every prompt, auto-continue after a limit, page headings, the desktop Settings sidebar, the chat's
+      account on the grey line. Shots in project files `console-v2/m213/`; the remaining differences are listed in the PR

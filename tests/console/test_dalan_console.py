@@ -418,6 +418,50 @@ class Console(unittest.TestCase):
         self.assertIn(str(OUTSIDE), [f for p in st["projects"] for f in p["folders"]])  # archived keeps its folders
         self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}]})
 
+    # Rule: CON-168
+    def test_project_settings(self):
+        work = {"name": "work", "folders": [str(WORK)]}
+        status, st = self.post("/api/settings", {"projects": [{**work, "goal": "Ship the shop", "instructions": "Write tests first.",
+                                                               "main_model": "claude-opus-5-5", "thread_model": "default", "auto_resume": False}]})
+        self.assertEqual(status, 200)
+        p = st["projects"][0]
+        self.assertEqual((p["goal"], p["instructions"], p["main_model"], p.get("thread_model"), p["auto_resume"]),
+                         ("Ship the shop", "Write tests first.", "claude-opus-5-5", None, False))  # "default" is no own model
+        self.assertEqual(self.post("/api/settings", {"projects": [{**work, "instructions": "x" * 16001}]})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"projects": [{**work, "goal": "x" * 8001}]})[0], 400)
+        # every Claude of the project hears its goal and instructions
+        (TMP / "fake.log").write_text("")
+        s, h, csrf = self.chat(project="work", account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        end = time.time() + 10
+        while not [x for x in fake_log() if "argv" in x] and time.time() < end:
+            time.sleep(0.05)
+        argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
+        prompt = argv[argv.index("--append-system-prompt") + 1]
+        self.assertIn("Ship the shop", prompt)
+        self.assertIn("Write tests first.", prompt)
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # its usage: its sessions with their tokens; an unknown project is not found
+        status, _, body = self.req("GET", "/api/projects/usage?project=work", h)
+        self.assertEqual(status, 200)
+        u = json.loads(body)
+        self.assertEqual((u["project"], u["days"]), ("work", 90))
+        self.assertTrue(all("tokens" in r and "thread" in r for r in u["rows"]))
+        self.assertEqual(self.req("GET", "/api/projects/usage?project=nope", h)[0], 404)
+        # a new name reaches its memory rules; a taken name is refused
+        cli("memory", "add", "--project", "work", "renamed rule")
+        self.assertEqual(self.post("/api/projects/rename", {"from": "work", "to": "shop"}, h, csrf)[0], 200)
+        st = json.loads(self.req("GET", "/api/state", h)[2])
+        self.assertEqual([x["name"] for x in st["projects"]], ["shop"])
+        items = json.loads(cli("memory", "list", "--json")[1])["items"]
+        self.assertIn("shop", [i["project"] for i in items if i["text"] == "renamed rule"])
+        self.assertEqual(self.post("/api/projects/rename", {"from": "nope", "to": "x"}, h, csrf)[0], 409)
+        self.post("/api/projects/rename", {"from": "shop", "to": "work"}, h, csrf)
+        for i in json.loads(cli("memory", "list", "--json")[1])["items"]:
+            if i["text"] == "renamed rule":
+                cli("memory", "remove", i["id"])
+        self.post("/api/settings", {"projects": [work]})
+
     # Rule: CON-01
     def test_cli(self):
         self.assertEqual(set(json.loads(cli("info", "--json")[1])), {"enabled", "url", "shell", "local", "secret_set"})
