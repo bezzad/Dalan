@@ -48,7 +48,7 @@ env = {**os.environ, **settings_env(os.environ.get("FAKE_USER_SETTINGS", "")),
 log = open(os.environ["FAKE_LOG"], "a")
 log.write(json.dumps({"argv": args, "token": env.get("CLAUDE_CODE_OAUTH_TOKEN", ""), "env_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
                       "settings_mode": oct(os.stat(args[args.index("--settings") + 1]).st_mode & 0o777) if "--settings" in args else None,
-                      "cwd": os.getcwd()}) + "\n")
+                      "cwd": os.getcwd(), "path": os.environ.get("PATH", "")}) + "\n")
 log.flush()
 sid = args[args.index("--resume") + 1] if "--resume" in args else "11111111-2222-3333-4444-555555555555"
 CARRIED = "cccccccc-2222-3333-4444-555555555555"  # CON-101: the new session a chat is carried to
