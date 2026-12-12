@@ -1917,7 +1917,7 @@ dialog.modal.np-dialog form.np-form { gap: 1.15rem; }
   font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
 .sessions > .sess, .gallery-sessions > .sess { display: flex; flex-direction: row; align-items: flex-start; gap: var(--console-size-10); padding: var(--console-size-12) var(--console-size-14);
   border: var(--console-border) solid var(--line); border-radius: var(--radius-l);
-  background: color-mix(in srgb, var(--surface-2) 75%, var(--surface) 25%); box-shadow: 0 1px 2px rgb(0 0 0 / .09);
+  background: color-mix(in srgb, var(--surface-2) 75%, var(--surface) 25%); box-shadow: var(--chat-card-shadow);
   transition: background-color .16s ease-out, border-color .16s ease-out, box-shadow .16s ease-out; }
 :is(.sessions, .gallery-sessions) > .sess.has-act { padding-block-end: var(--console-size-44); }
 :is(.sessions, .gallery-sessions) > .sess:not(.ext):hover { background: var(--surface-2); border-color: var(--control-line); }
