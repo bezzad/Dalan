@@ -1910,7 +1910,7 @@ dialog.modal.np-dialog form.np-form { gap: 1.15rem; }
 @media (max-width: 56.25em) { .panel-head #btn-select { border-color: transparent; background: transparent; } }
 #view-sessions .list-head { flex-wrap: nowrap; }
 #view-sessions .list-head .search-wrap { flex: 1 1 0; flex-basis: auto; }
-#view-sessions .list-head > .source-filter { flex: 0 0 auto; inline-size: clamp(5.2rem, 30%, 9rem); max-inline-size: none; block-size: var(--console-size-38); min-block-size: var(--console-size-38);
+#view-sessions .list-head > .source-filter { flex: 0 0 auto; inline-size: clamp(5.2rem, 30%, 9rem); max-inline-size: none; block-size: var(--header-btn); min-block-size: var(--header-btn);  /* the height of Search */
   border-color: var(--line); border-radius: var(--radius-m); background-color: var(--surface-2); font-size: var(--console-text-13); }
 .sessions { gap: var(--console-size-12); }
 .sessions > .list-label { grid-column: 1 / -1; padding: var(--console-size-10) var(--console-size-10) 0; color: var(--muted); font-size: var(--console-text-12);
