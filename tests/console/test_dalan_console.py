@@ -2724,6 +2724,39 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         finally:
             npm.rename(on_path)
 
+    # Rule: CON-198
+    def test_claude_found_outside_path_and_a_missing_part_named(self):
+        link, local, away = TMP / "bin" / "claude", HOME / ".local/bin/claude", TMP / "claude-away"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        h, _ = self.login()
+        chats = json.loads(self.req("GET", "/api/state", h)[2])["chats_dir"]
+        link.rename(local)  # the native installer's folder, which a desktop launcher's PATH often misses
+        try:
+            (TMP / "fake.log").write_text("")
+            s, _, _ = self.chat(cwd=chats, project="", account="pc", engine="claude")
+            try:
+                s.until(lambda e: e.get("t") == "state")
+                argv_of(lambda a: True)  # the fake has written its line
+                run = [x for x in fake_log() if "argv" in x][-1]
+                self.assertEqual(run["path"].split(":")[0], str(local.parent))  # its folder first on PATH (node of an npm install)
+                self.assertEqual(run["cwd"], chats)  # a general chat runs in the console's own folder, no folder of the owner's
+            finally:
+                s.close()
+            # no claude anywhere: the error names the program, not a folder
+            local.rename(away)
+            if shutil.which("claude", path=os.environ.get("PATH", "")) is None:
+                s, _, _ = self.chat(cwd=chats, project="", account="pc", engine="claude")
+                try:
+                    ev = s.until(lambda e: e.get("t") == "error")[0]
+                    self.assertIn("claude program was not found", ev["text"])
+                    self.assertNotIn("ErrorStartingProcess", ev["text"])
+                finally:
+                    s.close()
+        finally:
+            for f in (local, away):
+                if f.is_symlink():
+                    f.rename(link)
+
     # Rule: CON-74
     def test_model_choice(self):
         h, csrf = self.login()

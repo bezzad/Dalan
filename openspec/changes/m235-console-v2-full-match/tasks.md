@@ -105,4 +105,4 @@ files `console-v2/m235/`.
 
 ## Status (2026-12-12)
 - Merged: A1-A10 (m236, PR 499), B1-B6 (m237, PR 500), F1-F7 and C8 (m238, CON-191, see the PR "Console chat list cards").
-- Open: C1-C7, C9-C10, D1-D3, E1-E2, G-R. Next free: m239, CON-192.
+- Open: C1-C7, C9-C10, D1-D3, E1-E2, G-R. Next free: m239, CON-192 (m240 and CON-198 are taken by "Console finds claude", PR 502).
