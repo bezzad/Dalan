@@ -35,7 +35,7 @@ Each setting change, account change, session change, shell start and stop and re
 - **THEN** `dalan console audit` prints that event and no token
 
 ### Requirement: CON-17 AI chat in a project
-The console SHALL run Claude by its stream-json protocol only in the folders of a project the owner names with `dalan console projects add`; a session outside them SHALL be refused, and a missing folder or `/` SHALL not be a project folder.
+The console SHALL run Claude by its stream-json protocol only in the folders of a project the owner names with `dalan console projects add`, or in the console's own general chats folder (CON-181); a session outside them SHALL be refused, and a missing folder or `/` SHALL not be a project folder.
 
 #### Scenario: Outside
 - **WHEN** the page opens a session whose folder is in no project
@@ -1187,7 +1187,7 @@ kept on the PC (CON-142). A chat or thread changes its own model from its bar (C
 - **THEN** the session runs with `--model claude-sonnet-5-5` and the thread with `--model claude-opus-5-5`
 
 ### Requirement: CON-122 The main session hands tasks to threads
-With `threads` on, a Claude chat that is not a thread SHALL be told it is the orchestrator: it talks, and hands each
+With `threads` on, a Claude chat of a project that is not a thread SHALL be told it is the orchestrator (a general chat never is, CON-181): it talks, and hands each
 real task to a thread by a line `[[console:thread]] {"title": "...", "task": "..."}`. The console SHALL take the line
 out and start a new session in the chat's folder, on its account and the thread defaults, the task its first message.
 A task with the title of a thread of the same chat SHALL go to that thread.
@@ -1206,6 +1206,10 @@ A task with the title of a thread of the same chat SHALL go to that thread.
 #### Scenario: Off
 - **GIVEN** `threads` is off
 - **THEN** the system prompt has no orchestrator rule and the marker starts nothing
+
+#### Scenario: A general chat
+- **GIVEN** threads are on and a general chat of the Chat tab
+- **THEN** its system prompt has no orchestrator rule and the marker starts nothing
 
 ### Requirement: CON-123 Thread cards and the main session told
 The main chat SHALL show its threads as reference cards under the messages that name them (CON-148): its state icon,
@@ -2106,3 +2110,19 @@ The Projects tab of the console SHALL show one plain folder icon, as in the appr
 #### Scenario: One folder
 - **WHEN** the console shows its tab bar
 - **THEN** the Projects tab icon is a single folder shape
+
+### Requirement: CON-181 The Chat tab holds general chats
+As in the approved design, the Chat tab SHALL list general chats, never a project's main session or a thread. New chat
+SHALL sit under the list and start a chat of no project in the console's own chats folder (only this user, outside the
+console folder), with no project to pick, "General chat" under its title, no project gear and "Ask Dalan anything…" in
+its box. In Persian the tab is «گفت‌وگو».
+
+#### Scenario: New chat
+- **WHEN** the owner presses New chat under the Chat tab's list
+- **THEN** a chat opens in the chats folder with no project, "General chat" under its title and no project gear
+- **AND** a main session's box says "Message the parent session…", a thread's "Message this thread…"
+
+#### Scenario: The main session is not in the Chat tab
+- **GIVEN** a project whose main session is A
+- **WHEN** the Chat tab lists the chats
+- **THEN** A is not listed, and opening the project in the Projects tab opens A

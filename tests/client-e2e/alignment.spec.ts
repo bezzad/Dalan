@@ -147,7 +147,8 @@ for (const lang of ["en", "fa"] as const) {
 for (const lang of ["en", "fa"] as const) {
   test(`CON-127 CON-148 an open chat is aligned: header, chat bar, thread cards, the threads list, composer (${lang})`, async ({ page }) => {
     await openConsole(page, lang, "/console/");
-    await page.locator("#home-field .chip").first().click();
+    await page.locator('.tabs [data-view="projects"]').click();  // CON-181: a project's chat opens from the Projects tab
+    await page.locator("#projects .project-row").first().click();
     await page.locator("#input").fill("hello");
     await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
     await expect(page.locator("#chat-title")).toBeVisible();
@@ -207,7 +208,8 @@ for (const lang of ["en", "fa"] as const) {
       { id: "t3", title: "Docs", state: "queued", sid: null, tasks: tk("queued", "low") }];
     await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "fixture", threads } }));
     await openConsole(page, lang, "/console/");
-    await page.locator("#home-field .chip").first().click();
+    await page.locator('.tabs [data-view="projects"]').click();  // CON-181: a project's chat opens from the Projects tab
+    await page.locator("#projects .project-row").first().click();
     await page.locator("#input").fill("hello");
     await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
     await page.evaluate("S.sid = 'fixture'; loadThreads()");

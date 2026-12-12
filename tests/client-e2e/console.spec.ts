@@ -1,8 +1,14 @@
-// Rules: CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+
+/** CON-181: a project's chat opens from the Projects tab (the Chat tab starts general chats only). */
+async function openProject(page: Page) {
+  await page.locator('.tabs [data-view="projects"]').click();
+  await page.locator("#projects .project-row").first().click();
+}
 
 async function openNewSession(page: Page, language: "en" | "fa", theme: "light" | "dark") {
   await page.addInitScript(([lang, th]) => {
@@ -11,7 +17,7 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
   }, [language, theme]);
   await page.goto("/console/");
   await expect(page.locator("#home")).toBeVisible();
-  await page.locator("#home-project .chip, #home-field .chip").first().click();
+  await openProject(page);
   await page.locator("#input").fill("hello");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
   await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
@@ -513,7 +519,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.goto("/console/");
-    await page.locator("#home-project .chip, #home-field .chip").first().click();  // inside a project's chat
+    await openProject(page);  // inside a project's chat
     await page.locator('.tabs [data-view="settings"]').click();
     const menu = page.locator("#set-home"), word = lang === "en" ? "Settings" : "تنظیمات";
     await expect(menu).toBeVisible();
@@ -560,7 +566,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/console/");
-    await page.locator("#home-project .chip, #home-field .chip").first().click();
+    await openProject(page);
     await page.locator("#input").fill("hello");
     await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
     await expect(page.locator("#chat-title")).toBeVisible();
@@ -1555,9 +1561,9 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#sessions .sess")).toHaveCount(4);
     for (const card of await page.locator("#sessions .sess .sess-sig").all()) await expect(card.locator(".proj-icon")).toHaveAttribute("data-proj-icon", "bot");
     await shows("#sessions .sess .sess-sig", "bot", "violet");
-    await page.locator("#btn-new").click();
-    await shows("#new-box .proj-label", "bot", "violet");
-    await page.locator("#new-box .chip").click();
+    await page.locator('.tabs [data-view="projects"]').click();  // CON-181: a project's chat opens from the Projects tab
+    await shows("#projects .project-row", "bot", "violet");
+    await page.locator("#projects .project-row").first().click();
     await shows("#chat-mark", "bot", "violet");  // CON-163: the header's tile, then the title and the project's name
     await expect(page.locator("#chat-project .proj-name")).toHaveText("ArcaneBot");
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
@@ -2178,7 +2184,8 @@ for (const lang of ["en", "fa"] as const) {
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
     await page.goto("/console/#sessions");
     const card = (sid: string) => page.locator(`#sessions .sess[data-sid="${sid}"]`);
-    await expect(card(main).locator(".sess-main")).toContainText(lang === "fa" ? "سشن اصلی" : "Main session");
+    await expect(card(other)).toHaveCount(1);
+    await expect(card(main)).toHaveCount(0);  // CON-181: the main session lives in the Projects tab, not in the Chat tab
     await expect(card(other).locator(".sess-main")).toHaveCount(0);
     // another chat of the project says it is not the main one, and one button makes it so
     await card(other).click();
@@ -2192,7 +2199,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(note).toBeHidden();
     // the home: the project's first message opens its main session, not a new one
     await page.goto("/console/");
-    await page.locator("#home-project .chip, #home-field .chip").first().click();
+    await openProject(page);
     await page.locator("#input").fill("next step");
     await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
     await expect.poll(() => page.evaluate("S.sid")).toBe(main);
@@ -2406,7 +2413,7 @@ for (const lang of ["en", "fa"] as const) {
     const filter = page.locator(".list-head > #source-filter");
     await expect(filter).toBeVisible();
     // on a phone Search has its own row; the filter shares the next with the list's buttons, on one centre line
-    const s = (await page.locator("#search").boundingBox())!, f = (await filter.boundingBox())!, b = (await page.locator("#btn-new").boundingBox())!;
+    const s = (await page.locator("#search").boundingBox())!, f = (await filter.boundingBox())!, b = (await page.locator("#btn-select").boundingBox())!;
     expect(f.y).toBeGreaterThanOrEqual(s.y + s.height);
     expect(Math.abs((b.y + b.height / 2) - (f.y + f.height / 2))).toBeLessThanOrEqual(1);
     expect(f.height).toBe(s.height);
@@ -3201,5 +3208,46 @@ for (const lang of ["en", "fa"] as const) {
     await page.mouse.move(0, 0);
     const line = rows.nth(1).locator(".project-copy small");
     expect(await line.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  });
+}
+
+// CON-181: the Chat tab is for general chats, as the approved design: a project's main session (and its threads) is not
+// listed there; New chat starts a chat in the console's own chats folder with no project to pick, "General chat" under its
+// title, no project gear, and the design's words in the box.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-181 the Chat tab lists general chats and starts one with no project (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
+    await page.route("**/console/api/state", async (route) => {
+      const st = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...st, chats_dir: "/home/test/.local/share/dalan/console-chats", project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/sessions", async (route) => {
+      const all = await (await route.fetch()).json();
+      await route.fulfill({ json: [...all.map((s: any) => ({ ...s, main: s.id === main })),
+        { id: "99999999-bbbb-cccc-dddd-eeeeeeeeeeee", cwd: "/home/test/.local/share/dalan/console-chats", title: "Ideas for the weekend", named: true, first: "", last: "",
+          created: 1, last_activity: 1764800000, allowed: true, archived: false, project: null, general: true }] });
+    });
+    const opened: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/console/sse/chat")) opened.push(r.url()); });
+    await page.goto("/console/");
+    await expect(page.locator("#home-field .chip")).toHaveCount(0);  // no project to pick on the Chat tab's home
+    await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Ask Dalan anything…" : "پیامت را بنویس…");
+    await page.locator('.tabs [data-view="chat"]').click();
+    const cards = page.locator("#sessions .sess");
+    await expect(cards.filter({ hasText: "Ideas for the weekend" })).toHaveCount(1);
+    await expect(cards.filter({ hasText: "Session one" })).toHaveCount(0);  // the project's main session lives in Projects
+    await expect(page.locator('.tabs [data-view="chat"] span')).toHaveText(lang === "en" ? "Chat" : "گفت‌وگو");
+    await page.locator("#sessions #btn-new").click();  // under the list, as the design
+    await expect(page.locator("#chat-project")).toHaveText(lang === "en" ? "General chat" : "گفت‌وگوی عمومی");
+    await expect(page.locator("#btn-gear")).toBeHidden();
+    await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Ask Dalan anything…" : "پیامت را بنویس…");
+    await expect.poll(() => opened.length).toBeGreaterThan(0);
+    const q = new URL(opened.at(-1)!).searchParams;
+    expect(q.get("cwd")).toBe("/home/test/.local/share/dalan/console-chats");
+    expect(q.get("project")).toBe("");
+    // a project's main session has its own words in the box
+    await openProject(page);
+    await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Message the parent session…" : "برای سشن مادر پیام بنویس…");
   });
 }

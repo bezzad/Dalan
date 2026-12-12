@@ -39,7 +39,7 @@ TOKEN = "sk-ant-oat01-" + "x" * 40
 OTHER = "sk-ant-oat01-" + "o" * 40  # another tool's token: in ~/.claude/settings.json and the inherited env
 USER_SETTINGS = HOME / ".claude/settings.json"
 ENV = {**os.environ, "HOME": str(HOME), "CLAUDE_PROJECTS": str(TMP / "projects"), "FAKE_LOG": str(TMP / "fake.log"), "FAKE_CODEX_LOG": str(TMP / "codex.log"),
-       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "FAKE_GH_DIR": str(GH), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}
+       "FAKE_USER_SETTINGS": str(USER_SETTINGS), "FAKE_GH_DIR": str(GH), "CLAUDE_CODE_OAUTH_TOKEN": OTHER, "XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": "", "XDG_DATA_HOME": ""}
 ENV.pop("DALAN_CONSOLE_HOME", None)
 ENV.pop("CODEX_HOME", None)
 PC_CODEX = HOME / ".codex"
@@ -2363,6 +2363,25 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         for i in json.loads(cli("memory", "list", "--json")[1])["items"]:
             cli("memory", "remove", i["id"])
         cli("projects", "remove", "other")
+
+    # Rule: CON-181
+    def test_a_general_chat_runs_in_its_own_folder_and_never_leads_threads(self):
+        h, _ = self.login()
+        chats = json.loads(self.req("GET", "/api/state", h)[2])["chats_dir"]
+        self.assertEqual(chats, os.path.realpath(HOME / ".local/share/dalan/console-chats"))  # outside the console folder
+        self.assertTrue(os.path.isdir(chats))
+        self.assertEqual(os.stat(chats).st_mode & 0o777, 0o700)
+        self.post("/api/settings", {"threads": True})
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(cwd=chats, project="", account="pc", engine="claude")
+        try:
+            st = s.until(lambda e: e.get("t") == "state")[0]
+            self.assertEqual(st["cwd"], chats)
+            argv = argv_of(lambda a: "--resume" not in a)
+            self.assertNotIn("[[console:thread]]", argv[argv.index("--append-system-prompt") + 1])  # only a project's main session leads
+            self.assertNotIn(str(WORK), argv)  # no project folder is added to a general chat
+        finally:
+            s.close()
 
     # Rule: CON-17
     def test_session_outside_is_refused(self):
