@@ -3347,3 +3347,29 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Message the parent session…" : "برای سشن مادر پیام بنویس…");
   });
 }
+
+// CON-188: on a phone the navigation is a floating pill (rounded, centred, a gap under it, the picked tab on brand-soft);
+// on a computer it is still the plain dock at the start side.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-188 floating bottom navigation on a phone (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/console/");
+    const nav = page.locator("nav.tabs");
+    const look = () => nav.evaluate((el) => {
+      const s = getComputedStyle(el), r = el.getBoundingClientRect(), on = el.querySelector("button.on")!;
+      return { radius: parseFloat(s.borderTopLeftRadius), left: r.left, right: innerWidth - r.right, gap: innerHeight - r.bottom,
+        width: r.width, onBg: getComputedStyle(on).backgroundColor };
+    });
+    const phone = await look();
+    expect(phone.radius).toBeGreaterThan(8);
+    expect(phone.width).toBeLessThanOrEqual(381);
+    expect(Math.abs(phone.left - phone.right)).toBeLessThanOrEqual(1);  // in the middle
+    expect(phone.gap).toBeGreaterThan(4);  // floats above the screen's edge
+    expect(phone.onBg).not.toBe("rgba(0, 0, 0, 0)");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const desk = await look();
+    expect(desk.radius).toBe(0);
+    expect(desk.gap).toBeLessThanOrEqual(1);
+  });
+}
