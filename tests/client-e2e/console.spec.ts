@@ -2280,7 +2280,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect(row).toContainText("ArcaneBot");
     await row.click();
     await expect.poll(() => page.evaluate("S.sid")).toBe(main);
-    await expect(page.locator('.tabs [data-view="chat"]')).toHaveAttribute("aria-current", "page");
+    // CON-189: a project's main session belongs to Projects, as in the prototype
+    await expect(page.locator('.tabs [data-view="projects"]')).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#btn-list")).toBeVisible();
     await page.locator("#btn-list").click();
     await expect(page.locator("#view-projects")).toBeVisible();

@@ -4,16 +4,16 @@ Columns: prototype | app now. `[ ]` open, `[x]` fixed (PR), `[-]` not built (rea
 files `console-v2/m235/`.
 
 ## A. Every screen
-- [ ] A1 Buttons | proto: filled `surface-2`, 1px `--line`, 38px, 14px, weight 550, icon + word | app: outline, strong `--control-line`, 40px, 15px, weight 400, no icon
-- [ ] A2 Small buttons | proto: 32px, 12.8px, weight 550, filled | app: 32px, 14px, weight 400, outline
-- [ ] A3 Fields, selects, search | proto: filled `surface-2`, soft border, search has a magnifier | app: canvas colour, strong border, no magnifier
-- [ ] A4 Type scale | proto: base 16px, row title 14.4px/500, note 12.8px, menu row 14px with 12×14 padding | app: base 15px, everything ×0.95 (14.25px, 7.5×11.25)
-- [ ] A5 Text centred in every control (owner: "button text sticks to the top") | measured with ink rows, ±1px, every page, both fonts | add a test
-- [ ] A6 Desktop dock | proto: 84px, 65×62 items, icon + label always, weight 550, active = tile + accent bar on the wall edge (left in en, right in fa) | app: 76px, 67×56, labels hidden when "mobile labels" is off, no wall bar
-- [ ] A7 Dock icons | proto: plain folder / chat / terminal / cog | app: animated chat bubble with dots
-- [ ] A8 Brand mark | proto: a button in the dock top; a click turns it over to Dalan's green gate and back | app: static C mark
-- [ ] A9 Top bar | proto: "Dalan" 650, usage button 44px with 5px padding, red numbers near the limit | app: "Dalan" 900, extra "🤖 Claude", usage 36px
-- [ ] A10 Phone tab bar | proto: the tab of the section (Projects inside a project, its parent or thread) | app: Chat lit inside a project chat and a thread
+- [x] A1 (m236) Buttons | proto: filled `surface-2`, 1px `--line`, 38px, 14px, weight 550, icon + word | app: outline, strong `--control-line`, 40px, 15px, weight 400, no icon
+- [x] A2 (m236) Small buttons | proto: 32px, 12.8px, weight 550, filled | app: 32px, 14px, weight 400, outline
+- [x] A3 (m236) Fields, selects, search | proto: filled `surface-2`, soft border, search has a magnifier | app: canvas colour, strong border, no magnifier
+- [x] A4 (m236) Type scale | proto: base 16px, row title 14.4px/500, note 12.8px, menu row 14px with 12×14 padding | app: base 15px, everything ×0.95 (14.25px, 7.5×11.25)
+- [x] A5 (m236) Text centred in every control (owner: "button text sticks to the top") | measured with ink rows, ±1px, every page, both fonts | add a test
+- [x] A6 (m236) Desktop dock | proto: 84px, 65×62 items, icon + label always, weight 550, active = tile + accent bar on the wall edge (left in en, right in fa) | app: 76px, 67×56, labels hidden when "mobile labels" is off, no wall bar
+- [x] A7 (m236) Dock icons | proto: plain folder / chat / terminal / cog | app: animated chat bubble with dots
+- [x] A8 (m236) Brand mark | proto: a button in the dock top; a click turns it over to Dalan's green gate and back | app: static C mark
+- [x] A9 (m236) Top bar | proto: "Dalan" 650, usage button 44px with 5px padding, red numbers near the limit | app: "Dalan" 900, extra "🤖 Claude", usage 36px
+- [x] A10 (m236) Phone tab bar | proto: the tab of the section (Projects inside a project, its parent or thread) | app: Chat lit inside a project chat and a thread
 
 ## B. Projects (list, New project, project page)
 - [ ] B1 Desktop Projects tab | proto: the selected project's parent session in the middle | app: "New chat" with general chats (Waiting, Active) beside the project list
