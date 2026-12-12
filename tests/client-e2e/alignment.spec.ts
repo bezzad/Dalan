@@ -1,4 +1,4 @@
-// Rules: CON-126, CON-127, CON-129, CLI-184
+// Rules: CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -117,7 +117,7 @@ for (const lang of ["en", "fa"] as const) {
           { sel: "#view-sessions .list-head > :not([hidden])" },  // CON-191: Search and the app filter on one line, a phone too
           { sel: "#view-sessions .panel-acts > button:not([hidden])", same: true, gaps: true },
           { sel: "#sess-filters > .segment", same: true, gaps: true },  // CON-165: the filters, one line, one size
-          ...(width < 800 ? [{ sel: ".tabs > button", same: true }] : []),  // CON-154: the bottom bar on a phone
+          ...(width < 800 ? [{ sel: ".tabs > button", same: true, gaps: true }] : []),  // CON-154, CON-201: the bottom bar on a phone
         ],
         acts: [["#sessions > .sess", ".sess-act .icon-btn"]],
       })).toEqual([]);
