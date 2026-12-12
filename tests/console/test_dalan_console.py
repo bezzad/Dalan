@@ -1922,6 +1922,56 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         finally:
             local.unlink(missing_ok=True)
 
+    # Rule: CON-185
+    def test_custom_plugins_are_checked_and_turned_on_per_project_with_claudes_cli(self):
+        h, csrf = self.login()
+        bad = [{"name": "", "kind": "remote", "url": "https://mcp.example.com/mcp"},
+               {"name": "X", "kind": "remote", "url": "http://mcp.example.com/mcp"},
+               {"name": "X", "kind": "remote", "url": "https://u:p@mcp.example.com/mcp"},
+               {"name": "X", "kind": "remote", "url": "https://mcp.example.com/mcp", "auth": "bearer", "token_var": "1BAD"},
+               {"name": "X", "kind": "local", "command": ""},
+               {"name": "X", "kind": "claude", "source": "not a repo", "plugin": "p"},
+               {"name": "X", "kind": "shell"}]
+        for b in bad:
+            self.assertEqual(self.post("/api/plugins/custom", b, h, csrf)[0], 400, b)
+        custom = lambda g, i: next(x for x in next(p for p in g["projects"] if p["name"] == "work")["custom"] if x["id"] == i)
+        self.assertEqual(self.post("/api/plugins/custom", {"name": "Docs Server", "kind": "remote", "url": "https://mcp.example.com/mcp",
+                                                           "auth": "bearer", "token_var": "DOCS_TOKEN", "project": "work", "enable": True}, h, csrf)[0], 200)
+        self.assertEqual(self.post("/api/plugins/custom", {"name": "docs server", "kind": "local", "command": "npx"}, h, csrf)[0], 400)  # same name
+        self.assertEqual(self.wait_job(h, lambda g: custom(g, "docs-server"))["state"], "ok")
+        add = [x["mcp"] for x in fake_log() if "mcp" in x][-1]
+        self.assertEqual(add, ["add", "--scope", "local", "--transport", "http", "--header", "Authorization: Bearer ${DOCS_TOKEN}", "docs-server", "https://mcp.example.com/mcp"])
+        for _ in range(50):  # kept as on once its job ended well
+            g = json.loads(self.req("GET", "/api/plugins", h)[2])
+            if custom(g, "docs-server")["on"]:
+                break
+            time.sleep(0.1)
+        self.assertTrue(custom(g, "docs-server")["on"])
+        self.assertEqual(g["custom"][0]["token_var"], "DOCS_TOKEN")
+        # a local server: the program and its arguments as separate words, never a shell
+        self.assertEqual(self.post("/api/plugins/custom", {"name": "Local", "kind": "local", "command": "npx", "args": ["-y", "@o/mcp; rm -rf /"], "env": ["WS_ID"]}, h, csrf)[0], 200)
+        self.assertEqual(self.post("/api/projects/tool", {"project": "work", "tool": "local", "on": True}, h, csrf)[0], 200)
+        self.assertEqual(self.wait_job(h, lambda g: custom(g, "local"))["state"], "ok")
+        self.assertEqual([x["mcp"] for x in fake_log() if "mcp" in x][-1], ["add", "--scope", "local", "local", "--", "npx", "-y", "@o/mcp; rm -rf /"])
+        # a Claude Code plugin: its marketplace, then the plugin at local scope, on only in this folder
+        local = WORK / ".claude/settings.local.json"
+        try:
+            self.assertEqual(self.post("/api/plugins/custom", {"name": "Mine", "kind": "claude", "source": "me/tools", "plugin": "my-plugin",
+                                                               "project": "work", "enable": True}, h, csrf)[0], 200)
+            self.assertEqual(self.wait_job(h, lambda g: custom(g, "mine"))["state"], "ok")
+            calls = [x["plugin"] for x in fake_log() if "plugin" in x][-2:]
+            self.assertEqual(calls, [["marketplace", "add", "me/tools"], ["install", "my-plugin@mkt-tools", "--scope", "local", "-y"]])
+            self.assertEqual(json.loads(local.read_text())["enabledPlugins"], {"my-plugin@mkt-tools": True})
+            # remove: off where it was on, then gone
+            self.assertEqual(self.post("/api/plugins/custom/remove", {"id": "mine"}, h, csrf)[0], 200)
+            time.sleep(1)
+            self.assertEqual(json.loads(local.read_text())["enabledPlugins"], {"my-plugin@mkt-tools": False})
+            self.assertNotIn("mine", [x["id"] for x in json.loads(self.req("GET", "/api/plugins", h)[2])["custom"]])
+        finally:
+            local.unlink(missing_ok=True)
+            for i in ("docs-server", "local"):
+                self.post("/api/plugins/custom/remove", {"id": i}, h, csrf)
+
     # Rule: CON-115
     def test_codebase_memory_indexes_a_project_after_a_turn_that_changed_files(self):
         h, csrf = self.login()
