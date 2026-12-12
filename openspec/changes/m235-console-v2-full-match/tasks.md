@@ -31,7 +31,7 @@ files `console-v2/m235/`.
 - [ ] C5 Thread result | proto: only the result card under the arrow | app: also a dashed box with the raw "[Console thread] The thread … is done" text
 - [ ] C6 Under each answer | proto: copy and details (i) | app: copy only
 - [ ] C7 Context popover | proto: big percent, meter, current / capacity / remaining / cumulative tokens | app: two lines
-- [ ] C8 "Session continues" line | proto: none | app: shown
+- [x] C8 (m238) "Session continues" line | proto: none | app: shown
 - [ ] C9 Mic | proto: plain mic; dictation language in its menu | app: "EN"/"FA" badge on the mic
 - [ ] C10 Chat header project tile | proto: the project's icon tile at the start | app: same (ok); check sizes
 
@@ -102,3 +102,7 @@ files `console-v2/m235/`.
 
 ## R. Console
 - [ ] R1 Hero "Dalan Console v2"; Restart / Hard refresh / Updates buttons with icons; "Check for update" row in Maintenance; short notes
+
+## Status (2026-12-12)
+- Merged: A1-A10 (m236, PR 499), B1-B6 (m237, PR 500), F1-F7 and C8 (m238, CON-191, see the PR "Console chat list cards").
+- Open: C1-C7, C9-C10, D1-D3, E1-E2, G-R. Next free: m239, CON-192.

@@ -17,6 +17,7 @@ the chat list.
 - A new general chat shows Today, the chat icon, "A little room to think" and one line until its first message.
 - A general chat's header has an Archive icon button (End and archive), before ⋯.
 - On a computer the Chat tab opens the general chat last opened (else a new one) when a project's chat was open.
+- m235 C8: an opened chat no longer ends with a "Session continues" line.
 
 ## Impact
 - `agent/Dalan.Agent/Console/web/` (index.html, app.js, chat.js, sessions.js, gallery.js, i18n.js, app.css).

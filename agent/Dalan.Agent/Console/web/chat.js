@@ -1220,8 +1220,7 @@ async function openSession(s) {
         else if (it.kind === "carried") note("↪ " + t("carriedTo", { name: acctLabel(it.account) }));  // CON-101
         else if (it.kind === "notice") note("⚠ " + it.text, true);  // CON-138
       }
-      note(t("continued"));
-      $("#messages").scrollTop = 1e9;
+      $("#messages").scrollTop = 1e9;  // CON-191: no "Session continues" line, as the approved design (m235 C8)
       putBack(s, hist.items);
       // CON-77: a running session: follow from the event the transcript ends at, so nothing between the two is lost
       if (hist.seq != null) Object.assign(S, { lastSeq: hist.seq, run: hist.run });
