@@ -107,7 +107,7 @@ is picked.
 - **THEN** the chat header shows the title and `ArcaneBot` under or beside it
 
 ### Requirement: CON-32 One session, one account
-Each chat SHALL run on its own Claude account, shown on the chat header's grey line while the chat is open (CON-119) as a button
+Each chat SHALL run on its own Claude account, shown on the app header's usage rings while the chat is open (CON-119), which open a menu
 that lists the accounts. Picking another SHALL switch only that session: it resumes on the new account (CON-27), after
 the current answer; the default account SHALL NOT change. The default account (the header outside a chat, and
 Settings) SHALL be used only by sessions made after it changes. A session SHALL reopen on the account it last ran on.
@@ -646,7 +646,7 @@ The console SHALL have a Token history page, opened from ⚙︎ Settings and the
 - **THEN** the Chat card's model picker shows only the models that are on, with the custom one, and nothing scrolls sideways
 
 ### Requirement: CON-75 One account menu for the app and for a chat
-The console SHALL have one account menu for a chat, opened from its account button (CON-119); outside a chat the header
+The console SHALL have one account menu for a chat, opened from the header's usage rings while the chat is open (CON-119); outside a chat the header
 shows the app's default, whose panel shows only its usage (CON-182) and whose default is picked in Settings. A chat's pick
 SHALL NOT change the app's default. Its rows SHALL be the
 Claude accounts with their usage, then the local models that are on. "This PC" SHALL be listed only while it is in
@@ -828,15 +828,15 @@ NOT get `--bare`.
 - **THEN** Claude Code starts without `--bare`
 
 ### Requirement: CON-95 A switch shows only what the console confirmed
-A chat's account pick SHALL show as done only when the console's state confirms it; until then the account button SHALL
+A chat's account pick SHALL show as done only when the console's state confirms it; until then the header's rings SHALL
 show a moving skeleton with the picked account. The console SHALL answer every pick at once with the chat's state.
 With no answer in `switch_wait` seconds the page SHALL send it again once, then show an error and the account in use.
 Only a person's pick SHALL switch a session's account.
 
 #### Scenario: Confirmed
 - **GIVEN** an idle chat on `pc`
-- **WHEN** the owner picks `work` on the chat's account button
-- **THEN** the button shows a moving skeleton with `work` until the state says `work`, then "This session goes on with work"
+- **WHEN** the owner picks `work` from the header's rings in the chat
+- **THEN** the rings show a moving skeleton with `work` until the state says `work`, then "This session goes on with work"
 
 #### Scenario: While Claude answers
 - **GIVEN** a chat on `pc` while Claude answers
@@ -847,7 +847,7 @@ Only a person's pick SHALL switch a session's account.
 - **GIVEN** a chat whose stream is dead though the page thinks it is open
 - **WHEN** the owner picks `work` and nothing answers within `switch_wait` seconds
 - **THEN** the page says the console did not answer, reconnects and sends the pick again
-- **AND** when that is not answered either, it shows an error and the button shows `pc` again, never "switched"
+- **AND** when that is not answered either, it shows an error and the rings show `pc` again, never "switched"
 
 ### Requirement: CON-92 The console watches a session's pull requests
 The console SHALL watch every GitHub pull request link (`https://github.com/OWNER/REPO/pull/N`) in a session's AI text
@@ -1154,16 +1154,22 @@ runs, with the failure's last lines under the grid. The page SHALL NOT scroll si
 - **THEN** the card shows "Plugins · 3 of 11 on", and a tap shows the chips in two columns without a sideways scroll
 
 ### Requirement: CON-119 The header account follows the page
-The app header's account button SHALL always show the app's default (new sessions only). Inside a chat or a thread, that
-chat's own account SHALL be a small button on the chat header's grey line (CON-163, CON-168): its icon, the account (or
-its Codex account or local model) and a chevron, its usage in the tooltip; its menu hangs from the chat header. A pick
-SHALL change only what its button shows.
+The app header's usage rings SHALL show the account of the page: inside a chat or a thread, that chat's own account (or
+its Codex account or local model), its name and usage in the tooltip; elsewhere the app's default (new sessions only).
+Inside a chat a tap on the rings SHALL open that chat's account menu (CON-75), the current one marked Active; a pick
+SHALL switch only that chat. Elsewhere it SHALL open the default's usage panel (CON-182). The chat header SHALL have no
+account button.
 
 #### Scenario: In a chat
 - **GIVEN** the default account is `work` and an open chat runs on `pc`
-- **WHEN** the owner looks at the chat header's grey line
-- **THEN** it shows `pc`, and a pick of `work` there switches only that chat
-- **AND** the app header shows `work`, in the chat and on the sessions list
+- **WHEN** the owner taps the header's rings in the chat
+- **THEN** the rings show `pc`'s usage and its menu marks `pc` Active, and a pick of `work` there switches only that chat
+- **AND** on the sessions list the rings show `work` and open its usage panel
+
+#### Scenario: On a phone
+- **GIVEN** a chat on a 320 px wide phone
+- **WHEN** the owner looks at the chat header
+- **THEN** there is no account button on its grey line, and the header's rings are inside the screen
 
 ### Requirement: CON-120 A model picker in the chat bar
 The message box SHALL show the model of the chat (or thread, or the new one being drafted) as a button with a short
@@ -2117,7 +2123,7 @@ anything…" in its box. In Persian the tab is «گفت‌وگو».
 - **THEN** A is not listed, and opening the project in the Projects tab opens A
 
 ### Requirement: CON-182 The usage panel of the approved design
-The header rings' panel SHALL show, as the approved design, "Account usage" with the account and its engine under it,
+Outside a chat (CON-119) the header rings' panel SHALL show, as the approved design, "Account usage" with the account and its engine under it,
 the account's 5-hour and 7-day windows, each with its "% used", a bar and its reset, then Token history and AI accounts.
 It SHALL list no other account; a local model SHALL show its name and no invented limits.
 
