@@ -45,13 +45,13 @@ files `console-v2/m235/`.
 - [ ] E2 Empty thread | proto: Today line, icon, title and one line | app: blank
 
 ## F. Chat tab (general chats)
-- [ ] F1 List head | proto: check (select) on the title row beside collapse; search with magnifier; "All apps" beside search (phone too) | app: check beside search; no apps select on phone
-- [ ] F2 Sections | proto: one label "GENERAL CONVERSATIONS" (small caps label) | app: folding groups Pinned / Waiting / Active
-- [ ] F3 Card | proto: chat icon (monitor for a local model), title, preview, state word (Ready / Waiting on you / Limit reached in colour) + model chip + app chip, "account · time", small pin and archive at the bottom end; selected = brand border + tint | app: no icon, provider + model chips, big filled pin
-- [ ] F4 "New chat" | proto: fixed at the bottom over a divider | app: after the list
-- [ ] F5 Chat header | proto: chat icon tile, title, "General chat", account chip, archive, ⋯ | app: no tile, no archive
-- [ ] F6 Empty chat | proto: Today line, chat icon, "A little room to think", one line | app: title "New chat" and a long explanation
-- [ ] F7 Desktop Chat tab | proto: opens a general chat | app: can show a project's main session beside the chat list
+- [x] F1 (m238) List head | proto: check (select) on the title row beside collapse; search with magnifier; "All apps" beside search (phone too) | app: check beside search; no apps select on phone
+- [x] F2 (m238) Sections | proto: one label "GENERAL CONVERSATIONS" (small caps label) | app: folding groups Pinned / Waiting / Active
+- [x] F3 (m238) Card | proto: chat icon (monitor for a local model), title, preview, state word (Ready / Waiting on you / Limit reached in colour) + model chip + app chip, "account · time", small pin and archive at the bottom end; selected = brand border + tint | app: no icon, provider + model chips, big filled pin
+- [x] F4 (m238) "New chat" | proto: fixed at the bottom over a divider | app: after the list
+- [x] F5 (m238) Chat header | proto: chat icon tile, title, "General chat", account chip, archive, ⋯ | app: no tile, no archive
+- [x] F6 (m238) Empty chat | proto: Today line, chat icon, "A little room to think", one line | app: title "New chat" and a long explanation
+- [x] F7 (m238) Desktop Chat tab | proto: opens a general chat | app: can show a project's main session beside the chat list
 
 ## G. Terminal
 - [ ] G1 Tabs | proto: raised tabs joined to the toolbar, status dot, ×; square + at the start | app: bordered pills

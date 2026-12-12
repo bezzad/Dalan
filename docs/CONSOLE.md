@@ -84,7 +84,7 @@ Under Search, the chat list has the filters **All** (every chat not archived), *
 
 A project's gear (its row and the chat header) opens **Project settings** (CON-168): General (name, icon and colour, instructions, the models of its main sessions and threads, "Continue threads automatically when usage limits reset", Archive, Delete), Memory (the initial goal, the rules, add a rule), Folders and Usage (its tokens of the last 90 days). The goal and instructions go to every session and thread of the project. The chat's own account is the chip on the grey line under the title (CON-119).
 
-The Chat tab holds general chats (CON-181): New chat under its list starts a chat tied to no project, in the console's own folder `~/.local/share/dalan/console-chats` (`DALAN_CONSOLE_CHATS` moves it); a project's main session and its threads open only from the Projects tab, and only the main session hands tasks to threads.
+The Chat tab holds general chats (CON-181, CON-191): one list under one label, the app filter beside Search; New chat at the bottom of the column starts a chat tied to no project, in the console's own folder `~/.local/share/dalan/console-chats` (`DALAN_CONSOLE_CHATS` moves it); a project's main session and its threads open only from the Projects tab, and only the main session hands tasks to threads.
 
 In the chat, every code block has a copy button at its top right (CON-30), and the title of a session shows its project as a badge, so you see at once which project a new session starts in (CON-31).
 
