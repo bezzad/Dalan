@@ -1174,6 +1174,7 @@ class Console(unittest.TestCase):
     # Rule: CON-123
     # Rule: CON-124
     # Rule: CON-125
+    # Rule: CON-204
     def test_the_main_session_hands_tasks_to_threads(self):
         main, thread, asks = "a1a1a1a1-1222-cccc-dddd-eeeeeeeeeeee", "77777777-2222-3333-4444-555555555555", "78787878-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan the work")
@@ -1217,6 +1218,10 @@ class Console(unittest.TestCase):
             self.assertEqual(json.loads(self.req("GET", f"/api/threads?sid={thread}", h)[2])["main"], main)
             row = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == thread)
             self.assertEqual((row["thread_of"], row["thread_title"]), (main, "Fix login"))
+            # CON-204: its chat closed, the next task opens it again on the thread permissions, not "default"
+            self.post("/api/settings", {"thread_mode": "bypassPermissions"})
+            self.post("/api/close", {"sid": thread})
+            time.sleep(0.3)
             # the same title: the task goes to the same thread, no new session
             starts = len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]])
             s.send({"t": "send", "id": "th2", "text": "thread Fix login|now the logout"})
@@ -1224,6 +1229,9 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "done", timeout=20)
             self.assertEqual(len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]), starts)
             self.assertTrue(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] A new task from the main session:\nnow the logout") for x in fake_log()))
+            again = argv_of(lambda a: "--resume" in a and thread in a)
+            self.assertEqual(again[again.index("--permission-mode") + 1], "bypassPermissions")
+            self.post("/api/settings", {"thread_mode": "acceptEdits"})
             s.until(lambda e: e.get("t") == "done")
             # CON-125: a question: the marker is taken out, the state says so and the main session hears it
             s.send({"t": "send", "id": "th3", "text": "thread Colours|ask me the colour"})
