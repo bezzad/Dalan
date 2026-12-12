@@ -1,0 +1,104 @@
+# Checklist: prototype vs app (2026-12-12, app at main aca77cb, console 2.102.0)
+
+Columns: prototype | app now. `[ ]` open, `[x]` fixed (PR), `[-]` not built (reason). Screenshots side by side: project
+files `console-v2/m235/`.
+
+## A. Every screen
+- [ ] A1 Buttons | proto: filled `surface-2`, 1px `--line`, 38px, 14px, weight 550, icon + word | app: outline, strong `--control-line`, 40px, 15px, weight 400, no icon
+- [ ] A2 Small buttons | proto: 32px, 12.8px, weight 550, filled | app: 32px, 14px, weight 400, outline
+- [ ] A3 Fields, selects, search | proto: filled `surface-2`, soft border, search has a magnifier | app: canvas colour, strong border, no magnifier
+- [ ] A4 Type scale | proto: base 16px, row title 14.4px/500, note 12.8px, menu row 14px with 12×14 padding | app: base 15px, everything ×0.95 (14.25px, 7.5×11.25)
+- [ ] A5 Text centred in every control (owner: "button text sticks to the top") | measured with ink rows, ±1px, every page, both fonts | add a test
+- [ ] A6 Desktop dock | proto: 84px, 65×62 items, icon + label always, weight 550, active = tile + accent bar on the wall edge (left in en, right in fa) | app: 76px, 67×56, labels hidden when "mobile labels" is off, no wall bar
+- [ ] A7 Dock icons | proto: plain folder / chat / terminal / cog | app: animated chat bubble with dots
+- [ ] A8 Brand mark | proto: a button in the dock top; a click turns it over to Dalan's green gate and back | app: static C mark
+- [ ] A9 Top bar | proto: "Dalan" 650, usage button 44px with 5px padding, red numbers near the limit | app: "Dalan" 900, extra "🤖 Claude", usage 36px
+- [ ] A10 Phone tab bar | proto: the tab of the section (Projects inside a project, its parent or thread) | app: Chat lit inside a project chat and a thread
+
+## B. Projects (list, New project, project page)
+- [ ] B1 Desktop Projects tab | proto: the selected project's parent session in the middle | app: "New chat" with general chats (Waiting, Active) beside the project list
+- [ ] B2 Project row | proto: icon, name, "N active threads" (else goal), selected = brand-soft + brand border, a small pin mark only when pinned | app: gear + pin always visible, grey selected block, "No active thread"
+- [ ] B3 New project | proto: dialog: name, goal (optional), folded icon and colour, Folders & repositories with Add local folder, dashed empty box, Cancel / Create project | app: goes to the old Projects management page
+- [ ] B4 Old Projects management page (Manage project) | proto: no such page; project settings dialog from the project's gear | app: long unstyled list (plugins drop-downs, folder inputs, New project name / First folder / Make project)
+- [ ] B5 "New project" | proto: fixed at the column bottom over a divider; fa "پروژهٔ جدید" | app: after the list; "پروژه‌ی جدید"
+- [ ] B6 Search projects | proto: magnifier, filled | app: none, outline
+
+## C. Project parent chat
+- [ ] C1 Header subtitle | proto: "Parent session · Persistent" / «سشن مادر · پایدار» | app: "● Dalan · Main session" / «سشن اصلی»
+- [ ] C2 Composer model button | proto: the real model name (Sonnet) | app: "Default model"
+- [ ] C3 Model menu | proto: popover "Engine & model", groups by engine with their icons, readable names, a check, "Manage models" | app: "This session's model", boxed raw ids, "Active" pill, a note
+- [ ] C4 Account chip | proto: "Conversation settings" (Model, Account, Reasoning effort; Cancel / Apply to this conversation) | app: account popover
+- [ ] C5 Thread result | proto: only the result card under the arrow | app: also a dashed box with the raw "[Console thread] The thread … is done" text
+- [ ] C6 Under each answer | proto: copy and details (i) | app: copy only
+- [ ] C7 Context popover | proto: big percent, meter, current / capacity / remaining / cumulative tokens | app: two lines
+- [ ] C8 "Session continues" line | proto: none | app: shown
+- [ ] C9 Mic | proto: plain mic; dictation language in its menu | app: "EN"/"FA" badge on the mic
+- [ ] C10 Chat header project tile | proto: the project's icon tile at the start | app: same (ok); check sizes
+
+## D. Threads panel
+- [ ] D1 Card meta | proto: model name + relative time | app: "Default model", no time
+- [ ] D2 Groups | proto: Running, Waiting on you, Queued, Blocked (lock, "Blocked by …"), Resolved, Cancelled | app: no Blocked / Cancelled group
+- [ ] D3 Running progress bar and percent | `[-]` no real progress number (spec: no fake percent)
+
+## E. Thread (worker) chat
+- [ ] E1 Header | proto: back, title, one status pill, ⋯ | app: also a gear and an account / project line under the title (spec 06: none)
+- [ ] E2 Empty thread | proto: Today line, icon, title and one line | app: blank
+
+## F. Chat tab (general chats)
+- [ ] F1 List head | proto: check (select) on the title row beside collapse; search with magnifier; "All apps" beside search (phone too) | app: check beside search; no apps select on phone
+- [ ] F2 Sections | proto: one label "GENERAL CONVERSATIONS" (small caps label) | app: folding groups Pinned / Waiting / Active
+- [ ] F3 Card | proto: chat icon (monitor for a local model), title, preview, state word (Ready / Waiting on you / Limit reached in colour) + model chip + app chip, "account · time", small pin and archive at the bottom end; selected = brand border + tint | app: no icon, provider + model chips, big filled pin
+- [ ] F4 "New chat" | proto: fixed at the bottom over a divider | app: after the list
+- [ ] F5 Chat header | proto: chat icon tile, title, "General chat", account chip, archive, ⋯ | app: no tile, no archive
+- [ ] F6 Empty chat | proto: Today line, chat icon, "A little room to think", one line | app: title "New chat" and a long explanation
+- [ ] F7 Desktop Chat tab | proto: opens a general chat | app: can show a project's main session beside the chat list
+
+## G. Terminal
+- [ ] G1 Tabs | proto: raised tabs joined to the toolbar, status dot, ×; square + at the start | app: bordered pills
+- [ ] G2 Toolbar | proto: trash, copy, search, rename, folder + working folder (~) | app: folder + shell name
+- [ ] G3 Phone keys | proto: even 6-column grid; ↑ ↓ on row 1, ← → on row 2 | app: round arrow keys
+- [-] G4 Command chips (git status, …) | history removed on purpose (owner, 2026-12-11)
+
+## H. Settings frame
+- [ ] H1 Phone settings list | proto: flat rows over dividers, no box, no values at the end | app: one boxed card with values
+- [ ] H2 Desktop settings menu | proto: head with collapse button | app: no collapse; Sign out kept (shipped)
+- [ ] H3 Phone page head | proto: ‹ back + title, full-width divider | app: indented divider
+- [ ] H4 Rows in a box | proto: 1px dividers between rows | app: no dividers
+
+## I. General
+- [ ] I1 Manage project | proto: small filled button | app: outline
+- [-] I2 Start with your computer, Push notifications | no console backend
+
+## J. AI accounts
+- [ ] J1 One grid | proto: Claude, Codex and This PC cards together; provider icon; "Claude · id"; note; "Resets in …"; "Claude default" pill, Edit, Remove | app: Codex behind a "Codex accounts ›" row, user icon, Default badge
+- [ ] J2 Head | proto: grey outline "Defaults for new conversations" + "Add AI account" | app: brand pill, refresh, long explanation
+- [ ] J3 Add AI account | proto: a card under the grid, two columns | app: four columns on top
+- [ ] J4 Footer note on quotas | proto: shown | app: none
+
+## K. Models
+- [ ] K1 Model rows | proto: icon, readable name, one-line note, round check | app: raw ids ("sonnet", "Default default")
+
+## L. Token history
+- [ ] L1 Filters | proto: three chip rows (range / engine / apps) | app: one row
+- [ ] L2 Stray "null" text under the chart | app bug
+- [-] L3 Example cost card | no real cost data (kept out on purpose, CON-170)
+
+## M. Memory
+- [ ] M1 Spacing and the New rule form against the prototype's cards
+
+## N. Plugins
+- [ ] N1 Project | proto: the current project as a label (icon + name) | app: a select
+- [ ] N2 Card actions | proto: Uninstall, Reindex | app: GitHub; `[-]` Uninstall / Reindex need a backend
+
+## O. Devices
+- [ ] O1 Device name field before Device type; connected devices with Primary / Revoke | app: no name field; extra line "The devices that can open this console."
+- [-] O2 Notifications box | no push
+
+## P. Appearance
+- [ ] P1 Custom colour tile icon and theme card height
+
+## Q. Language
+- [ ] Q1 Section names «زبان رابط کاربری», «ورودی صوتی»; no extra paragraph; rows without icons; filled select
+
+## R. Console
+- [ ] R1 Hero "Dalan Console v2"; Restart / Hard refresh / Updates buttons with icons; "Check for update" row in Maintenance; short notes
