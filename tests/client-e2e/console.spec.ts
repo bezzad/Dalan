@@ -1,4 +1,4 @@
-// Rules: CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -2204,6 +2204,56 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("#input").fill("next step");
     await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
     await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+  });
+}
+
+// CON-200: back from the Projects list, the project's open chat stays as it is (messages, typed text), never reloaded
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-200 a project's chat keeps its messages when the owner comes back from the projects (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const main = "aaaaaaa2-bbbb-cccc-dddd-eeeeeeeeeeee";
+    let histories = 0;
+    await page.route("**/console/api/state", async route => {
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...json, project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/history**", route => { histories++; return route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "fix the login" }, { kind: "assistant", text: "the plan" }] } }); });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/");
+    await openProject(page);
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await expect(page.locator("#messages .msg.assistant")).toContainText("the plan");
+    await page.locator("#input").fill("draft");
+    await page.locator("#messages .msg.assistant").evaluate((el) => el.setAttribute("data-kept", "1"));
+    await openProject(page);
+    await expect(page.locator("#view-chat")).toBeVisible();
+    await expect(page.locator("#messages .msg.assistant[data-kept]")).toHaveCount(1);  // the same element: nothing drawn again
+    await expect(page.locator("#input")).toHaveValue("draft");
+    await expect(page.locator("#main-note")).toBeHidden();
+    expect(histories).toBe(1);
+    expect(await page.evaluate("S.sid")).toBe(main);
+  });
+
+  test(`CON-200 a project's new chat is its chat when the owner comes back from the projects (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let states = 0;
+    await page.route("**/console/api/state", async route => {
+      const json = await (await route.fetch()).json(), sid = states++ ? await page.evaluate("S.sid") : null;
+      await route.fulfill({ json: { ...json, project_mains: sid ? { ArcaneBot: sid } : {} } });  // the PC made the new chat its main
+    });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/");
+    await openProject(page);
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect.poll(() => page.evaluate("S.sid")).toBeTruthy();
+    const sid = await page.evaluate("S.sid");
+    await expect.poll(() => page.evaluate("S.st.project_mains.ArcaneBot")).toBe(sid);  // read again once the chat had its id
+    await openProject(page);
+    expect(await page.evaluate("S.sid")).toBe(sid);
+    await expect(page.locator("#messages .msg.user")).toContainText("hello");
+    await expect(page.locator("#main-note")).toBeHidden();
   });
 }
 
