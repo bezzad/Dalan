@@ -280,3 +280,51 @@ for (const lang of ["en", "fa"] as const) {
     expect(await problems(page, { groups: [{ sel: '#sessions > .sec-head[data-sec="src:app:ArcaneBot"] > *' }] })).toEqual([]);
   });
 }
+
+/** CON-189: the words of every visible text button sit in its middle, top to bottom (the owner saw labels stuck to the top). */
+async function offCentre(page: Page) {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>("button.button, a.button, .tabs > button")) {
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(b).visibility === "hidden") continue;
+      const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      let top = Infinity, bottom = -Infinity, node: Node | null;
+      const lines = new Set<number>();
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!node.textContent?.trim() || !parent?.offsetParent || getComputedStyle(parent).position === "absolute") continue;  // a count on the corner
+        const range = document.createRange(); range.selectNodeContents(node);
+        for (const t of range.getClientRects()) if (t.height) { top = Math.min(top, t.top); bottom = Math.max(bottom, t.bottom); lines.add(Math.round(t.top / 4)); }
+      }
+      if (top === Infinity || lines.size > 1) continue;  // a row with a title and a note is a list row, not a one-line button
+      for (const svg of b.querySelectorAll("svg")) {  // an icon over the words (the menu) is part of the content
+        const t = svg.getBoundingClientRect();
+        if (t.height) { top = Math.min(top, t.top); bottom = Math.max(bottom, t.bottom); }
+      }
+      const d = (top + bottom) / 2 - (r.top + r.bottom) / 2;
+      if (Math.abs(d) > 1.5) out.push(`${b.textContent?.trim().slice(0, 30)}: ${d.toFixed(1)}px off the middle`);
+    }
+    return out;
+  });
+}
+
+for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
+  test(`CON-189 button words sit in the middle and the desktop menu keeps its labels (${lang}, ${width})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/#settings", width);
+    await page.locator("#set-home .set-row").first().waitFor();
+    expect(await offCentre(page)).toEqual([]);
+    await page.goto("/console/#projects");
+    await expect(page.locator("#view-projects")).toBeVisible();
+    expect(await offCentre(page)).toEqual([]);
+    const on = page.locator('.tabs [data-view="projects"]');
+    await expect(on).toHaveAttribute("aria-current", "page");
+    const label = on.locator("span[data-t]");
+    if (width >= 800) {
+      await expect(label).toBeVisible();  // the dock shows its words on a computer, whatever the phone setting
+      const mark = await on.evaluate((b) => { const s = getComputedStyle(b, "::before"); return { w: s.width, bg: s.backgroundColor, c: s.content }; });
+      expect(mark.c).not.toBe("none");  // the active item's mark on the wall side
+      expect(mark.w).toBe("3px");
+    }
+  });
+}
