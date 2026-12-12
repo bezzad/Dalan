@@ -193,7 +193,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("#btn-usage").click();
     await expect(page.locator("#usage-pop")).toBeVisible();
     expect(await problems(page, {
-      rows: ["#usage-pop .account-option"],
+      rows: ["#usage-pop .usage-meters > *"],
       groups: [{ sel: "#usage-pop .pop-head > *" }, { sel: "#usage-pop .pop-actions > *", same: true, gaps: true }],
     })).toEqual([]);
   });
