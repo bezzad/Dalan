@@ -1,4 +1,4 @@
-// Rules: CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -199,7 +199,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.goto("/console/#settings/console");
     await expect(page.locator("#card-console .con-hero")).toBeVisible();
     await expect(page.locator("#card-console .con-hero .status-pill.ok")).toBeVisible();
-    await expect(page.locator("#card-console .set-sec")).toHaveCount(2);
+    await expect(page.locator("#card-console .set-sec")).toHaveCount(4);  // CON-187: Application log and Source after the two boxes
     await expect(page.locator("#card-console .set-sec").first().locator(".set-row")).toHaveCount(2);
     await expect(page.locator("#card-console .set-sec").nth(1).locator("#btn-hard")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -2796,6 +2796,29 @@ for (const lang of ["en", "fa"] as const) {
     await page.goto("/console/#settings/models");
     await expect(page.locator('#card-models [data-part="parent"]')).toBeVisible();
     await expect(page.locator('#card-models [data-part="thread"] input[name="threads"]')).toBeAttached();
+  });
+
+  // CON-187: Appearance and Console pages as the approved design
+  test(`CON-187 Appearance has theme cards, custom color and Reduce motion; Console has log and source (${lang})`, async ({ page }) => {
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.route("**/console/api/audit*", route => route.fulfill({ json: [{ t: "2026-12-12T05:00:00Z", event: "login" }] }));
+    await page.goto("/console/#settings/appearance");
+    const card = page.locator("#card-appearance");
+    await expect(card.locator(".theme-opt")).toHaveCount(3);
+    await expect(card.locator(".accent-opt")).toHaveCount(12);
+    await card.locator("#accent-hex").fill("#C0392B");
+    await card.locator("#accent-hex").dispatchEvent("change");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("dalan.accent"))).toBe("#c0392b");
+    await expect(card.locator('.accent-opt input[value="custom"]')).toBeChecked();
+    const motion = card.locator('input[name="reduceMotion"]');
+    await expect(motion).not.toBeChecked();
+    await motion.check();
+    await expect(page.locator("body")).toHaveClass(/reduce-motion/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.goto("/console/#settings/console");
+    await expect(page.locator("#card-console .con-log-lines")).toContainText("login");
+    await expect(page.locator('#card-console a.button.out[href^="https://github.com/bezzad/Dalan"]')).toBeVisible();
+    await expect(page.locator("body")).toHaveClass(/reduce-motion/);  // kept on this device
   });
 
   // CON-180: the Projects tab is one plain folder

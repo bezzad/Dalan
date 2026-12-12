@@ -314,10 +314,10 @@ a folder downloads only that folder (CON-106).
 
 Set from the command line (above) or ⚙︎ Settings on the page. The page can change projects and the default account,
 the shell, never the public URL. ⚙︎ Settings is one list (CON-78, CON-158): **General** (Projects,
-Chat, Shell, sessions outside the allowed folders, names under the bottom tab icons, Token saving), **AI accounts** (the
+Project details, Terminal access, sessions outside the allowed folders, names under the bottom tab icons, Context & continuity), **AI accounts** (the
 default is picked there; Codex accounts too), **Models**, **Token history**, **Memory**, **Plugins**, **Devices** (Add a
 device: a phone's QR or a computer's six-digit code inside the console, CON-167; `dalan passkey link` here), **Appearance** (Light, Dark or System,
-CON-79), **Language** (interface language, dictation language, a mixed-language preview; CON-166), **Console** (version, restart, Updates with Automatic update, Log), then **Sign out** (CON-80).
+CON-79; accent, a custom color by picker or hex, Reduce motion on this device, CON-187), **Language** (interface language, dictation language, a mixed-language preview; CON-166), **Console** (version, restart, Updates with Automatic update, Log, the log's last lines with Export, Source with the build's revision; CON-187), then **Sign out** (CON-80).
 On a computer the menu and one page sit side by side. A project's gear in the Projects tab opens that project's own
 block. A row with › opens its page at `#settings/<page>`. Language, theme and
 the two view switches are kept on this device; the top bar has no language or theme button (CON-47). Sign out ends the
