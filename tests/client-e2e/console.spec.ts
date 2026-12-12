@@ -551,10 +551,10 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator(".ps-subtitle")).toHaveText("ArcaneBot");
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog.ps-dialog")).toHaveCount(0);
-    // New project opens the form there, its first box focused
+    // CON-190: New project opens its own dialog, its name box focused
     await page.locator('.tabs [data-view="projects"]').click();
-    await page.locator("#projects .project-new").click();
-    await expect(page.locator("#card-folders .new-project input").first()).toBeFocused();
+    await page.locator("#btn-new-project").click();
+    await expect(page.locator("dialog.np-dialog #np-name")).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
@@ -1571,9 +1571,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await shows("#chat-mark", "bot", "violet");  // CON-163: the header's tile, then the title and the project's name
     await expect(page.locator("#chat-project .proj-name")).toHaveText("ArcaneBot");
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
-    await page.locator('.tabs [data-view="settings"]').click();
-    await page.locator('#set-home .set-row[data-page="general"]').click();
-    await page.locator("#card-general #btn-manage-project").click();  // CON-183: Manage project opens Projects
+    await page.goto("/console/#settings/folders");  // CON-190: the projects page by its address (Manage project opens the project's dialog)
     await page.locator("#card-folders .proj-pick").click();
     const picker = page.locator("dialog.modal");
     await expect(picker.locator(".look-icons .look-opt")).toHaveCount(20);
@@ -2315,17 +2313,18 @@ for (const lang of ["en", "fa"] as const) {
     // Settings: a page, then a swipe back to the list
     await page.locator('.tabs [data-view="settings"]').click();
     await page.locator('#set-home .set-row[data-page="general"]').click();
-    await page.locator("#card-general #btn-manage-project").click();  // CON-183: Manage project opens Projects
-    await expect(page).toHaveURL(/#settings\/folders$/);
-    await swipe(edge[0], edge[1]);  // CON-158: Projects is a part of General
+    await page.locator("#card-general #btn-manage-project").click();  // CON-190: Manage project opens the project's settings
+    await expect(page.locator("dialog.ps-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.ps-dialog")).toHaveCount(0);
     await expect(page).toHaveURL(/#settings\/general$/);
     await swipe(edge[0], edge[1]);
     await expect(page).toHaveURL(/#settings$/);
     await expect(page.locator("#set-home")).toBeVisible();
-    // New project in the projects opens Settings › Projects
+    // CON-190: New project in the projects opens its dialog
     await page.locator('.tabs [data-view="projects"]').click();
-    await page.locator("#projects .project-new").click();
-    await expect(page).toHaveURL(/#settings\/folders$/);
+    await page.locator("#btn-new-project").click();
+    await expect(page.locator("dialog.np-dialog")).toBeVisible();
   });
 }
 
@@ -2792,8 +2791,9 @@ for (const lang of ["en", "fa"] as const) {
     await expect(work.locator('input[name="shell_enabled"]')).toBeAttached();
     await expect(page.locator('#set-home .set-row[data-page="chat"]')).toHaveCount(0);
     await expect(page.locator('#card-general .set-row[data-page]')).toHaveCount(0);
-    await work.locator("#btn-manage-project").click();
-    await expect(page).toHaveURL(/#settings\/folders$/);
+    await work.locator("#btn-manage-project").click();  // CON-190: the project's settings dialog
+    await expect(page.locator("dialog.ps-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.goto("/console/#settings/models");
     await expect(page.locator('#card-models [data-part="parent"]')).toBeVisible();
     await expect(page.locator('#card-models [data-part="thread"] input[name="threads"]')).toBeAttached();
@@ -3372,5 +3372,53 @@ for (const lang of ["en", "fa"] as const) {
     const desk = await look();
     expect(desk.radius).toBe(0);
     expect(desk.gap).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-190 New project is a dialog that makes the project and opens its main session; a computer opens the picked project (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    let projects: any[] = [{ name: "ArcaneBot", folders: ["/work/arcane"], goal: "Bots for the shop" }];
+    const saved: any[] = [];
+    await page.route("**/console/api/state", async route => {
+      const st = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...st, projects } });
+    });
+    await page.route("**/console/api/settings", async route => {
+      const body = route.request().postDataJSON(); saved.push(body); projects = body.projects;
+      await route.fulfill({ json: { projects } });
+    });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#projects");
+    // the computer shows the picked project's main session beside the list, never a general chat
+    await expect.poll(() => page.evaluate("S.project")).toBe("ArcaneBot");
+    await expect(page.locator('#projects .project-row[data-project="ArcaneBot"]')).toHaveAttribute("aria-current", "true");
+    await expect(page.locator('#projects .project-row small')).toHaveText("Bots for the shop");  // no thread: the goal
+    await expect(page.locator("#view-projects .search-wrap > .icon")).toBeVisible();  // the magnifier
+    // New project sits under the list and opens the dialog
+    await page.locator("#view-projects .list-foot #btn-new-project").click();
+    const dlg = page.locator("dialog.np-dialog");
+    await expect(dlg.locator("#np-name")).toBeFocused();
+    await expect(dlg.locator(".np-empty")).toBeVisible();  // no folder yet: the dashed box
+    await dlg.locator("#np-name").fill("Shop");
+    await dlg.locator("button.primary").click();
+    await expect(dlg.locator(".np-error")).toHaveText(lang === "fa" ? "دست‌کم یک پوشه اضافه کنید." : "Add at least one folder.");
+    await dlg.locator(".ps-source-actions .button").click();
+    await dlg.locator(".np-path").fill("/work/shop");
+    await dlg.locator("summary").click();
+    await dlg.locator('.ps-icon-choice[aria-label="monitor"]').click();
+    await dlg.locator(".ps-color-choice.pc-green").click();
+    await dlg.locator("#np-goal").fill("A small shop");
+    await dlg.locator("button.primary").click();
+    await expect.poll(() => saved.length).toBe(1);
+    expect(saved[0].projects[1]).toMatchObject({ name: "Shop", folders: ["/work/shop"], icon: "monitor", color: "green", goal: "A small shop" });
+    await expect(dlg).toHaveCount(0);
+    await expect.poll(() => page.evaluate("S.project")).toBe("Shop");
+    // a second one with the same name is refused in the dialog
+    await page.locator("#btn-new-project").click();
+    await dlg.locator("#np-name").fill("shop");
+    await dlg.locator("button.primary").click();
+    await expect(dlg.locator(".np-error")).not.toBeEmpty();
+    expect(saved.length).toBe(1);
   });
 }
