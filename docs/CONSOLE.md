@@ -99,8 +99,8 @@ same conversation. The app's default account does not change. In ⚙︎ Settings
 
 The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
-is not cut. ⚙︎ Settings → Chat has two parts (CON-121): **Main session** (the engine, model, effort and permissions of
-the sessions you start) and **Threads** (the same for every new thread). Both are kept on the PC (CON-142), so a reload,
+is not cut. ⚙︎ Settings → Models has two parts (CON-121, CON-183): **Parent defaults** (the model, effort and permissions
+of the sessions you start) and **Child threads** (engine, model, effort and permissions of every new thread). Both are kept on the PC (CON-142), so a reload,
 another device, a cleared browser or a restart keeps them; a browser's older choice moves there once. For
 example Sonnet for the main session and Opus for the threads. A session or thread keeps its own model (CON-133): it
 reopens on the model it last ran on or was set to (a thread on the Threads model), whatever the page's default is.
@@ -123,7 +123,7 @@ Archive, which lists its threads; tap one to open it (CON-126). A thread's state
 while any chat of its session runs, also after a new task, an error, a limit or a restart; Stopped only when its chat
 closed mid-turn. A thread at work keeps the console busy, so an automatic
 update waits for it (CON-134). A compact of the main session keeps its threads in the summary, and a carry to another
-account takes them along (CON-135). Turn it off with the **Threads on** switch in ⚙︎ Settings → Chat: then a session
+account takes them along (CON-135). Turn it off with the **Allow parallel threads** switch in ⚙︎ Settings → Models: then a session
 does the work itself, as before.
 
 **The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. Each task it hands has a
@@ -356,7 +356,7 @@ Defaults:
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
 | `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
-| `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Chat (CON-142) |
+| `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Models (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in

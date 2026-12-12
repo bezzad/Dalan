@@ -1177,10 +1177,11 @@ the app's defaults SHALL NOT change.
 - **AND** a new session still starts on the default model
 
 ### Requirement: CON-121 Defaults for the main session and for threads
-⚙︎ Settings → Chat SHALL have two parts, Main session and Threads, each with engine, model, effort and permissions.
-The main part SHALL be the default of the sessions the owner starts; the threads part SHALL be the setup of every new
-thread (`thread_engine`, `thread_model`, `thread_effort`, `thread_mode`, and the `threads` switch, on). Both SHALL be
-kept on the PC (CON-142). A chat or thread changes its own model from its bar (CON-120).
+⚙︎ Settings → Models SHALL have two parts, Parent defaults (the default model, effort and permissions) and Child threads
+(engine, model, effort and permissions). The parent part SHALL be the default of the sessions the owner starts; the
+threads part SHALL be the setup of every new thread (`thread_engine`, `thread_model`, `thread_effort`, `thread_mode`, and
+the `threads` switch, on). Both SHALL be kept on the PC (CON-142). A chat or thread changes its own model from its bar
+(CON-120).
 
 #### Scenario: Sonnet talks, Opus works
 - **GIVEN** the main part's model is `claude-sonnet-5-5` and the threads part's is `claude-opus-5-5`
@@ -1534,7 +1535,7 @@ only in the browser; a browser's older values SHALL move there once. A save of o
 #### Scenario: Reload and restart
 - **GIVEN** the owner sets the main model to `sonnet` and the thread model to `opus`
 - **WHEN** the page reloads on another device, or the console restarts
-- **THEN** Settings → Chat shows `sonnet` for the main session and `opus` for threads, and a new session runs with
+- **THEN** Settings → Models shows `sonnet` for the main session and `opus` for threads, and a new session runs with
   `--model sonnet`
 
 #### Scenario: Other settings
@@ -2137,3 +2138,13 @@ It SHALL list no other account; a local model SHALL show its name and no invente
 - **GIVEN** the default account Work at 30% of its 5 hours and 90% of its week
 - **WHEN** the owner opens the header's panel
 - **THEN** it shows "Work · Claude", "5-hour window 30% used" and "7-day window 90% used" in red, and no account list
+
+### Requirement: CON-183 General and Models as the approved design
+Settings → General's Workspace SHALL hold "Project details" with a small Manage project button, which opens that project
+in Projects (the new project form when there is none), then "Terminal access". There SHALL be no Chat page: its parts
+SHALL be in Models as "Parent defaults" and "Child threads", and `#settings/chat` SHALL open Models. The menu SHALL use
+the design's icons.
+
+#### Scenario: Manage project
+- **WHEN** the owner presses Manage project in General
+- **THEN** Settings → Projects opens at the selected project

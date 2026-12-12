@@ -1,4 +1,4 @@
-// Rules: CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1569,7 +1569,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
     await page.locator('.tabs [data-view="settings"]').click();
     await page.locator('#set-home .set-row[data-page="general"]').click();
-    await page.locator('#card-general .set-row[data-page="folders"]').click();
+    await page.locator("#card-general #btn-manage-project").click();  // CON-183: Manage project opens Projects
     await page.locator("#card-folders .proj-pick").click();
     const picker = page.locator("dialog.modal");
     await expect(picker.locator(".look-icons .look-opt")).toHaveCount(20);
@@ -1690,16 +1690,15 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // a model off: gone from the Chat card's picker
     await card.locator('.model-row[data-model="haiku"] input').uncheck();
     await expect.poll(() => posted.at(-1)?.models_off?.claude).toEqual(["haiku"]);
-    const picker = page.locator("#card-chat select").nth(1);
-    await expect(picker.locator("option")).toHaveCount(4);
-    await expect(picker.locator('option[value="haiku"]')).toHaveCount(0);
+    const picker = card.locator('[data-part="parent"]');  // CON-183: the default model list of Parent defaults
+    await expect(picker.locator('.model-option[data-model="haiku"]')).toHaveCount(0);
     // the local engine off
     await card.locator('[data-engine="ollama"] input[data-key="engine:ollama"]').uncheck();
-    await expect(picker.locator('option[value="ollama:qwen3"]')).toHaveCount(0);
+    await expect(picker.locator('.model-option[data-model="ollama:qwen3"]')).toHaveCount(0);
     // a custom model
     await card.locator('input[name="model-claude"]').fill("claude-custom-1");
     await card.locator('[data-engine="claude"] form button[type="submit"]').click();
-    await expect(picker.locator('option[value="claude-custom-1"]')).toHaveCount(1);
+    await expect(picker.locator('.model-option[data-model="claude-custom-1"]')).toHaveCount(1);
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="claude-custom-1"] .icon-btn')).toBeVisible();
     await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
     // it fits the screen: nothing scrolls sideways
@@ -1938,7 +1937,7 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-121: Settings → Chat has the main session and the threads, each with engine, model, effort and permissions
+// CON-121, CON-183: Settings → Models has Parent defaults (model, effort, permissions) and Child threads (engine, model, effort, permissions)
 for (const lang of ["en", "fa"] as const) {
   test(`CON-121 Settings has a main session part and a threads part (${lang})`, async ({ page }) => {
     const posts: string[] = [];
@@ -1949,14 +1948,18 @@ for (const lang of ["en", "fa"] as const) {
       await route.fulfill({ json: { ...state, thread_defaults: { on: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
     });
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
-    await page.goto("/console/#settings/chat");
-    const main = page.locator('#card-chat [data-part="main"]'), threads = page.locator('#card-chat [data-part="thread"]');
+    await page.goto("/console/#settings/chat");  // the old address opens Models
+    await expect(page).toHaveURL(/#settings\/(chat|models)$/);
+    const main = page.locator('#card-models [data-part="parent"]'), threads = page.locator('#card-models [data-part="thread"]');
     await expect(main).toBeVisible();
     await expect(threads).toBeVisible();
-    await expect(main.locator("h3")).toHaveText(lang === "fa" ? "سشن اصلی" : "Main session");
-    await expect(threads.locator("h3")).toHaveText(lang === "fa" ? "تردها" : "Threads");
-    await expect(main.locator("select")).toHaveCount(4);
+    await expect(main.locator("h3").first()).toHaveText(lang === "fa" ? "پیش‌فرض‌های سشن مادر" : "Parent defaults");
+    await expect(threads.locator("h3")).toHaveText(lang === "fa" ? "تردهای فرزند" : "Child threads");
+    await expect(main.locator(".model-option").first()).toBeVisible();
+    await expect(main.locator("select")).toHaveCount(2);  // effort and permissions
     await expect(threads.locator("select")).toHaveCount(4);
+    await main.locator("#main-effort").selectOption({ index: 1 });
+    await expect.poll(() => posts.some(p => p.includes("effort"))).toBe(true);  // kept on the PC like the other defaults
     await expect(threads.locator('input[name="threads"]')).toBeChecked();
     await threads.locator("#thread-mode").selectOption("plan");
     await expect.poll(() => posts.some(p => p.includes('"thread_mode":"plan"'))).toBe(true);
@@ -2307,7 +2310,7 @@ for (const lang of ["en", "fa"] as const) {
     // Settings: a page, then a swipe back to the list
     await page.locator('.tabs [data-view="settings"]').click();
     await page.locator('#set-home .set-row[data-page="general"]').click();
-    await page.locator('#card-general .set-row[data-page="folders"]').click();
+    await page.locator("#card-general #btn-manage-project").click();  // CON-183: Manage project opens Projects
     await expect(page).toHaveURL(/#settings\/folders$/);
     await swipe(edge[0], edge[1]);  // CON-158: Projects is a part of General
     await expect(page).toHaveURL(/#settings\/general$/);
@@ -2718,6 +2721,22 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#card-general .set-sec")).toHaveCount(3);
     await expect(page.locator("#card-general .set-sec").last().locator(".set-row")).toHaveCount(5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  // CON-183: General and Models as the approved design
+  test(`CON-183 General has Manage project and Terminal access, Models has Parent defaults and Child threads (${lang})`, async ({ page }) => {
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/general");
+    const work = page.locator("#card-general .set-sec").first();
+    await expect(work.locator("#btn-manage-project")).toHaveText(lang === "fa" ? "مدیریت پروژه" : "Manage project");
+    await expect(work.locator('input[name="shell_enabled"]')).toBeAttached();
+    await expect(page.locator('#set-home .set-row[data-page="chat"]')).toHaveCount(0);
+    await expect(page.locator('#card-general .set-row[data-page]')).toHaveCount(0);
+    await work.locator("#btn-manage-project").click();
+    await expect(page).toHaveURL(/#settings\/folders$/);
+    await page.goto("/console/#settings/models");
+    await expect(page.locator('#card-models [data-part="parent"]')).toBeVisible();
+    await expect(page.locator('#card-models [data-part="thread"] input[name="threads"]')).toBeAttached();
   });
 
   // CON-180: the Projects tab is one plain folder
