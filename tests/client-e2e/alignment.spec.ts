@@ -105,26 +105,17 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => page.evaluate("S.sid")).toBe(THREADS(lang)[0].id);
   });
 
-  test(`CON-126 the home lists a main session whose thread works, never the thread (${lang})`, async ({ page }) => {
-    await openConsole(page, lang, "/console/");
-    const home = page.locator("#home-active");
-    await expect(home.locator(`.sess[data-sid="${IDS.idle}"]`)).toBeVisible();  // idle itself, its thread works
-    await expect(home.locator(`.sess[data-sid="${IDS.idle}"] .threads-btn`)).toBeVisible();
-    for (const th of THREADS(lang)) await expect(home.locator(`.sess[data-sid="${th.id}"]`)).toHaveCount(0);
-    await expect(home.locator(".sess .sess-act .icon-btn:not(.threads-btn)")).toHaveCount(0);  // the home has no other action
-  });
-
   for (const width of [375, 1280]) {
     test(`CON-127 the console is aligned: header, list head, session cards, tabs (${lang}, ${width}px)`, async ({ page }) => {
       await openConsole(page, lang, "/console/#sessions", width);
       await expect(page.locator("#sessions .sess").first()).toBeVisible();
       expect(await problems(page, {
-        rows: width < 800 ? ["#sessions > .sess, #sessions > .sec-head"] : ["#sessions > .sec-head", "nav.tabs > button"],  // CON-154: a dock on a computer
+        rows: width < 800 ? ["#sessions > .sess, #sessions > .list-label"] : ["#sessions > .sess, #sessions > .list-label", "nav.tabs > button"],  // CON-154: a dock on a computer
         groups: [
-          { sel: "#sessions > button.sec-head:first-of-type > *" },  // CON-129: chevron, title and count on one line
+          { sel: "#view-sessions .panel-head > h2, #view-sessions .panel-acts > button:not([hidden])" },  // CON-191: Select beside the column's collapse
           { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
-          { sel: width < 480 ? ".list-head > :not(#search, .search-wrap)" : ".list-head > *" },  // CON-156: a phone gives Search its own row
-          { sel: ".list-head > .icon-btn", same: true, gaps: true },
+          { sel: "#view-sessions .list-head > :not([hidden])" },  // CON-191: Search and the app filter on one line, a phone too
+          { sel: "#view-sessions .panel-acts > button:not([hidden])", same: true, gaps: true },
           { sel: "#sess-filters > .segment", same: true, gaps: true },  // CON-165: the filters, one line, one size
           ...(width < 800 ? [{ sel: ".tabs > button", same: true }] : []),  // CON-154: the bottom bar on a phone
         ],
@@ -133,13 +124,12 @@ for (const lang of ["en", "fa"] as const) {
     });
   }
 
-  test(`CON-127 the console home and a chat bar are aligned (${lang})`, async ({ page }) => {
+  test(`CON-127 CON-191 the console home and a chat bar are aligned (${lang})`, async ({ page }) => {
     await openConsole(page, lang, "/console/");
-    await expect(page.locator("#home-active .sess").first()).toBeVisible();
+    await expect(page.locator("#home .chat-empty")).toBeVisible();
+    await expect(page.locator("#home .sess")).toHaveCount(0);  // CON-191: the empty state, never a list of chats
     expect(await problems(page, {
-      rows: ["#home-active > .sess"],
       groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }],
-      acts: [["#home-active > .sess", ".sess-act .icon-btn"]],
     })).toEqual([]);
   });
 }
@@ -248,36 +238,25 @@ for (const lang of ["en", "fa"] as const) {
   }
 }
 
-/* ---- CON-129: sessions grouped by the app that made them; every section folds and stays folded ---- */
+/* ---- CON-191: one list under one label (out of access last); the app filter beside Search picks an app ---- */
 const MORE = (lang: Lang) => ["b31290a1", "b31290a2", "b31290a3"].map((p, i) => ({
   ...sessions(lang)[4], limited: false, id: p + "-bbbb-cccc-dddd-eeeeeeeeeeee", origin: "external", source: i < 2 ? "app:ArcaneBot" : "other",
   title: `Unattended MR 829${i} review`, last_activity: FIXED_NOW - 4000 - i }));
 for (const lang of ["en", "fa"] as const) {
-  test(`CON-129 sessions are grouped by app and every section folds (${lang})`, async ({ page }) => {
+  test(`CON-191 the chat list is one label over its cards; the app filter picks an app (${lang})`, async ({ page }) => {
     const fa = lang === "fa";
     await openConsole(page, lang, "/console/#sessions", 1280, MORE(lang));
-    const heads = page.locator("#sessions > .sec-head");
-    await expect(heads.first()).toBeVisible();
-    const titles = (await heads.locator(".sec-title").allTextContents()).map((x) => x.trim());
-    const want = fa ? ["سشن‌های کنسول", "ArcaneBot", "سایر"] : ["Console sessions", "ArcaneBot", "Others"];
-    expect(titles.filter((x) => want.includes(x))).toEqual(want);  // console's own first, then the app, Others last
-    expect(titles.at(-1)).toBe(fa ? "بیرون از دسترس (فقط مشاهده)" : "Out of access (view only)");
-    const app = () => page.locator('#sessions > .sec-head[data-sec="src:app:ArcaneBot"]');
-    await expect(app()).toHaveAttribute("aria-expanded", "true");
-    await expect(app().locator(".sec-count")).toHaveText(fa ? "(۲)" : "(2)");  // page digits
+    await expect(page.locator("#sessions .sec-head")).toHaveCount(0);
+    const labels = page.locator("#sessions > .list-label");
+    await expect(labels).toHaveText(fa ? ["گفت‌وگوهای عمومی", "بیرون از دسترس (فقط مشاهده)"] : ["General conversations", "Out of access (view only)"]);
+    expect(await page.locator("#sessions > *").first().evaluate((el) => el.classList.contains("list-label"))).toBe(true);
     const mr = page.locator("#sessions .sess", { hasText: "Unattended MR 8290 review" });
     await expect(mr).toBeVisible();
-    await app().click();
-    await expect(app()).toHaveAttribute("aria-expanded", "false");
-    await expect(mr).toHaveCount(0);
-    await page.reload();
-    await expect(app()).toHaveAttribute("aria-expanded", "false");  // kept in this browser
-    await expect(app().locator(".sec-count")).toHaveText(fa ? "(۲)" : "(2)");
-    await expect(mr).toHaveCount(0);
-    await expect(page.locator("#sessions .sess", { hasText: "Unattended MR 8292 review" })).toBeVisible();  // Others stays open
-    await app().click();
+    await page.locator("#source-filter").selectOption("app:ArcaneBot");
     await expect(mr).toBeVisible();
-    expect(await problems(page, { groups: [{ sel: '#sessions > .sec-head[data-sec="src:app:ArcaneBot"] > *' }] })).toEqual([]);
+    await expect(page.locator("#sessions .sess", { hasText: "Unattended MR 8292 review" })).toHaveCount(0);
+    for (const chip of await page.locator("#sessions .sess:not(.off) .sess-badge.app").all()) await expect(chip).toHaveText("ArcaneBot");
+    expect(await problems(page, { rows: ["#sessions > .sess, #sessions > .list-label"] })).toEqual([]);
   });
 }
 

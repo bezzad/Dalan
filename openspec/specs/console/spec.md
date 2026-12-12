@@ -1250,9 +1250,8 @@ be listed as a session; it is reached from its main session (CON-123, CON-124, C
 - **THEN** the reply is shown without it, the thread's state is "has a question", and the main session is told its question
 
 ### Requirement: CON-126 Threads inside their session
-The home and the Sessions tab SHALL list sessions only. A session with threads SHALL have a Threads icon button with
-their number, sized like Archive and just before it, that opens a sheet of its threads with their state; a tap opens
-one. The home SHALL list a main session while it or a thread of it is active or waiting.
+The Sessions tab SHALL list sessions only. A session with threads SHALL have a Threads icon button with their number,
+sized like Archive and just before it, that opens a sheet of its threads with their state; a tap opens one.
 
 #### Scenario: A session with two threads
 - **GIVEN** a main session with two threads, one working
@@ -1263,7 +1262,7 @@ one. The home SHALL list a main session while it or a thread of it is active or 
 #### Scenario: Home
 - **GIVEN** an idle main session whose thread is working
 - **WHEN** the home is shown
-- **THEN** the main session is in the active list with its Threads button, and the thread has no card
+- **THEN** it lists no session: it is an empty new chat (CON-191), and the thread has no card anywhere but its sheet
 
 ### Requirement: CON-127 Alignment in the console
 The console SHALL follow docs/UI.md "Alignment": rows of one list share both edges; icon buttons of one group (a
@@ -1331,22 +1330,6 @@ The console SHALL give every listed session a `source`: `console` when this cons
 #### Scenario: Made here
 - **WHEN** the console starts a session
 - **THEN** its source is `console`, whatever ran it
-
-### Requirement: CON-129 Sessions grouped by app, every section folds
-The Sessions tab SHALL show Waiting for you, Active sessions, Console sessions (the other sessions the console made), one section per other source app (most sessions first), Others, and Out of access. Each section's head SHALL be a button (title, count, chevron, `aria-expanded`) that folds or opens it; the choice SHALL be kept in this browser. The home's sections fold the same way, and heads follow CON-127.
-
-#### Scenario: Names
-- **WHEN** a section of a known source shows
-- **THEN** a section is named Claude Code, Claude Desktop, VS Code, Codex CLI or the app's own name, with its count in page digits
-
-#### Scenario: ArcaneBot's sessions
-- **GIVEN** three sessions made by ArcaneBot, one console session and one of unknown origin
-- **WHEN** the owner opens the Sessions tab
-- **THEN** there is a section "ArcaneBot (3)", a "Console sessions (1)" and an "Others (1)" last
-
-#### Scenario: Fold
-- **WHEN** the owner presses the head of "ArcaneBot"
-- **THEN** its cards hide, the head says `aria-expanded="false"`, and after a reload it is still folded
 
 ### Requirement: CON-130 The turn line of any session
 Opening a session SHALL show, after each finished turn, one muted line like a live turn's: ✓, the turn's time (from its first message to its last answer), its tokens (input, cache and output of each answer counted once) and its cost when Claude Code wrote a `cost-state` in that turn, then the hour. This SHALL be the same for sessions made by the console and elsewhere. A turn still running gets no line. The live line SHALL show the turn's tokens too.
@@ -2058,11 +2041,14 @@ The Settings page `#settings/plugins` SHALL show each plugin as a card in a grid
 - **THEN** the cards mirror and the page does not scroll sideways on a phone
 
 ### Requirement: CON-175 Chat list cards like the approved prototype
-A chat card in the Sessions list SHALL show the chat's title, then one line with its last prompt (none when unknown), then chips for its state, its provider and model and its project (icon, then name), then a last line with its own account and the time of its last use. Pin, Threads and Archive (or Delete) SHALL be small quiet icon buttons at the bottom end of the card, 36 px on a phone, and SHALL not cover the last line. What each button does SHALL not change.
+A chat card SHALL show the chat icon (a monitor for a local model), the title, one line of its last prompt (if known),
+a coloured state word (Ready, Working, Waiting on you, the usage limit…) with chips for its model, its app and its
+project, then its own account and the time of its last use. Pin, Threads and Archive (or Delete) SHALL be small quiet
+icon buttons at the bottom end of the card, 36 px on a phone, never covering the last line; what they do SHALL not change.
 
 #### Scenario: A card with a last prompt
 - **WHEN** a chat has a last prompt, the account "work" and a project
-- **THEN** the card shows its title, the prompt on one line, the model and project chips, and "work · time" last
+- **THEN** the card shows its title, the prompt on one line, the state, the model, app and project chips, and "work · time" last
 
 #### Scenario: Both languages
 - **WHEN** the page is Persian
@@ -2116,12 +2102,12 @@ The Projects tab of the console SHALL show one plain folder icon, as in the appr
 
 ### Requirement: CON-181 The Chat tab holds general chats
 As in the approved design, the Chat tab SHALL list general chats, never a project's main session or a thread. New chat
-SHALL sit under the list and start a chat of no project in the console's own chats folder (only this user, outside the
-console folder), with no project to pick, "General chat" under its title, no project gear and "Ask Dalan anything…" in
-its box. In Persian the tab is «گفت‌وگو».
+SHALL sit at the bottom of the column and start a chat of no project in the console's own chats folder (only this user,
+outside the console folder), with no project to pick, "General chat" under its title, no project gear and "Ask Dalan
+anything…" in its box. In Persian the tab is «گفت‌وگو».
 
 #### Scenario: New chat
-- **WHEN** the owner presses New chat under the Chat tab's list
+- **WHEN** the owner presses New chat at the bottom of the Chat tab's column
 - **THEN** a chat opens in the chats folder with no project, "General chat" under its title and no project gear
 - **AND** a main session's box says "Message the parent session…", a thread's "Message this thread…"
 
@@ -2237,3 +2223,24 @@ project row SHALL show its active threads, else its goal. New project SHALL sit 
 #### Scenario: No folder
 - **WHEN** the owner presses Create project with no folder
 - **THEN** the dialog says to add at least one folder and nothing is saved
+
+### Requirement: CON-191 The Chat tab as the approved design
+The Chat tab SHALL show Select on its title row, the app filter beside Search, one label "General conversations" over
+the cards (pinned, waiting, live, then the rest) and New chat at the bottom of the column. A new general chat SHALL show
+the day, the chat icon and "A little room to think" until its first message; its header SHALL have Archive. On a
+computer the Chat tab SHALL open a general chat, never a project's.
+
+#### Scenario: One label
+- **GIVEN** chats made by the console and by ArcaneBot, and one outside the allowed folders
+- **WHEN** the owner opens the Chat tab
+- **THEN** one label "General conversations" is over the cards, "Out of access" is last, and no section folds
+- **AND** picking ArcaneBot in the filter beside Search lists only ArcaneBot's chats
+
+#### Scenario: A new chat
+- **WHEN** the owner presses New chat at the bottom of the column
+- **THEN** the chat shows Today, the chat icon and "A little room to think" until the first message
+
+#### Scenario: Back to the Chat tab
+- **GIVEN** a computer showing a project's main session
+- **WHEN** the owner presses the Chat tab
+- **THEN** the general chat last opened opens beside the chat list
