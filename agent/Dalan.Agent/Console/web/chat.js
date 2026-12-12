@@ -531,7 +531,10 @@ function backToMain() {
 function popThreads(open) {
   const pop = $("#threads-pop"), b = $("#btn-threads");
   if (!pop || !b) return;
-  if (open && WIDE.matches && !PANE) return;  // CON-162: a wide screen has the column instead
+  if (WIDE.matches && !PANE) {  // CON-162: a wide screen has the column instead; the button tells the column's state
+    if (!pop.hidden) { pop.hidden = true; document.body.classList.remove("threads-page"); }
+    b.setAttribute("aria-expanded", String(threadsCol())); return;
+  }
   const was = !pop.hidden;
   setPopover(b, pop, open);
   document.body.classList.toggle("threads-page", open && !WS.matches);

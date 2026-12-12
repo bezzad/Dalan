@@ -2245,10 +2245,10 @@ for (const lang of ["en", "fa"] as const) {
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
     await page.goto("/console/");
     await openProject(page);
-    await page.locator("#input").fill("hello");
-    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
-    await expect.poll(() => page.evaluate("S.sid")).toBeTruthy();
-    const sid = await page.evaluate("S.sid");
+    await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
+    expect(await page.evaluate("S.sid")).toBeNull();  // a new chat of the project
+    const sid = "aaaaaaa3-bbbb-cccc-dddd-eeeeeeeeeeee";
+    await page.evaluate((id) => { (window as any).addUser("hello"); (window as any).onEvent({ t: "init", sid: id }); }, sid);  // its first message
     await expect.poll(() => page.evaluate("S.st.project_mains.ArcaneBot")).toBe(sid);  // read again once the chat had its id
     await openProject(page);
     expect(await page.evaluate("S.sid")).toBe(sid);
