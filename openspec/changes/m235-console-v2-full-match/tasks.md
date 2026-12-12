@@ -31,7 +31,7 @@ files `console-v2/m235/`.
 - [ ] C5 Thread result | proto: only the result card under the arrow | app: also a dashed box with the raw "[Console thread] The thread … is done" text
 - [ ] C6 Under each answer | proto: copy and details (i) | app: copy only
 - [ ] C7 Context popover | proto: big percent, meter, current / capacity / remaining / cumulative tokens | app: two lines
-- [ ] C8 "Session continues" line | proto: none | app: shown
+- [x] C8 (m238) "Session continues" line | proto: none | app: shown
 - [ ] C9 Mic | proto: plain mic; dictation language in its menu | app: "EN"/"FA" badge on the mic
 - [ ] C10 Chat header project tile | proto: the project's icon tile at the start | app: same (ok); check sizes
 
@@ -45,13 +45,13 @@ files `console-v2/m235/`.
 - [ ] E2 Empty thread | proto: Today line, icon, title and one line | app: blank
 
 ## F. Chat tab (general chats)
-- [ ] F1 List head | proto: check (select) on the title row beside collapse; search with magnifier; "All apps" beside search (phone too) | app: check beside search; no apps select on phone
-- [ ] F2 Sections | proto: one label "GENERAL CONVERSATIONS" (small caps label) | app: folding groups Pinned / Waiting / Active
-- [ ] F3 Card | proto: chat icon (monitor for a local model), title, preview, state word (Ready / Waiting on you / Limit reached in colour) + model chip + app chip, "account · time", small pin and archive at the bottom end; selected = brand border + tint | app: no icon, provider + model chips, big filled pin
-- [ ] F4 "New chat" | proto: fixed at the bottom over a divider | app: after the list
-- [ ] F5 Chat header | proto: chat icon tile, title, "General chat", account chip, archive, ⋯ | app: no tile, no archive
-- [ ] F6 Empty chat | proto: Today line, chat icon, "A little room to think", one line | app: title "New chat" and a long explanation
-- [ ] F7 Desktop Chat tab | proto: opens a general chat | app: can show a project's main session beside the chat list
+- [x] F1 (m238) List head | proto: check (select) on the title row beside collapse; search with magnifier; "All apps" beside search (phone too) | app: check beside search; no apps select on phone
+- [x] F2 (m238) Sections | proto: one label "GENERAL CONVERSATIONS" (small caps label) | app: folding groups Pinned / Waiting / Active
+- [x] F3 (m238) Card | proto: chat icon (monitor for a local model), title, preview, state word (Ready / Waiting on you / Limit reached in colour) + model chip + app chip, "account · time", small pin and archive at the bottom end; selected = brand border + tint | app: no icon, provider + model chips, big filled pin
+- [x] F4 (m238) "New chat" | proto: fixed at the bottom over a divider | app: after the list
+- [x] F5 (m238) Chat header | proto: chat icon tile, title, "General chat", account chip, archive, ⋯ | app: no tile, no archive
+- [x] F6 (m238) Empty chat | proto: Today line, chat icon, "A little room to think", one line | app: title "New chat" and a long explanation
+- [x] F7 (m238) Desktop Chat tab | proto: opens a general chat | app: can show a project's main session beside the chat list
 
 ## G. Terminal
 - [ ] G1 Tabs | proto: raised tabs joined to the toolbar, status dot, ×; square + at the start | app: bordered pills
@@ -102,3 +102,7 @@ files `console-v2/m235/`.
 
 ## R. Console
 - [ ] R1 Hero "Dalan Console v2"; Restart / Hard refresh / Updates buttons with icons; "Check for update" row in Maintenance; short notes
+
+## Status (2026-12-12)
+- Merged: A1-A10 (m236, PR 499), B1-B6 (m237, PR 500), F1-F7 and C8 (m238, CON-191, see the PR "Console chat list cards").
+- Open: C1-C7, C9-C10, D1-D3, E1-E2, G-R. Next free: m239, CON-192.

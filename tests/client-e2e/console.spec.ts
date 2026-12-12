@@ -1,4 +1,4 @@
-// Rules: CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -126,10 +126,11 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     });
     await openSessions(page, language, theme);
     const cards = page.locator("#sessions .sess:not(.off)");
-    await expect(cards.first().locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);
+    await expect(cards.first().locator(".sess-ai .sess-badge.model")).toHaveText(["Claude"]);  // CON-191: no model known: its engine
     await expect(cards.first().locator(".sess-meta")).toContainText("work");   // CON-175: the account is on the last line
-    await expect(cards.nth(1).locator(".sess-ai .sess-badge")).toHaveText(["Claude"]);   // no default account
-    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge")).toHaveText(["Ollama", "gemma4"]);
+    await expect(cards.nth(1).locator(".sess-ai .sess-badge.model")).toHaveText(["Claude"]);   // no default account
+    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-ai .sess-badge.model")).toHaveText(["gemma4"]);
+    await expect(cards.filter({ hasText: "Local one" }).locator(".sess-icon svg.icon-monitor")).toHaveCount(1);  // CON-191: a local model's chat
     const first = cards.first();
     // the title's text and the chips row's first box start at the same edge
     const edge = async (sel: string, text: boolean) => {
@@ -2396,8 +2397,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.route("**/console/api/sessions/pin", async route => { pins.push(route.request().postDataJSON()); await route.fulfill({ json: { ok: true } }); });
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
     await page.goto("/console/#sessions");
-    const heads = page.locator("#sessions > .sec-head");
-    await expect(heads.first()).toContainText(lang === "fa" ? "سنجاق‌شده" : "Pinned");
+    await expect(page.locator("#sessions > .list-label")).toHaveText(lang === "fa" ? "گفت‌وگوهای عمومی" : "General conversations");  // CON-191: one label
     const card = (title: string) => page.locator("#sessions .sess", { hasText: title });
     await expect(page.locator("#sessions .sess").first()).toContainText("Session two");
     // Pin sits inside the card, before Archive (still the outermost)
@@ -2414,10 +2414,11 @@ for (const lang of ["en", "fa"] as const) {
     // the app filter beside Search: All apps and each app; a pick keeps only its chats
     const filter = page.locator(".list-head > #source-filter");
     await expect(filter).toBeVisible();
-    // on a phone Search has its own row; the filter shares the next with the list's buttons, on one centre line
+    // CON-191: on a phone too the filter sits beside Search, on one centre line; Select is on the title row
     const s = (await page.locator("#search").boundingBox())!, f = (await filter.boundingBox())!, b = (await page.locator("#btn-select").boundingBox())!;
-    expect(f.y).toBeGreaterThanOrEqual(s.y + s.height);
-    expect(Math.abs((b.y + b.height / 2) - (f.y + f.height / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs((s.y + s.height / 2) - (f.y + f.height / 2))).toBeLessThanOrEqual(1);
+    expect(b.y + b.height).toBeLessThanOrEqual(s.y);
+    await expect(page.locator("#view-sessions .panel-head #btn-select")).toBeVisible();
     expect(f.height).toBe(s.height);
     expect((await filter.locator("option").evaluateAll(o => o.map(x => (x as HTMLOptionElement).value))).sort()).toEqual(["", "console", "vscode"]);  // by name in the page language
     await filter.selectOption("vscode");
@@ -3335,7 +3336,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(cards.filter({ hasText: "Ideas for the weekend" })).toHaveCount(1);
     await expect(cards.filter({ hasText: "Session one" })).toHaveCount(0);  // the project's main session lives in Projects
     await expect(page.locator('.tabs [data-view="chat"] span')).toHaveText(lang === "en" ? "Chat" : "گفت‌وگو");
-    await page.locator("#sessions #btn-new").click();  // under the list, as the design
+    await page.locator("#view-sessions .list-foot #btn-new").click();  // CON-191: at the bottom of the column, over a line
     await expect(page.locator("#chat-project")).toHaveText(lang === "en" ? "General chat" : "گفت‌وگوی عمومی");
     await expect(page.locator("#btn-gear")).toBeHidden();
     await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Ask Dalan anything…" : "پیامت را بنویس…");
