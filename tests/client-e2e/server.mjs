@@ -127,7 +127,7 @@ function domainAnswer(request, path) {
 const consoleWeb = join(uiRoot, "agent/Dalan.Agent/Console/web");
 const consoleAnswers = {
   "/console/api/state": { user: "test", csrf: "x", accounts: [{ name: "pc", label: "pc", added: "", note: "" }], workspaces: [], projects: [{ name: "ArcaneBot", folders: ["/work/arcane"] }],
-    shell_enabled: false, default_account: "pc", version: { status: "ok", installed: "2.1.0", message: "" }, chats: [], terms: [],
+    shell_enabled: false, default_account: "pc", chats_dir: "/home/test/.local/share/dalan/console-chats", version: { status: "ok", installed: "2.1.0", message: "" }, chats: [], terms: [],
     models: { claude: ["default"], codex: ["gpt-5"], efforts: { claude: ["default"], codex: ["medium"] }, codex_installed: false },
     main_defaults: { engine: "claude", mode: "auto", "model.claude": "default", "model.codex": "default", "model.cloud": "default", "effort.claude": "default", "effort.codex": "default" }, main_saved: false },  // CON-142
   "/console/api/usage": [], "/console/api/sessions": [
