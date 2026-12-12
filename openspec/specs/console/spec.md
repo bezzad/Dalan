@@ -646,8 +646,9 @@ The console SHALL have a Token history page, opened from ⚙︎ Settings and the
 - **THEN** the Chat card's model picker shows only the models that are on, with the custom one, and nothing scrolls sideways
 
 ### Requirement: CON-75 One account menu for the app and for a chat
-The console SHALL have one account menu, opened from the header (CON-119): for the app's default (new sessions only)
-outside a chat, and for that chat only inside one. A pick in one SHALL NOT change the other. Its rows SHALL be the
+The console SHALL have one account menu for a chat, opened from its account button (CON-119); outside a chat the header
+shows the app's default, whose panel shows only its usage (CON-182) and whose default is picked in Settings. A chat's pick
+SHALL NOT change the app's default. Its rows SHALL be the
 Claude accounts with their usage, then the local models that are on. "This PC" SHALL be listed only while it is in
 use. The menu SHALL fit the screen.
 
@@ -660,9 +661,9 @@ use. The menu SHALL fit the screen.
 
 #### Scenario: The app's default from the header
 - **GIVEN** no chat is open
-- **WHEN** the owner opens the header's menu and picks a local model
-- **THEN** the same rows are shown as in a chat's menu, with Token history under them
-- **AND** new sessions start with that model, and an open session keeps its own model
+- **WHEN** the owner opens the header's panel
+- **THEN** it shows the default account's usage with Token history and AI accounts under it, and no account to pick
+- **AND** new sessions start on the default picked in Settings, and an open session keeps its own
 
 #### Scenario: This PC is not listed
 - **GIVEN** the accounts This PC and Work, and Work is in use
@@ -1744,7 +1745,7 @@ number in its own window's colour; its popover SHALL be a non-modal dialog that 
 #### Scenario: A panel that does not block
 - **WHEN** the owner opens the usage panel
 - **THEN** it is a dialog with `aria-modal="false"`, the chosen account under its title, Close, and Token history
-  and Manage accounts at its foot
+  and AI accounts at its foot
 - **AND** a tab under it works at once and closes the panel
 
 ### Requirement: CON-158 Settings as in the approved design
@@ -2106,3 +2107,13 @@ The Projects tab of the console SHALL show one plain folder icon, as in the appr
 #### Scenario: One folder
 - **WHEN** the console shows its tab bar
 - **THEN** the Projects tab icon is a single folder shape
+
+### Requirement: CON-182 The usage panel of the approved design
+The header rings' panel SHALL show, as the approved design, "Account usage" with the account and its engine under it,
+the account's 5-hour and 7-day windows, each with its "% used", a bar and its reset, then Token history and AI accounts.
+It SHALL list no other account; a local model SHALL show its name and no invented limits.
+
+#### Scenario: One account's windows
+- **GIVEN** the default account Work at 30% of its 5 hours and 90% of its week
+- **WHEN** the owner opens the header's panel
+- **THEN** it shows "Work · Claude", "5-hour window 30% used" and "7-day window 90% used" in red, and no account list

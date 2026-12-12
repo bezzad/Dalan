@@ -1,4 +1,4 @@
-// Rules: CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-182, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1794,8 +1794,14 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(pop).toBeVisible();
     await expect(pop).toHaveAttribute("role", "dialog");
     await expect(pop).toHaveAttribute("aria-modal", "false");
-    await expect(pop.locator(".pop-title .note")).toHaveText("Work");
+    await expect(pop.locator(".pop-title .note")).toHaveText("Work · Claude");
     await expect(pop.locator(".pop-actions .button")).toHaveCount(2);
+    // CON-182: as the approved design, the two windows of that account, each with "% used" and its reset
+    await expect(pop.locator(".usage-meters .meter")).toHaveCount(2);
+    await expect(pop.locator(".usage-meters .meter-label")).toHaveText(lang === "fa" ? ["بازهٔ ۵ ساعته", "بازهٔ ۷ روزه"] : ["5-hour window", "7-day window"]);
+    await expect(pop.locator(".usage-meters .meter b").nth(1)).toHaveText(lang === "fa" ? "۹۰٪ مصرف‌شده" : "90% used");
+    await expect(pop.locator(".usage-meters .meter").nth(1)).toHaveClass(/bad/);
+    await expect(pop.locator(".account-option")).toHaveCount(0);  // no account list: the default is picked in Settings
     expect(await page.evaluate(() => document.querySelector("dialog[open]") === null)).toBe(true);
     const box = (await pop.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -1842,15 +1848,15 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect.poll(() => page.evaluate("S.model")).toBe("ollama:qwen3");
     await expect(chip).toContainText("qwen3");
     await expect(chip.locator(".ring")).toHaveCount(0);
-    // on the sessions list the header is the app's default, with the same rows and Token history, inside the screen
+    // on the sessions list the header is the app's default; its panel (CON-182) shows that account's usage only, inside the screen
     await tab("sessions");
     await expect(chip).toBeHidden();
     await head.click();
     const pop = page.locator("#usage-pop");
     await expect(pop).toBeVisible();
-    expect(await choices("#usage-pop")).toEqual(["work", "ollama:qwen3"]);
+    await expect(pop.locator(".account-option")).toHaveCount(0);
+    await expect(pop.locator(".pop-title .note")).toHaveText("Work · Claude");
     // the chat's pick never changes the app's default (CON-75): the header still shows Work
-    await expect(pop.locator('[data-choice="work"] [aria-pressed="true"]')).toHaveCount(1);
     await expect(head.locator(".ring")).toHaveCount(1);
     await expect(page.locator("#top-setup")).not.toContainText("qwen3");
     expect(await page.evaluate(() => (S.st.main_defaults["model.claude"] as string) ?? "")).not.toContain("qwen3");
@@ -1862,17 +1868,6 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.keyboard.press("Escape");
     await expect(pop).toBeHidden();
     await expect(head).toBeFocused();
-    // in the header, the local model becomes the default of new sessions; the open chat keeps its own
-    await head.click();
-    await pop.locator('[data-choice="ollama:qwen3"]').click();
-    await expect(pop).toBeHidden();
-    await expect(head).toContainText("qwen3");
-    await expect(page.locator("#top-setup")).toContainText("qwen3");
-    // and back to Work: the open chat keeps its local model
-    await head.click();
-    await pop.locator('[data-choice="work"]').click();
-    await expect(pop).toBeHidden();
-    await expect(head.locator(".ring")).toHaveCount(1);
     await expect(head.locator(".usage-num")).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");
     await expect(head).toHaveText(lang === "fa" ? "۱۰% · ۲۰%" : "10% · 20%");  // only the numbers: no "null" before them
     await tab("chat");
