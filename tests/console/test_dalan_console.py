@@ -2736,6 +2736,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             s, _, _ = self.chat(cwd=chats, project="", account="pc", engine="claude")
             try:
                 s.until(lambda e: e.get("t") == "state")
+                argv_of(lambda a: True)  # the fake has written its line
                 run = [x for x in fake_log() if "argv" in x][-1]
                 self.assertEqual(run["path"].split(":")[0], str(local.parent))  # its folder first on PATH (node of an npm install)
                 self.assertEqual(run["cwd"], chats)  # a general chat runs in the console's own folder, no folder of the owner's
