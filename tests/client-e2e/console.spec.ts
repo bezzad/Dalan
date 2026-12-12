@@ -2165,7 +2165,7 @@ for (const lang of ["en", "fa"] as const) {
 
 // CON-152: one main session per project: its badge, the owner's pick, and the home's first message goes to it
 for (const lang of ["en", "fa"] as const) {
-  test(`CON-152 the project's main session: badge, Make main, and the home sends to it (${lang})`, async ({ page }) => {
+  test(`CON-152 the project's main session: badge, no question, and the home sends to it (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee", other = "aaaaaaa1-bbbb-cccc-dddd-eeeeeeeeeeee";
     const posts: any[] = [];
@@ -2188,16 +2188,12 @@ for (const lang of ["en", "fa"] as const) {
     await expect(card(other)).toHaveCount(1);
     await expect(card(main)).toHaveCount(0);  // CON-181: the main session lives in the Projects tab, not in the Chat tab
     await expect(card(other).locator(".sess-main")).toHaveCount(0);
-    // another chat of the project says it is not the main one, and one button makes it so
+    // another chat of the project asks nothing: no note and no button (the owner's message there makes it the main one)
     await card(other).click();
     await expect.poll(() => page.evaluate("S.sid")).toBe(other);
-    const note = page.locator("#main-note");
-    await expect(note).toBeVisible();
-    await expect(note).toContainText(lang === "fa" ? "سشن اصلی پروژه‌ی ArcaneBot نیست" : "not the main session of ArcaneBot");
-    await note.locator("button.small").click();
-    await expect.poll(() => posts.length).toBe(1);
-    expect(posts[0]).toEqual({ sid: other });
-    await expect(note).toBeHidden();
+    await expect(page.locator("#main-note")).toHaveCount(0);
+    await expect(page.getByText(lang === "fa" ? "سشن اصلی شود" : "Make it the main session")).toHaveCount(0);
+    expect(posts).toEqual([]);
     // the home: the project's first message opens its main session, not a new one
     await page.goto("/console/");
     await openProject(page);

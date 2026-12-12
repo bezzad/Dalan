@@ -1187,6 +1187,8 @@ class Console(unittest.TestCase):
             prompt = lambda argv: argv[argv.index("--append-system-prompt") + 1]
             first = argv_of(lambda a: main in a)
             self.assertIn("[[console:thread]]", prompt(first))  # the main session is the orchestrator
+            self.assertIn("step by step in the chat", prompt(first))  # it does a chat-like task with the owner itself
+            self.assertIn("everything else goes to threads", prompt(first))
             self.assertEqual(first[first.index("--model") + 1], "claude-sonnet-5-5")
             s.send({"t": "send", "id": "th1", "text": "thread Fix login|fix the login page"})
             said, seen = s.until(lambda e: e.get("t") == "assistant")
@@ -1390,24 +1392,18 @@ class Console(unittest.TestCase):
                 s.close()
             st = json.loads(self.req("GET", "/api/state", h)[2])
             self.assertEqual(st["project_mains"].get("work"), a)
-            # a second chat of the same project: its markers stay text, nothing is queued for it
+            # a second chat of the same project: opening it asks nothing and changes nothing yet
             s, h, csrf = self.chat(sid=b, account="pc", engine="claude", project="work")
             try:
                 s.until(lambda e: e.get("t") == "state")
-                s.send({"t": "send", "id": "m2", "text": self.say("Me too.", self.hand("Solo B", "worker sb"))})
-                said, _ = s.until(lambda e: e.get("t") == "assistant")
-                self.assertIn("[[console:thread]]", said["text"])
-                self.assertFalse(said.get("threads"))
-                time.sleep(0.5)
-                self.assertEqual(self.threads_of(b, h), {})
-                self.assertEqual(list(self.threads_of(a, h)), ["Solo A"])
                 self.assertEqual({x["id"]: x["main"] for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] in (a, b)}, {a: True, b: False})
-                # the owner makes B the main one: from its next answer it hands tasks
-                self.assertEqual(self.post("/api/projects/main", {"sid": b}, h, csrf)[0], 200)
-                s.send({"t": "send", "id": "m3", "text": self.say("Now me.", self.hand("Solo B", "worker sb"))})
+                # the owner writes in B: B is the main session at once, and this answer already hands tasks
+                s.send({"t": "send", "id": "m2", "text": self.say("Now me.", self.hand("Solo B", "worker sb"))})
                 said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "Now me.")
                 self.assertEqual(said["threads"], ["Solo B"])
                 self.wait_threads(b, h, lambda t: "Solo B" in t)
+                self.assertEqual(list(self.threads_of(a, h)), ["Solo A"])
+                self.assertEqual({x["id"]: x["main"] for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] in (a, b)}, {a: False, b: True})
                 self.assertIn('"project_main"', cli("audit", "300")[1])
             finally:
                 s.close()
