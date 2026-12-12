@@ -1,4 +1,4 @@
-// Rules: CON-107, CON-108, CON-109, CON-110, CON-111, CON-93, CON-175
+// Rules: CON-191, CON-107, CON-108, CON-109, CON-110, CON-111, CON-93, CON-175
 // The A3.1a session card in a real browser: rows, the project signature on the last row, PR badges and their tooltip,
 // origin borders, one action, select mode, both languages and themes, phone to desktop. Screenshots go to
 // test-results/session-card (CI keeps them as an artifact).
@@ -91,18 +91,20 @@ for (const lang of ["fa", "en"] as const) {
 }
 
 for (const lang of ["fa", "en"] as const) {
-  test(`CON-107 CON-175 rows: state, provider / model, project chip, account and time, no id (${lang})`, async ({ page }) => {
+  test(`CON-107 CON-175 CON-191 rows: chat icon, state word, model and app chips, project chip, account and time, no id (${lang})`, async ({ page }) => {
     await load(page, lang, "light");
     const fa = lang === "fa";
     const badges = (id: string) => card(page, id).locator(".sess-ai .sess-badge");
-    await expect(badges(IDS.wait)).toHaveText(["Claude", "Opus"]);
-    await expect(badges(IDS.work)).toHaveText(["Ollama", "gemma4"]);
-    await expect(badges(IDS.locked)).toHaveText(["Claude"]);                       // unknown model and account left out
-    await expect(card(page, IDS.wait).locator(".sess-state")).toHaveText(fa ? "منتظر جواب شما" : "waiting for your answer");
+    await expect(badges(IDS.wait)).toHaveText(["Opus", "ArcaneBot"]);             // CON-191: the model, then the app
+    await expect(badges(IDS.work)).toHaveText(["gemma4", fa ? "کنسول" : "Console"]);
+    await expect(badges(IDS.locked)).toHaveText(["Claude", fa ? "سایر" : "Others"]);  // unknown model: its engine; unknown account left out
+    await expect(card(page, IDS.work).locator(".sess-icon svg.icon-monitor")).toHaveCount(1);  // a local model: the monitor
+    await expect(card(page, IDS.wait).locator(".sess-icon svg.icon-chat")).toHaveCount(1);     // else the chat icon
+    await expect(card(page, IDS.wait).locator(".sess-state.wait")).toHaveText(fa ? "منتظر پاسخ شما" : "Waiting on you");
     await expect(card(page, IDS.work).locator(".sess-state")).toHaveText(fa ? "در حال کار" : "Working");
     await expect(card(page, IDS.limited).locator(".sess-state.limited")).toBeVisible();
     await expect(card(page, IDS.locked).locator(".sess-state.locked")).toBeVisible();
-    await expect(card(page, IDS.idle).locator(".sess-state")).toHaveCount(0);       // idle: no state, only its time
+    await expect(card(page, IDS.idle).locator(".sess-state")).toHaveText(fa ? "آماده" : "Ready");  // CON-191: a chat at rest is Ready
     await expect(card(page, IDS.idle).locator(".sess-time")).toBeVisible();
     const old = [IDS.arch, IDS.arch2];  // CON-165: under the Archived filter
     for (const id of Object.values(IDS).filter(id => !old.includes(id))) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
@@ -117,7 +119,7 @@ for (const lang of ["fa", "en"] as const) {
     const title = card(page, IDS.wait).locator(".sess-title");
     await expect(title).toHaveAttribute("title", sessions(lang)[0].title);
     await archived(page);
-    await expect(badges(IDS.arch)).toHaveText(["Codex", "gpt-5"]);
+    await expect(badges(IDS.arch)).toHaveText(["gpt-5", fa ? "کنسول" : "Console"]);
     await expect(card(page, IDS.arch).locator(".sess-state")).toHaveText(fa ? "بایگانی‌شده" : "Archived");
     for (const id of old) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
   });
@@ -279,15 +281,21 @@ for (const lang of ["fa", "en"] as const) {
   });
 }
 
-test("CON-107 the home's compact list uses the same card, without its action", async ({ page }) => {
-  await load(page, "fa", "dark", { width: 375, height: 740 }, "/console/");
-  const cards = page.locator("#home-active .sess");
-  await expect(cards.first()).toBeVisible();
-  await expect(page.locator("#home-active .sess-act")).toHaveCount(0);
-  await expect(page.locator("#home-active .sess-sig").first()).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await page.screenshot({ path: `${SHOTS}/home-fa-dark-375x740.png`, fullPage: true, animations: "disabled" });
-});
+for (const lang of ["fa", "en"] as const) {
+  test(`CON-191 a new general chat shows the empty state until its first message (${lang})`, async ({ page }) => {
+    await load(page, lang, "dark", { width: 375, height: 740 }, "/console/#sessions");
+    await page.locator("#btn-new").click();                                  // New chat, at the bottom of the column
+    const empty = page.locator("#home .chat-empty");
+    await expect(empty).toBeVisible();
+    await expect(empty.locator("h1")).toHaveText(lang === "fa" ? "فضایی برای فکرکردن" : "A little room to think");
+    await expect(page.locator("#home .time-sep")).toHaveText(lang === "fa" ? "امروز" : "Today");
+    await expect(page.locator("#home .sess")).toHaveCount(0);                // no list of chats there: the list has them
+    await page.evaluate(() => (window as any).add("hello", "msg user"));
+    await expect(empty).toBeHidden();
+    await expect(page.locator("#messages")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
 
 for (const lang of ["fa", "en"] as const) {
   for (const theme of ["light", "dark"] as const) {
