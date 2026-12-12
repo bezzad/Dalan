@@ -1,4 +1,4 @@
-// Rules: CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -2661,11 +2661,35 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#set-plugins-n")).toHaveText(lang === "fa" ? "۱ نصب نشده" : "1 missing");
     await page.goto("/console/#settings/plugins");
     const rtk = page.locator('#card-plugins [data-plugin="rtk"]');
-    await expect(rtk).toContainText(lang === "fa" ? "نصب نیست" : "Not installed");
+    await expect(rtk).toContainText(lang === "fa" ? "در دسترس" : "Available");  // CON-184: the design's words
     await expect(page.locator('#card-plugins [data-plugin="caveman"] .install')).toHaveCount(0);
     await expect(rtk.locator("a.button")).toHaveAttribute("href", "https://github.com/rtk-ai/rtk");
     await rtk.locator(".install").click();
     await expect.poll(() => asked).toBe("rtk");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  // CON-184: the Plugins page shows the built-in catalog for one project, with its switch and count
+  test(`CON-184 Plugins page is the catalog of one project with switches (${lang})`, async ({ page }) => {
+    const ids = ["frontend-design", "playwright", "openspec", "rtk", "codebase-memory", "code-review", "pr-review-toolkit", "feature-dev", "security-guidance", "code-simplifier", "context7", "caveman"];
+    const tools = (on: string[]) => ids.map((id) => ({ id, url: "https://github.com/o/" + id, group: "code", on: on.includes(id), job: null }));
+    const list = { missing: 0, plugins: [{ id: "rtk", url: "https://github.com/rtk-ai/rtk", installed: true, can_install: true, job: null }],
+      projects: [{ name: "ArcaneBot", folder: "/tmp", tools: tools(["rtk", "openspec"]) }, { name: "Shop", folder: "/tmp/s", tools: tools([]) }] };
+    let asked: any = null;
+    await page.route("**/console/api/plugins", route => route.fulfill({ json: list }));
+    await page.route("**/console/api/projects/tool", async route => { asked = route.request().postDataJSON(); await route.fulfill({ json: { ok: true } }); });
+    await page.addInitScript(l => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.goto("/console/#settings/plugins");
+    const card = page.locator("#card-plugins");
+    await expect(card.locator(".plugin-card")).toHaveCount(12);
+    await expect(card.locator(".plugin-card").first()).toHaveAttribute("data-plugin", "rtk");  // the design's order
+    await expect(card.locator(".plugin-toolbar .status-pill")).toHaveText(lang === "fa" ? "۲ فعال" : "2 enabled");
+    await expect(card.locator('[data-plugin="openspec"] input.switch')).toBeChecked();
+    await expect(card.locator('[data-plugin="openspec"] .plugin-status')).toHaveText(lang === "fa" ? "برای این پروژه فعال است" : "Enabled for this project");
+    await card.locator('[data-plugin="playwright"] input.switch').click();
+    await expect.poll(() => asked).toEqual({ project: "ArcaneBot", tool: "playwright", on: true });
+    await card.locator("#plugin-project").selectOption("Shop");
+    await expect(card.locator(".plugin-toolbar .status-pill")).toHaveText(lang === "fa" ? "۰ فعال" : "0 enabled");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 

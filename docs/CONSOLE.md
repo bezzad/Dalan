@@ -180,9 +180,10 @@ After idle time, an account switch or a full account, the whole chat is read aga
   errors show as one red note, never as Claude's answer; they stay out of carries, the other engine's context and a
   thread's result, and `/compact` is told to leave them out. A thread stopped by the limit says "Usage limit reached ·
   resets 14:30" on its card; its main session is not sent the limit text.
-- **Plugins** (CON-102, ⚙︎ Settings › Plugins): codebase-memory, RTK and caveman, installed or not; Install runs the
-  plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
-- **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 11 on"; open, a toggle
+- **Plugins** (CON-102, CON-184, ⚙︎ Settings › Plugins): pick a project, then a card per built-in plugin with that
+  project's switch (the same toggle as below) and its status; codebase-memory, RTK and caveman also show Install, which
+  runs the plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
+- **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 12 on"; open, a toggle
   chip per plugin in two columns, Design then Code (`project_tools` setting, `plugins tools JSON`). All work in the
   project's first folder. On gets the latest version first; off changes only that project:
   - OpenSpec: `openspec init --tools claude --scope project`; off removes `.claude/skills/openspec-*` and
