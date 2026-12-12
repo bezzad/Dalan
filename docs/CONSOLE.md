@@ -183,6 +183,10 @@ After idle time, an account switch or a full account, the whole chat is read aga
 - **Plugins** (CON-102, CON-184, ⚙︎ Settings › Plugins): pick a project, then a card per built-in plugin with that
   project's switch (the same toggle as below) and its status; codebase-memory, RTK and caveman also show Install, which
   runs the plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
+- **Custom plugins** (CON-185, ⚙︎ Settings › Plugins › Add custom plugin): a remote MCP server, a local MCP server or a
+  Claude Code plugin from a marketplace, saved on the PC (`custom_plugins`). Its switch turns it on for the picked project
+  in its first folder with Claude's own CLI at local scope (`claude mcp add --scope local`, or `claude plugin marketplace
+  add` then `claude plugin install --scope local`); only the names of variables are kept, never their values.
 - **A project's plugins** (CON-103, CON-117, ⚙︎ Settings › Projects): one folded row "Plugins · 3 of 12 on"; open, a toggle
   chip per plugin in two columns, Design then Code (`project_tools` setting, `plugins tools JSON`). All work in the
   project's first folder. On gets the latest version first; off changes only that project:
@@ -455,6 +459,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/close` | Close a chat or a terminal |
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33); GET also gives `pending`, the proposals of open chats |
 | POST `/api/memory/answer` | Answer a proposal from the page: `{id, scope: all\|project\|"", project}` (CON-164) |
+| POST `/api/plugins/custom`, `/api/plugins/custom/remove` | Add or edit one of the owner's own plugins (`id` to edit; `project` and `enable` to turn a new one on), or remove one (`id`; CON-185) |
 | GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
