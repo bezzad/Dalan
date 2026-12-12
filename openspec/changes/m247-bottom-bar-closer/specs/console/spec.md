@@ -1,11 +1,9 @@
 ## ADDED Requirements
 
 ### Requirement: CON-201 The phone's bottom bar sits close to the bottom edge
-On a phone the floating bottom bar (CON-188) SHALL leave only a small gap under it: `--space-s` (8px) on a screen
-with no home bar. On a screen with a home bar (an iPhone, installed or in Safari) the bar SHALL go into the home-bar
-inset and keep only `--console-space-sm` (12px) of it, so it clears the home indicator without the whole inset as an
-empty band; never less than `--space-s`. Toasts SHALL stay above the bar. The console's own rule replaces the site's
-"larger of 12px and the home bar" for this bar only.
+On a phone the floating bottom bar (CON-188) SHALL leave only `--space-s` (8px) under it when there is no home bar.
+With a home bar it SHALL go into the inset and keep only `--console-space-sm` (12px) of it, never less than 8px.
+Toasts SHALL stay above the bar. This replaces the site's "larger of 12px and the home bar" for this bar only.
 
 #### Scenario: No home bar
 - **WHEN** the console opens at 390 by 844 on a screen with no home-bar inset
