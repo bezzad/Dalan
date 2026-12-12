@@ -1933,11 +1933,11 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
                {"name": "X", "kind": "claude", "source": "not a repo", "plugin": "p"},
                {"name": "X", "kind": "shell"}]
         for b in bad:
-            self.assertEqual(self.post("/api/plugins/custom", b, h, csrf)[0], 400, b)
+            self.assertEqual(self.post("/api/plugins/custom", b, h, csrf)[0], 409, b)  # refused with its reason
         custom = lambda g, i: next(x for x in next(p for p in g["projects"] if p["name"] == "work")["custom"] if x["id"] == i)
         self.assertEqual(self.post("/api/plugins/custom", {"name": "Docs Server", "kind": "remote", "url": "https://mcp.example.com/mcp",
                                                            "auth": "bearer", "token_var": "DOCS_TOKEN", "project": "work", "enable": True}, h, csrf)[0], 200)
-        self.assertEqual(self.post("/api/plugins/custom", {"name": "docs server", "kind": "local", "command": "npx"}, h, csrf)[0], 400)  # same name
+        self.assertEqual(self.post("/api/plugins/custom", {"name": "docs server", "kind": "local", "command": "npx"}, h, csrf)[0], 409)  # same name
         self.assertEqual(self.wait_job(h, lambda g: custom(g, "docs-server"))["state"], "ok")
         add = [x["mcp"] for x in fake_log() if "mcp" in x][-1]
         self.assertEqual(add, ["add", "--scope", "local", "--transport", "http", "--header", "Authorization: Bearer ${DOCS_TOKEN}", "docs-server", "https://mcp.example.com/mcp"])
