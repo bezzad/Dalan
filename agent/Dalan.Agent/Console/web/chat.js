@@ -1074,7 +1074,8 @@ function onEvent(ev) {
       else switchAnswered(ev);
       chatBar(); break;
     case "init": if (ev.sid && !S.sid) { S.sid = ev.sid; store.set("last", { id: ev.sid, cwd: S.cwd, title: S.title }); loadThreads();
-      if (S.pending) S.pending.key = ev.sid; } break;
+      if (S.pending) S.pending.key = ev.sid;
+      if (S.project) readMains(); } break;  // CON-200: the PC may have made it the project's main session
     case "user": { const el = addUser(ev.text, ev.images, ev.from); stamp(el, ev.at);
       if (ev.from === "console") threadRefs([reportedTitle(ev.text)].filter(Boolean), true, el, "");  // CON-148: the thread's result
       $("#messages").scrollTop = 1e9; break; }
@@ -1116,6 +1117,10 @@ function onEvent(ev) {
     case "error": if (ev.fatal) { S.closing = true; S.why = ev.text; S.ws?.close(); }
       if (ev.locked && S.sid) lockBox(ev); else note("⚠ " + ev.text, true); break;
   }
+}
+/** CON-200: the projects' main sessions as the PC has them now (a project's chat just got its id, or a new one). */
+async function readMains() {
+  try { const st = await api("/api/state"); if (S.st) S.st.project_mains = st.project_mains || {}; chatBar(); } catch { /* the next start reads them */ }
 }
 function send(m) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(m)); else (S.outbox ||= []).push(m); }
 function flush() { const q = S.outbox || []; S.outbox = []; q.forEach(send); }
