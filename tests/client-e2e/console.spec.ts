@@ -1,4 +1,4 @@
-// Rules: CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1185,7 +1185,10 @@ test.describe("CON-114 times", () => {
     await page.goto("/console/#sessions");
     await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
     const lines = page.locator("#messages .time-sep");
-    await expect(lines).toHaveText(["Thursday 01:30", "Thursday 09:00", "09:58"]);
+    await expect(lines).toHaveText(["Thursday", "Today"]);  // CON-186: one line where a day starts; the hour is in the heading
+    await expect(page.locator("#messages .msg-head time")).toHaveText(["01:30", "01:31", "09:00", "09:58"]);
+    await expect(page.locator("#messages .msg-head b")).toHaveText(["You", "Dalan", "You", "Dalan"]);
+    await expect(page.locator("#messages .msg-acts .icon-btn")).toHaveCount(2);  // Copy under each answer
     await expect(page.locator("#messages .msg.user").first()).toHaveAttribute("title", /Thursday.*3.*December.*2026.*01:30/);
     await page.evaluate("onEvent({ t: 'done', ms: 1200, at: " + at("2026-12-07T09:59:00Z") + " })");
     await expect(page.locator("#messages .note").last()).toContainText("09:59");
@@ -1197,7 +1200,8 @@ test.describe("CON-114 times", () => {
     await page.addInitScript(() => localStorage.setItem("dalan.lang", "fa"));
     await page.goto("/console/#sessions");
     await page.locator("#sessions .sess-title").first().click();
-    await expect(page.locator("#messages .time-sep")).toHaveText(["۱۴:۰۵"]);
+    await expect(page.locator("#messages .time-sep")).toHaveText(["امروز"]);
+    await expect(page.locator("#messages .msg-head time")).toHaveText(["۱۴:۰۵"]);
   });
 });
 
