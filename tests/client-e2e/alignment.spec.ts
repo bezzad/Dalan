@@ -123,7 +123,7 @@ for (const lang of ["en", "fa"] as const) {
         groups: [
           { sel: "#sessions > button.sec-head:first-of-type > *" },  // CON-129: chevron, title and count on one line
           { sel: ".top > .anchor:not([hidden]) > button, .top > button" },
-          { sel: width < 480 ? ".list-head > :not(#search)" : ".list-head > *" },  // CON-156: a phone gives Search its own row
+          { sel: width < 480 ? ".list-head > :not(#search, .search-wrap)" : ".list-head > *" },  // CON-156: a phone gives Search its own row
           { sel: ".list-head > .icon-btn", same: true, gaps: true },
           { sel: "#sess-filters > .segment", same: true, gaps: true },  // CON-165: the filters, one line, one size
           ...(width < 800 ? [{ sel: ".tabs > button", same: true }] : []),  // CON-154: the bottom bar on a phone

@@ -16,12 +16,12 @@ files `console-v2/m235/`.
 - [x] A10 (m236) Phone tab bar | proto: the tab of the section (Projects inside a project, its parent or thread) | app: Chat lit inside a project chat and a thread
 
 ## B. Projects (list, New project, project page)
-- [ ] B1 Desktop Projects tab | proto: the selected project's parent session in the middle | app: "New chat" with general chats (Waiting, Active) beside the project list
-- [ ] B2 Project row | proto: icon, name, "N active threads" (else goal), selected = brand-soft + brand border, a small pin mark only when pinned | app: gear + pin always visible, grey selected block, "No active thread"
-- [ ] B3 New project | proto: dialog: name, goal (optional), folded icon and colour, Folders & repositories with Add local folder, dashed empty box, Cancel / Create project | app: goes to the old Projects management page
-- [ ] B4 Old Projects management page (Manage project) | proto: no such page; project settings dialog from the project's gear | app: long unstyled list (plugins drop-downs, folder inputs, New project name / First folder / Make project)
-- [ ] B5 "New project" | proto: fixed at the column bottom over a divider; fa "پروژهٔ جدید" | app: after the list; "پروژه‌ی جدید"
-- [ ] B6 Search projects | proto: magnifier, filled | app: none, outline
+- [x] B1 (m237) Desktop Projects tab | proto: the selected project's parent session in the middle | app: "New chat" with general chats (Waiting, Active) beside the project list
+- [x] B2 (m237) Project row | proto: icon, name, "N active threads" (else goal), selected = brand-soft + brand border, a small pin mark only when pinned | app: gear + pin always visible, grey selected block, "No active thread"
+- [x] B3 (m237) New project | proto: dialog: name, goal (optional), folded icon and colour, Folders & repositories with Add local folder, dashed empty box, Cancel / Create project | app: goes to the old Projects management page
+- [x] B4 (m237) Old Projects management page (Manage project) | proto: no such page; project settings dialog from the project's gear | app: long unstyled list (plugins drop-downs, folder inputs, New project name / First folder / Make project)
+- [x] B5 (m237) "New project" | proto: fixed at the column bottom over a divider; fa "پروژهٔ جدید" | app: after the list; "پروژه‌ی جدید"
+- [x] B6 (m237) Search projects | proto: magnifier, filled | app: none, outline
 
 ## C. Project parent chat
 - [ ] C1 Header subtitle | proto: "Parent session · Persistent" / «سشن مادر · پایدار» | app: "● Dalan · Main session" / «سشن اصلی»
