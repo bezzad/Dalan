@@ -29,7 +29,7 @@ const cases: Example[] = [
   { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
     cookies: { persona: "admin" }, before: { path: "/dashboard/admin/messages", ready: ".admin .card" } },
   { name: "console-chat", path: "/console/", ready: "#home h1" },
-  { name: "console-account", path: "/console/", ready: "#home h1", activeConsole: true, open: "#chat-acct" },
+  { name: "console-account", path: "/console/", ready: "#home h1", activeConsole: true, open: "#btn-usage" },
   { name: "console-active", path: "/console/", ready: "#home h1", activeConsole: true },
   { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", sessions: true, open: "#btn-archived" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
