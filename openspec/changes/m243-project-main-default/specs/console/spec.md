@@ -25,7 +25,7 @@ in the chat (for example: open Kafka and check that the message arrives) itself.
 
 #### Scenario: Off
 - **GIVEN** `threads` is off
-- **THEN** the system prompt has no orchestrator rule and the marker starts nothing
+- **THEN** the system prompt still has the orchestrator rule, the marker starts a thread, and threads run one by one (CON-232)
 
 #### Scenario: A general chat
 - **GIVEN** threads are on and a general chat of the Chat tab
