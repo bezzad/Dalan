@@ -1,11 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-232 Threads run at the same time or one by one
-Threads SHALL always be possible: the main session of a project SHALL always be told the thread rule, and its
-`[[console:thread]]` and `[[console:control]]` lines SHALL always work. The switch `threads` (⚙︎ Settings, "Run threads
-at the same time") SHALL only set how many threads work at once: on, up to `thread_max`; off, exactly one, the others
-staying queued in the order of priority and prerequisites (CON-143) and starting one after another. The automatic
-resume (CON-228) SHALL use the same number of places. A saved `threads: false` SHALL keep its value and mean one by one.
+Threads SHALL always be possible: the main session is always told the thread rule, and its `[[console:thread]]` and
+`[[console:control]]` lines always work. The switch `threads` only sets how many threads work at once: on, up to
+`thread_max`; off, exactly one, the others queued in the order of CON-143. The resume (CON-228) uses the same places.
+A saved `threads: false` keeps its value and means one by one.
 
 #### Scenario: Off still makes threads
 - **GIVEN** `threads` is off
@@ -39,6 +38,14 @@ A task with the title of a thread of the same chat SHALL go to that thread.
 - **GIVEN** the chat has the thread `Fix login`
 - **WHEN** a later answer hands a task titled `Fix login`
 - **THEN** the task goes to that thread and no new session starts
+
+#### Scenario: Off
+- **GIVEN** `threads` is off
+- **THEN** the system prompt still has the orchestrator rule, the marker starts a thread, and threads run one by one (CON-232)
+
+#### Scenario: Off
+- **GIVEN** `threads` is off
+- **THEN** the system prompt still has the orchestrator rule, the marker starts a thread, and threads run one by one (CON-232)
 
 #### Scenario: A general chat
 - **GIVEN** a general chat of the Chat tab

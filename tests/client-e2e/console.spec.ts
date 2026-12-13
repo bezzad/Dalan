@@ -832,7 +832,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("dialog input").fill("Build");
     await page.locator("dialog input").press("Enter");
     await expect(page.locator("#term-tabs .term-tab.on")).toContainText("Build");
-    await expect(page.locator("#term-where")).toHaveText("Build");
+    await expect(page.locator("#term-where")).toHaveText("~");  // CON-234: the shells' folder, not the shell's name
     await page.locator("#term-find").click();
     await expect(page.locator("#term-search")).toBeVisible();
     await page.locator("#term-search-close").click();

@@ -1435,7 +1435,7 @@ class Console(unittest.TestCase):
 
     # Rule: CON-232
     def test_threads_off_runs_them_one_after_another_and_on_together(self):
-        main = "f4f4f4f4-1222-cccc-dddd-eeeeeeeeeeee"
+        main = "f6f6f6f6-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
         self.post("/api/projects/main", {"sid": main})
         self.post("/api/settings", {"threads": False, "thread_max": 3})  # off: serial, whatever thread_max says
