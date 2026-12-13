@@ -1,13 +1,13 @@
 // Rules: CON-244, CON-245, CON-246
 // m235 sections L, O, Q, R: Token history filter rows, Devices and Language without extra text, the Console hero and its buttons.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const seed = (page: Page, lang: string, theme: string) =>
+  page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
 
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
-  });
-
   test(`CON-244 token history filters are three labelled chip rows (${lang}, ${theme})`, async ({ page }) => {
+    await seed(page, lang, theme);
     const now = Math.floor(Date.now() / 1000);
     const sources = [{ source: "console", processed: 60_000, sessions: 2 }, { source: "cli", processed: 10_000, sessions: 1 }];
     await page.route("**/console/api/usage/history*", route => route.fulfill({ json: { days: 30, engine: "all", source: "all", from: now - 30 * 86400, sources,
@@ -28,6 +28,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   });
 
   test(`CON-245 devices and language carry no extra text (${lang}, ${theme})`, async ({ page }) => {
+    await seed(page, lang, theme);
     await page.goto("/console/#settings/devices");
     await expect(page.locator("#card-devices")).toBeVisible();
     await expect(page.locator("#card-devices")).not.toContainText(lang === "en" ? "The devices that can open this console." : "دستگاه‌هایی که می‌توانند این کنسول را باز کنند.");
@@ -41,6 +42,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   });
 
   test(`CON-246 the console hero and its maintenance buttons (${lang}, ${theme})`, async ({ page }) => {
+    await seed(page, lang, theme);
     await page.goto("/console/#settings/console");
     await expect(page.locator("#card-console .con-hero h3")).toHaveText("Dalan Console v2");
     await expect(page.locator("#btn-restart svg")).toHaveCount(1);
