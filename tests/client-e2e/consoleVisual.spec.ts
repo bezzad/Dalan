@@ -64,7 +64,7 @@ async function audit(page: Page) {
     const floating = (el: Element) => {
       for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
         const p = getComputedStyle(e).position;
-        if (p === "fixed" || p === "sticky" || e.tagName === "DIALOG" || e.matches("[popover]")) return e;
+        if (p === "fixed" || p === "sticky" || e.tagName === "DIALOG" || e.matches("[popover], .popover")) return e;
       }
       return null;
     };
@@ -206,7 +206,8 @@ for (const lang of ["fa", "en"] as const) for (const width of [320, 768, 1280]) 
     await page.locator("#btn-usage").click();  // closes it
     await expect(acct).toHaveCount(0);
     await page.locator("#task-strip .task-chip").click();
-    await expect(page.locator("#threads-pop")).toBeVisible();
+    // a wide screen shows the threads column beside the chat (CON-162); a narrow one the popover
+    await expect(page.locator("#threads-pop:not([hidden]), #threads-col:not([hidden])")).toHaveCount(1);
     await check("threads panel");
     await page.keyboard.press("Escape");
     await page.evaluate(() => { location.hash = "#term"; });
