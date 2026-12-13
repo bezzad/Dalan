@@ -131,6 +131,7 @@ async function audit(page: Page) {
     const ctx = document.createElement("canvas").getContext("2d")!;
     for (const el of atoms.filter((e) => e.matches("button, a.button, .chip, [role=tab], .segment, .badge, [class*=pill]"))) {
       let top = Infinity, bottom = -Infinity, words = false, wrapped = false;
+      const stacked = getComputedStyle(el).flexDirection.startsWith("column");
       const walk = (n: Node) => {
         if (n.nodeType === 3) {
           const text = n.textContent!.trim();
@@ -141,7 +142,8 @@ async function audit(page: Page) {
           if (lines.length > 1 && Math.abs(lines[0].top - lines[lines.length - 1].top) > 1) { wrapped = true; return; }
           const c = getComputedStyle(n.parentElement!), t = lines[0];
           let a = t.top, b = t.bottom;
-          if (/^[\x20-\x7E]+$/.test(text)) {
+          // an icon over its words (the tab bar): the stack is the icon and the whole line, whose cap band is its own middle
+          if (/^[\x20-\x7E]+$/.test(text) && !stacked) {
             ctx.font = c.font;
             // the cap band (capital top to baseline), as CON-229: a word with or without a descender (Projects, Chat) sits alike
             const m = ctx.measureText("H"), base = t.top + m.fontBoundingBoxAscent;
