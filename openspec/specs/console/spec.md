@@ -2191,13 +2191,14 @@ Console page SHALL show the log's last lines with Export, and a Source row with 
 - **THEN** the accent becomes that color and Custom is picked
 
 ### Requirement: CON-188 Floating bottom navigation on a phone
-On a phone the bottom navigation SHALL be a floating pill like the approved design: centred, at most 380px wide, rounded
-corners, a soft line and shadow, a see-through background with a blur, a gap under it, and the picked tab on
-`--brand-soft`. It SHALL stay in the page flow so it never covers the message box. On a computer the dock SHALL stay as it is.
+On a phone the bottom navigation SHALL be a bar docked to the bottom edge of the screen, edge to edge, with a soft line
+on top, a see-through background with a blur, no rounded corners and no gap under it. Its buttons SHALL sit in a
+centred row at most 380px wide, and the picked tab SHALL be on `--brand-soft`. It SHALL stay in the page flow so it
+never covers the message box. On a computer the dock SHALL stay as it is.
 
 #### Scenario: A phone
 - **WHEN** the console opens at 390 by 844
-- **THEN** the navigation is a rounded pill in the middle with a gap under it, and the picked tab has a tinted background
+- **THEN** the navigation is a bar on the bottom edge, as wide as the screen, and the picked tab has a tinted background
 
 #### Scenario: A computer
 - **WHEN** the console opens at 1280 by 800
@@ -2279,20 +2280,20 @@ page). The page's or the main session's permissions SHALL NOT apply to a thread.
 - **THEN** its session resumes with `--permission-mode bypassPermissions`
 
 ### Requirement: CON-201 The phone's bottom bar sits close to the bottom edge
-On a phone the floating bottom bar (CON-188) SHALL leave only `--space-s` (8px) under it when there is no home bar.
-With a home bar it SHALL go into the inset and keep only `--console-space-sm` (12px) of it, never less than 8px.
-Toasts SHALL stay above the bar. This replaces the site's "larger of 12px and the home bar" for this bar only.
+On a phone the bottom bar's background SHALL reach the very bottom edge of the screen, under an iPhone's home bar, in
+Safari and in the home-screen app. The home-bar inset (`env(safe-area-inset-bottom)`) SHALL be padding inside the bar,
+never a margin under it, so its buttons stay above the home indicator. Toasts SHALL stay above the bar.
+
+#### Scenario: An iPhone home bar
+- **WHEN** the console opens on an iPhone 15 (393 by 852) with a 34px home-bar inset, in English or Persian
+- **THEN** the bar's bottom is the screen's bottom, and its buttons end at least 34px above it
 
 #### Scenario: No home bar
 - **WHEN** the console opens at 390 by 844 on a screen with no home-bar inset
-- **THEN** the gap between the bar and the bottom edge is 8px
-
-#### Scenario: An iPhone home bar
-- **WHEN** the home-bar inset is 34px
-- **THEN** the gap under the bar is 22px, not 34px or more
+- **THEN** the bar's bottom is the screen's bottom
 
 #### Scenario: A phone turned sideways
-- **WHEN** the console opens at 740 by 360
+- **WHEN** the console opens on an iPhone 15 turned sideways (852 by 393)
 - **THEN** the navigation is the dock at the start side (CON-154), the full height, with no gap under it
 
 ### Requirement: CON-205 A thread's card opens its thread and the list comes back beside it
