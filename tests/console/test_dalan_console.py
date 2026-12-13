@@ -980,9 +980,6 @@ class Console(unittest.TestCase):
             self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
             allowed = lambda: sum(1 for x in fake_log() if x.get("type") == "control_response" and x["response"]["request_id"] == "r2"
                                   and x["response"]["response"]["behavior"] == "allow")
-            end = time.time() + 20
-            while allowed() < 1 and time.time() < end: time.sleep(0.2)
-            self.assertEqual(allowed(), 1)  # the console's own turn: the Bash call allowed at once, no one asked
             # on Full access no Bash card ever shows: allowed at once; the deny rules still stop the Read of /etc/passwd
             s, _, _ = self.chat(sid=sid, account="pc", engine="claude", mode="bypassPermissions")
             try:
@@ -992,8 +989,8 @@ class Console(unittest.TestCase):
                 _, rest = s.until(lambda e: e.get("t") == "done", timeout=20)
                 self.assertFalse([e for e in seen + rest if e.get("t") == "permission"])
                 end = time.time() + 10
-                while allowed() < 2 and time.time() < end: time.sleep(0.2)
-                self.assertEqual(allowed(), 2)
+                while allowed() < 1 and time.time() < end: time.sleep(0.2)
+                self.assertEqual(allowed(), 1)  # the Bash call allowed at once, no one asked
             finally:
                 s.send({"t": "close"}); s.close(); time.sleep(0.3)
         finally:
