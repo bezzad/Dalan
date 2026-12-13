@@ -1029,15 +1029,16 @@ class Console(unittest.TestCase):
         self.post("/api/accounts/add", {"name": "tok", "token": TOKEN})
         (TMP / "fake.log").write_text("")
         s, _, _ = self.chat(sid=SID, account="tok")
+        mine = lambda: [x for x in fake_log() if "argv" in x and SID in x["argv"] and "--fork-session" not in x["argv"]]  # this chat's own Claude (a thread may start too, CON-224)
         self.run_turn(s)
-        first = [x for x in fake_log() if "argv" in x][-1]
+        first = mine()[-1]
         self.assertEqual((first["token"], first["env_token"]), (TOKEN, TOKEN))
         s.send({"t": "account", "name": "pc"})
         s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc")
         end = time.time() + 10
-        while len([x for x in fake_log() if "argv" in x]) < 2 and time.time() < end:  # the new process logs itself
+        while len(mine()) < 2 and time.time() < end:  # the new process logs itself
             time.sleep(0.05)
-        last = [x for x in fake_log() if "argv" in x][-1]
+        last = mine()[-1]
         self.assertEqual(last["argv"][last["argv"].index("--resume") + 1], SID)
         self.assertEqual(last["token"], "")
         s.send({"t": "close"})
