@@ -3643,6 +3643,59 @@ test.describe("CON-201 on an iPhone", () => {
   }
 });
 
+// CON-201: the iPhone home-screen app. WebKit (black-translucent status bar, viewport-fit=cover) gives the page a viewport
+// the status bar's height (59px) shorter than the 852px screen, so the bar ended 59px above the bottom edge with an empty
+// band under it. Chromium has no such bug, so the test makes the same short viewport (393 by 793), says it is an iPhone
+// home-screen app (navigator.standalone) on an 393 by 852 screen, and checks the bar reaches the screen's bottom edge.
+test.describe("CON-201 in the iPhone home-screen app", () => {
+  test.use(iphone);
+  for (const lang of ["en", "fa"] as const) {
+    test(`CON-201 the home-screen app's bar reaches the screen's bottom edge (${lang})`, async ({ page }) => {
+      await page.addInitScript((l) => {
+        localStorage.setItem("dalan.lang", l);
+        Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+        Object.defineProperty(Screen.prototype, "width", { get: () => 393, configurable: true });
+        Object.defineProperty(Screen.prototype, "height", { get: () => 852, configurable: true });
+      }, lang);
+      await page.setViewportSize({ width: 393, height: 793 });
+      await page.goto("/console/#projects");
+      const nav = page.locator("nav.tabs");
+      await expect(nav).toBeVisible();
+      await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "34px"));
+      await expect.poll(() => nav.evaluate((el) => el.getBoundingClientRect().bottom)).toBeCloseTo(852, 0);
+      const m = await nav.evaluate((el) => ({ app: document.querySelector("#app")!.getBoundingClientRect(),
+        buttonsEnd: Math.max(...[...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect().bottom)) }));
+      expect(m.app.top).toBe(0);
+      expect(m.app.bottom).toBeCloseTo(852, 0);  // no band under the app
+      expect(m.buttonsEnd).toBeLessThanOrEqual(852 - 34);  // the icons stay above the home indicator
+      // the math alone: a full-width short view fills the screen; Android (no navigator.standalone), a smaller iPad
+      // window and a view with no gap keep the viewport
+      expect(await page.evaluate("[screenFill(true, 393, 852, 393, 793), screenFill(false, 393, 852, 393, 793), screenFill(true, 1024, 1366, 694, 1300), screenFill(true, 393, 852, 393, 852), screenFill(true, 393, 852, 852, 393)]"))
+        .toEqual([852, 0, 0, 0, 0]);
+    });
+  }
+});
+
+// CON-201: on Android (no home bar, no standalone flag) the bar's buttons sit in the middle of the bar, with equal room
+// above and below and no margin around the bar.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-201 on Android the bar's buttons are centred top to bottom (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.goto("/console/#projects");
+    const nav = page.locator("nav.tabs");
+    await expect(nav).toBeVisible();
+    const m = await nav.evaluate((el) => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el), b = [...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect());
+      return { bottom: r.bottom, h: innerHeight, mid: r.top + parseFloat(s.borderTopWidth) + (r.height - parseFloat(s.borderTopWidth)) / 2,
+        mids: b.map((x) => x.top + x.height / 2), margins: [s.marginTop, s.marginBottom, s.marginLeft, s.marginRight].map(parseFloat) };
+    });
+    expect(Math.abs(m.h - m.bottom)).toBeLessThanOrEqual(0.5);
+    expect(m.margins).toEqual([0, 0, 0, 0]);
+    for (const c of m.mids) expect(Math.abs(c - m.mid)).toBeLessThanOrEqual(1);
+  });
+}
+
 for (const lang of ["en", "fa"] as const) {
   test(`CON-190 New project is a dialog that makes the project and opens its main session; a computer opens the picked project (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
