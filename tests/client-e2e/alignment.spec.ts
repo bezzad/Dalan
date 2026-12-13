@@ -1,4 +1,4 @@
-// Rules: CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -307,3 +307,85 @@ for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
     }
   });
 }
+
+/* ---- CON-229: the English words of a control sit on the middle of its box (Vazirmatn's own metrics put capitals ~.11em high) ---- */
+test("CON-229 the English capitals sit on the middle of the line box", async ({ page }) => {
+  await openConsole(page, "en", "/console/#sessions", 375);
+  await expect(page.locator("#sessions .sess").first()).toBeVisible();
+  const off = await page.evaluate(async () => {
+    await document.fonts.load('550 100px "Vazirmatn Latin"', "HEH");
+    const span = document.createElement("span");
+    span.style.cssText = "font: 550 100px/200px var(--console-font); display: inline-block; white-space: nowrap; position: absolute; inset-block-start: 0; inset-inline-start: 0";
+    const probe = document.createElement("i");   // zero size, on the baseline: its bottom is the baseline
+    probe.style.cssText = "display: inline-block; inline-size: 0; block-size: 0";
+    span.append("HEH", probe); document.body.append(span);
+    const box = span.getBoundingClientRect(), baseline = probe.getBoundingClientRect().bottom;
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.font = getComputedStyle(span).font;
+    const cap = ctx.measureText("H").actualBoundingBoxAscent;
+    span.remove();
+    return (baseline - cap / 2) - (box.top + box.height / 2);   // positive: the capitals sit low
+  });
+  expect(Math.abs(off), `capitals are ${off.toFixed(1)}px (of 100px) off the middle`).toBeLessThan(2);
+});
+
+/* ---- CON-230: a long name never widens a list: its rows keep the column and their buttons stay on screen ---- */
+for (const lang of ["en", "fa"] as const) for (const width of [320, 375, 1280]) {
+  test(`CON-230 the project list and the chat list keep their column with a long name (${lang}, ${width})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/#projects", width);
+    await expect(page.locator("#projects .project-item").nth(2)).toBeVisible();
+    for (const hash of ["#projects", "#sessions"]) {
+      await page.evaluate((h) => { location.hash = h; }, hash);
+      const list = page.locator(hash === "#projects" ? "#projects" : "#sessions");
+      await expect(list).toBeVisible();
+      const found = await list.evaluate((el) => {
+        const out: string[] = [], box = el.getBoundingClientRect();
+        if (el.scrollWidth > el.clientWidth + 1) out.push(`${el.id} scrolls sideways: ${el.scrollWidth} > ${el.clientWidth}`);
+        for (const row of el.querySelectorAll<HTMLElement>(".project-item, .sess, .project-item button")) {
+          const r = row.getBoundingClientRect();
+          if (r.width && (r.left < box.left - 1 || r.right > box.right + 1)) out.push(`${row.className}: ${Math.round(r.left)}..${Math.round(r.right)} outside ${Math.round(box.left)}..${Math.round(box.right)}`);
+        }
+        return out;
+      });
+      expect(found, hash).toEqual([]);
+    }
+  });
+}
+
+/* ---- CON-231: Search keeps room for its icon on both sides and its empty box takes the page's direction; the app filter shows its words ---- */
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-231 Search and the app filter fit at 320 (${lang})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/#sessions", 320);
+    await expect(page.locator("#sessions .sess").first()).toBeVisible();
+    const found = await page.evaluate(() => {
+      const out: string[] = [];
+      const search = document.querySelector<HTMLInputElement>("#search")!, filter = document.querySelector<HTMLSelectElement>("#source-filter")!;
+      const icon = search.parentElement!.querySelector("svg")!.getBoundingClientRect(), box = search.getBoundingClientRect();
+      const page = getComputedStyle(document.documentElement).direction;
+      if (getComputedStyle(search).direction !== page) out.push(`an empty Search box is ${getComputedStyle(search).direction} in a ${page} page`);
+      const start = page === "rtl" ? box.right - icon.right : icon.left - box.left;
+      const s = getComputedStyle(search), room = Math.min(parseFloat(s.paddingLeft), parseFloat(s.paddingRight));
+      if (room < start + icon.width) out.push(`the placeholder starts ${room}px in, under the icon (${start + icon.width}px)`);
+      const ctx = document.createElement("canvas").getContext("2d")!, f = getComputedStyle(filter);
+      ctx.font = f.font;
+      const words = ctx.measureText(filter.selectedOptions[0].textContent!).width, width = filter.getBoundingClientRect().width;
+      if (width < words + 24) out.push(`the app filter is ${Math.round(width)}px for ${Math.round(words)}px of words and its arrow`);   // 24: its arrow
+      return out;
+    });
+    expect(found).toEqual([]);
+  });
+}
+
+/* ---- CON-231: the model chip's words follow their own direction: the Persian "default model" ends in an ellipsis, not at its first word ---- */
+test("CON-231 the model chip label takes the direction of its words (fa)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", "light"); });
+  await page.goto("/console/");
+  await page.locator('.tabs [data-view="projects"]').click();
+  await page.locator("#projects .project-row").first().click();
+  await page.locator("#input").fill("hello");
+  await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+  const label = page.locator("#chat-model .acct-label");
+  await expect(label).toBeVisible();
+  expect(await label.evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
+});
