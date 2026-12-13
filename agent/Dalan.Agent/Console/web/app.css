@@ -2000,7 +2000,7 @@ dialog.modal.np-dialog form.np-form { gap: 1.15rem; }
 .tag-grey { display: inline-flex; align-items: center; min-block-size: var(--console-size-28); padding: 0 var(--space-s); border: var(--console-border) solid var(--line); border-radius: var(--console-radius-full); background: var(--surface-2); color: var(--muted); font-size: var(--console-text-12); font-weight: 600; }
 .acct-card { position: relative; }
 .acct-card .acct-pick { cursor: pointer; }
-.acct-card .acct-pick input[type="radio"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
+.acct-card .acct-pick input[type="radio"] { position: absolute; inline-size: var(--console-border); block-size: var(--console-border); opacity: 0; pointer-events: none; }
 .acct-card .acct-pick:has(input:focus-visible) { outline: var(--console-focus) solid var(--focus, var(--brand)); outline-offset: var(--console-size-2); border-radius: var(--radius-m); }
 .acct-check { flex: none; display: grid; place-items: center; inline-size: var(--console-size-20); block-size: var(--console-size-20); border: var(--console-border) solid var(--control-line); border-radius: 50%; color: transparent; }
 .acct-card.on .acct-check { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
