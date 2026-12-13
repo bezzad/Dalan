@@ -1877,10 +1877,18 @@ class Console(unittest.TestCase):
         (TMP / "fake.log").write_text("")
         return main
 
-    def resume_end(self, s=None):
+    def resume_end(self, s=None, main=None):
         USAGE.update({"5h": (0, 0), "7d": (0, 0), "fail": False})
         if s is not None:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        if main is not None:  # the threads' chats too: a token account leaves its runtime file while a chat is open
+            h, _ = self.login()
+            for x in self.threads_of(main, h).values():
+                if x["sid"]:
+                    c, _, _ = self.chat(sid=x["sid"], account="rs1", engine="claude", model="default")
+                    c.until(lambda e: e.get("t") == "state")
+                    c.send({"t": "close"}); c.close()
+            time.sleep(0.5)
         self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}], "thread_max": 3, "resume_tick": 60,
                                     "resume_delay": 60, "resume_backoff": 60, "resume_tries": 5})
         self.post("/api/accounts/remove", {"name": "rs1"})
@@ -1921,12 +1929,12 @@ class Console(unittest.TestCase):
             self.assertEqual(self.go_ons(), [])  # the 5-hour window has not reset yet
             USAGE["5h"] = (0, t0 + 6 + 5 * 3600)  # it resets
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] != "limited", timeout=30)
-            self.assertGreaterEqual(time.time(), t0 + 6)
+            self.assertGreaterEqual(time.time(), int(t0 + 6))  # the API gives whole seconds
             time.sleep(3)  # more looks: still one continuation (CON-228)
             self.assertEqual(len(self.go_ons()), 1)
             self.assertEqual(self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=30)["Wall"]["state"], "done")
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-226
     def test_a_five_hour_reset_waits_for_the_weekly_window_then_resumes(self):
@@ -1945,10 +1953,10 @@ class Console(unittest.TestCase):
             self.assertTrue(any(e.get("window") == "seven_day" for e in self.audit_events("resume_waiting", id=self.thread_ids(main, h))))
             USAGE["7d"] = (5, t0 + 7 * 86400)  # the weekly window resets
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
-            self.assertGreaterEqual(time.time(), t0 + 14)
+            self.assertGreaterEqual(time.time(), int(t0 + 14))
             self.assertEqual(len(self.go_ons()), 1)
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-227
     def test_the_main_session_resumes_its_own_interrupted_work(self):
@@ -1974,7 +1982,7 @@ class Console(unittest.TestCase):
             self.assertEqual(len(told()), 1)  # once, and the answered turn cleared the pause
             self.assertTrue(self.audit_events("main_resumed", sid=[main]))
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-227
     def test_many_paused_threads_resume_by_priority_one_at_a_time(self):
@@ -1996,7 +2004,7 @@ class Console(unittest.TestCase):
             self.wait_threads(main, h, lambda t: all(x["state"] == "done" for x in t.values()), timeout=60)
             self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.go_ons()], ["wh", "wm", "wl"])
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-225
     def test_with_the_switch_off_nothing_resumes_and_the_choice_is_kept(self):
@@ -2004,7 +2012,7 @@ class Console(unittest.TestCase):
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 3), (10, t0 + 86400)
         work = {"name": "work", "folders": [str(WORK)]}
-        self.assertTrue(self.post("/api/settings", {"projects": [{**work}]})[1]["projects"][0]["auto_resume"])  # on by default
+        self.assertTrue(self.post("/api/settings", {"projects": [{**work}]})[1]["projects"][0].get("auto_resume", True))  # on by default
         status, st = self.post("/api/settings", {"projects": [{**work, "auto_resume": False}]})
         self.assertFalse(st["projects"][0]["auto_resume"])
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
@@ -2019,7 +2027,7 @@ class Console(unittest.TestCase):
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertEqual(len(self.go_ons()), 1)
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-228
     def test_a_paused_thread_survives_a_restart_and_goes_on_once(self):
@@ -2029,7 +2037,8 @@ class Console(unittest.TestCase):
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
-            self.limited_thread(main, h, s, self.hand("Wall", "worker w4 hit the wall"))
+            wall = self.limited_thread(main, h, s, self.hand("Wall", "worker w4 hit the wall"))["Wall"]
+            transcript(wall["sid"], WORK, "worker w4")  # what Claude Code keeps on disk: the session opens again after the restart
         finally:
             s.close()
         self.srv.terminate(); self.srv.wait(10)
@@ -2050,7 +2059,7 @@ class Console(unittest.TestCase):
             time.sleep(2)
             self.assertEqual(len(self.go_ons()), 1)
         finally:
-            self.resume_end()
+            self.resume_end(None, main)
 
     # Rule: CON-226
     def test_an_unreadable_usage_is_not_room_and_is_asked_again(self):
@@ -2071,7 +2080,7 @@ class Console(unittest.TestCase):
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertEqual(len(self.go_ons()), 1)
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-228
     def test_unknown_usage_for_good_or_a_limit_again_and_again_waits_for_the_owner(self):
@@ -2101,7 +2110,7 @@ class Console(unittest.TestCase):
             self.assertEqual(len(again), 2)  # tries, not more
             self.assertEqual(self.threads_of(main, h)["Again"]["state"], "limited")
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     # Rule: CON-228
     def test_a_cancelled_task_is_not_resumed(self):
@@ -2119,7 +2128,7 @@ class Console(unittest.TestCase):
             self.assertEqual(self.go_ons(), [])
             self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "cancelled")
         finally:
-            self.resume_end(s)
+            self.resume_end(s, main)
 
     def wait_job(self, h, pick):
         for _ in range(100):

@@ -436,6 +436,7 @@ static partial class Threads
         {
             Note(id, "limited", "", until);
             Audit.Write("thread_limited", ("id", id), ("until", until), ("window", Get(id) is { } g ? Usage.FullWindowOf(AccountOf(g)) : ""));  // CON-227: which window
+            Schedule(cfg);  // CON-143: a paused thread holds its task, not a place: the queue goes on
             return;
         }
         var (open, total) = StepsLeft(id);
