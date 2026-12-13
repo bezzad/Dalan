@@ -1,7 +1,7 @@
-// Rules: CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-188, CON-201, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /** CON-181: a project's chat opens from the Projects tab (the Chat tab starts general chats only). */
@@ -3575,66 +3575,50 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-188: on a phone the navigation is a floating pill (rounded, centred, a gap under it, the picked tab on brand-soft);
-// on a computer it is still the plain dock at the start side.
-for (const lang of ["en", "fa"] as const) {
-  test(`CON-188 floating bottom navigation on a phone (${lang})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/console/");
-    const nav = page.locator("nav.tabs");
-    const look = () => nav.evaluate((el) => {
-      const s = getComputedStyle(el), r = el.getBoundingClientRect(), on = el.querySelector("button.on")!;
-      return { radius: parseFloat(s.borderTopLeftRadius), left: r.left, right: innerWidth - r.right, gap: innerHeight - r.bottom,
-        width: r.width, onBg: getComputedStyle(on).backgroundColor };
-    });
-    const phone = await look();
-    expect(phone.radius).toBeGreaterThan(8);
-    expect(phone.width).toBeLessThanOrEqual(381);
-    expect(Math.abs(phone.left - phone.right)).toBeLessThanOrEqual(1);  // in the middle
-    expect(phone.gap).toBeGreaterThan(4);  // floats above the screen's edge
-    expect(phone.onBg).not.toBe("rgba(0, 0, 0, 0)");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const desk = await look();
-    expect(desk.radius).toBe(0);
-    expect(desk.gap).toBeLessThanOrEqual(1);
-  });
-}
-
-// CON-201: the phone's bottom bar sits close to the edge: 8px with no home bar; with an iPhone home bar (34px) it goes
-// into the inset and keeps only 12px of it, never the whole inset as an empty band. Chromium has no home bar, so the
-// test sets --console-home-bar (env(safe-area-inset-bottom) in a real phone). Toasts stay above the bar.
-for (const lang of ["en", "fa"] as const) {
-  // a phone turned sideways (740x360) has the dock at the start side (CON-154): it stays the full height
-  test(`CON-201 a phone turned sideways keeps the dock (${lang})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
-    await page.setViewportSize({ width: 740, height: 360 });
-    await page.goto("/console/#projects");
-    const nav = page.locator("nav.tabs");
-    await expect(nav).toBeVisible();
-    await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "21px"));
-    expect(await nav.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBe(0);
-  });
-  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
-    test(`CON-201 the bottom bar sits close to the bottom edge (${lang}, ${size.width}x${size.height})`, async ({ page }) => {
-      await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
-      await page.setViewportSize(size);
-      await page.goto("/console/#projects");
-      const nav = page.locator("nav.tabs");
-      await expect(nav).toBeVisible();
-      const gap = () => nav.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom));
-      expect(await gap()).toBe(8);
-      await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "34px"));
-      expect(await gap()).toBe(22);
-      // the page above the bar ends at the bar, and a toast stays above it
-      const { mainEnd, navTop } = await nav.evaluate((el) => ({ mainEnd: document.querySelector("main")!.getBoundingClientRect().bottom, navTop: el.getBoundingClientRect().top }));
-      expect(mainEnd).toBeLessThanOrEqual(navTop + 1);
-      await page.evaluate("toast('Saved', 'ok')");
-      const t = await page.locator(".toasts > *").first().boundingBox();
-      expect(t!.y + t!.height).toBeLessThanOrEqual(await nav.evaluate((el) => el.getBoundingClientRect().top));
-    });
+// CON-188, CON-201: on an iPhone the bottom bar is docked: its background reaches the very bottom edge (under the home
+// bar) and its buttons stay above the home bar, in portrait and landscape, both languages. The project is Chromium, so
+// the test takes the iPhone's size, scale and touch, and sets --console-home-bar to the iPhone's inset (34px portrait,
+// 21px landscape: env(safe-area-inset-bottom) on the real phone). Landscape is the dock at the start side (CON-159).
+const { defaultBrowserType: _webkit, ...iphone } = devices["iPhone 15"];
+const iphoneSizes = [
+  { name: "portrait", size: devices["iPhone 15"].viewport, inset: 34 },
+  { name: "landscape", size: { width: devices["iPhone 15"].viewport.height, height: devices["iPhone 15"].viewport.width }, inset: 21 },
+];
+test.describe("CON-201 on an iPhone", () => {
+  test.use(iphone);
+  for (const lang of ["en", "fa"] as const) {
+    for (const o of iphoneSizes) {
+      test(`CON-201 the bottom bar sticks to the bottom edge of an iPhone (${lang}, ${o.name})`, async ({ page }) => {
+        await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+        await page.setViewportSize(o.size);
+        await page.goto("/console/#projects");
+        const nav = page.locator("nav.tabs");
+        await expect(nav).toBeVisible();
+        await page.evaluate((px) => document.documentElement.style.setProperty("--console-home-bar", px + "px"), o.inset);
+        const m = await nav.evaluate((el) => {
+          const r = el.getBoundingClientRect(), s = getComputedStyle(el), b = [...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect());
+          return { bottom: r.bottom, left: r.left, right: r.right, h: innerHeight, w: innerWidth, radius: parseFloat(s.borderBottomLeftRadius),
+            marginEnd: parseFloat(s.marginBlockEnd), buttonsEnd: Math.max(...b.map((x) => x.bottom)),
+            onBg: getComputedStyle(el.querySelector("button.on")!).backgroundColor,
+            mainEnd: document.querySelector("main")!.getBoundingClientRect().bottom, top: r.top };
+        });
+        expect(Math.abs(m.h - m.bottom)).toBeLessThanOrEqual(0.5);  // the bar's own background reaches the very bottom edge
+        expect(m.marginEnd).toBe(0);
+        expect(m.radius).toBe(0);
+        expect(m.onBg).not.toBe("rgba(0, 0, 0, 0)");
+        if (o.name === "portrait") {
+          expect(m.left).toBeLessThanOrEqual(0.5);  // edge to edge
+          expect(Math.abs(m.w - m.right)).toBeLessThanOrEqual(0.5);
+          expect(m.buttonsEnd).toBeLessThanOrEqual(m.h - o.inset);  // the buttons stay above the home bar
+          expect(m.mainEnd).toBeLessThanOrEqual(m.top + 1);  // the page above ends at the bar: it never covers the message box
+          await page.evaluate("toast('Saved', 'ok')");
+          const t = await page.locator(".toasts > *").first().boundingBox();
+          expect(t!.y + t!.height).toBeLessThanOrEqual(m.top);  // a toast stays above the bar
+        }
+      });
+    }
   }
-}
+});
 
 for (const lang of ["en", "fa"] as const) {
   test(`CON-190 New project is a dialog that makes the project and opens its main session; a computer opens the picked project (${lang})`, async ({ page }) => {
