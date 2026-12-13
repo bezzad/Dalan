@@ -3709,3 +3709,50 @@ for (const [lang, theme, width] of [["en", "light", 390], ["fa", "dark", 320], [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
+
+// CON-222, CON-223: a pull request badge belongs to the thread that made it; the header's badges never overlap
+const prFixture = (n: number, state = "pending") => ({ n, state, repo: "o/r", title: "Change " + n, url: `https://github.com/o/r/pull/${n}`, failed: [] });
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [320, 390, 1280]) {
+    test(`CON-223 the header's PR badges never overlap the title or the buttons (${lang}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openNewSession(page, lang, "light");
+      await page.evaluate((prs) => { (window as any).S.threads = []; (window as any).S.prs = prs; (window as any).chatBar(); }, [507, 511, 512, 513, 514].map(n => prFixture(n)));
+      await expect(page.locator("#chat-prs .pr-badge")).toHaveCount(5);
+      const bad = await page.evaluate(() => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const hit = (a: DOMRect, b: DOMRect) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        const seen = (e: Element) => { const r = box(e); return r.width > 0 && r.height > 0; };
+        const badges = [...document.querySelectorAll("#chat-prs .pr-badge")];
+        const others = [...document.querySelectorAll(".chat-title, .chat-state, .chat-project, .chat-actions > *, #btn-list, #chat-mark")].filter(seen);
+        const out: string[] = [];
+        for (const b of badges) {
+          const r = box(b);
+          if (r.left < 0 || r.right > innerWidth) out.push("a badge leaves the screen: " + b.textContent);
+          for (const o of others) if (hit(r, box(o))) out.push(`${b.textContent} overlaps ${o.className || o.id || o.tagName}`);
+        }
+        if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push("the page scrolls sideways");
+        return out;
+      });
+      expect(bad).toEqual([]);
+    });
+  }
+
+  test(`CON-222 a main chat with threads shows no PR badge; the thread card and the thread header do (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const threads = [{ id: "t1", title: "Fix login", state: "working", sid: "s1", tasks: [{ id: "k1", state: "running" }], prs: [prFixture(507), prFixture(511, "success")] },
+      { id: "t2", title: "Docs", state: "done", sid: "s2", prs: [] }];
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
+    await openNewSession(page, lang, "light");
+    await page.evaluate("S.prs = [{ n: 99, state: 'success', repo: 'o/r', title: 'x', url: 'https://github.com/o/r/pull/99', failed: [] }]; S.sid = 'fixture'; loadThreads()");
+    await expect(page.locator("#task-strip .task-chip")).toBeVisible();
+    await expect(page.locator("#chat-prs .pr-badge")).toHaveCount(0);
+    await page.locator("#task-strip .task-chip").click();
+    const card = page.locator('#threads-pop .thread-card[data-thread="t1"]');
+    await expect(card.locator(".pr-badge")).toHaveText(["PR507", "PR511"]);
+    await expect(page.locator('#threads-pop .thread-card[data-thread="t2"] .pr-badge')).toHaveCount(0);
+    // the thread's own header
+    await page.evaluate("S.mainSid = 'fixture'; S.sid = 's1'; S.prs = [{ n: 507, state: 'pending', repo: 'o/r', title: 'x', url: 'https://github.com/o/r/pull/507', failed: [] }]; chatBar()");
+    await expect(page.locator("#chat-prs .pr-badge")).toHaveText("PR507");
+  });
+}

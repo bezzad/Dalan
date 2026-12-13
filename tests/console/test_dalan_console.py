@@ -1200,6 +1200,7 @@ class Console(unittest.TestCase):
     # Rule: CON-124
     # Rule: CON-125
     # Rule: CON-204
+    # Rule: CON-222
     def test_the_main_session_hands_tasks_to_threads(self):
         main, thread, asks = "a1a1a1a1-1222-cccc-dddd-eeeeeeeeeeee", "77777777-2222-3333-4444-555555555555", "78787878-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan the work")
@@ -1243,6 +1244,10 @@ class Console(unittest.TestCase):
             self.assertEqual(json.loads(self.req("GET", f"/api/threads?sid={thread}", h)[2])["main"], main)
             row = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == thread)
             self.assertEqual((row["thread_of"], row["thread_title"]), (main, "Fix login"))
+            # CON-222: the main session with threads only prints a pull request (a thread made it): no badge on it
+            s.send({"t": "send", "id": "pr1", "text": "open pr"})
+            s.until(lambda e: e.get("t") == "done")
+            self.assertEqual(self.session_prs(main), [])
             # CON-204: its chat closed, the next task opens it again on the thread permissions, not "default"
             self.post("/api/settings", {"thread_mode": "bypassPermissions"})
             self.post("/api/close", {"sid": thread})
