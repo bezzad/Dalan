@@ -126,7 +126,7 @@ async function audit(page: Page) {
       if (w > 2 && hgt > 2) out.add(`CON-249 ${name(a.el)} overlaps ${name(b.el)} by ${Math.round(w)}×${Math.round(hgt)}`);
     }
 
-    /* CON-248: the words of a control sit on the middle of its box: its words (Latin by the ink of their letters, Persian by
+    /* CON-248: the words of a control sit on the middle of its box: its words (Latin by their cap band, Persian by
        their line, whose dots and tall letters would move the ink) and its icons, together; a corner count is not counted */
     const ctx = document.createElement("canvas").getContext("2d")!;
     for (const el of atoms.filter((e) => e.matches("button, a.button, .chip, [role=tab], .segment, .badge, [class*=pill]"))) {
@@ -143,8 +143,9 @@ async function audit(page: Page) {
           let a = t.top, b = t.bottom;
           if (/^[\x20-\x7E]+$/.test(text)) {
             ctx.font = c.font;
-            const m = ctx.measureText(text), base = t.top + m.fontBoundingBoxAscent;
-            a = base - m.actualBoundingBoxAscent; b = base + m.actualBoundingBoxDescent;
+            // the cap band (capital top to baseline), as CON-229: a word with or without a descender (Projects, Chat) sits alike
+            const m = ctx.measureText("H"), base = t.top + m.fontBoundingBoxAscent;
+            a = base - m.actualBoundingBoxAscent; b = base;
           }
           top = Math.min(top, a); bottom = Math.max(bottom, b); words = true;
           return;
