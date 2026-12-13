@@ -381,7 +381,7 @@ The console listens on loopback only, so the only way in from outside is the Dal
   and the user in `X-Console-User`, optionally the passkey time in `X-Console-Auth-Time`.
 
 After that check the page gets a signed cookie `ac_session` (HttpOnly, SameSite=Strict, Secure on https) and every
-POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line).
+POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line). A page load keeps the cookie's nonce, so open pages (another tab, the thread pane) keep their token; a refused request is read first, so the relay never shows HTTP 502 (CON-199).
 
 `auth dalan` works the same on Linux, macOS and Windows when the agent runs the console (`dalan console setup`). Run
 by hand (`dalan console serve` and `dalan http` in two processes), it works on Linux only; elsewhere use `setup`.

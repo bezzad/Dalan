@@ -259,6 +259,31 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {}, h, csrf)[0], 200)
         self.assertEqual(self.req("GET", "/api/state", {**h, "Origin": "https://evil.example"})[0], 403)
 
+    # Rule: CON-199
+    def test_a_second_page_load_keeps_the_csrf_token_and_two_photos_go_up(self):
+        h, csrf = self.login()
+        # the thread pane (an iframe of the page) or a second tab loads the page again with the same cookie
+        status, r, _ = self.req("GET", "/", h)
+        self.assertEqual(status, 200)
+        h2 = {**self.gw(), "Cookie": r.getheader("Set-Cookie").split(";")[0]}
+        self.assertEqual(json.loads(self.req("GET", "/api/state", h2)[2])["csrf"], csrf)
+        png = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+        out = []
+        def put(i):
+            out.append(self.req("POST", f"/api/upload?name=p{i}.png", {**h2, "X-CSRF": csrf}, png)[0])
+        ts = [threading.Thread(target=put, args=(i,)) for i in range(2)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        self.assertEqual(out, [200, 200])
+
+    # Rule: CON-199
+    def test_a_refused_upload_is_read_first_so_the_answer_arrives(self):
+        h, _ = self.login()
+        big = b"\0" * (4 * 1024 * 1024)  # a refusal that left this unread reset the line: the relay showed HTTP 502
+        status, _, data = self.req("POST", "/api/upload?name=x.png", {**h, "X-CSRF": "wrong"}, big)
+        self.assertEqual(status, 403)
+        self.assertIn(b"bad csrf token", data)
+
     # Rule: CON-25
     def test_headers_csp_and_one_request_per_connection(self):
         _, r, body = self.req("GET", "/", self.gw())
