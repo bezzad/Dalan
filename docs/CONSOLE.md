@@ -66,7 +66,8 @@ the AI works with the console.
 The navigation has four tabs (CON-154): **Projects** (each project with its active threads; a tap opens its main
 session, New project opens Settings › Projects), **Chat** (the chat list, or the open chat), **Terminal** and
 **Settings**. On a phone they are the bottom bar, on a computer a dock at the side. Back in a chat, or a swipe from the
-screen's back edge, goes thread → main session → the list; it never opens the Terminal.
+screen's back edge, goes thread → main session → the list; it never opens the Terminal. On a phone a swipe to the
+right on an empty place of the chat (not on a message or the message box) does the same (CON-205).
 
 In the chat list, **Pin** on a card keeps that chat first on every device, and the app filter beside Search shows only
 the chats one app made (CON-156).
