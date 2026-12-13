@@ -78,7 +78,7 @@ function chatBar() {
   $("#chat-prs").replaceChildren(...(home ? [] : (S.prs || []).map((p) => prPill(p, "link"))));  // CON-93
   const general = !home && isGeneral();  // CON-181: "General chat", never its folder
   const place = general ? t("generalChat") : S.project || (S.cwd || "").split(/[\\/]/).filter(Boolean).pop() || "";
-  // CON-215: a parent session's grey line is "Parent session · Persistent"; any other chat names its place
+  // CON-215: a parent session's grey line is "Main chat · Persistent" (CON-220); any other chat names its place
   $("#chat-project").replaceChildren(...(home ? [] : parent ? [h("span", { class: "chat-role" }, t("mainChatRole") + " · " + t("persistent"))]
     : [h("span", { class: "proj-name", dir: "auto", title: general ? "" : S.cwd || "" }, place)]));
   $("#btn-gear").hidden = home || !S.project || !!PANE;
