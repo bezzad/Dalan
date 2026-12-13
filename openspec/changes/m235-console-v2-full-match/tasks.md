@@ -71,13 +71,13 @@ files `console-v2/m235/`.
 - [-] I2 Start with your computer, Push notifications | no console backend
 
 ## J. AI accounts
-- [ ] J1 One grid | proto: Claude, Codex and This PC cards together; provider icon; "Claude · id"; note; "Resets in …"; "Claude default" pill, Edit, Remove | app: Codex behind a "Codex accounts ›" row, user icon, Default badge
-- [ ] J2 Head | proto: grey outline "Defaults for new conversations" + "Add AI account" | app: brand pill, refresh, long explanation
-- [ ] J3 Add AI account | proto: a card under the grid, two columns | app: four columns on top
-- [ ] J4 Footer note on quotas | proto: shown | app: none
+- [x] J1 (m264) One grid | proto: Claude, Codex and This PC cards together; provider icon; "Claude · id"; note; "Resets in …"; "Claude default" pill, Edit, Remove | app: Codex behind a "Codex accounts ›" row, user icon, Default badge
+- [x] J2 (m264) Head | proto: grey outline "Defaults for new conversations" + "Add AI account" | app: brand pill, refresh, long explanation
+- [x] J3 (m264) Add AI account | proto: a card under the grid, two columns | app: four columns on top
+- [x] J4 (m264) Footer note on quotas | proto: shown | app: none
 
 ## K. Models
-- [ ] K1 Model rows | proto: icon, readable name, one-line note, round check | app: raw ids ("sonnet", "Default default")
+- [x] K1 (m264) Model rows | proto: icon, readable name, one-line note, round check | app: raw ids ("sonnet", "Default default")
 
 ## L. Token history
 - [ ] L1 Filters | proto: three chip rows (range / engine / apps) | app: one row

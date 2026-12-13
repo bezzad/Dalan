@@ -363,7 +363,7 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
 
 // CON-63..57: the Codex accounts card: the default one, add with a ChatGPT sign-in (the address as a button, the code with a
 // copy button), edit; it stays open through a redraw.
-test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in code, edit", async ({ page }) => {
+test("CON-63 CON-64 CON-65 Codex accounts are cards of AI accounts (CON-239): default, ChatGPT sign-in code, edit", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { (window as any).copied = text; } }, configurable: true });
   });
@@ -384,18 +384,21 @@ test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in cod
     posted.push(route.request().postDataJSON());
     await route.fulfill({ json: { default_codex_account: "work" } });
   });
-  await page.goto("/console/#settings/codex");
-  const card = page.locator("#card-codex");
-  await expect(card.locator(".acct-row")).toHaveCount(2);
+  await page.goto("/console/#settings/codex");  // the old address opens AI accounts
+  const card = page.locator("#card-accounts");
+  await expect(card).toBeVisible();
+  const codex = card.locator('.acct-card[data-provider="codex"]');
+  await expect(codex).toHaveCount(2);
   // CON-64: the default of new Codex chats
-  await card.locator("input[value=work]").check();
+  await codex.nth(1).locator(".acct-pick").click();
   await expect.poll(() => posted.some(p => p.default_codex_account === "work")).toBe(true);
   // CON-63: the API key field only for an API key
-  await card.locator("[data-icon=plus]").click();
+  await card.locator(".add-account").click();
   const form = card.locator("form.add-form:not(.edit-form)");
-  await expect(form.locator(".key-field")).toBeHidden();
+  await expect(form.locator("[data-for=codex-key]")).toBeHidden();
+  await form.locator("select[name=provider]").selectOption("codex");
   await form.locator("select[name=way]").selectOption("key");
-  await expect(form.locator(".key-field")).toBeVisible();
+  await expect(form.locator("[data-for=codex-key]")).toBeVisible();
   await form.locator("select[name=way]").selectOption("chatgpt");
   await form.locator("[name=name]").fill("pers");
   await form.locator("button[type=submit]").click();
@@ -405,10 +408,10 @@ test("CON-63 CON-64 CON-65 the Codex accounts card: default, ChatGPT sign-in cod
   await box.locator("button.icon-btn").click();
   expect(await page.evaluate(() => (window as any).copied)).toBe("ABCD-12345");
   expect(posted.find(p => p.name === "pers")).toMatchObject({ way: "chatgpt", key: "" });
-  await page.evaluate(() => (window as any).renderCodex());   // a redraw keeps the sign-in box
+  await page.evaluate(() => (window as any).renderAccounts());   // a redraw keeps the sign-in box
   await expect(box.locator(".login-code")).toBeVisible();
   // CON-65: edit opens with the current display name and note
-  await card.locator(".acct-row").nth(1).locator("button.edit-account").click();
+  await codex.nth(1).locator("button.edit-account").click();
   await expect(card.locator("form.edit-form [name=label]")).toHaveValue("Work");
   await expect(card.locator("form.edit-form [name=note]")).toHaveValue("main");
 });
@@ -473,7 +476,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(lastRow).toBe("btn-signout");
     // AI accounts: a pick there makes an account the default, and the list says so
     await page.locator('#set-home .set-row[data-page="accounts"]').click();
-    await page.locator('#card-accounts input[name="default-account"][value="work"]').check();
+    await page.locator('#card-accounts .acct-card[data-account="work"] .acct-pick').click();  // CON-240: the card is the pick
     await expect.poll(() => posted.some(p => p.default_account === "work")).toBe(true);
     await page.locator("#set-back").click();
     await expect(page.locator('#set-home .set-row[data-page="accounts"] .set-value')).toHaveText("Work");
