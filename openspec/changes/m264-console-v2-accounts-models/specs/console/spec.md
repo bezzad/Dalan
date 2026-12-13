@@ -2,10 +2,12 @@
 
 ### Requirement: CON-239 One grid of AI account cards
 Settings → AI accounts SHALL show every Claude account, every Codex account (when Codex is on this PC) and This PC in one
-grid of cards. A card SHALL show the provider's icon, the name and "Provider · id", the note, for Claude the 5-hour and weekly
-bars with "Resets in …" (a Codex card says its quota comes from the signed-in CLI), a pill "Claude default" or "Codex default"
-on the default of that provider, and Edit and Remove (never on This PC). A tap on a card SHALL make it the default of its
-provider for new conversations. There SHALL be no "Codex accounts" row; the old Codex address SHALL open AI accounts.
+grid of cards. A tap on a card SHALL make it the default of its provider for new conversations. There SHALL be no "Codex
+accounts" row; the old Codex address SHALL open AI accounts.
+
+#### Scenario: Card content
+- **WHEN** the owner looks at a card
+- **THEN** it shows the provider icon, name, "Provider · id", the note, Edit and Remove (never on This PC), a pill "Claude default" or "Codex default" on its provider's default, and for Claude the 5-hour and weekly bars with "Resets in …" (a Codex card says its quota comes from the signed-in CLI)
 
 #### Scenario: Two providers
 - **GIVEN** Claude accounts pc and work, Codex accounts pc and side
