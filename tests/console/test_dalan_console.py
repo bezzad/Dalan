@@ -978,16 +978,22 @@ class Console(unittest.TestCase):
             self.post("/api/threads/control", {"sid": sid, "title": "none", "action": "stop"}, h, csrf)
             argv = argv_of(lambda a: sid in a)
             self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
+            allowed = lambda: sum(1 for x in fake_log() if x.get("type") == "control_response" and x["response"]["request_id"] == "r2"
+                                  and x["response"]["response"]["behavior"] == "allow")
+            end = time.time() + 20
+            while allowed() < 1 and time.time() < end: time.sleep(0.2)
+            self.assertEqual(allowed(), 1)  # the console's own turn: the Bash call allowed at once, no one asked
             # on Full access no Bash card ever shows: allowed at once; the deny rules still stop the Read of /etc/passwd
             s, _, _ = self.chat(sid=sid, account="pc", engine="claude", mode="bypassPermissions")
             try:
                 s.until(lambda e: e.get("t") == "state" and not e.get("busy"), timeout=20)
                 s.send({"t": "send", "text": "hi"})
-                _, seen = s.until(lambda e: e.get("t") == "done")
-                self.assertFalse([e for e in seen if e.get("t") == "permission"])
-                self.assertTrue(any(e.get("t") == "policy_denied" for e in seen))
-                self.assertTrue(any(x.get("type") == "control_response" and x["response"]["request_id"] == "r2" and
-                                    x["response"]["response"]["behavior"] == "allow" for x in fake_log()))
+                _, seen = s.until(lambda e: e.get("t") == "policy_denied", timeout=20)
+                _, rest = s.until(lambda e: e.get("t") == "done", timeout=20)
+                self.assertFalse([e for e in seen + rest if e.get("t") == "permission"])
+                end = time.time() + 10
+                while allowed() < 2 and time.time() < end: time.sleep(0.2)
+                self.assertEqual(allowed(), 2)
             finally:
                 s.send({"t": "close"}); s.close(); time.sleep(0.3)
         finally:
