@@ -3523,7 +3523,17 @@ for (const lang of ["en", "fa"] as const) {
 // into the inset and keeps only 12px of it, never the whole inset as an empty band. Chromium has no home bar, so the
 // test sets --console-home-bar (env(safe-area-inset-bottom) in a real phone). Toasts stay above the bar.
 for (const lang of ["en", "fa"] as const) {
-  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 640 }, { width: 740, height: 360 }]) {
+  // a phone turned sideways (740x360) has the dock at the start side (CON-154): it stays the full height
+  test(`CON-201 a phone turned sideways keeps the dock (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
+    await page.setViewportSize({ width: 740, height: 360 });
+    await page.goto("/console/#projects");
+    const nav = page.locator("nav.tabs");
+    await expect(nav).toBeVisible();
+    await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "21px"));
+    expect(await nav.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBe(0);
+  });
+  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     test(`CON-201 the bottom bar sits close to the bottom edge (${lang}, ${size.width}x${size.height})`, async ({ page }) => {
       await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
       await page.setViewportSize(size);

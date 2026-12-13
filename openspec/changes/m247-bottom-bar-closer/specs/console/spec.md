@@ -13,6 +13,6 @@ Toasts SHALL stay above the bar. This replaces the site's "larger of 12px and th
 - **WHEN** the home-bar inset is 34px
 - **THEN** the gap under the bar is 22px, not 34px or more
 
-#### Scenario: Landscape
+#### Scenario: A phone turned sideways
 - **WHEN** the console opens at 740 by 360
-- **THEN** the bar is at the bottom with the same small gap and the page above it still scrolls
+- **THEN** the navigation is the dock at the start side (CON-154), the full height, with no gap under it
