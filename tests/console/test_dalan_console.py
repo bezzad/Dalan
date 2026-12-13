@@ -2018,6 +2018,7 @@ class Console(unittest.TestCase):
         finally:
             self.resume_end(s, main)
             self.post("/api/accounts/remove", {"name": "rs2"})
+            self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache: the next test reads it again
 
     # Rule: CON-227
     def test_the_main_session_resumes_its_own_interrupted_work(self):
