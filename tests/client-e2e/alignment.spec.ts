@@ -146,7 +146,7 @@ for (const lang of ["en", "fa"] as const) {
       onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null });
       onEvent({ t: 'thread', id: 't2', title: 'Write the test for the payment page and its gateway', state: 'question', sid: 'x2' })`);
     await expect(page.locator(".thread-ref:not([hidden])")).toHaveCount(2);  // CON-148: under the answer
-    await page.locator("#btn-threads").click();
+    await page.locator("#task-strip .task-chip").click();  // CON-216: the chip opens the threads
     await expect(page.locator("#threads-pop")).toBeVisible();
     expect(await problems(page, {
       rows: [".thread-ref", "#threads-pop .thread-card"],
