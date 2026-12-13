@@ -49,4 +49,6 @@ Threads by state (CON-150, CON-161): the threads panel (`#threads-pop`) and the 
 
 One main session (CON-152): its session card shows a `.sess-main` badge (star, "Main session", `--brand` on `--brand-soft`) in the state row. A project chat the owner opens or writes in becomes the main session by itself; there is no question or note about it.
 
+**Automatic resume (CON-225).** Project settings, General has one switch row: the title "Automatically resume work after usage limits reset" (`strong`) over the grey `ps-help` description (the owner's text, also in Persian), the switch at the end; on by default. A thread card paused by a limit keeps its limited line with the reset time it waits for; no new control.
+
 **Threads follow the account (CON-224).** A switch of a main chat's account moves its threads too, one by one (`thread_follow_gap`, 2 s): idle at once, working or asking after the turn; a thread picked by hand keeps its account; each move updates the thread card's account badge and shows one info toast (`threadAccount`); it stops when the new account is full.

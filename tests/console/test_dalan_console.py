@@ -80,6 +80,9 @@ def codex_log():
         return []
 
 
+USAGE = {"5h": (0, 0), "7d": (0, 0), "fail": False}  # CON-226: (percent used, reset Unix seconds) the fake API answers
+
+
 def fake_log():
     try:
         return [json.loads(x) for x in (TMP / "fake.log").read_text().splitlines()]
@@ -177,6 +180,30 @@ class Console(unittest.TestCase):
 
             def log_message(self, *a):
                 pass
+        # CON-226: a fake Claude API that answers the usage read (a 1-token call) with the 5-hour and weekly windows of USAGE
+        class UsageApi(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if USAGE["fail"]:
+                    body = b'{"error": {"message": "down"}}'
+                    self.send_response(500)
+                else:
+                    body = b"{}"
+                    self.send_response(200)
+                    for name in ("5h", "7d"):
+                        used, reset = USAGE[name]
+                        self.send_header(f"anthropic-ratelimit-unified-{name}-utilization", str(used / 100))
+                        self.send_header(f"anthropic-ratelimit-unified-{name}-reset", str(int(reset)))
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        cls.usage_api = http.server.ThreadingHTTPServer(("127.0.0.1", 0), UsageApi)
+        threading.Thread(target=cls.usage_api.serve_forever, daemon=True).start()
+        ENV["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{cls.usage_api.server_address[1]}"
         cls.ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
         threading.Thread(target=cls.ollama.serve_forever, daemon=True).start()
         ENV["OLLAMA_URL"] = f"http://127.0.0.1:{cls.ollama.server_address[1]}"
@@ -1837,6 +1864,271 @@ class Console(unittest.TestCase):
             self.assertEqual([x["state"] for x in got["threads"] if x["title"] == "Wall"], ["limited"])
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # -- CON-225..CON-228: the main session resumes paused work after a usage limit -----------------------------------------
+    def resume_setup(self, tries=5):
+        """A main session of `work`, threads on, a token account `rs1`, quick resume numbers; returns (main, account)."""
+        main = "%08x-1222-cccc-dddd-eeeeeeeeeeee" % (int(time.time() * 1000) & 0xffffffff)
+        transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_max": 3, "resume_tick": 1, "resume_delay": 0, "resume_backoff": 1, "resume_tries": tries})
+        self.post("/api/accounts/add", {"name": "rs1", "token": TOKEN})
+        USAGE.update({"5h": (0, 0), "7d": (0, 0), "fail": False})
+        (TMP / "fake.log").write_text("")
+        return main
+
+    def resume_end(self, s=None, main=None):
+        USAGE.update({"5h": (0, 0), "7d": (0, 0), "fail": False})
+        if s is not None:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        if main is not None:  # the threads' chats too: a token account leaves its runtime file while a chat is open
+            h, _ = self.login()
+            for x in self.threads_of(main, h).values():
+                if x["sid"]:
+                    c, _, _ = self.chat(sid=x["sid"], account="rs1", engine="claude", model="default")
+                    c.until(lambda e: e.get("t") == "state")
+                    c.send({"t": "close"}); c.close()
+            time.sleep(0.5)
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}], "thread_max": 3, "resume_tick": 60,
+                                    "resume_delay": 60, "resume_backoff": 60, "resume_tries": 5})
+        self.post("/api/accounts/remove", {"name": "rs1"})
+
+    @staticmethod
+    def go_ons():
+        return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] Go on")]
+
+    def audit_events(self, name, **has):
+        out = []
+        for line in cli("audit", "1500")[1].splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("event") == name and all(e.get(k) in v for k, v in has.items()):
+                out.append(e)
+        return out
+
+    def thread_ids(self, main, h):
+        return {x["id"] for x in self.threads_of(main, h).values()}
+
+    def limited_thread(self, main, h, s, *hands):
+        s.send({"t": "send", "id": "rs%d" % int(time.time() * 1000), "text": self.say("Go.", *hands)})
+        return self.wait_threads(main, h, lambda t: len(t) >= len(hands) and all(x["state"] == "limited" for x in t.values()), timeout=30)
+
+    # Rule: CON-226
+    # Rule: CON-228
+    def test_a_five_hour_reset_resumes_the_thread_once_when_the_weekly_window_has_room(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 6), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w1 hit the wall"))
+            time.sleep(2)
+            self.assertEqual(self.go_ons(), [])  # the 5-hour window has not reset yet
+            USAGE["5h"] = (0, t0 + 6 + 5 * 3600)  # it resets
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] != "limited", timeout=30)
+            self.assertGreaterEqual(time.time(), int(t0 + 6))  # the API gives whole seconds
+            time.sleep(3)  # more looks: still one continuation (CON-228)
+            self.assertEqual(len(self.go_ons()), 1)
+            self.assertEqual(self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=30)["Wall"]["state"], "done")
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-226
+    def test_a_five_hour_reset_waits_for_the_weekly_window_then_resumes(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 5), (100, t0 + 14)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w2 hit the wall"))
+            time.sleep(max(0.5, t0 + 8 - time.time()))
+            USAGE["5h"] = (0, t0 + 5 * 3600)  # the 5-hour window reset; the weekly one is full for some seconds more
+            time.sleep(2)
+            self.assertEqual(self.go_ons(), [])
+            self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "limited")
+            self.assertTrue(any(e.get("window") == "seven_day" for e in self.audit_events("resume_waiting", id=self.thread_ids(main, h))))
+            USAGE["7d"] = (5, t0 + 7 * 86400)  # the weekly window resets
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            self.assertGreaterEqual(time.time(), int(t0 + 14))
+            self.assertEqual(len(self.go_ons()), 1)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-227
+    def test_the_main_session_resumes_its_own_interrupted_work(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 5), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "mr1", "text": f"hit limit {int(t0) + 5}"})
+            s.until(lambda e: e.get("t") == "state" and e.get("limited"))
+            s.until(lambda e: e.get("t") == "done")
+            told = lambda: [x for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console] Your account's usage limits have reset")]
+            time.sleep(1.5)
+            self.assertEqual(told(), [])
+            USAGE["5h"] = (0, t0 + 5 * 3600)
+            for _ in range(200):
+                if told():
+                    break
+                time.sleep(0.1)
+            self.assertEqual(len(told()), 1)
+            time.sleep(3)
+            self.assertEqual(len(told()), 1)  # once, and the answered turn cleared the pause
+            self.assertTrue(self.audit_events("main_resumed", sid=[main]))
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-227
+    def test_many_paused_threads_resume_by_priority_one_at_a_time(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 14), (10, t0 + 86400)
+        self.post("/api/settings", {"thread_max": 1})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Low", "worker wl hit the wall", priority="low"),
+                                self.hand("High", "worker wh hit the wall", priority="high"), self.hand("Mid", "worker wm hit the wall", priority="normal"))
+            ids = self.thread_ids(main, h)
+            for _ in range(100):  # each one has read the full window and waits for its reset
+                if {e["id"] for e in self.audit_events("resume_waiting", id=ids)} == ids:
+                    break
+                time.sleep(0.1)
+            USAGE["5h"] = (0, t0 + 5 * 3600)
+            self.wait_threads(main, h, lambda t: all(x["state"] == "done" for x in t.values()), timeout=60)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.go_ons()], ["wh", "wm", "wl"])
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-225
+    def test_with_the_switch_off_nothing_resumes_and_the_choice_is_kept(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 3), (10, t0 + 86400)
+        work = {"name": "work", "folders": [str(WORK)]}
+        self.assertTrue(self.post("/api/settings", {"projects": [{**work}]})[1]["projects"][0].get("auto_resume", True))  # on by default
+        status, st = self.post("/api/settings", {"projects": [{**work, "auto_resume": False}]})
+        self.assertFalse(st["projects"][0]["auto_resume"])
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w3 hit the wall"))
+            USAGE["5h"] = (0, t0 + 5 * 3600)
+            time.sleep(6)
+            self.assertEqual(self.go_ons(), [])
+            self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "limited")  # paused, not failed or done
+            self.post("/api/settings", {"projects": [{**work}]})  # on again: the pause was kept
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            self.assertEqual(len(self.go_ons()), 1)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-228
+    def test_a_paused_thread_survives_a_restart_and_goes_on_once(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 12), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            wall = self.limited_thread(main, h, s, self.hand("Wall", "worker w4 hit the wall"))["Wall"]
+            transcript(wall["sid"], WORK, "worker w4")  # what Claude Code keeps on disk: the session opens again after the restart
+        finally:
+            s.close()
+        self.srv.terminate(); self.srv.wait(10)
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        try:
+            h, _ = self.login()
+            time.sleep(1)
+            self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "limited")  # a restart does not stop a paused task
+            self.assertEqual(self.go_ons(), [])
+            USAGE["5h"] = (0, t0 + 5 * 3600)
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            time.sleep(2)
+            self.assertEqual(len(self.go_ons()), 1)
+        finally:
+            self.resume_end(None, main)
+
+    # Rule: CON-226
+    def test_an_unreadable_usage_is_not_room_and_is_asked_again(self):
+        main = self.resume_setup()
+        USAGE["fail"] = True
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w5 hit the wall"))
+            ids = self.thread_ids(main, h)
+            for _ in range(100):
+                if self.audit_events("resume_unknown", id=ids):
+                    break
+                time.sleep(0.1)
+            self.assertTrue(self.audit_events("resume_unknown", id=ids))
+            self.assertEqual(self.go_ons(), [])
+            USAGE["fail"] = False  # the usage is readable again, with room
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            self.assertEqual(len(self.go_ons()), 1)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-228
+    def test_unknown_usage_for_good_or_a_limit_again_and_again_waits_for_the_owner(self):
+        main = self.resume_setup(tries=2)
+        USAGE["fail"] = True
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Dark", "worker w6 hit the wall"))
+            dark = self.thread_ids(main, h)
+            for _ in range(150):
+                if self.audit_events("resume_gave_up", id=dark):
+                    break
+                time.sleep(0.1)
+            self.assertTrue(self.audit_events("resume_gave_up", id=dark))  # unknown twice: it waits for the owner
+            self.assertEqual((self.go_ons(), self.threads_of(main, h)["Dark"]["state"]), ([], "limited"))
+            # a limit that comes back after each continuation: two tries, then it waits
+            USAGE["fail"] = False
+            s.send({"t": "send", "id": "ag1", "text": self.say("Go.", self.hand("Again", "worker w7 hit the wall again"))})
+            self.wait_threads(main, h, lambda t: "Again" in t)
+            for _ in range(200):
+                if self.audit_events("resume_gave_up", id=self.thread_ids(main, h) - dark):
+                    break
+                time.sleep(0.1)
+            time.sleep(3)
+            again = [x for x in self.go_ons() if "worker w7" in x]
+            self.assertEqual(len(again), 2)  # tries, not more
+            self.assertEqual(self.threads_of(main, h)["Again"]["state"], "limited")
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-228
+    def test_a_cancelled_task_is_not_resumed(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 6), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w8 hit the wall"))
+            s.send({"t": "send", "id": "cx1", "text": self.say(self.control("Wall", "cancel"))})
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "cancelled", timeout=30)
+            USAGE["5h"] = (0, t0 + 5 * 3600)
+            time.sleep(8)
+            self.assertEqual(self.go_ons(), [])
+            self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "cancelled")
+        finally:
+            self.resume_end(s, main)
 
     def wait_job(self, h, pick):
         for _ in range(100):
