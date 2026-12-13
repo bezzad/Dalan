@@ -104,6 +104,7 @@ files `console-v2/m235/`.
 ## R. Console
 - [x] R1 (m265) Hero "Dalan Console v2"; Restart / Hard refresh / Updates buttons with icons; "Check for update" row in Maintenance; short notes
 
-## Status (2026-12-12)
-- Merged: A1-A10 (m236, PR 499), B1-B6 (m237, PR 500), F1-F7 and C8 (m238, CON-191, see the PR "Console chat list cards").
-- Open: C1-C7, C9-C10, D1-D3, E1-E2, G-R. Next free: m239, CON-192 (m240 and CON-198 are taken by "Console finds claude", PR 502).
+## Status (2026-12-13)
+- Closed: every line is fixed (m236 to m265) or not built with its reason.
+- Not built (no backend): C2, D3, I2, L3, N2, O1 (device name and Primary), O2. Kept by the owner: C4, C6, G4, N1.
+- M1 and P1 list no concrete difference: left as they are.
