@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-205 Swipe right on an empty place to go back on a phone
+### Requirement: CON-206 Swipe right on an empty place to go back on a phone
 On a phone, a quick, mostly sideways swipe to the right on an empty place SHALL do what Back does (CON-154), in both
 languages. It SHALL NOT start on a message, the message box, a control, a part that scrolls sideways or selected text.
 
