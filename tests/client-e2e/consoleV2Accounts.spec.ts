@@ -44,6 +44,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(grid.locator('.acct-card.on[data-provider="codex"]')).toHaveCount(1);
     await expect(grid.locator(".badge")).toHaveCount(2);
     // a tap anywhere on the pick makes the card the default of its provider
+    await page.route("**/console/api/settings", (route) => route.fulfill({ json: { default_codex_account: "side" } }));
     await side.locator(".acct-pick").click();
     await expect(side).toHaveClass(/\bon\b/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
