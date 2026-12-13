@@ -965,6 +965,34 @@ class Console(unittest.TestCase):
         time.sleep(0.5)
         self.assertFalse(Path(settings).exists())
 
+    # Rule: CON-251
+    def test_full_access_never_asks(self):
+        sid = "c2512512-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "full access")
+        self.post("/api/settings", {"main_mode": "bypassPermissions"})
+        h, csrf = self.login()
+        try:
+            # a chat the console opens by itself (a thread's report, the owner's thread control, a PR, a resume) runs on
+            # the PC's permissions, never on "default"
+            (TMP / "fake.log").write_text("")
+            self.post("/api/threads/control", {"sid": sid, "title": "none", "action": "stop"}, h, csrf)
+            argv = argv_of(lambda a: sid in a)
+            self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
+            # on Full access no Bash card ever shows: allowed at once; the deny rules still stop the Read of /etc/passwd
+            s, _, _ = self.chat(sid=sid, account="pc", engine="claude", mode="bypassPermissions")
+            try:
+                s.until(lambda e: e.get("t") == "state" and not e.get("busy"), timeout=20)
+                s.send({"t": "send", "text": "hi"})
+                _, seen = s.until(lambda e: e.get("t") == "done")
+                self.assertFalse([e for e in seen if e.get("t") == "permission"])
+                self.assertTrue(any(e.get("t") == "policy_denied" for e in seen))
+                self.assertTrue(any(x.get("type") == "control_response" and x["response"]["request_id"] == "r2" and
+                                    x["response"]["response"]["behavior"] == "allow" for x in fake_log()))
+            finally:
+                s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        finally:
+            self.post("/api/settings", {"main_mode": "auto"})
+
     # Rule: CON-90
     def test_a_local_model_runs_bare(self):
         (TMP / "fake.log").write_text("")
@@ -1071,6 +1099,7 @@ class Console(unittest.TestCase):
             self.post("/api/settings", {"thread_follow_gap": 2})
 
     # Rule: CON-104
+    # Rule: CON-251
     def test_a_setup_picked_while_answering_is_kept_for_the_next_message(self):
         s, _, _ = self.chat(sid=SID, account="pc")
         s.until(lambda e: e.get("t") == "state")
@@ -1082,11 +1111,10 @@ class Console(unittest.TestCase):
         s.send({"t": "perm", "id": ev["id"], "allow": True})
         s.until(lambda e: e.get("t") == "done")
         s.send({"t": "send", "text": "hi"})  # the next message runs with it
-        ev, _ = s.until(lambda e: e.get("t") == "permission")
+        _, seen = s.until(lambda e: e.get("t") == "done")
+        self.assertFalse([e for e in seen if e.get("t") == "permission"])  # CON-251: Full access never asks
         argv = [x for x in fake_log() if "argv" in x][-1]["argv"]
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
-        s.send({"t": "perm", "id": ev["id"], "allow": True})
-        s.until(lambda e: e.get("t") == "done")
         s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})  # back, for the other tests
         s.until(lambda e: e.get("t") == "state" and e.get("mode") == "default")
         s.send({"t": "close"})
