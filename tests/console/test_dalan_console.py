@@ -1227,7 +1227,7 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"thread_model": "two words"})[0], 400)
         code, st = self.post("/api/settings", {"thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "high", "thread_mode": "plan"})
         self.assertEqual(code, 200)
-        self.assertEqual(st["thread_defaults"], {"on": True, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
+        self.assertEqual(st["thread_defaults"], {"parallel": True, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
         self.post("/api/settings", {"thread_effort": "default", "thread_mode": "acceptEdits", "thread_model": "default"})
 
     # Rule: CON-142
@@ -1274,7 +1274,7 @@ class Console(unittest.TestCase):
         transcript(main, WORK, "plan the work")
         self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
         _, st = self.post("/api/settings", {"threads": True, "thread_model": "claude-opus-5-5", "thread_mode": "acceptEdits"})
-        self.assertTrue(st["thread_defaults"]["on"])
+        self.assertTrue(st["thread_defaults"]["parallel"])
         (TMP / "fake.log").write_text("")
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
         try:
@@ -1341,14 +1341,15 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "done")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-        # off: a new chat gets no orchestrator rule
-        self.post("/api/settings", {"threads": False})
+        # CON-232: off means one after another, never "no threads": a new chat still gets the orchestrator rule
+        _, st = self.post("/api/settings", {"threads": False})
+        self.assertFalse(st["thread_defaults"]["parallel"])  # a saved `threads: false` keeps its value and now means serial
         try:
             (TMP / "fake.log").write_text("")
             s2, _, _ = self.chat(cwd=str(WORK), account="pc")
             s2.until(lambda e: e.get("t") == "state")
             argv = argv_of(lambda a: True)
-            self.assertNotIn("[[console:thread]]", argv[argv.index("--append-system-prompt") + 1])
+            self.assertIn("[[console:thread]]", argv[argv.index("--append-system-prompt") + 1])
             s2.send({"t": "close"}); s2.close(); time.sleep(0.3)
         finally:
             self.post("/api/settings", {"threads": True, "thread_model": "default"})
@@ -1431,6 +1432,37 @@ class Console(unittest.TestCase):
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
             self.post("/api/settings", {"thread_max": 3})
+
+    # Rule: CON-232
+    def test_threads_off_runs_them_one_after_another_and_on_together(self):
+        main = "f4f4f4f4-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": False, "thread_max": 3})  # off: serial, whatever thread_max says
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "s1", "text": self.say("Two.", self.hand("Task S1", "worker sa wait 3"), self.hand("Task S2", "worker sb wait 1"))})
+            self.wait_threads(main, h, lambda t: len(t) == 2 and t["Task S1"]["state"] == "working")
+            t = self.threads_of(main, h)
+            self.assertEqual(t["Task S2"]["state"], "queued")  # one running thread at a time, the other waits
+            deadline = time.time() + 30
+            while time.time() < deadline:  # never both at once while S1 works
+                t = self.threads_of(main, h)
+                self.assertFalse(t["Task S1"]["state"] == "working" and t["Task S2"]["state"] == "working")
+                if t["Task S2"]["state"] == "done":
+                    break
+                time.sleep(0.1)
+            self.wait_threads(main, h, lambda t: t["Task S1"]["state"] == "done" and t["Task S2"]["state"] == "done", timeout=30)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["sa", "sb"])
+            # on: up to thread_max at once
+            self.post("/api/settings", {"threads": True})
+            s.send({"t": "send", "id": "s2", "text": self.say("Both.", self.hand("Task S3", "worker sc wait 3"), self.hand("Task S4", "worker sd wait 3"))})
+            self.wait_threads(main, h, lambda t: "Task S4" in t and t["Task S3"]["state"] == "working" and t["Task S4"]["state"] == "working")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"threads": True, "thread_max": 3})
 
     # Rule: CON-145
     def test_the_parent_and_the_owner_stop_continue_cancel_and_close_threads(self):
