@@ -1,4 +1,4 @@
-// Rules: CON-205, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-221, CON-220, CON-205, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -1189,7 +1189,7 @@ test.describe("CON-114 times", () => {
     await expect(lines).toHaveText(["Thursday", "Today"]);  // CON-186: one line where a day starts; the hour is in the heading
     await expect(page.locator("#messages .msg-head time")).toHaveText(["01:30", "01:31", "09:00", "09:58"]);
     await expect(page.locator("#messages .msg-head b")).toHaveText(["You", "Dalan", "You", "Dalan"]);
-    await expect(page.locator("#messages .msg-acts .icon-btn")).toHaveCount(2);  // Copy under each answer
+    await expect(page.locator("#messages .msg-acts")).toHaveCount(0);  // CON-221: no Copy under an answer, only on code
     await expect(page.locator("#messages .msg.user").first()).toHaveAttribute("title", /Thursday.*3.*December.*2026.*01:30/);
     await page.evaluate("onEvent({ t: 'done', ms: 1200, at: " + at("2026-12-07T09:59:00Z") + " })");
     await expect(page.locator("#messages .note").last()).toContainText("09:59");
@@ -1954,7 +1954,7 @@ for (const lang of ["en", "fa"] as const) {
     const main = page.locator('#card-models [data-part="parent"]'), threads = page.locator('#card-models [data-part="thread"]');
     await expect(main).toBeVisible();
     await expect(threads).toBeVisible();
-    await expect(main.locator("h3").first()).toHaveText(lang === "fa" ? "پیش‌فرض‌های سشن مادر" : "Parent defaults");
+    await expect(main.locator("h3").first()).toHaveText(lang === "fa" ? "پیش‌فرض‌های گفت‌وگوی اصلی" : "Main chat defaults");  // CON-220
     await expect(threads.locator("h3")).toHaveText(lang === "fa" ? "تردهای فرزند" : "Child threads");
     await expect(main.locator(".model-option").first()).toBeVisible();
     await expect(main.locator("select")).toHaveCount(2);  // effort and permissions
@@ -3489,7 +3489,8 @@ for (const lang of ["en", "fa"] as const) {
     expect(q.get("project")).toBe("");
     // a project's main session has its own words in the box
     await openProject(page);
-    await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Message the parent session…" : "برای سشن مادر پیام بنویس…");
+    // CON-220: it names the project, never "parent session"
+    await expect(page.locator("#input")).toHaveAttribute("placeholder", lang === "en" ? "Message to \u2068ArcaneBot\u2069 project…" : "پیام به پروژه‌ی \u2068ArcaneBot\u2069…");
   });
 }
 
@@ -3599,5 +3600,34 @@ for (const lang of ["en", "fa"] as const) {
     await dlg.locator("button.primary").click();
     await expect(dlg.locator(".np-error")).not.toBeEmpty();
     expect(saved.length).toBe(1);
+  });
+}
+
+// CON-221: as the approved prototype, Copy is only on a code block (inside its head); an answer has no Copy under it, and the
+// compact line is plain text with the prototype's line database icon, never a button. At 390 and 320, both languages and themes.
+for (const [lang, theme, width] of [["en", "light", 390], ["fa", "dark", 320], ["fa", "light", 390], ["en", "dark", 320]] as const) {
+  test(`CON-221 copy only on code, none under an answer or by the compact line (${lang}, ${theme}, ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "show me", at: 1765000000 },
+      { kind: "assistant", text: "Plain answer with no code.", at: 1765000010 },
+      { kind: "assistant", text: "Run:\n\n```bash\nnpm test\n```", at: 1765000020 },
+      { kind: "compact", trigger: "manual", pre: 167000, post: 10000, at: 1765000030 }] } }));
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+    await expect(page.locator("#messages .msg.assistant")).toHaveCount(2);
+    const copies = page.locator("#messages .copy-btn");
+    await expect(copies).toHaveCount(1);  // only the code block's
+    expect(await copies.evaluate((b) => !!b.closest(".codebox")?.querySelector("pre"))).toBe(true);  // inside the code area
+    await expect(page.locator("#messages .msg-acts")).toHaveCount(0);
+    const line = page.locator("#messages .note.compact");
+    await expect(line).toContainText(lang === "en" ? "Chat compacted" : "چت خلاصه شد");
+    await expect(line.locator("button")).toHaveCount(0);
+    await expect(line.locator("svg.icon-database")).toHaveCount(1);
+    expect(await line.textContent()).not.toContain("🗜");
+    // nothing between the last answer and the compact line is a button
+    expect(await page.evaluate(() => [...document.querySelectorAll("#messages > *")].filter((e) => e.matches("button, .icon-btn")).length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
