@@ -80,8 +80,8 @@ files `console-v2/m235/`.
 - [x] K1 (m264) Model rows | proto: icon, readable name, one-line note, round check | app: raw ids ("sonnet", "Default default")
 
 ## L. Token history
-- [ ] L1 Filters | proto: three chip rows (range / engine / apps) | app: one row
-- [ ] L2 Stray "null" text under the chart | app bug
+- [x] L1 (m265) Filters | proto: three chip rows (range / engine / apps) | app: one row
+- [x] L2 (m265) Stray "null" text under the chart | app bug
 - [-] L3 Example cost card | no real cost data (kept out on purpose, CON-170)
 
 ## M. Memory
@@ -92,17 +92,17 @@ files `console-v2/m235/`.
 - [ ] N2 Card actions | proto: Uninstall, Reindex | app: GitHub; `[-]` Uninstall / Reindex need a backend
 
 ## O. Devices
-- [ ] O1 Device name field before Device type; connected devices with Primary / Revoke | app: no name field; extra line "The devices that can open this console."
+- [x] O1 (m265) Device name field before Device type; connected devices with Primary / Revoke | app: no name field; extra line "The devices that can open this console."
 - [-] O2 Notifications box | no push
 
 ## P. Appearance
 - [ ] P1 Custom colour tile icon and theme card height
 
 ## Q. Language
-- [ ] Q1 Section names «زبان رابط کاربری», «ورودی صوتی»; no extra paragraph; rows without icons; filled select
+- [x] Q1 (m265) Section names «زبان رابط کاربری», «ورودی صوتی»; no extra paragraph; rows without icons; filled select
 
 ## R. Console
-- [ ] R1 Hero "Dalan Console v2"; Restart / Hard refresh / Updates buttons with icons; "Check for update" row in Maintenance; short notes
+- [x] R1 (m265) Hero "Dalan Console v2"; Restart / Hard refresh / Updates buttons with icons; "Check for update" row in Maintenance; short notes
 
 ## Status (2026-12-12)
 - Merged: A1-A10 (m236, PR 499), B1-B6 (m237, PR 500), F1-F7 and C8 (m238, CON-191, see the PR "Console chat list cards").
