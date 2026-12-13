@@ -1,4 +1,4 @@
-// Rules: CON-221, CON-220, CON-205, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-216, CON-215, CON-221, CON-220, CON-205, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -20,16 +20,16 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
   await openProject(page);
   await page.locator("#input").fill("hello");
   await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
-  await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
+  await expect(page.locator("#chat-title")).toContainText("ArcaneBot");  // CON-215: the parent session is titled by its project
   await expect(page.locator("#input")).toHaveValue("");  // CON-113: the console took "hello" (its ack), so the box is free again
 }
 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-31 the title of a new session carries the project (${language}, ${theme})`, async ({ page }) => {
     await openNewSession(page, language, theme);
-    const badge = page.locator("#chat-project .proj-name");  // CON-163: the project names the header's grey line
-    await expect(badge).toHaveText("ArcaneBot");
-    await expect(page.locator("#chat-title")).toContainText(language === "en" ? "New session" : "سشن جدید");
+    // CON-215: the project's main chat: its project as the title, "Main chat · Persistent" on the grey line
+    await expect(page.locator("#chat-title .title-text")).toHaveText("ArcaneBot");
+    await expect(page.locator("#chat-project")).toHaveText(language === "en" ? "Main chat · Persistent" : "گفت‌وگوی اصلی · پایدار");
     // it fits the bar: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
@@ -280,7 +280,7 @@ test("CON-46 CON-51 Persian on an iPhone Home Screen app is a missing language, 
   await expect(box).toContainText("service-not-allowed · fa-IR");
   await box.getByRole("button", { name: "گفتن به انگلیسی" }).click();
   await expect.poll(() => page.evaluate(() => (window as any).recLang)).toBe("en-US");  // starts once the box has closed
-  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("title", / · EN$/);  // CON-215: no badge; the language is in its name
   await expect(page.locator("#btn-mic")).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -295,7 +295,7 @@ test("CON-46 on an iPhone in the browser the steps are Settings, Dictation, and 
 
 test("CON-43 dictation follows the page language; a long press opens the language menu, a tap does not", async ({ page }) => {
   await openWithSpeech(page, "fa");
-  await expect(page.locator("#mic-lang")).toHaveText("FA");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("title", / · FA$/);  // CON-215: no badge; the language is in its name
   await expect(page.locator("#btn-mic")).toHaveAccessibleName(/FA/);
   await page.locator("#btn-mic").click();  // a tap: starts, no menu
   expect(await page.evaluate(() => (window as any).recLang)).toBe("fa-IR");
@@ -304,7 +304,7 @@ test("CON-43 dictation follows the page language; a long press opens the languag
   await page.locator("#btn-mic").dispatchEvent("contextmenu");  // what a long press raises on a phone
   await expect(page.locator("#mic-menu button")).toHaveCount(2);
   await page.locator("#mic-menu button", { hasText: "EN" }).click();
-  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("title", / · EN$/);  // CON-215: no badge; the language is in its name
   await expect(page.locator("#btn-mic")).toHaveAccessibleName(/EN/);
   await expect(page.locator("#mic-menu")).toBeHidden();
   await page.locator("#btn-mic").click();
@@ -317,10 +317,10 @@ test("CON-166 the recognition language picked in Settings drives the microphone 
   await openWithSpeech(page, "fa");
   await page.evaluate(() => { location.hash = "settings/language"; });
   await page.locator("#set-dict").selectOption("en-GB");
-  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("title", / · EN$/);  // CON-215: no badge; the language is in its name
   await page.locator('#card-language .lang-opt[data-lang="en"]').click();
   await page.locator('#card-language .lang-opt[data-lang="fa"]').click();
-  await expect(page.locator("#mic-lang")).toHaveText("EN");
+  await expect(page.locator("#btn-mic")).toHaveAttribute("title", / · EN$/);  // CON-215: no badge; the language is in its name
   await page.goBack();  // back to the new chat, where the microphone is
   await expect(page.locator("#home")).toBeVisible();
   await page.locator("#btn-mic").click();
@@ -1571,7 +1571,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await shows("#projects .project-row", "bot", "violet");
     await page.locator("#projects .project-row").first().click();
     await shows("#chat-mark", "bot", "violet");  // CON-163: the header's tile, then the title and the project's name
-    await expect(page.locator("#chat-project .proj-name")).toHaveText("ArcaneBot");
+    await expect(page.locator("#chat-title .title-text")).toHaveText("ArcaneBot");  // CON-215
     // Settings → Projects: a press on the icon opens the picker; pick the monitor in green and save
     await page.goto("/console/#settings/folders");  // CON-190: the projects page by its address (Manage project opens the project's dialog)
     await page.locator("#card-folders .proj-pick").click();
@@ -1924,6 +1924,11 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#model-pop")).toBeVisible();
     const rows = page.locator("#model-pop .selection-row");
     await expect(rows).toHaveCount(3);
+    // CON-215: "Engine & model", the engine's group with its icon, a check on the chosen one, then Manage models
+    await expect(page.locator("#model-pop .model-menu-title")).toHaveText(lang === "fa" ? "موتور و مدل" : "Engine & model");
+    await expect(page.locator("#model-pop .model-engine-title")).toHaveText("Claude");
+    await expect(rows.first().locator(".icon-check")).toHaveCount(1);
+    await expect(page.locator("#model-pop .model-manage")).toHaveText(lang === "fa" ? "مدیریت مدل‌ها" : "Manage models");
     await expect(rows.nth(1)).toContainText("Opus 5");
     await rows.nth(1).click();
     await expect(page.locator("#model-pop")).toBeHidden();
@@ -1979,23 +1984,25 @@ for (const lang of ["en", "fa"] as const) {
       : { main: "fixture", main_title: "Main", threads: [thread] } }));
     await openNewSession(page, lang, "light");
     await page.evaluate("S.sid = 'fixture'; drawThreads()");
-    await expect(page.locator("#btn-threads")).toBeHidden();  // no thread yet
+    await expect(page.locator("#task-strip")).toBeHidden();  // no thread yet
     await page.evaluate("onEvent({ t: 'assistant', text: 'I hand it to a thread.', threads: ['Fix login'] })");
     await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null })");
     const card = page.locator('.thread-ref[data-thread="t1"]');
     await expect(card).toBeVisible();
     await expect(card).toContainText("Fix login");
     await expect(card).toContainText(lang === "fa" ? "در حال کار" : "Working");
-    await expect(page.locator("#btn-threads")).toBeVisible();
-    await expect(page.locator("#threads-n")).toHaveText(lang === "fa" ? "۱" : "1");
+    const chip = page.locator("#task-strip .task-chip");  // CON-216: the chip above the box, never a header button
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText(lang === "fa" ? "۱" : "1");
+    await expect(page.locator("#btn-threads, #threads-n")).toHaveCount(0);
     // the same card is updated in place
     await page.evaluate("onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'question', sid: 'thread-1' })");
     await expect(page.locator(".thread-ref")).toHaveCount(1);
     await expect(card).toHaveAttribute("data-state", "question");
     await expect(card).toContainText(lang === "fa" ? "سؤال دارد" : "Has a question");
-    await expect(page.locator("#threads-n")).toHaveText("");
-    // the list in the header
-    await page.locator("#btn-threads").click();
+    await expect(chip).toContainText(lang === "fa" ? "۱" : "1");  // all the parent's threads, whatever their state
+    // the list, from the chip
+    await chip.click();
     await expect(page.locator("#threads-pop")).toBeVisible();
     await expect(page.locator("#threads-pop .thread-card")).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -2012,7 +2019,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#chat-thread-state")).toHaveClass(/\bdone\b/);
     await expect(page.locator("#chat-thread-state")).toContainText(lang === "fa" ? "تمام شد" : "Done");
     await expect(page.locator("#chat-state")).toBeHidden();
-    await expect(page.locator("#btn-threads")).toBeHidden();
+    await expect(page.locator("#task-strip")).toBeHidden();
     await expect(page.locator(".thread-ref")).toHaveCount(0);  // cards only in the main chat
     main = true;
     await page.locator("#btn-main").click();
@@ -2020,6 +2027,36 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#btn-main")).toBeHidden();
     await expect(page.locator("#chat-thread-state")).toBeHidden();
   });
+}
+
+// CON-216: a project's main session is always there: its header has the tile, the title, "Main chat · Persistent" and
+// the project's gear, never a threads button or the ⋯ menu; the chip above the box is the one count of its threads
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [390, 1366]) {
+    test(`CON-216 the main session's header has no threads button and no menu; the chip counts every thread (${lang}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const threads = [
+        { id: "t1", title: "Fix login", state: "working", sid: "s1" }, { id: "t2", title: "Docs", state: "done", sid: "s2" },
+        { id: "t3", title: "Tests", state: "done", sid: "s3" }, { id: "t4", title: "Pay page", state: "queued", sid: null }];
+      await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
+      await openNewSession(page, lang, "dark");
+      await page.evaluate("S.st.project_mains = { ArcaneBot: 'fixture' }; S.sid = 'fixture'; loadThreads()");
+      await expect(page.locator("#chat-project")).toHaveText(lang === "en" ? "Main chat · Persistent" : "گفت‌وگوی اصلی · پایدار");
+      await expect(page.locator("#btn-gear")).toBeVisible();
+      await expect(page.locator("#more-anchor")).toBeHidden();
+      await expect(page.locator(".chat-bar .threads-btn, #btn-threads")).toHaveCount(0);
+      // the one count: all four threads, not only the one at work
+      await expect(page.locator("#task-strip .task-chip")).toContainText(lang === "fa" ? "۴" : "4");
+      await expect(page.locator("#task-strip .task-line")).toContainText("Fix login");
+      // with every thread done, the chip still leads to them
+      await page.evaluate("S.threads.forEach(th => th.state = 'done'); drawThreads()");
+      await expect(page.locator("#task-strip .task-line")).toHaveCount(0);
+      await expect(page.locator("#task-strip .task-chip")).toContainText(lang === "fa" ? "۴" : "4");
+      // another chat of the project (not its main session) keeps its ⋯ menu
+      await page.evaluate("S.st.project_mains = { ArcaneBot: 'other' }; chatBar()");
+      await expect(page.locator("#more-anchor")).toBeVisible();
+    });
+  }
 }
 
 // CON-148: the cards sit under the message that named the thread, with the owner-approved arrows, and come back on reload
@@ -2047,6 +2084,7 @@ for (const lang of ["en", "fa"] as const) {
       await expect(first.locator("+ .thread-refs .thread-ref")).toHaveCount(2);
       // under the console's report: the result; under the later answer: the same thread again, the arrow bowing up
       await expect(page.locator("#messages .console-note + .thread-refs .thread-ref-group")).toHaveAttribute("data-kind", "result");
+      await expect(page.locator("#messages .console-note")).toBeHidden();  // CON-215: only the result's card, never the raw report
       const later = page.locator("#messages .msg.assistant").nth(1);
       await expect(later.locator("+ .thread-refs .thread-ref-group")).toHaveAttribute("data-kind", "followup");
       await expect(later.locator("+ .thread-refs .thread-ref")).toHaveAttribute("data-thread", "t1");
@@ -2239,7 +2277,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
     await page.goto("/console/");
     await openProject(page);
-    await expect(page.locator("#chat-project")).toContainText("ArcaneBot");
+    await expect(page.locator("#chat-title")).toContainText("ArcaneBot");
     expect(await page.evaluate("S.sid")).toBeNull();  // a new chat of the project
     const sid = "aaaaaaa3-bbbb-cccc-dddd-eeeeeeeeeeee";
     await page.evaluate((id) => { (window as any).addUser("hello"); (window as any).onEvent({ t: "init", sid: id }); }, sid);  // its first message
@@ -3181,16 +3219,15 @@ for (const lang of ["en", "fa"] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // each column scrolls on its own
     for (const sel of ["#projects", "#messages", "#threads-col .threads-body"]) await expect(page.locator(sel)).toHaveCSS("overflow-y", "auto");
-    // the header's threads button hides and shows the column (no popover on a desktop)
-    await expect(page.locator("#btn-threads")).toHaveAttribute("aria-expanded", "true");
-    await page.locator("#btn-threads").click();
-    await expect(col).toBeHidden();
-    await expect(page.locator("#threads-pop")).toBeHidden();
-    await page.locator("#btn-threads").click();
-    await expect(col).toBeVisible();
+    // CON-216: the column hides with its own button and comes back from the chip above the box (no popover on a desktop)
+    const chip = page.locator("#task-strip .task-chip");
+    await expect(chip).toHaveAttribute("aria-expanded", "true");
     await col.locator(".threads-off").click();
     await expect(col).toBeHidden();
-    await page.locator("#btn-threads").click();
+    await expect(chip).toHaveAttribute("aria-expanded", "false");
+    await chip.click();
+    await expect(col).toBeVisible();
+    await expect(page.locator("#threads-pop")).toBeHidden();
     // a column's edge takes a width (the arrow keys here), kept in this browser, within its limits
     const edge = list.locator(".ws-handle");
     await edge.focus();
@@ -3218,7 +3255,7 @@ for (const lang of ["en", "fa"] as const) {
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(col).toBeHidden();
     await expect(list).toBeVisible();
-    await page.locator("#btn-threads").click();
+    await page.locator("#task-strip .task-chip").click();
     await expect(page.locator("#threads-pop")).toBeVisible();
     await page.keyboard.press("Escape");
     // a phone: one view at a time, Back to the list
@@ -3254,6 +3291,11 @@ for (const lang of ["en", "fa"] as const) {
     const pop = (await page.locator("#ctx-pop").boundingBox())!, box = (await page.locator("#composer").boundingBox())!;
     expect(pop.y + pop.height).toBeLessThanOrEqual(box.y + 1);
     expect(pop.x).toBeGreaterThanOrEqual(0); expect(pop.x + pop.width).toBeLessThanOrEqual(390);
+    // CON-215: the chat's turns added up: cumulative tokens, and the cost only when Claude gave one
+    await expect(page.locator("#ctx-pop .ctx-stat")).toHaveCount(3);
+    await page.evaluate(`onEvent({ t: "done", tokens: 12000, cost: 0.2 })`);
+    await expect(page.locator("#ctx-pop .ctx-stat")).toHaveCount(5);
+    await expect(page.locator("#ctx-pop .ctx-stat").nth(3)).toContainText(lang === "fa" ? "۱۲" : "12k");
     await page.keyboard.press("Escape");
     await expect(page.locator("#ctx-pop")).toBeHidden();
     await expect(page.locator("#btn-ctx")).toBeFocused();
@@ -3261,7 +3303,7 @@ for (const lang of ["en", "fa"] as const) {
     expect(await page.locator("#composer #chat-model").count()).toBe(1);
     // threads: a page between the header and the tabs, with Back
     await page.evaluate(`onEvent({ t: 'assistant', text: 'One thread.', threads: ['Fix login'] }); onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null })`);
-    await page.locator("#btn-threads").click();
+    await page.locator("#task-strip .task-chip").click();
     const sheet = page.locator("#threads-pop");
     await expect(sheet).toBeVisible();
     const s = (await sheet.boundingBox())!, top = (await page.locator(".top").boundingBox())!, tabs = (await page.locator(".tabs").boundingBox())!;
@@ -3273,7 +3315,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(sheet.locator(".thread-panel-footer")).toBeVisible();
     await sheet.locator(".threads-back").click();
     await expect(sheet).toBeHidden();
-    await expect(page.locator("#btn-threads")).toBeFocused();
+    await expect(page.locator("#task-strip .task-chip")).toBeFocused();
   });
 }
 

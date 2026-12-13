@@ -24,16 +24,17 @@ files `console-v2/m235/`.
 - [x] B6 (m237) Search projects | proto: magnifier, filled | app: none, outline
 
 ## C. Project parent chat
-- [ ] C1 Header subtitle | proto: "Parent session · Persistent" / «سشن مادر · پایدار» | app: "● Dalan · Main session" / «سشن اصلی»
-- [ ] C2 Composer model button | proto: the real model name (Sonnet) | app: "Default model"
-- [ ] C3 Model menu | proto: popover "Engine & model", groups by engine with their icons, readable names, a check, "Manage models" | app: "This session's model", boxed raw ids, "Active" pill, a note
-- [ ] C4 Account chip | proto: "Conversation settings" (Model, Account, Reasoning effort; Cancel / Apply to this conversation) | app: account popover
-- [ ] C5 Thread result | proto: only the result card under the arrow | app: also a dashed box with the raw "[Console thread] The thread … is done" text
-- [ ] C6 Under each answer | proto: copy and details (i) | app: copy only
-- [ ] C7 Context popover | proto: big percent, meter, current / capacity / remaining / cumulative tokens | app: two lines
+- [x] C1 (m255; owner m253: "Main chat · Persistent" / «گفت‌وگوی اصلی · پایدار», no "parent session") Header subtitle | proto: "Parent session · Persistent" / «سشن مادر · پایدار» | app: "● Dalan · Main session" / «سشن اصلی»
+- [-] C2 (m255: the real model after Claude's first answer, CON-133; before it no backend knows it) Composer model button | proto: the real model name (Sonnet) | app: "Default model"
+- [x] C3 (m255) Model menu | proto: popover "Engine & model", groups by engine with their icons, readable names, a check, "Manage models" | app: "This session's model", boxed raw ids, "Active" pill, a note
+- [-] C4 (owner, m246: the account lives in the header's usage rings, CON-119) Account chip | proto: "Conversation settings" (Model, Account, Reasoning effort; Cancel / Apply to this conversation) | app: account popover
+- [x] C5 (m255) Thread result | proto: only the result card under the arrow | app: also a dashed box with the raw "[Console thread] The thread … is done" text
+- [-] C6 (owner m253, CON-221: no buttons under an answer; Copy only on code) Under each answer | proto: copy and details (i) | app: copy only
+- [x] C7 (m255: cumulative tokens; the cost only when Claude gave one) Context popover | proto: big percent, meter, current / capacity / remaining / cumulative tokens | app: two lines
 - [x] C8 (m238) "Session continues" line | proto: none | app: shown
-- [ ] C9 Mic | proto: plain mic; dictation language in its menu | app: "EN"/"FA" badge on the mic
-- [ ] C10 Chat header project tile | proto: the project's icon tile at the start | app: same (ok); check sizes
+- [x] C9 (m255) Mic | proto: plain mic; dictation language in its menu | app: "EN"/"FA" badge on the mic
+- [x] C10 (m255: checked, 38 px against 37 px) Chat header project tile | proto: the project's icon tile at the start | app: same (ok); check sizes
+- [x] C11 (m255, owner 2026-12-13) The main session's header: no threads button (it counted only working threads, "1" against the chip's "12") and no ⋯; the gear stays; the chip counts all threads, CON-216
 
 ## D. Threads panel
 - [ ] D1 Card meta | proto: model name + relative time | app: "Default model", no time
