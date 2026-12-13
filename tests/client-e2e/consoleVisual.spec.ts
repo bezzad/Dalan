@@ -64,15 +64,28 @@ async function audit(page: Page) {
     const floating = (el: Element) => {
       for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
         const p = getComputedStyle(e).position;
-        if (p === "absolute" || p === "fixed" || p === "sticky" || e.tagName === "DIALOG" || e.matches("[popover]")) return e;
+        if (p === "fixed" || p === "sticky" || e.tagName === "DIALOG" || e.matches("[popover]")) return e;
       }
       return null;
+    };
+    /** false when a box that scrolls has moved it out of sight (under the bottom bar, above the list) */
+    const inView = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const c = getComputedStyle(a);
+        if (c.position === "fixed" || a.tagName === "DIALOG") break;
+        if (!/(auto|scroll)/.test(c.overflowY + c.overflowX)) continue;
+        const b = a.getBoundingClientRect();
+        if (r.bottom <= b.top + 1 || r.top >= b.bottom - 1 || r.right <= b.left + 1 || r.left >= b.right - 1) return false;
+        if (r.top < b.top - 1 || r.bottom > b.bottom + 1) return false;  // half out of sight: scrolled, not cut
+      }
+      return r.bottom > 0 && r.top < innerHeight;
     };
     const ownText = (el: Element) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
     // the pieces a person sees: controls, icons, badges and every element with its own words
     const atoms = [...document.querySelectorAll<HTMLElement>("#app *, dialog[open] *")].filter((el) =>
       (el.matches("button, a, input, select, textarea, svg, img, [class*=badge], [class*=pill], [class*=chip], [role=tab], [role=switch]") || ownText(el)) &&
-      !el.closest("svg *") && !el.closest(".xterm, .term-screen, canvas, .messages .md, .brand-mark") && shown(el));
+      !el.closest("svg *") && !el.closest(".xterm, .term-screen, canvas, .messages .md, .brand-mark") && shown(el) && inView(el));
 
     /* CON-250: off the screen, or cut by a box that hides its overflow, without an ellipsis */
     for (const el of atoms) {
@@ -92,7 +105,7 @@ async function audit(page: Page) {
         }
       }
       if (cut) out.add(`CON-250 ${name(el)}: ${cut}`);
-      if (!sideScroller && !floating(el) && (r.left < -1 || r.right > vw + 1)) out.add(`CON-250 ${name(el)}: off the screen (${Math.round(r.left)}..${Math.round(r.right)} of ${vw})`);
+      if (!sideScroller && !floating(el) && getComputedStyle(el).position !== "absolute" && (r.left < -1 || r.right > vw + 1)) out.add(`CON-250 ${name(el)}: off the screen (${Math.round(r.left)}..${Math.round(r.right)} of ${vw})`);
       const c = getComputedStyle(el);
       if (ownText(el) && (c.overflowX === "hidden" || c.overflowX === "clip") && el.scrollWidth > el.clientWidth + 1 && c.textOverflow !== "ellipsis")
         out.add(`CON-250 ${name(el)}: its words are cut with no ellipsis (${el.scrollWidth} > ${el.clientWidth})`);
@@ -103,34 +116,48 @@ async function audit(page: Page) {
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i], b = boxes[j];
       if (a.f !== b.f || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      // an icon drawn inside a field (Search's magnifier) is part of the field
+      const abs = (x: Element) => getComputedStyle(x).position === "absolute", field = (x: Element) => x.matches("input, select, textarea");
+      if ((abs(a.el) && field(b.el)) || (abs(b.el) && field(a.el))) continue;
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), hgt = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w > 2 && hgt > 2) out.add(`CON-249 ${name(a.el)} overlaps ${name(b.el)} by ${Math.round(w)}×${Math.round(hgt)}`);
     }
 
-    /* CON-248: the words of a control sit on the middle of its box: the ink of its text (the page font's own glyphs) */
+    /* CON-248: the words of a control sit on the middle of its box: its words (Latin by the ink of their letters, Persian by
+       their line, whose dots and tall letters would move the ink) and its icons, together; a corner count is not counted */
     const ctx = document.createElement("canvas").getContext("2d")!;
     for (const el of atoms.filter((e) => e.matches("button, a.button, .chip, [role=tab], .segment, .badge, [class*=pill]"))) {
-      const nodes = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent!.trim()) as Text[];
-      const label = nodes.length ? null : [...el.children].find((c) => !c.matches("svg, img, .sr-only") && c.children.length === 0 && c.textContent!.trim() && shown(c));
-      const holder = nodes.length ? el : label;
-      if (!holder) continue;
-      const text = holder.textContent!.trim(), c = getComputedStyle(holder);
-      if (c.whiteSpace !== "nowrap" && holder.getClientRects().length > 1) continue;  // wrapped words: their block is centred instead
-      const range = document.createRange();
-      if (nodes.length) { range.setStartBefore(nodes[0]); range.setEndAfter(nodes[nodes.length - 1]); } else range.selectNodeContents(holder);
-      const lines = [...range.getClientRects()].filter((x) => x.width > 0);
-      if (lines.length !== 1) continue;
-      ctx.font = c.font;
-      const m = ctx.measureText(text), t = lines[0];
-      const baseline = t.top + m.fontBoundingBoxAscent;
-      const inkTop = baseline - m.actualBoundingBoxAscent, inkBottom = baseline + m.actualBoundingBoxDescent;
-      // Persian words are judged by their line (dots and tall letters would move the ink); Latin words by their ink
-      const latin = /^[\x20-\x7E]+$/.test(text);
-      const mid = latin ? (inkTop + inkBottom) / 2 : (t.top + t.bottom) / 2;
+      let top = Infinity, bottom = -Infinity, words = false, wrapped = false;
+      const walk = (n: Node) => {
+        if (n.nodeType === 3) {
+          const text = n.textContent!.trim();
+          if (!text) return;
+          const range = document.createRange(); range.selectNodeContents(n);
+          const lines = [...range.getClientRects()].filter((x) => x.width > 0);
+          if (!lines.length) return;
+          if (lines.length > 1 && Math.abs(lines[0].top - lines[lines.length - 1].top) > 1) { wrapped = true; return; }
+          const c = getComputedStyle(n.parentElement!), t = lines[0];
+          let a = t.top, b = t.bottom;
+          if (/^[\x20-\x7E]+$/.test(text)) {
+            ctx.font = c.font;
+            const m = ctx.measureText(text), base = t.top + m.fontBoundingBoxAscent;
+            a = base - m.actualBoundingBoxAscent; b = base + m.actualBoundingBoxDescent;
+          }
+          top = Math.min(top, a); bottom = Math.max(bottom, b); words = true;
+          return;
+        }
+        if (n.nodeType !== 1) return;
+        const e = n as Element;
+        if (e.matches(".sr-only") || !shown(e) || (e !== el && getComputedStyle(e).position === "absolute")) return;
+        if (e !== el && e.matches("svg, img")) { const r = e.getBoundingClientRect(); top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom); return; }
+        n.childNodes.forEach(walk);
+      };
+      walk(el);
+      if (!words || wrapped) continue;
       const box = el.getBoundingClientRect(), bc = getComputedStyle(el);
-      const top = box.top + parseFloat(bc.borderTopWidth) + parseFloat(bc.paddingTop), bottom = box.bottom - parseFloat(bc.borderBottomWidth) - parseFloat(bc.paddingBottom);
-      const dy = mid - (top + bottom) / 2, tol = Math.max(1.5, parseFloat(c.fontSize) * 0.1);
-      if (Math.abs(dy) > tol && box.height < 64) out.add(`CON-248 ${name(el)}: its words are ${dy.toFixed(1)}px ${dy > 0 ? "low" : "high"} in a ${Math.round(box.height)}px box`);
+      const inTop = box.top + parseFloat(bc.borderTopWidth) + parseFloat(bc.paddingTop), inBottom = box.bottom - parseFloat(bc.borderBottomWidth) - parseFloat(bc.paddingBottom);
+      const dy = (top + bottom) / 2 - (inTop + inBottom) / 2, tol = Math.max(1.5, parseFloat(bc.fontSize) * 0.1);
+      if (Math.abs(dy) > tol && box.height < 72) out.add(`CON-248 ${name(el)}: its words are ${dy.toFixed(1)}px ${dy > 0 ? "low" : "high"} in a ${Math.round(box.height)}px box`);
     }
     if (document.documentElement.scrollWidth > vw + 1) out.add("CON-250 the page scrolls sideways");
     return [...out];
