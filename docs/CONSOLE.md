@@ -366,7 +366,6 @@ Defaults:
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
-| `thread_follow_gap` | 2 s | Seconds between two threads that follow their main chat's account switch (CON-224) |
 | `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
 | `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Models (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
