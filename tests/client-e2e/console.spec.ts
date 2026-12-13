@@ -2003,7 +2003,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator(".thread-ref")).toHaveCount(1);
     await expect(card).toHaveAttribute("data-state", "question");
     await expect(card).toContainText(lang === "fa" ? "سؤال دارد" : "Has a question");
-    await expect(chip).toContainText(lang === "fa" ? "۱" : "1");  // all the parent's threads, whatever their state
+    await expect(chip).toContainText(lang === "fa" ? "۱ ترد فعال" : "1 active thread");  // CON-247: a thread that asks is still at work
     // the list, from the chip
     await chip.click();
     await expect(page.locator("#threads-pop")).toBeVisible();
@@ -2036,7 +2036,7 @@ for (const lang of ["en", "fa"] as const) {
 // the project's gear, never a threads button or the ⋯ menu; the chip above the box is the one count of its threads
 for (const lang of ["en", "fa"] as const) {
   for (const width of [390, 1366]) {
-    test(`CON-216 the main session's header has no threads button and no menu; the chip counts every thread (${lang}, ${width})`, async ({ page }) => {
+    test(`CON-216 CON-247 the main session's header has no threads button and no menu; the chip counts the threads at work (${lang}, ${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const threads = [
         { id: "t1", title: "Fix login", state: "working", sid: "s1", tasks: [{ id: "k1", state: "running" }] }, { id: "t2", title: "Docs", state: "done", sid: "s2" },
@@ -2048,18 +2048,41 @@ for (const lang of ["en", "fa"] as const) {
       await expect(page.locator("#btn-gear")).toBeVisible();
       await expect(page.locator("#more-anchor")).toBeHidden();
       await expect(page.locator(".chat-bar .threads-btn, #btn-threads")).toHaveCount(0);
-      // the one count: all four threads, not only the one at work
-      await expect(page.locator("#task-strip .task-chip")).toContainText(lang === "fa" ? "۴" : "4");
+      // CON-247: the count is the threads at work or queued (two of four); the panel still lists all four
+      await expect(page.locator("#task-strip .task-chip")).toHaveText(lang === "fa" ? "۲ ترد فعال" : "2 active threads");
       await expect(page.locator("#task-strip .task-line")).toContainText("Fix login");
       // with every thread done, the chip still leads to them
       await page.evaluate("S.threads.forEach(th => { th.state = 'done'; (th.tasks || []).forEach(k => k.state = 'done'); }); drawThreads()");
       await expect(page.locator("#task-strip .task-line")).toHaveCount(0);
-      await expect(page.locator("#task-strip .task-chip")).toContainText(lang === "fa" ? "۴" : "4");
+      await expect(page.locator("#task-strip .task-chip")).toHaveText(lang === "fa" ? "تردها" : "Threads");  // no number when none is at work
       // another chat of the project (not its main session) keeps its ⋯ menu
       await page.evaluate("S.st.project_mains = { ArcaneBot: 'other' }; chatBar()");
       await expect(page.locator("#more-anchor")).toBeVisible();
     });
   }
+}
+
+// CON-247: the chip above the box counts only the threads at work or waiting their turn; the panel lists them all
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-247 the threads chip counts only the threads at work (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const ended = ["done", "cancelled", "stopped", "failed"];
+    const threads = [{ id: "t0", title: "Phone menu", state: "working", sid: "s0", tasks: [{ id: "k0", state: "running" }] },
+      ...Array.from({ length: 18 }, (_, i) => ({ id: "t" + (i + 1), title: "Old " + (i + 1), state: ended[i % ended.length], sid: "s" + (i + 1) }))];
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
+    await openNewSession(page, lang, "dark");
+    await page.evaluate("S.sid = 'fixture'; loadThreads()");
+    const chip = page.locator("#task-strip .task-chip");
+    await expect(chip).toHaveText(lang === "fa" ? "۱ ترد فعال" : "1 active thread");
+    // a queued, an asking and a blocked thread count too
+    await page.evaluate("S.threads[1].state = 'queued'; S.threads[2].state = 'question'; S.threads[3].state = 'blocked'; drawThreads()");
+    await expect(chip).toHaveText(lang === "fa" ? "۴ ترد فعال" : "4 active threads");
+    // the panel still lists all nineteen
+    await chip.click();
+    await expect(page.locator("#threads-pop")).toBeVisible();
+    await expect(page.locator("#threads-pop .panel-count")).toHaveText(lang === "fa" ? "۱۹" : "19");
+    await expect(page.locator("#threads-pop .thread-card")).toHaveCount(19);
+  });
 }
 
 // CON-217: a thread's header is Back, its title, one state badge and ⋯ (no gear, no line under the title); an empty
@@ -2173,7 +2196,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(strip).toBeVisible();
     await expect(strip.locator(".task-line")).toContainText("Pay page");
     await expect(strip.locator(".task-line .task-mark.running")).toHaveCount(1);
-    await expect(strip.locator(".task-chip")).toContainText(lang === "fa" ? "۴ ترد" : "4 threads");
+    await expect(strip.locator(".task-chip")).toContainText(lang === "fa" ? "۳ ترد فعال" : "3 active threads");  // CON-247: not the done one
     const box = await strip.boundingBox(), composer = await page.locator("#composer").boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(composer!.y + 1);
     // CON-161: a tap opens the panel: one group per state in the prototype's order, a card per thread
