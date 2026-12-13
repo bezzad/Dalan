@@ -19,7 +19,7 @@ On a phone the bottom bar's background SHALL reach the very bottom edge of the s
 Safari and in the home-screen app. The home-bar inset (`env(safe-area-inset-bottom)`) SHALL be padding inside the bar,
 never a margin under it, so its buttons stay above the home indicator. Toasts SHALL stay above the bar.
 
-#### Scenario: An iPhone in portrait
+#### Scenario: An iPhone home bar
 - **WHEN** the console opens on an iPhone 15 (393 by 852) with a 34px home-bar inset, in English or Persian
 - **THEN** the bar's bottom is the screen's bottom, and its buttons end at least 34px above it
 
