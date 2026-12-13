@@ -196,11 +196,13 @@ for (const lang of ["fa", "en"] as const) for (const width of [320, 768, 1280]) 
     await page.locator("#chat-model").click();
     await page.waitForTimeout(200);
     await check("model menu");
-    await page.keyboard.press("Escape");
+    await page.locator("#chat-model").click();  // closes it
+    await expect(page.locator("#chat-model")).toHaveAttribute("aria-expanded", "false");
     await page.locator("#btn-usage").click();
     await expect(page.locator("#usage-pop")).toBeVisible();
     await check("usage panel");
-    await page.keyboard.press("Escape");
+    await page.locator("#btn-usage").click();  // closes it
+    await expect(page.locator("#usage-pop")).toBeHidden();
     await page.locator("#task-strip .task-chip").click();
     await expect(page.locator("#threads-pop")).toBeVisible();
     await check("threads panel");
