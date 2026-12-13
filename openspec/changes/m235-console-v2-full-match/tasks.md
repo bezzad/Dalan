@@ -55,9 +55,9 @@ files `console-v2/m235/`.
 - [x] F7 (m238) Desktop Chat tab | proto: opens a general chat | app: can show a project's main session beside the chat list
 
 ## G. Terminal
-- [ ] G1 Tabs | proto: raised tabs joined to the toolbar, status dot, ×; square + at the start | app: bordered pills
-- [ ] G2 Toolbar | proto: trash, copy, search, rename, folder + working folder (~) | app: folder + shell name
-- [ ] G3 Phone keys | proto: even 6-column grid; ↑ ↓ on row 1, ← → on row 2 | app: round arrow keys
+- [x] G1 (m262) Tabs | proto: raised tabs joined to the toolbar, status dot, ×; square + at the start | app: bordered pills
+- [x] G2 (m262) Toolbar | proto: trash, copy, search, rename, folder + working folder (~) | app: folder + shell name
+- [x] G3 (m262) Phone keys | proto: even 6-column grid; ↑ ↓ on row 1, ← → on row 2 | app: round arrow keys
 - [-] G4 Command chips (git status, …) | history removed on purpose (owner, 2026-12-11)
 
 ## H. Settings frame
