@@ -1124,7 +1124,7 @@ function onEvent(ev) {
     case "remember_done": rememberDone(ev); break;
     case "policy_denied": add(`🚫 ${esc(t("policyDenied", { tool: ev.tool }))}: <span dir="ltr">${esc(ev.why)}</span>`, "note bad"); break;
     case "done": S.busy = false; S.thinking = false; S.stream = null; chatBar();
-      if (!ev.error) spend(ev);
+      if (!ev.error) { spend(ev); if (!$("#ctx-pop").hidden) fillCtx(); }
       add(ev.error ? `⚠ ${esc(ev.subtype)} ${esc(ev.text || "")}` : doneLine(ev), "note" + (ev.error ? " bad" : ""));  // CON-114: the hour it ended
       loadUsage(false); break;
     case "rate": loadUsage(false); if (S.rateShown === ev.type) break; S.rateShown = ev.type;

@@ -2036,7 +2036,7 @@ for (const lang of ["en", "fa"] as const) {
     test(`CON-216 the main session's header has no threads button and no menu; the chip counts every thread (${lang}, ${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const threads = [
-        { id: "t1", title: "Fix login", state: "working", sid: "s1" }, { id: "t2", title: "Docs", state: "done", sid: "s2" },
+        { id: "t1", title: "Fix login", state: "working", sid: "s1", tasks: [{ id: "k1", state: "running" }] }, { id: "t2", title: "Docs", state: "done", sid: "s2" },
         { id: "t3", title: "Tests", state: "done", sid: "s3" }, { id: "t4", title: "Pay page", state: "queued", sid: null }];
       await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
       await openNewSession(page, lang, "dark");
@@ -2049,7 +2049,7 @@ for (const lang of ["en", "fa"] as const) {
       await expect(page.locator("#task-strip .task-chip")).toContainText(lang === "fa" ? "۴" : "4");
       await expect(page.locator("#task-strip .task-line")).toContainText("Fix login");
       // with every thread done, the chip still leads to them
-      await page.evaluate("S.threads.forEach(th => th.state = 'done'); drawThreads()");
+      await page.evaluate("S.threads.forEach(th => { th.state = 'done'; (th.tasks || []).forEach(k => k.state = 'done'); }); drawThreads()");
       await expect(page.locator("#task-strip .task-line")).toHaveCount(0);
       await expect(page.locator("#task-strip .task-chip")).toContainText(lang === "fa" ? "۴" : "4");
       // another chat of the project (not its main session) keeps its ⋯ menu
