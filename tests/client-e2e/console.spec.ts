@@ -1,4 +1,4 @@
-// Rules: CON-216, CON-215, CON-221, CON-220, CON-205, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-217, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -2059,6 +2059,41 @@ for (const lang of ["en", "fa"] as const) {
   }
 }
 
+// CON-217: a thread's header is Back, its title, one state badge and ⋯ (no gear, no line under the title); an empty
+// thread and a project's new parent session show the day, the icon, a title and one line, as the approved design
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [390, 1366]) {
+    test(`CON-217 a thread's header and the empty thread and parent session (${lang}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const thread = { id: "t1", title: "Fix login", state: "working", sid: "thread-1" };
+      await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads: [thread] } }));
+      await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [] } }));
+      await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+      await page.goto("/console/");
+      await openProject(page);
+      // a new parent session: its own empty state
+      const empty = page.locator("#home .chat-empty");
+      await expect(empty).toBeVisible();
+      await expect(empty.locator("h1")).toHaveText(lang === "fa" ? "محیط پایدار برای ArcaneBot" : "A persistent home for ArcaneBot");
+      await expect(page.locator("#home .time-sep")).toBeVisible();
+      // the thread, with no message yet
+      await page.evaluate("openSession({ id: 'thread-1', cwd: '/work/arcane', project: 'ArcaneBot', title: 'Fix login' })");
+      await expect.poll(() => page.evaluate("S.mainSid")).toBe("fixture");
+      await expect(page.locator("#chat-thread-state")).toBeVisible();
+      await expect(page.locator("#btn-gear")).toBeHidden();
+      await expect(page.locator("#chat-project")).toBeHidden();
+      await expect(page.locator("#more-anchor")).toBeVisible();
+      await expect(empty).toBeVisible();
+      await expect(empty.locator("h1")).toHaveText("Fix login");
+      await expect(empty.locator(".note")).toHaveText(lang === "fa" ? "کار این ترد و نتیجه‌اش به گفت‌وگوی اصلی برمی‌گردد." : "This thread's work and its result return to the main chat.");
+      // its first message takes the empty state's place
+      await page.evaluate("add(md('On it.'), 'msg assistant')");
+      await expect(empty).toBeHidden();
+      await expect(page.locator("#messages")).toBeVisible();
+    });
+  }
+}
+
 // CON-148: the cards sit under the message that named the thread, with the owner-approved arrows, and come back on reload
 const DOWN = ["M58 3 C55 19 27 14 12 33", "M11 24.6 L12 33 L20.5 32"], UP = ["M58 35 C54 17 27 24 12 5", "M50.8 30.4 L58 35 L62.6 27.8"];
 for (const lang of ["en", "fa"] as const) {
@@ -2183,7 +2218,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect(card).toBeVisible();
     await expect(card.locator(".steps-count")).toHaveText(lang === "fa" ? "۱ از ۳ گام · ۳۳٪" : "1 of 3 steps · 33%");
     await expect(card.locator(".step-row")).toHaveCount(3);
-    const top = (await card.boundingBox())!, msgs = (await page.locator("#messages").boundingBox())!;
+    // an empty thread shows its empty state in the messages' place (CON-217); the checklist stays above either
+    const top = (await card.boundingBox())!, msgs = (await page.locator("#messages:visible, #home:visible").first().boundingBox())!;
     expect(top.y + top.height).toBeLessThanOrEqual(msgs.y + 1);  // above the messages
     // the thread's TodoWrite moves it on at once
     await page.evaluate(`onEvent({ t: 'tool', id: 'x', name: 'TodoWrite', summary: '', input: { todos: [
