@@ -1216,10 +1216,6 @@ A task with the title of a thread of the same chat SHALL go to that thread.
 - **GIVEN** `threads` is off
 - **THEN** the system prompt still has the orchestrator rule, the marker starts a thread, and threads run one by one (CON-232)
 
-#### Scenario: Off
-- **GIVEN** `threads` is off
-- **THEN** the system prompt still has the orchestrator rule, the marker starts a thread, and threads run one by one (CON-232)
-
 #### Scenario: A general chat
 - **GIVEN** a general chat of the Chat tab
 - **THEN** its system prompt has no orchestrator rule and the marker starts nothing
