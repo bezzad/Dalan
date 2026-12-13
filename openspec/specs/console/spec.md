@@ -2435,25 +2435,36 @@ at the end, never off the screen, at 320 px, 390 px and on a desktop, left to ri
 - **WHEN** it opens at 320 px
 - **THEN** no badge meets the title, the state dot or a button, and none leaves the screen
 
-### Requirement: CON-224 The threads follow their main chat's account switch
-After a confirmed switch (CON-95) of a session's account, each of its threads SHALL follow, one at a time,
-`thread_follow_gap` seconds apart: an idle thread at once, a working or asking thread after its turn. A thread SHALL keep
-its permission mode (CON-204) and model, and one picked by hand SHALL keep its account. Each move SHALL update the
-badge, show one info toast and write one audit event. The moves SHALL stop at a full new account.
+### Requirement: CON-224 A thread takes its main chat's account when it starts
+A switch of a main chat's account SHALL change no thread at once, wake or send nothing to a finished, stopped, cancelled or
+closed thread, and show no toast for a thread. Just before a thread starts or goes on, it SHALL take its main chat's current
+account, with no compact or carried text; when they match, nothing SHALL happen. A thread picked by hand SHALL keep its account.
+Each move SHALL write one audit event.
 
 #### Scenario: Idle and working threads
-- **GIVEN** a main chat on `pc` with an idle thread and a working thread
+- **GIVEN** a main chat on `pc` with a finished thread and a working thread
 - **WHEN** the owner switches the main chat to `tok`
-- **THEN** the idle thread moves to `tok` at once and the working thread after its turn, each with one toast
+- **THEN** no thread is restarted or sent anything, the working thread ends its turn on `pc`, and no thread toast shows
+
+#### Scenario: The next task
+- **GIVEN** that switch
+- **WHEN** the main session gives the finished thread a new task
+- **THEN** the thread goes on on `tok`
 
 #### Scenario: A thread picked by hand
 - **GIVEN** a thread the owner switched to `tok2` by hand
-- **WHEN** the main chat is switched to `tok`
+- **WHEN** the main chat is switched to `tok` and the thread gets a new task
 - **THEN** the thread stays on `tok2`
 
+#### Scenario: A thread paused by the limit
+- **GIVEN** a thread paused because `rs1` is full
+- **WHEN** the main chat is switched to `rs2`, which has room
+- **THEN** the thread goes on once, on `rs2`
+
 #### Scenario: The new account is full
-- **WHEN** the new account is at its usage limit
-- **THEN** no thread moves
+- **GIVEN** a thread paused because `rs1` is full
+- **WHEN** the main chat is switched to `rs3`, which is full too
+- **THEN** the thread stays paused and nothing is sent to it
 
 ### Requirement: CON-225 The setting for automatic resume
 Project settings, General, SHALL have one switch per project, "Automatically resume work after usage limits reset", kept in the
