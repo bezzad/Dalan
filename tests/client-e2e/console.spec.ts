@@ -3717,7 +3717,7 @@ for (const lang of ["en", "fa"] as const) {
     test(`CON-223 the header's PR badges never overlap the title or the buttons (${lang}, ${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openNewSession(page, lang, "light");
-      await page.evaluate((prs) => { (window as any).S.threads = []; (window as any).S.prs = prs; (window as any).chatBar(); }, [507, 511, 512, 513, 514].map(n => prFixture(n)));
+      await page.evaluate((prs) => { eval("S.threads = []"); eval("S.prs = " + JSON.stringify(prs)); eval("chatBar()"); }, [507, 511, 512, 513, 514].map(n => prFixture(n)));
       await expect(page.locator("#chat-prs .pr-badge")).toHaveCount(5);
       const bad = await page.evaluate(() => {
         const box = (e: Element) => e.getBoundingClientRect();
