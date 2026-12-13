@@ -37,13 +37,13 @@ files `console-v2/m235/`.
 - [x] C11 (m255, owner 2026-12-13) The main session's header: no threads button (it counted only working threads, "1" against the chip's "12") and no ⋯; the gear stays; the chip counts all threads, CON-216
 
 ## D. Threads panel
-- [ ] D1 Card meta | proto: model name + relative time | app: "Default model", no time
-- [ ] D2 Groups | proto: Running, Waiting on you, Queued, Blocked (lock, "Blocked by …"), Resolved, Cancelled | app: no Blocked / Cancelled group
-- [ ] D3 Running progress bar and percent | `[-]` no real progress number (spec: no fake percent)
+- [x] D1 (CON-161, already in main: the model when known and the time) Card meta | proto: model name + relative time | app: "Default model", no time
+- [x] D2 (CON-161, already in main) Groups | proto: Running, Waiting on you, Queued, Blocked (lock, "Blocked by …"), Resolved, Cancelled | app: no Blocked / Cancelled group
+- [-] D3 (the percent only from the thread's real checklist) Running progress bar and percent | `[-]` no real progress number (spec: no fake percent)
 
 ## E. Thread (worker) chat
-- [ ] E1 Header | proto: back, title, one status pill, ⋯ | app: also a gear and an account / project line under the title (spec 06: none)
-- [ ] E2 Empty thread | proto: Today line, icon, title and one line | app: blank
+- [x] E1 (m256) Header | proto: back, title, one status pill, ⋯ | app: also a gear and an account / project line under the title (spec 06: none)
+- [x] E2 (m256) Empty thread | proto: Today line, icon, title and one line | app: blank
 
 ## F. Chat tab (general chats)
 - [x] F1 (m238) List head | proto: check (select) on the title row beside collapse; search with magnifier; "All apps" beside search (phone too) | app: check beside search; no apps select on phone
