@@ -1,12 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: CON-225 The setting for automatic resume
-Project settings, General, SHALL have one switch per project, "Automatically resume work after usage limits reset", on by
-default for a new project and kept in the project's `auto_resume`. Its description SHALL be: "When enabled, the project's Parent
-Session automatically resumes interrupted work after AI account usage limits reset. It checks available usage capacity,
-including short-term and weekly limits, then coordinates the continuation of paused Threads according to their priorities and
-dependencies. Work remains paused when usage is unavailable or manual intervention is required." (also in Persian). There SHALL be
-no second switch in the global Settings, and a project that saved `auto_resume` keeps it.
+Project settings, General, SHALL have one switch per project, "Automatically resume work after usage limits reset", kept in the
+project's `auto_resume`, on by default. There SHALL be no second switch in the global Settings, and a saved `auto_resume` is kept.
+
+#### Scenario: The words
+- **WHEN** the owner reads the switch
+- **THEN** its description says: "When enabled, the project's Parent Session automatically resumes interrupted work after AI account
+  usage limits reset. It checks available usage capacity, including short-term and weekly limits, then coordinates the continuation
+  of paused Threads according to their priorities and dependencies. Work remains paused when usage is unavailable or manual
+  intervention is required." (also in Persian)
 
 #### Scenario: Default and saved choice
 - **WHEN** a project is created, or an older project has no `auto_resume`
@@ -16,7 +19,7 @@ no second switch in the global Settings, and a project that saved `auto_resume` 
 
 ### Requirement: CON-226 Usage capacity before a restart
 The console SHALL resume interrupted work only when the account's usage is confirmed available. It SHALL read the account's
-windows (5 hours and weekly, as `Usage.cs` knows them) and treat a window with 100 percent used and a reset time in the future
+windows and treat a window with 100 percent used and a reset time in the future
 as exhausted until that time. Work is eligible `resume_delay` seconds (60) after the last exhausted window resets. A read that
 fails, has no window or shows 100 percent with a passed reset is unknown, never available.
 
@@ -37,17 +40,16 @@ fails, has no window or shows 100 percent with a passed reset is unknown, never 
 - **THEN** the console asks again after a backoff (`resume_backoff` 60 s, doubled, at most 15 minutes), at most `resume_tries` times (5), and then leaves the work paused with the reason in the audit log
 
 ### Requirement: CON-227 The main session resumes its own work and its threads
-When its account's limit stops the main session of a project (the one that hands tasks to threads) in a turn, the console SHALL
-keep a record of it (session, project, account, window, reset time, reason) in the store. When the account has room, the console SHALL tell
-the main session in its own session to go on, with the queue, and put its limited threads back in the queue with their task,
-session, messages and context kept. Priorities, prerequisites and `thread_max` rule which thread starts. A thread or the main
-session on an account that is still limited waits for its own account; the scheduler does this with no model call, and the audit log says
-`scheduler`. Interrupted work is "waiting for usage capacity": it is never done or failed because of the limit.
+When a usage limit stops the main session of a project in a turn, the console SHALL keep a record of it (session, project,
+account, window, reset time). When the account has room, it SHALL tell the main session to go on, with the queue, and put the
+limited threads back in the queue with task, session and messages kept; priorities, prerequisites and `thread_max` rule which
+starts. Work on a still limited account waits for its own account.
 
 #### Scenario: The main session goes on
 - **GIVEN** a main session stopped by its account's limit
 - **WHEN** the limit has reset and the usage has room
 - **THEN** it is told once to go on, with the queue
+- **AND** the scheduler does this itself: no model decides, and the audit log says `scheduler`
 
 #### Scenario: Many threads
 - **GIVEN** threads of one project stopped by a limit, with priorities, and `thread_max` 1
@@ -55,11 +57,9 @@ session on an account that is still limited waits for its own account; the sched
 - **THEN** they restart one at a time by priority, none twice
 
 ### Requirement: CON-228 A pending resume is kept and never doubled
-A pending resume SHALL live in the store (the thread's state `limited` with its task kept, the main session's record) so that a
-restart of the console keeps it. It SHALL run once: a second pass, a second console tab or a restart never sends the same continuation
-twice. A task the owner stopped, cancelled or closed, a question or permission waiting for the owner, and a session the owner ended SHALL NOT be resumed. A
-turn that hits the limit again counts one try; a finished turn clears the tries. With the project's switch off nothing resumes, and
-the pending work stays until it is turned on.
+A pending resume SHALL live in the store, so a restart keeps it, and SHALL run once. Work the owner stopped, cancelled or closed,
+a question or permission waiting for the owner, and an ended session SHALL NOT be resumed. A turn that hits the limit again counts
+one try, a finished turn clears the tries. With the project's switch off nothing resumes and the pause stays.
 
 #### Scenario: A restart while a resume is pending
 - **GIVEN** a limited thread
