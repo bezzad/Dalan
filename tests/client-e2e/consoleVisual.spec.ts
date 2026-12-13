@@ -116,6 +116,9 @@ async function audit(page: Page) {
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i], b = boxes[j];
       if (a.f !== b.f || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      // parts of one control (a count on its icon's corner) are the control's own drawing
+      const ctl = (x: Element) => x.closest("button, a, label");
+      if (ctl(a.el) && ctl(a.el) === ctl(b.el)) continue;
       // an icon drawn inside a field (Search's magnifier) is part of the field
       const abs = (x: Element) => getComputedStyle(x).position === "absolute", field = (x: Element) => x.matches("input, select, textarea");
       if ((abs(a.el) && field(b.el)) || (abs(b.el) && field(a.el))) continue;
@@ -190,6 +193,14 @@ for (const lang of ["fa", "en"] as const) for (const width of [320, 768, 1280]) 
       onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'working', sid: null });
       onEvent({ t: 'thread', id: 't2', title: 'Write the payment tests for the bank gateway and the store checkout page', state: 'question', sid: 'x2' })`);
     await check("chat");
+    await page.locator("#chat-model").click();
+    await page.waitForTimeout(200);
+    await check("model menu");
+    await page.keyboard.press("Escape");
+    await page.locator("#btn-usage").click();
+    await expect(page.locator("#usage-pop")).toBeVisible();
+    await check("usage panel");
+    await page.keyboard.press("Escape");
     await page.locator("#task-strip .task-chip").click();
     await expect(page.locator("#threads-pop")).toBeVisible();
     await check("threads panel");
