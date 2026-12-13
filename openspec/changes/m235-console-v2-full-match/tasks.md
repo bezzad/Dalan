@@ -61,13 +61,13 @@ files `console-v2/m235/`.
 - [-] G4 Command chips (git status, …) | history removed on purpose (owner, 2026-12-11)
 
 ## H. Settings frame
-- [ ] H1 Phone settings list | proto: flat rows over dividers, no box, no values at the end | app: one boxed card with values
-- [ ] H2 Desktop settings menu | proto: head with collapse button | app: no collapse; Sign out kept (shipped)
-- [ ] H3 Phone page head | proto: ‹ back + title, full-width divider | app: indented divider
-- [ ] H4 Rows in a box | proto: 1px dividers between rows | app: no dividers
+- [x] H1 (m263) Phone settings list | proto: flat rows over dividers, no box, no values at the end | app: one boxed card with values
+- [x] H2 (m263) Desktop settings menu | proto: head with collapse button | app: no collapse; Sign out kept (shipped)
+- [x] H3 (m263) Phone page head | proto: ‹ back + title, full-width divider | app: indented divider
+- [x] H4 (m263) Rows in a box | proto: 1px dividers between rows | app: no dividers
 
 ## I. General
-- [ ] I1 Manage project | proto: small filled button | app: outline
+- [x] I1 (m263) Manage project | proto: small filled button | app: outline
 - [-] I2 Start with your computer, Push notifications | no console backend
 
 ## J. AI accounts
