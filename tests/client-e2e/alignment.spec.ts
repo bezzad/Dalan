@@ -312,13 +312,23 @@ for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
    the Token history filters each one centre line ---- */
 for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
   test(`CON-248 the newer settings pages are aligned: rows, heads, filters (${lang}, ${width})`, async ({ page }) => {
+    const now = Math.floor(Date.now() / 1000);
+    await page.route("**/console/api/usage/history*", route => route.fulfill({ json: { days: 30, engine: "all", source: "all", from: now - 30 * 86400,
+      sources: [{ source: "console", processed: 60_000, sessions: 2 }, { source: "cli", processed: 10_000, sessions: 1 }],
+      total: { input: 1, cache_read: 69_997, cache_write: 1, output: 1, processed: 70_000, sessions: 3 },
+      engines: [{ engine: "claude", input: 1, cache_read: 69_997, cache_write: 1, output: 1, processed: 70_000, sessions: 3 }],
+      models: [{ model: "claude-opus-5-5", engine: "claude", input: 1, cache_read: 69_997, cache_write: 1, output: 1, processed: 70_000 }],
+      series: Array.from({ length: 30 }, (_, i) => ({ at: now - (30 - i) * 86400, claude: 1000, codex: 0 })),
+      by_day: [{ day: "2026-12-09", claude: 70_000, codex: 0, processed: 70_000 }] } }));
     await openConsole(page, lang, "/console/#settings/general", width);
     await expect(page.locator("#card-general")).toBeVisible();
+    // on a phone the head wraps under Back on purpose (its title and line), so the one-line check is for a wide screen
+    const bar = width > 800 ? [{ sel: ".set-bar > :not([hidden])" }] : [];
     for (const [p, rows] of [["general", "#card-general .set-box > .set-row"], ["console", "#card-console .set-box > *"], ["devices", "#card-devices .set-sec"],
       ["appearance", "#card-appearance .set-box > *"], ["language", "#card-language .set-sec"]] as const) {
       await page.evaluate((x) => { location.hash = "#settings/" + x; }, p);
       await expect(page.locator("#card-" + p)).toBeVisible();
-      expect(await problems(page, { rows: [rows], groups: [{ sel: ".set-bar > :not([hidden])" }] }), p).toEqual([]);
+      expect(await problems(page, { rows: [rows], groups: bar }), p).toEqual([]);
     }
     await page.evaluate(() => { location.hash = "#settings/tokens"; });
     await expect(page.locator("#card-tokens .hist-row").first()).toBeVisible();
