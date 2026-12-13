@@ -403,7 +403,8 @@ by hand (`dalan console serve` and `dalan http` in two processes), it works on L
 - **Token isolation**: each Claude gets its account's token only in its own environment and its own 0600
   `--settings` file, deleted when it ends. The console never writes `~/.claude/settings.json`.
 - **Folders**: Claude works only in the project's folders; file tool requests outside them are refused, and
-  permission requests come to the page (✅/❌). Claude's multiple-choice questions (`AskUserQuestion`) open a question
+  permission requests come to the page (✅/❌), except on Full access, which allows them at once and shows no card;
+  a chat the console opens itself runs on the default permissions of Settings (CON-251). Claude's multiple-choice questions (`AskUserQuestion`) open a question
   form instead: Send gives Claude the chosen answers, Cancel tells it there is no answer (CON-132). Codex asks nothing
   during a turn (`codex exec`).
 - **Shell**: on by default, ⚙︎ Settings or `dalan console shell off` turns it off, never as root, needs a fresh passkey login,
