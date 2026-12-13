@@ -1,4 +1,4 @@
-// Rules: CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-205, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { expect, test, type Page } from "@playwright/test";
@@ -2340,7 +2340,7 @@ for (const lang of ["en", "fa"] as const) {
       document.body.dispatchEvent(new TouchEvent("touchstart", { touches: [t(a)], changedTouches: [t(a)], bubbles: true }));
       document.body.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [t(b)], bubbles: true }));
     }, [from, to]);
-    const edge = lang === "fa" ? [385, 285] : [5, 105], middle = lang === "fa" ? [200, 100] : [190, 290];
+    const edge = lang === "fa" ? [385, 285] : [5, 105], middle = [290, 190];  // CON-205: a right swipe in the middle is Back too
     await page.locator('.tabs [data-view="term"]').click();
     await page.locator('.tabs [data-view="chat"]').click();
     await page.locator('#messages .thread-ref[data-thread="t1"]').click();
@@ -2370,6 +2370,63 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator('.tabs [data-view="projects"]').click();
     await page.locator("#btn-new-project").click();
     await expect(page.locator("dialog.np-dialog")).toBeVisible();
+  });
+}
+
+// CON-205: on a phone a swipe to the right on an empty place is Back: thread → main session → projects; never on a message,
+// the message box, a code block or selected text, and never on a computer
+for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-205 swipe right on an empty place goes back on a phone (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
+    await page.route("**/console/api/state", async route => {
+      const st = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...st, project_mains: { ArcaneBot: main } } });
+    });
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main, main_title: "Session one", threads: [{ id: "t1", title: "Fix login", state: "working", sid: "thread-1" }] } }));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "assistant", text: 'One thread.\n[[console:thread]] {"title":"Fix login","task":"fix it"}' }] } }));
+    await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
+    await page.goto("/console/#projects");
+    await page.locator('#projects .project-row[data-project="ArcaneBot"]').click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    const openThread = async () => {
+      await page.locator('#messages .thread-ref[data-thread="t1"]').click();
+      await expect.poll(() => page.evaluate("S.sid")).toBe("thread-1");
+    };
+    await openThread();
+    await page.evaluate(() => (window as any).add((window as any).md("```bash\nnpm test --a-very-long-line-that-scrolls-sideways-inside-its-own-box-and-never-the-page\n```"), "msg assistant"));
+    // a quick, mostly sideways move of the finger, started on the element of `sel`
+    const swipe = (sel: string, from: number, to: number, down = 0) => page.evaluate(([s, a, b, d]) => {
+      const el = document.querySelector(s as string)!, t = (x: number, y: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      const ev = (type: string, x: number, y: number) => el.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t(x, y)], changedTouches: [t(x, y)], bubbles: true, cancelable: true }));
+      ev("touchstart", a as number, 400);
+      for (let i = 1; i <= 4; i++) ev("touchmove", (a as number) + ((b as number) - (a as number)) * i / 4, 400 + (d as number) * i / 4);
+      ev("touchend", b as number, 400 + (d as number));
+    }, [sel, from, to, down]);
+    const stays = async () => { await page.waitForTimeout(150); expect(await page.evaluate("S.sid")).toBe("thread-1"); };
+    await swipe("#messages .msg.assistant", 100, 300); await stays();       // a message: its own pull (reply), never Back
+    await swipe("#input", 100, 300); await stays();                          // the message box
+    await swipe("#messages pre", 100, 300); await stays();                   // a code block scrolls sideways
+    await swipe("#messages", 300, 100); await stays();                       // to the left: nothing
+    await swipe("#messages", 100, 300, 200); await stays();                  // mostly down: a scroll, not Back
+    await swipe("#messages", 100, 130); await stays();                       // too short
+    if (lang === "fa") { await swipe("#messages", 5, 200); await stays(); }  // the left edge belongs to the browser (English: the edge swipe, CON-154)
+    await page.evaluate(() => getSelection()!.selectAllChildren(document.querySelector("#messages .msg.assistant")!));
+    await swipe("#messages", 100, 300); await stays();                       // text selected: the selection wins
+    await page.evaluate(() => getSelection()!.removeAllRanges());
+    await swipe("#messages", 100, 300);                                      // an empty place of the chat: Back
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await swipe("#messages", 100, 300);
+    await expect(page.locator("#view-projects")).toBeVisible();
+    await expect(page.locator("#view-term")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // a computer: no swipe
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.locator('#projects .project-row[data-project="ArcaneBot"]').click();
+    await expect.poll(() => page.evaluate("S.sid")).toBe(main);
+    await openThread();
+    await swipe("#messages", 100, 400); await stays();
   });
 }
 
