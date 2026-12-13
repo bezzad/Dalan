@@ -312,7 +312,8 @@ for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
 test("CON-229 the English capitals sit on the middle of the line box", async ({ page }) => {
   await openConsole(page, "en", "/console/#sessions", 375);
   await expect(page.locator("#sessions .sess").first()).toBeVisible();
-  const off = await page.evaluate(() => {
+  const off = await page.evaluate(async () => {
+    await document.fonts.load('550 100px "Vazirmatn Latin"', "HEH");
     const span = document.createElement("span");
     span.style.cssText = "font: 550 100px/200px var(--font); display: inline-block; white-space: nowrap; position: absolute; inset-block-start: 0; inset-inline-start: 0";
     const probe = document.createElement("i");   // zero size, on the baseline: its bottom is the baseline
