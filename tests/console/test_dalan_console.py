@@ -1002,6 +1002,47 @@ class Console(unittest.TestCase):
         s.close()
         self.post("/api/accounts/remove", {"name": "tok"})
 
+    # Rule: CON-224
+    def test_the_threads_follow_the_main_chats_account_switch_one_by_one(self):
+        main = "a7a7a7a7-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the accounts")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/accounts/add", {"name": "tok", "token": TOKEN})
+        self.post("/api/accounts/add", {"name": "tok2", "token": TOKEN})
+        self.post("/api/settings", {"threads": True, "thread_max": 3, "thread_follow_gap": 1})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        by_hand = None
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "f1", "text": self.say("Planned.", self.hand("Idle one", "worker fa"), self.hand("Busy one", "worker fb wait 4"), self.hand("Hand one", "worker fc"))})
+            s.until(lambda e: e.get("t") == "done")
+            t = self.wait_threads(main, h, lambda t: len(t) == 3 and t["Idle one"]["state"] == "done" and t["Hand one"]["state"] == "done" and t["Busy one"]["state"] == "working")
+            # the owner picks one thread's account by hand: a switch of the main chat leaves it alone
+            by_hand, _, _ = self.chat(sid=t["Hand one"]["sid"], account="pc", engine="claude")
+            by_hand.until(lambda e: e.get("t") == "state")
+            by_hand.send({"t": "account", "name": "tok2"})
+            by_hand.until(lambda e: e.get("t") == "state" and e.get("account") == "tok2")
+            s.send({"t": "account", "name": "tok"})
+            s.until(lambda e: e.get("t") == "state" and e.get("account") == "tok" and e.get("next_account") is None)
+            # the idle thread follows at once, with one info event; the working one waits for the end of its turn
+            ev, _ = s.until(lambda e: e.get("t") == "thread_account", timeout=10)
+            self.assertEqual((ev["title"], ev["account"]), ("Idle one", "tok"))
+            t = self.threads_of(main, h)
+            self.assertEqual((t["Idle one"]["account"], t["Busy one"]["account"], t["Hand one"]["account"]), ("tok", "pc", "tok2"))
+            ev, _ = s.until(lambda e: e.get("t") == "thread_account", timeout=20)
+            self.assertEqual((ev["title"], ev["account"]), ("Busy one", "tok"))
+            t = self.wait_threads(main, h, lambda t: t["Busy one"]["account"] == "tok", timeout=10)
+            self.assertEqual(t["Hand one"]["account"], "tok2")
+            self.assertEqual(t["Busy one"]["model"], t["Idle one"]["model"])
+        finally:
+            for c in (s, by_hand):
+                if c:
+                    c.send({"t": "close"}); c.close()
+            time.sleep(0.3)
+            self.post("/api/accounts/remove", {"name": "tok"})
+            self.post("/api/accounts/remove", {"name": "tok2"})
+            self.post("/api/settings", {"thread_follow_gap": 2})
+
     # Rule: CON-104
     def test_a_setup_picked_while_answering_is_kept_for_the_next_message(self):
         s, _, _ = self.chat(sid=SID, account="pc")

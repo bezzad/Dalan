@@ -362,6 +362,7 @@ Defaults:
 | `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
+| `thread_follow_gap` | 2 s | Seconds between two threads that follow their main chat's account switch (CON-224) |
 | `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
 | `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Models (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
