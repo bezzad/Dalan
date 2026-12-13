@@ -85,18 +85,18 @@ files `console-v2/m235/`.
 - [-] L3 Example cost card | no real cost data (kept out on purpose, CON-170)
 
 ## M. Memory
-- [ ] M1 Spacing and the New rule form against the prototype's cards
+- [-] M1 (not done: no concrete difference listed, needs a side by side screenshot) Spacing and the New rule form against the prototype's cards
 
 ## N. Plugins
-- [ ] N1 Project | proto: the current project as a label (icon + name) | app: a select
-- [ ] N2 Card actions | proto: Uninstall, Reindex | app: GitHub; `[-]` Uninstall / Reindex need a backend
+- [-] N1 (kept: the select switches the project; the page has no other way to pick one) Project | proto: the current project as a label (icon + name) | app: a select
+- [-] N2 (Uninstall and Reindex need a console backend; GitHub kept) Card actions | proto: Uninstall, Reindex | app: GitHub; `[-]` Uninstall / Reindex need a backend
 
 ## O. Devices
-- [x] O1 (m265) Device name field before Device type; connected devices with Primary / Revoke | app: no name field; extra line "The devices that can open this console."
+- [x] O1 (m265: only the extra line removed; the device name field and Primary need a backend) Device name field before Device type; connected devices with Primary / Revoke | app: no name field; extra line "The devices that can open this console."
 - [-] O2 Notifications box | no push
 
 ## P. Appearance
-- [ ] P1 Custom colour tile icon and theme card height
+- [-] P1 (not done: no concrete difference listed, needs a side by side screenshot) Custom colour tile icon and theme card height
 
 ## Q. Language
 - [x] Q1 (m265) Section names «زبان رابط کاربری», «ورودی صوتی»; no extra paragraph; rows without icons; filled select
