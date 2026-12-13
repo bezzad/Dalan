@@ -2218,7 +2218,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect(card).toBeVisible();
     await expect(card.locator(".steps-count")).toHaveText(lang === "fa" ? "۱ از ۳ گام · ۳۳٪" : "1 of 3 steps · 33%");
     await expect(card.locator(".step-row")).toHaveCount(3);
-    const top = (await card.boundingBox())!, msgs = (await page.locator("#messages").boundingBox())!;
+    // an empty thread shows its empty state in the messages' place (CON-217); the checklist stays above either
+    const top = (await card.boundingBox())!, msgs = (await page.locator("#messages:visible, #home:visible").first().boundingBox())!;
     expect(top.y + top.height).toBeLessThanOrEqual(msgs.y + 1);  // above the messages
     // the thread's TodoWrite moves it on at once
     await page.evaluate(`onEvent({ t: 'tool', id: 'x', name: 'TodoWrite', summary: '', input: { todos: [
