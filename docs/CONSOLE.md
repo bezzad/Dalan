@@ -126,12 +126,13 @@ Archive, which lists its threads; tap one to open it (CON-126). A thread's state
 while any chat of its session runs, also after a new task, an error, a limit or a restart; Stopped only when its chat
 closed mid-turn. A thread at work keeps the console busy, so an automatic
 update waits for it (CON-134). A compact of the main session keeps its threads in the summary, and a carry to another
-account takes them along (CON-135). Turn it off with the **Allow parallel threads** switch in ⚙︎ Settings → Models: then a session
-does the work itself, as before.
+account takes them along (CON-135). Threads can always be made. The **Run threads at the same time** switch in ⚙︎ Settings → Models (CON-232) only sets
+how many work at once: on, up to `thread_max`; off, exactly one, the others stay queued and start one after another, so
+they never edit the same files together (an old saved "off" now means this).
 
 **The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. Each task it hands has a
 priority (high, normal or low) and may wait for other threads (`after`). The console starts the most urgent tasks whose
-prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3), one task at a time per thread. A task
+prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3; one when the switch above is off), one task at a time per thread. A task
 that waits for a thread that failed, stopped or was cancelled stays blocked until the main session decides. Say it in
 words: "stop A", "go on with A", "cancel B", "close C", "make B urgent": the main session writes a control line and the
 console really does it. **Stop** interrupts the turn and keeps the history; **Continue** goes on in the same thread;

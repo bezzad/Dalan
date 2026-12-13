@@ -1951,7 +1951,7 @@ for (const lang of ["en", "fa"] as const) {
     const state = await (await page.request.get("/console/api/state")).json();
     await page.route("**/console/api/settings", async route => {
       posts.push(route.request().postData() ?? "");
-      await route.fulfill({ json: { ...state, thread_defaults: { on: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
+      await route.fulfill({ json: { ...state, thread_defaults: { parallel: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
     });
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
     await page.goto("/console/#settings/chat");  // the old address opens Models
