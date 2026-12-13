@@ -2299,6 +2299,48 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+// CON-205: a thread's card opens its own thread (its id), and beside the main session the list folds but comes back
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-205 a thread card opens its thread and the list comes back in the split (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const main = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const threads = [{ id: "t1", title: "Fix login", state: "working", sid: "thread-1" }];
+    await page.route("**/console/api/threads*", route => route.fulfill({ json: { main, main_title: "Session one", threads } }));
+    await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
+      { kind: "user", text: "fix the login" },
+      { kind: "assistant", text: 'One thread.\n[[console:thread]] {"title":"Fix login","task":"fix it"}' }] } }));
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+    const list = page.locator("#view-sessions"), pane = page.locator("#thread-pane"), on = page.locator("#btn-list-on");
+    const card = page.locator('#messages .thread-ref[data-thread="t1"]');
+    await expect(card).toBeVisible();
+    await expect(list).toBeVisible();
+    // the card opens the thread it shows, also when its title changed since (the id, not the title)
+    await page.evaluate("S.threads[0].title = 'Fix the login page'");
+    await card.click();
+    await expect(pane).toBeVisible();
+    await expect.poll(() => page.evaluate("S.paneSid")).toBe("thread-1");
+    // the list folds to make room; its button brings it back beside both chats
+    await expect(list).toBeHidden();
+    await expect(on).toBeVisible();
+    await on.click();
+    await expect(list).toBeVisible();
+    await expect(pane).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // closing the thread leaves the list as the owner left it
+    await page.frameLocator("#thread-pane iframe").locator("#btn-main").click();
+    await expect(pane).toBeHidden();
+    await expect(list).toBeVisible();
+    // from the threads column: the same, the list can come back
+    await page.locator(".threads-col .thread-card-open").first().click();
+    await expect(pane).toBeVisible();
+    await expect(list).toBeHidden();
+    await on.click();
+    await expect(list).toBeVisible();
+  });
+}
+
 // CON-154: projects first: Projects, Chat, Terminal, Settings; Back (button or a swipe from the back edge) walks the stack
 for (const lang of ["en", "fa"] as const) {
   test(`CON-154 projects-first navigation with a back stack and an edge swipe (${lang})`, async ({ page }) => {
