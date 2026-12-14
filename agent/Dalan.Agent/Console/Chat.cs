@@ -1005,9 +1005,9 @@ sealed partial class Chat : Hub
         lock (Gate)
         {
             if (Closed || held.Count == 0) return;
-            if (IsLimited)
+            if (IsLimited && DateTimeOffset.TryParse(limitedUntil, out var at))
             {
-                if (DateTimeOffset.TryParse(limitedUntil, out var at)) Wake(at);  // a new limit came: wait for its reset
+                Wake(at);  // a new limit came: wait for its reset (with no reset time known, they go now and the turn says why)
                 return;
             }
             var all = held.ToList();
