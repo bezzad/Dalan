@@ -1,4 +1,4 @@
-// Rules: CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -260,33 +260,85 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-/** CON-189: the words of every visible text button sit in its middle, top to bottom (the owner saw labels stuck to the top). */
-async function offCentre(page: Page) {
-  return page.evaluate(() => {
+/** CON-189, CON-253: the words of every visible control with text sit in its middle, top to bottom (the owner saw labels
+ * stuck to the top: a button, then the Device type select on an iPhone). Buttons, chips, badges, pills, tabs and rows are
+ * measured from their text nodes (Range rects). A select's words cannot be measured (they are drawn by the engine) and
+ * WebKit draws them at the top of the content box of an appearance:none select, so its words are put where WebKit puts
+ * them: under its top border and padding, one line high. `tol` px; one line only (a title with a note is a list row). */
+const TEXT_CONTROLS = "button, a.button, summary, .chip, .badge, .status-pill, .pr-badge, .sess-badge, .tabs > button, [role=tab], [role=radio], .acct-chip, .model-chip";
+async function offCentre(page: Page, tol = 1) {
+  return page.evaluate(({ sel, tol }) => {
     const out: string[] = [];
-    for (const b of document.querySelectorAll<HTMLElement>("button.button, a.button, .tabs > button")) {
+    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+    const label = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].join(".") : ""} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+    for (const s of document.querySelectorAll<HTMLSelectElement>("select")) {
+      if (!seen(s) || s.multiple || s.size > 1) continue;
+      const r = s.getBoundingClientRect(), c = getComputedStyle(s);
+      const lh = c.lineHeight === "normal" ? parseFloat(c.fontSize) * 1.2 : parseFloat(c.lineHeight);
+      const top = r.top + parseFloat(c.borderTopWidth) + parseFloat(c.paddingTop);
+      const d = top + lh / 2 - (r.top + r.bottom) / 2;
+      if (Math.abs(d) > tol) out.push(`${label(s)}: ${d.toFixed(1)}px off the middle (padding ${c.paddingTop}/${c.paddingBottom}, line ${lh}px, box ${r.height}px)`);
+    }
+    for (const b of document.querySelectorAll<HTMLElement>(sel)) {
+      if (!seen(b) || b.closest("select, .msg, .md, pre, code")) continue;
       const r = b.getBoundingClientRect();
-      if (!r.width || !r.height || getComputedStyle(b).visibility === "hidden") continue;
       const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
       let top = Infinity, bottom = -Infinity, node: Node | null;
       const lines = new Set<number>();
       while ((node = walker.nextNode())) {
         const parent = node.parentElement;
         if (!node.textContent?.trim() || !parent?.offsetParent || getComputedStyle(parent).position === "absolute") continue;  // a count on the corner
+        if (parent !== b && parent.closest(sel) !== b) continue;  // an inner control is measured on its own
         const range = document.createRange(); range.selectNodeContents(node);
         for (const t of range.getClientRects()) if (t.height) { top = Math.min(top, t.top); bottom = Math.max(bottom, t.bottom); lines.add(Math.round(t.top / 4)); }
       }
-      if (top === Infinity || lines.size > 1) continue;  // a row with a title and a note is a list row, not a one-line button
+      if (top === Infinity || lines.size > 1) continue;
       for (const svg of b.querySelectorAll("svg")) {  // an icon over the words (the menu) is part of the content
+        if (svg.closest(sel) !== b) continue;
         const t = svg.getBoundingClientRect();
-        if (t.height) { top = Math.min(top, t.top); bottom = Math.max(bottom, t.bottom); }
+        if (t.height && getComputedStyle(svg).position !== "absolute") { top = Math.min(top, t.top); bottom = Math.max(bottom, t.bottom); }
       }
       const d = (top + bottom) / 2 - (r.top + r.bottom) / 2;
-      if (Math.abs(d) > 1.5) out.push(`${b.textContent?.trim().slice(0, 30)}: ${d.toFixed(1)}px off the middle`);
+      if (Math.abs(d) > tol) out.push(`${label(b)}: ${d.toFixed(1)}px off the middle`);
     }
     return out;
+  }, { sel: TEXT_CONTROLS, tol });
+}
+
+/* ---- CON-253: the words of every console control sit in its middle, on every page, both languages, a phone and a computer ---- */
+const PAGES = ["#sessions", "#projects", "#settings", "#settings/general", "#settings/accounts", "#settings/models", "#settings/memory",
+  "#settings/plugins", "#settings/devices", "#settings/appearance", "#settings/language", "#settings/console"];
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
+  test(`CON-253 the words of every control sit in its middle, a select too (${lang}, ${width})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openConsole(page, lang, "/console/#sessions", width);
+    await expect(page.locator("#sessions .sess").first()).toBeVisible();
+    const found: string[] = [];
+    for (const hash of PAGES) {
+      await page.evaluate((h) => { location.hash = h; }, hash);
+      await page.waitForTimeout(150);
+      found.push(...(await offCentre(page)).map((x) => `${hash}: ${x}`));
+    }
+    await expect(page.locator("#dev-kind")).toBeVisible();  // the owner's select (Settings > Devices > Add a device)
+    // an open chat: the composer's chips and buttons
+    await page.evaluate(() => { location.hash = "#projects"; });
+    await page.locator("#projects .project-row").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator("#chat-title")).toBeVisible();
+    found.push(...(await offCentre(page)).map((x) => `chat: ${x}`));
+    expect(found).toEqual([]);
   });
 }
+
+test("CON-253 the check names a select whose words sit at the top", async ({ page }) => {
+  await openConsole(page, "en", "/console/#settings/devices", 390);
+  await page.locator("#dev-kind").evaluate((s) => { (s as HTMLElement).style.paddingBlock = "0"; (s as HTMLElement).style.minHeight = "44px"; });
+  expect((await offCentre(page)).join("\n")).toContain("dev-kind");
+  await page.locator("#dev-kind").evaluate((s) => { (s as HTMLElement).style.paddingBlock = ""; (s as HTMLElement).style.minHeight = ""; });
+  await page.locator("#btn-add-device").evaluate((b) => { (b as HTMLElement).style.paddingBlockStart = "6px"; });
+  expect((await offCentre(page)).join("\n")).toContain("btn-add-device");
+});
 
 for (const lang of ["en", "fa"] as const) for (const width of [375, 1280]) {
   test(`CON-189 button words sit in the middle and the desktop menu keeps its labels (${lang}, ${width})`, async ({ page }) => {
