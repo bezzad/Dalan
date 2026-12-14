@@ -24,7 +24,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
-faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "300")), exit=True)
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "480")), exit=True)  # the whole run (about 5 minutes now)
+
+
+def _say_now(add):
+    """A failure's traceback goes out when it happens: a run the timeout above ends still shows why each test failed."""
+    def wrapped(self, test, err):
+        add(self, test, err)
+        self.stream.writeln(f"\n{test.id()}:\n{self._exc_info_to_string(err, test)}")
+        self.stream.flush()
+    return wrapped
+
+
+unittest.TextTestResult.addFailure = _say_now(unittest.TextTestResult.addFailure)
+unittest.TextTestResult.addError = _say_now(unittest.TextTestResult.addError)
 BIN = os.environ.get("DALAN_BIN") or str(HERE.parent.parent / "out/dalan")
 CMD = [BIN, "console"]
 TMP = Path(tempfile.mkdtemp())
@@ -1137,20 +1150,59 @@ class Console(unittest.TestCase):
         h, _ = self.login()
         s, _, _ = self.chat(sid=SID, account="pc")
         s.until(lambda e: e.get("t") == "state")
-        later = int(time.time()) + 3600
+        later = int(time.time()) + 3  # short: the next message waits for this reset (CON-277), then runs
         s.send({"t": "send", "text": f"hit limit {later}"})
         ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
         self.assertEqual(datetime.fromisoformat(ev["limited_until"]).timestamp(), later)
         card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
         self.assertTrue(card["limited"])
         self.assertEqual(datetime.fromisoformat(card["limited_until"]).timestamp(), later)
-        # a reset time that has passed: no longer limited
+        # a reset time that has passed: no longer limited (the message is held until the reset above, then goes)
         s.send({"t": "send", "text": f"hit limit {int(time.time()) - 5}"})
-        s.until(lambda e: e.get("t") == "done")
+        sent, _ = s.until(lambda e: e.get("t") == "unqueued", timeout=20)  # not the first turn's done: the held one goes after the reset
+        self.assertTrue(sent["sent"])
         card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
         self.assertFalse(card.get("limited", False))
+        time.sleep(0.5)  # its answer comes before the close
         s.send({"t": "close"})
         s.close()
+
+    # Rule: CON-277
+    def test_a_message_sent_at_the_limit_waits_and_can_be_deleted_before_it_runs(self):
+        s, _, _ = self.chat(cwd=str(WORK), account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "id": "lim", "text": f"hit limit {int(time.time()) + 8}"})  # room for a slow runner to send both before the reset
+        ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
+        sid = ev["sid"]
+        (TMP / "fake.log").write_text("")
+        for qid, text in (("h1", "held one never runs"), ("h2", "held two runs later")):
+            s.send({"t": "send", "id": qid, "text": text})
+            ack, seen = s.until(lambda e: e.get("t") == "ack" and e.get("id") == qid)
+            self.assertTrue(ack["ok"])
+            shown = [e for e in seen if e.get("t") == "user" and e.get("qid") == qid]
+            self.assertTrue(shown and shown[0]["queued"], seen)
+        s.send({"t": "unqueue", "id": "h1"})
+        gone, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h1")
+        self.assertTrue(gone["removed"])
+        s.send({"t": "unqueue", "id": "h1"})  # already gone: nothing to remove
+        again, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h1")
+        self.assertFalse(again["removed"])
+        # a page that joins now sees the message that still waits
+        s2, _, _ = self.chat(sid=sid, account="pc")
+        s2.until(lambda e: e.get("t") == "user" and e.get("qid") == "h2" and e.get("queued"))
+        s2.close()
+        # the limit resets: the held message goes by itself, the deleted one never
+        sent, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h2", timeout=30)
+        self.assertTrue(sent["sent"])
+        said = lambda: json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"])
+        for _ in range(100):  # its done may come before "unqueued": the fake answers at once
+            if "held two runs later" in said():
+                break
+            time.sleep(0.1)
+        said = said()
+        self.assertIn("held two runs later", said)
+        self.assertNotIn("held one never runs", said)
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-99
     def test_a_compact_shows_its_tokens_and_the_context_meter(self):

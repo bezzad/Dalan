@@ -170,6 +170,7 @@ function consoleAnswer(request, response, path) {
     request.on("end", () => {
       for (const m of JSON.parse(text || "{}").msgs ?? [])
         if (m.t === "send" && m.id) for (const s of chatStreams) s.write(`data: ${JSON.stringify({ t: "ack", id: m.id, ok: true })}\n\n`);
+        else if (m.t === "unqueue") for (const s of chatStreams) s.write(`data: ${JSON.stringify({ t: "unqueued", qid: m.id, removed: true })}\n\n`);  // CON-277
       response.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true}');
     });
     return true;

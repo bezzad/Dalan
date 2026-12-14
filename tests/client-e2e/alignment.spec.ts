@@ -1,4 +1,4 @@
-// Rules: CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -566,6 +566,29 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
       return rtl ? title.right - desc.right : desc.left - title.left;
     });
     expect(Math.abs(head)).toBeLessThanOrEqual(1);
+  });
+}
+
+// CON-276: the message toolbar (hover) and its menu (right click): one size, one centre line, equal gaps; the toolbar at the same
+// distance from each message's end edge (mirrored in Persian); the menu's rows share both edges. A computer and a narrow window.
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
+  test(`CON-276 the message toolbar and menu are aligned (${lang}, ${width})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/", width);
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-row").first().click();
+    await expect(page.locator("#input")).toBeVisible();
+    await page.evaluate(`onEvent({ t: 'user', text: 'Check the tests', at: ${FIXED_NOW} }); onEvent({ t: 'assistant', text: 'They pass.', at: ${FIXED_NOW + 5} })`);
+    for (const sel of ["#messages .msg.user", "#messages .msg.assistant"]) {
+      await page.locator(sel).first().hover();
+      await expect(page.locator(".msg-tools")).toBeVisible();
+      expect(await problems(page, {
+        groups: [{ sel: ".msg-tools > button", same: true, gaps: true }],
+        acts: [[".msg.has-tools", ".msg-tools"]],
+      })).toEqual([]);
+    }
+    await page.locator("#messages .msg.assistant").first().click({ button: "right" });
+    await expect(page.locator(".msg-menu:not(.gallery-menu)")).toBeVisible();
+    expect(await problems(page, { rows: ['.msg-menu:not(.gallery-menu) > [role="menuitem"], .msg-menu:not(.gallery-menu) > .menu-sep'] })).toEqual([]);
   });
 }
 
