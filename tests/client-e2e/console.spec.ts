@@ -2230,6 +2230,9 @@ for (const lang of ["en", "fa"] as const) {
     await pay.locator(".task-act").first().click();  // Stop
     await expect.poll(() => posts.length).toBe(1);
     expect(posts[0]).toMatchObject({ sid: "fixture", title: "Pay page", action: "stop" });
+    const stopped = pop.locator('.thread-group[data-group="stopped"] .thread-group-toggle');  // CON-259: folded at first
+    await expect(stopped).toHaveAttribute("aria-expanded", "false");
+    await stopped.click();
     await expect(pop.locator('.thread-card[data-thread="t3"]')).toHaveAttribute("data-group", "stopped");
     // a card opens its thread
     await pop.locator('.thread-card[data-thread="t1"] .thread-card-open').click();
