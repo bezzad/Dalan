@@ -1,11 +1,9 @@
 ## ADDED Requirements
 
 ### Requirement: CON-253 The words of a console control sit in its middle
-The words of every console control with text (a select, a button, a chip, a badge, a pill, a tab, a selection row,
-the account and model chips) SHALL sit in the middle of its box, top to bottom, within 1 px, in English and Persian,
-on a phone and a computer, in Chromium and in Safari on an iPhone. A single-line select SHALL have an even
-`padding-block` worked out from its height and its line, never `padding-block: 0` with a `min-height`, because WebKit
-draws a select's words at the top of its content box and ignores its `line-height`.
+The words of every console control with text (select, button, chip, badge, pill, tab, row, account and model chip)
+SHALL sit in the middle of its box, top to bottom, within 1 px, in English and Persian, on a phone and a computer. A
+single-line select SHALL have an even `padding-block` worked out from its height and line.
 
 #### Scenario: The Device type select
 - **WHEN** Settings › Devices › Add a device opens on a phone or a computer, in English or Persian
