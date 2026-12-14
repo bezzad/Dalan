@@ -1,4 +1,4 @@
-// Rules: CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -481,3 +481,28 @@ test("CON-231 the model chip label takes the direction of its words (fa)", async
   await expect(label).toBeVisible();
   expect(await label.evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
 });
+
+// CON-254: a project's main chat has no grey line under its name; the state dot sits on the name's line, after it (at its
+// inline end), and the name's centre is the project tile's centre; RTL mirrors LTR
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
+  test(`CON-254 a main chat's header: no subtitle, the dot after the name, the name centred on the tile (${lang}, ${width})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/", width);
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-row").first().click();
+    await expect(page.locator("#chat-title .title-text")).toBeVisible();
+    await expect(page.locator("#chat-project")).toBeHidden();
+    await expect(page.locator(".chat-role")).toHaveCount(0);
+    await expect(page.locator(".chat-head")).not.toContainText(lang === "fa" ? "پایدار" : "Persistent");
+    const dot = page.locator("#chat-state");
+    await expect(dot).toBeVisible();
+    await expect(dot).toHaveAttribute("title", /.+/);  // the state in words
+    const box = async (s: string) => (await page.locator(s).boundingBox())!;
+    const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
+    const [tile, name, d] = [await box("#chat-mark .proj-icon"), await box("#chat-title .title-text"), await box("#chat-state")];
+    expect(Math.abs(mid(name) - mid(tile))).toBeLessThanOrEqual(1);
+    expect(Math.abs(mid(d) - mid(name))).toBeLessThanOrEqual(1);
+    if (lang === "en") { expect(d.x).toBeGreaterThanOrEqual(name.x + name.width - 1); expect(name.x).toBeGreaterThan(tile.x + tile.width - 1); }
+    else { expect(d.x + d.width).toBeLessThanOrEqual(name.x + 1); expect(name.x + name.width).toBeLessThan(tile.x + 1); }
+    expect(await problems(page, { groups: [{ sel: "#chat-mark, .chat-head, .chat-actions" }, { sel: "#chat-title .title-text, #chat-state" }] })).toEqual([]);
+  });
+}

@@ -1,4 +1,4 @@
-// Rules: CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -27,9 +27,10 @@ async function openNewSession(page: Page, language: "en" | "fa", theme: "light" 
 for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-31 the title of a new session carries the project (${language}, ${theme})`, async ({ page }) => {
     await openNewSession(page, language, theme);
-    // CON-215: the project's main chat: its project as the title, "Main chat · Persistent" on the grey line
+    // CON-215, CON-254: the project's main chat: its project as the title, no grey line, the state dot after the name
     await expect(page.locator("#chat-title .title-text")).toHaveText("ArcaneBot");
-    await expect(page.locator("#chat-project")).toHaveText(language === "en" ? "Main chat · Persistent" : "گفت‌وگوی اصلی · پایدار");
+    await expect(page.locator("#chat-project")).toBeHidden();
+    await expect(page.locator("#chat-title + #chat-state")).toBeVisible();
     // it fits the bar: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
@@ -1391,7 +1392,9 @@ for (const lang of ["en", "fa"] as const) {
         // the project), then the gear and ⋯ at the end; the model is in the message box
         const box = async (s: string) => (await page.locator(s).boundingBox())!;
         const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
-        const [mark, title, dot, project] = [await box("#chat-mark"), await box("#chat-title"), await box("#chat-state"), await box("#chat-project")];
+        const [mark, title, dot] = [await box("#chat-mark"), await box("#chat-title"), await box("#chat-state")];
+        // CON-254: a main chat has no grey line: its dot sits on the title's line
+        const project = await page.locator("#chat-project").isVisible() ? await box("#chat-project") : title;
         const actions = [await box("#btn-gear"), await box("#btn-more")];
         for (const b of actions) expect(Math.abs(mid(b) - mid(mark))).toBeLessThanOrEqual(2);
         expect(Math.abs(mid(dot) - mid(project))).toBeLessThanOrEqual(2);
@@ -2032,7 +2035,7 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-216: a project's main session is always there: its header has the tile, the title, "Main chat · Persistent" and
+// CON-216: a project's main session is always there: its header has the tile, the title with its state dot (CON-254) and
 // the project's gear, never a threads button or the ⋯ menu; the chip above the box is the one count of its threads
 for (const lang of ["en", "fa"] as const) {
   for (const width of [390, 1366]) {
@@ -2044,7 +2047,8 @@ for (const lang of ["en", "fa"] as const) {
       await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
       await openNewSession(page, lang, "dark");
       await page.evaluate("S.st.project_mains = { ArcaneBot: 'fixture' }; S.sid = 'fixture'; loadThreads()");
-      await expect(page.locator("#chat-project")).toHaveText(lang === "en" ? "Main chat · Persistent" : "گفت‌وگوی اصلی · پایدار");
+      await expect(page.locator("#chat-project")).toBeHidden();  // CON-254: no grey line; the dot on the name's line
+      await expect(page.locator("#chat-title + #chat-state")).toBeVisible();
       await expect(page.locator("#btn-gear")).toBeVisible();
       await expect(page.locator("#more-anchor")).toBeHidden();
       await expect(page.locator(".chat-bar .threads-btn, #btn-threads")).toHaveCount(0);
