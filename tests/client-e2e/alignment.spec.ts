@@ -496,6 +496,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     const dot = page.locator("#chat-state");
     await expect(dot).toBeVisible();
     await expect(dot).toHaveAttribute("title", /.+/);  // the state in words
+    await expect(page.locator("#chat-mark .proj-icon")).toBeVisible();  // the tile is drawn a moment after the title
     const box = async (s: string) => (await page.locator(s).boundingBox())!;
     const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
     const [tile, name, d] = [await box("#chat-mark .proj-icon"), await box("#chat-title .title-text"), await box("#chat-state")];
