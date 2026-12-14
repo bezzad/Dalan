@@ -317,9 +317,9 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     for (const hash of PAGES) {
       await page.evaluate((h) => { location.hash = h; }, hash);
       await page.waitForTimeout(150);
+      if (hash === "#settings/devices") await expect(page.locator("#dev-kind")).toBeVisible();  // the owner's select (Add a device)
       found.push(...(await offCentre(page)).map((x) => `${hash}: ${x}`));
     }
-    await expect(page.locator("#dev-kind")).toBeVisible();  // the owner's select (Settings > Devices > Add a device)
     // a project's own settings: its model and option selects
     await page.evaluate(() => { location.hash = "#projects"; });
     await page.locator(".project-item").first().hover();
