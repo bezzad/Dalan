@@ -1178,6 +1178,57 @@ class Console(unittest.TestCase):
         self.assertFalse(any("being continued" in i.get("text", "") for i in items))
         self.assertEqual((items[-1]["kind"], items[-1]["text"]), ("user", "after"))
 
+    # Rule: CON-272, CON-273, CON-274
+    def test_summarize_and_clear_keeps_the_session_and_sends_the_waiting_message_after(self):
+        sid = "c9c9c9c9-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "old work")
+        s, h, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            (TMP / "fake.log").write_text("")
+            s.send({"t": "clear"})
+            s.until(lambda e: e.get("t") == "clear" and e.get("state") == "start")
+            s.until(lambda e: e.get("t") == "state" and e.get("clearing"))
+            # CON-273: a message sent meanwhile waits in the console, then goes out after the summary
+            s.send({"t": "send", "id": "cl1", "text": "plain next step"})
+            ack, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "cl1")
+            self.assertEqual((ack["ok"], ack.get("queued")), (True, True))
+            done, _ = s.until(lambda e: e.get("t") == "clear" and e.get("state") == "done", timeout=15)
+            self.assertEqual((done["summary"]["kind"], done["summary"]["open"], done["summary"]["decisions"], done["summary"]["questions"]),
+                             ("summary", ["Finish the login page"], ["Keep the green button"], []))
+            st, _ = s.until(lambda e: e.get("t") == "state" and not e.get("clearing"))
+            self.assertEqual((st["sid"], st["queued"]), (sid, []))  # the same session; the queue goes out now
+            s.until(lambda e: e.get("t") == "user" and e.get("text") == "plain next step")
+            s.until(lambda e: e.get("t") == "done")
+            sent = [x["message"]["content"] for x in fake_log() if isinstance((x.get("message") or {}).get("content"), str)]
+            first = next(i for i, x in enumerate(sent) if x.startswith("/compact"))
+            self.assertIn("<owner-summary>", sent[first])
+            self.assertTrue(any(x.endswith("plain next step") for x in sent[first + 1:]))
+            # reopened: the summary first, nothing from before it
+            items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+            self.assertEqual((items[0]["kind"], items[0]["open"]), ("summary", ["Finish the login page"]))
+            self.assertFalse(any(i.get("text") == "old work" for i in items))
+            self.assertFalse(any(i["kind"] == "compact" for i in items))
+            # a later compact does not clear again: the summary stays first
+            transcript_file = TMP / "projects" / str(WORK).replace("/", "-") / f"{sid}.jsonl"
+            with open(transcript_file, "a") as f:
+                f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "after the clear"}}) + "\n")
+            items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+            self.assertEqual((items[0]["kind"], items[-1]["text"]), ("summary", "after the clear"))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-272
+    def test_summarize_and_clear_needs_an_idle_claude_chat(self):
+        s, h, _ = self.chat(cwd=str(WORK), account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "clear"})  # no session yet: nothing to summarize
+            ev, _ = s.until(lambda e: e.get("t") == "clear" and e.get("state") == "failed")
+            self.assertTrue(ev["why"])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-100
     def test_the_console_compacts_a_big_idle_chat_once(self):
         sid = "c2c2c2c2-bbbb-cccc-dddd-eeeeeeeeeeee"
