@@ -1,4 +1,4 @@
-// Rules: CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -2838,6 +2838,63 @@ for (const lang of ["en", "fa"] as const) {
     await expect.poll(() => sent.some(p => p.includes('"account"') && p.includes('"work"'))).toBe(true);
     // the chat's engine is its own: the app's default for new sessions stays as it was
     expect(await page.evaluate(() => S.st.main_defaults.engine)).toBe(before);
+  });
+}
+
+// CON-271: a Claude chat's account menu lists the Codex accounts last: a tap moves the chat to Codex, waiting for the console.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-271 a Claude chat moves to a Codex account from its account menu (${lang})`, async ({ page }) => {
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.models = { ...state.models, codex_installed: true, engines_off: [] };
+      state.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true },
+        { name: "gpt", label: "GPT work", added: "", note: "", ready: true }, { name: "new", label: "New", added: "", note: "", ready: false }];
+      state.default_codex_account = "gpt";
+      await route.fulfill({ json: state });
+    });
+    const sent: string[] = [];
+    // the console's stream gets the picks; the Codex ones stay here, so the shared session keeps Claude (CON-97)
+    await page.route("**/console/api/stream", async route => {
+      const body = route.request().postData() ?? "";
+      sent.push(body);
+      if (body.includes("codex")) await route.fulfill({ json: {} }); else await route.fallback();
+    });
+    await openNewSession(page, lang, "light");
+    await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
+    await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', account: 'pc', codex_account: 'gpt', busy: false, cwd: S.cwd })");
+    const before = await page.evaluate(() => S.st.main_defaults.engine);
+    await page.locator("#btn-usage").click();
+    const choices = await page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    expect(choices.slice(-2)).toEqual(["codex:gpt", "codex:new"]);  // This PC only while it is the chat's Codex account
+    await expect(page.locator("#acct-pop .menu-group").last()).toHaveText("Codex (GPT)");
+    const gpt = page.locator('#acct-pop [data-choice="codex:gpt"]');
+    await expect(gpt.locator(".acct-label")).toHaveText("GPT work");
+    await expect(gpt.locator(".selection-row svg")).toHaveCount(1);  // the code icon
+    await expect(gpt.locator(".meter")).toHaveCount(0);
+    await expect(gpt.locator("> .note")).toHaveText(lang === "fa" ? "Codex · آمار مصرفش اینجا نیست" : "Codex · no usage data here");
+    await expect(page.locator('#acct-pop [data-choice="codex:new"] > .note')).toHaveText(lang === "fa" ? "Codex · بدون ورود" : "Codex · not signed in");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // while Claude answers: stop first, nothing sent
+    await page.evaluate("S.busy = true");
+    await gpt.click();
+    await expect(page.locator(".toast").last()).toContainText(lang === "fa" ? "■" : "Stop the answer first");
+    expect(sent.some(p => p.includes('"codex_account"'))).toBe(false);
+    await page.evaluate("S.busy = false");
+    // idle: the rings wait with a skeleton (CON-95) until the console says Codex on gpt
+    await page.locator("#btn-usage").click();
+    await page.locator('#acct-pop [data-choice="codex:gpt"]').click();
+    const chip = page.locator("#btn-usage");
+    await expect(chip).toHaveClass(/waiting/);
+    await expect(chip).toHaveAttribute("aria-busy", "true");
+    await expect.poll(() => sent.some(p => p.includes('"codex_account"') && p.includes('"gpt"'))).toBe(true);
+    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"engine":"codex"'))).toBe(true);
+    expect(await page.evaluate("S.engine")).toBe("claude");  // nothing shown as done before the console's state
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'gpt', busy: false, cwd: S.cwd })");
+    await expect(chip).not.toHaveClass(/waiting/);
+    await expect(chip).toHaveAttribute("aria-busy", "false");
+    await expect(chip).toContainText("GPT work");
+    expect(await page.evaluate("S.engine")).toBe("codex");
+    expect(await page.evaluate(() => S.st.main_defaults.engine)).toBe(before);  // the app's default stays
   });
 }
 
