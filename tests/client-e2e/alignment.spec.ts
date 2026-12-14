@@ -1,4 +1,4 @@
-// Rules: CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -504,5 +504,47 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     if (lang === "en") { expect(d.x).toBeGreaterThanOrEqual(name.x + name.width - 1); expect(name.x).toBeGreaterThan(tile.x + tile.width - 1); }
     else { expect(d.x + d.width).toBeLessThanOrEqual(name.x + 1); expect(name.x + name.width).toBeLessThan(tile.x + 1); }
     expect(await problems(page, { groups: [{ sel: "#chat-mark, .chat-head, .chat-actions" }, { sel: "#chat-title .title-text, #chat-state" }] })).toEqual([]);
+  });
+}
+
+// CON-266: the top of Settings › Plugins: the project, the count and Add custom plugin share the cards' edges and one centre
+// line on a computer; on a phone the project is a full row and the count and the button share the next row, edge to edge;
+// the line under them starts on the same edge; RTL mirrors LTR
+const PLUGINS = { missing: 0, custom: [],
+  plugins: [{ id: "rtk", url: "https://github.com/rtk-ai/rtk", installed: true, can_install: true, job: null }],
+  projects: ["Dalan", "Shop"].map((name) => ({ name, folder: "/tmp/" + name, custom: [],
+    tools: ["rtk", "openspec", "playwright", "codebase-memory"].map((id) => ({ id, url: "https://github.com/o/" + id, group: "code", on: id !== "playwright", job: null })) })) };
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
+  test(`CON-266 the top of the Plugins page is aligned (${lang}, ${width})`, async ({ page }) => {
+    await page.route("**/console/api/plugins", (route) => route.fulfill({ json: PLUGINS }));
+    await openConsole(page, lang, "/console/#settings/plugins", width);
+    await expect(page.locator("#card-plugins .plugin-card").first()).toBeVisible();
+    await expect(page.locator("#plugin-project")).toBeVisible();
+    const edges = ["#card-plugins .plugin-toolbar, #card-plugins .plugin-intro, #card-plugins .plugin-grid"];
+    if (width < 600) {
+      expect(await problems(page, { rows: [...edges, "#card-plugins .plugin-project, #card-plugins .plugin-head-acts"], groups: [{ sel: "#card-plugins .plugin-head-acts > *" }] })).toEqual([]);
+      // the count at the start edge, the button at the end edge (mirrored in Persian)
+      const off = await page.evaluate(() => {
+        const rtl = document.documentElement.dir === "rtl", r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const bar = r("#card-plugins .plugin-toolbar"), pill = r("#card-plugins .plugin-head-acts .status-pill"), add = r("#btn-add-plugin"), pick = r("#plugin-project");
+        const start = (b: DOMRect) => rtl ? bar.right - b.right : b.left - bar.left, end = (b: DOMRect) => rtl ? b.left - bar.left : bar.right - b.right;
+        return [start(pill), end(add), start(pick), end(pick)];
+      });
+      for (const x of off) expect(Math.abs(x)).toBeLessThanOrEqual(1);
+    } else {
+      expect(await problems(page, { rows: edges, groups: [{ sel: "#plugin-project, #card-plugins .plugin-head-acts > *" }] })).toEqual([]);
+      const order = await page.evaluate(() => {
+        const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        return { rtl: document.documentElement.dir === "rtl", pick: r("#plugin-project").left, add: r("#btn-add-plugin").left };
+      });
+      expect(order.rtl ? order.pick > order.add : order.pick < order.add).toBe(true);
+    }
+    // the page's own line under the title starts where the title starts, beside the icon
+    const head = await page.evaluate(() => {
+      const rtl = document.documentElement.dir === "rtl", r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const title = r("#set-title"), desc = r("#set-desc");
+      return rtl ? title.right - desc.right : desc.left - title.left;
+    });
+    expect(Math.abs(head)).toBeLessThanOrEqual(1);
   });
 }
