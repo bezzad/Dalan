@@ -2282,20 +2282,21 @@ page). The page's or the main session's permissions SHALL NOT apply to a thread.
 - **THEN** its session resumes with `--permission-mode bypassPermissions`
 
 ### Requirement: CON-201 The phone's bottom bar sits close to the bottom edge
-On a phone the bottom bar's background SHALL reach the very bottom edge of the screen, in Safari and in the iPhone
-home-screen app, where the console SHALL take the whole screen even when WebKit gives a shorter viewport. The home-bar
-inset SHALL be padding inside the bar, never a margin under it. With no home bar the buttons SHALL sit in the bar's
-middle, with no margin around it. Toasts SHALL stay above the bar.
+On a phone the bottom bar's background SHALL reach the bottom edge of the viewport, never past it, in Safari and in
+the iPhone home-screen app. An installed app's root SHALL be 100vh high, so iOS grows a short viewport to the screen,
+and SHALL take the bar's colour. The home-bar inset SHALL be padding inside the bar, never a margin under it. With no
+home bar the buttons SHALL sit in the bar's middle, with no margin around it. Toasts SHALL stay above the bar.
 
 #### Scenario: An iPhone home bar
 - **WHEN** the console opens on an iPhone 15 (393 by 852) with a 34px home-bar inset, in English or Persian
 - **THEN** the bar's bottom is the screen's bottom, and its buttons end at least 34px above it
 
 #### Scenario: The iPhone home-screen app
-- **GIVEN** the console as an iPhone home-screen app on a 393 by 852 screen, whose viewport WebKit makes 393 by 793
+- **GIVEN** the console as an iPhone home-screen app on a 393 by 852 screen, whose viewport is 393 by 793 (WebKit's
+  short viewport) or 393 by 852
 - **WHEN** it opens, in English or Persian
-- **THEN** the console fills the screen from its top to its bottom, the bar's bottom is the screen's bottom, and its
-  buttons end at least 34px above it
+- **THEN** the console and the bar end at the viewport's bottom, never past it, the bar's buttons end at least 34px
+  above it, and the root is 100vh high
 
 #### Scenario: No home bar
 - **WHEN** the console opens at 390 by 844 on a screen with no home-bar inset
@@ -2716,3 +2717,13 @@ and SHALL NOT show a permission card. The deny rules and the folder policy SHALL
 - **GIVEN** a chat on Full access
 - **WHEN** Claude asks to read a file outside the project
 - **THEN** it is denied by the policy
+
+### Requirement: CON-252 Dialogs stay inside the safe area
+On a phone every console dialog SHALL start under the status bar and notch (`--safe-top`: the top inset, 16px more in
+the iPhone home-screen app, as CLI-128) and SHALL end above the home bar and the console's bottom bar, 12px clear of
+both; a taller one SHALL scroll inside. One shared rule on `dialog.modal` SHALL do it for every dialog.
+
+#### Scenario: Project settings on an iPhone
+- **GIVEN** an iPhone 15 with a 75px top inset and a 34px home bar, in English or Persian
+- **WHEN** the owner opens a project's settings, or any dialog (a question, New project, threads) with tall content
+- **THEN** its top is at least 87px from the screen's top and its bottom at least 12px above the bottom bar
