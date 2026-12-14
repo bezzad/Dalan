@@ -47,9 +47,10 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       expect(list.border).toBe("0px");
       expect(list.bg).toBe("rgba(0, 0, 0, 0)");
       const info = await rows.evaluateAll((els) => els.map((e) => { const c = getComputedStyle(e), v = e.querySelector(".set-value") as HTMLElement | null;
-        return { line: c.borderBottomWidth, h: Math.round(e.getBoundingClientRect().height), value: !!v && getComputedStyle(v).display !== "none" }; }));
+        return { line: /0px -1px 0px 0px inset|inset 0px -1px/.test(c.boxShadow) || c.borderBottomWidth === "1px", h: Math.round(e.getBoundingClientRect().height), value: !!v && getComputedStyle(v).display !== "none" }; }));
       expect(info.length).toBeGreaterThan(5);
-      for (const r of info) { expect(r.line).toBe("1px"); expect(r.h).toBeGreaterThanOrEqual(58); expect(r.value).toBe(false); }
+      for (const r of info) { expect(r.line).toBe(true);  // a 1px line under each row (CON-253: an inset shadow, so the words stay in the middle)
+        expect(r.h).toBeGreaterThanOrEqual(58); expect(r.value).toBe(false); }
       await rows.first().click();
       const back = page.locator("#set-back");
       await expect(back).toBeVisible();
