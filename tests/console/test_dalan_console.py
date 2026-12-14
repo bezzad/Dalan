@@ -1152,6 +1152,39 @@ class Console(unittest.TestCase):
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-277
+    def test_a_message_sent_at_the_limit_waits_and_can_be_deleted_before_it_runs(self):
+        s, _, _ = self.chat(cwd=str(WORK), account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "id": "lim", "text": f"hit limit {int(time.time()) + 4}"})
+        ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
+        sid = ev["sid"]
+        (TMP / "fake.log").write_text("")
+        for qid, text in (("h1", "held one never runs"), ("h2", "held two runs later")):
+            s.send({"t": "send", "id": qid, "text": text})
+            ack, seen = s.until(lambda e: e.get("t") == "ack" and e.get("id") == qid)
+            self.assertTrue(ack["ok"])
+            shown = [e for e in seen if e.get("t") == "user" and e.get("qid") == qid]
+            self.assertTrue(shown and shown[0]["queued"], seen)
+        s.send({"t": "unqueue", "id": "h1"})
+        gone, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h1")
+        self.assertTrue(gone["removed"])
+        s.send({"t": "unqueue", "id": "h1"})  # already gone: nothing to remove
+        again, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h1")
+        self.assertFalse(again["removed"])
+        # a page that joins now sees the message that still waits
+        s2, _, _ = self.chat(sid=sid, account="pc")
+        s2.until(lambda e: e.get("t") == "user" and e.get("qid") == "h2" and e.get("queued"))
+        s2.close()
+        # the limit resets: the held message goes by itself, the deleted one never
+        sent, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h2", timeout=20)
+        self.assertTrue(sent["sent"])
+        s.until(lambda e: e.get("t") == "done")
+        said = json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"])
+        self.assertIn("held two runs later", said)
+        self.assertNotIn("held one never runs", said)
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-99
     def test_a_compact_shows_its_tokens_and_the_context_meter(self):
         sid = "c1c1c1c1-bbbb-cccc-dddd-eeeeeeeeeeee"
