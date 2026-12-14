@@ -12,5 +12,9 @@ from `screen.height`, so its bottom part fell into the part that is never painte
 - There the root takes the bar's colour, so a band that stays (before the viewport grows) does not look empty.
 - CON-188, CON-201 say it; the browser test checks the short and the full viewport.
 
+- CON-252 (new): every dialog (`dialog.modal`: project settings, New project, questions, threads, icon picker, photo,
+  the console's own question box) starts under `--safe-top` (the top inset, 16px more in the home-screen app, CLI-128)
+  and ends above the home bar and the bottom bar (`--console-tabs-h`, measured in `app.js`); one shared rule.
+
 ## Impact
 - `agent/Dalan.Agent/Console/web/app.js`, `app.css`, `tests/client-e2e/console.spec.ts`, `docs/CONSOLE-UI.md`.

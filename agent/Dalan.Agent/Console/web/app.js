@@ -189,6 +189,13 @@ function fitKeyboard(height = vv?.height, top = vv?.offsetTop, width = vv?.width
 function typing(e = document.activeElement) {
   return !!e && (e.isContentEditable || e.matches("textarea, input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=file])"));
 }
+/* CON-252: the phone's bottom bar's height, so a dialog never covers it (0 while the navigation is the side dock) */
+function tabsRoom(nav = $("nav.tabs")) {
+  const r = nav?.getBoundingClientRect(), bar = !!r && r.height > 0 && r.width >= innerWidth - 1 && r.bottom >= innerHeight - 1;
+  document.documentElement.style.setProperty("--console-tabs-h", (bar ? r.height : 0) + "px");
+}
+if (window.ResizeObserver && $("nav.tabs")) new ResizeObserver(() => tabsRoom()).observe($("nav.tabs"));
+addEventListener("resize", () => tabsRoom());
 addEventListener("focusout", () => setTimeout(() => fitKeyboard()));  // a field let go: the tabs come back even if the view stays short
 addEventListener("resize", () => fitKeyboard()); vv?.addEventListener("resize", () => fitKeyboard()); vv?.addEventListener("scroll", () => fitKeyboard()); fitKeyboard();
 

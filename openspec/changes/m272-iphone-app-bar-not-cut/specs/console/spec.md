@@ -43,3 +43,15 @@ home bar the buttons SHALL sit in the bar's middle, with no margin around it. To
 #### Scenario: A phone turned sideways
 - **WHEN** the console opens on an iPhone 15 turned sideways (852 by 393)
 - **THEN** the navigation is the dock at the start side (CON-154), the full height, with no gap under it
+
+## ADDED Requirements
+
+### Requirement: CON-252 Dialogs stay inside the safe area
+On a phone every console dialog SHALL start under the status bar and notch (`--safe-top`: the top inset, 16px more in
+the iPhone home-screen app, as CLI-128) and SHALL end above the home bar and the console's bottom bar, 12px clear of
+both; a taller one SHALL scroll inside. One shared rule on `dialog.modal` SHALL do it for every dialog.
+
+#### Scenario: Project settings on an iPhone
+- **GIVEN** an iPhone 15 with a 75px top inset and a 34px home bar, in English or Persian
+- **WHEN** the owner opens a project's settings, or any dialog (a question, New project, threads) with tall content
+- **THEN** its top is at least 87px from the screen's top and its bottom at least 12px above the bottom bar
