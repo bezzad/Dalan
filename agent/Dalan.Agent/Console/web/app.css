@@ -33,7 +33,15 @@ a { color: inherit; text-decoration: none; }
 .icon .fill { fill: currentColor; stroke: none; }
 .note { font-size: var(--text-small); color: var(--muted); }
 .bad { color: var(--bad); }
-#app { position: fixed; inset: 0; display: flex; flex-direction: column; }  /* not 100dvh; an iPhone home-screen app gets the whole screen from screenFill() in app.js (CON-201) */
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }  /* not 100dvh: the layout viewport, never past it */
+/* CON-201: an iPhone home-screen app (black-translucent, viewport-fit=cover) opens with a layout viewport the status bar
+   shorter than the screen (WebKit bugs 254868, 301994). Nothing is painted under that viewport, so a layout from
+   screen.height is cut off. A root of 100vh (the full screen there) makes iOS grow the viewport to the screen within a
+   second; #app follows it. Until then the band shows the root's colour, so it takes the bar's colour. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+  html { background: color-mix(in srgb, var(--surface-2) 85%, var(--bg)); }
+}
 /* scrollers keep their scrollbar on the right in both directions (Dalan's scroller) */
 .scroll { overflow-y: auto; overscroll-behavior: contain; direction: ltr; }
 .scroll > * { direction: rtl; }

@@ -3643,36 +3643,41 @@ test.describe("CON-201 on an iPhone", () => {
   }
 });
 
-// CON-201: the iPhone home-screen app. WebKit (black-translucent status bar, viewport-fit=cover) gives the page a viewport
-// the status bar's height (59px) shorter than the 852px screen, so the bar ended 59px above the bottom edge with an empty
-// band under it. Chromium has no such bug, so the test makes the same short viewport (393 by 793), says it is an iPhone
-// home-screen app (navigator.standalone) on an 393 by 852 screen, and checks the bar reaches the screen's bottom edge.
+// CON-201: the iPhone home-screen app. WebKit (black-translucent status bar, viewport-fit=cover) opens it with a layout
+// viewport the status bar's height (59px) shorter than the 852px screen, and paints nothing under that viewport, so a
+// layout sized from screen.height (PR 542) was cut off at the bottom. Chromium has neither bug, so the test makes both
+// cases an iPhone home-screen app (navigator.standalone, a 393 by 852 screen): the short viewport (393 by 793) and the
+// full one (393 by 852). In both #app and the bar end exactly at the viewport's bottom, never past it. The root is 100vh
+// in an installed app, which makes iOS grow the short viewport to the screen; its colour is the bar's colour.
 test.describe("CON-201 in the iPhone home-screen app", () => {
   test.use(iphone);
   for (const lang of ["en", "fa"] as const) {
-    test(`CON-201 the home-screen app's bar reaches the screen's bottom edge (${lang})`, async ({ page }) => {
-      await page.addInitScript((l) => {
-        localStorage.setItem("dalan.lang", l);
-        Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
-        Object.defineProperty(Screen.prototype, "width", { get: () => 393, configurable: true });
-        Object.defineProperty(Screen.prototype, "height", { get: () => 852, configurable: true });
-      }, lang);
-      await page.setViewportSize({ width: 393, height: 793 });
-      await page.goto("/console/#projects");
-      const nav = page.locator("nav.tabs");
-      await expect(nav).toBeVisible();
-      await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "34px"));
-      await expect.poll(() => nav.evaluate((el) => el.getBoundingClientRect().bottom)).toBeCloseTo(852, 0);
-      const m = await nav.evaluate((el) => ({ app: document.querySelector("#app")!.getBoundingClientRect(),
-        buttonsEnd: Math.max(...[...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect().bottom)) }));
-      expect(m.app.top).toBe(0);
-      expect(m.app.bottom).toBeCloseTo(852, 0);  // no band under the app
-      expect(m.buttonsEnd).toBeLessThanOrEqual(852 - 34);  // the icons stay above the home indicator
-      // the math alone: a full-width short view fills the screen; Android (no navigator.standalone), a smaller iPad
-      // window and a view with no gap keep the viewport
-      expect(await page.evaluate("[screenFill(true, 393, 852, 393, 793), screenFill(false, 393, 852, 393, 793), screenFill(true, 1024, 1366, 694, 1300), screenFill(true, 393, 852, 393, 852), screenFill(true, 393, 852, 852, 393)]"))
-        .toEqual([852, 0, 0, 0, 0]);
-    });
+    for (const h of [793, 852]) {
+      test(`CON-201 the home-screen app's bar ends at the viewport's bottom, never past it (${lang}, ${h})`, async ({ page }) => {
+        await page.addInitScript((l) => {
+          localStorage.setItem("dalan.lang", l);
+          Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+          Object.defineProperty(Screen.prototype, "width", { get: () => 393, configurable: true });
+          Object.defineProperty(Screen.prototype, "height", { get: () => 852, configurable: true });
+        }, lang);
+        await page.setViewportSize({ width: 393, height: h });
+        await page.goto("/console/#projects");
+        const nav = page.locator("nav.tabs");
+        await expect(nav).toBeVisible();
+        await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "34px"));
+        await expect.poll(() => nav.evaluate((el) => el.getBoundingClientRect().bottom)).toBeCloseTo(h, 0);
+        const m = await nav.evaluate((el) => ({ app: document.querySelector("#app")!.getBoundingClientRect(), inline: (document.querySelector("#app") as HTMLElement).style.height,
+          buttonsEnd: Math.max(...[...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect().bottom)),
+          root: [...document.styleSheets].flatMap((x) => { try { return [...x.cssRules]; } catch { return []; } })
+            .filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.conditionText.includes("display-mode: standalone"))
+            .flatMap((r) => [...r.cssRules] as CSSStyleRule[]).some((r) => r.selectorText === "html, body" && r.style.height === "100vh") }));
+        expect(m.app.top).toBe(0);
+        expect(m.app.bottom).toBeCloseTo(h, 0);  // the viewport, never the screen: nothing is painted past it
+        expect(m.inline).toBe("");  // no height from screen.height
+        expect(m.buttonsEnd).toBeLessThanOrEqual(h - 34);  // the icons stay above the home indicator
+        expect(m.root).toBe(true);  // the installed app's root is 100vh, so iOS grows the short viewport
+      });
+    }
   }
 });
 
