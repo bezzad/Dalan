@@ -1137,16 +1137,16 @@ class Console(unittest.TestCase):
         h, _ = self.login()
         s, _, _ = self.chat(sid=SID, account="pc")
         s.until(lambda e: e.get("t") == "state")
-        later = int(time.time()) + 3600
+        later = int(time.time()) + 3  # short: the next message waits for this reset (CON-277), then runs
         s.send({"t": "send", "text": f"hit limit {later}"})
         ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
         self.assertEqual(datetime.fromisoformat(ev["limited_until"]).timestamp(), later)
         card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
         self.assertTrue(card["limited"])
         self.assertEqual(datetime.fromisoformat(card["limited_until"]).timestamp(), later)
-        # a reset time that has passed: no longer limited
+        # a reset time that has passed: no longer limited (the message is held until the reset above, then goes)
         s.send({"t": "send", "text": f"hit limit {int(time.time()) - 5}"})
-        s.until(lambda e: e.get("t") == "done")
+        s.until(lambda e: e.get("t") == "done", timeout=20)
         card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
         self.assertFalse(card.get("limited", False))
         s.send({"t": "close"})
@@ -1156,7 +1156,7 @@ class Console(unittest.TestCase):
     def test_a_message_sent_at_the_limit_waits_and_can_be_deleted_before_it_runs(self):
         s, _, _ = self.chat(cwd=str(WORK), account="pc")
         s.until(lambda e: e.get("t") == "state")
-        s.send({"t": "send", "id": "lim", "text": f"hit limit {int(time.time()) + 4}"})
+        s.send({"t": "send", "id": "lim", "text": f"hit limit {int(time.time()) + 8}"})  # room for a slow runner to send both before the reset
         ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("limited"))
         sid = ev["sid"]
         (TMP / "fake.log").write_text("")
@@ -1177,7 +1177,7 @@ class Console(unittest.TestCase):
         s2.until(lambda e: e.get("t") == "user" and e.get("qid") == "h2" and e.get("queued"))
         s2.close()
         # the limit resets: the held message goes by itself, the deleted one never
-        sent, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h2", timeout=20)
+        sent, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h2", timeout=30)
         self.assertTrue(sent["sent"])
         s.until(lambda e: e.get("t") == "done")
         said = json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"])

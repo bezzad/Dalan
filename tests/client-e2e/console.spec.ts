@@ -1340,7 +1340,7 @@ for (const lang of ["en", "fa"]) {
       await toggle.focus();
       await page.keyboard.press("Enter");
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      const panel = gallery.locator(".popover");
+      const panel = gallery.locator("#gallery-popover");
       const rows = panel.locator(".selection-row");
       await page.keyboard.press("Tab");
       await expect(rows.first()).toBeFocused();
