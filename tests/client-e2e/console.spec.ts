@@ -1,4 +1,4 @@
-// Rules: CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -3927,5 +3927,80 @@ for (const lang of ["en", "fa"] as const) {
     // CON-258: never in the thread's header; on the line above its box
     await expect(page.locator("#chat-prs .pr-badge")).toHaveCount(0);
     await expect(page.locator("#task-strip .task-prs a.pr-badge")).toHaveText("PR507");
+  });
+}
+
+// CON-272..CON-274: Summarize and clear: it asks first, the button is busy, a message sent meanwhile waits in the box,
+// then the chat shows only the summary block: the console's thread lines (state, PR and version) and Claude's lists.
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
+  test(`CON-272 CON-273 CON-274 summarize and clear a chat (${lang}, ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const sent: string[] = [];
+    let hold = false;
+    await page.route("**/console/api/stream", async route => {
+      const body = route.request().postData() ?? "";
+      sent.push(body);
+      if (hold && body.includes('"send"')) await route.fulfill({ json: {} }); else await route.fallback();
+    });
+    await openNewSession(page, lang, "light");
+    await page.evaluate(`S.sid = 'sum-1'; onEvent({ t: 'ctx', used: 50000, max: 200000 });
+      onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'done', sid: 'x1', prs: [{ n: 547, state: 'merged' }], summary: 'Merged and released v2.134.0.', created: 1 });
+      onEvent({ t: 'thread', id: 't2', title: 'New page', state: 'working', sid: 'x2', created: 2 })`);
+    const btn = page.locator("#btn-clear"), ctx = page.locator("#btn-ctx");
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-label", lang === "fa" ? "خلاصه و پاک‌سازی" : "Summarize and clear");
+    const a = (await ctx.boundingBox())!, b = (await btn.boundingBox())!;
+    expect(Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1).toBe(true);  // the ring's size
+    expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThanOrEqual(1);  // its centre line
+    expect(Math.abs(lang === "fa" ? a.x - (b.x + b.width) : b.x - (a.x + a.width))).toBeLessThan(16);  // right beside it, mirrored in Persian
+    // it asks first; Cancel sends nothing
+    await btn.click();
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog).toContainText(lang === "fa" ? "با یک خلاصه جایگزین" : "replaced by a summary");
+    await dialog.locator("button:not(.primary)").click();
+    expect(sent.some(p => p.includes('"t":"clear"'))).toBe(false);
+    await expect(page.locator("#messages .msg")).not.toHaveCount(0);
+    // confirmed: busy at once, then the console's muted line
+    await btn.click();
+    await page.locator("dialog[open] .primary").click();
+    await expect.poll(() => sent.some(p => p.includes('"t":"clear"'))).toBe(true);
+    await expect(btn).toHaveClass(/waiting/);
+    await expect(btn).toHaveAttribute("aria-busy", "true");
+    await page.evaluate("onEvent({ t: 'clear', state: 'start' })");
+    await expect(page.locator("#messages .note.clearing")).toHaveText(lang === "fa" ? "در حال خلاصه کردن گفت‌وگو…" : "Summarizing the chat…");
+    // CON-273: a message sent meanwhile: the console keeps it; the box keeps its text and the send button waits
+    hold = true;
+    await page.locator("#input").fill("next step");
+    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect.poll(() => sent.some(p => p.includes("next step"))).toBe(true);
+    const id = JSON.parse(sent.find(p => p.includes("next step"))!).msgs.find((m: any) => m.t === "send").id;
+    await page.evaluate(`onEvent({ t: 'ack', id: '${id}', ok: true, queued: true })`);
+    await expect(page.locator("#input")).toHaveValue("next step");
+    await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "true");
+    // done: only the summary block, on top
+    await page.evaluate(`onEvent({ t: 'clear', state: 'done', summary: { kind: 'summary', at: Date.now() / 1000, open: ['Finish the login page'], decisions: [], questions: ['Which colour?'] } })`);
+    await expect(page.locator("#messages > *")).toHaveCount(1);
+    const block = page.locator("#messages > .chat-summary");
+    await expect(block).toBeVisible();
+    await expect(btn).not.toHaveClass(/waiting/);
+    const lines = block.locator(".sum-thread");
+    await expect(lines).toHaveCount(2);
+    await expect(lines.first()).toContainText("Fix login");
+    await expect(lines.first().locator(".sum-meta")).toHaveText(lang === "fa" ? "PR ۵۴۷ · v۲.۱۳۴.۰" : "PR 547 · v2.134.0");
+    await expect(lines.first().locator(".sum-state")).toHaveText(lang === "fa" ? "انجام شد" : "done");
+    await expect(lines.nth(1).locator(".sum-state")).toHaveText(lang === "fa" ? "در حال کار" : "working");
+    await expect(lines.first()).toHaveAttribute("data-thread", "t1");  // a press opens that thread
+    await expect(block.locator(".sum-list")).toHaveCount(2);  // an empty list is left out
+    await expect(block.locator(".sum-list li").first()).toHaveText("Finish the login page");
+    // the waiting message goes: the box is free again
+    await page.evaluate("onEvent({ t: 'user', text: 'next step' })");
+    await expect(page.locator("#input")).toHaveValue("");
+    await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator("#messages > *").first()).toHaveClass(/chat-summary/);
+    // over 30 lines: the old done threads fold
+    await page.evaluate(`for (let i = 0; i < 38; i++) onEvent({ t: 'thread', id: 'f' + i, title: 'Old thread ' + i, state: 'done', sid: 'y' + i, created: 10 + i })`);
+    await expect(block.locator("details.sum-fold")).not.toHaveAttribute("open", /.*/);
+    expect(await block.locator(".sum-thread:visible").count()).toBeLessThanOrEqual(30);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }

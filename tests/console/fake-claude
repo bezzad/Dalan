@@ -181,6 +181,17 @@ for line in sys.stdin:
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.1, "resetsAt": 1797120000}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
+    if isinstance(text, str) and text.startswith("/compact") and "<owner-summary>" in text:  # CON-272: Claude Code writes the boundary and its summary to the transcript
+        import glob
+        from datetime import datetime, timezone
+        found = glob.glob(os.path.join(os.environ.get("CLAUDE_PROJECTS", ""), "*", sid + ".jsonl"))
+        if found:
+            now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            with open(found[0], "a") as f:
+                for r in ({"type": "system", "subtype": "compact_boundary", "timestamp": now, "compactMetadata": {"trigger": "manual", "preTokens": 60000, "postTokens": 4000}},
+                          {"type": "user", "isCompactSummary": True, "timestamp": now, "message": {"role": "user", "content":
+                           "This session is being continued.\n<owner-summary>\n<open>\n- Finish the login page\n</open>\n<decisions>\n- Keep the green button\n</decisions>\n<questions>\n</questions>\n</owner-summary>"}}):
+                    f.write(json.dumps(r) + "\n")
     if isinstance(text, str) and text.startswith("/compact"):  # CON-99 (CON-135: with instructions after it): Claude Code 2.1.337's events, as seen on a real run
         out({"type": "system", "subtype": "status", "status": "compacting", "session_id": sid})
         out({"type": "system", "subtype": "status", "status": None, "compact_result": "success", "session_id": sid})
