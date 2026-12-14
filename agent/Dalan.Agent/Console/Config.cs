@@ -325,6 +325,7 @@ static class Policy
 /// picked for it, its main session, its threads and its open chats. "" when done, else why not.</summary>
 static class ProjectRename
 {
+    static readonly string[] ReindexLists = ["reindex_off", "reindex_auto_off"];
     public static string Run(Cfg cfg, string from, string to)
     {
         to = to.Trim();
@@ -343,7 +344,7 @@ static class ProjectRename
             if (mains[from] is { } main) { mains.Remove(from); mains[to] = main.DeepClone(); }
             foreach (var (_, t) in d.O("threads")) if (t is JsonObject th && th.Str("project") == from) th["project"] = to;
             if (d.O("config")["custom_on"] is JsonObject con && con[from] is { } list) { con.Remove(from); con[to] = list.DeepClone(); }  // CON-185
-            foreach (var k in new[] { "reindex_off", "reindex_auto_off" })  // CON-115, CON-269
+            foreach (var k in ReindexLists)  // CON-115, CON-269
                 if (d.O("config")[k] is JsonArray names) d.O("config")[k] = J.Arr(names.Select(x => x.Text() == from ? to : x.Text()));
         });
         Chat.Renamed(from, to);

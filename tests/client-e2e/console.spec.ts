@@ -3006,6 +3006,7 @@ for (const lang of ["en", "fa"] as const) {
     expect(Math.abs(a1!.y - a2!.y)).toBeLessThan(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await rtk.click();
+    await page.locator('dialog.modal button[value="ok"]').click();  // CON-270: off asks first, as on the Plugins page
     await expect.poll(() => asked).toEqual({ project: name, tool: "rtk", on: false });
     await box.locator('[data-tool="playwright"]').click();
     await expect.poll(() => asked).toEqual({ project: name, tool: "playwright", on: true });
