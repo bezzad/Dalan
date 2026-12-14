@@ -162,7 +162,13 @@ On the PC: `dalan console codex-accounts add work` (the same device code, in the
 Codex account of new Codex chats; in a Codex chat, the account button beside its state switches only that chat, from
 its next message, and becomes the default too. Each named account has its own folder
 (`~/.config/dalan/console/codex/NAME`, used as `CODEX_HOME`) with its own sign-in; every other file of `~/.codex`
-(sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account.
+(sessions, history, `config.toml`) is linked into it, so a Codex thread goes on on any account. Its models list
+(`models_cache.json`) is its own, written by Codex for that sign-in and version (CON-279).
+
+When `config.toml` sends Codex through a gateway on this PC (a `model_provider` whose `base_url` is `127.0.0.1` or
+`localhost`, like a cost proxy) and the gateway does not answer, that message goes straight to OpenAI and the chat says so
+in one grey line; start the gateway to use it again (CON-278). A failed Codex message is one short red line, for example
+"Codex: cannot reach http://127.0.0.1:8787 (is it running?)", and the chat is free for the next message at once (CON-280).
 
 ### Saving tokens and plugins (CON-99 to CON-103, CON-115 to CON-118)
 

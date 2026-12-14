@@ -2844,6 +2844,76 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertEqual(stat.S_IMODE(home.stat().st_mode), 0o700)
         self.post("/api/codex-accounts/remove", {"name": "cw"})
 
+    def codex_events(self, text, **q):
+        """CON-278..280: one Codex message on this PC's account; returns (the fake's log line or None, the events to done)."""
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="pc", **q)
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": text})
+        t0 = time.time()
+        _, seen = s.until(lambda e: e.get("t") == "done")
+        took = time.time() - t0
+        s.send({"t": "send", "text": "again"})  # the turn is over: no "still answering"
+        _, more = s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"})
+        s.close()
+        runs = [x for x in codex_log() if "prompt" in x]
+        return (runs[0] if runs else None), seen, more, took
+
+    # Rule: CON-278
+    def test_codex_local_gateway_off_goes_straight_to_openai(self):
+        PC_CODEX.mkdir(parents=True, exist_ok=True)
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        cfg = PC_CODEX / "config.toml"
+        cfg.write_text(f'model_provider = "gw"  # a cost proxy\n\n[model_providers.gw]\nname = "GW"\nbase_url = "http://127.0.0.1:{port}/chatgpt"\n')
+        try:
+            run, seen, _, _ = self.codex_events("hi codex")  # nothing listens on the port
+            self.assertIn('model_provider="openai"', run["argv"])
+            info = [e for e in seen if e.get("t") == "notice"]
+            self.assertEqual(len(info), 1, seen)
+            self.assertEqual(info[0]["kind"], "info")
+            self.assertIn(f"gw (127.0.0.1:{port})", info[0]["text"])
+            srv.listen(4)  # the gateway runs: Codex uses it as set
+            run, seen, _, _ = self.codex_events("hi codex")
+            self.assertNotIn('model_provider="openai"', run["argv"])
+            self.assertFalse([e for e in seen if e.get("t") == "notice"])
+            cfg.write_text('model_provider = "far"\n[model_providers.far]\nbase_url = "https://gw.example.test/v1"\n')
+            run, _, _, _ = self.codex_events("hi codex")  # not on this PC: never probed, never changed
+            self.assertNotIn('model_provider="openai"', run["argv"])
+            self.assertIn('"codex_gateway_off"', cli("audit", "300")[1])
+        finally:
+            srv.close()
+            cfg.unlink()
+
+    # Rule: CON-279
+    def test_codex_account_keeps_its_own_models_list(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        (PC_CODEX / "models_cache.json").write_text('{"client_version": "9.9.9", "models": []}')
+        self.post("/api/codex-accounts/add", {"name": "mc", "way": "key", "key": "sk-proj-" + "m" * 30})
+        home = CONSOLE / "codex" / "mc"
+        (home / "models_cache.json").unlink(missing_ok=True)
+        (home / "models_cache.json").symlink_to(PC_CODEX / "models_cache.json")  # what an older console linked
+        self.codex_run(codex_account="mc")
+        self.assertFalse((home / "models_cache.json").is_symlink())
+        self.assertTrue((home / "sessions").is_symlink())
+        self.assertEqual((PC_CODEX / "models_cache.json").read_text(), '{"client_version": "9.9.9", "models": []}')
+        self.post("/api/codex-accounts/remove", {"name": "mc"})
+        (PC_CODEX / "models_cache.json").unlink()
+
+    # Rule: CON-280
+    def test_codex_failure_is_one_short_line_and_frees_the_chat(self):
+        _, seen, more, took = self.codex_events("gateway down")
+        errors = [e["text"] for e in seen if e.get("t") == "error"]
+        self.assertEqual(errors, ["Codex: cannot reach http://127.0.0.1:8787 (is it running?)"], seen)
+        done = seen[-1]
+        self.assertTrue(done["error"] and done["shown"], done)
+        self.assertNotIn("models_cache", json.dumps(seen))  # Codex's own log lines stay out of the chat
+        self.assertLess(took, 6)  # the console ends the turn; it never waits for Codex to linger
+        self.assertFalse([e for e in more if "still answering" in str(e.get("text"))], more)
+        self.assertFalse(more[-1].get("error"), more)
+
     # Rule: CON-64
     def test_codex_default_and_one_chat_switch(self):
         self.post("/api/codex-accounts/add", {"name": "cd", "way": "key", "key": "sk-proj-" + "d" * 30})
