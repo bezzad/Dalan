@@ -3943,7 +3943,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
       if (hold && body.includes('"send"')) await route.fulfill({ json: {} }); else await route.fallback();
     });
     await openNewSession(page, lang, "light");
-    await page.evaluate(`S.sid = 'sum-1'; onEvent({ t: 'ctx', used: 50000, max: 200000 });
+    await page.evaluate(`S.sid = 'sum-1'; onEvent({ t: 'ctx', used: 50000, max: 200000 }); onEvent({ t: 'user', text: 'old question' });
       onEvent({ t: 'thread', id: 't1', title: 'Fix login', state: 'done', sid: 'x1', prs: [{ n: 547, state: 'merged' }], summary: 'Merged and released v2.134.0.', created: 1 });
       onEvent({ t: 'thread', id: 't2', title: 'New page', state: 'working', sid: 'x2', created: 2 })`);
     const btn = page.locator("#btn-clear"), ctx = page.locator("#btn-ctx");

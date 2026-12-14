@@ -1196,9 +1196,10 @@ class Console(unittest.TestCase):
             done, _ = s.until(lambda e: e.get("t") == "clear" and e.get("state") == "done", timeout=15)
             self.assertEqual((done["summary"]["kind"], done["summary"]["open"], done["summary"]["decisions"], done["summary"]["questions"]),
                              ("summary", ["Finish the login page"], ["Keep the green button"], []))
+            st, _ = s.until(lambda e: e.get("t") == "state" and not e.get("clearing"))
+            self.assertEqual((st["sid"], st["queued"]), (sid, []))  # the same session; the queue goes out now
             s.until(lambda e: e.get("t") == "user" and e.get("text") == "plain next step")
-            st, _ = s.until(lambda e: e.get("t") == "state" and not e.get("clearing") and not e.get("busy"))
-            self.assertEqual(st["sid"], sid)  # the same session
+            s.until(lambda e: e.get("t") == "done")
             sent = [x["message"]["content"] for x in fake_log() if isinstance((x.get("message") or {}).get("content"), str)]
             first = next(i for i, x in enumerate(sent) if x.startswith("/compact"))
             self.assertIn("<owner-summary>", sent[first])
