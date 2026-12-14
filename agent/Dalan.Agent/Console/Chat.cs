@@ -79,7 +79,9 @@ class Hub
 /// <summary>One session driven by `claude -p --input-format stream-json --output-format stream-json
 /// --permission-prompt-tool stdio`: one long-lived process, its stream turned into small page events; every permission
 /// request goes through the folder policy, then to the owner (✅/❌ on the page). Codex turns use `codex exec --json`.</summary>
+#pragma warning disable CA1001 // the held-message timer is disposed in Close(), which ends every chat
 sealed partial class Chat : Hub
+#pragma warning restore CA1001
 {
     public static readonly Dictionary<string, Chat> All = new();
     static readonly HashSet<Chat> Live = new();  // CON-134: every open chat, also one that has no session id yet
