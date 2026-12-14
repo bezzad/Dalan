@@ -2,10 +2,8 @@
 
 ### Requirement: CON-271 A Claude chat lists the Codex accounts
 While Codex is on, a Claude chat's account menu SHALL list the Codex accounts last, under "Codex (GPT)", each with the
-code icon, its name and one grey line (no usage data for Codex, or "not signed in"); This PC SHALL be listed only while
-it is the chat's Codex account. A pick SHALL move the chat to Codex on that account, from its next message, and SHALL
-show as done only when the console's state says Codex and that account (CON-95). While Claude answers, a pick SHALL ask
-to stop first and change nothing. A new chat SHALL only keep the pick. The app's default SHALL NOT change.
+code icon, its name and one grey line instead of usage bars. A pick SHALL move the chat to Codex on that account and
+SHALL show as done only when the console's state says so (CON-95). While Claude answers, a pick SHALL change nothing.
 
 #### Scenario: Move a chat to Codex
 - **GIVEN** an idle Claude chat and a Codex account `gpt`

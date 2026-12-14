@@ -231,9 +231,9 @@ function acctChip() {
     return;
   }
   if (!$("#usage-pop").hidden) popUsage(false);
-  const toCodex = !!S.switching?.codex, cur = toCodex ? codexName(S.switching.name) : chatChoice(), wait = !!S.switching && (toCodex || !onCodex());
+  const moving = !!S.switching?.codex, cur = moving ? codexName(S.switching.name) : chatChoice(), wait = !!S.switching && (moving || !onCodex());
   b.setAttribute("aria-controls", "acct-pop");
-  if (onCodex() || toCodex) {  // CON-271: a move to Codex waits on the picked Codex account
+  if (onCodex() || moving) {  // CON-271: a move to Codex waits on the picked Codex account
     const label = codexLabel(cur);
     b.className = "button usage-btn";
     b.replaceChildren(icon(cur === "pc" ? "monitor" : "user", 16), h("span", { class: "acct-label", dir: "auto" }, label));
@@ -806,8 +806,8 @@ function stopSwitch() {
   clearTimeout(S.switching.timer); S.switching = null;
   acctChip();
 }
-/** CON-95: a state that answers the pick: switched now, or after this answer. */
 const switchLabel = (sw) => sw.codex ? codexLabel(codexName(sw.name)) : acctLabel(sw.name);
+/** CON-95: a state that answers the pick: switched now, or after this answer (CON-271: a move to Codex, only now). */
 function switchAnswered(ev) {
   const sw = S.switching; if (!sw) return false;
   if (sw.codex) {
