@@ -1,11 +1,9 @@
 ## ADDED Requirements
 
 ### Requirement: CON-268 A plugin's own buttons
-`/api/plugins` SHALL give each project tool a list of its own buttons (`actions`: id and job) while it is on for the
-project, and Settings › Plugins SHALL draw each as a small button on the plugin's card, busy while its job runs, with
-a failure as one line on the card. Codebase Memory SHALL have Reindex, which runs `codebase-memory-mcp cli
-index_repository` on each folder of the project. A project SHALL NOT have two index runs at once: a press while one
-runs, from the button or after a turn, SHALL be refused with "it is running already".
+Settings › Plugins SHALL draw each button a project tool lists (`actions`, while it is on) as a small button on its
+card, busy while its job runs, a failure as one line. Codebase Memory SHALL have Reindex, which runs `index_repository`
+on each folder of the project. A project SHALL NOT have two index runs at once.
 
 #### Scenario: Reindex from the card
 - **GIVEN** Codebase Memory is installed and on for project x
