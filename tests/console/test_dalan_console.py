@@ -3469,6 +3469,73 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
                 if f.is_symlink():
                     f.rename(link)
 
+    # Rule: CON-281, CON-282, CON-284
+    def test_claude_installed_and_updated_by_its_official_installer(self):
+        h, csrf = self.login()
+        link, local, away = TMP / "bin" / "claude", HOME / ".local/bin/claude", TMP / "claude-away-281"
+        progs = lambda: json.loads(self.req("GET", "/api/programs", h)[2])
+
+        def wait():
+            for _ in range(100):
+                job = progs()["claude"]["job"]
+                if job and job["state"] != "running":
+                    return job
+                time.sleep(0.1)
+            self.fail("the install did not end")
+        got = progs()
+        self.assertTrue(got["claude"]["found"])
+        self.assertEqual(got["claude"]["version"], "2.1.332")
+        self.assertEqual(got["claude"]["command"], "curl -fsSL https://claude.ai/install.sh | bash")  # the official installers
+        self.assertEqual(got["codex"]["command"], "curl -fsSL https://chatgpt.com/codex/install.sh | sh")
+        self.assertEqual(got["claude"]["page"], "https://code.claude.com/docs/en/setup")
+        self.assertEqual(self.post("/api/programs/install", {"id": "claude"}, h, csrf)[0], 409)  # here already
+        self.assertEqual(self.post("/api/programs/install", {"id": "bash"}, h, csrf)[0], 409)
+        # never the internet in a test: the installer's address is a setting, here a local file; only https or file
+        self.assertEqual(cli("installer", "claude", "http://example.test/i.sh")[0], 1)
+        self.assertEqual(cli("installer", "claude", "https://x.test/$(id).sh")[0], 1)
+        inst = TMP / "installers"
+        inst.mkdir(exist_ok=True)
+        good, bad = inst / "claude.sh", inst / "bad.sh"
+        good.write_text(f'mkdir -p "$HOME/.local/bin" && ln -sf {TMP / "fake-claude"} "$HOME/.local/bin/claude" && echo "Claude Code installed"\n')
+        bad.write_text('echo "curl: (6) Could not resolve host: downloads.claude.ai" >&2; exit 6\n')
+        link.rename(away)
+        try:
+            if shutil.which("claude", path=os.environ.get("PATH", "")) is not None:
+                self.skipTest("a real claude is on this PC")
+            got = progs()
+            self.assertFalse(got["claude"]["found"])
+            self.assertTrue(got["claude"]["can_install"])
+            self.assertIsNone(got["claude"]["job"])  # nothing runs by itself
+            # offline: one plain reason
+            self.assertEqual(cli("installer", "claude", bad.as_uri())[0], 0)
+            self.assertEqual(self.post("/api/programs/install", {"id": "claude"}, h, csrf)[0], 200)
+            self.assertEqual((lambda j: (j["state"], j["why"]))(wait()), ("failed", "network"))
+            self.assertFalse(progs()["claude"]["found"])
+            # a missing installer file fails too, never "ok" with nothing installed
+            self.assertEqual(cli("installer", "claude", (inst / "none.sh").as_uri())[0], 0)
+            self.assertEqual(self.post("/api/programs/install", {"id": "claude"}, h, csrf)[0], 200)
+            self.assertEqual(wait()["state"], "failed")
+            # installed into the user's folder, found again with its version
+            self.assertEqual(cli("installer", "claude", good.as_uri())[0], 0)
+            self.assertIn(good.as_uri(), cli("programs")[1])
+            self.assertEqual(self.post("/api/programs/install", {"id": "claude"}, h, csrf)[0], 200)
+            self.assertEqual(wait()["state"], "ok")
+            got = progs()["claude"]
+            self.assertEqual((got["found"], got["path"], got["version"]), (True, str(local), "2.1.332"))
+            audit = cli("audit", "500")[1]
+            self.assertIn("program_install", audit)
+            self.assertIn(good.as_uri(), audit)
+            # Update: Claude's own `claude update`
+            (TMP / "fake.log").write_text("")
+            self.assertEqual(self.post("/api/programs/install", {"id": "claude", "update": True}, h, csrf)[0], 200)
+            self.assertEqual(wait()["state"], "ok")
+            self.assertIn({"update": True}, fake_log())
+            self.assertIn("program_update", cli("audit", "50")[1])
+        finally:
+            local.unlink(missing_ok=True)
+            away.rename(link)
+            cli("installer", "claude", "https://claude.ai/install.sh")
+
     # Rule: CON-74
     def test_model_choice(self):
         h, csrf = self.login()
