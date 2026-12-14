@@ -2072,7 +2072,8 @@ for (const lang of ["en", "fa"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const ended = ["done", "cancelled", "stopped", "failed"];
     const threads = [{ id: "t0", title: "Phone menu", state: "working", sid: "s0", tasks: [{ id: "k0", state: "running" }] },
-      ...Array.from({ length: 18 }, (_, i) => ({ id: "t" + (i + 1), title: "Old " + (i + 1), state: ended[i % ended.length], sid: "s" + (i + 1) }))];
+      ...Array.from({ length: 18 }, (_, i) => ({ id: "t" + (i + 1), title: "Old " + (i + 1), state: ended[i % ended.length], sid: "s" + (i + 1),
+        tasks: [{ id: "k" + (i + 1), state: "stopped" }] }))];  // CON-259: a stopped thread with a stopped task still has work, so it stays
     await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
     await openNewSession(page, lang, "dark");
     await page.evaluate("S.sid = 'fixture'; loadThreads()");
@@ -2081,7 +2082,8 @@ for (const lang of ["en", "fa"] as const) {
     // a queued, an asking and a blocked thread count too
     await page.evaluate("S.threads[1].state = 'queued'; S.threads[2].state = 'question'; S.threads[3].state = 'blocked'; drawThreads()");
     await expect(chip).toHaveText(lang === "fa" ? "۴ ترد فعال" : "4 active threads");
-    // the panel still lists all nineteen
+    // the panel still lists all nineteen (the Stopped group open; it starts folded, CON-259)
+    await page.evaluate("store.set('thgrp.stopped', false)");
     await chip.click();
     await expect(page.locator("#threads-pop")).toBeVisible();
     await expect(page.locator("#threads-pop .panel-count")).toHaveText(lang === "fa" ? "۱۹" : "19");
@@ -3849,7 +3851,7 @@ for (const lang of ["en", "fa"] as const) {
     });
   }
 
-  test(`CON-222 a main chat with threads shows no PR badge; the thread card and the thread header do (${lang})`, async ({ page }) => {
+  test(`CON-222 CON-258 a main chat with threads shows no PR badge; the thread card and the line above the thread's box do (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const threads = [{ id: "t1", title: "Fix login", state: "working", sid: "s1", tasks: [{ id: "k1", state: "running" }], prs: [prFixture(507), prFixture(511, "success")] },
       { id: "t2", title: "Docs", state: "done", sid: "s2", prs: [] }];
@@ -3864,6 +3866,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator('#threads-pop .thread-card[data-thread="t2"] .pr-badge')).toHaveCount(0);
     // the thread's own header
     await page.evaluate("S.mainSid = 'fixture'; S.sid = 's1'; S.prs = [{ n: 507, state: 'pending', repo: 'o/r', title: 'x', url: 'https://github.com/o/r/pull/507', failed: [] }]; chatBar()");
-    await expect(page.locator("#chat-prs .pr-badge")).toHaveText("PR507");
+    // CON-258: never in the thread's header; on the line above its box
+    await expect(page.locator("#chat-prs .pr-badge")).toHaveCount(0);
+    await expect(page.locator("#task-strip .task-prs a.pr-badge")).toHaveText("PR507");
   });
 }
