@@ -41,6 +41,14 @@ seen = [{"path": p, "mode": oct(os.stat(p).st_mode & 0o777), "bytes": open(p, "r
 with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "prompt": prompt, "images": seen, "home": home, "path": os.environ.get("PATH", "")}) + "\n")
 print(json.dumps({"type": "thread.started", "thread_id": "th-1"}), flush=True)
+if "gateway down" in prompt:  # CON-280: what Codex says when its provider's address does not answer
+    bad = "stream disconnected before completion: error sending request for url (http://127.0.0.1:8787/chatgpt/responses)"
+    print("2026-12-14T10:00:00.000000Z ERROR codex_models_manager::manager: failed to load models cache: missing field `supports_parallel_tool_calls` at line 140 column 5", file=sys.stderr, flush=True)
+    print(json.dumps({"type": "error", "message": "Reconnecting... 1/5 (" + bad + ")"}), flush=True)
+    print(json.dumps({"type": "error", "message": bad}), flush=True)
+    print(json.dumps({"type": "turn.failed", "error": {"message": bad}}), flush=True)
+    time.sleep(8)  # Codex lingers: the console ends the turn itself
+    sys.exit(1)
 if "slow work" in prompt:  # CON-134: a turn that works a while
     time.sleep(4)
 print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "codex ok"}}), flush=True)
