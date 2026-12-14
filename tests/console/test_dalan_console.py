@@ -2494,6 +2494,12 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
                     return
                 time.sleep(0.1)
 
+        def edit_turn():  # a turn that runs Bash: files may have changed
+            s.send({"t": "send", "text": "hi"})
+            ev, _ = s.until(lambda e: e.get("t") == "permission")
+            s.send({"t": "perm", "id": ev["id"], "allow": True})
+            s.until(lambda e: e.get("t") == "done")
+
         main = "a5a5a5a5-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the index work")
         s = m = None
@@ -2513,7 +2519,8 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             self.assertEqual(self.post("/api/projects/tool/option", {"project": "work", "tool": "codebase-memory", "option": "auto_reindex", "on": False}, h, csrf)[0], 200)
             self.assertEqual(tool()["options"], [{"id": "auto_reindex", "on": False}])
             s, _, _ = self.chat(sid=SID, account="pc")
-            self.run_turn(s)
+            s.until(lambda e: e.get("t") == "state")
+            edit_turn()
             time.sleep(1)
             self.assertEqual(runs(), 1)
             self.assertEqual(self.post("/api/projects/tool/option", {"project": "work", "tool": "codebase-memory", "option": "auto_reindex", "on": True}, h, csrf)[0], 200)
@@ -2524,10 +2531,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             m.until(lambda e: e.get("t") == "state")
             m.send({"t": "send", "id": "ix1", "text": "thread Index wait|slow work please"})
             m.until(lambda e: e.get("t") == "thread" and e.get("state") == "working", timeout=20)
-            s.send({"t": "send", "text": "hi"})
-            ev, _ = s.until(lambda e: e.get("t") == "permission")
-            s.send({"t": "perm", "id": ev["id"], "allow": True})
-            s.until(lambda e: e.get("t") == "done")
+            edit_turn()
             time.sleep(1)
             self.assertEqual(runs(), 1)  # the thread still works
             m.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
