@@ -2473,6 +2473,80 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             self.post("/api/settings", {"reindex_delay": 30}, h, csrf)
             fake.unlink(missing_ok=True)
 
+    # Rule: CON-268, CON-269
+    def test_codebase_memory_reindex_button_and_auto_reindex_after_threads(self):
+        h, csrf = self.login()
+        log = TMP / "index2.log"
+        log.write_text("")
+        fake = HOME / ".local/bin/fakeindex-abc"
+        fake.parent.mkdir(parents=True, exist_ok=True)
+        fake.write_text(f"#!/bin/sh\necho \"$*\" >> {log}\nsleep 1.5\n")
+        fake.chmod(0o755)
+        tools = [{"id": "codebase-memory", "url": "https://github.com/o/cbm", "bin": "fakeindex-abc", "reindex": True}]
+        self.assertEqual(cli("plugins", "tools", json.dumps(tools))[0], 0)
+        self.assertEqual(self.post("/api/settings", {"reindex_delay": 0}, h, csrf)[0], 200)
+        tool = lambda: next(p for p in json.loads(self.req("GET", "/api/plugins", h)[2])["projects"] if p["name"] == "work")["tools"][0]
+        runs = lambda: len(log.read_text().splitlines())
+
+        def settle():
+            for _ in range(100):
+                if not (tool()["actions"][0].get("job") or {}).get("state") == "running":
+                    return
+                time.sleep(0.1)
+
+        main = "a5a5a5a5-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the index work")
+        s = m = None
+        try:
+            t = tool()
+            self.assertEqual([a["id"] for a in t["actions"]], ["reindex"])
+            self.assertEqual(t["options"], [{"id": "auto_reindex", "on": True}])
+            # the button: one run, and a press while it runs is refused
+            self.assertEqual(self.post("/api/projects/tool/action", {"project": "work", "tool": "codebase-memory", "action": "reindex"}, h, csrf)[0], 200)
+            code, out = self.post("/api/projects/tool/action", {"project": "work", "tool": "codebase-memory", "action": "reindex"}, h, csrf)
+            self.assertEqual(code, 409, out)
+            self.assertEqual(self.post("/api/projects/tool/action", {"project": "work", "tool": "codebase-memory", "action": "nope"}, h, csrf)[0], 409)
+            settle()
+            self.assertEqual(runs(), 1)
+            self.assertEqual(tool()["actions"][0]["job"]["state"], "ok")
+            # the switch off: a turn that changed files indexes nothing
+            self.assertEqual(self.post("/api/projects/tool/option", {"project": "work", "tool": "codebase-memory", "option": "auto_reindex", "on": False}, h, csrf)[0], 200)
+            self.assertEqual(tool()["options"], [{"id": "auto_reindex", "on": False}])
+            s, _, _ = self.chat(sid=SID, account="pc")
+            self.run_turn(s)
+            time.sleep(1)
+            self.assertEqual(runs(), 1)
+            self.assertEqual(self.post("/api/projects/tool/option", {"project": "work", "tool": "codebase-memory", "option": "auto_reindex", "on": True}, h, csrf)[0], 200)
+            # on again: while a thread of the project works, the run waits for it
+            self.post("/api/projects/main", {"sid": main})
+            self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
+            m, _, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+            m.until(lambda e: e.get("t") == "state")
+            m.send({"t": "send", "id": "ix1", "text": "thread Index wait|slow work please"})
+            m.until(lambda e: e.get("t") == "thread" and e.get("state") == "working", timeout=20)
+            s.send({"t": "send", "text": "hi"})
+            ev, _ = s.until(lambda e: e.get("t") == "permission")
+            s.send({"t": "perm", "id": ev["id"], "allow": True})
+            s.until(lambda e: e.get("t") == "done")
+            time.sleep(1)
+            self.assertEqual(runs(), 1)  # the thread still works
+            m.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
+            for _ in range(80):
+                if runs() >= 2:
+                    break
+                time.sleep(0.1)
+            settle()
+            time.sleep(2.5)
+            self.assertEqual(runs(), 2)  # once, after the thread
+        finally:
+            for c in (s, m):
+                if c:
+                    c.send({"t": "close"}); c.close()
+            self.post("/api/settings", {"reindex_delay": 30, "thread_engine": "claude"}, h, csrf)
+            self.post("/api/projects/tool/option", {"project": "work", "tool": "codebase-memory", "option": "auto_reindex", "on": True}, h, csrf)
+            fake.unlink(missing_ok=True)
+            time.sleep(0.3)
+
     # Rule: CON-86
     def test_pasted_token_with_invisible_marks_is_cleaned(self):
         h = len(TOKEN) // 2

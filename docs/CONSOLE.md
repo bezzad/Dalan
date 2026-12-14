@@ -210,6 +210,11 @@ After idle time, an account switch or a full account, the whole chat is read aga
     a command or file change), the console runs `codebase-memory-mcp cli index_repository` on each folder of the
     project, `reindex_delay` seconds after the last such turn, one run at a time per project. On by default when
     codebase-memory is installed; its chip adds the project to `reindex_off` or takes it out.
+    Its card in Settings › Plugins (CON-268, CON-269) has a Reindex button (one run per project at a time; a second
+    press says it is running) and the switch "Auto reindex after threads finish" (on; off adds the project to
+    `reindex_auto_off`). The automatic run waits until no thread of the project works. A tool's buttons and switches
+    come from one table in `Plugins.cs` (`ActionsOf`, `OptionsOf`); the page draws whatever the list has. A project's
+    plugins row in Settings › Projects asks before turning one off and has Manage plugins (CON-270).
 
 ### Pull requests (CON-92 to CON-94)
 
@@ -363,6 +368,7 @@ Defaults:
 | `switch_carry`, `carry_max_chars` | auto, 120000 | A switch carries the chat as plain text: auto (full account), resume, text; its most characters (CON-101) |
 | `plugins`, `project_tools`, `install_timeout` | 3 plugins, 11 tools, 600 s | The plugins and a project's toggles with their own commands (CON-102, CON-103, CON-116) |
 | `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
+| `reindex_auto_off` | none | projects whose index is built only from the Reindex button (CON-269) |
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
@@ -468,6 +474,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/memory/answer` | Answer a proposal from the page: `{id, scope: all\|project\|"", project}` (CON-164) |
 | POST `/api/plugins/custom`, `/api/plugins/custom/remove` | Add or edit one of the owner's own plugins (`id` to edit; `project` and `enable` to turn a new one on), or remove one (`id`; CON-185) |
 | GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
+| POST `/api/projects/tool/action`, `/api/projects/tool/option` | A project tool's own button (`{project, tool, action}`, CON-268) or switch (`{project, tool, option, on}`, CON-269) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
