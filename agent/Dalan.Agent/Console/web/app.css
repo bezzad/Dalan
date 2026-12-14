@@ -153,7 +153,7 @@ dialog.modal { width: min(var(--console-size-400), calc(100vw - var(--console-si
 /* CON-252: every dialog stays inside the safe area: under the status bar (and the blur iOS draws under it in the
    home-screen app), above the home bar and the phone's bottom bar; a tall one scrolls inside */
 dialog.modal { inset-block: var(--safe-top) var(--console-dialog-end); max-block-size: var(--console-dialog-room); }
-@media (display-mode: standalone) { :root { --safe-top: calc(env(safe-area-inset-top, 0px) + var(--space-m)); } }
+@media (display-mode: standalone) { :root { --safe-top: calc(env(safe-area-inset-top) + var(--space-m)); } }
 dialog.modal::backdrop { background: var(--console-scrim); }
 dialog.modal form { display: flex; flex-direction: column; gap: var(--console-size-20); }
 
