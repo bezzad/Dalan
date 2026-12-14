@@ -1,4 +1,4 @@
-// Rules: CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -185,6 +185,25 @@ for (const lang of ["en", "fa"] as const) {
     expect(await problems(page, {
       rows: ["#usage-pop .usage-meters > *"],
       groups: [{ sel: "#usage-pop .pop-head > *" }, { sel: "#usage-pop .pop-actions > *", same: true, gaps: true }],
+    })).toEqual([]);
+  });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-271 the chat's account menu with its Codex rows is aligned (${lang})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/");
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-row").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await page.evaluate(`S.st.models = { ...S.st.models, codex_installed: true, engines_off: [] };
+      S.st.codex_accounts = [{ name: "pc", label: "pc", ready: true }, { name: "gpt", label: "GPT work", ready: true }];
+      S.codexAccount = "pc"; acctChip();`);
+    await page.locator("#btn-usage").click();
+    await expect(page.locator('#acct-pop [data-choice="codex:gpt"]')).toBeVisible();
+    expect(await problems(page, {
+      rows: ["#acct-pop .acct-menu > .account-option"],
+      groups: [{ sel: '#acct-pop [data-choice="codex:gpt"] .selection-row > *' }],
     })).toEqual([]);
   });
 }
