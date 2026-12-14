@@ -1,4 +1,4 @@
-// Rules: CON-276, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -589,5 +589,31 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     await page.locator("#messages .msg.assistant").first().click({ button: "right" });
     await expect(page.locator(".msg-menu:not(.gallery-menu)")).toBeVisible();
     expect(await problems(page, { rows: ['.msg-menu:not(.gallery-menu) > [role="menuitem"], .msg-menu:not(.gallery-menu) > .menu-sep'] })).toEqual([]);
+  });
+}
+
+// CON-272, CON-274: Summarize and clear sits beside the context ring, one size and one centre line; the summary's thread lines share both edges.
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
+  test(`CON-272 CON-274 the Summarize and clear button and the summary block are aligned (${lang}, ${width})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/", width);
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-row").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator("#chat-title")).toBeVisible();
+    await page.evaluate(`S.sid = 'align-sum'; onEvent({ t: 'ctx', used: 50000, max: 200000 });
+      onEvent({ t: 'thread', id: 's1', title: 'Fix the bottom padding of the main menu bar', state: 'done', sid: 'x1', prs: [{ n: 547, state: 'merged' }], summary: 'v2.134.0', created: 1 });
+      onEvent({ t: 'thread', id: 's2', title: 'New page', state: 'working', sid: 'x2', created: 2 });
+      onEvent({ t: 'clear', state: 'done', summary: { kind: 'summary', at: ${FIXED_NOW}, open: ['Finish the page'], decisions: ['Keep green'], questions: [] } })`);
+    await expect(page.locator("#btn-clear")).toBeVisible();
+    await expect(page.locator(".chat-summary .sum-thread")).toHaveCount(2);
+    expect(await problems(page, {
+      rows: [".chat-summary .sum-thread"],
+      groups: [
+        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear" },
+        { sel: "#btn-ctx, #btn-clear", same: true },
+        { sel: ".chat-summary .sum-threads > li:first-child > .sum-thread > *" },
+      ],
+    })).toEqual([]);
   });
 }
