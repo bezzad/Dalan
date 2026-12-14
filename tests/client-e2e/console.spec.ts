@@ -1,4 +1,4 @@
-// Rules: CON-188, CON-201, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -3643,35 +3643,76 @@ test.describe("CON-201 on an iPhone", () => {
   }
 });
 
-// CON-201: the iPhone home-screen app. WebKit (black-translucent status bar, viewport-fit=cover) gives the page a viewport
-// the status bar's height (59px) shorter than the 852px screen, so the bar ended 59px above the bottom edge with an empty
-// band under it. Chromium has no such bug, so the test makes the same short viewport (393 by 793), says it is an iPhone
-// home-screen app (navigator.standalone) on an 393 by 852 screen, and checks the bar reaches the screen's bottom edge.
+// CON-201: the iPhone home-screen app. WebKit (black-translucent status bar, viewport-fit=cover) opens it with a layout
+// viewport the status bar's height (59px) shorter than the 852px screen, and paints nothing under that viewport, so a
+// layout sized from screen.height (PR 542) was cut off at the bottom. Chromium has neither bug, so the test makes both
+// cases an iPhone home-screen app (navigator.standalone, a 393 by 852 screen): the short viewport (393 by 793) and the
+// full one (393 by 852). In both #app and the bar end exactly at the viewport's bottom, never past it. The root is 100vh
+// in an installed app, which makes iOS grow the short viewport to the screen; its colour is the bar's colour.
 test.describe("CON-201 in the iPhone home-screen app", () => {
   test.use(iphone);
   for (const lang of ["en", "fa"] as const) {
-    test(`CON-201 the home-screen app's bar reaches the screen's bottom edge (${lang})`, async ({ page }) => {
-      await page.addInitScript((l) => {
-        localStorage.setItem("dalan.lang", l);
-        Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
-        Object.defineProperty(Screen.prototype, "width", { get: () => 393, configurable: true });
-        Object.defineProperty(Screen.prototype, "height", { get: () => 852, configurable: true });
-      }, lang);
-      await page.setViewportSize({ width: 393, height: 793 });
+    for (const h of [793, 852]) {
+      test(`CON-201 the home-screen app's bar ends at the viewport's bottom, never past it (${lang}, ${h})`, async ({ page }) => {
+        await page.addInitScript((l) => {
+          localStorage.setItem("dalan.lang", l);
+          Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+          Object.defineProperty(Screen.prototype, "width", { get: () => 393, configurable: true });
+          Object.defineProperty(Screen.prototype, "height", { get: () => 852, configurable: true });
+        }, lang);
+        await page.setViewportSize({ width: 393, height: h });
+        await page.goto("/console/#projects");
+        const nav = page.locator("nav.tabs");
+        await expect(nav).toBeVisible();
+        await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "34px"));
+        await expect.poll(() => nav.evaluate((el) => el.getBoundingClientRect().bottom)).toBeCloseTo(h, 0);
+        const m = await nav.evaluate((el) => ({ app: document.querySelector("#app")!.getBoundingClientRect(), inline: (document.querySelector("#app") as HTMLElement).style.height,
+          buttonsEnd: Math.max(...[...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect().bottom)),
+          root: [...document.styleSheets].flatMap((x) => { try { return [...x.cssRules]; } catch { return []; } })
+            .filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.conditionText.includes("display-mode: standalone"))
+            .flatMap((r) => [...r.cssRules] as CSSStyleRule[]).some((r) => r.selectorText === "html, body" && r.style.height === "100vh") }));
+        expect(m.app.top).toBe(0);
+        expect(m.app.bottom).toBeCloseTo(h, 0);  // the viewport, never the screen: nothing is painted past it
+        expect(m.inline).toBe("");  // no height from screen.height
+        expect(m.buttonsEnd).toBeLessThanOrEqual(h - 34);  // the icons stay above the home indicator
+        expect(m.root).toBe(true);  // the installed app's root is 100vh, so iOS grows the short viewport
+      });
+    }
+  }
+});
+
+// CON-252: every console dialog stays inside the safe area on a phone: under the status bar (59px on an iPhone 15, plus
+// 16px in the home-screen app: the blur iOS draws under it), above the home bar and the console's bottom bar. Chromium
+// has no notch, so the test sets --safe-top (75px) and --console-home-bar (34px), opens the real project settings, and
+// shows each kind of dialog with tall content.
+test.describe("CON-252 dialogs inside the safe area", () => {
+  test.use(iphone);
+  for (const lang of ["en", "fa"] as const) {
+    test(`CON-252 a phone's dialogs start under the status bar and end above the bottom bar (${lang})`, async ({ page }) => {
+      await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
       await page.goto("/console/#projects");
       const nav = page.locator("nav.tabs");
       await expect(nav).toBeVisible();
-      await page.evaluate(() => document.documentElement.style.setProperty("--console-home-bar", "34px"));
-      await expect.poll(() => nav.evaluate((el) => el.getBoundingClientRect().bottom)).toBeCloseTo(852, 0);
-      const m = await nav.evaluate((el) => ({ app: document.querySelector("#app")!.getBoundingClientRect(),
-        buttonsEnd: Math.max(...[...el.querySelectorAll("button")].map((x) => x.getBoundingClientRect().bottom)) }));
-      expect(m.app.top).toBe(0);
-      expect(m.app.bottom).toBeCloseTo(852, 0);  // no band under the app
-      expect(m.buttonsEnd).toBeLessThanOrEqual(852 - 34);  // the icons stay above the home indicator
-      // the math alone: a full-width short view fills the screen; Android (no navigator.standalone), a smaller iPad
-      // window and a view with no gap keep the viewport
-      expect(await page.evaluate("[screenFill(true, 393, 852, 393, 793), screenFill(false, 393, 852, 393, 793), screenFill(true, 1024, 1366, 694, 1300), screenFill(true, 393, 852, 393, 852), screenFill(true, 393, 852, 852, 393)]"))
-        .toEqual([852, 0, 0, 0, 0]);
+      await page.evaluate(() => { const r = document.documentElement.style; r.setProperty("--safe-top", "75px"); r.setProperty("--console-home-bar", "34px"); });
+      const inside = async (sel: string) => {
+        const m = await page.locator(sel).evaluate((el) => ({ d: el.getBoundingClientRect(), nav: document.querySelector("nav.tabs")!.getBoundingClientRect(), h: innerHeight }));
+        expect(m.d.top, `${sel} top`).toBeGreaterThanOrEqual(75 + 12 - 1);
+        expect(m.d.bottom, `${sel} bottom`).toBeLessThanOrEqual(m.nav.top - 12 + 1);
+        expect(m.nav.bottom).toBeCloseTo(m.h, 0);
+      };
+      await page.locator(".project-item .project-gear").first().click();
+      await expect(page.locator("dialog.ps-dialog")).toBeVisible();
+      await inside("dialog.ps-dialog");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog.ps-dialog")).toHaveCount(0);
+      for (const kind of ["modal", "modal ask-sheet", "modal np-dialog", "modal threads-sheet"]) {
+        await page.evaluate((k) => {
+          const d = document.createElement("dialog"); d.className = k + " probe"; d.innerHTML = "<p style='block-size:3000px'>x</p>";
+          document.body.append(d); d.showModal();
+        }, kind);
+        await inside("dialog.probe");
+        await page.evaluate(() => document.querySelector("dialog.probe")!.remove());
+      }
     });
   }
 });
