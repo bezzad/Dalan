@@ -194,7 +194,7 @@ function tabsRoom(nav = $("nav.tabs")) {
   const r = nav?.getBoundingClientRect(), bar = !!r && r.height > 0 && r.width >= innerWidth - 1 && r.bottom >= innerHeight - 1;
   document.documentElement.style.setProperty("--console-tabs-h", (bar ? r.height : 0) + "px");
 }
-if (window.ResizeObserver && $("nav.tabs")) new ResizeObserver(() => tabsRoom()).observe($("nav.tabs"));
+if (window.ResizeObserver && $("nav.tabs")) new ResizeObserver(() => tabsRoom()).observe($("nav.tabs"), { box: "border-box" });
 addEventListener("resize", () => tabsRoom());
 addEventListener("focusout", () => setTimeout(() => fitKeyboard()));  // a field let go: the tabs come back even if the view stays short
 addEventListener("resize", () => fitKeyboard()); vv?.addEventListener("resize", () => fitKeyboard()); vv?.addEventListener("scroll", () => fitKeyboard()); fitKeyboard();
