@@ -1159,9 +1159,11 @@ class Console(unittest.TestCase):
         self.assertEqual(datetime.fromisoformat(card["limited_until"]).timestamp(), later)
         # a reset time that has passed: no longer limited (the message is held until the reset above, then goes)
         s.send({"t": "send", "text": f"hit limit {int(time.time()) - 5}"})
-        s.until(lambda e: e.get("t") == "done", timeout=20)
+        sent, _ = s.until(lambda e: e.get("t") == "unqueued", timeout=20)  # not the first turn's done: the held one goes after the reset
+        self.assertTrue(sent["sent"])
         card = next(x for x in json.loads(self.req("GET", "/api/sessions", h)[2]) if x["id"] == SID)
         self.assertFalse(card.get("limited", False))
+        time.sleep(0.5)  # its answer comes before the close
         s.send({"t": "close"})
         s.close()
 
@@ -1192,8 +1194,12 @@ class Console(unittest.TestCase):
         # the limit resets: the held message goes by itself, the deleted one never
         sent, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "h2", timeout=30)
         self.assertTrue(sent["sent"])
-        s.until(lambda e: e.get("t") == "done")
-        said = json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"])
+        said = lambda: json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"])
+        for _ in range(100):  # its done may come before "unqueued": the fake answers at once
+            if "held two runs later" in said():
+                break
+            time.sleep(0.1)
+        said = said()
         self.assertIn("held two runs later", said)
         self.assertNotIn("held one never runs", said)
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
