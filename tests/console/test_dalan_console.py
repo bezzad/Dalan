@@ -25,6 +25,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
 faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "300")), exit=True)
+
+
+def _say_now(add):
+    """A failure's traceback goes out when it happens: a run the timeout above ends still shows why each test failed."""
+    def wrapped(self, test, err):
+        add(self, test, err)
+        self.stream.writeln(f"\n{test.id()}:\n{self._exc_info_to_string(err, test)}")
+        self.stream.flush()
+    return wrapped
+
+
+unittest.TextTestResult.addFailure = _say_now(unittest.TextTestResult.addFailure)
+unittest.TextTestResult.addError = _say_now(unittest.TextTestResult.addError)
 BIN = os.environ.get("DALAN_BIN") or str(HERE.parent.parent / "out/dalan")
 CMD = [BIN, "console"]
 TMP = Path(tempfile.mkdtemp())
