@@ -320,6 +320,15 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
       found.push(...(await offCentre(page)).map((x) => `${hash}: ${x}`));
     }
     await expect(page.locator("#dev-kind")).toBeVisible();  // the owner's select (Settings > Devices > Add a device)
+    // a project's own settings: its model and option selects
+    await page.evaluate(() => { location.hash = "#projects"; });
+    await page.locator(".project-item").first().hover();
+    await page.locator(".project-item .project-gear").first().click();
+    await expect(page.locator("dialog.ps-dialog")).toBeVisible();
+    await page.waitForTimeout(150);
+    found.push(...(await offCentre(page)).map((x) => `project settings: ${x}`));
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.ps-dialog")).toHaveCount(0);
     // an open chat: the composer's chips and buttons
     await page.evaluate(() => { location.hash = "#projects"; });
     await page.locator("#projects .project-row").first().click();
