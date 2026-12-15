@@ -2149,4 +2149,5 @@ dialog.modal.np-dialog form.np-form { gap: 1.15rem; }
 .program-title { display: flex; align-items: center; gap: var(--space-s); }
 .program-cmd { display: block; padding: var(--space-s); border-radius: var(--radius-m); background: var(--surface-2); font-family: var(--mono); font-size: var(--console-text-13); overflow-x: auto; white-space: pre; }
 .program-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--console-space-xs); }
+.program-acts > .button, .program-row > .button { box-sizing: border-box; block-size: var(--console-size-32); }
 .home > .home-programs { inline-size: 100%; max-inline-size: var(--console-size-640); margin-inline: auto; }

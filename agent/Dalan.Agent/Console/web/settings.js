@@ -345,6 +345,7 @@ function showLogin(name, r) {
    installer (the exact line it runs, Install on a press, the official download page); an add form waits for it and goes on ---- */
 const PROGRAM_NAME = { claude: "Claude Code", codex: "Codex" };
 let programPoll = null, programAfter = null;  // programAfter: the program the add form waits for (CON-283)
+const programJobs = new Set();  // the programs whose install or update this page started and still watches
 async function loadPrograms() {
   let got; try { got = await api("/api/programs"); } catch { return; }
   const was = S.programs || {};
@@ -352,7 +353,8 @@ async function loadPrograms() {
   let changed = false;
   for (const id of Object.keys(got)) {
     const p = got[id], job = p.job, name = PROGRAM_NAME[id] || id;
-    if (was[id]?.job?.state !== "running" || !job || job.state === "running") continue;
+    if (!programJobs.has(id) || !job || job.state === "running") continue;  // a fast job may end before the first look
+    programJobs.delete(id);
     changed = true;
     if (job.state !== "ok") { toast(t("programFailed", { name }) + " " + jobWhy(job), "error"); continue; }
     if (!p.found) { toast(t("programLost", { name }), "error"); continue; }
@@ -366,13 +368,14 @@ async function loadPrograms() {
 }
 async function startProgram(id, update) {
   try { await api("/api/programs/install", { id, update }); } catch (e) { toast(e.message, "error"); return; }
+  programJobs.add(id);
   loadPrograms();
 }
 /** One program: a row (name, version and path, Update) when found; else the box that installs it (CON-282, CON-283). */
 function programCard(id, inForm) {
   const p = S.programs?.[id]; if (!p) return null;
   const name = PROGRAM_NAME[id], job = p.job, busy = job?.state === "running";
-  const page = h("a", { class: "button small", href: p.page, target: "_blank", rel: "noopener noreferrer" }, t("downloadPage"));
+  const page = h("a", { class: "button small out", href: p.page, target: "_blank", rel: "noopener noreferrer" }, t("downloadPage"));
   if (p.found) return h("div", { class: "program-row", "data-program": id },
     h("span", { class: "program-mark" }, icon(id === "codex" ? "code" : "bot", 18)),
     h("span", { class: "program-name" }, h("b", { dir: "ltr" }, name), h("small", { class: "note", dir: "ltr" }, [p.version, p.path].filter(Boolean).join(" · "))),
