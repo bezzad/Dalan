@@ -3,19 +3,17 @@ on:
   push:
     branches: [claude/project-thread-l7uub3]
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 1
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [ok, slow]
+  cross:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
     steps:
-      - run: '[ "${{ matrix.n }}" = ok ] || sleep 120'
-  after:
-    needs: build
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    steps:
-      - run: echo "build result ${{ needs.build.result }}"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - shell: bash
+        env:
+          DALAN_AGENT_VERSION: 2.999.0
+        run: |
+          bash tests/delivery/agent_smoke_test.sh agent-out osx-arm64 --no-run
+          file agent-out/dalan; lipo -archs agent-out/dalan; ls -l agent-out
