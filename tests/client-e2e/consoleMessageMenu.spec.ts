@@ -1,4 +1,4 @@
-// Rules: CON-276, CON-277
+// Rules: CON-276, CON-277, CON-285
 // m284: a message's actions with a mouse (hover toolbar, right-click menu: Reply, Copy, Copy as Markdown, Delete); a touch
 // screen keeps its pull to reply and shows neither. Delete: a held message leaves the queue, a read one is only hidden here.
 import { expect, test, type Page } from "@playwright/test";
@@ -31,8 +31,8 @@ for (const lang of ["en", "fa"] as const) {
       await answer.hover();
       const tools = answer.locator(".msg-tools");
       await expect(tools).toBeVisible();
-      await expect(tools.locator("button")).toHaveCount(3);
-      await tools.locator("button").nth(1).click();  // Copy message: the words as read
+      await expect(tools.locator("button")).toHaveCount(4);  // CON-285: the smiley first on an answer
+      await tools.locator("button").nth(2).click();  // Copy message: the words as read
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("The tests pass.");
       await answer.click({ button: "right" });
       const menu = page.locator(".msg-menu:not(.gallery-menu)");
