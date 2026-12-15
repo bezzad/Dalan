@@ -151,7 +151,7 @@ a running thread. There is no pause: no engine can hold a turn half way. The mai
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.
 The threads button and the "N threads" chip above the box open the task checklist, with Stop, Continue, a priority
-step and Cancel on each thread's current task (CON-150, CON-151).
+step and Cancel on each thread's current task (CON-150, CON-151). The line before the chip names the thread at work now; a tap on it opens that thread (CON-289).
 
 **One main session per project (CON-152).** Only a project's main session hands work to threads. The console keeps
 which one it is: your pick, else the newest console session of the project that has threads, else its newest one; a new

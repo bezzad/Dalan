@@ -1,4 +1,4 @@
-// Rules: CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -230,6 +230,29 @@ for (const lang of ["en", "fa"] as const) {
       acts: [["#threads-pop .thread-card", ".thread-card-acts"]],
     })).toEqual([]);
   });
+}
+
+// CON-289: the line above the box is as wide as the message box, on one centre line, mirrored in Persian
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [390, 1366]) {
+    test(`CON-289 the current thread's line is as wide as the message box (${lang}, ${width})`, async ({ page }) => {
+      const tk = (state: string) => [{ id: "k" + state, task: "x", priority: "normal", created: 1, state }];
+      const threads = [{ id: "t1", title: "Write the test for the payment page and its gateway", state: "working", sid: "s1", tasks: tk("running") },
+        { id: "t2", title: "Docs", state: "queued", sid: null, tasks: tk("queued") }];
+      await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "fixture", threads } }));
+      await openConsole(page, lang, "/console/", width);
+      await page.locator('.tabs [data-view="projects"]').click();
+      await page.locator("#projects .project-row").first().click();
+      await page.locator("#input").fill("hello");
+      await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+      await page.evaluate("S.sid = 'fixture'; loadThreads()");
+      await expect(page.locator("#task-strip .task-line")).toBeVisible();
+      expect(await problems(page, {
+        rows: ["#task-strip, #composer"],
+        groups: [{ sel: "#task-strip > button" }, { sel: "#task-strip .task-line > *" }],
+      })).toEqual([]);
+    });
+  }
 }
 
 test("CON-127 the check names a tab 2 px lower than the others", async ({ page }) => {
