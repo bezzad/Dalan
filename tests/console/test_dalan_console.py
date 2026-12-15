@@ -1225,7 +1225,10 @@ class Console(unittest.TestCase):
             s.send({"t": "react", **m})
         s.send({"t": "send", "id": "r3", "text": "say ok"})  # the stream is in order: the reactions are kept before this answer
         s.until(lambda e: e.get("t") == "done")
-        reply = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])
+        transcript(sid, WORK, "say ok")  # the fake claude writes none; history needs the session's file
+        code, _, body = self.req("GET", f"/api/history?sid={sid}", h)
+        self.assertEqual(code, 200, body)
+        reply = json.loads(body)
         self.assertEqual(reply["reactions"], {"a-abc1": ["👍", "❤️"]})
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
