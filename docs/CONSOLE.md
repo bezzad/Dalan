@@ -170,6 +170,17 @@ When `config.toml` sends Codex through a gateway on this PC (a `model_provider` 
 in one grey line; start the gateway to use it again (CON-278). A failed Codex message is one short red line, for example
 "Codex: cannot reach http://127.0.0.1:8787 (is it running?)", and the chat is free for the next message at once (CON-280).
 
+### Installing Claude Code or Codex (CON-281 to CON-284)
+
+When Claude Code is not on this PC, the home page shows a box: the line its official installer runs
+(`curl -fsSL https://claude.ai/install.sh | bash`), Install and the official download page. ⚙︎ Settings › AI accounts
+shows the same box for the provider picked in the add form (Codex: `curl -fsSL https://chatgpt.com/codex/install.sh | sh`),
+and lists each found program with its version and Update (`claude update`; Codex's installer again). The installer runs
+only on Install, as you, into your folder (`~/.local/bin`), never with sudo; both programs then update themselves. It
+downloads the script to a temporary file first, so a failed download fails the install. Windows, a PC without curl, or a
+failure (offline, no permission) gives one plain sentence and the download page. An add form that waited for the program
+goes on by itself once it is found. The address is a setting changed only on the PC (`dalan console installer`).
+
 ### Saving tokens and plugins (CON-99 to CON-103, CON-115 to CON-118)
 
 Claude's prompt cache lives 1 hour (measured on Claude Code 2.1.337, a subscription), and `/compact` reads from it.
@@ -325,6 +336,7 @@ a folder downloads only that folder (CON-106).
 | `projects list` / `add NAME PATH...` / `remove NAME [PATH...]` / `icon NAME ICON [COLOR]` | Projects: a name and its folders. A session belongs to one project. `icon` sets its icon and colour (CON-72); `projects icon` alone lists them |
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
+| `programs` / `installer claude\|codex URL` | Claude Code and Codex here, their versions and installers (CON-281); the installer's address (https or file; CON-282) |
 | `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's toggles (CON-103) |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
@@ -371,6 +383,7 @@ Defaults:
 | `engines_off` | none | Engines the pickers hide: `claude`, `codex`, `ollama` (CON-74) |
 | `claude` | claude | Claude Code's file. Not on PATH (a systemd or desktop start has a short PATH): the console looks in `~/.local/bin`, `~/.claude/local` and the folders below, and puts that folder first on Claude's PATH (CON-198) |
 | `codex` | codex | Codex's file. Not on PATH: the console looks in the usual install folders (npm, nvm, Homebrew, …) and saves the path it finds (CON-81) |
+| `claude_installer`, `codex_installer` | `https://claude.ai/install.sh`, `https://chatgpt.com/codex/install.sh` | The official installer Install runs (CON-282); only with `installer`, never from the page |
 | `codex_sandbox` | workspace-write | Codex's sandbox |
 | `ollama` | "" | A local Ollama address for local models |
 | `pr_watch`, `pr_watch_interval` | true, 60 s | Watch the pull requests a session prints, how often (CON-92) |
@@ -490,6 +503,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33); GET also gives `pending`, the proposals of open chats |
 | POST `/api/memory/answer` | Answer a proposal from the page: `{id, scope: all\|project\|"", project}` (CON-164) |
 | POST `/api/plugins/custom`, `/api/plugins/custom/remove` | Add or edit one of the owner's own plugins (`id` to edit; `project` and `enable` to turn a new one on), or remove one (`id`; CON-185) |
+| GET `/api/programs`, POST `/api/programs/install` | Claude Code and Codex: found, path, version, the installer's line, its job; install one, or update it (`update`; CON-281 to CON-284) |
 | GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/projects/tool/action`, `/api/projects/tool/option` | A project tool's own button (`{project, tool, action}`, CON-268) or switch (`{project, tool, option, on}`, CON-269) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |

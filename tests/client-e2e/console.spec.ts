@@ -1315,7 +1315,7 @@ for (const lang of ["en", "fa"]) {
       await expect(gallery).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const primary = gallery.locator(".button.primary");
+      const primary = gallery.locator(".button.primary").first();
       const centers = await primary.evaluate(el => [...el.children].map(child => {
         const { top, bottom } = child.getBoundingClientRect();
         return (top + bottom) / 2;
