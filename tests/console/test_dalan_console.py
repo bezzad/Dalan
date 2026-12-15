@@ -2952,7 +2952,8 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         try:
             h = self.login()[0]
             codex = json.loads(self.req("GET", "/api/state", h)[2])["models"]["codex"]
-            self.assertEqual(codex, ["default", "gpt-6.2-sol", "gpt-6-luna"])
+            self.assertEqual(codex[:3], ["default", "gpt-6.2-sol", "gpt-6-luna"])  # then the custom ones
+            self.assertNotIn("gpt-reserve", codex)
         finally:
             self.post("/api/codex-accounts/remove", {"name": "gm"})
             (PC_CODEX / "models_cache.json").unlink()
