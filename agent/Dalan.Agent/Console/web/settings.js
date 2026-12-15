@@ -358,7 +358,7 @@ async function loadPrograms() {
     changed = true;
     if (job.state !== "ok") { toast(t("programFailed", { name }) + " " + jobWhy(job), "error"); continue; }
     if (!p.found) { toast(t("programLost", { name }), "error"); continue; }
-    toast(t(was[id].found ? "programUpdated" : "programReady", { name, version: p.version || "" }), "ok");
+    toast(t(was[id]?.found ? "programUpdated" : "programReady", { name, version: p.version || "" }), "ok");
     if (programAfter === id) { programAfter = null; const add = accountForms().add; if (!add.hidden && add.checkValidity()) add.requestSubmit(); }
   }
   if (changed) { try { S.st = await api("/api/state"); } catch {} renderAccounts(); chatBar(); }  // codex_installed and the pickers

@@ -37,8 +37,8 @@ public static class ConsoleCommand
                                      rules every Claude and Codex gets, on any account (all projects, or one)
           prs [on | off | interval N]
           plugins [set JSON | tools JSON]   the plugins Settings suggest (CON-102), a project's buttons (CON-103)
-          programs | installer claude|codex URL   Claude Code and Codex here; their official installer (CON-281, CON-282)
                                      the pull requests the console watches (CON-92); on/off; seconds between checks (60)
+          programs | installer claude|codex URL   Claude Code and Codex here; their official installer (CON-281, CON-282)
           shell on | off             the 🐚 Shell tab (a real shell, not bound by the project folders); on by default, also in ⚙︎ Settings
           auth proxy | dalan         who gets in: proxy = the gateway's secret header (default); dalan = Dalan's "Only me,
                                      with my passkey" (it can add no header: local agent + forwarded host + passkey check)
