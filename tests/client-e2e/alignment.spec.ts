@@ -1,4 +1,4 @@
-// Rules: CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -569,7 +569,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
   });
 }
 
-// CON-276: the message toolbar (hover) and its menu (right click): one size, one centre line, equal gaps; the toolbar at the same
+// CON-276, CON-288: the message toolbar (hover) and its menu (right click): one size, one centre line, equal gaps; the toolbar at the same
 // distance from each message's end edge (mirrored in Persian); the menu's rows share both edges. A computer and a narrow window.
 for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
   test(`CON-276 the message toolbar and menu are aligned (${lang}, ${width})`, async ({ page }) => {
@@ -584,6 +584,14 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
       expect(await problems(page, {
         groups: [{ sel: ".msg-tools > button", same: true, gaps: true }],
         acts: [[".msg.has-tools", ".msg-tools"]],
+      })).toEqual([]);
+      // CON-288: the toolbar never covers the message's words, and the list's top never cuts it
+      expect(await page.evaluate(() => {
+        const tools = document.querySelector(".msg-tools")!.getBoundingClientRect(), msg = document.querySelector(".msg.has-tools")!.getBoundingClientRect();
+        const box = document.querySelector("#messages")!.getBoundingClientRect(), out: string[] = [];
+        if (tools.bottom > msg.top + 1 && tools.top < msg.bottom - 1) out.push(`toolbar ${tools.top}-${tools.bottom} over message ${msg.top}-${msg.bottom}`);
+        if (tools.top < box.top - 1 || tools.bottom > box.bottom + 1) out.push(`toolbar ${tools.top}-${tools.bottom} cut by the list ${box.top}-${box.bottom}`);
+        return out;
       })).toEqual([]);
     }
     await page.locator("#messages .msg.assistant").first().click({ button: "right" });

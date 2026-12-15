@@ -1,4 +1,4 @@
-// Rules: CON-276, CON-277, CON-285
+// Rules: CON-276, CON-277, CON-285, CON-288
 // m284: a message's actions with a mouse (hover toolbar, right-click menu: Reply, Copy, Copy as Markdown, Delete); a touch
 // screen keeps its pull to reply and shows neither. Delete: a held message leaves the queue, a read one is only hidden here.
 import { expect, test, type Page } from "@playwright/test";
@@ -79,6 +79,27 @@ for (const lang of ["en", "fa"] as const) {
       await expect(page.locator("#messages .msg.assistant")).toHaveCount(0);
       expect(sent.filter((x) => (x as { t: string }).t === "unqueue")).toHaveLength(1);  // nothing sent for a read message
     });
+  });
+
+  test(`CON-288 the toolbar sits above a message, under the first one, and stays while the mouse moves onto it (${lang})`, async ({ page }) => {
+    await openChat(page, lang);
+    const where = () => page.evaluate(() => {
+      const t = document.querySelector(".msg-tools")!.getBoundingClientRect(), m = document.querySelector(".msg.has-tools")!.getBoundingClientRect();
+      const box = document.querySelector("#messages")!.getBoundingClientRect(), room = m.top - box.top >= t.height;
+      return { above: t.bottom <= m.top + 1, below: t.top >= m.bottom - 1, room, inList: t.top >= box.top - 1 && t.bottom <= box.bottom + 1 };
+    });
+    const answer = page.locator("#messages .msg.assistant").first();
+    await answer.hover();
+    expect(await where()).toEqual({ above: true, below: false, room: true, inList: true });
+    const tools = answer.locator(".msg-tools");
+    await tools.locator("button").last().hover();  // up from the words onto the toolbar: it stays
+    await expect(tools).toBeVisible();
+    // the first message at the very top of the list: no room above it, so under it
+    await page.addStyleTag({ content: "#messages { padding-block-start: 0 } #messages > :not(.msg) { display: none }" });
+    await page.mouse.move(0, 0);
+    await page.locator("#messages .msg.user").first().hover();
+    await expect(page.locator(".msg-tools")).toBeVisible();
+    expect(await where()).toEqual({ above: false, below: true, room: false, inList: true });
   });
 
   test.describe(`CON-276 a touch screen keeps its own gestures (${lang}, 390px)`, () => {
