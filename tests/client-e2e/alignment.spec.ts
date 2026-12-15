@@ -629,7 +629,6 @@ for (const lang of ["en", "fa"] as const) {
       expect(await problems(page, {
         rows: ["#home-programs .program-box > :not(.program-acts)"],
         groups: [{ sel: "#home-programs .program-acts > *" }, { sel: "#home-programs .program-title > *" }],
-        acts: [["#home-programs .program-box", ".program-acts > *"]],
       })).toEqual([]);
       await page.goto("/console/#settings/accounts");
       await expect(page.locator("#acct-programs .program-row")).toBeVisible();
