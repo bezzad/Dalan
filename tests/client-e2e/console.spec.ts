@@ -1,4 +1,4 @@
-// Rules: CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -2214,12 +2214,13 @@ for (const lang of ["en", "fa"] as const) {
     await expect(pay.locator(".thread-card-meta")).toContainText("Sonnet 5.5");
     await expect(pay.locator(".thread-card-meta")).toContainText(lang === "fa" ? "۲۵٪" : "25%");
     await expect(pay.locator(".step-meter")).toHaveAttribute("aria-valuenow", "25");
-    // its own checklist: done struck through, running turning, pending dotted; four rows, then Show more
+    // its own checklist: done struck through, running turning, pending an empty circle (CON-287); four rows, then Show more
     const steps = pay.locator(".step-row");
     await expect(steps).toHaveCount(4);
     await expect(steps.nth(0).locator(".step-text")).toHaveCSS("text-decoration-line", "line-through");
     await expect(steps.nth(1).locator(".task-mark.running")).toHaveCount(1);
-    await expect(steps.nth(2).locator(".task-mark.queued")).toHaveCSS("border-top-style", "dashed");
+    await expect(steps.nth(2).locator(".task-mark.queued")).toHaveCSS("border-top-style", "solid");
+    await expect(steps.nth(2).locator(".task-mark.queued svg")).toHaveCount(0);
     await expect(pop.locator('.thread-card[data-thread="t2"] .dependency-note')).toContainText(lang === "fa" ? "وابسته به Pay page" : "Blocked by Pay page");
     // a group folds and opens again
     await pop.locator('.thread-group[data-group="queued"] .thread-group-toggle').click();
