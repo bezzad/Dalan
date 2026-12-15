@@ -49,6 +49,11 @@ if "gateway down" in prompt:  # CON-280: what Codex says when its provider's add
     print(json.dumps({"type": "turn.failed", "error": {"message": bad}}), flush=True)
     time.sleep(8)  # Codex lingers: the console ends the turn itself
     sys.exit(1)
+if "network down" in prompt:  # CON-292: what Codex says when no server answers (no address in the error)
+    bad = "Reconnecting... waiting for network (Connection failed: error sending request)"
+    print(json.dumps({"type": "error", "message": bad}), flush=True)
+    print(json.dumps({"type": "turn.failed", "error": {"message": bad}}), flush=True)
+    sys.exit(1)
 if "slow work" in prompt:  # CON-134: a turn that works a while
     time.sleep(4)
 print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "codex ok"}}), flush=True)
