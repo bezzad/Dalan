@@ -196,8 +196,8 @@ static partial class Api
                 return;
             }
             case "/api/memory": r.Reply(200, MemoryJson(cfg)); return;
-            case "/api/plugins": r.Reply(200, Plugins.Json(cfg)); return;
-            case "/api/programs": r.Reply(200, Installers.Json(cfg)); return;  // CON-281  // CON-102, CON-103
+            case "/api/plugins": r.Reply(200, Plugins.Json(cfg)); return;  // CON-102, CON-103
+            case "/api/programs": r.Reply(200, Installers.Json(cfg)); return;  // CON-281
             case "/api/codex-accounts/login": r.Reply(200, CodexAccounts.LoginJson(r.Q1("name"))); return;  // CON-63: the sign-in's state
             case "/api/usage": r.Reply(200, Usage.All(cfg, r.Q1("fresh") == "1")); return;
             case "/api/projects/usage":  // CON-168: a project's sessions and threads with their tokens

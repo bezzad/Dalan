@@ -75,11 +75,12 @@ static partial class Installers
     {
         if (!Ids.Contains(id)) return "no such program";
         if (Blocked() is { Length: > 0 } b) return b == "windows" ? "the installer runs on Linux and macOS only" : "curl is not on this PC";
-        var found = Find(cfg, id) != null;
+        var path = Find(cfg, id);
+        var found = path != null;
         if (!update && found) return "it is on this PC already";
         if (update && !found) return "it is not on this PC";
         var url = Url(cfg, id);
-        List<JsonArray> cmds = update && id == "claude" ? [J.Arr(["claude", "update"])]
+        List<JsonArray> cmds = update && id == "claude" ? [J.Arr([path!, "update"])]
             // the shown line, as one step that fails when the download fails (a pipe would hide it); the address is an
             // argument, never shell text
             : [J.Arr(["sh", "-c", $"f=$(mktemp) && curl -fsSL \"$1\" -o \"$f\" && {Shell(id)} \"$f\"; s=$?; rm -f \"$f\"; exit $s", "sh", url])];
