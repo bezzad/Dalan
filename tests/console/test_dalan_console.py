@@ -2942,6 +2942,44 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertFalse([e for e in more if "still answering" in str(e.get("text"))], more)
         self.assertFalse(more[-1].get("error"), more)
 
+    # Rule: CON-290
+    def test_model_list_has_the_gpt_models_of_every_codex_account(self):
+        PC_CODEX.mkdir(parents=True, exist_ok=True)
+        cache = lambda *ms: json.dumps({"client_version": "9.9.9", "models": [{"slug": s, "visibility": v} for s, v in ms]})
+        (PC_CODEX / "models_cache.json").write_text(cache(("gpt-6.2-sol", "list"), ("gpt-reserve", "hide"), ("bad slug;rm", "list")))
+        self.post("/api/codex-accounts/add", {"name": "gm", "way": "key", "key": "sk-proj-" + "g" * 30})
+        (CONSOLE / "codex" / "gm" / "models_cache.json").write_text(cache(("gpt-6.2-sol", "list"), ("gpt-6-luna", "list")))
+        try:
+            h = self.login()[0]
+            codex = json.loads(self.req("GET", "/api/state", h)[2])["models"]["codex"]
+            self.assertEqual(codex[:3], ["default", "gpt-6.2-sol", "gpt-6-luna"])  # then the custom ones
+            self.assertNotIn("gpt-reserve", codex)
+        finally:
+            self.post("/api/codex-accounts/remove", {"name": "gm"})
+            (PC_CODEX / "models_cache.json").unlink()
+
+    # Rule: CON-291
+    def test_the_picked_model_decides_the_engine(self):
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(cwd=str(WORK), project="work", engine="claude", model="gpt-6.2-sol", effort="default", mode="default", codex_account="pc")
+        st = s.until(lambda e: e.get("t") == "state")[0]
+        self.assertEqual((st["engine"], st["codex_account"]), ("codex", "pc"))  # a GPT model runs on Codex, on a Codex account
+        s.send({"t": "send", "text": "hi codex"})
+        s.until(lambda e: e.get("t") == "done")
+        run = [x for x in codex_log() if "prompt" in x][-1]
+        self.assertIn("gpt-6.2-sol", run["argv"])
+        s.send({"t": "config", "engine": "codex", "model": "claude-opus-5-5"})  # a Claude model brings it back to Claude
+        st = s.until(lambda e: e.get("t") == "state" and e.get("engine") == "claude")[0]
+        self.assertEqual(st["model"], "claude-opus-5-5")
+        s.send({"t": "close"})
+        s.close()
+
+    # Rule: CON-292
+    def test_codex_without_network_says_so(self):
+        _, seen, _, _ = self.codex_events("network down")
+        errors = [e["text"] for e in seen if e.get("t") == "error"]
+        self.assertEqual(errors, ["Codex: cannot reach the model's server: check this PC's network, DNS, proxy or VPN"], seen)
+
     # Rule: CON-64
     def test_codex_default_and_one_chat_switch(self):
         self.post("/api/codex-accounts/add", {"name": "cd", "way": "key", "key": "sk-proj-" + "d" * 30})
