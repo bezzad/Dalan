@@ -16,4 +16,3 @@ jobs:
           DALAN_AGENT_VERSION: 2.999.0
         run: |
           bash tests/delivery/agent_smoke_test.sh agent-out osx-arm64 --no-run
-          file agent-out/dalan; lipo -archs agent-out/dalan; ls -l agent-out

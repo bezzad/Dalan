@@ -2,7 +2,9 @@ name: agent-release
 
 # DEL-15: the agent (`dalan`) for every system, signed and put in the server's agent folder; the site is not touched.
 # It starts when a merge to main changes the agent, or by hand on main. DEL-16: the agent's own version (agent/VERSION).
-# The systems are in .github/agent-systems.json: each is built and run on its own system and CPU (DEL-08, DEL-12, AGT-18).
+# The systems are in .github/agent-systems.json: each is built and run on its own system and CPU (DEL-08, DEL-12, AGT-18),
+# except macOS arm64 (DEL-21): GitHub's arm64 Macs often give no machine, and a job with no machine turns the whole run red
+# even when the second try builds it. An Intel Mac builds it ("cross": true) and checks its CPU; it is not run there.
 # DEL-18: a system that fails or gets no machine (GitHub's macOS machines queue now and then) is built once more,
 # on its fallback image; the files reach the server only when all of them are there.
 on:
@@ -65,7 +67,7 @@ jobs:
         env:
           DALAN_AGENT_VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          bash tests/delivery/agent_smoke_test.sh agent-out ${{ matrix.rid }}
+          bash tests/delivery/agent_smoke_test.sh agent-out ${{ matrix.rid }} ${{ matrix.cross && '--no-run' || '' }}
           mkdir agent-dist && mv agent-out/${{ matrix.from }} agent-dist/${{ matrix.file }}
       - uses: actions/upload-artifact@v7
         with:

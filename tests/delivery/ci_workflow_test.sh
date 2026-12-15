@@ -11,6 +11,7 @@
 # Rule: DEL-18
 # Rule: DEL-19
 # Rule: DEL-20
+# Rule: DEL-21
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps by itself for each pull request.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -140,13 +141,18 @@ for job in missing retry; do grep -qE "^  $job:" "$release" || fail "agent-relea
 grep -qF 'runs-on: ${{ matrix.fallback }}' "$release" || fail "the second try does not use the fallback image"
 grep -qF 'include: ${{ fromJSON(needs.missing.outputs.systems) }}' "$release" || fail "the second try does not build only the missing systems"
 jq -e 'all(.[]; .fallback != null)' "$systems" > /dev/null || fail "a system has no fallback image"
-[ "$(jq -r '.[] | select(.rid == "osx-arm64") | .fallback' "$systems")" != macos-26 ] || fail "macOS arm64 has no other image to fall back on"
+# DEL-21: no system waits for an arm64 Mac; macOS arm64 is built on an Intel Mac, which checks its CPU but cannot run it.
+[ "$(jq -r '.[] | select(.rid == "osx-arm64") | .os + " " + .fallback + " " + (.cross | tostring)' "$systems")" = "macos-26-intel macos-15-intel true" ] \
+  || fail "macOS arm64 is not built on an Intel Mac (arm64 Macs often give no machine)"
+jq -e 'all(.[]; (.os + .fallback) | test("^macos-[0-9]+(macos-[0-9]+)?$") | not)' "$systems" > /dev/null || fail "a system waits for an arm64 Mac"
+grep -qF "\${{ matrix.cross && '--no-run' || '' }}" "$release" || fail "a cross-built system is run on a CPU it is not for"
 grep -qF 'Every system is there' "$release" || fail "the release does not check that every file is there"
 # The publish job waits for the server's build (LOCK_WAIT of deploy/agent-deploy.sh) longer than its own timeout never.
 lock_wait=$(sed -nE 's/.*LOCK_WAIT:-([0-9]+).*/\1/p' "$root/deploy/agent-deploy.sh" | head -n 1)
 publish_timeout=$(awk '/^  publish:/ { on = 1 } on && /timeout-minutes:/ { print $2; exit }' "$release")
 [ -n "$lock_wait" ] && [ $((publish_timeout * 60)) -gt "$lock_wait" ] || fail "the publish job times out ($publish_timeout min) before the server lock wait ($lock_wait s)"
 echo "PASS DEL-18 a failed system is built again"
+echo "PASS DEL-21 macOS arm64 is built on an Intel Mac"
 
 # DEL-10: pr-checks uses Linux machines only; the tests file is deleted after the tests.
 job() { awk -v name="  $1:" '$0 == name { on = 1; print; next } on && /^  [a-z]/ { exit } on' "$ci"; }
