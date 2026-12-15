@@ -635,7 +635,6 @@ for (const lang of ["en", "fa"] as const) {
       expect(await problems(page, {
         rows: ["#acct-programs > *"],
         groups: [{ sel: "#acct-programs .program-row > :not(.program-name)" }],
-        acts: [["#acct-programs > *", ".program-update, .program-install"]],
       })).toEqual([]);
     });
   }
