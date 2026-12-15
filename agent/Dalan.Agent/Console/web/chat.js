@@ -24,8 +24,8 @@ function acctLabel(name) {  // the account's label (often the email), else the i
   if (name === "pc") return t("thisPc");
   return (S.st?.accounts || []).find((x) => x.name === name)?.label || name;
 }
-const unmark = (text) => String(text).replace(/[ \t]*\[\[console:remember\]\][^\n]*/g, "").replace(REACT_MARK, "")  // CON-286.replace(/^[ \t]*\[\[console:(thread|control)\]\][^\n]*$/gm, "")
-  .replace(/\s*\[\[console:(end|archive|question)\]\]\s*/g, "\n").trim();  // the engines' markers (CON-122, CON-125: threads)
+const unmark = (text) => String(text).replace(/[ \t]*\[\[console:remember\]\][^\n]*/g, "").replace(REACT_MARK, "").replace(/^[ \t]*\[\[console:(thread|control)\]\][^\n]*$/gm, "")
+  .replace(/\s*\[\[console:(end|archive|question)\]\]\s*/g, "\n").trim();  // the engines' markers (CON-122, CON-125: threads; CON-286: react)
 /* CON-285, CON-286: emoji reactions; Claude's own is a marker in its answer, [[console:react 👍]] */
 const QUICK_REACTIONS = ["👍", "❤️", "🎉", "👀", "🚀", "🙏"];
 const REACT_MARK = /[ \t]*\[\[console:react[ \t]*([^\]\r\n]{0,16})\]\]/g;
@@ -1674,7 +1674,7 @@ function hash36(text) {
   for (let i = 0; i < raw.length; i++) n = (n * 31 + raw.charCodeAt(i)) | 0;
   return (n >>> 0).toString(36);
 }
-const msgKey = (el) => `${msgRole(el)}:${el.dataset.at || ""}:${hash36(el._raw ?? el.textContent)}`;
+function msgKey(el) { return `${msgRole(el)}:${el.dataset.at || ""}:${hash36(el._raw ?? el.textContent)}`; }
 const hiddenHere = (el) => !!hiddenKey() && msgRole(el) !== "" && store.get(hiddenKey(), []).includes(msgKey(el));
 /** Take a message out of the page; its turn's heading moves to the next message of the same turn, or goes with it. */
 function dropMsg(el) {
