@@ -1,0 +1,21 @@
+name: tmp-coe
+on:
+  push:
+    branches: [claude/project-thread-l7uub3]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [ok, slow]
+    steps:
+      - run: '[ "${{ matrix.n }}" = ok ] || sleep 120'
+  after:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "build result ${{ needs.build.result }}"
