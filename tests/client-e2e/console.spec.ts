@@ -1,4 +1,4 @@
-// Rules: CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -2173,6 +2173,47 @@ for (const lang of ["en", "fa"] as const) {
       // a card opens its thread: in the one pane on a phone, beside the main session on a wide screen (CON-153)
       await page.locator('#messages .thread-ref[data-thread="t1"]').first().click();
       await expect.poll(() => page.evaluate(width < 1100 ? "S.sid" : "S.paneSid")).toBe("thread-1");
+    });
+  }
+}
+
+// CON-289: the current thread's line above the box: as wide as the box, mirrored in Persian, opens its own thread, and
+// gone when no thread is at work (the chip stays the way to the list)
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [390, 1366]) {
+    test(`CON-289 the current thread's line opens that thread and hides when none is at work (${lang}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const tasks = (state: string) => [{ id: "k" + state, task: "do it", priority: "normal", created: 1, state }];
+      const threads = [
+        { id: "t1", title: "Fix login", state: "done", sid: "s1", tasks: tasks("done") },
+        { id: "t2", title: "Pay page", state: "working", sid: "s2", tasks: tasks("running") },
+        { id: "t3", title: "Docs", state: "stopped", sid: "s3", tasks: tasks("stopped") }];
+      await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
+      await openNewSession(page, lang, "light");
+      await page.evaluate("S.sid = 'fixture'; loadThreads()");
+      const strip = page.locator("#task-strip"), line = strip.locator(".task-line");
+      await expect(line).toHaveCount(1);
+      await expect(line).toContainText("Pay page");
+      await expect(line).not.toContainText(lang === "fa" ? "و ۱ کار دیگر" : "and 1 more");  // the stopped thread is not at work
+      // as wide as the message box
+      const s = (await strip.boundingBox())!, c = (await page.locator("#composer").boundingBox())!;
+      expect(Math.abs(s.x - c.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(s.x + s.width - (c.x + c.width))).toBeLessThanOrEqual(1);
+      // mirrored in Persian: the mark at the start, the arrow at the end, the chip after the line
+      const mark = (await line.locator(".task-mark").boundingBox())!, go = (await line.locator(".task-go").boundingBox())!;
+      const l = (await line.boundingBox())!, chip = (await strip.locator(".task-chip").boundingBox())!;
+      if (lang === "fa") { expect(mark.x).toBeGreaterThan(go.x); expect(l.x).toBeGreaterThan(chip.x); }
+      else { expect(mark.x).toBeLessThan(go.x); expect(l.x).toBeLessThan(chip.x); }
+      await expect(line.locator(".task-go svg")).toHaveCSS("transform", lang === "fa" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
+      // a tap opens that thread, never the list
+      await line.click();
+      await expect.poll(() => page.evaluate("S.paneSid || S.sid")).toBe("s2");
+      await expect(page.locator("#threads-pop")).toBeHidden();
+      if (width === 1366) {  // CON-153: beside the main session; every thread ended: no line, the chip stays
+        await page.evaluate("S.threads.forEach(th => { if (th.state === 'working') { th.state = 'done'; th.tasks.forEach(k => k.state = 'done'); } }); drawThreads()");
+        await expect(line).toHaveCount(0);
+        await expect(strip.locator(".task-chip")).toHaveText(lang === "fa" ? "تردها" : "Threads");
+      }
     });
   }
 }
