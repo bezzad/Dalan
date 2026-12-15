@@ -2,7 +2,9 @@
 
 ## Purpose
 Defines the site agent on the home computer: one native file per system, installed with one line from Dalan itself, that opens an outbound tunnel so a local web app is reachable with no public IP.
+
 ## Requirements
+
 ### Requirement: AGT-01 One file, no .NET
 The agent SHALL be published with Native AOT as one executable per system that runs with no .NET installed. The build SHALL fail on any trim or AOT warning.
 
@@ -11,8 +13,8 @@ The agent SHALL be published with Native AOT as one executable per system that r
 - **THEN** it is one file, there is no warning, and `dalan version` runs on a machine with no .NET
 
 #### Scenario: macOS build
-- **WHEN** CI publishes the agent for osx-arm64 and osx-x64, each on a Mac of that CPU
-- **THEN** each is one file, there is no warning, and `dalan version` runs
+- **WHEN** CI publishes the agent for osx-x64 and osx-arm64 on an Intel Mac (DEL-21)
+- **THEN** each is one file, there is no warning, `dalan version` runs for osx-x64, and the osx-arm64 file is an arm64 file
 
 ### Requirement: AGT-02 Login once
 `dalan login <key>` SHALL save the access key, and the server address when given, in the config file (`~/.config/dalan/dalan.json`, or `%APPDATA%\dalan\dalan.json` on Windows). On Linux and macOS the file SHALL be readable only by its owner. A key that does not start with `dalan_` SHALL be refused.
@@ -414,4 +416,3 @@ terminal the address SHALL be an OSC 8 link.
 - **GIVEN** the owner has a passkey and the console is locked
 - **WHEN** the owner runs `dalan passkey link` in the console's terminal and types the sudo password
 - **THEN** a link of the console and its QR are printed, and the link lives `Sites:PasskeyQrMinutes`
-

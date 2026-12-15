@@ -17,7 +17,7 @@ smoke test SHALL check that it is an arm64 file.
 ## MODIFIED Requirements
 
 ### Requirement: DEL-08 The agent for every system ships with the server
-The server's `agent` folder (`Sites:AgentFolder`, AGT-10) SHALL hold the agent, built with Native AOT on its own system and CPU (`dalan-macos-arm64` on an Intel Mac, DEL-21): `dalan-linux-x64`, `dalan-linux-arm64` (AGT-18), `dalan-windows-x64.exe`, `dalan-windows-arm64.exe` (DEL-12), `dalan-macos-arm64` and `dalan-macos-x64`, all from one agent release (DEL-15). Before the first signed release, the server's own build SHALL give `dalan-linux-x64`; a build that cannot make a file SHALL keep the one of the running release (OPS-16).
+The server's `agent` folder (`Sites:AgentFolder`, AGT-10) SHALL hold the agent, built with Native AOT on its own system and CPU (but macOS arm64, DEL-21): `dalan-linux-x64`, `dalan-linux-arm64` (AGT-18), `dalan-windows-x64.exe`, `dalan-windows-arm64.exe` (DEL-12), `dalan-macos-arm64` and `dalan-macos-x64`, all from one agent release (DEL-15). Before the first signed release, the server's own build SHALL give `dalan-linux-x64`; a build with no file SHALL keep the running release's (OPS-16).
 
 #### Scenario: Deploy
 - **WHEN** an agent release ends
