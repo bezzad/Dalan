@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rule: AGT-01
 # Rule: DEL-13
+# Rule: DEL-21
 # Publishes the agent with Native AOT for one system and runs it. On Linux it runs with no .NET on PATH.
 # Any trim or AOT warning fails the build (warnings are errors in Directory.Build.props).
 # Usage: tests/delivery/agent_smoke_test.sh <output-folder> [rid, default linux-x64] [--no-run: built for another CPU]
@@ -24,7 +25,17 @@ file=dalan; case "$rid" in win-*) file=dalan.exe ;; esac
 extra=$(ls "$out" | grep -vx "$file" || true)
 [ -z "$extra" ] || fail "the agent is more than one file: $extra"
 
-[ "${3:-}" != --no-run ] || { echo "PASS AGT-01 one native agent file for $rid (not run here)"; exit 0; }
+if [ "${3:-}" = --no-run ]; then
+  # DEL-21: a file built for another CPU is not run here, so its CPU is checked: Mach-O, ELF or PE of the right machine.
+  if command -v file > /dev/null; then
+    kind=$(file -b "$out/$file")
+    case "$rid" in *-arm64) want='arm64|aarch64|Aarch64' ;; *) want='x86-64|x86_64' ;; esac
+    grep -qE "$want" <<< "$kind" || fail "the $rid file is not for its CPU: $kind"
+  fi
+  # An Apple Silicon Mac runs only a signed file; the linker signs it (ad hoc) also when it is built on an Intel Mac.
+  case "$rid" in osx-*) codesign --verify "$out/$file" || fail "the $rid file has no signature" ;; esac
+  echo "PASS AGT-01 one native agent file for $rid (not run here)"; exit 0
+fi
 case "$rid" in
   linux-*) version=$(env -i PATH=/usr/bin:/bin HOME="$HOME" DOTNET_ROOT=/nonexistent "$out/$file" version) ;;
   *) version=$(DOTNET_ROOT=/nonexistent "$out/$file" version) ;;
