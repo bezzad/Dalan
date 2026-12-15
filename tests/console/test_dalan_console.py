@@ -1204,6 +1204,34 @@ class Console(unittest.TestCase):
         self.assertNotIn("held one never runs", said)
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+    # Rule: CON-285, CON-286
+    def test_reactions_the_owners_are_kept_and_claudes_marker_never_shows(self):
+        s, h, _ = self.chat(cwd=str(WORK), account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "id": "r1", "text": "say Looks good. [[console:react 👀]]"})
+        ev, seen = s.until(lambda e: e.get("t") == "assistant")
+        self.assertEqual(ev["text"], "Looks good.")
+        self.assertEqual(ev["react"], "👀")
+        sid = next(e["sid"] for e in seen if e.get("t") == "init")
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "send", "id": "r2", "text": "say Fine [[console:react 💩]]"})  # not a quick pick: stripped, no reaction
+        ev, _ = s.until(lambda e: e.get("t") == "assistant")
+        self.assertEqual(ev["text"], "Fine")
+        self.assertIsNone(ev.get("react"))
+        s.until(lambda e: e.get("t") == "done")
+        for m in ({"key": "a-abc1", "emoji": "👍", "on": True}, {"key": "a-abc1", "emoji": "❤", "on": True},
+                  {"key": "a-abc1", "emoji": "💩", "on": True}, {"key": "bad key!", "emoji": "👍", "on": True},
+                  {"key": "a-abc2", "emoji": "🎉", "on": True}, {"key": "a-abc2", "emoji": "🎉", "on": False}):
+            s.send({"t": "react", **m})
+        s.send({"t": "send", "id": "r3", "text": "say ok"})  # the stream is in order: the reactions are kept before this answer
+        s.until(lambda e: e.get("t") == "done")
+        transcript(sid, WORK, "say ok")  # the fake claude writes none; history needs the session's file
+        code, _, body = self.req("GET", f"/api/history?sid={sid}", h)
+        self.assertEqual(code, 200, body)
+        reply = json.loads(body)
+        self.assertEqual(reply["reactions"], {"a-abc1": ["👍", "❤️"]})
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-99
     def test_a_compact_shows_its_tokens_and_the_context_meter(self):
         sid = "c1c1c1c1-bbbb-cccc-dddd-eeeeeeeeeeee"

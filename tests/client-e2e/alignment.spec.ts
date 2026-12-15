@@ -589,6 +589,17 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     await page.locator("#messages .msg.assistant").first().click({ button: "right" });
     await expect(page.locator(".msg-menu:not(.gallery-menu)")).toBeVisible();
     expect(await problems(page, { rows: ['.msg-menu:not(.gallery-menu) > [role="menuitem"], .msg-menu:not(.gallery-menu) > .menu-sep'] })).toEqual([]);
+    // CON-285: the quick reactions are one row of one size and equal gaps; the chips under an answer share one centre line
+    await page.keyboard.press("Escape");
+    await page.locator("#messages .msg.assistant").first().hover();
+    await page.locator(".msg-tools .msg-react").click();
+    await expect(page.locator(".msg-menu.react-row:not(.gallery-menu)")).toBeVisible();
+    expect(await problems(page, { groups: [{ sel: ".msg-menu.react-row:not(.gallery-menu) > .react-pick", same: true, gaps: true }] })).toEqual([]);
+    await page.locator(".msg-menu.react-row:not(.gallery-menu) > .react-pick").nth(1).click();
+    await page.locator("#messages .msg.assistant").first().hover();
+    await page.locator(".msg-tools .msg-react").click();
+    await page.locator(".msg-menu.react-row:not(.gallery-menu) > .react-pick").nth(4).click();
+    expect(await problems(page, { groups: [{ sel: "#messages .msg.assistant .reactions > .react-chip", same: true, gaps: true }] })).toEqual([]);
   });
 }
 
