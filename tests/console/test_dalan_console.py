@@ -771,6 +771,41 @@ class Console(unittest.TestCase):
         self.assertEqual(piece(0, b"x", "nope")[0], 400)
         self.assertEqual(self.req("POST", f"/api/upload?id={os.urandom(12).hex()}&offset=10&total=5", H, b"xx")[0], 400)
 
+    # Rule: CON-306 CON-304
+    def test_a_piece_that_goes_quiet_is_dropped_and_the_upload_goes_on_from_the_console_offset(self):
+        h, csrf = self.login()
+        H = {**h, "X-CSRF": csrf}
+        self.assertEqual(self.post("/api/settings", {"upload_read_timeout": 2}, h, csrf)[0], 200)
+        self.assertEqual(self.post("/api/settings", {"upload_read_timeout": 0}, h, csrf)[0], 400)
+        try:
+            doc = b"%PDF" + os.urandom(4000)
+            uid, total = os.urandom(12).hex(), len(doc)
+            piece = lambda off, data: self.req("POST", f"/api/upload?name=q.pdf&id={uid}&offset={off}&total={total}", H, data)
+            self.assertEqual(piece(0, doc[:1500])[0], 200)
+            # a phone loses its network in the middle of the second piece: the line stays open, but no byte comes
+            sock = socket.create_connection(("127.0.0.1", self.port), timeout=15)
+            head = f"POST /api/upload?name=q.pdf&id={uid}&offset=1500&total={total} HTTP/1.1\r\nHost: x\r\nContent-Length: 1500\r\n"
+            head += "".join(f"{k}: {v}\r\n" for k, v in H.items()) + "\r\n"
+            sock.sendall(head.encode() + doc[1500:2200])
+            t0 = time.time()
+            answer = b""
+            while True:  # the console gives up after upload_read_timeout, never holds the line forever
+                got = sock.recv(4096)
+                if not got:
+                    break
+                answer += got
+            sock.close()
+            self.assertLess(time.time() - t0, 10)
+            self.assertTrue(answer.startswith(b"HTTP/1.1 400"), answer[:80])
+            # the page tries again from where it was; the console has only the first piece and says so
+            st, _, d = piece(2200, doc[2200:3000])
+            self.assertEqual((st, json.loads(d)["offset"]), (409, 1500))
+            self.assertEqual(piece(1500, doc[1500:3000])[0], 200)
+            st, _, d = piece(3000, doc[3000:])
+            self.assertEqual((st, Path(json.loads(d)["path"]).read_bytes()), (200, doc))  # whole, from the last byte the console had
+        finally:
+            self.post("/api/settings", {"upload_read_timeout": 30}, h, csrf)
+
     # Rule: CON-303 CON-304
     def test_account_order_and_upload_settings_are_in_the_state(self):
         h, csrf = self.login()
