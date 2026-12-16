@@ -40,7 +40,26 @@ images = [a[8:] for a in argv if a.startswith("--image=")]  # CON-54: the photos
 seen = [{"path": p, "mode": oct(os.stat(p).st_mode & 0o777), "bytes": open(p, "rb").read().hex()} for p in images]
 with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "prompt": prompt, "images": seen, "home": home, "path": os.environ.get("PATH", "")}) + "\n")
-print(json.dumps({"type": "thread.started", "thread_id": "th-1"}), flush=True)
+thread = "th-1"
+if "keep me" in prompt or "resume" in argv:  # CON-296: a real Codex thread id, and its rollout file as Codex writes it
+    cwd = argv[argv.index("-C") + 1]
+    model = argv[argv.index("-m") + 1] if "-m" in argv else "gpt-6.3-astra"
+    old = argv[argv.index("resume") + 1] if "resume" in argv else None
+    thread = old or "01a27dfc-f3d9-7380-9f1a-%012x" % (int(time.time() * 1000) % (1 << 48))
+    day = os.path.join(home or os.path.expanduser("~/.codex"), "sessions", "2026", "12", "16")
+    os.makedirs(day, exist_ok=True)
+    path = os.path.join(day, f"rollout-2026-12-16T10-00-00-{thread}.jsonl")
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    msg = lambda role, kind, text: {"timestamp": stamp, "type": "response_item", "payload": {"type": "message", "role": role, "content": [{"type": kind, "text": text}]}}
+    rows = [] if old else [{"timestamp": stamp, "type": "session_meta", "payload": {"id": thread, "timestamp": stamp, "cwd": cwd, "originator": "codex_exec", "thread_source": "user"}},
+                           msg("user", "input_text", "# AGENTS.md instructions for " + cwd)]
+    rows += [{"timestamp": stamp, "type": "turn_context", "payload": {"cwd": cwd, "model": model}}, msg("user", "input_text", prompt),
+             {"timestamp": stamp, "type": "response_item", "payload": {"type": "custom_tool_call", "call_id": "c1", "name": "exec", "input": "ls"}},
+             {"timestamp": stamp, "type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": "c1", "output": "a.txt"}},
+             msg("assistant", "output_text", "codex ok")]
+    with open(path, "a") as f:
+        f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+print(json.dumps({"type": "thread.started", "thread_id": thread}), flush=True)
 if "gateway down" in prompt:  # CON-280: what Codex says when its provider's address does not answer
     bad = "stream disconnected before completion: error sending request for url (http://127.0.0.1:8787/chatgpt/responses)"
     print("2026-12-14T10:00:00.000000Z ERROR codex_models_manager::manager: failed to load models cache: missing field `supports_parallel_tool_calls` at line 140 column 5", file=sys.stderr, flush=True)

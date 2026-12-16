@@ -2980,6 +2980,58 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         errors = [e["text"] for e in seen if e.get("t") == "error"]
         self.assertEqual(errors, ["Codex: cannot reach the model's server: check this PC's network, DNS, proxy or VPN"], seen)
 
+    # Rule: CON-296
+    def test_a_codex_chat_is_listed_reopened_and_resumed_on_codex(self):
+        h, csrf = self.login()
+        listed = lambda: {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "send", "text": "keep me in the list"})
+        sid = s.until(lambda e: e.get("t") == "init" and e.get("sid"))[0]["sid"]  # the Codex thread is the session
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        one = listed()[sid]
+        self.assertEqual((one["engine"], one["provider"], one["ai_model"], one["project"]), ("codex", "codex", "gpt-6.3-astra", "work"), one)
+        self.assertEqual((one["title"], one["source"]), ("keep me in the list", "console"))
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        self.assertEqual([(i["kind"], i.get("text")) for i in items],
+                         [("user", "keep me in the list"), ("tool", None), ("result", "a.txt"), ("assistant", "codex ok")])  # no AGENTS.md
+        # a restart keeps it: it comes from Codex's own file
+        self.srv.terminate(); self.srv.wait(10)
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        h, csrf = self.login()
+        self.assertIn(sid, listed())
+        # it opens on Codex and goes on in the same Codex thread
+        s, _, _ = self.chat(sid=sid, account="pc")
+        self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["engine"], "codex")
+        s.send({"t": "send", "text": "again"})
+        s.until(lambda e: e.get("t") == "done")
+        run = [x for x in codex_log() if "prompt" in x][-1]
+        self.assertEqual(run["argv"][run["argv"].index("resume") + 1], sid)
+        s.send({"t": "send", "id": "rn-codex", "text": "/rename Astra chat"})  # a Codex session keeps its new name too
+        s.until(lambda e: e.get("t") == "title")
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        self.assertEqual(listed()[sid]["title"], "Astra chat")
+        # a Codex session made on the PC is listed too; a Codex sub-agent is not
+        day = PC_CODEX / "sessions" / "2026" / "12" / "15"
+        day.mkdir(parents=True, exist_ok=True)
+        cli_id, sub_id = "01a27aaa-0000-7000-8000-000000000001", "01a27aaa-0000-7000-8000-000000000002"
+        for tid, source in ((cli_id, "user"), (sub_id, "subagent")):
+            rows = [{"type": "session_meta", "payload": {"id": tid, "timestamp": "2026-12-15T10:00:00Z", "cwd": str(WORK), "originator": "codex-tui", "thread_source": source}},
+                    {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "from the terminal"}]}}]
+            (day / f"rollout-2026-12-15T10-00-00-{tid}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        time.sleep(3.2)
+        now = listed()
+        self.assertEqual((now[cli_id]["source"], now[cli_id]["engine"], now[cli_id]["title"]), ("codex", "codex", "from the terminal"))
+        self.assertNotIn(sub_id, now)
+
     # Rule: CON-64
     def test_codex_default_and_one_chat_switch(self):
         self.post("/api/codex-accounts/add", {"name": "cd", "way": "key", "key": "sk-proj-" + "d" * 30})
