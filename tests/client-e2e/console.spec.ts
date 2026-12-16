@@ -1,4 +1,4 @@
-// Rules: CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -164,8 +164,8 @@ test("CON-38 a new build with a typed draft shows a Reload banner", async ({ pag
   await expect(page.locator("#input")).toHaveValue("my draft");
 });
 
-// CON-41: every account of the store is listed; with only This PC the card names the folder. CON-40: Hard refresh reloads the page.
-test("CON-41 CON-40 CON-171 accounts card lists every account, explains a lone This PC, and hard refresh reloads", async ({ page }) => {
+// CON-41: every account of the store is listed (never pc, CON-302); with none the card names the folder. CON-40: Hard refresh reloads the page.
+test("CON-41 CON-40 CON-171 CON-302 accounts card lists every account, explains an empty list, and hard refresh reloads", async ({ page }) => {
   const state = async (accounts: string[]) => {
     await page.route("**/console/api/state", async route => {
       const real = await route.fetch(); const body = await real.json();
@@ -175,12 +175,12 @@ test("CON-41 CON-40 CON-171 accounts card lists every account, explains a lone T
   };
   await state(["work", "personal"]);
   await page.goto("/console/#settings/accounts");
-  await expect(page.locator("#card-accounts .acct-card")).toHaveCount(3);
+  await expect(page.locator("#card-accounts .acct-card")).toHaveCount(2);
+  await expect(page.locator('#card-accounts .acct-card[data-account="pc"]')).toHaveCount(0);
   await expect(page.locator("#acct-folder-hint")).toHaveCount(0);
   expect(await page.locator("#card-accounts").innerText()).not.toContain("null");
-  // CON-171: cards, the PC one without Edit and Remove, the default one marked
-  await expect(page.locator("#card-accounts .acct-card.on")).toHaveCount(1);
-  await expect(page.locator("#card-accounts .acct-card").first().locator("button.edit-account")).toHaveCount(0);
+  // CON-171: cards, each with Edit and Remove
+  await expect(page.locator("#card-accounts .acct-card").first().locator("button.edit-account")).toHaveCount(1);
   await expect(page.locator("#card-accounts .acct-card").nth(1).locator("button.edit-account")).toHaveCount(1);
   await page.unroute("**/console/api/state");
   await state([]);
@@ -356,7 +356,7 @@ test("CON-45 the add account form survives a refresh and a blur; an account can 
   await expect(form.locator("[name=name]")).toHaveValue("pers");
   await expect(form.locator("[name=label]")).toHaveValue("Personal");
   // edit: opens a form with the current display name and note
-  await page.locator("#card-accounts .acct-card").nth(1).locator("button.edit-account").click();
+  await page.locator('#card-accounts .acct-card[data-account="work"]').locator("button.edit-account").click();  // CON-302: no pc card
   const edit = page.locator("#card-accounts form.edit-form");
   await expect(edit.locator("[name=label]")).toHaveValue("Work");
   await expect(edit.locator("[name=note]")).toHaveValue("main");
@@ -371,8 +371,9 @@ test("CON-63 CON-64 CON-65 Codex accounts are cards of AI accounts (CON-239): de
   await page.route("**/console/api/state", async route => {
     const real = await route.fetch(); const body = await real.json();
     body.models = { ...body.models, codex_installed: true };
-    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "work", label: "Work", added: "2026-12-04", note: "main", ready: true }];
-    body.default_codex_account = "pc";
+    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "home", label: "Home", added: "2026-12-03", note: "", ready: true },
+      { name: "work", label: "Work", added: "2026-12-04", note: "main", ready: true }];
+    body.default_codex_account = "home";
     await route.fulfill({ json: body });
   });
   const posted: any[] = [];
@@ -470,7 +471,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#set-home .set-row").nth(3)).toHaveAttribute("id", "btn-token-history");
     await expect(page.locator("#set-title")).toHaveText(language === "en" ? "Settings" : "تنظیمات");
     await expect(page.locator(".set-menu-title")).toBeHidden();
-    await expect(page.locator('#set-home .set-row[data-page="accounts"] .set-value')).toHaveText(language === "en" ? "This PC" : "همین PC");
+    await expect(page.locator('#set-home .set-row[data-page="accounts"] .set-value')).toHaveText("Claude");  // CON-302: the machine's own sign-in is named by its engine
     await expect(page.locator("#btn-signout")).toBeVisible();
     // the last thing of the list is Sign out
     const lastRow = await page.locator("#set-home .set-row").last().getAttribute("id");
@@ -1328,15 +1329,51 @@ test("CON-54 a big screenshot shows at once with its percent and goes up smaller
   await expect(tile.locator("button.photo img")).toBeVisible();
 });
 
-test("CON-54 an upload that hangs stops after 90 s with an error, and its tile goes away", async ({ page }) => {
+// CON-304: an upload goes in pieces; a failed piece is tried again from the console's offset, with a backoff.
+async function uploadState(page: Page, upload: object) {
+  await page.route("**/console/api/state", async route => {
+    const state = await (await route.fetch()).json(); state.upload = { ...state.upload, ...upload }; await route.fulfill({ json: state });
+  });
+}
+test("CON-304 an upload that drops in the middle goes on from the console's offset", async ({ page }) => {
+  await uploadState(page, { chunk_kb: 256, tries: 3, backoff: 1, wait: 90 });
+  const seen: number[] = [];
+  let n = 0;
+  await page.route("**/console/api/upload**", async route => {
+    const q = new URL(route.request().url()).searchParams, off = Number(q.get("offset")), total = Number(q.get("total"));
+    seen.push(off); n++;
+    expect(q.get("id")).toMatch(/^[0-9a-f]{24}$/);
+    expect(route.request().postDataBuffer()!.length).toBe(Math.min(256 * 1024, total - off));
+    if (n === 2) { await route.abort("failed"); return; }  // the line drops during the second piece
+    if (n === 4) { await route.fulfill({ status: 409, json: { error: "another offset", offset: 262144 } }); return; }  // the console has less
+    if (off + 256 * 1024 >= total) { await route.fulfill({ json: { path: "/up/doc.bin", name: "doc.bin", size: total } }); return; }
+    await route.fulfill({ json: { offset: off + 256 * 1024 } });
+  });
+  await openNewSession(page, "en", "light");
+  await page.locator("#file").setInputFiles({ name: "doc.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(600 * 1024, 7) });
+  await expect(page.locator("#attach .chip")).toHaveText(/📎 doc\.bin/, { timeout: 10000 });
+  expect(seen).toEqual([0, 262144, 262144, 524288, 262144, 524288]);
+  await expect(page.locator("#attach .note.bad")).toHaveCount(0);
+  await expect(page.locator(".toast.error")).toHaveCount(0);
+});
+
+test("CON-54 CON-304 an upload that hangs is tried again, then one error line names it and its tile goes away", async ({ page }) => {
+  await uploadState(page, { tries: 2, backoff: 1, wait: 90 });
   await page.clock.install();
-  await page.route("**/console/api/upload**", () => { /* never answers */ });
+  let tries = 0;
+  await page.route("**/console/api/upload**", () => { tries++; /* never answers */ });
   await openNewSession(page, "en", "light");
   await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
   await expect(page.locator("#attach .tile")).toBeVisible();
   await page.clock.runFor(91_000);
+  await expect(page.locator("#attach .tile")).toBeVisible();   // still trying: the tile keeps its percent
+  await page.clock.runFor(1_000);
+  await expect.poll(() => tries).toBe(2);
+  await page.clock.runFor(91_000);
   await expect(page.locator("#attach .tile")).toHaveCount(0);
-  await expect(page.locator(".toast")).toContainText("took too long");
+  await expect(page.locator("#attach .note.bad")).toHaveCount(1);
+  await expect(page.locator("#attach .note.bad")).toContainText("paste.png did not upload");
+  await expect(page.locator(".toast.error")).toHaveCount(0);   // only the one line
 });
 
 for (const lang of ["en", "fa"]) {
@@ -1538,7 +1575,7 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     const partial = page.locator("#acct-pop .account-option").filter({ hasText: "Partial account" });
     await expect(partial.locator(".meter.none")).toContainText(lang === "fa" ? "داده‌ای در دسترس نیست" : "Data unavailable");
     await expect(partial.locator(".meter small")).toContainText(lang === "fa" ? "زمان بازنشانی در دسترس نیست" : "Reset time unavailable");
-    await expect(page.locator('#acct-pop .account-option[data-choice="pc"]')).toHaveCount(0);  // CON-75: This PC only while in use
+    await expect(page.locator('#acct-pop .account-option[data-choice="pc"]')).toHaveCount(0);  // CON-75, CON-302: never the machine's own sign-in
     // only the active account is marked: a filled circle and the Active tag; every row stays small
     const active = page.locator("#acct-pop .acct-active");
     await expect(active).toHaveCount(1);
@@ -1573,9 +1610,7 @@ for (const lang of ["en", "fa"] as const) {
     await openNewSession(page, lang, "light");
     await expect(page.locator("#btn-usage")).toHaveAttribute("title", /–.*–/);
     await page.locator("#btn-usage").click();
-    const pc = page.locator('#acct-pop .account-option[data-choice="pc"] .usage-why small');
-    await expect(pc).toBeVisible();
-    await expect(pc).toHaveText(lang === "fa" ? /وارد نشده/ : /not signed in to Claude/);
+    await expect(page.locator('#acct-pop .account-option[data-choice="pc"]')).toHaveCount(0);  // CON-302
     const friend = page.locator('#acct-pop .account-option[data-choice="friend"] .usage-why small');
     await expect(friend).toBeVisible();
     await expect(friend).toHaveText("Claude answered 401: OAuth token has expired");
@@ -1821,7 +1856,7 @@ test("CON-77 every text of a turn shows in its order; a missed event reloads the
 });
 
 // CON-75: one account menu in two places: the header's usage button (the app's default) and the session's chip (this chat).
-// The same rows: the accounts without This PC, then the local models; a local model in the chat, then back to Claude.
+// The same rows: the accounts without the machine's own sign-in (CON-302), then the local models; a local model in the chat, then back to Claude.
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-157 usage as two concentric rings with a non-modal panel (${lang}, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1898,7 +1933,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     const tab = (view: string) => page.locator(`.tabs [data-view="${view === "sessions" ? "chat" : view}"]`).click();  // CON-154: Chat toggles the list and the chat
     // CON-119: inside the chat the header's rings are the chat's own account; the app's default is not shown there
     await expect(head).toBeVisible();
-    // the session's menu: Work, then the local model under its heading; no This PC
+    // the session's menu: Work, then the local model under its heading; no machine sign-in
     await chip.click();
     await expect(page.locator("#acct-pop")).toBeVisible();
     expect(await choices("#acct-pop")).toEqual(["work", "ollama:qwen3"]);
@@ -1964,8 +1999,8 @@ for (const lang of ["en", "fa"] as const) {
     page.on("request", r => { if (r.url().endsWith("/console/api/stream")) sent.push(r.postData() ?? ""); });
     await openNewSession(page, lang, "light");
     await page.evaluate("onEvent({ t: 'state', account: 'pc', busy: false, cwd: S.cwd })");
-    // in the chat: the chat's account (This PC); on the sessions list: the app's default (Work)
-    await expect(page.locator("#btn-usage")).toHaveAttribute("title", lang === "fa" ? /همین PC/ : /This PC/);
+    // in the chat: the chat's account (the machine's own sign-in, named "Claude", CON-302); on the sessions list: the app's default (Work)
+    await expect(page.locator("#btn-usage")).toHaveAttribute("title", /: Claude\n/);
     await page.locator('.tabs [data-view="chat"]').click();  // CON-154: in a chat, Chat shows the list
     await expect(page.locator("#btn-usage")).toBeVisible();
     await expect(page.locator("#btn-usage")).toHaveAttribute("title", /Work/);
@@ -2952,20 +2987,21 @@ for (const lang of ["en", "fa"] as const) {
 }
 
 // CON-301: Codex accounts show what is left of their 5-hour and weekly quotas, Claude accounts what is used; a name that is
-// both a Claude and a Codex account ("pc") shows each engine's own numbers; no data is never shown as 0.
+// both a Claude and a Codex account ("work") shows each engine's own numbers; no data is never shown as 0.
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-301 a Codex account shows its quota left, a Claude one its use (${lang}, ${theme})`, async ({ page }) => {
     const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
     await page.route("**/console/api/state", async route => {
       const state = await (await route.fetch()).json();
       state.models = { ...state.models, codex_installed: true, engines_off: [] };
-      state.codex_accounts = ["pc", "gpt", "wk", "bad", "old"].map(name => ({ name, label: name, added: "", note: "", ready: true }));
+      state.accounts.push({ name: "work", label: "work", added: "", note: "" });
+      state.codex_accounts = ["work", "gpt", "wk", "bad", "old"].map(name => ({ name, label: name, added: "", note: "", ready: true }));
       await route.fulfill({ json: state });
     });
     await page.route("**/console/api/usage*", route => route.fulfill({ json: [
-      { name: "pc", five_hour: { used: 100, resets_at: soon(1) }, seven_day: { used: 30, resets_at: soon(50) } }] }));
+      { name: "work", five_hour: { used: 100, resets_at: soon(1) }, seven_day: { used: 30, resets_at: soon(50) } }] }));
     let codex: object[] = [
-      { name: "pc", five_hour: { used: 0, resets_at: soon(2) }, seven_day: { used: 20, resets_at: soon(90) } },
+      { name: "work", five_hour: { used: 0, resets_at: soon(2) }, seven_day: { used: 20, resets_at: soon(90) } },
       { name: "gpt", five_hour: { used: 80, resets_at: soon(3) }, seven_day: { used: 100, resets_at: soon(40) } },
       { name: "wk", seven_day: { used: 50, resets_at: soon(20) } },  // only the week
       { name: "bad", error: "timeout" },
@@ -2974,7 +3010,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.route("**/console/api/codex-usage*", route => route.fulfill({ json: codex }));
     await openNewSession(page, lang, theme);
     await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
-    await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', account: 'work', codex_account: 'work', busy: false, cwd: S.cwd })");
     await page.locator("#btn-usage").click();
     const fa = lang === "fa", left = (n: string) => fa ? `${n}٪ مانده` : `${n}% left`;
     const win = (choice: string, i: number) => page.locator(`#acct-pop [data-choice="${choice}"] .meter.mini`).nth(i);
@@ -2987,13 +3023,13 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       expect(await bar.getAttribute("aria-valuetext")).toContain(String(now).replace(/\d/g, (d) => fa ? "۰۱۲۳۴۵۶۷۸۹"[+d] : d));
       expect(await m.getAttribute("title")).toContain(await bar.getAttribute("aria-valuetext"));  // the tooltip says the same
     };
-    // the Claude account pc: used, a full window is red
-    await check(win("pc", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
-    await expect(page.locator('#acct-pop [data-choice="pc"] .account-windows')).toHaveAttribute("data-provider", "claude");
-    // the Codex account pc: left; used 0 is a full bar, used 20 is 80% left
-    await expect(page.locator('#acct-pop [data-choice="codex:pc"] .account-windows')).toHaveAttribute("data-provider", "codex");
-    await check(win("codex:pc", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
-    await check(win("codex:pc", 1), left(fa ? "۸۰" : "80"), 80, "ok");
+    // the Claude account work: used, a full window is red
+    await check(win("work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
+    await expect(page.locator('#acct-pop [data-choice="work"] .account-windows')).toHaveAttribute("data-provider", "claude");
+    // the Codex account work: left; used 0 is a full bar, used 20 is 80% left
+    await expect(page.locator('#acct-pop [data-choice="codex:work"] .account-windows')).toHaveAttribute("data-provider", "codex");
+    await check(win("codex:work", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
+    await check(win("codex:work", 1), left(fa ? "۸۰" : "80"), 80, "ok");
     await check(win("codex:gpt", 0), left(fa ? "۲۰" : "20"), 20, "warn");
     await check(win("codex:gpt", 1), left(fa ? "۰" : "0"), 0, "bad");
     // no number is never 0: the missing 5 hours is unavailable, a passed reset is being read again
@@ -3009,15 +3045,15 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     codex = codex.map(a => (a as { name: string }).name === "gpt" ? { name: "gpt", five_hour: { used: 10, resets_at: soon(3) }, seven_day: { used: 30, resets_at: soon(40) } } : a);
     await page.evaluate("loadCodexUsage(true)");
     await check(win("codex:gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
-    await check(win("pc", 0), fa ? "۱۰۰%" : "100%", 100, "bad");  // the Claude pc is untouched
+    await check(win("work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");  // the Claude work is untouched
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    // a Codex chat: its own rows are Codex accounts, "claude:pc" the Claude one
+    // a Codex chat: its own rows are Codex accounts, "claude:work" the Claude one
     await page.keyboard.press("Escape");
-    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'work', codex_account: 'work', busy: false, cwd: S.cwd })");
     await page.locator("#btn-usage").click();
-    await check(win("pc", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
+    await check(win("work", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
     await check(win("gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
-    await check(win("claude:pc", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
+    await check(win("claude:work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
   });
 }
 
@@ -3028,7 +3064,7 @@ for (const lang of ["en", "fa"] as const) {
       const state = await (await route.fetch()).json();
       state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
       state.models = { ...state.models, codex_installed: true };
-      state.codex_accounts = [{ name: "pc", label: "", added: "", note: "" }];  // Codex on this PC
+      state.codex_accounts = [{ name: "pc", label: "", added: "", note: "" }, { name: "side", label: "Side", added: "", note: "", ready: true }];
       await route.fulfill({ json: state });
     });
     const sent: string[] = [];
@@ -3036,12 +3072,12 @@ for (const lang of ["en", "fa"] as const) {
     await openNewSession(page, lang, "light");
     await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
     const before = await page.evaluate(() => S.st.main_defaults.engine);
-    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'side', busy: false, cwd: S.cwd })");
     const chip = page.locator("#btn-usage");
     await chip.click();
     const choices = await page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
-    expect(choices).toEqual(["pc", "claude:pc", "claude:work"]);  // This PC: the Claude account this chat last ran on
-    await expect(page.locator('#acct-pop [data-choice="pc"] .account-windows')).toHaveAttribute("data-provider", "codex");  // CON-301
+    expect(choices).toEqual(["side", "claude:work"]);  // CON-302: never the machine's own sign-in
+    await expect(page.locator('#acct-pop [data-choice="side"] .account-windows')).toHaveAttribute("data-provider", "codex");  // CON-301
     await expect(page.locator('#acct-pop [data-choice="claude:work"] .account-windows')).toHaveAttribute("data-provider", "claude");
     await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "برگشت به Claude" : "Back to Claude");
     await page.locator('#acct-pop [data-choice="claude:work"]').click();
@@ -3080,7 +3116,7 @@ for (const lang of ["en", "fa"] as const) {
     const before = await page.evaluate(() => S.st.main_defaults.engine);
     await page.locator("#btn-usage").click();
     const choices = await page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
-    expect(choices.slice(-2)).toEqual(["codex:gpt", "codex:new"]);  // This PC only while it is the chat's Codex account
+    expect(choices.slice(-2)).toEqual(["codex:gpt", "codex:new"]);  // never the machine's own sign-in (CON-302)
     await expect(page.locator("#acct-pop .menu-group").last()).toHaveText("Codex (GPT)");
     const gpt = page.locator('#acct-pop [data-choice="codex:gpt"]');
     await expect(gpt.locator(".acct-label")).toHaveText("GPT work");

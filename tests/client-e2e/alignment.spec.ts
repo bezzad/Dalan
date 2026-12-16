@@ -1,4 +1,4 @@
-// Rules: CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -207,6 +207,42 @@ for (const lang of ["en", "fa"] as const) {
     expect(await problems(page, {
       rows: ["#acct-pop .acct-menu > .account-option"],
       groups: [{ sel: '#acct-pop [data-choice="codex:gpt"] .selection-row > *' }],
+    })).toEqual([]);
+  });
+}
+
+// CON-303: the six-dot grips of the account menu rows share one column and sit on the row's first line; in AI accounts the
+// grip, the provider icon, the name and the check are on one centre line.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-303 the account grips are aligned in the menu and in AI accounts (${lang})`, async ({ page }) => {
+    await page.route("**/console/api/codex-usage*", route => route.fulfill({ json: [] }));
+    await openConsole(page, lang, "/console/");
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-row").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await page.evaluate(`S.st.models = { ...S.st.models, codex_installed: true, engines_off: [] };
+      S.st.accounts = [{ name: "pc", label: "pc" }, { name: "work", label: "Work" }, { name: "home", label: "Home" }];
+      S.st.codex_accounts = [{ name: "pc", label: "pc", ready: true }, { name: "gpt", label: "GPT work", ready: true }, { name: "side", label: "Side", ready: true }];
+      S.account = "work"; S.codexAccount = "gpt"; acctChip();`);
+    await page.locator("#btn-usage").click();
+    await expect(page.locator("#acct-pop .account-option > .grip")).toHaveCount(4);
+    expect(await problems(page, {
+      rows: ["#acct-pop .acct-menu > .account-option", "#acct-pop .account-option > .grip"],
+      groups: [{ sel: '#acct-pop [data-choice="work"] > .grip, #acct-pop [data-choice="work"] > .selection-row' },
+        { sel: '#acct-pop [data-choice="codex:side"] > .grip, #acct-pop [data-choice="codex:side"] > .selection-row' }],
+    })).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.evaluate(`location.hash = "#settings/accounts"`);
+    await expect(page.locator("#card-accounts")).toBeVisible();
+    await page.evaluate(`S.st.models = { ...S.st.models, codex_installed: true, engines_off: [] };
+      S.st.accounts = [{ name: "pc", label: "pc" }, { name: "work", label: "Work" }, { name: "home", label: "Home" }];
+      S.st.codex_accounts = [{ name: "pc", label: "pc", ready: true }, { name: "gpt", label: "GPT work", ready: true }, { name: "side", label: "Side", ready: true }];
+      renderAccounts();`);
+    await expect(page.locator("#card-accounts .acct-card .grip")).toHaveCount(4);
+    expect(await problems(page, {
+      groups: [{ sel: '#card-accounts .acct-card[data-account="home"] .acct-pick > :not(input)' },
+        { sel: '#card-accounts .acct-card[data-provider="codex"][data-account="side"] .acct-pick > :not(input)' }],
     })).toEqual([]);
   });
 }
