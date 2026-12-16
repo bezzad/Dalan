@@ -201,7 +201,7 @@ static partial class Sessions
             // CON-88: the last answer came from a local model (no Claude account): its name, else null
             i["local"] = live.TryGetValue(id, out var open)
                 ? open.Engine == "claude" && open.Model.StartsWith("ollama:", StringComparison.Ordinal) ? open.Model["ollama:".Length..] : null
-                : i.Str("model") is { Length: > 0 } lm && !lm.StartsWith("claude", StringComparison.Ordinal) ? lm : null;
+                : !codex && i.Str("model") is { Length: > 0 } lm && !lm.StartsWith("claude", StringComparison.Ordinal) ? lm : null;  // CON-296: a GPT model is not local
             // CON-107: who answers this session: provider, the model that really ran, and its own account (null when not known)
             var engine = i.Str("engine");
             var local = i.Str("local");
