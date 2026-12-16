@@ -1098,8 +1098,8 @@ function drawSetPage() {
   $("#view-settings").classList.toggle("set-collapsed", wide && !!store.get("set.collapsed", false));
   $("#set-home").hidden = !!p && !wide;
   for (const k in SET_PAGES) $("#card-" + k).hidden = k !== p;
-  if (p === "devices" && !devList?.busy) devLoad();
-  if (p === "accounts") loadCodexUsage(false);  // CON-301: the Codex cards' quotas  // CON-179: the list is read again each time the page opens
+  if (p === "devices" && !devList?.busy) devLoad();  // CON-179: the list is read again each time the page opens
+  if (p === "accounts") loadCodexUsage(false);  // CON-301: the Codex cards' quotas
   $("#set-back").hidden = !p || wide;
   $("#set-title").textContent = t(p ? SET_PAGES[p] : "settings");
   // the approved design's page heading: the page's icon in a tile, its title and one line on what it holds
