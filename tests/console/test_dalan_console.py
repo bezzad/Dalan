@@ -1645,7 +1645,7 @@ class Console(unittest.TestCase):
         try:
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "send", "id": "c1", "text": self.say("Go.", self.hand("Task A", "worker ca wait 30"), self.hand("Task C", "worker cc wait 30"))})
-            t = self.wait_threads(main, h, lambda t: len(t) == 2 and all(x["state"] == "working" for x in t.values()))
+            t = self.wait_threads(main, h, lambda t: len(t) == 2 and all(x["state"] == "working" and x.get("sid") for x in t.values()))  # its session id too
             a_sid = t["Task A"]["sid"]
             # "Stop A for now": the turn is really interrupted; the history stays
             s.send({"t": "send", "id": "c2", "text": self.say("Stopping A.", self.control("Task A", "stop"))})
