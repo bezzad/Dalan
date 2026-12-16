@@ -65,8 +65,12 @@ static partial class Sessions
     /// engine, CON-97) and Codex's own sub-agents.</summary>
     static IEnumerable<string> CodexChats()
     {
-        var under = Store.Doc.O("codex_threads").Where(kv => Sid().IsMatch(kv.Key) && kv.Value.Text() != kv.Key).Select(kv => kv.Value.Text()).ToHashSet();
-        return RolloutIndex().Where(kv => !under.Contains(kv.Key)).Select(kv => kv.Value);
+        var threads = Store.Doc.O("codex_threads");
+        var under = threads.Where(kv => Sid().IsMatch(kv.Key) && kv.Value.Text() != kv.Key).Select(kv => kv.Value.Text()).ToHashSet();
+        var index = RolloutIndex();
+        // a chat that just began on Codex: its file is new, so the folders are read again (at most once a second)
+        if (threads.Any(kv => kv.Value.Text() == kv.Key && !index.ContainsKey(kv.Key)) && Now - rolloutsAt >= 1) index = RolloutIndex(true);
+        return index.Where(kv => !under.Contains(kv.Key)).Select(kv => kv.Value);
     }
 
     static bool IsRollout(string path) => Path.GetFileName(path).StartsWith("rollout-", StringComparison.Ordinal);
