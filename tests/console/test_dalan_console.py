@@ -2974,6 +2974,45 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         s.send({"t": "close"})
         s.close()
 
+    # Rule: CON-297
+    def test_a_model_that_is_off_is_never_run(self):
+        self.assertEqual(self.post("/api/settings", {"models_off": {"claude": [], "codex": ["gpt-5.6-luna"]}})[0], 200)
+        try:
+            s, _, _ = self.chat(cwd=str(WORK), project="work", engine="claude", model="claude-opus-5-5", effort="default", mode="default")
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "claude", "model": "gpt-5.6-luna"})  # a page that read the models before
+            err = s.until(lambda e: e.get("t") == "error")[0]
+            self.assertEqual(err["text"], "gpt-5.6-luna is off in Settings › Models")
+            st = s.until(lambda e: e.get("t") == "state")[0]
+            self.assertEqual((st["engine"], st["model"]), ("claude", "claude-opus-5-5"))  # the chat keeps its own model
+            s.send({"t": "close"})
+            s.close()
+            s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="gpt-5.6-luna", effort="default", mode="default", codex_account="pc")
+            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "default")  # a new chat starts on Default
+            s.send({"t": "close"})
+            s.close()
+        finally:
+            self.post("/api/settings", {"models_off": {"claude": [], "codex": []}})
+
+    # Rule: CON-295
+    def test_a_new_engine_model_comes_on_and_an_off_one_stays_off(self):
+        PC_CODEX.mkdir(parents=True, exist_ok=True)
+        cache = lambda *ms: json.dumps({"client_version": "9.9.9", "models": [{"slug": s, "visibility": "list"} for s in ms]})
+        (PC_CODEX / "models_cache.json").write_text(cache("gpt-6.2-sol"))
+        try:
+            _, st = self.post("/api/settings", {"models_off": {"claude": [], "codex": ["gpt-6.2-sol"]}})
+            self.assertNotIn("gpt-6.2-sol", st["models"]["codex"])
+            (PC_CODEX / "models_cache.json").write_text(cache("gpt-6.4-nova", "gpt-6.2-sol"))  # Codex offers a new model
+            h = self.login()[0]
+            models = json.loads(self.req("GET", "/api/state", h)[2])["models"]
+            self.assertIn("gpt-6.4-nova", models["all"]["codex"])  # listed in Settings → Models at once
+            self.assertIn("gpt-6.4-nova", models["codex"])  # and on
+            self.assertNotIn("gpt-6.2-sol", models["codex"])  # the one turned off stays off
+            self.assertEqual(models["off"]["codex"], ["gpt-6.2-sol"])
+        finally:
+            self.post("/api/settings", {"models_off": {"claude": [], "codex": []}})
+            (PC_CODEX / "models_cache.json").unlink()
+
     # Rule: CON-292
     def test_codex_without_network_says_so(self):
         _, seen, _, _ = self.codex_events("network down")

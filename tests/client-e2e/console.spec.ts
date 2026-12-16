@@ -1,4 +1,4 @@
-// Rules: CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -1717,6 +1717,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       if (b.models_off) cfg.off = b.models_off;
       if (b.engines_off) cfg.engines_off = b.engines_off;
       if (b.claude_models) cfg.custom.claude = b.claude_models;
+      if (b.codex_models) cfg.custom.codex = b.codex_models;
       await route.fulfill({ json: { models: models() } });
     });
     await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
@@ -1739,8 +1740,13 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect.poll(() => posted.at(-1)?.models_off?.claude).toEqual(["haiku"]);
     const picker = card.locator('[data-part="parent"]');  // CON-183: the default model list of Parent defaults
     await expect(picker.locator('.model-option[data-model="haiku"]')).toHaveCount(0);
+    // CON-294: the local part's "All off" keeps Claude's own offs (both share one list)
+    await card.locator('[data-engine="ollama"] .model-head button.small').click();
+    await expect.poll(() => [...(posted.at(-1)?.models_off?.claude || [])].sort()).toEqual(["haiku", "ollama:qwen3"]);
     // the local engine off
     await card.locator('[data-engine="ollama"] input[data-key="engine:ollama"]').uncheck();
+    await expect.poll(() => posted.at(-1)?.engines_off).toEqual(["ollama"]);  // saved and drawn again before the next field
+    await expect(card.locator('[data-engine="ollama"] .model-head button.small')).toBeDisabled();  // drawn again
     await expect(picker.locator('.model-option[data-model="ollama:qwen3"]')).toHaveCount(0);
     // a custom model
     await card.locator('input[name="model-claude"]').fill("claude-custom-1");
@@ -1748,6 +1754,10 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(picker.locator('.model-option[data-model="claude-custom-1"]')).toHaveCount(1);
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="claude-custom-1"] .icon-btn')).toBeVisible();
     await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
+    // CON-295: a removed custom model stays off, so the engine offering it later never turns it on again
+    await card.locator('[data-engine="codex"] .model-row[data-model="gpt-6.2-sol"] .icon-btn').click();
+    await expect.poll(() => posted.at(-1)?.models_off?.codex).toEqual(["gpt-6.2-sol"]);
+    await expect.poll(() => posted.at(-1)?.codex_models).toEqual([]);
     // it fits the screen: nothing scrolls sideways
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
@@ -2014,6 +2024,26 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator('#model-pop .selection-row[data-engine="codex"][data-model="gpt-6.2-sol"]')).toHaveAttribute("aria-pressed", "true");
     await page.locator('#model-pop .selection-row[data-engine="claude"][data-model="claude-opus-5-5"]').click();
     await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"engine":"claude"') && p.includes('"model":"claude-opus-5-5"'))).toBe(true);
+  });
+}
+
+// CON-294: the model menu reads the models again each time it opens: a model turned off since the page loaded is gone
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-294 the model menu lists only the models that are on now (${lang})`, async ({ page }) => {
+    let turnedOff = false;
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      const codex = turnedOff ? ["default", "gpt-6.3-astra"] : ["default", "gpt-6.3-astra", "gpt-5.6-luna"];
+      state.models = { ...state.models, codex_installed: true, engines_off: [], claude: ["default", "claude-opus-5-5"], codex };
+      await route.fulfill({ json: state });
+    });
+    await openNewSession(page, lang, "light");
+    await page.evaluate("onEvent({ t: 'state', account: 'pc', codex_account: 'pc', engine: 'claude', model: 'default', busy: false, cwd: S.cwd })");
+    turnedOff = true;  // turned off on another device, after this page loaded
+    await page.locator("#chat-model").click();
+    await expect(page.locator('#model-pop .selection-row[data-model="gpt-6.3-astra"]')).toHaveCount(1);
+    await expect(page.locator('#model-pop .selection-row[data-model="gpt-5.6-luna"]')).toHaveCount(0);
+    await expect(page.locator("#model-pop")).toBeVisible();
   });
 }
 
@@ -3664,8 +3694,10 @@ for (const lang of ["en", "fa"] as const) {
     await expect(dlg.locator('[role="tab"]')).toHaveCount(4);
     await expect(dlg.locator('#ps-tab-general')).toHaveAttribute("aria-selected", "true");
     // General: instructions with a counter, the two models with Use default, auto-continue on by default
-    await dlg.locator("#ps-instructions").fill("Write tests first.");
-    await expect(dlg.locator(".ps-counter").first()).toContainText(lang === "en" ? "18 / 16,000" : "۱۸");
+    await expect(async () => {  // the dialog may draw its General tab again once its data comes: fill until the text holds
+      await dlg.locator("#ps-instructions").fill("Write tests first.");
+      await expect(dlg.locator(".ps-counter").first()).toContainText(lang === "en" ? "18 / 16,000" : "۱۸", { timeout: 1000 });
+    }).toPass();
     await expect(dlg.locator("#ps-main_model")).toBeVisible();
     await expect(dlg.locator("#ps-thread_model")).toBeVisible();
     await expect(dlg.locator("#ps-auto")).toBeChecked();
