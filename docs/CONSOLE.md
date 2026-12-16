@@ -128,8 +128,10 @@ writes its task; the console starts it on the chat's account and the Threads def
 thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed, Stopped, or the usage limit with its reset); tap
 it to open the thread, and **‹ Main session** in the thread's bar goes back. On a wide screen (1100px or more) the
 thread opens in a second pane beside the main session, both live, and its ✕ closes only the pane (CON-153). When a thread ends a turn, the main session
-gets a console message with the thread's last reply, so it can tell you or hand the next step. A related task goes to
-the same thread (Claude uses the same title). While a chat with threads is open, the threads button in the header shows
+gets a console message with the thread's last reply, so it can tell you or hand the next step. Threads follow the topic and
+the part of the code a task changes, never your message (CON-305): one message with several tasks is split, two account
+settings tasks share one thread, a photo upload task gets its own; a new task on the topic of an existing thread goes to
+that thread (Claude uses the same title), another topic gets a new one. This rule is built into the console. While a chat with threads is open, the threads button in the header shows
 how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
 Sessions tab list sessions only: a session with threads has a **Threads** button (with their number) just before
 Archive, which lists its threads; tap one to open it (CON-126). A thread's state is always its real one (CON-140): working

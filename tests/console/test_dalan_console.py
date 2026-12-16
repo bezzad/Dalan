@@ -1556,6 +1556,7 @@ class Console(unittest.TestCase):
     # Rule: CON-143
     # Rule: CON-144
     # Rule: CON-147
+    # Rule: CON-305
     def test_the_parent_queues_tasks_by_priority_and_prerequisites(self):
         main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -1565,7 +1566,11 @@ class Console(unittest.TestCase):
         s, h, _ = self.chat(sid=main, account="pc", engine="claude")
         try:
             s.until(lambda e: e.get("t") == "state")
-            self.assertIn("[[console:control]]", argv_of(lambda a: main in a)[argv_of(lambda a: main in a).index("--append-system-prompt") + 1])
+            rule = argv_of(lambda a: main in a)[argv_of(lambda a: main in a).index("--append-system-prompt") + 1]
+            self.assertIn("[[console:control]]", rule)
+            for part in ("Make threads by topic, not by message", "Split a message with several tasks by topic",  # CON-305
+                         "goes to that thread: use its exact title", "A different topic always gets a new thread"):
+                self.assertIn(part, rule)
             # "Implement A and B, B after A; fix urgent C first": one place, so C first, A waits, B is blocked
             s.send({"t": "send", "id": "q1", "text": self.say("Planned.",
                 self.hand("Task A", "worker qa wait 1"), self.hand("Task B", "worker qb", priority="high", after=["Task A"]),
