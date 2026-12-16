@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-307 The chat summary stays inside the screen
+### Requirement: CON-309 The chat summary stays inside the screen
 The summary block of a cleared chat (CON-274), its "older done threads" fold and every thread line SHALL fit the chat's
 width from 320px up, in Persian and English, with no sideways scroll. A long title SHALL stay on one line and end with
 "…"; the state icon at the start and the PR and state at the end SHALL always show, mirrored in Persian.

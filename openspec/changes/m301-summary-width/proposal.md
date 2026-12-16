@@ -6,5 +6,5 @@ block is a grid with an `auto` column, so the column took the width of the longe
 at the screen's edge and the page scrolled sideways.
 
 ## What changes
-- CON-307 (new): the summary block, its fold and every thread line stay inside the chat's width at 320px and up, in
+- CON-309 (new): the summary block, its fold and every thread line stay inside the chat's width at 320px and up, in
   both directions: a long title is one line cut with "…", the state icon and the end part always show.
