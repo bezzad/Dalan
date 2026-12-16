@@ -1,4 +1,4 @@
-// Rules: CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -191,6 +191,8 @@ for (const lang of ["en", "fa"] as const) {
 
 for (const lang of ["en", "fa"] as const) {
   test(`CON-271 the chat's account menu with its Codex rows is aligned (${lang})`, async ({ page }) => {
+    const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();  // CON-301: the Codex rows' quota bars
+    await page.route("**/console/api/codex-usage*", route => route.fulfill({ json: [{ name: "gpt", five_hour: { used: 4, resets_at: soon(2) }, seven_day: { used: 80, resets_at: soon(90) } }] }));
     await openConsole(page, lang, "/console/");
     await page.locator('.tabs [data-view="projects"]').click();
     await page.locator("#projects .project-row").first().click();
@@ -201,6 +203,7 @@ for (const lang of ["en", "fa"] as const) {
       S.codexAccount = "pc"; acctChip();`);
     await page.locator("#btn-usage").click();
     await expect(page.locator('#acct-pop [data-choice="codex:gpt"]')).toBeVisible();
+    await expect(page.locator('#acct-pop [data-choice="codex:gpt"] .meter.mini')).toHaveCount(2);
     expect(await problems(page, {
       rows: ["#acct-pop .acct-menu > .account-option"],
       groups: [{ sel: '#acct-pop [data-choice="codex:gpt"] .selection-row > *' }],
