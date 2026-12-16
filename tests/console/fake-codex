@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A fake `codex` for the console tests. `exec --json`: logs the prompt, its argv and CODEX_HOME, answers one message.
 `login --with-api-key`: the key from stdin into $CODEX_HOME/auth.json (a "bad-key…" fails). `login --device-auth`: prints
-an address and a code, then waits for $CODEX_HOME/.go: "ok" signs in, anything else fails (CON-63)."""
+an address and a code, then waits for $CODEX_HOME/.go: "ok" signs in, anything else fails (CON-63). `app-server`: the
+quota read over JSON lines (CON-299), as <home>/quota.json says."""
 import json
 import os
 import sys
@@ -33,6 +34,52 @@ if "login" in sys.argv[1:2]:
             sys.exit(1)
         time.sleep(0.05)
     sys.exit(1)
+
+if "app-server" in sys.argv[1:2]:  # CON-299: the quota read, one JSON object per line; what it does is in <home>/quota.json
+    folder = home or os.path.expanduser("~/.codex")
+    try:
+        conf = json.load(open(os.path.join(folder, "quota.json")))
+    except (OSError, ValueError):
+        conf = {"mode": "signedout"}
+    mode = conf.get("mode", "ok")
+
+    def log(**kv):
+        with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
+            f.write(json.dumps({"home": home, "argv": sys.argv[1:], "pid": os.getpid(), **kv}) + "\n")
+
+    def out(m):
+        sys.stdout.write(json.dumps(m) + "\n")
+        sys.stdout.flush()
+
+    log(rpc="start")
+    ready = False
+    for line in sys.stdin:
+        m = json.loads(line)
+        log(rpc=m.get("method"), params=m.get("params"), id=m.get("id"))
+        out({"method": "remoteControl/status/changed", "params": {}})  # a notice between the answers
+        if m.get("method") == "initialize":
+            print("not json, a log line", flush=True)
+            out({"id": m["id"], "result": {"userAgent": "fake", "codexHome": folder}})
+        elif m.get("method") == "initialized":
+            ready = True
+        elif m.get("method") == "account/rateLimits/read":
+            out({"id": m["id"], "method": "item/tool/requestUserInput", "params": {}})  # Codex's own request with the same id: not the answer
+            if not ready:
+                out({"id": m["id"], "error": {"code": -32600, "message": "Not initialized"}})
+            elif mode == "hang":
+                time.sleep(600)
+            elif mode == "old" and m.get("params") is not None:
+                out({"id": m["id"], "error": {"code": -32602, "message": "Invalid params: unknown field excludeResetCreditDetails"}})
+            elif mode == "nomethod":
+                out({"id": m["id"], "error": {"code": -32601, "message": "Method not found"}})
+            elif mode == "signedout":
+                out({"id": m["id"], "error": {"code": -32603, "message": "codex account authentication required to read rate limits"}})
+            else:
+                time.sleep(conf.get("delay", 0))
+                out({"id": m["id"], "result": conf["result"]})
+        else:
+            out({"id": m.get("id"), "error": {"code": -32601, "message": "Method not found"}})
+    sys.exit(0)
 
 prompt = sys.stdin.read()
 argv = sys.argv[1:]

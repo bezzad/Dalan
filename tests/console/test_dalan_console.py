@@ -3125,6 +3125,134 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertIn('"codex_account_edited"', audit)
         self.assertIn('"codex_account_removed"', audit)
 
+    # -- CON-299, CON-300: the Codex accounts' quotas, from `codex app-server` on each account's own sign-in ----------------------------
+    def quota(self, name, conf):
+        """Write what the fake app-server of a Codex account answers (pc: this PC's Codex folder), never through a link."""
+        f = (PC_CODEX if name == "pc" else CONSOLE / "codex" / name) / "quota.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if f.is_symlink():
+            f.unlink()
+        f.write_text(json.dumps(conf))
+
+    def codex_usage(self, fresh=True):
+        h, _ = self.login()
+        status, _, data = self.req("GET", "/api/codex-usage" + ("?fresh=1" if fresh else ""), h)
+        self.assertEqual(status, 200, data)
+        return {a["name"]: a for a in json.loads(data)}
+
+    @staticmethod
+    def window(minutes, used, at):
+        return {"windowDurationMins": minutes, "usedPercent": used, "resetsAt": at}
+
+    @staticmethod
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        try:  # a zombie is gone too
+            return " Z " not in open(f"/proc/{pid}/stat").read().split(")")[-1][:4]
+        except OSError:
+            return False
+
+    # Rule: CON-299
+    def test_codex_usage_reads_each_account_on_its_own_sign_in(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        (PC_CODEX / "sessions" / "other.jsonl").write_text('{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":99}}}}\n')
+        for n in ("qa", "qb"):
+            self.post("/api/codex-accounts/add", {"name": n, "way": "key", "key": "sk-proj-" + n * 15})
+        w = self.window
+        # the example of the request: 4% and 1% used, so 96% and 99% left on the page
+        self.quota("pc", {"result": {"rateLimitsByLimitId": {"codex": {"limitId": "codex", "primary": w(300, 4, 2000000000), "secondary": w(10080, 1, 2000500000)}}}})
+        # windows the other way round, and another limit first in the map that is never taken
+        self.quota("qa", {"result": {"rateLimitsByLimitId": {"gpt-x": {"limitId": "gpt-x", "primary": w(300, 77, 2000000000)},
+                                                             "codex": {"limitId": "codex", "primary": w(10080, 70, 2000600000), "secondary": w(300, 20, 2000100000)}}}})
+        # an older Codex: no option, one limit only, the week only
+        self.quota("qb", {"mode": "old", "result": {"rateLimits": {"limitId": "codex", "primary": None, "secondary": w(10080, 0, 2000700000)}}})
+        (TMP / "codex.log").write_text("")
+        got = self.codex_usage()
+        at = lambda a, k: datetime.fromisoformat(a[k]["resets_at"]).timestamp()
+        self.assertEqual((got["pc"]["five_hour"]["used"], got["pc"]["seven_day"]["used"]), (4, 1))
+        self.assertEqual((at(got["pc"], "five_hour"), at(got["pc"], "seven_day")), (2000000000, 2000500000))  # seconds, not ms
+        self.assertEqual((got["qa"]["five_hour"]["used"], got["qa"]["seven_day"]["used"]), (20, 70))
+        self.assertEqual(at(got["qa"], "five_hour"), 2000100000)
+        self.assertEqual((got["qb"]["seven_day"]["used"], "five_hour" in got["qb"]), (0, False))  # 0 is a number; no 5 hours, never 0
+        for a in got.values():
+            self.assertNotIn("error", a)
+            self.assertNotIn(str(HOME), json.dumps(a))  # no home path, no Codex message
+        rows = [x for x in codex_log() if "rpc" in x]
+        self.assertFalse([x for x in codex_log() if "prompt" in x or "login" in x])  # no model call, no sign-in
+        self.assertLessEqual({x["rpc"] for x in rows}, {"start", "initialize", "initialized", "account/rateLimits/read"})
+        by = lambda home: [x for x in rows if x["home"] == home and x["rpc"] != "start"]
+        self.assertEqual([x["rpc"] for x in by("")], ["initialize", "initialized", "account/rateLimits/read"])  # in this order
+        self.assertEqual(by("")[0]["params"]["clientInfo"]["name"], "dalan_console")
+        self.assertEqual(by("")[2]["params"], {"excludeResetCreditDetails": True})
+        self.assertNotIn("-c", by("")[0]["argv"])  # this PC: Codex's own folder and sign-in
+        qa = by(str(CONSOLE / "codex" / "qa"))
+        self.assertEqual([x["rpc"] for x in qa], ["initialize", "initialized", "account/rateLimits/read"])
+        self.assertIn('cli_auth_credentials_store="file"', qa[0]["argv"])
+        qb = by(str(CONSOLE / "codex" / "qb"))
+        self.assertEqual([(x["rpc"], x["params"]) for x in qb[2:]], [("account/rateLimits/read", {"excludeResetCreditDetails": True}), ("account/rateLimits/read", None)])
+        self.assertNotEqual(qb[-1]["id"], qb[-2]["id"])  # once more, with a new id
+        time.sleep(0.5)
+        self.assertFalse([x["pid"] for x in rows if x["rpc"] == "start" and self.alive(x["pid"])])  # every app-server ended
+        # kept a minute: a second look starts no Codex
+        (TMP / "codex.log").write_text("")
+        self.assertEqual(self.codex_usage(fresh=False)["qa"]["seven_day"]["used"], 70)
+        self.assertEqual(codex_log(), [])
+        for n in ("qa", "qb"):
+            self.post("/api/codex-accounts/remove", {"name": n})
+        self.assertFalse({"qa", "qb"} & set(self.codex_usage(fresh=False)))
+
+    # Rule: CON-300
+    def test_codex_usage_failures_stay_apart_and_a_new_sign_in_drops_a_late_read(self):
+        (PC_CODEX / "sessions").mkdir(parents=True, exist_ok=True)
+        w = self.window
+        ok = lambda used: {"result": {"rateLimitsByLimitId": {"codex": {"primary": w(300, used, 2000000000), "secondary": w(10080, used, 2000500000)}}}}
+        for n in ("qh", "qs", "qn"):
+            self.post("/api/codex-accounts/add", {"name": n, "way": "key", "key": "sk-proj-" + n * 15})
+        self.assertEqual(self.post("/api/settings", {"codex_usage_timeout": 3})[0], 200)
+        try:
+            self.quota("pc", ok(10))
+            self.quota("qh", ok(30))
+            self.quota("qs", {"mode": "signedout"})
+            self.quota("qn", {"mode": "nomethod"})
+            got = self.codex_usage()
+            self.assertEqual(got["qh"]["five_hour"]["used"], 30)
+            self.assertEqual((got["qs"]["error"], got["qn"]["error"]), ("signed_out", "unsupported"))
+            self.assertNotIn("authentication", json.dumps(got))  # a short code, never Codex's own message
+            # Codex hangs on qh: the others answer at once, qh ends in a timeout, its process is gone, its last numbers stay, marked
+            self.quota("qh", {"mode": "hang"})
+            (TMP / "codex.log").write_text("")
+            t0 = time.time()
+            got = self.codex_usage()
+            self.assertLess(time.time() - t0, 7)
+            self.assertEqual(got["pc"]["five_hour"]["used"], 10)
+            self.assertEqual((got["qh"]["five_hour"]["used"], got["qh"]["stale"], got["qh"]["why"]), (30, True, "timeout"))
+            self.assertIn("at", got["qh"])
+            time.sleep(0.5)
+            self.assertFalse([x["pid"] for x in codex_log() if x.get("rpc") == "start" and self.alive(x["pid"])])
+            # a read under way when the account is removed and signed in again never shows its old numbers
+            self.quota("qh", {**ok(40), "delay": 2})
+            first = []
+            th = threading.Thread(target=lambda: first.append(self.codex_usage()))
+            th.start()
+            time.sleep(1)
+            self.post("/api/codex-accounts/remove", {"name": "qh"})
+            self.post("/api/codex-accounts/add", {"name": "qh", "way": "key", "key": "sk-proj-" + "z" * 30})
+            self.quota("qh", ok(5))
+            th.join()
+            for _ in range(40):
+                now = self.codex_usage(fresh=False)["qh"]
+                if "error" not in now:
+                    break
+                time.sleep(0.25)
+            self.assertEqual((now["five_hour"]["used"], "stale" in now), (5, False))
+        finally:
+            self.post("/api/settings", {"codex_usage_timeout": 15})
+            for n in ("qh", "qs", "qn"):
+                self.post("/api/codex-accounts/remove", {"name": n})
+
     # Rule: CON-35
     def test_cli_account_shows_and_restart_reloads(self):
         h, csrf = self.login()

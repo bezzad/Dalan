@@ -1,4 +1,4 @@
-// Rules: CON-239, CON-240, CON-241, CON-242, CON-243
+// Rules: CON-301, CON-239, CON-240, CON-241, CON-242, CON-243
 // m235 sections J and K: AI accounts (one grid of Claude, Codex and This PC cards, a grey tag and Add AI account, the add form a
 // card under the grid, a footer note on quotas) and the Models rows (icon, readable name, one line, round check), both languages.
 import { expect, test, type Page } from "@playwright/test";
@@ -35,8 +35,18 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(work.locator("button.edit-account")).toHaveCount(1);
     const side = grid.locator('.acct-card[data-provider="codex"][data-account="side"]');
     await expect(side.locator(".acct-name small")).toHaveText("Codex · side");
-    await expect(side.locator(".meter")).toHaveCount(0);
-    await expect(side.locator(".acct-noquota")).toBeVisible();
+    // CON-301: a Codex card shows what is left of its own quota, with "left" in words; no data is not 0
+    await page.evaluate(() => { S.codexUsage = [{ name: "side", five_hour: { used: 4, resets_at: new Date(Date.now() + 3600e3).toISOString() }, seven_day: { used: 100, resets_at: new Date(Date.now() + 86400e3).toISOString() } }, { name: "pc", error: "unsupported" }]; renderAccounts(); });
+    await expect(side.locator(".acct-meters .meter")).toHaveCount(2);
+    await expect(side.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "96% left" : "۹۶٪ مانده");
+    await expect(side.locator(".acct-meters .meter").first()).toHaveClass(/\bok\b/);
+    await expect(side.locator(".acct-meters .meter").nth(1)).toHaveClass(/\bbad\b/);
+    await expect(side.locator('.acct-meters .meter [role="meter"]').nth(1)).toHaveAttribute("aria-valuenow", "0");
+    await expect(side.locator(".acct-limit")).toBeVisible();
+    await expect(work.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "30% used" : "۳۰٪ مصرف‌شده");  // Claude: used
+    const pcCodex = grid.locator('.acct-card[data-provider="codex"][data-account="pc"]');
+    await expect(pcCodex.locator(".meter")).toHaveCount(0);
+    await expect(pcCodex.locator(".usage-why")).toBeVisible();
     await expect(side.locator("button.edit-account")).toHaveCount(1);
     await expect(grid.locator('.acct-card[data-account="pc"] button.edit-account')).toHaveCount(0);  // This PC: no Edit or Remove
     // one default per provider

@@ -1,4 +1,4 @@
-// Rules: CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -2951,6 +2951,75 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+// CON-301: Codex accounts show what is left of their 5-hour and weekly quotas, Claude accounts what is used; a name that is
+// both a Claude and a Codex account ("pc") shows each engine's own numbers; no data is never shown as 0.
+for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-301 a Codex account shows its quota left, a Claude one its use (${lang}, ${theme})`, async ({ page }) => {
+    const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.models = { ...state.models, codex_installed: true, engines_off: [] };
+      state.codex_accounts = ["pc", "gpt", "wk", "bad", "old"].map(name => ({ name, label: name, added: "", note: "", ready: true }));
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [
+      { name: "pc", five_hour: { used: 100, resets_at: soon(1) }, seven_day: { used: 30, resets_at: soon(50) } }] }));
+    let codex: object[] = [
+      { name: "pc", five_hour: { used: 0, resets_at: soon(2) }, seven_day: { used: 20, resets_at: soon(90) } },
+      { name: "gpt", five_hour: { used: 80, resets_at: soon(3) }, seven_day: { used: 100, resets_at: soon(40) } },
+      { name: "wk", seven_day: { used: 50, resets_at: soon(20) } },  // only the week
+      { name: "bad", error: "timeout" },
+      { name: "old", five_hour: { expired: true }, seven_day: { used: 10, resets_at: soon(30) }, stale: true, why: "timeout", at: new Date().toISOString() },
+    ];
+    await page.route("**/console/api/codex-usage*", route => route.fulfill({ json: codex }));
+    await openNewSession(page, lang, theme);
+    await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
+    await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    await page.locator("#btn-usage").click();
+    const fa = lang === "fa", left = (n: string) => fa ? `${n}٪ مانده` : `${n}% left`;
+    const win = (choice: string, i: number) => page.locator(`#acct-pop [data-choice="${choice}"] .meter.mini`).nth(i);
+    const check = async (m: ReturnType<typeof win>, text: string, now: number, cls: string) => {
+      await expect(m.locator("b")).toHaveText(text);
+      await expect(m).toHaveClass(new RegExp(`\\b${cls}\\b`));
+      const bar = m.locator('[role="meter"]');
+      await expect(bar).toHaveAttribute("aria-valuenow", String(now));
+      expect(await bar.locator("i").getAttribute("style")).toBe(`inline-size:${now}%`);
+      expect(await bar.getAttribute("aria-valuetext")).toContain(String(now).replace(/\d/g, (d) => fa ? "۰۱۲۳۴۵۶۷۸۹"[+d] : d));
+      expect(await m.getAttribute("title")).toContain(await bar.getAttribute("aria-valuetext"));  // the tooltip says the same
+    };
+    // the Claude account pc: used, a full window is red
+    await check(win("pc", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
+    await expect(page.locator('#acct-pop [data-choice="pc"] .account-windows')).toHaveAttribute("data-provider", "claude");
+    // the Codex account pc: left; used 0 is a full bar, used 20 is 80% left
+    await expect(page.locator('#acct-pop [data-choice="codex:pc"] .account-windows')).toHaveAttribute("data-provider", "codex");
+    await check(win("codex:pc", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
+    await check(win("codex:pc", 1), left(fa ? "۸۰" : "80"), 80, "ok");
+    await check(win("codex:gpt", 0), left(fa ? "۲۰" : "20"), 20, "warn");
+    await check(win("codex:gpt", 1), left(fa ? "۰" : "0"), 0, "bad");
+    // no number is never 0: the missing 5 hours is unavailable, a passed reset is being read again
+    await expect(win("codex:wk", 0)).toHaveClass(/none/);
+    await expect(win("codex:wk", 0)).not.toContainText(/[0-9۰-۹]/);
+    await check(win("codex:wk", 1), left(fa ? "۵۰" : "50"), 50, "ok");
+    await expect(page.locator('#acct-pop [data-choice="codex:bad"] .usage-why')).toContainText(fa ? "به‌موقع جواب نداد" : "did not answer in time");
+    await expect(page.locator('#acct-pop [data-choice="codex:bad"] .meter')).toHaveCount(0);
+    await expect(win("codex:old", 0)).toHaveClass(/none/);
+    await expect(page.locator('#acct-pop [data-choice="codex:old"] .usage-stale')).toBeVisible();
+    // the open menu takes new numbers in place
+    codex = codex.map(a => (a as { name: string }).name === "gpt" ? { name: "gpt", five_hour: { used: 10, resets_at: soon(3) }, seven_day: { used: 30, resets_at: soon(40) } } : a);
+    await page.evaluate("loadCodexUsage(true)");
+    await check(win("codex:gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
+    await check(win("pc", 0), fa ? "۱۰۰%" : "100%", 100, "bad");  // the Claude pc is untouched
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // a Codex chat: its own rows are Codex accounts, "claude:pc" the Claude one
+    await page.keyboard.press("Escape");
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })");
+    await page.locator("#btn-usage").click();
+    await check(win("pc", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
+    await check(win("gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
+    await check(win("claude:pc", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
+  });
+}
+
 // CON-97: a Codex chat's account menu lists the Claude accounts too: a tap brings the chat back to Claude on that account.
 for (const lang of ["en", "fa"] as const) {
   test(`CON-97 a Codex chat goes back to Claude from its account menu (${lang})`, async ({ page }) => {
@@ -2971,6 +3040,8 @@ for (const lang of ["en", "fa"] as const) {
     await chip.click();
     const choices = await page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
     expect(choices).toEqual(["pc", "claude:pc", "claude:work"]);  // This PC: the Claude account this chat last ran on
+    await expect(page.locator('#acct-pop [data-choice="pc"] .account-windows')).toHaveAttribute("data-provider", "codex");  // CON-301
+    await expect(page.locator('#acct-pop [data-choice="claude:work"] .account-windows')).toHaveAttribute("data-provider", "claude");
     await expect(page.locator("#acct-pop .menu-group")).toHaveText(lang === "fa" ? "برگشت به Claude" : "Back to Claude");
     await page.locator('#acct-pop [data-choice="claude:work"]').click();
     await expect.poll(() => page.evaluate("S.engine")).toBe("claude");
@@ -2992,6 +3063,9 @@ for (const lang of ["en", "fa"] as const) {
       state.default_codex_account = "gpt";
       await route.fulfill({ json: state });
     });
+    const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
+    await page.route("**/console/api/codex-usage*", route => route.fulfill({ json: [{ name: "pc", error: "…" },
+      { name: "gpt", five_hour: { used: 4, resets_at: soon(2) }, seven_day: { used: 1, resets_at: soon(100) } }, { name: "new", error: "not_ready" }] }));
     const sent: string[] = [];
     // the console's stream gets the picks; the Codex ones stay here, so the shared session keeps Claude (CON-97)
     await page.route("**/console/api/stream", async route => {
@@ -3010,8 +3084,10 @@ for (const lang of ["en", "fa"] as const) {
     const gpt = page.locator('#acct-pop [data-choice="codex:gpt"]');
     await expect(gpt.locator(".acct-label")).toHaveText("GPT work");
     await expect(gpt.locator(".selection-row svg")).toHaveCount(1);  // the code icon
-    await expect(gpt.locator(".meter")).toHaveCount(0);
-    await expect(gpt.locator("> .note")).toHaveText(lang === "fa" ? "Codex · آمار مصرفش اینجا نیست" : "Codex · no usage data here");
+    // CON-301: its own quota, what is left, with "left" written beside the number
+    await expect(gpt.locator(".account-windows")).toHaveAttribute("data-provider", "codex");
+    await expect(gpt.locator(".meter.mini")).toHaveCount(2);
+    await expect(gpt.locator('.meter.mini b').first()).toHaveText(lang === "fa" ? "۹۶٪ مانده" : "96% left");
     await expect(page.locator('#acct-pop [data-choice="codex:new"] > .note')).toHaveText(lang === "fa" ? "Codex · بدون ورود" : "Codex · not signed in");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // while Claude answers: stop first, nothing sent
