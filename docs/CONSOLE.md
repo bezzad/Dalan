@@ -384,6 +384,7 @@ Defaults:
 | `shell_idle` | 900 s | When no page has watched any shell this long, all shells are closed |
 | `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
 | `upload_chunk_kb`, `upload_tries`, `upload_backoff`, `upload_wait`, `upload_keep` | 256, 5, 1 s, 90 s, 600 s | An upload goes in pieces; a failed piece is tried again from the console's offset after the backoff (doubled each time), this many times in a row; one piece's time; an unfinished upload stays in memory this long (CON-304) |
+| `upload_read_timeout` | 30 s | The console waits this long for the next bytes of an upload; then the piece is dropped and the page goes on from the console's offset (CON-306) |
 | `account_order` | `{claude: [], codex: []}` | The owner's order of each engine's accounts in AI accounts and every account menu; new accounts come last (CON-303) |
 | `image_mb` | 5 | A photo (PNG, JPEG, GIF, WebP) up to this is never saved: it stays in memory for an hour and goes to Claude inside the message (CON-54) |
 | `deny_rules` | `~/.ssh`, `~/.gnupg`, Claude's credentials and settings | Added to every Claude, with the console folder |
