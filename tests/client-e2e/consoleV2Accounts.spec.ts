@@ -95,6 +95,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.mouse.up();
     await expect.poll(() => order("codex")).toEqual(["side", "gm"]);
     expect(saved.at(-1)).toEqual({ codex: ["side", "gm"] });
+    await expect(page.locator(".toast").filter({ hasText: lang === "en" ? "place 2 of 2" : "جای ۲ از ۲" })).toBeVisible();  // its answer is in
     // a name with no account is ignored and a new account comes last
     await page.evaluate(() => { S.st.account_order = { claude: [], codex: ["gone", "gm"] }; renderAccounts(); });
     expect(await order("codex")).toEqual(["gm", "side"]);

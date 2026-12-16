@@ -53,8 +53,9 @@ function ordered(engine, list) {
 }
 /** CON-303: save an engine's new order at once (shared by Settings and every account menu); a refusal puts the old one
     back. focus: the key whose grip keeps the focus after the redraw. */
+let orderSeq = 0;
 async function saveOrder(engine, names, focus) {
-  const before = S.st.account_order;
+  const before = S.st.account_order, seq = ++orderSeq;
   S.st.account_order = { claude: [], codex: [], ...before, [engine]: names };
   const redraw = () => {
     if ($("#card-accounts")) renderAccounts();
@@ -64,9 +65,10 @@ async function saveOrder(engine, names, focus) {
   };
   redraw();
   try {
-    S.st = { ...S.st, ...await api("/api/settings", { account_order: { [engine]: names } }) };
+    const r = await api("/api/settings", { account_order: { [engine]: names } });
+    if (seq === orderSeq) S.st = { ...S.st, ...r };  // a later move's answer wins, never an older one
     toast(t("orderSaved", { n: L.num(names.indexOf(focus) + 1), of: L.num(names.length) }));
-  } catch (e) { S.st.account_order = before; redraw(); toast(e.message, "error"); }
+  } catch (e) { if (seq === orderSeq) { S.st.account_order = before; redraw(); } toast(e.message, "error"); }
 }
 function codexLabel(name) {
   if (name === "pc") return "Codex";
