@@ -682,8 +682,9 @@ static partial class Api
         var n = r.ContentLength;
         var max = r.Cfg.UploadMb * 1024 * 1024;
         var id = r.Q1("id");
-        if (!UploadId().IsMatch(id) || !long.TryParse(r.Q1("offset"), out var offset) || !long.TryParse(r.Q1("total"), out var total)
-            || total <= 0 || total > max || offset < 0 || n <= 0 || offset + n > total)
+        var offset = long.TryParse(r.Q1("offset"), out var o) ? o : -1;
+        var total = long.TryParse(r.Q1("total"), out var tl) ? tl : 0;
+        if (!UploadId().IsMatch(id) || total <= 0 || total > max || offset < 0 || n <= 0 || offset + n > total)
         {
             if (n > 0 && n <= max) r.CopyBody(System.IO.Stream.Null, n);  // CON-199: read the body before the answer
             r.Error(total > max ? 413 : 400, total > max ? $"bigger than {r.Cfg.UploadMb} MB" : "id, offset and total: a piece inside its upload");

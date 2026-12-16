@@ -268,11 +268,11 @@ function renderAccounts() {
     const pname = codex ? "Codex" : "Claude";
     const moves = (codex ? codexAccts : accts).length > 1;  // CON-303
     return h("article", { class: "acct-card" + (on ? " on" : "") + (moves ? " has-grip" : ""), "data-account": a.name, "data-provider": provider, "data-key": a.name, "data-sort": provider },
-      h("label", { class: "acct-pick" },
+      h("label", { class: "acct-pick", for: `acct-${provider}-${a.name}` },  // for: the grip is a button, never the label's control
         moves ? grip(t("moveAccount", { name: codex ? codexLabel(a.name) : acctLabel(a.name) })) : null,
         h("span", { class: "acct-mark" }, icon(codex ? "code" : "bot", 22)),
         h("span", { class: "acct-name" }, h("b", { dir: "auto" }, codex ? codexLabel(a.name) : acctLabel(a.name)), h("small", { class: "note", dir: "ltr" }, `${pname} · ${a.name}`)),
-        h("input", { type: "radio", name: codex ? "default-codex" : "default-account", value: a.name, checked: on, "aria-label": t("useForNew", { provider: pname, name: codex ? codexLabel(a.name) : acctLabel(a.name) }),
+        h("input", { type: "radio", id: `acct-${provider}-${a.name}`, name: codex ? "default-codex" : "default-account", value: a.name, checked: on, "aria-label": t("useForNew", { provider: pname, name: codex ? codexLabel(a.name) : acctLabel(a.name) }),
           onchange: () => (codex ? setCodexDefault : setDefault)(a.name) }),
         h("span", { class: "acct-check", "aria-hidden": "true" }, icon("check", 14))),
       h("p", { class: "acct-note", dir: "auto" }, detail),

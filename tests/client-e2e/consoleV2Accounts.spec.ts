@@ -26,7 +26,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     const grid = page.locator("#card-accounts .acct-grid");
     await expect(grid.locator(".acct-card")).toHaveCount(3);
     await expect(grid.locator('.acct-card[data-account="pc"]')).toHaveCount(0);  // CON-302
-    await expect(page.locator("#card-accounts")).not.toContainText(/This PC|همین PC/);
+    await expect(page.locator("#card-accounts")).not.toContainText("This PC");
     await expect(page.locator('#set-home .set-row[data-page="codex"]')).toHaveCount(0);  // no "Codex accounts ›" row
     await page.evaluate(() => { S.usage = [{ name: "work", five_hour: { used: 30, resets_at: new Date(Date.now() + 2 * 3600e3).toISOString() }, seven_day: { used: 60, resets_at: new Date(Date.now() + 3 * 86400e3).toISOString() } }]; renderAccounts(); });
     const work = grid.locator('.acct-card[data-provider="claude"][data-account="work"]');

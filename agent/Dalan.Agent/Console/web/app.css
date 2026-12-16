@@ -2181,13 +2181,13 @@ button.react-chip.mine:hover, button.react-chip.mine:focus-visible { background:
 .gallery-messages .msg-menu.react-row { align-self: flex-start; }
 
 /* CON-303: the six-dot grip that orders the accounts (AI accounts cards and the account menu rows); drag or ↑ ↓ */
-.grip {
-  flex: none; display: inline-grid; place-items: center; inline-size: var(--console-size-20); block-size: var(--control-s); padding: 0;
-  border: 0; border-radius: var(--radius-s); background: transparent; color: var(--muted); cursor: grab;
+.button.grip {
+  flex: none; display: inline-grid; place-items: center; inline-size: var(--console-size-20); min-inline-size: 0; block-size: var(--control-s); min-block-size: var(--control-s); padding: 0; margin: 0;
+  border: 0; border-radius: var(--radius-s); background: transparent; color: var(--muted); box-shadow: none; cursor: grab;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .grip .icon { fill: currentColor; stroke: none; }
-.grip:hover { color: var(--text); background: var(--surface-2); }
+.button.grip:hover { color: var(--text); background: var(--surface-2); }
 .grip:focus-visible { outline: var(--console-focus) solid var(--focus, var(--brand)); outline-offset: var(--console-size-2); }
 .sorting, .sorting * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 .sorting .dragging { position: relative; z-index: 2; box-shadow: var(--shadow-popover); }

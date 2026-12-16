@@ -187,7 +187,7 @@ function iconButton(name, label, onclick, cls = "") {
  * too) drags the item; ↑ and ↓ (← → as well) move it one place. moved(group, keys, key) gets the group's new order after
  * a drop or a key; the caller saves it and draws again. The grip never picks its item. */
 function grip(label) {
-  return h("button", { type: "button", class: "grip", title: label, "aria-label": label, "aria-roledescription": t("gripRole"),
+  return button({ class: "grip", title: label, "aria-label": label, "aria-roledescription": t("gripRole"),
     "aria-description": t("gripHint") }, icon("grip", 16));
 }
 function sortable(list, moved) {
@@ -207,11 +207,12 @@ function sortable(list, moved) {
     const g = e.target.closest?.(".grip"); if (!g || e.button > 0) return;
     const item = g.closest("[data-key]"); if (!item) return;
     e.preventDefault(); e.stopPropagation();
-    const start = keys(item).join("\n");
-    try { g.setPointerCapture(e.pointerId); } catch {}
+    const start = keys(item).join("\n"), id = e.pointerId;
     item.classList.add("dragging"); list.classList.add("sorting");
     const centre = (x) => { const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    // on the window, not the grip: moving the item in the page ends a pointer capture
     const move = (ev) => {
+      if (ev.pointerId !== id) return;
       ev.preventDefault();
       item.style.transform = "";
       const all = group(item), dist = (x) => { const [cx, cy] = centre(x); return Math.hypot(ev.clientX - cx, ev.clientY - cy); };
@@ -220,13 +221,14 @@ function sortable(list, moved) {
       const [cx, cy] = centre(item);
       item.style.transform = `translate(${Math.round(ev.clientX - cx)}px, ${Math.round(ev.clientY - cy)}px)`;
     };
-    const end = () => {
-      g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", end); g.removeEventListener("pointercancel", end);
+    const end = (ev) => {
+      if (ev.pointerId !== id) return;
+      removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
       item.classList.remove("dragging"); list.classList.remove("sorting"); item.style.transform = "";
       const ks = keys(item);
-      if (ks.join("\n") !== start) moved(item.dataset.sort, ks, item.dataset.key); else g.focus({ preventScroll: true });
+      if (ks.join("\n") !== start) moved(item.dataset.sort, ks, item.dataset.key); else item.querySelector(".grip")?.focus({ preventScroll: true });
     };
-    g.addEventListener("pointermove", move); g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+    addEventListener("pointermove", move, { passive: false }); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   });
   return list;
 }
