@@ -2998,7 +2998,8 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await check(win("codex:gpt", 1), left(fa ? "۰" : "0"), 0, "bad");
     // no number is never 0: the missing 5 hours is unavailable, a passed reset is being read again
     await expect(win("codex:wk", 0)).toHaveClass(/none/);
-    await expect(win("codex:wk", 0)).not.toContainText(/[0-9۰-۹]/);
+    await expect(win("codex:wk", 0).locator(".note")).not.toContainText(/[0-9۰-۹%٪]/);
+    await expect(win("codex:wk", 0).locator('[role="meter"]')).toHaveCount(0);
     await check(win("codex:wk", 1), left(fa ? "۵۰" : "50"), 50, "ok");
     await expect(page.locator('#acct-pop [data-choice="codex:bad"] .usage-why')).toContainText(fa ? "به‌موقع جواب نداد" : "did not answer in time");
     await expect(page.locator('#acct-pop [data-choice="codex:bad"] .meter')).toHaveCount(0);

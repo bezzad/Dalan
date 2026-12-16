@@ -16,6 +16,7 @@ static class CodexUsage
     static readonly ConcurrentDictionary<string, Task> Reading = new();
     static readonly ConcurrentDictionary<string, int> Gen = new();  // a new or removed sign-in: a late read is dropped
     static readonly SemaphoreSlim Slots = new(2);
+    static readonly string[] Windows = ["five_hour", "seven_day"];
 
     /// <summary>The account's sign-in changed (added, signed in again, removed): forget its numbers, drop a read under way.</summary>
     public static void Forget(string name)
@@ -52,13 +53,13 @@ static class CodexUsage
     static JsonObject Error(string code) => new() { ["error"] = code };
 
     /// <summary>A window whose reset time has passed is not known any more: never shown as a full or an empty quota.</summary>
-    static bool Passed(JsonObject d) => new[] { "five_hour", "seven_day" }.Any(k =>
+    static bool Passed(JsonObject d) => Windows.Any(k =>
         d.O(k) is { } w && w.ContainsKey("resets_at") && DateTimeOffset.TryParse(w.Str("resets_at"), out var at) && at <= DateTimeOffset.Now);
 
     static JsonObject Shown(JsonObject d)
     {
         var o = (JsonObject)d.DeepClone();
-        foreach (var k in new[] { "five_hour", "seven_day" })
+        foreach (var k in Windows)
             if (o.O(k) is { } w && w.ContainsKey("resets_at") && DateTimeOffset.TryParse(w.Str("resets_at"), out var at) && at <= DateTimeOffset.Now)
                 o[k] = new JsonObject { ["expired"] = true };
         return o;
