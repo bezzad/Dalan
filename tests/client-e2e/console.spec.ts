@@ -1,4 +1,4 @@
-// Rules: CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -788,6 +788,43 @@ test("CON-49 a long message with a photo stays above the phone keyboard", async 
   await input.blur();
   await page.evaluate(() => (window as any).fitKeyboard());
   await expect(page.locator(".tabs")).toBeVisible();
+});
+
+// CON-293: a small iPhone with Safari's bars leaves little room over the keyboard, and iOS pans the view (offsetTop). The
+// box with a photo tile and many lines stays inside the room, at least one line high, scrolls inside, and the caret's line
+// is always in sight: at the end, and in the middle.
+test("CON-293 a multi-line message with a photo stays above the keyboard, the caret's line in sight", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only a phone has this keyboard");
+  await openNewSession(page, "en", "light");
+  const width = await page.evaluate(() => visualViewport!.width);
+  await page.locator("#attach").evaluate(el => { (el as HTMLElement).hidden = false; el.innerHTML = '<span class="tile"></span>'; });
+  const input = page.locator("#input");
+  await input.focus();
+  await input.fill(Array.from({ length: 30 }, (_, i) => `line ${i + 1} of a long message`).join("\n"));
+  const inSight = () => input.evaluate((el: HTMLTextAreaElement) => {
+    const before = el.value.slice(0, el.selectionEnd).split("\n").length - 1, lh = parseFloat(getComputedStyle(el).lineHeight);
+    const pt = parseFloat(getComputedStyle(el).paddingTop), y = pt + before * lh;  // no wrapping: every line is short
+    return y >= el.scrollTop - 1 && y + lh <= el.scrollTop + el.clientHeight + 1;
+  });
+  for (const [seen, top] of [[320, 0], [290, 120], [420, 60]]) {
+    await page.evaluate(([h, t, w]) => (window as any).fitKeyboard(h, t, w), [seen, top, width]);
+    await expect(page.locator("body")).toHaveClass(/\bkb\b/);
+    for (const id of ["#input", "#btn-send", "#attach"]) {
+      await expect.poll(async () => { const b = (await page.locator(id).boundingBox())!; return b.y + b.height; }, `${id} at ${seen}`).toBeLessThanOrEqual(top + seen + 1);
+      expect((await page.locator(id).boundingBox())!.y).toBeGreaterThanOrEqual(top - 1);
+    }
+    const box = await input.evaluate((el: HTMLTextAreaElement) => ({ h: el.clientHeight, sh: el.scrollHeight, lh: parseFloat(getComputedStyle(el).lineHeight) }));
+    expect(box.h).toBeGreaterThanOrEqual(box.lh);  // at least one line
+    expect(box.sh).toBeGreaterThan(box.h);  // the rest scrolls inside the box
+    expect(await inSight()).toBe(true);  // typing at the end: the last line shows
+    await input.evaluate((el: HTMLTextAreaElement) => { el.scrollTop = el.scrollHeight; const at = el.value.indexOf("line 12 "); el.setSelectionRange(at, at); el.dispatchEvent(new Event("input")); });
+    expect(await inSight()).toBe(true);  // the caret in the middle: its line shows
+    await input.evaluate((el: HTMLTextAreaElement) => { el.setSelectionRange(el.value.length, el.value.length); });
+  }
+  await input.blur();
+  await page.evaluate(() => (window as any).fitKeyboard());
+  await expect(page.locator(".tabs")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 // CON-49: iOS lays the keyboard over the page; the browser cannot open a real one here, so the test hands fitKeyboard the
