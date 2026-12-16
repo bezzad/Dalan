@@ -1,5 +1,5 @@
-// Rules: CON-301, CON-239, CON-240, CON-241, CON-242, CON-243
-// m235 sections J and K: AI accounts (one grid of Claude, Codex and This PC cards, a grey tag and Add AI account, the add form a
+// Rules: CON-303, CON-302, CON-301, CON-239, CON-240, CON-241, CON-242, CON-243
+// m235 sections J and K: AI accounts (one grid of Claude and Codex cards, never the machine's own sign-in (CON-302), in the owner's order (CON-303), a grey tag and Add AI account, the add form a
 // card under the grid, a footer note on quotas) and the Models rows (icon, readable name, one line, round check), both languages.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -10,19 +10,23 @@ async function accounts(page: Page, lang: "en" | "fa", theme: "light" | "dark") 
     body.accounts = [{ name: "pc", label: "pc", added: "", note: "" }, { name: "work", label: "Work", added: "2026-12-01", note: "main account" }];
     body.default_account = "work";
     body.models = { ...body.models, codex_installed: true };
-    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "side", label: "Side", added: "2026-12-04", note: "", ready: true }];
-    body.default_codex_account = "pc";
+    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "side", label: "Side", added: "2026-12-04", note: "", ready: true },
+      { name: "gm", label: "GM", added: "2026-12-05", note: "", ready: true }];
+    body.default_codex_account = "gm";
+    body.account_order = { claude: [], codex: [] };
     await route.fulfill({ json: body });
   });
   await page.goto("/console/#settings/accounts");
-  await expect(page.locator("#card-accounts .acct-card")).toHaveCount(4);
+  await expect(page.locator("#card-accounts .acct-card")).toHaveCount(3);
 }
 
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-239 Claude, Codex and This PC are cards of one grid, with their provider, note, reset and default (${lang}, ${theme})`, async ({ page }) => {
+  test(`CON-239 CON-302 Claude and Codex accounts are cards of one grid, no machine sign-in, with their provider, note, reset and default (${lang}, ${theme})`, async ({ page }) => {
     await accounts(page, lang, theme);
     const grid = page.locator("#card-accounts .acct-grid");
-    await expect(grid.locator(".acct-card")).toHaveCount(4);
+    await expect(grid.locator(".acct-card")).toHaveCount(3);
+    await expect(grid.locator('.acct-card[data-account="pc"]')).toHaveCount(0);  // CON-302
+    await expect(page.locator("#card-accounts")).not.toContainText("This PC");
     await expect(page.locator('#set-home .set-row[data-page="codex"]')).toHaveCount(0);  // no "Codex accounts ›" row
     await page.evaluate(() => { S.usage = [{ name: "work", five_hour: { used: 30, resets_at: new Date(Date.now() + 2 * 3600e3).toISOString() }, seven_day: { used: 60, resets_at: new Date(Date.now() + 3 * 86400e3).toISOString() } }]; renderAccounts(); });
     const work = grid.locator('.acct-card[data-provider="claude"][data-account="work"]');
@@ -36,7 +40,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     const side = grid.locator('.acct-card[data-provider="codex"][data-account="side"]');
     await expect(side.locator(".acct-name small")).toHaveText("Codex · side");
     // CON-301: a Codex card shows what is left of its own quota, with "left" in words; no data is not 0
-    await page.evaluate(() => { S.codexUsage = [{ name: "side", five_hour: { used: 4, resets_at: new Date(Date.now() + 3600e3).toISOString() }, seven_day: { used: 100, resets_at: new Date(Date.now() + 86400e3).toISOString() } }, { name: "pc", error: "unsupported" }]; renderAccounts(); });
+    await page.evaluate(() => { S.codexUsage = [{ name: "side", five_hour: { used: 4, resets_at: new Date(Date.now() + 3600e3).toISOString() }, seven_day: { used: 100, resets_at: new Date(Date.now() + 86400e3).toISOString() } }, { name: "gm", error: "unsupported" }]; renderAccounts(); });
     await expect(side.locator(".acct-meters .meter")).toHaveCount(2);
     await expect(side.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "96% left" : "۹۶٪ مانده");
     await expect(side.locator(".acct-meters .meter").first()).toHaveClass(/\bok\b/);
@@ -44,11 +48,10 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(side.locator('.acct-meters .meter [role="meter"]').nth(1)).toHaveAttribute("aria-valuenow", "0");
     await expect(side.locator(".acct-limit")).toBeVisible();
     await expect(work.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "30% used" : "۳۰٪ مصرف‌شده");  // Claude: used
-    const pcCodex = grid.locator('.acct-card[data-provider="codex"][data-account="pc"]');
-    await expect(pcCodex.locator(".meter")).toHaveCount(0);
-    await expect(pcCodex.locator(".usage-why")).toBeVisible();
+    const gm = grid.locator('.acct-card[data-provider="codex"][data-account="gm"]');
+    await expect(gm.locator(".meter")).toHaveCount(0);
+    await expect(gm.locator(".usage-why")).toBeVisible();
     await expect(side.locator("button.edit-account")).toHaveCount(1);
-    await expect(grid.locator('.acct-card[data-account="pc"] button.edit-account')).toHaveCount(0);  // This PC: no Edit or Remove
     // one default per provider
     await expect(grid.locator('.acct-card.on[data-provider="claude"]')).toHaveCount(1);
     await expect(grid.locator('.acct-card.on[data-provider="codex"]')).toHaveCount(1);
@@ -58,6 +61,51 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await side.locator(".acct-pick").click();
     await expect(side).toHaveClass(/\bon\b/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test(`CON-303 the owner orders the accounts with the grip: drag and arrow keys, one order per engine (${lang}, ${theme})`, async ({ page }) => {
+    await accounts(page, lang, theme);
+    const saved: unknown[] = [];
+    await page.route("**/console/api/settings", async (route) => {
+      const body = route.request().postDataJSON();
+      saved.push(body.account_order);
+      await route.fulfill({ json: { account_order: { claude: [], codex: [], ...body.account_order } } });
+    });
+    const grid = page.locator("#card-accounts .acct-grid");
+    const order = (p: string) => grid.locator(`.acct-card[data-provider="${p}"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.account));
+    expect(await order("codex")).toEqual(["side", "gm"]);
+    await expect(grid.locator('.acct-card[data-provider="claude"] .grip')).toHaveCount(0);  // one Claude account: nothing to move
+    const gmGrip = grid.locator('.acct-card[data-account="gm"] .grip');
+    await expect(gmGrip).toHaveAttribute("aria-label", lang === "en" ? "Move GM" : "جابه‌جا کردن GM");
+    // the keyboard: ↑ moves gm one place up, keeps the focus, saves only the Codex order, says the place
+    await gmGrip.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => order("codex")).toEqual(["gm", "side"]);
+    expect(saved).toEqual([{ codex: ["gm", "side"] }]);
+    await expect(page.locator(".toast").last()).toContainText(lang === "en" ? "place 1 of 2" : "جای ۱ از ۲");
+    await expect(grid.locator('.acct-card[data-account="gm"] .grip')).toBeFocused();
+    await expect(grid.locator('.acct-card.on[data-provider="codex"]')).toHaveAttribute("data-account", "gm");  // the grip never picks
+    // a drag with the mouse puts it back
+    const from = await grid.locator('.acct-card[data-account="gm"] .grip').boundingBox();
+    const to = await grid.locator('.acct-card[data-account="side"]').boundingBox();
+    await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 8 });
+    await page.mouse.move(to!.x + to!.width - 4, to!.y + to!.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(() => order("codex")).toEqual(["side", "gm"]);
+    expect(saved.at(-1)).toEqual({ codex: ["side", "gm"] });
+    await expect(page.locator(".toast").filter({ hasText: lang === "en" ? "place 2 of 2" : "جای ۲ از ۲" })).toBeVisible();  // its answer is in
+    // a name with no account is ignored and a new account comes last
+    await page.evaluate(() => { S.st.account_order = { claude: [], codex: ["gone", "gm"] }; renderAccounts(); });
+    expect(await order("codex")).toEqual(["gm", "side"]);
+    // a refused save puts the old order back
+    await page.unroute("**/console/api/settings");
+    await page.route("**/console/api/settings", (route) => route.fulfill({ status: 400, json: { error: "no" } }));
+    await grid.locator('.acct-card[data-account="side"] .grip').focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(".toast.error").last()).toContainText("no");
+    await expect.poll(() => order("codex")).toEqual(["gm", "side"]);
   });
 
   test(`CON-240 the head is a grey tag and Add AI account, no refresh and no long text (${lang}, ${theme})`, async ({ page }) => {

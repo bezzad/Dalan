@@ -730,6 +730,62 @@ class Console(unittest.TestCase):
         self.assertTrue(p.name.endswith("-x_y.png"))
         self.assertEqual((p.read_bytes(), stat.S_IMODE(p.stat().st_mode)), (b"PNGDATA", 0o600))
 
+    # Rule: CON-304
+    def test_an_upload_in_pieces_goes_on_from_the_console_offset(self):
+        h, csrf = self.login()
+        H = {**h, "X-CSRF": csrf}
+        uploads = HOME / ".cache/dalan/console-uploads"
+        before = set(uploads.iterdir()) if uploads.exists() else set()
+        png = b"\x89PNG\r\n\x1a\n" + os.urandom(3000)
+        uid, total = os.urandom(12).hex(), len(png)
+        piece = lambda off, data, i=uid, n="paste.png": self.req("POST", f"/api/upload?name={n}&id={i}&offset={off}&total={total}", H, data)
+        st, _, d = piece(0, png[:1000])
+        self.assertEqual((st, json.loads(d)), (200, {"offset": 1000}))
+        # the line drops in the middle of the second piece: a body cut short never counts
+        sock = socket.create_connection(("127.0.0.1", self.port))
+        head = f"POST /api/upload?name=paste.png&id={uid}&offset=1000&total={total} HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n"
+        head += "".join(f"{k}: {v}\r\n" for k, v in H.items()) + "\r\n"
+        sock.sendall(head.encode() + png[1000:1400]); sock.close()
+        time.sleep(0.3)
+        # the page does not know: it asks again at a later offset, the console says where it is
+        st, _, d = piece(1400, png[1400:2000])
+        self.assertEqual((st, json.loads(d)["offset"]), (409, 1000))
+        st, _, d = piece(1000, png[1000:2000])
+        self.assertEqual((st, json.loads(d)), (200, {"offset": 2000}))
+        st, _, d = piece(1000, png[1000:2000])  # it landed, but its answer was lost
+        self.assertEqual((st, json.loads(d)["offset"]), (409, 2000))
+        st, _, d = piece(2000, png[2000:])  # the last piece: the same answer as a whole upload
+        up = json.loads(d)
+        self.assertEqual(st, 200)
+        self.assertTrue(up["image"].startswith("api/image?id="))
+        self.assertEqual(self.req("GET", "/" + up["image"], h)[2], png)
+        self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # pieces never on disk
+        self.assertEqual(piece(2000, png[2000:])[0], 409)  # finished: a new upload must start at 0
+        # a file in pieces lands in the uploads folder whole
+        fid, doc = os.urandom(12).hex(), b"%PDF" + os.urandom(1500)
+        total = len(doc)
+        self.assertEqual(piece(0, doc[:800], fid, "a.pdf")[0], 200)
+        st, _, d = piece(800, doc[800:], fid, "a.pdf")
+        self.assertEqual((st, Path(json.loads(d)["path"]).read_bytes()), (200, doc))
+        # a bad id or a piece past the end
+        self.assertEqual(piece(0, b"x", "nope")[0], 400)
+        self.assertEqual(self.req("POST", f"/api/upload?id={os.urandom(12).hex()}&offset=10&total=5", H, b"xx")[0], 400)
+
+    # Rule: CON-303 CON-304
+    def test_account_order_and_upload_settings_are_in_the_state(self):
+        h, csrf = self.login()
+        _, _, data = self.req("GET", "/api/state", h)
+        st = json.loads(data)
+        self.assertEqual(st["upload"], {"chunk_kb": 256, "tries": 5, "backoff": 1, "wait": 90})
+        self.assertEqual(st["account_order"], {"claude": [], "codex": []})
+        status, r = self.post("/api/settings", {"account_order": {"claude": ["work", "gone", "work"]}}, h, csrf)
+        self.assertEqual((status, r["account_order"]), (200, {"claude": ["work", "gone"], "codex": []}))
+        status, r = self.post("/api/settings", {"account_order": {"codex": ["side"]}}, h, csrf)
+        self.assertEqual(r["account_order"], {"claude": ["work", "gone"], "codex": ["side"]})  # one engine changes alone
+        for bad in ({"ollama": []}, {"claude": "work"}, {"claude": ["../x"]}, ["work"]):
+            self.assertEqual(self.post("/api/settings", {"account_order": bad}, h, csrf)[0], 400, bad)
+        self.post("/api/settings", {"account_order": {"claude": [], "codex": []}}, h, csrf)
+
     # Rule: CON-54
     def test_a_photo_stays_in_memory_and_goes_as_an_image_block(self):
         h, csrf = self.login()
