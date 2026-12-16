@@ -1,4 +1,4 @@
-// Rules: CON-236, CON-237, CON-238
+// Rules: CON-236, CON-237, CON-238, CON-308
 // m235 sections H and I: the Settings frame as the approved Console v2 prototype: the menu folds on a computer, a phone's list is
 // flat rows over lines, rows in a box have lines between them, Manage project is a small filled button.
 import { expect, test, type Page } from "@playwright/test";
@@ -57,6 +57,45 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
       const box = (await back.boundingBox())!;
       expect(box.x).toBeLessThanOrEqual(1);
       expect(Math.abs(box.x + box.width - 390)).toBeLessThanOrEqual(1);  // the divider runs edge to edge
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    });
+  });
+
+  test.describe(`CON-308 phone settings highlight (${lang}, ${theme})`, () => {
+    test.use({ viewport: { width: 390, height: 800 } });
+    test(`CON-308 a picked or hovered row lights up round, inside its line, with no tap rectangle (${lang}, ${theme})`, async ({ page }) => {
+      await open(page, lang, theme);
+      const rows = page.locator("#set-home .set-menu .set-row");
+      await expect(rows.first()).toBeVisible();
+      const look = (i: number) => rows.nth(i).evaluate((e) => {
+        const c = getComputedStyle(e), b = getComputedStyle(e, "::before"), r = e.getBoundingClientRect();
+        const probe = document.createElement("i"); probe.style.background = "var(--brand-soft)"; document.body.append(probe);
+        const soft = getComputedStyle(probe).backgroundColor; probe.style.background = "var(--surface-2)";
+        const s2 = getComputedStyle(probe).backgroundColor; probe.remove();
+        return { rowBg: c.backgroundColor, tap: c.getPropertyValue("-webkit-tap-highlight-color"), bg: b.backgroundColor, radius: parseFloat(b.borderTopLeftRadius),
+          radiusEnd: parseFloat(b.borderBottomRightRadius), bottomGap: r.bottom - (r.top + parseFloat(b.top) + parseFloat(b.height)), soft, s2,
+          line: /inset/.test(c.boxShadow), h: Math.round(r.height) };
+      });
+      // the picked row (as the computer's menu marks it)
+      await rows.nth(1).evaluate((e) => e.setAttribute("aria-current", "page"));
+      const picked = await look(1);
+      expect(picked.rowBg).toBe("rgba(0, 0, 0, 0)");  // never the whole row, square
+      expect(picked.bg).toBe(picked.soft);
+      expect(picked.radius).toBeGreaterThanOrEqual(8);
+      expect(picked.radiusEnd).toBeGreaterThanOrEqual(8);
+      expect(picked.bottomGap).toBeGreaterThanOrEqual(1);  // the line under the row stays whole
+      expect(picked.line).toBe(true);
+      expect(picked.h).toBeGreaterThanOrEqual(58);
+      expect(["rgba(0, 0, 0, 0)", "transparent"]).toContain(picked.tap);
+      // the pointer over a row
+      await rows.nth(3).hover();
+      const over = await look(3);
+      expect(over.rowBg).toBe("rgba(0, 0, 0, 0)");
+      expect(over.bg).toBe(over.s2);
+      expect(over.radius).toBeGreaterThanOrEqual(8);
+      // a row at rest shows nothing
+      const rest = await look(5);
+      expect(rest.bg).toBe("rgba(0, 0, 0, 0)");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     });
   });
