@@ -1,4 +1,4 @@
-// Rules: CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -3054,6 +3054,66 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await check(win("work", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
     await check(win("gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
     await check(win("claude:work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
+  });
+}
+
+// CON-310: the local models never leave the account menu: always last, after every online account (a Codex chat too),
+// with their own grip and saved order, the same order in the model menu.
+for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-310 the local models are last in the account menu and the owner orders them (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "work", label: "Work", added: "", note: "" }, { name: "home", label: "Home", added: "", note: "" });
+      state.models = { ...state.models, codex_installed: true, engines_off: [], claude: [...state.models.claude, "ollama:qwen3", "ollama:gemma4"] };
+      state.codex_accounts = [{ name: "gpt", label: "GPT", added: "", note: "", ready: true }];
+      state.account_order = { claude: [], codex: [], local: [] };
+      await route.fulfill({ json: state });
+    });
+    const saved: unknown[] = [];
+    await page.route("**/console/api/settings", async route => {
+      const body = route.request().postDataJSON();
+      saved.push(body.account_order);
+      await route.fulfill({ json: { account_order: { claude: [], codex: [], local: [], ...body.account_order } } });
+    });
+    await page.route("**/console/api/stream", async route => {
+      if ((route.request().postData() ?? "").includes("codex")) await route.fulfill({ json: {} }); else await route.fallback();
+    });
+    await openNewSession(page, lang, theme);
+    await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
+    await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', account: 'work', codex_account: 'gpt', busy: false, cwd: S.cwd })");
+    const choices = () => page.locator("#acct-pop .account-option").evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.choice));
+    await page.locator("#btn-usage").click();
+    // the online accounts first (Claude, then Codex), the local models last under their own heading
+    expect(await choices()).toEqual(["work", "home", "codex:gpt", "ollama:qwen3", "ollama:gemma4"]);
+    await expect(page.locator("#acct-pop .menu-group").last()).toHaveText(lang === "fa" ? "مدل‌های محلی (Ollama)" : "Local models (Ollama)");
+    const qwen = page.locator('#acct-pop [data-choice="ollama:qwen3"]');
+    await expect(qwen).toHaveAttribute("data-sort", "local");
+    await expect(qwen.locator(".grip")).toHaveAttribute("aria-label", lang === "fa" ? "جابه‌جا کردن qwen3" : "Move qwen3");
+    // ↓ moves qwen3 below gemma4, only among the local models, and saves only their order
+    await qwen.locator(".grip").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(choices).toEqual(["work", "home", "codex:gpt", "ollama:gemma4", "ollama:qwen3"]);
+    expect(saved).toEqual([{ local: ["ollama:gemma4", "ollama:qwen3"] }]);
+    await expect(page.locator('#acct-pop [data-choice="ollama:qwen3"] .grip')).toBeFocused();
+    expect(await page.evaluate("S.model")).toBe("default");  // the grip never picks
+    // ↓ on the last local model does nothing: it never goes above or below the online accounts
+    await page.keyboard.press("ArrowDown");
+    expect(saved).toHaveLength(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    // the model menu lists them in the same order
+    await page.locator("#chat-model").click();
+    expect(await page.locator('#model-pop .model-option[data-model^="ollama:"]').evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.model)))
+      .toEqual(["ollama:gemma4", "ollama:qwen3"]);
+    await page.keyboard.press("Escape");
+    // a Codex chat keeps them too, last; a tap brings the chat back to Claude on the local model
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'work', codex_account: 'gpt', busy: false, cwd: S.cwd })");
+    await page.locator("#btn-usage").click();
+    expect(await choices()).toEqual(["gpt", "claude:work", "claude:home", "ollama:gemma4", "ollama:qwen3"]);
+    await page.locator('#acct-pop [data-choice="ollama:gemma4"] .selection-row').click();
+    await expect.poll(() => page.evaluate("S.engine")).toBe("claude");
+    await expect.poll(() => page.evaluate("S.model")).toBe("ollama:gemma4");
   });
 }
 
