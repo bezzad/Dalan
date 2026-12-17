@@ -50,10 +50,7 @@ test("CON-172 a tap opens the keyboard and the keys go straight to the shell", a
   await expect.poll(async () => { const b = (await page.locator(".keys").boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(half + 1);
   await expect.poll(() => page.evaluate("S.term.rows")).toBeLessThan(rows);  // refitted to the smaller screen
   await expect.poll(() => page.evaluate("S.term.buffer.active.viewportY === S.term.buffer.active.baseY")).toBe(true);
-  const cursor = await page.evaluate(() => {
-    const b = (window as any).S.term.buffer.active, rows = document.querySelector("#term .xterm-rows")!.children;
-    return rows[b.cursorY].getBoundingClientRect().bottom;
-  });
+  const cursor = await page.evaluate("document.querySelector('#term .xterm-rows').children[S.term.buffer.active.cursorY].getBoundingClientRect().bottom") as number;
   const term = (await page.locator("#term").boundingBox())!;
   expect(cursor).toBeLessThanOrEqual(term.y + term.height + 1);
   expect(cursor).toBeLessThanOrEqual(half);
