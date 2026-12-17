@@ -27,11 +27,9 @@ The shell stays the real one.
 
 ### Requirement: CON-172 Typed input is never shown or kept
 The owner SHALL type straight into the shell screen: every key SHALL go to the shown shell as it is pressed, so the
-shell's own keys work (history, Tab, line editing, Ctrl keys, full-screen programs). On a touch screen a tap on the
-screen SHALL open the phone keyboard; the key bar's sticky Shift and Ctrl SHALL change the next typed key; while the
-keyboard is open the screen SHALL sit above it with the cursor's line in view (CON-49). The hidden field the screen types
-into SHALL use text of at least 16 px, so a phone never zooms on it. Nothing typed SHALL be kept (browser storage, the
-console, logs) or shown outside the shell's own screen; a password stays hidden by the shell's own echo.
+shell's own keys work. On a touch screen a tap on the screen SHALL open the phone keyboard, and the key bar's Shift and
+Ctrl SHALL change the next key. The screen's hidden field SHALL use text of at least 16 px. Nothing typed SHALL be kept
+(browser storage, the console, logs) or shown outside the shell's own screen.
 
 #### Scenario: A sudo password
 - **WHEN** a shell runs `sudo` and asks for the password, and the owner types it in the screen and presses Enter
