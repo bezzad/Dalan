@@ -155,15 +155,6 @@ function consoleAnswer(request, response, path) {
     streams.add(response); response.on("close", () => streams.delete(response));
     return true;
   }
-  if (path === "/console/test/term-event" && request.method === "POST") {  // CON-172: a test plays the console's shell events
-    let text = "";
-    request.on("data", part => { text += part; });
-    request.on("end", () => {
-      for (const s of termStreams) s.write(`data: ${text}\n\n`);
-      response.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true}');
-    });
-    return true;
-  }
   if (path === "/console/api/stream") {  // CON-113: like the console, every message the page sends is answered with an ack
     let text = "";
     request.on("data", part => { text += part; });
