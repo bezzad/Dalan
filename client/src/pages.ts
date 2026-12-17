@@ -2,6 +2,7 @@
 // The owner may change these texts; a lawyer should read them before the public launch (DESIGN section 13).
 
 import { dashboardAddress, dashboardPath } from "./settings/model.ts";
+import { codeIn } from "./botPasskey.ts";
 import { stripLogos } from "./logos.ts";
 
 export type Lang = "fa" | "en";
@@ -37,6 +38,14 @@ export function botPageUsername(path: string): string | null {
   // A bot username starts with a letter (REL-36), so "/bots/7" is no bot page.
   const name = /^\/bots\/([A-Za-z][A-Za-z0-9_]*)$/.exec(path)?.[1];
   return name && name !== "new" ? name : null;
+}
+
+/** CLI-81, CLI-187: a check started before the dashboard fix still comes back to /bots/<username>. */
+export function dashboardRedirect(path: string, search: string, hash: string): string | null {
+  const moved = dashboardAddress(path);
+  if (!moved) return null;
+  // Only the bot page consumes this fragment. takeCode removes it before the first bot request.
+  return moved + search + (botPageUsername(path) && codeIn(hash) ? hash : "");
 }
 
 export function pageFor(path: string, loggedIn: boolean): Page {

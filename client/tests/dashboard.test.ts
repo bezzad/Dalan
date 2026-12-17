@@ -1,4 +1,4 @@
-// Rules: CLI-81, CLI-82, CLI-83, CLI-92, CLI-118, CLI-177
+// Rules: CLI-187, CLI-81, CLI-82, CLI-83, CLI-92, CLI-118, CLI-177
 // The dashboard: groups by role, addresses, the old addresses, "Not found" for admin pages; the admin overview and settings
 // rows; the second factor in the app. The logic is pure; the screens are checked by their source.
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts, type TextKey } from "../src/i18n.ts";
 import { glyphs } from "../src/icon.ts";
-import { pageFor } from "../src/pages.ts";
+import { dashboardRedirect, pageFor } from "../src/pages.ts";
 import { settingGroups, settingMatches, settingName, type Setting } from "../src/panels.ts";
 import { dashboardAddress, dashboardMenu, dashboardTarget, sectionPath, sections, type SettingsUser } from "../src/settings/model.ts";
 import { isTotpStep, recoveryFile, totpTicketIn } from "../src/totp.ts";
@@ -58,11 +58,18 @@ test("CLI-81 the old addresses move into the dashboard, with their query", () =>
   ];
   for (const [from, to] of moves) assert.equal(dashboardAddress(from), to, from);
   for (const other of ["/", "/@mofidbot", "/privacy", "/dashboard/chats", "/guide/bot"]) assert.equal(dashboardAddress(other), null, other);
-  const main = source("../src/main.ts");
-  assert.match(main, /const moved = dashboardAddress\(location\.pathname\);\n\s*if \(moved\) history\.replaceState\(null, "", moved \+ location\.search\);/);
+  assert.equal(dashboardRedirect("/account/security", "?merge=1", ""), "/dashboard/security?merge=1");
   // A visitor at an old or new address is asked to log in; after it, the address moves.
   for (const path of ["/admin", "/dashboard", "/dashboard/admin/users", "/account/profile"]) assert.equal(pageFor(path, false), "login", path);
   for (const path of ["/dashboard", "/dashboard/chats", "/dashboard/bots/new"]) assert.equal(pageFor(path, true), "dashboard", path);
+});
+
+test("CLI-187 only a bot page keeps its passkey return through the dashboard move", () => {
+  const hash = "#passkey=" + "a".repeat(43);
+  assert.equal(dashboardRedirect("/bots/homebot", "?from=check", hash), "/dashboard/bots/homebot?from=check" + hash);
+  assert.equal(dashboardRedirect("/bots/homebot", "", "#passkey=short"), "/dashboard/bots/homebot");
+  assert.equal(dashboardRedirect("/bots/new", "", hash), "/dashboard/bots/new");
+  assert.equal(dashboardRedirect("/account/security", "", hash), "/dashboard/security");
 });
 
 test("CLI-81 My bots inside the frame; a common user sees it with the next step (CLI-23)", () => {

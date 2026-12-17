@@ -11,7 +11,7 @@ import { Language, type TextKey } from "./i18n.ts";
 import { Live } from "./live.ts";
 import { loginErrorKey, loginScreen, markReturning } from "./login.ts";
 import { askedNext, clearNext, loginTarget, rememberNext, startsAtTop, takeNext } from "./next.ts";
-import { initial, pageFor } from "./pages.ts";
+import { dashboardRedirect, initial, pageFor } from "./pages.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
 import { toastRegion } from "./toast.ts";
@@ -22,7 +22,7 @@ import { totpTicketIn } from "./totp.ts";
 import { appLinksFor, Chats, loadsAnew } from "./messages.ts";
 import { authorizeScreen } from "./authorize.ts";
 import { dashboardScreen } from "./settings/index.ts";
-import { dashboardAddress, menuSecondLine, userMenuGroups } from "./settings/model.ts";
+import { menuSecondLine, userMenuGroups } from "./settings/model.ts";
 import { Theme, themeButton } from "./theme.ts";
 import { sendView, viewCounter } from "./views.ts";
 import { keepMenusInside } from "./menuFit.ts";
@@ -229,8 +229,8 @@ function publicPage(page: PublicPage, loggedIn: boolean): HTMLElement {
 function route(): void {
   if (!app) return;
   // CLI-81: the old addresses (/chats, /bots, /apps, /account/..., /admin) now live in the dashboard; links to them still work.
-  const moved = dashboardAddress(location.pathname);
-  if (moved) history.replaceState(null, "", moved + location.search);
+  const moved = dashboardRedirect(location.pathname, location.search, location.hash);
+  if (moved) history.replaceState(null, "", moved);
   const page = pageFor(location.pathname, true);
   const username = /^\/@([^/]+)$/.exec(decodeURIComponent(location.pathname))?.[1];
   screen = publicPages.includes(page)
