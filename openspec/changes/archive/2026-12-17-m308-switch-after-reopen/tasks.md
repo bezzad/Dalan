@@ -6,4 +6,4 @@
 - [x] 2.1 `Chat.Open`: a reopened session takes its kept limit (`Resume.PausedUntil`)
 
 ## 3. Ship
-- [ ] 3.1 PR, pr-checks green, merge; agent-release green; the new agent has the change
+- [x] 3.1 PR, pr-checks green, merge; agent-release green; the new agent has the change
