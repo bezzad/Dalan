@@ -1,4 +1,4 @@
-// Rules: CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -3114,6 +3114,44 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator('#acct-pop [data-choice="ollama:gemma4"] .selection-row').click();
     await expect.poll(() => page.evaluate("S.engine")).toBe("claude");
     await expect.poll(() => page.evaluate("S.model")).toBe("ollama:gemma4");
+// CON-312: a Codex chat's header button shows its Codex account's rings and what is left, with no menu open.
+for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
+  test(`CON-312 a Codex chat's header shows its quota left (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.models = { ...state.models, codex_installed: true, engines_off: [] };
+      state.codex_accounts = [{ name: "gpt", label: "gpt", added: "", note: "", ready: true }, { name: "bad", label: "bad", added: "", note: "", ready: true }];
+      await route.fulfill({ json: state });
+    });
+    let asked = 0;
+    await page.route("**/console/api/codex-usage*", route => { asked++; return route.fulfill({ json: [
+      { name: "gpt", five_hour: { used: 4, resets_at: soon(2) }, seven_day: { used: 30, resets_at: soon(90) } }, { name: "bad", error: "timeout" }] }); });
+    await openNewSession(page, lang, theme);
+    await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'gpt', busy: false, cwd: S.cwd })");
+    const fa = lang === "fa", d = (n: string) => fa ? n.replace(/\d/g, (x) => "۰۱۲۳۴۵۶۷۸۹"[+x]) : n;
+    const chip = page.locator("#btn-usage");
+    await expect.poll(() => asked).toBeGreaterThan(0);  // read for the header, no menu open
+    await expect(page.locator("#acct-pop")).toBeHidden();
+    await expect(chip.locator(".acct-label")).toHaveText("gpt");
+    await expect(chip.locator(".ring circle.value")).toHaveCount(2);
+    await expect(chip.locator('.usage-num [data-window="five-hour"]')).toHaveText(d("96") + "%");
+    await expect(chip.locator('.usage-num [data-window="seven-day"]')).toHaveText(d("70") + "%");
+    await expect(chip.locator('.usage-num [data-window="five-hour"]')).toHaveClass(/\bok\b/);  // coloured by what is used
+    const title = await chip.getAttribute("title");
+    expect(title).toContain(fa ? `${d("96")}٪ مانده` : "96% left");
+    expect(title).toContain(fa ? `${d("70")}٪ مانده` : "70% left");
+    expect(await chip.getAttribute("aria-label")).toContain(fa ? "مانده" : "left");
+    const box = await chip.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // no numbers: "–", never 0
+    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'pc', codex_account: 'bad', busy: false, cwd: S.cwd })");
+    await expect(chip.locator(".usage-num")).toHaveText("– · –");
+    await expect(chip.locator(".ring circle.value")).toHaveCount(0);
   });
 }
 
