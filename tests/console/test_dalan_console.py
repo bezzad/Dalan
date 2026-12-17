@@ -3177,6 +3177,24 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         errors = [e["text"] for e in seen if e.get("t") == "error"]
         self.assertEqual(errors, ["Codex: cannot reach the model's server: check this PC's network, DNS, proxy or VPN"], seen)
 
+    # Rule: CON-313
+    def test_a_claude_chat_shows_its_codex_turns_in_its_history(self):
+        h, _ = self.login()
+        sid = "c3130000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "three emails came in")
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(sid=sid, engine="claude", model="default", effort="default", mode="default", codex_account="pc")
+        s.until(lambda e: e.get("t") == "state")
+        s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+        s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+        s.send({"t": "send", "text": "keep me after the emails"})
+        s.until(lambda e: e.get("t") == "done")
+        s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        said = [(i["kind"], i.get("text")) for i in items if i["kind"] in ("user", "assistant")]
+        # the owner's message and Codex's answer stay, after the Claude part, never only the old Claude talk
+        self.assertEqual(said, [("user", "three emails came in"), ("assistant", "باشه"), ("user", "keep me after the emails"), ("assistant", "codex ok")], items)
+
     # Rule: CON-296
     def test_a_codex_chat_is_listed_reopened_and_resumed_on_codex(self):
         h, csrf = self.login()
