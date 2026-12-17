@@ -648,8 +648,8 @@ The console SHALL have a Token history page, opened from ⚙︎ Settings and the
 ### Requirement: CON-75 One account menu for the app and for a chat
 The console SHALL have one account menu for a chat, opened from the header's usage rings in the chat (CON-119); outside a
 chat the header shows the app's default (CON-182). A chat's pick SHALL NOT change the app's default. Its rows SHALL be the
-Claude accounts with their usage, in the owner's order (CON-303), then the local models that are on; never `pc`
-(CON-302). The menu SHALL fit the screen.
+Claude accounts with their usage, in the owner's order (CON-303), then the Codex accounts (CON-271), and always last
+the local models that are on, in their own order (CON-310); never `pc` (CON-302). The menu SHALL fit the screen.
 
 #### Scenario: A chat goes on with a local model
 - **GIVEN** a Claude session and a local model that is on
@@ -3409,3 +3409,18 @@ width from 320px up, in Persian and English, with no sideways scroll. A long tit
 - **GIVEN** a cleared chat with 40 threads whose titles are longer than the screen, some Persian with English inside
 - **WHEN** it is shown at 320px or 390px and the fold is opened
 - **THEN** the block and every line end inside the screen, each title is cut with "…" and the page does not scroll sideways
+
+### Requirement: CON-310 The local models stay last in the account menu
+Every account menu of a chat (Claude or Codex) SHALL list the local models that are on, always last, after every online
+account, under "Local models (Ollama)". With more than one, each SHALL have the grip (CON-303), moving it only among the
+local models; the order SHALL be saved in `account_order.local` and used by the model menu and ⚙︎ Models too.
+
+#### Scenario: Last, and ordered by the owner
+- **GIVEN** a Claude chat with the accounts work and home, the Codex account gpt and the local models qwen3 and gemma4
+- **WHEN** the owner opens the chat's account menu and presses ↓ on qwen3's grip
+- **THEN** the rows are work, home, gpt, gemma4, qwen3; only `account_order.local` is saved; the model menu lists gemma4, then qwen3
+
+#### Scenario: A Codex chat
+- **GIVEN** a Codex chat and a local model that is on
+- **WHEN** the owner opens its account menu and taps the local model
+- **THEN** the model is the last row, and the chat goes back to Claude on it
