@@ -2332,6 +2332,41 @@ class Console(unittest.TestCase):
         finally:
             self.resume_end(s, main)
 
+    # Rule: CON-314
+    def test_a_limited_main_chat_opened_again_goes_on_after_an_account_switch(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
+        self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        go_on = lambda: [x for x in fake_log() if "Continue where you stopped" in str((x.get("message") or {}).get("content", ""))]
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "ro1", "text": f"hit limit {int(t0) + 4 * 3600}"})
+            s.until(lambda e: e.get("t") == "done")
+            for _ in range(100):
+                if self.audit_events("main_paused", sid=[main]):
+                    break
+                time.sleep(0.1)
+            self.assertTrue(self.audit_events("main_paused", sid=[main]))
+            s.send({"t": "close"}); s.close(); time.sleep(0.5)  # closed, as by the idle close
+            s, _, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+            s.until(lambda e: e.get("t") == "state" and e.get("limited"), timeout=5)  # it opens as limited (CON-98)
+            self.assertEqual(go_on(), [])
+            s.send({"t": "account", "name": "rs2"})
+            s.until(lambda e: e.get("t") == "state" and e.get("account") == "rs2")
+            for _ in range(100):
+                if go_on():
+                    break
+                time.sleep(0.1)
+            self.assertEqual(len(go_on()), 1)  # told to go on, once
+            self.assertTrue(self.audit_events("account_switch", sid=[main], new=["rs2"]))
+            self.assertTrue(all(e.get("resumed") for e in self.audit_events("account_switch", sid=[main], new=["rs2"])))
+        finally:
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs2"})
+            self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
     # Rule: CON-227
     def test_many_paused_threads_resume_by_priority_one_at_a_time(self):
         main = self.resume_setup()
