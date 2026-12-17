@@ -4,8 +4,7 @@
 A private bot's page (CLI-154) SHALL have a "Login with Passkey" switch (REL-69) with the grey line "The chat opens only
 after your passkey, not with a normal login." With no `passkey_site` it SHALL be disabled, with "First make a console
 site with a passkey." and a small "Console guide" button. On or off SHALL go to the check on the console site (SITE-64)
-and come back to the page; off asks first. After Private changes, the page SHALL take the whole bot from the server's
-answer (`passkey` and `passkey_site` too).
+and come back to the page; off asks first.
 
 #### Scenario: No console site
 - **GIVEN** a private bot whose owner has no site in mode passkey
@@ -20,4 +19,5 @@ answer (`passkey` and `passkey_site` too).
 #### Scenario: Made private on the page
 - **GIVEN** a public bot and a console site with a passkey
 - **WHEN** the owner turns Private on, on the bot's page
-- **THEN** the Passkey card shows at once with the switch enabled, with no reload
+- **THEN** the page takes the whole bot from the answer (`passkey_site` too), and the Passkey card shows at once with
+  the switch enabled, with no reload

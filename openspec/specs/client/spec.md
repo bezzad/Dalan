@@ -2688,6 +2688,12 @@ and come back to the page; off asks first.
 - **WHEN** the owner turns the switch on and confirms on the console site
 - **THEN** the page comes back with the switch on and the recovery codes once
 
+#### Scenario: Made private on the page
+- **GIVEN** a public bot and a console site with a passkey
+- **WHEN** the owner turns Private on, on the bot's page
+- **THEN** the page takes the whole bot from the answer (`passkey_site` too), and the Passkey card shows at once with
+  the switch enabled, with no reload
+
 ### Requirement: CLI-188 A locked chat
 When find answers `passkey_required` (REL-70), the chat SHALL show the bot's icon and name in the header and one card in
 place of the messages: "This bot opens with your passkey." and a primary "Confirm with passkey" button that goes to the
