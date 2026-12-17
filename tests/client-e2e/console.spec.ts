@@ -4312,6 +4312,47 @@ for (const lang of ["en", "fa"] as const) for (const width of [320, 390]) {
   });
 }
 
+// Rule: CON-315
+for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] as const) {
+  test(`CON-315 confirm a Codex summary from the button or command (${lang}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await openNewSession(page, lang, theme);
+    await expect.poll(() => page.evaluate("S.busy")).toBe(false);
+    const sent: string[] = [];
+    await page.route("**/console/api/stream", async route => {
+      const msgs = JSON.parse(route.request().postData() || "{}").msgs || [];
+      sent.push(...msgs.map((m: { t: string }) => m.t));
+      await route.fulfill({ json: {} });
+    });
+    await page.evaluate(`S.st.models = { ...S.st.models, codex_installed: true, engines_off: [], codex: ["default", "gpt-6.3-astra"] };
+      onEvent({ t: 'state', engine: 'codex', model: 'gpt-6.3-astra', effort: 'default', sid: 'codex-315', busy: false, cwd: S.cwd })`);
+    const btn = page.locator("#btn-clear");
+    await expect(page.locator("#btn-ctx")).toBeHidden();
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-label", lang === "fa" ? "خلاصه و پاک‌سازی" : "Summarize and clear");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const command of [false, true]) {
+      const request = async () => {
+        if (!command) return btn.click();
+        await page.locator("#input").fill("/compact");
+        await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+      };
+      const dialog = page.locator("dialog[open]");
+      await request();
+      await dialog.locator("button:not(.primary)").click();
+      expect(sent).toEqual([]);
+      await request();
+      await dialog.locator(".primary").click();
+      await expect.poll(() => sent.slice()).toEqual(["clear"]);
+      await expect(btn).toHaveAttribute("aria-busy", "true");
+      await page.evaluate("onEvent({ t: 'clear', state: 'done', summary: { open: ['Next'], decisions: [], questions: [] } })");
+      await expect(page.locator("#messages .chat-summary")).toContainText("Next");
+      await expect(page.locator("#input")).toHaveValue("");
+      sent.length = 0;
+    }
+  });
+}
+
 // CON-272..CON-274: Summarize and clear: it asks first, the button is busy, a message sent meanwhile waits in the box,
 // then the chat shows only the summary block: the console's thread lines (state, PR and version) and Claude's lists.
 for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
