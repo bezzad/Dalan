@@ -1,0 +1,4 @@
+## 1. CON-315
+- [ ] 1.1 Add failing console and browser coverage for native, mixed and failed Codex summaries.
+- [ ] 1.2 Summarize merged history on the selected Codex model and continue from a saved summary.
+- [ ] 1.3 Connect the existing confirmation to the button and Codex command and update both console guides.
