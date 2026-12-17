@@ -88,6 +88,15 @@ images = [a[8:] for a in argv if a.startswith("--image=")]  # CON-54: the photos
 seen = [{"path": p, "mode": oct(os.stat(p).st_mode & 0o777), "bytes": open(p, "rb").read().hex()} for p in images]
 with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
     f.write(json.dumps({"argv": argv, "prompt": prompt, "images": seen, "home": home, "path": os.environ.get("PATH", "")}) + "\n")
+if "--ephemeral" in argv:  # CON-315: no rollout, even if the quoted chat contains "keep me"
+    print(json.dumps({"type": "thread.started", "thread_id": "temporary"}), flush=True)
+    summary = ("The login fix is half done.\n<owner-summary>\n<open>- Finish login</open>\n"
+               "<decisions>- Keep blue</decisions>\n<questions></questions>\n</owner-summary>")
+    if "invalid summary" in prompt:
+        summary = "<owner-summary><open>partial</open></owner-summary>"
+    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": summary}}), flush=True)
+    print(json.dumps({"type": "turn.completed"}), flush=True)
+    sys.exit(1 if "failed summary" in prompt else 0)
 thread = "th-1"
 if "keep me" in prompt or "resume" in argv:  # CON-296: a real Codex thread id, and its rollout file as Codex writes it
     cwd = argv[argv.index("-C") + 1]

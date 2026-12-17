@@ -1403,6 +1403,104 @@ class Console(unittest.TestCase):
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+    # Rule: CON-315, CON-273, CON-274
+    def test_codex_summary_keeps_the_session_and_restarts_from_the_summary(self):
+        s, h, _ = self.chat(cwd=str(WORK), account="pc", engine="codex", model="gpt-6.3-astra", codex_account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "text": "keep me before the summary"})
+            sid = s.until(lambda e: e.get("t") == "init" and e.get("sid"))[0]["sid"]
+            s.until(lambda e: e.get("t") == "done")
+            (TMP / "codex.log").write_text("")
+            s.send({"t": "clear"}, {"t": "send", "text": "keep me after the summary", "id": "c315"})
+            first, _ = s.until(lambda e: e.get("t") == "clear")
+            self.assertEqual(first["state"], "start")
+            ack, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "c315")
+            self.assertTrue(ack.get("queued"))
+            end, seen = s.until(lambda e: e.get("t") == "clear")
+            self.assertFalse(any(x.get("t") == "assistant" for x in seen))
+            self.assertEqual(end["state"], "done")
+            self.assertEqual([end["summary"][k] for k in ("open", "decisions", "questions")], [["Finish login"], ["Keep blue"], []])
+            s.until(lambda e: e.get("t") == "done")
+            summary, new = [x for x in codex_log() if "prompt" in x]
+            self.assertIn("--ephemeral", summary["argv"])
+            self.assertIn("read-only", summary["argv"])
+            self.assertIn("keep me before the summary", summary["prompt"])
+            self.assertIn("codex ok", summary["prompt"])
+            self.assertNotIn("a.txt", summary["prompt"])
+            self.assertNotIn("resume", new["argv"])
+            self.assertIn("The login fix is half done.", new["prompt"])
+            self.assertNotIn("keep me before", new["prompt"])
+            self.assertTrue(new["prompt"].endswith("keep me after the summary"))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+        self.assertEqual(items[0], end["summary"])
+        self.assertEqual([i["text"] for i in items if i["kind"] in ("user", "assistant")], ["keep me after the summary", "codex ok"])
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            st, _ = s.until(lambda e: e.get("t") == "state")
+            self.assertEqual((st["sid"], st["engine"]), (sid, "codex"))
+            s.send({"t": "send", "text": "again"})
+            s.until(lambda e: e.get("t") == "done")
+            resumed = [x for x in codex_log() if "prompt" in x][-1]
+            self.assertNotEqual(resumed["argv"][resumed["argv"].index("resume") + 1], sid)
+            self.assertNotIn("The login fix is half done.", resumed["prompt"])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-315, CON-313
+    def test_codex_summary_sees_both_engines_and_uses_the_pending_pick(self):
+        sid = "c3150000-bbbb-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "Claude part")
+        s, h, _ = self.chat(sid=sid, account="pc", engine="claude", model="default", mode="default", codex_account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "codex", "model": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+            s.send({"t": "send", "text": "keep me Codex part"})
+            s.until(lambda e: e.get("t") == "done")
+            self.back_to_claude(s)
+            s.send({"t": "send", "text": "hi"})
+            ev, _ = s.until(lambda e: e.get("t") == "permission")
+            s.send({"t": "config", "engine": "codex", "model": "gpt-6.3-astra"}, {"t": "perm", "id": ev["id"], "allow": True})
+            s.until(lambda e: e.get("t") == "done")
+            (TMP / "codex.log").write_text("")
+            s.send({"t": "clear"})
+            end, _ = s.until(lambda e: e.get("t") == "clear" and e["state"] != "start")
+            self.assertEqual(end["state"], "done")
+            run, = [x for x in codex_log() if "prompt" in x]
+            self.assertIn("gpt-6.3-astra", run["argv"])
+            self.assertLess(run["prompt"].index("Claude part"), run["prompt"].index("keep me Codex part"))
+            self.assertEqual(run["prompt"].count("Claude part"), 1)
+            self.assertNotIn("[Console memory and rules:]", run["prompt"])
+            items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+            self.assertEqual(items, [end["summary"]])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-315
+    def test_codex_summary_failure_keeps_the_original_chat(self):
+        for reason in ("invalid summary", "failed summary"):
+            s, h, _ = self.chat(cwd=str(WORK), account="pc", engine="codex", model="default", codex_account="pc")
+            try:
+                s.until(lambda e: e.get("t") == "state")
+                s.send({"t": "send", "text": "keep me " + reason})
+                sid = s.until(lambda e: e.get("t") == "init" and e.get("sid"))[0]["sid"]
+                s.until(lambda e: e.get("t") == "done")
+                history = lambda: json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
+                before = history()
+                s.send({"t": "clear"})
+                self.assertEqual(s.until(lambda e: e.get("t") == "clear")[0]["state"], "start")
+                self.assertEqual(s.until(lambda e: e.get("t") == "clear")[0]["state"], "failed")
+                self.assertEqual(history(), before)
+                s.send({"t": "send", "text": "continue"})
+                s.until(lambda e: e.get("t") == "done")
+                argv = [x for x in codex_log() if "prompt" in x][-1]["argv"]
+                self.assertEqual(argv[argv.index("resume") + 1], sid)
+            finally:
+                s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-100
     def test_the_console_compacts_a_big_idle_chat_once(self):
         sid = "c2c2c2c2-bbbb-cccc-dddd-eeeeeeeeeeee"
