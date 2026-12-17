@@ -731,7 +731,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
         confirm.disabled = false;
         toast(t(errorText(failure)), "error");
       });
-    } }, t("passkeyConfirm"));
+    } }, t("passkeyCheckButton"));
     header.element.parentElement?.replaceChildren(header.element,
       h("section", { class: "card column chat-locked" }, h("p", {}, t("passkeyLocked")), h("div", { class: "row" }, confirm)));
   }

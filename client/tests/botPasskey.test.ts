@@ -37,11 +37,11 @@ test("CLI-187 what the page asked for comes back once, and only for the same bot
 
 test("CLI-187 CLI-188 CLI-189 every text is in both languages, with no full stop on buttons and titles", () => {
   for (const key of ["botPasskeySwitch", "botPasskeyNote", "passkeyNoSite", "passkeyGuide", "passkeyOffConfirm", "passkeyPublicConfirm",
-    "botPasskeyOn", "botPasskeyOff", "passkeyLost", "passkeyRecoveryLabel", "passkeyRecoveryNote", "passkeyLocked", "passkeyConfirm",
+    "botPasskeyOn", "botPasskeyOff", "passkeyLost", "passkeyRecoveryLabel", "passkeyRecoveryNote", "passkeyLocked", "passkeyCheckButton",
     "passkeyBadCode"] as const) {
     assert.ok(texts.fa[key].length > 0 && texts.en[key].length > 0, key);
   }
-  for (const key of ["botPasskeySwitch", "passkeyGuide", "passkeyLost", "passkeyConfirm"] as const) {
+  for (const key of ["botPasskeySwitch", "passkeyGuide", "passkeyLost", "passkeyCheckButton"] as const) {
     assert.ok(!texts.fa[key].endsWith(".") && !texts.en[key].endsWith("."), key);
   }
 });
