@@ -142,7 +142,7 @@ account takes them along (CON-135). Threads can always be made. The **Run thread
 how many work at once: on, up to `thread_max`; off, exactly one, the others stay queued and start one after another, so
 they never edit the same files together (an old saved "off" now means this).
 
-**The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. A main session on Codex leads the same way: Codex gets the same rule with the console memory, and its thread and control lines are taken as Claude's (CON-310). Each task it hands has a
+**The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. A main session on Codex leads the same way: Codex gets the same rule with the console memory, and its thread and control lines are taken as Claude's (CON-311). Each task it hands has a
 priority (high, normal or low) and may wait for other threads (`after`). The console starts the most urgent tasks whose
 prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3; one when the switch above is off), one task at a time per thread. A task
 that waits for a thread that failed, stopped or was cancelled stays blocked until the main session decides. Say it in

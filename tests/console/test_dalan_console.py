@@ -1647,7 +1647,7 @@ class Console(unittest.TestCase):
     def thread_starts():
         return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread")]
 
-    # Rule: CON-310
+    # Rule: CON-311
     def test_a_codex_main_session_hands_tasks_to_threads(self):
         self.post("/api/settings", {"threads": True, "thread_max": 1})
         (TMP / "fake.log").write_text("")

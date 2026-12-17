@@ -123,7 +123,7 @@ if "network down" in prompt:  # CON-292: what Codex says when no server answers 
     sys.exit(1)
 if "slow work" in prompt:  # CON-134: a turn that works a while
     time.sleep(4)
-said = re.findall(r"(?m)^say (.*)$", prompt)  # CON-310: "say a\\nb" answers those lines, as the fake claude does
+said = re.findall(r"(?m)^say (.*)$", prompt)  # CON-311: "say a\\nb" answers those lines, as the fake claude does
 text = said[-1].replace("\\n", "\n") if said else "codex ok"
 print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": text}}), flush=True)
 print(json.dumps({"type": "turn.completed"}), flush=True)

@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-310 A Codex main session leads its threads
+### Requirement: CON-311 A Codex main session leads its threads
 A project's main session that runs on Codex SHALL get the same orchestrator rule as on Claude (CON-122, CON-143 to
 CON-147, CON-305), once with the console memory and again after it changes. The `[[console:thread]]` and
 `[[console:control]]` lines of its answer SHALL be taken out of the text and handled as Claude's: each task queued on

@@ -7,5 +7,5 @@ and read the `[[console:thread]]` and `[[console:control]]` lines only from Clau
 heard the rule, and its lines would have been shown as text.
 
 ## What changes
-- CON-310 (new): a main session on Codex gets the same orchestrator rule, with the console memory, and its thread and
+- CON-311 (new): a main session on Codex gets the same orchestrator rule, with the console memory, and its thread and
   control lines are taken as Claude's are: the tasks are queued, the cards shown, the lines hidden.
