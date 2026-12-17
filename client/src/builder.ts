@@ -323,8 +323,8 @@ export function botPageScreen(app: App, username: string): Screen {
       }
     });
     const parts: HTMLElement[] = [
-      h("label", { class: "check", for: id }, box, h("span", {}, t("passkeySwitch"))),
-      h("p", { class: "note" }, t("passkeyNote")),
+      h("label", { class: "check", for: id }, box, h("span", {}, t("botPasskeySwitch"))),
+      h("p", { class: "note" }, t("botPasskeyNote")),
     ];
     if (noSite) {
       parts.push(h("p", { class: "note" }, t("passkeyNoSite")),
@@ -360,7 +360,7 @@ export function botPageScreen(app: App, username: string): Screen {
           const saved = await api.setBotPasskey(current.id, { on: false, recovery_code: input.value.trim() });
           Object.assign(current, saved.bot);
           lostOpen = false;
-          toast(t("passkeyOff"));
+          toast(t("botPasskeyOff"));
           draw();
         } catch (failure) {
           failed(failure);
@@ -381,10 +381,10 @@ export function botPageScreen(app: App, username: string): Screen {
         const saved = await api.setBotPasskey(current.id, { on: true, code });
         Object.assign(current, saved.bot);
         recovery = saved.recovery_codes ?? null;
-        toast(t("passkeyOn"));
+        toast(t("botPasskeyOn"));
       } else if (action === "off") {
         Object.assign(current, (await api.setBotPasskey(current.id, { on: false, code })).bot);
-        toast(t("passkeyOff"));
+        toast(t("botPasskeyOff"));
       } else if (action === "public") {
         Object.assign(current, await api.setBotPrivate(current.id, false, { code }));
         toast(t("privateOff"));

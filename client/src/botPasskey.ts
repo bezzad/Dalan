@@ -14,7 +14,7 @@ export type PendingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 /** The one-time code of an address's "#passkey=<code>" (SITE-65: base64url, 43 characters), or null. */
 export function codeIn(hash: string): string | null {
   const match = /^#passkey=([A-Za-z0-9_-]{20,100})$/.exec(hash);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 /** CLI-188: takes the code out of the address at once, so Back, a reload or a shared link never holds it. */
