@@ -200,12 +200,13 @@ After idle time, an account switch or a full account, the whole chat is read aga
   one chat at a time, only while the cache is warm (`compact_cache`), once per turn. An unwatched chat (a thread) stays
   open 30 minutes after its last turn, so it gets its idle compact (CON-135). `/compact` of a main session with threads
   tells Claude to keep each thread (title, state, result) in the summary.
-- **Summarize and clear** (CON-272..CON-274): the round button beside the context ring asks first, then sends Claude a
-  `/compact` that keeps the threads and ends with three short lists (`<owner-summary>`). The same session and id go on;
-  the chat shows only a summary block from then on (live and reopened; the clear's time is `session_clears` in the
-  store). The block's thread lines (title, state, PR, version found in the thread's result) come from the console's
-  thread data, the lists from Claude. A message sent meanwhile waits in the console and goes right after. A failed
-  compact changes nothing.
+- **Summarize and clear** (CON-272..CON-274, CON-315) asks first. Claude uses its own `/compact`. On Codex, the
+  button and typing `/compact` both ask the selected GPT model to summarize the chat. It receives the recent text
+  from both engines (up to `carry_max_chars`) and the thread list in a read-only, temporary request.
+  The console saves the summary in its encrypted store. The next Codex turn starts a fresh thread with that summary.
+  The Dalan session id and thread links stay the same. Live and reopened, the chat starts with the thread lines
+  and three short lists of tasks, decisions and questions. Messages sent meanwhile wait and go in order.
+  A failed summary leaves the chat intact.
 - **Carry as text** (CON-101, `switch_carry`): `auto` (default) moves a chat whose account is full to the new account as
   plain text (user messages, replies, one line per tool call, no tool output) in a new session; `text` always, `resume`
   never. Both sessions show as one thread: the Sessions page lists only the new one, its chat shows the old one first.

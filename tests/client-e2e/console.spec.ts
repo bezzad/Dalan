@@ -4333,7 +4333,8 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
       sent.push(...msgs.map((m: { t: string }) => m.t));
       await route.fulfill({ json: {} });
     });
-    await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', sid: 'codex-315', busy: false, cwd: S.cwd })");
+    await page.evaluate(`S.st.models = { ...S.st.models, codex_installed: true, engines_off: [], codex: ["default", "gpt-6.3-astra"] };
+      onEvent({ t: 'state', engine: 'codex', model: 'gpt-6.3-astra', effort: 'default', sid: 'codex-315', busy: false, cwd: S.cwd })`);
     const btn = page.locator("#btn-clear");
     await expect(page.locator("#btn-ctx")).toBeHidden();
     await expect(btn).toBeVisible();

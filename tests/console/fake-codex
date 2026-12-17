@@ -94,6 +94,8 @@ if "--ephemeral" in argv:  # CON-315: no rollout, even if the quoted chat contai
                "<decisions>- Keep blue</decisions>\n<questions></questions>\n</owner-summary>")
     if "invalid summary" in prompt:
         summary = "<owner-summary><open>partial</open></owner-summary>"
+    if "empty summary" in prompt:
+        summary = "<owner-summary><open></open><decisions></decisions><questions></questions></owner-summary>"
     print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": summary}}), flush=True)
     print(json.dumps({"type": "turn.completed"}), flush=True)
     sys.exit(1 if "failed summary" in prompt else 0)

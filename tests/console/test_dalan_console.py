@@ -1481,7 +1481,7 @@ class Console(unittest.TestCase):
 
     # Rule: CON-315
     def test_codex_summary_failure_keeps_the_original_chat(self):
-        for reason in ("invalid summary", "failed summary"):
+        for reason in ("invalid summary", "failed summary", "empty summary"):
             s, h, _ = self.chat(cwd=str(WORK), account="pc", engine="codex", model="default", codex_account="pc")
             try:
                 s.until(lambda e: e.get("t") == "state")
