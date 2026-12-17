@@ -3114,6 +3114,9 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.locator('#acct-pop [data-choice="ollama:gemma4"] .selection-row').click();
     await expect.poll(() => page.evaluate("S.engine")).toBe("claude");
     await expect.poll(() => page.evaluate("S.model")).toBe("ollama:gemma4");
+  });
+}
+
 // CON-312: a Codex chat's header button shows its Codex account's rings and what is left, with no menu open.
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-312 a Codex chat's header shows its quota left (${lang}, ${theme})`, async ({ page }) => {
