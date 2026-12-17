@@ -614,7 +614,7 @@ static partial class Sessions
         turn.End(items, items.Count, false);
         summary?.Remove("filled");
         // CON-313: the turns this Claude session had on Codex live in Codex's rollout: shown in it, in time order
-        if (Store.Doc.O("codex_threads").Str(sid) is { Length: > 0 } th && th != sid && Rollout(th) is { } rollout)
+        if (Store.Doc.O("codex_threads").Str(sid) is { Length: > 0 } th && th != sid && ThreadRollout(th) is { } rollout)
             return InTimeOrder(items, CodexItems(rollout));
         return items;
     }
