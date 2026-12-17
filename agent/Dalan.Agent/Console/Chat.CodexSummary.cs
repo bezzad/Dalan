@@ -78,17 +78,22 @@ sealed partial class Chat
 
     static string ReadCodexSummary(Process p, string prompt)
     {
-        // Drain both pipes before writing a long prompt. Only the last message of a completed turn counts.
-        var output = p.StandardOutput.ReadToEndAsync();
-        var errors = p.StandardError.ReadToEndAsync();
+        // Drain both pipes before writing a long prompt. Codex's stderr is never part of the summary.
+        p.BeginErrorReadLine();
+        var output = SummaryReplyAsync(p.StandardOutput);
         p.StandardInput.Write(prompt);
         p.StandardInput.Close();
+        var reply = output.GetAwaiter().GetResult();
+        if (reply.Length == 0) return "";  // CON-280: FinishCodexSummary stops a failed process in its finally
         p.WaitForExit();
-        errors.GetAwaiter().GetResult();
-        if (p.ExitCode != 0) return "";
+        return p.ExitCode == 0 ? reply : "";
+    }
+
+    static async Task<string> SummaryReplyAsync(StreamReader output)
+    {
         var reply = "";
         var completed = false;
-        foreach (var line in output.GetAwaiter().GetResult().Split('\n'))
+        while (await output.ReadLineAsync() is { } line)
         {
             if (J.Obj(line) is not { } o) continue;
             var type = o.Str("type");
