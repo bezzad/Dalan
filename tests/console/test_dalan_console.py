@@ -1479,9 +1479,9 @@ class Console(unittest.TestCase):
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
-    # Rule: CON-315
+    # Rule: CON-315, CON-280
     def test_codex_summary_failure_keeps_the_original_chat(self):
-        for reason in ("invalid summary", "failed summary", "empty summary"):
+        for reason in ("invalid summary", "failed summary", "empty summary", "lingering summary"):
             s, h, _ = self.chat(cwd=str(WORK), account="pc", engine="codex", model="default", codex_account="pc")
             try:
                 s.until(lambda e: e.get("t") == "state")
@@ -1492,7 +1492,10 @@ class Console(unittest.TestCase):
                 before = history()
                 s.send({"t": "clear"})
                 self.assertEqual(s.until(lambda e: e.get("t") == "clear")[0]["state"], "start")
+                start = time.monotonic()
                 self.assertEqual(s.until(lambda e: e.get("t") == "clear")[0]["state"], "failed")
+                if reason == "lingering summary":
+                    self.assertLess(time.monotonic() - start, 6)
                 self.assertEqual(history(), before)
                 s.send({"t": "send", "text": "continue"})
                 s.until(lambda e: e.get("t") == "done")
