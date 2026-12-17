@@ -7,6 +7,7 @@ using Dalan.Relay.Data;
 using Dalan.Relay.Files;
 using Dalan.Relay.Live;
 using Dalan.Relay.Mcp;
+using Dalan.Relay.Passkeys;
 using Dalan.Relay.Push;
 using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Builder;
@@ -26,17 +27,20 @@ internal static class ClientApiEndpoints
         api.MapGet("/settings", Settings);
         api.MapGet("/bots", ListBotsAsync);
         api.MapGet("/bots/by-username/{username}", FindBotAsync);
-        api.MapPost("/bots/{botId:long}/messages", SendMessageAsync);
-        api.MapGet("/bots/{botId:long}/messages", GetMessagesAsync);
-        api.MapPost("/bots/{botId:long}/files", SendFileAsync);
-        api.MapGet("/bots/{botId:long}/files/{fileId}", GetFileAsync);
-        api.MapPost("/bots/{botId:long}/files/{fileId}/view", FileView.LinkAsync);
-        api.MapPost("/bots/{botId:long}/callbacks", PressAsync);
-        api.MapGet("/bots/{botId:long}/commands", GetCommandsAsync);
-        api.MapPost("/bots/{botId:long}/read", ReadAsync);
-        api.MapGet("/bots/{botId:long}/status", StatusAsync);
-        api.MapGet("/bots/{botId:long}/qr", BotQr.GetAsync);
-        api.MapDelete("/bots/{botId:long}/chat", DeleteChatAsync);
+        // REL-70: a bot with Login with Passkey on opens for its owner only after a passkey check in this browser.
+        var bot = api.MapGroup("/bots/{botId:long}").AddEndpointFilter<BotPasskeyFilter>();
+        bot.MapPost("/messages", SendMessageAsync);
+        bot.MapGet("/messages", GetMessagesAsync);
+        bot.MapPost("/files", SendFileAsync);
+        bot.MapGet("/files/{fileId}", GetFileAsync);
+        bot.MapPost("/files/{fileId}/view", FileView.LinkAsync);
+        bot.MapPost("/callbacks", PressAsync);
+        bot.MapGet("/commands", GetCommandsAsync);
+        bot.MapPost("/read", ReadAsync);
+        bot.MapGet("/status", StatusAsync);
+        bot.MapGet("/qr", BotQr.GetAsync);
+        bot.MapDelete("/chat", DeleteChatAsync);
+        api.MapBotPasskeys();
         api.MapGet("/events", EventStream.RunAsync);
         api.MapPush();
         api.MapBuilder();
@@ -83,7 +87,7 @@ internal static class ClientApiEndpoints
     }
 
     /// <summary>REL-13: this is how a person reaches a bot from its link (/@name).</summary>
-    private static async Task<IResult> FindBotAsync(string username, HttpContext http, IDbContextFactory<RelayDb> dbFactory, ISiteDirectory sites)
+    private static async Task<IResult> FindBotAsync(string username, HttpContext http, IDbContextFactory<RelayDb> dbFactory, ISiteDirectory sites, BotLocks locks)
     {
         var userId = ClientApiFilter.UserId(http);
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
@@ -95,6 +99,9 @@ internal static class ClientApiEndpoints
             .FirstOrDefaultAsync(http.RequestAborted);
 #pragma warning restore CA1304, CA1311, CA1862
         if (bot is null) return BotNotFound();
+        // REL-70: a locked bot shows its owner only its name and icon until a passkey check in this browser.
+        if (!locks.IsOpen(http, bot.Id, userId))
+            return ApiJson.Ok(new LockedBotJson(bot.Id, bot.Username, bot.Name, bot.IconVersion, true));
 
         // REL-67: the console of a linked bot (public or private), for its builder only, while the linked site is still theirs.
         string? console = null;

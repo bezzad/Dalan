@@ -73,6 +73,10 @@ namespace Dalan.Relay.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("owner_user_id");
 
+                    b.Property<bool>("Passkey")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passkey");
+
                     b.Property<bool>("Private")
                         .HasColumnType("boolean")
                         .HasColumnName("private");

@@ -15,6 +15,7 @@
     <EmbeddedResource Include="../../../client/public/dalan-tunnel.webp" LogicalName="Dalan.Sites.Ui.dalan-tunnel.webp" />
     <EmbeddedResource Include="Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
     <EmbeddedResource Include="Passkeys/device.js" LogicalName="Dalan.Sites.Passkeys.device.js" />
+    <EmbeddedResource Include="Passkeys/bot.js" LogicalName="Dalan.Sites.Passkeys.bot.js" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Admin/Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />

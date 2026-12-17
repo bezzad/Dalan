@@ -30,6 +30,9 @@ public sealed class Bot
     /// <summary>REL-64: only the builder finds, writes to and sees the QR code of a private bot.</summary>
     public bool Private { get; set; }
 
+    /// <summary>REL-69: Login with Passkey: the owner opens the bot's chat only after a passkey check (REL-70). False for every bot at first.</summary>
+    public bool Passkey { get; set; }
+
     /// <summary>
     /// REL-65: the name of the builder's site this bot is linked to (the PC of the Dalan console). Shown only while that
     /// site is still the builder's, since a deleted name can be taken by someone else.

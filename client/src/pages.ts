@@ -417,6 +417,7 @@ export const privacyPrefs: Record<Lang, {
         { name: "__Host-dalan_device", what: "این مرورگر را می‌شناسد تا ورود از دستگاهی تازه به شما هشدار داده شود." },
         { name: "__Host-dalan_github", what: "چند دقیقه، هنگام ورود با GitHub." },
         { name: "__Host-dalan_google", what: "چند دقیقه، هنگام ورود با Google." },
+        { name: "__Host-dalan_bot_passkey", what: "فقط پس از تأیید با کلید عبور: چت بات قفل‌شده‌ی شما را چند ساعت در همین مرورگر باز نگه می‌دارد." },
       ] },
       { title: "تنظیمات شما", text: "انتخاب‌های شما را در همین دستگاه به خاطر می‌سپارد.", keeps: [
         { name: "dalan.theme", what: "پوسته‌ی روشن یا تیره." },
@@ -426,6 +427,7 @@ export const privacyPrefs: Record<Lang, {
         { name: "dalan.returning", what: "اینکه پیش‌تر در این مرورگر وارد شده‌اید، تا راه‌های سریع‌تر ورود اول بیایند." },
         { name: "dalan.draft.*", what: "متن پیام‌هایی که هنوز نفرستاده‌اید؛ با خروج پاک می‌شود." },
         { name: "dalan.next", what: "صفحه‌ای که پس از ورود با GitHub یا Google به آن برمی‌گردید؛ چند دقیقه می‌ماند و یک‌بار به کار می‌رود." },
+        { name: "dalan.botPasskey", what: "کاری که پیش از تأیید بات با کلید عبور خواستید؛ در همین زبانه و یک‌بار به کار می‌رود." },
         { name: "Cache", what: "فایل‌های خود برنامه، برای باز شدن بدون اینترنت." },
       ] },
     ],
@@ -462,6 +464,7 @@ export const privacyPrefs: Record<Lang, {
         { name: "__Host-dalan_device", what: "Knows this browser, so a login from a new device sends you an alert." },
         { name: "__Host-dalan_github", what: "A few minutes, while you log in with GitHub." },
         { name: "__Host-dalan_google", what: "A few minutes, while you log in with Google." },
+        { name: "__Host-dalan_bot_passkey", what: "Only after a passkey check: keeps your locked bot's chat open on this browser for a few hours." },
       ] },
       { title: "Your preferences", text: "Remembers your choices on this device.", keeps: [
         { name: "dalan.theme", what: "Light or dark theme." },
@@ -471,6 +474,7 @@ export const privacyPrefs: Record<Lang, {
         { name: "dalan.returning", what: "That you logged in on this browser before, so the faster ways come first." },
         { name: "dalan.draft.*", what: "Messages you have not sent yet; removed when you log out." },
         { name: "dalan.next", what: "The page to come back to after a GitHub or Google login; kept a few minutes and used once." },
+        { name: "dalan.botPasskey", what: "What you asked for before a bot's passkey check; this tab only, used once." },
         { name: "Cache", what: "The app's own files, so it opens without internet." },
       ] },
     ],
