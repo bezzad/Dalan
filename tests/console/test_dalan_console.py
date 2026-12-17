@@ -656,6 +656,43 @@ class Console(unittest.TestCase):
         self.assertFalse(no["ok"])
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+    # Rule: CON-317
+    def test_a_message_sent_while_claude_works_stays_in_the_history(self):
+        sid = "abababab-3170-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "start")
+        f = next((TMP / "projects").rglob(f"{sid}.jsonl"))
+        h, _ = self.login()
+        users = lambda: [i for i in json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"] if i["kind"] == "user"]
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "w1", "text": "slow work"})
+            s.until(lambda e: e.get("t") == "user" and e.get("text") == "slow work")
+            s.send({"t": "send", "id": "w2", "text": "plain in the middle"})  # Claude reads it later and writes it only then
+            ack, _ = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "w2")
+            self.assertTrue(ack["ok"])
+            # the page opens the chat again (back from a thread) before the transcript has it: it is there, once
+            self.assertEqual([u["text"] for u in users()].count("plain in the middle"), 1)
+            s.until(lambda e: e.get("t") == "done")
+            # Claude Code writes it as a queued_command; the history shows it once, and a task notice is not a message
+            now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            png = b"\x89PNG\r\n\x1a\n" + os.urandom(50)
+            rows = [{"type": "attachment", "timestamp": now, "attachment": {"type": "queued_command", "prompt": "plain in the middle"}},
+                    {"type": "attachment", "timestamp": now, "attachment": {"type": "queued_command", "prompt": "<task-notification>done</task-notification>"}},
+                    {"type": "attachment", "timestamp": now, "attachment": {"type": "queued_command", "prompt": [
+                        {"type": "text", "text": "with a photo"},
+                        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png).decode()}}]}}]
+            with f.open("a") as w:
+                w.write("".join(json.dumps(r) + "\n" for r in rows))
+            got = users()
+            self.assertEqual([u["text"] for u in got].count("plain in the middle"), 1)
+            self.assertFalse(any("task-notification" in u["text"] for u in got))
+            photo = next(u for u in got if u["text"] == "with a photo")
+            status, r, body = self.req("GET", "/" + photo["images"][0], h)
+            self.assertEqual((status, body), (200, png))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
     # Rule: CON-114
     def test_messages_and_answers_carry_their_time(self):
         sid = "abababab-1414-cccc-dddd-eeeeeeeeeeee"
@@ -1385,7 +1422,8 @@ class Console(unittest.TestCase):
             self.assertFalse(any(i["kind"] == "compact" for i in items))
             # a later compact does not clear again: the summary stays first
             transcript_file = TMP / "projects" / str(WORK).replace("/", "-") / f"{sid}.jsonl"
-            with open(transcript_file, "a") as f:
+            with open(transcript_file, "a") as f:  # Claude Code wrote the waiting message too (CON-317: else the console shows it at the end)
+                f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "plain next step"}}) + "\n")
                 f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "after the clear"}}) + "\n")
             items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
             self.assertEqual((items[0]["kind"], items[-1]["text"]), ("summary", "after the clear"))
