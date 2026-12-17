@@ -2673,10 +2673,10 @@ The address kept in `dalan.next` (CLI-63) SHALL hold the path and the time it en
 - **THEN** `dalan.next` is empty
 
 ### Requirement: CLI-187 Login with Passkey on a bot's page
-A private bot's page (CLI-154) SHALL have a "Login with Passkey" switch (REL-69) with the grey line "The chat opens only
-after your passkey, not with a normal login." With no `passkey_site` it SHALL be disabled, with "First make a console
-site with a passkey." and a small "Console guide" button. On or off SHALL go to the check on the console site (SITE-64)
-and come back to the page; off asks first.
+Every bot's page SHALL have a "Login with Passkey" switch (REL-69) with the grey line "The chat opens only after your
+passkey, not with a normal login." It SHALL be disabled on a public bot (CLI-154), with "First make the bot private.",
+and with no `passkey_site`, with "First make a console site with a passkey." and a small "Console guide" button. On or
+off SHALL go to the check on the console site (SITE-64) and come back; off asks first.
 
 #### Scenario: No console site
 - **GIVEN** a private bot whose owner has no site in mode passkey
@@ -2693,6 +2693,11 @@ and come back to the page; off asks first.
 - **WHEN** the owner turns Private on, on the bot's page
 - **THEN** the page takes the whole bot from the answer (`passkey_site` too), and the Passkey card shows at once with
   the switch enabled, with no reload
+
+#### Scenario: A public bot
+- **GIVEN** a public bot
+- **WHEN** the owner opens the bot's page
+- **THEN** the Passkey card shows the switch off and disabled, with "First make the bot private."
 
 ### Requirement: CLI-188 A locked chat
 When find answers `passkey_required` (REL-70), the chat SHALL show the bot's icon and name in the header and one card in
