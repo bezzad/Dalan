@@ -382,7 +382,7 @@ createServer((request, response) => {
   const app = gallery || unavailable || [
     "/", "/showcase", "/guide", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login",
     "/faq", "/about", "/contact", "/privacy", "/changelog", "/privacy-preferences", "/verify-email", "/revoke", "/oauth/authorize", "/dashboard",
-  ].includes(path) || path.startsWith("/dashboard/") || /^\/support(?:\/(?:verify|[0-9]+))?$/.test(path) || path.startsWith("/@");
+  ].includes(path) || path.startsWith("/bots/") || path.startsWith("/dashboard/") || /^\/support(?:\/(?:verify|[0-9]+))?$/.test(path) || path.startsWith("/@");
   if (gallery) {
     const html = readFileSync(join(dist, "index.html"), "utf8")
       .replace('<script type="module" src="/main.js"></script>',

@@ -104,14 +104,25 @@ public class BotPasskeyTests(PostgresServer postgres)
         PostAsync(site ?? world.Site, "/.dalan/passkey/bot", new { token });
 
     /// <summary>A whole check: returns the one-time code, after asserting the address it goes back to.</summary>
-    private static async Task<string> CodeAsync(World world, string purpose, long? botId = null, string username = "homebot")
+    private static async Task<string> CodeAsync(World world, string purpose, string? token = null)
     {
-        var answer = await ConfirmAsync(world, await StartCheckAsync(world, purpose, botId));
+        var answer = await ConfirmAsync(world, token ?? await StartCheckAsync(world, purpose));
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        var url = (await JsonOf(answer)).GetProperty("url").GetString()!;
-        var back = purpose == "chat" ? $"{Issuer}/@{username}#passkey=" : $"{Issuer}/bots/{username}#passkey=";
-        Assert.StartsWith(back, url);
-        return url[back.Length..];
+        var url = new Uri((await JsonOf(answer)).GetProperty("url").GetString()!);
+        var back = purpose == "chat" ? "/@homebot" : "/dashboard/bots/homebot";
+        Assert.Equal(Issuer + back, url.GetLeftPart(UriPartial.Query));
+        var fragment = url.Fragment.Split('=', 2);
+        Assert.Equal("#passkey", fragment[0]);
+        return fragment[1];
+    }
+
+    // The dashboard reads the builder list on every reload.
+    private static async Task<bool> SwitchOnPageAsync(World world)
+    {
+        var list = await world.Builder.GetFromJsonAsync<JsonElement>("/api/builder/bots", Cancel);
+        var bot = list.GetProperty("bots").EnumerateArray().Single(b => b.GetProperty("id").GetInt64() == world.BotId);
+        Assert.False(bot.TryGetProperty("recovery_codes", out _));
+        return bot.GetProperty("passkey").GetBoolean();
     }
 
     private static Task<HttpResponseMessage> SwitchAsync(World world, object body) =>
@@ -184,6 +195,37 @@ public class BotPasskeyTests(PostgresServer postgres)
         Assert.Equal(0L, await PostgresServer.ScalarAsync<long>(world.App.ConnectionString,
             $"SELECT count(*) FROM relay.bot_recovery_codes WHERE encode(code_hash, 'escape') LIKE '%{codes[0][..4]}%'"));
         Assert.True((await world.Builder.GetFromJsonAsync<JsonElement>($"/api/builder/bots/{world.BotId}", Cancel)).GetProperty("passkey").GetBoolean());
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-72")]
+    [Trait("Rule", "SITE-65")]
+    public async Task REL72_settings_resume_after_fresh_verification_and_survive_a_reload()
+    {
+        await using var world = await StartAsync();
+        world.App.Time.Advance(TimeSpan.FromMinutes(6));
+        var token = await StartCheckAsync(world, "settings");
+        Assert.Equal("fresh_passkey_required", await ErrorOf(await ConfirmAsync(world, token)));
+
+        async Task<HttpResponseMessage> LoginAsync(bool verified)
+        {
+            var options = await PostAsync(world.Site, "/.dalan/passkey/login/options", new { });
+            var credential = world.Passkey.Get(await JsonOf(options), Vault, verified);
+            return await PostAsync(world.Site, "/.dalan/passkey/login", new { credential, @return = "/.dalan/passkey/bot" });
+        }
+
+        Assert.Equal("passkey_failed", await ErrorOf(await LoginAsync(verified: false)));
+        Assert.Equal("fresh_passkey_required", await ErrorOf(await ConfirmAsync(world, token)));
+        Assert.False(await SwitchOnPageAsync(world));
+
+        var login = await LoginAsync(verified: true);
+        Assert.Equal("/.dalan/passkey/bot", (await JsonOf(login)).GetProperty("next").GetString());
+        var code = await CodeAsync(world, "settings", token);
+        Assert.False(await SwitchOnPageAsync(world));
+        var save = await SwitchAsync(world, new { on = true, code });
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+        Assert.True((await JsonOf(save)).GetProperty("bot").GetProperty("passkey").GetBoolean());
+        Assert.True(await SwitchOnPageAsync(world));
     }
 
     [Fact]
