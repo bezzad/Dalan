@@ -1941,13 +1941,14 @@ project's goal and instructions SHALL go to every session and thread of the proj
 
 ### Requirement: CON-169 The terminal page as the approved prototype
 The Terminal tab SHALL be one card: the shell tabs (CON-71), a tool row with the shell's name and the buttons Rename,
-Search, Copy and Clear, the real shell screen, a command box that starts with `$` (CON-172), the phone key bar, and a
-status line with the connection and "Ready · N shells". There SHALL be no command history and no quick command chips.
-The screen SHALL be light in the light theme and dark in the dark theme. The shell stays the real one.
+Search, Copy and Clear, the real shell screen, the phone key bar, and a status line with the connection and
+"Ready · N shells". There SHALL be no command box: the owner types in the screen itself (CON-172). There SHALL be no
+command history and no quick command chips. The screen SHALL be light in the light theme and dark in the dark theme.
+The shell stays the real one.
 
 #### Scenario: A command from the box
-- **WHEN** the owner types `ls` in the command box and presses Enter
-- **THEN** `ls` and Enter go to the shown shell and the box is empty
+- **WHEN** the owner opens the Terminal tab, types `ls` in the screen and presses Enter
+- **THEN** there is no command box or Run button under the screen, and `ls` and Enter go to the shown shell
 - **AND** `ls` is not kept or shown anywhere else
 
 #### Scenario: A chip
@@ -1961,7 +1962,7 @@ The screen SHALL be light in the light theme and dark in the dark theme. The she
 
 #### Scenario: Both languages
 - **WHEN** the page is Persian
-- **THEN** the card mirrors, and the command box and screen stay left to right
+- **THEN** the card mirrors, and the screen stays left to right
 
 ### Requirement: CON-170 Token history inside Settings as the approved prototype
 Token history SHALL be the Settings page `#settings/tokens`, with the Settings menu and the page heading, and Back to the Settings list on a phone. Its parts SHALL be Settings sections (a title over one bordered box): the filter chips, three stat cards, "Tokens per day" with each engine's total, By app, Tokens by type, Breakdown and Totals. The old address `#tokens` SHALL open the page.
@@ -2017,26 +2018,39 @@ The Settings page `#settings/models` SHALL start with the default model as one r
 - **THEN** the lists mirror and the numbers are in page digits
 
 ### Requirement: CON-172 Typed input is never shown or kept
-The terminal's command box SHALL only type into the shown shell: Enter sends the box's text exactly as written and
-Enter after it, also when the box is empty. Nothing typed SHALL be kept (browser storage, the console, logs) or shown
-outside the box and the shell's own screen. When a shell waits for a password (canonical input with echo off), the
-console SHALL tell the page, and the box SHALL show dots only until the prompt ends.
+The owner SHALL type straight into the shell screen: every key SHALL go to the shown shell as it is pressed, so the
+shell's own keys work. On a touch screen a tap on the screen SHALL open the phone keyboard, and the key bar's Shift and
+Ctrl SHALL change the next key. The screen's hidden field SHALL use text of at least 16 px. Nothing typed SHALL be kept
+(browser storage, the console, logs) or shown outside the shell's own screen.
 
 #### Scenario: A sudo password
-- **WHEN** a shell runs `sudo` and asks for the password, and the owner types it in the box and presses Enter
-- **THEN** the box showed dots only, the password goes to the shell once, and it is in no storage, page text or log
+- **WHEN** a shell runs `sudo` and asks for the password, and the owner types it in the screen and presses Enter
+- **THEN** the shell's own echo keeps it off the screen, it goes to the shell once, and it is in no storage, page text or log
 
 #### Scenario: Exactly as typed
-- **WHEN** the owner presses Enter on `echo  a ` and then on an empty box
-- **THEN** the shell gets `echo  a ` with Enter, then Enter alone
+- **WHEN** the owner types `echo  a ` in the screen and presses Enter
+- **THEN** the shell gets each key as pressed, spaces too, then Enter
+
+#### Scenario: The shell's own prompt
+- **WHEN** the shell waits at its prompt and the owner presses ↑ (keyboard or key bar) or Tab
+- **THEN** the key goes to the shell, so its own history and completion work
+
+#### Scenario: Typing on a phone
+- **WHEN** the owner taps the screen on a phone and types `ls`, Backspace, `s` and Enter
+- **THEN** the keyboard opens, and the shell gets `l`, `s`, Backspace, `s` and Enter, each as it is pressed
+
+#### Scenario: Ctrl and Shift from the key bar
+- **WHEN** the owner presses Ctrl on the key bar, then `c` on the phone keyboard; then Shift, then `a`
+- **THEN** the shell gets Ctrl+C, then `A`
+
+#### Scenario: The cursor above the keyboard
+- **GIVEN** a screen full of lines
+- **WHEN** the phone keyboard opens and covers the lower half of the screen
+- **THEN** the screen and the key bar are above the keyboard and the cursor's line is shown
 
 #### Scenario: The old history
 - **WHEN** the page loads in a browser that kept `ac.term.hist` (m215)
 - **THEN** it is removed
-
-#### Scenario: The shell's own prompt
-- **WHEN** the shell waits at its prompt (readline reads raw keys with echo off)
-- **THEN** the box shows the text as typed
 
 ### Requirement: CON-174 Plugins as cards like the approved prototype
 The Settings page `#settings/plugins` SHALL show each plugin as a card in a grid of two columns (one on a phone). A card SHALL have the plugin's icon, its name with its kind, a pill that says Installed or Not installed, one line about what it does, and a footer with a GitHub button and, while it is not installed, an Install button (or a note that it is for Linux and macOS only). Installing SHALL still need a tap.
