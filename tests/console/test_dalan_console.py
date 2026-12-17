@@ -1647,6 +1647,30 @@ class Console(unittest.TestCase):
     def thread_starts():
         return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread")]
 
+    # Rule: CON-310
+    def test_a_codex_main_session_hands_tasks_to_threads(self):
+        self.post("/api/settings", {"threads": True, "thread_max": 1})
+        (TMP / "fake.log").write_text("")
+        (TMP / "codex.log").write_text("")
+        s, h, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="default", effort="default", mode="default", codex_account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "c0", "text": "keep me: plan on codex"})
+            main = s.until(lambda e: e.get("t") == "init" and e.get("sid"))[0]["sid"]  # a chat begun on Codex (CON-296)
+            s.until(lambda e: e.get("t") == "done")
+            prompt = [x for x in codex_log() if "prompt" in x][0]["prompt"]
+            self.assertIn("You are the main session (the orchestrator)", prompt)  # the rule reached Codex
+            self.assertIn("[[console:thread]]", prompt)
+            self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
+            s.send({"t": "send", "id": "c1", "text": self.say("Planned.", self.hand("Codex task", "worker cx"))})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("threads"))
+            self.assertEqual((said["text"], said["threads"]), ("Planned.", ["Codex task"]))  # the line is taken, its card shown
+            self.wait_threads(main, h, lambda t: "Codex task" in t and t["Codex task"]["state"] == "done", timeout=30)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["cx"])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_max": 3})
+
     # Rule: CON-143
     # Rule: CON-144
     # Rule: CON-147
