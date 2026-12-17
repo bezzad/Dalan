@@ -1230,6 +1230,7 @@ sealed partial class Chat : Hub
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { why = "start"; }
         if (why != null) { Emit(new JsonObject { ["t"] = "clear", ["state"] = "failed", ["why"] = why }); return; }
         (clearAt, clearDone, compacted, compactWhy, Busy) = (Sessions.Now, false, true, "clear", true);
+        unrecorded.Clear();  // CON-317: the chat starts again from the summary; nothing from before it shows
         Audit.Write("clear", ("sid", Sid), ("engine", Engine), ("account", onCodex ? CodexAccount : Account), ("tokens", ctx[0]));
         Emit(new JsonObject { ["t"] = "clear", ["state"] = "start" });
         Emit(State(true));
