@@ -51,6 +51,11 @@ export function siteChoices(sites: readonly { name: string }[], linked: string |
   return [{ value: "", chosen: !linked }, ...names.map(name => ({ value: name, chosen: name === linked }))];
 }
 
+/** CLI-187: the page's bot takes the server's whole answer, so `passkey_site` (sent only for a private bot) is not left behind. */
+export function takeSaved<T extends object>(current: T, saved: T): T {
+  return Object.assign(current, saved);
+}
+
 /** CLI-154: turning "Private" on stops other people's chats, so it asks first; turning it off does not. */
 export function asksBeforePrivate(next: boolean): boolean {
   return next;
