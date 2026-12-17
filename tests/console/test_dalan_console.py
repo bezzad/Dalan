@@ -806,20 +806,23 @@ class Console(unittest.TestCase):
         finally:
             self.post("/api/settings", {"upload_read_timeout": 30}, h, csrf)
 
-    # Rule: CON-303 CON-304
+    # Rule: CON-303 CON-304 CON-310
     def test_account_order_and_upload_settings_are_in_the_state(self):
         h, csrf = self.login()
         _, _, data = self.req("GET", "/api/state", h)
         st = json.loads(data)
         self.assertEqual(st["upload"], {"chunk_kb": 256, "tries": 5, "backoff": 1, "wait": 90})
-        self.assertEqual(st["account_order"], {"claude": [], "codex": []})
+        self.assertEqual(st["account_order"], {"claude": [], "codex": [], "local": []})
         status, r = self.post("/api/settings", {"account_order": {"claude": ["work", "gone", "work"]}}, h, csrf)
-        self.assertEqual((status, r["account_order"]), (200, {"claude": ["work", "gone"], "codex": []}))
+        self.assertEqual((status, r["account_order"]), (200, {"claude": ["work", "gone"], "codex": [], "local": []}))
         status, r = self.post("/api/settings", {"account_order": {"codex": ["side"]}}, h, csrf)
-        self.assertEqual(r["account_order"], {"claude": ["work", "gone"], "codex": ["side"]})  # one engine changes alone
-        for bad in ({"ollama": []}, {"claude": "work"}, {"claude": ["../x"]}, ["work"]):
+        self.assertEqual(r["account_order"], {"claude": ["work", "gone"], "codex": ["side"], "local": []})  # one engine changes alone
+        # CON-310: the local models have their own order, by their "ollama:" ids
+        status, r = self.post("/api/settings", {"account_order": {"local": ["ollama:qwen3:latest", "ollama:arcane-review/gemma4:26b"]}}, h, csrf)
+        self.assertEqual((status, r["account_order"]["local"]), (200, ["ollama:qwen3:latest", "ollama:arcane-review/gemma4:26b"]))
+        for bad in ({"ollama": []}, {"claude": "work"}, {"claude": ["../x"]}, ["work"], {"local": ["qwen3"]}, {"local": ["ollama:../x y"]}):
             self.assertEqual(self.post("/api/settings", {"account_order": bad}, h, csrf)[0], 400, bad)
-        self.post("/api/settings", {"account_order": {"claude": [], "codex": []}}, h, csrf)
+        self.post("/api/settings", {"account_order": {"claude": [], "codex": [], "local": []}}, h, csrf)
 
     # Rule: CON-54
     def test_a_photo_stays_in_memory_and_goes_as_an_image_block(self):
