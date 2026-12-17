@@ -1422,7 +1422,8 @@ class Console(unittest.TestCase):
             self.assertFalse(any(i["kind"] == "compact" for i in items))
             # a later compact does not clear again: the summary stays first
             transcript_file = TMP / "projects" / str(WORK).replace("/", "-") / f"{sid}.jsonl"
-            with open(transcript_file, "a") as f:
+            with open(transcript_file, "a") as f:  # Claude Code wrote the waiting message too (CON-317: else the console shows it at the end)
+                f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "plain next step"}}) + "\n")
                 f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "after the clear"}}) + "\n")
             items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
             self.assertEqual((items[0]["kind"], items[-1]["text"]), ("summary", "after the clear"))
