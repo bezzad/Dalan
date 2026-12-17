@@ -43,7 +43,7 @@ internal sealed class BotPasskeys(
     {
         if (purpose is not ("chat" or "settings")) return ApiJson.BadRequest("""Send JSON like {"for": "chat"} or {"for": "settings"}.""");
         if (await FindAsync(botId, cancellationToken) is not { } bot || bot.OwnerUserId != userId) return BuilderEndpoints.BotNotFound();
-        var back = purpose == "chat" ? $"/@{bot.Username}" : $"/bots/{bot.Username}";
+        var back = purpose == "chat" ? $"/@{bot.Username}" : $"/dashboard/bots/{bot.Username}";
         var url = await checks.StartAsync(userId, botId, bot.Site, back, fresh: purpose == "settings", cancellationToken);
         return url is null
             ? ApiJson.Error(StatusCodes.Status409Conflict, "no_passkey_site", "First make a console site with a passkey (dalan console setup).")

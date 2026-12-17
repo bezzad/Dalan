@@ -7,5 +7,5 @@
 
 ## 2. Fix
 
-- [ ] 2.1 Return settings checks directly to the dashboard bot page and preserve the chat path (REL-72).
-- [ ] 2.2 Keep the passkey code through the old bot redirect until the bot page removes it (CLI-187).
+- [x] 2.1 Return settings checks directly to the dashboard bot page and preserve the chat path (REL-72).
+- [x] 2.2 Keep the passkey code through the old bot redirect until the bot page removes it (CLI-187).
