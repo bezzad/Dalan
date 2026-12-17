@@ -1,11 +1,11 @@
-// Rules: CLI-23, CLI-24, CLI-25, CLI-30, CLI-33, CLI-34
+// Rules: CLI-187, CLI-23, CLI-24, CLI-25, CLI-30, CLI-33, CLI-34
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { ApiError } from "../src/caller.ts";
 import { errorText } from "../src/app.ts";
 import { texts } from "../src/i18n.ts";
-import { asksBeforePrivate, botByUsername, siteChoices, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
+import { asksBeforePrivate, botByUsername, takeSaved, siteChoices, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
 
 test("CLI-23 a verified phone builds with no request: the phone note, the refused note or the bots", () => {
   // AUTH-39: the server makes every verified phone a builder. A phone that is not one (the admin turned
@@ -54,6 +54,15 @@ test("CLI-49 one bot's token is never shown on another bot's page", () => {
 test("CLI-154 turning Private on asks first; turning it off does not", () => {
   assert.equal(asksBeforePrivate(true), true);
   assert.equal(asksBeforePrivate(false), false);
+});
+
+test("CLI-187 made private on the page, the bot keeps the server's passkey_site, so the Passkey switch is not disabled", () => {
+  const current = { id: 4, private: false, showcase: null as string | null, passkey: false, passkey_site: null as string | null };
+  const saved = { id: 4, private: true, showcase: null, passkey: false, passkey_site: "homepc" };
+  const same = takeSaved(current, saved);
+  assert.equal(same, current, "the same object, so draw() sees it");
+  assert.equal(current.private, true);
+  assert.equal(current.passkey_site, "homepc");
 });
 
 test("CLI-155 the linked app choice: none first, then each site, the linked one chosen", () => {

@@ -11,7 +11,7 @@ import { consoleGuidePath, consoleSiteOf } from "./consoleGuide.ts";
 import { keepLightsLive, statusLight, withLight } from "./light.ts";
 import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage.ts";
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
-import { asksBeforePrivate, botByUsername, siteChoices, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
+import { asksBeforePrivate, botByUsername, takeSaved, siteChoices, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { goCheck, takeCode, takePending } from "./botPasskey.ts";
 import { field } from "./field.ts";
@@ -288,8 +288,7 @@ export function botPageScreen(app: App, username: string): Screen {
           return;
         }
         const saved = await api.setBotPrivate(current.id, next);
-        current.private = saved.private;
-        current.showcase = saved.showcase;
+        takeSaved(current, saved);
         toast(t(next ? "privateOn" : "privateOff"));
         draw();
       } catch (failure) {
