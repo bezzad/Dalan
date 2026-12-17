@@ -13,7 +13,7 @@ import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
 import { asksBeforePrivate, botByUsername, takeSaved, siteChoices, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
-import { goCheck, takeCode, takePending } from "./botPasskey.ts";
+import { goCheck, passkeyLock, takeCode, takePending } from "./botPasskey.ts";
 import { field } from "./field.ts";
 import { recoveryFile } from "./totp.ts";
 import { toast } from "./toast.ts";
@@ -223,7 +223,7 @@ export function botPageScreen(app: App, username: string): Screen {
     title.textContent = bot.name;
     const current = bot;
     body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current),
-      ...(current.private || current.passkey ? [passkeyCard(current)] : []), siteCard(current), ...(token ? [tokenCard(token)] : []),
+      passkeyCard(current), siteCard(current), ...(token ? [tokenCard(token)] : []),
       runItCard(t, mode => openGuide(current, mode)), showcaseCard(current));
   }
 
@@ -306,8 +306,8 @@ export function botPageScreen(app: App, username: string): Screen {
   /** CLI-187: Login with Passkey: on and off go to the check on the owner's console site (SITE-64) and come back here. */
   function passkeyCard(current: BuilderBot): HTMLElement {
     const id = `passkey-${current.id}`;
-    const noSite = !current.passkey_site && !current.passkey;
-    const box = h("input", { id, type: "checkbox", checked: current.passkey, disabled: noSite });
+    const lock = passkeyLock(current);
+    const box = h("input", { id, type: "checkbox", checked: current.passkey, disabled: lock !== null });
     box.addEventListener("change", async () => {
       const next = box.checked;
       box.checked = !next;
@@ -325,7 +325,8 @@ export function botPageScreen(app: App, username: string): Screen {
       h("label", { class: "check", for: id }, box, h("span", {}, t("botPasskeySwitch"))),
       h("p", { class: "note" }, t("botPasskeyNote")),
     ];
-    if (noSite) {
+    if (lock === "public") parts.push(h("p", { class: "note" }, t("passkeyMakePrivate")));
+    if (lock === "noSite") {
       parts.push(h("p", { class: "note" }, t("passkeyNoSite")),
         linkButton(consoleGuidePath, t("passkeyGuide"), { go: app.go, small: true, glyph: "book" }));
     }

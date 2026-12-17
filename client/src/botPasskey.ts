@@ -9,6 +9,13 @@ const PendingKey = "dalan.botPasskey";
 const Actions: readonly PasskeyAction[] = ["on", "off", "public", "chat"];
 
 /** The part of the Storage API that is used, so a test can stand in for it. */
+/** CLI-187: why the Passkey switch is locked: a public bot first, then no console site; null when it can change. */
+export function passkeyLock(bot: { private: boolean; passkey: boolean; passkey_site: string | null }): "public" | "noSite" | null {
+  if (bot.passkey) return null;
+  if (!bot.private) return "public";
+  return bot.passkey_site ? null : "noSite";
+}
+
 export type PendingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** The one-time code of an address's "#passkey=<code>" (SITE-65: base64url, 43 characters), or null. */
