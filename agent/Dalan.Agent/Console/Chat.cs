@@ -1081,7 +1081,7 @@ sealed partial class Chat : Hub
                 if (Sessions.Recorded(items, u)) { unrecorded.Remove(u); continue; }
                 var it = new JsonObject { ["kind"] = "user", ["text"] = u.Str("text"), ["at"] = u["at"]?.DeepClone() };
                 if (u["images"] is JsonArray imgs) it["images"] = imgs.DeepClone();
-                items.Add(it);
+                items.Add((JsonNode)it);
             }
         return items;
     }
