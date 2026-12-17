@@ -1644,6 +1644,29 @@ class Console(unittest.TestCase):
     def thread_starts():
         return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread")]
 
+    # Rule: CON-310
+    def test_a_codex_main_session_hands_tasks_to_threads(self):
+        main = "f1f1f1f1-1333-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan on codex")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_max": 1})
+        (TMP / "fake.log").write_text("")
+        (TMP / "codex.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="codex", model="default", effort="default", mode="default", codex_account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "c1", "text": self.say("Planned.", self.hand("Codex task", "worker cx"))})
+            said, _ = s.until(lambda e: e.get("t") == "assistant")
+            self.assertEqual((said["text"], said["threads"]), ("Planned.", ["Codex task"]))  # the line is taken, its card shown
+            prompt = [x for x in codex_log() if "prompt" in x][0]["prompt"]
+            self.assertIn("You are the main session (the orchestrator)", prompt)  # the rule reached Codex
+            self.assertIn("[[console:thread]]", prompt)
+            self.wait_threads(main, h, lambda t: "Codex task" in t and t["Codex task"]["state"] == "done", timeout=30)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["cx"])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_max": 3})
+
     # Rule: CON-143
     # Rule: CON-144
     # Rule: CON-147

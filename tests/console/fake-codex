@@ -5,6 +5,7 @@ an address and a code, then waits for $CODEX_HOME/.go: "ok" signs in, anything e
 quota read over JSON lines (CON-299), as <home>/quota.json says."""
 import json
 import os
+import re
 import sys
 import time
 
@@ -122,5 +123,7 @@ if "network down" in prompt:  # CON-292: what Codex says when no server answers 
     sys.exit(1)
 if "slow work" in prompt:  # CON-134: a turn that works a while
     time.sleep(4)
-print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "codex ok"}}), flush=True)
+said = re.findall(r"(?m)^say (.*)$", prompt)  # CON-310: "say a\\nb" answers those lines, as the fake claude does
+text = said[-1].replace("\\n", "\n") if said else "codex ok"
+print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": text}}), flush=True)
 print(json.dumps({"type": "turn.completed"}), flush=True)
