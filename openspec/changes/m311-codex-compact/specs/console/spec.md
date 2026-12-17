@@ -27,3 +27,4 @@ On failure the conversation and its context SHALL stay intact.
 - **GIVEN** a Codex chat with messages
 - **WHEN** the summary process fails or returns an empty or incomplete answer
 - **THEN** the chat reports failure and its original history and Codex thread still work
+- **AND** a `turn.failed` event frees the chat immediately even if Codex stays open (CON-280)
