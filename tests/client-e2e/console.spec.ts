@@ -1,4 +1,4 @@
-// Rules: CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-317, CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -1202,6 +1202,47 @@ test("CON-113 text not yet taken comes back when the session opens again, unless
   await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
   await expect(page.locator("#messages .msg.user")).toContainText("kept across a reload");
   await expect(page.locator("#input")).toHaveValue("");
+});
+
+// CON-317: the owner sends on a slow line and opens a thread before the ack: on the way back the message goes again
+// (the same id, so the console takes it once) and the box is freed by its ack; when the chat already shows it, it is not sent again.
+test("CON-317 a message with no ack yet survives a visit to a thread", async ({ page }) => {
+  let items: any[] = [{ kind: "user", text: "earlier" }];
+  await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items } }));
+  const ids: string[] = [];
+  let drop = true;
+  await page.route("**/console/api/stream", async route => {
+    const send = (JSON.parse(route.request().postData() || "{}").msgs ?? []).find((m: any) => m.t === "send");
+    if (send) ids.push(send.id);
+    if (drop) { await route.fulfill({ json: { ok: true } }); return; }  // the slow line: no ack
+    await route.continue();
+  });
+  await page.goto("/console/#sessions");
+  await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+  await page.locator("#input").fill("with a photo, on a slow line");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect.poll(() => ids.length).toBe(1);
+  const main = await page.evaluate("({ id: S.sid, cwd: S.cwd, project: S.project, title: S.title })");
+  await page.evaluate("openSession({ id: 'thread-317', cwd: S.cwd, title: 'A thread' })");  // into a thread
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+  drop = false;
+  await page.evaluate(`openSession(${JSON.stringify(main)})`);  // and back
+  await expect.poll(() => ids.length, { timeout: 8000 }).toBe(2);
+  expect(ids[1]).toBe(ids[0]);
+  await expect(page.locator("#input")).toHaveValue("");
+  await expect(page.locator("#btn-send")).toHaveAttribute("aria-busy", "false");
+  // it had arrived: the chat shows it, so nothing goes again and the box is freed
+  drop = true;
+  await page.locator("#input").fill("arrived before the ack");
+  await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect.poll(() => ids.length).toBe(3);
+  await page.evaluate("openSession({ id: 'thread-317', cwd: S.cwd, title: 'A thread' })");
+  items = [{ kind: "user", text: "earlier" }, { kind: "user", text: "arrived before the ack" }];
+  await page.evaluate(`openSession(${JSON.stringify(main)})`);
+  await expect(page.locator("#messages .msg.user").last()).toContainText("arrived before the ack");
+  await expect(page.locator("#input")).toHaveValue("");
+  await page.waitForTimeout(500);
+  expect(ids.length).toBe(3);
 });
 
 // CON-114: a muted centered line with the day and hour above the first message and after a gap; the full time in a tooltip.
