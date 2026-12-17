@@ -62,6 +62,9 @@ public static class SitesService
         services.AddSingleton<ConsoleLocks>();
         services.AddSingleton<PasskeyLinks>();
         services.AddSingleton<IPasskeyLinks>(provider => provider.GetRequiredService<PasskeyLinks>());
+        // SITE-64, SITE-65: a bot's passkey check (REL-69) runs on the owner's console site.
+        services.AddSingleton<BotPasskeyChecks>();
+        services.AddSingleton<IBotPasskeyChecks>(provider => provider.GetRequiredService<BotPasskeyChecks>());
         // SITE-46 to SITE-51: own domains of sites.
         services.AddSingleton<IDomainLookup, DnsLookup>();
         services.AddSingleton<ICertificateProbe, CertificateProbe>();

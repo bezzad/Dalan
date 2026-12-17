@@ -97,12 +97,13 @@ public sealed partial class OutboxWorker(
 
         var botIds = fresh.Select(c => c.BotId).Distinct().ToList();
         var bots = await db.Bots.Where(b => botIds.Contains(b.Id))
-            .ToDictionaryAsync(b => b.Id, b => new { b.Name, b.Username }, cancellationToken);
+            .ToDictionaryAsync(b => b.Id, b => new { b.Name, b.Username, b.Passkey }, cancellationToken);
         foreach (var change in fresh)
         {
             if (!bots.TryGetValue(change.BotId, out var bot)) continue;
             var message = change.Message;
-            var body = message.Text.Length > 0 ? message.Text : message.File?.Name ?? "";
+            // REL-70: a locked bot's push never shows the message on a lock screen.
+            var body = bot.Passkey ? "پیام جدید · New message" : message.Text.Length > 0 ? message.Text : message.File?.Name ?? "";
             push.Send(change.UserId, new PushNote(bot.Name, body, $"/@{bot.Username}", $"bot-{change.BotId}"));
         }
     }

@@ -4,6 +4,7 @@ using Dalan.Identity.Contracts;
 using Dalan.Relay.Bots;
 using Dalan.Relay.Chats;
 using Dalan.Relay.Data;
+using Dalan.Relay.Passkeys;
 using Dalan.Relay.Showcase;
 using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Http;
@@ -17,7 +18,8 @@ internal sealed record CreateBotRequest(string? Username, string? Name);
 
 internal sealed record RenameBotRequest(string? Name);
 
-internal sealed record VisibilityRequest(bool? Private);
+/// <summary>REL-72: <see cref="Code"/> or <see cref="RecoveryCode"/> makes a bot with its passkey on public.</summary>
+internal sealed record VisibilityRequest(bool? Private, string? Code = null, string? RecoveryCode = null);
 
 /// <summary>REL-65: <see cref="HasSite"/> tells {"site": null} (unlink) from a body with no "site" at all.</summary>
 internal sealed class SiteLinkRequest
@@ -42,7 +44,7 @@ internal sealed record DeletedBotJson(long Id, bool Deleted);
 
 internal sealed record BuilderBotJson(
     long Id, string Username, string Name, DateTimeOffset CreatedAt, bool Online, bool Slow, DateTimeOffset? LastSeen, bool Suspended,
-    ShowcaseJson? Showcase, int IconVersion, bool Private, string? Site);
+    ShowcaseJson? Showcase, int IconVersion, bool Private, string? Site, bool Passkey, string? PasskeySite);
 
 internal sealed record BuilderBotsResponse(IEnumerable<BuilderBotJson> Bots);
 
@@ -68,6 +70,8 @@ internal sealed partial class BuilderBots(
     ISiteDirectory sites,
     SuspendedBots suspendedBots,
     NewBotNotice notice,
+    BotPasskeys passkeys,
+    IBotPasskeyChecks passkeyChecks,
     TimeProvider time,
     IOptionsMonitor<RelayOptions> options)
 {
@@ -163,6 +167,9 @@ internal sealed partial class BuilderBots(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (!await MayChangeAsync(db, userId, botId, cancellationToken)) return BotNotFound();
+        // REL-72: public turns Login with Passkey off, so it needs the same check as turning it off.
+        if (!isPrivate && !await passkeys.MayMakePublicAsync(userId, botId, request.Code, request.RecoveryCode, cancellationToken))
+            return BuilderAnswer.Error(StatusCodes.Status403Forbidden, "passkey_required", "This bot opens with a passkey. Confirm with your passkey to make it public.");
 
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
@@ -179,6 +186,7 @@ internal sealed partial class BuilderBots(
         }
 
         await audit.RecordAsync(userId, "bot.visibility", BuilderEndpoints.BotTarget(botId), isPrivate ? "private" : "public", cancellationToken);
+        if (!isPrivate) await passkeys.MadePublicAsync(userId, botId, cancellationToken);
         var found = await ReadAsync(db, db.Bots.Where(b => b.Id == botId), cancellationToken);
         return new BuilderAnswer(StatusCodes.Status200OK, found[0]);
     }
@@ -274,7 +282,7 @@ internal sealed partial class BuilderBots(
             .OrderBy(b => b.Id)
             .Select(b => new
             {
-                b.Id, b.Username, b.Name, b.CreatedAt, b.LastSeenAt, Suspended = b.SuspendedAt != null, b.Private, b.Site, b.OwnerUserId,
+                b.Id, b.Username, b.Name, b.CreatedAt, b.LastSeenAt, Suspended = b.SuspendedAt != null, b.Private, b.Site, b.OwnerUserId, b.Passkey,
                 IconVersion = b.IconType != null ? b.IconVersion : 0,
             })
             .ToListAsync(cancellationToken);
@@ -292,12 +300,21 @@ internal sealed partial class BuilderBots(
                 ownSites[key] = await sites.FindAsync(bot.Site!, cancellationToken) is { } site && site.OwnerUserId == bot.OwnerUserId;
         }
 
+        // REL-72: where a private bot's passkey check runs (SITE-64), asked once per owner and linked site.
+        var checkSites = new Dictionary<string, string?>();
+        foreach (var bot in found.Where(b => b.Private))
+        {
+            var key = $"{bot.OwnerUserId}/{bot.Site}";
+            if (!checkSites.ContainsKey(key)) checkSites[key] = await passkeyChecks.SiteOfAsync(bot.OwnerUserId, bot.Site, cancellationToken);
+        }
+
         return found.ConvertAll(b =>
         {
             var status = presence.Of(b.Id, b.LastSeenAt);
             var site = b.Site is not null && ownSites[$"{b.OwnerUserId}/{b.Site}"] ? b.Site : null;
             return new BuilderBotJson(b.Id, b.Username, b.Name, b.CreatedAt, status.Online, status.Slow, status.LastSeen, b.Suspended,
-                entries.GetValueOrDefault(b.Id), b.IconVersion, b.Private, site);
+                entries.GetValueOrDefault(b.Id), b.IconVersion, b.Private, site, b.Passkey,
+                b.Private ? checkSites[$"{b.OwnerUserId}/{b.Site}"] : null);
         });
     }
 

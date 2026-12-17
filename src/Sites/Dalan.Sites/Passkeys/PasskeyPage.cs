@@ -15,6 +15,12 @@ internal static class PasskeyPage
     /// <summary>SITE-61: the page that adds a new device with a QR and approves a computer (SITE-62).</summary>
     public const string Device = "device";
 
+    /// <summary>SITE-65: the page of a bot's passkey check (REL-69).</summary>
+    public const string Bot = "bot";
+
+    /// <summary>SITE-65: the bot check page's script (bot.js, embedded).</summary>
+    private static readonly string BotScript = Read("bot.js");
+
     /// <summary>The page's script (passkey.js, embedded): the browser tests run the same file.</summary>
     private static readonly string Script = Read("passkey.js");
 
@@ -142,6 +148,40 @@ internal static class PasskeyPage
             <div id="toast" role="status" aria-live="polite" hidden></div>
             <script nonce="{{{nonce}}}">
             {{{DeviceScript}}}
+            </script></body></html>
+            """;
+    }
+
+    /// <summary>
+    /// SITE-65: the page of a bot's passkey check. Its script posts the token; with no passkey session it goes to the passkey login and
+    /// comes back here, then to Dalan with the one-time code.
+    /// </summary>
+    public static string RenderBot(string site, string nonce, string? acceptLanguage = null)
+    {
+        var english = Proxy.SitePages.EnglishFirst(acceptLanguage);
+        var (lang, direction) = english ? ("en", "ltr") : ("fa", "rtl");
+        var (otherLang, otherDirection) = english ? ("fa", "rtl") : ("en", "ltr");
+        var (fa, en) = ("در حال تأیید بات با کلید عبور شما…", "Confirming the bot with your passkey…");
+        return $$$"""
+            <!doctype html>
+            <html lang="{{{lang}}}" dir="{{{direction}}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta name="referrer" content="no-referrer"><title>Dalan · {{{WebUtility.HtmlEncode(site)}}}</title>
+            <style nonce="{{{nonce}}}">
+            {{{UiStyles.Tokens}}}
+            {{{UiStyles.Controls}}}
+            *{box-sizing:border-box}[hidden]{display:none!important}
+            body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);display:grid;place-items:center;min-height:100vh;margin:0;padding:var(--space-m)}
+            main{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-m);padding:clamp(var(--space-m),5vw,var(--space-l));max-width:26rem;width:100%;display:grid;gap:var(--space-m);text-align:center;box-shadow:var(--shadow)}
+            h1{font-size:1.25rem;margin:0}p{margin:0;line-height:1.8}.translation{color:var(--muted);font-size:.92rem}
+            #error{color:var(--danger);min-height:1.5em}small{color:var(--muted);direction:ltr}
+            </style></head><body><main data-kind="bot">
+            <h1>{{{Paired("تأیید بات", "Confirm the bot", english)}}}</h1>
+            <p>{{{(english ? en : fa)}}}</p><p class="translation" lang="{{{otherLang}}}" dir="{{{otherDirection}}}">{{{(english ? fa : en)}}}</p>
+            <p id="error" role="alert"></p>
+            <small dir="ltr">{{{WebUtility.HtmlEncode(site)}}} · Dalan</small>
+            </main>
+            <script nonce="{{{nonce}}}">
+            {{{BotScript}}}
             </script></body></html>
             """;
     }

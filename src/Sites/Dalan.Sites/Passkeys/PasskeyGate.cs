@@ -29,7 +29,7 @@ internal sealed record CeremonyTicket(string Site, string Kind, string Challenge
 internal sealed partial class PasskeyGate(
     IDataProtectionProvider protection, PasskeyStore store, SiteLogins logins, PasskeyLimit limit, IUserDirectory users,
     IProxyLogin proxyLogin, IAuditLog audit, IAccessLog access, LoginGate loginGate, IInbox inbox, IOptionsMonitor<SitesOptions> options,
-    TimeProvider time, ILogger<PasskeyGate> logger, ConsoleLocks locks)
+    TimeProvider time, ILogger<PasskeyGate> logger, ConsoleLocks locks, BotPasskeyChecks botChecks)
 {
     public const string Cookie = "__Host-dalan_passkey";
     public const string StateCookie = "__Host-dalan_passkey_state";
@@ -40,6 +40,9 @@ internal sealed partial class PasskeyGate(
 
     /// <summary>SITE-61: the device page.</summary>
     public const string DevicePath = PagePath + "/device";
+
+    /// <summary>SITE-65: the page of a bot's passkey check (REL-69).</summary>
+    public const string BotPath = PagePath + "/bot";
 
     private static readonly IReadOnlyList<PubKeyCredParam> Algorithms = [PubKeyCredParam.ES256, PubKeyCredParam.RS256];
 
@@ -145,6 +148,8 @@ internal sealed partial class PasskeyGate(
                 }
                 else await OwnPageAsync(http, site, PasskeyPage.Device);
             }
+            // SITE-65: a bot's passkey check; the page itself logs in first when this browser has no passkey session.
+            else if (rest == "/bot" && passkeySite) await OwnPageAsync(http, site, PasskeyPage.Bot);
             // SITE-63: the owner's devices, for the console's Settings > Devices; JSON with no CORS, so only this site reads it.
             else if (rest == "/devices" && passkeySite)
             {
@@ -186,6 +191,7 @@ internal sealed partial class PasskeyGate(
             "/device" when mode?.Mode == LoginMode.Passkey => await DeviceLinkAsync(http, site, mode),
             "/approve" when mode?.Mode == LoginMode.Passkey => await ApproveAsync(http, site, mode, body),
             "/revoke" when mode?.Mode == LoginMode.Passkey => await RevokeAsync(http, site, mode, body),
+            "/bot" when mode?.Mode == LoginMode.Passkey => await BotCheckAsync(http, site, mode, body),
             _ => SitesJson.Error(StatusCodes.Status404NotFound, "site_not_found", "No such passkey call here."),
         };
         await Json(http, result);
@@ -343,6 +349,23 @@ internal sealed partial class PasskeyGate(
         return approved is null
             ? SitesJson.Error(StatusCodes.Status400BadRequest, "code_not_found", "This code was not found, or it is too old.")
             : SitesJson.Ok(new { site = approved });
+    }
+
+    /// <summary>
+    /// SITE-65: a bot's passkey check with the owner's passkey session on this site: the one session for the console and the bot.
+    /// Answers Dalan's address with the one-time code; with no session the page logs in and comes back.
+    /// </summary>
+    private async Task<IResult> BotCheckAsync(HttpContext http, string site, SiteLogin login, JsonElement? body)
+    {
+        if (Read(http, site, login.OwnerUserId) is not { } ticket)
+            return SitesJson.Error(StatusCodes.Status401Unauthorized, "passkey_required", "Log in with your passkey first.");
+        var (url, error) = await botChecks.ConfirmAsync(site, login.OwnerUserId, Text(body, "token"), ticket.CheckedAt, Address(http), http.RequestAborted);
+        return error switch
+        {
+            null => SitesJson.Ok(new { url }),
+            "fresh_passkey_required" => SitesJson.Error(StatusCodes.Status401Unauthorized, "fresh_passkey_required", "Confirm with your passkey again."),
+            _ => SitesJson.Error(StatusCodes.Status400BadRequest, "check_used_or_expired", "This check was used or is too old. Start it again in Dalan."),
+        };
     }
 
     /// <summary>SITE-63: the owner's passkeys by name and time, and which one this browser uses; never a key or credential.</summary>
@@ -529,6 +552,8 @@ internal sealed partial class PasskeyGate(
         var language = http.Request.Headers.AcceptLanguage.ToString();
         await response.WriteAsync(kind == PasskeyPage.Device
             ? PasskeyPage.RenderDevice(site, nonce, options.CurrentValue.PasskeyQrMinutes, LoginGate.LocalPath(http.Request.Query["r"].ToString()), language)
+            : kind == PasskeyPage.Bot
+            ? PasskeyPage.RenderBot(site, nonce, language)
             : PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1", http.Request.Cookies[DeviceCookie] == "1", passkeySite, language, canAdd),
             http.RequestAborted);
     }

@@ -539,8 +539,17 @@ export const api = {
   deleteAccount: (proof: { word: string; password?: string; code?: string }) => call<null>("POST", "/api/account/delete", proof),
   settings: () => call<Settings>("GET", "/api/settings"),
   bots: async () => (await call<{ bots: ListedBot[] }>("GET", "/api/bots")).bots,
+  /** REL-70: a locked bot answers only `passkey_required` with its name and icon, until a passkey check in this browser. */
   findBot: (username: string) =>
-    call<Bot & { started: boolean; suspended: boolean; console_url?: string }>("GET", `/api/bots/by-username/${encodeURIComponent(username)}`),
+    call<Bot & { started: boolean; suspended: boolean; console_url?: string; passkey_required?: boolean }>("GET", `/api/bots/by-username/${encodeURIComponent(username)}`),
+  /** REL-72: the address of a passkey check on the owner's console site. */
+  botPasskeyCheck: (botId: number, purpose: "chat" | "settings") =>
+    call<{ url: string }>("POST", `/api/bots/${botId}/passkey/check`, { for: purpose }),
+  /** REL-70: the code of a check opens the owner's locked bots in this browser. */
+  unlockBot: (botId: number, code: string) => call<{ unlocked: boolean }>("POST", `/api/bots/${botId}/passkey/unlock`, { code }),
+  /** REL-69, REL-71: on with a check's code; off with a code or a recovery code. */
+  setBotPasskey: (botId: number, body: { on: boolean; code?: string; recovery_code?: string }) =>
+    call<{ bot: BuilderBot; recovery_codes?: string[] }>("PUT", `/api/bots/${botId}/passkey`, body),
   /** REL-15; `replyTo` (REL-52) is the message it replies to. */
   send: (botId: number, text: string, replyTo?: number) =>
     call<Message>("POST", `/api/bots/${botId}/messages`, replyTo === undefined ? { text } : { text, reply_to: replyTo }),
@@ -691,8 +700,8 @@ export const api = {
   /** REL-65: null unlinks. */
   setBotSite: (botId: number, site: string | null) => call<BuilderBot>("PUT", `/api/builder/bots/${botId}/site`, { site }),
   /** REL-64 */
-  setBotPrivate: (botId: number, isPrivate: boolean) =>
-    call<BuilderBot>("PUT", `/api/builder/bots/${botId}/visibility`, { private: isPrivate }),
+  setBotPrivate: (botId: number, isPrivate: boolean, proof: { code?: string; recovery_code?: string } = {}) =>
+    call<BuilderBot>("PUT", `/api/builder/bots/${botId}/visibility`, { private: isPrivate, ...proof }),
   /** ADM-13 */
   backups: () => call<Backups>("GET", "/api/admin/backups"),
   startBackup: () => call<null>("POST", "/api/admin/backups"),

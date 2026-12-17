@@ -12,6 +12,7 @@ using Dalan.Relay.Live;
 using Dalan.Relay.Merge;
 using Dalan.Relay.Mcp;
 using Dalan.Relay.Outbox;
+using Dalan.Relay.Passkeys;
 using Dalan.Relay.Queue;
 using Dalan.Relay.Showcase;
 using Microsoft.AspNetCore.Builder;
@@ -46,6 +47,8 @@ public static class RelayService
         services.AddSingleton<NewBotNotice>();
         services.AddMcpDoor();
         services.AddSingleton<SuspendedBots>();
+        services.AddSingleton<BotLocks>();
+        services.AddSingleton<BotPasskeys>();
         services.AddSingleton<IBotAdmin, BotAdmin>();
         services.AddSingleton<ChatService>();
         services.AddSingleton<DeliveryMarks>();
@@ -106,6 +109,7 @@ public static class RelayService
             await db.Database.MigrateAsync(cancellationToken);
 
         await services.GetRequiredService<SuspendedBots>().LoadAsync(cancellationToken);
+        await services.GetRequiredService<BotLocks>().LoadAsync(cancellationToken);
         await services.GetRequiredService<QueueLoader>().LoadAsync(cancellationToken);
 
         // LIVE-04: events that an earlier run saved but did not pass on.

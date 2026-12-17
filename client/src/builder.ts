@@ -1,5 +1,5 @@
 // "My bots" (CLI-24, CLI-49): /bots is the list, /bots/new the create form, /bots/<username> one bot's own page.
-import { backButton, linkButton } from "./buttons.ts";
+import { backButton, linkButton, smallButton } from "./buttons.ts";
 import { ApiError, api } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { codeBlock } from "./codeView.ts";
@@ -13,6 +13,9 @@ import { aiButton, docsMenu, emptyState, newButton, runItCard } from "./listPage
 import { categoryName, showcaseStateName, type PublicNumbers } from "./pages.ts";
 import { asksBeforePrivate, botByUsername, siteChoices, builderView, guideToken, TokenHandOver, type BuilderBot, type NewToken } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
+import { goCheck, takeCode, takePending } from "./botPasskey.ts";
+import { field } from "./field.ts";
+import { recoveryFile } from "./totp.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-49: the token from the create form, for the new bot's page only. */
@@ -191,6 +194,11 @@ export function botPageScreen(app: App, username: string): Screen {
   let settings: PublicNumbers | null = null;
   let categories: string[] = [];
   let sites: { name: string }[] = [];
+  // CLI-189: the recovery codes of Login with Passkey, shown once after it is turned on.
+  let recovery: string[] | null = null;
+  let lostOpen = false;
+  // CLI-187: the code of a passkey check that came back to this page; out of the address at once.
+  const passkeyCode = takeCode();
 
   Promise.all([api.builderBots(), api.publicSettings(), api.showcase(""), api.mySites().catch(() => null)]).then(([bots, numbers, showcase, mine]) => {
     sites = mine?.sites ?? [];
@@ -199,6 +207,7 @@ export function botPageScreen(app: App, username: string): Screen {
     settings = numbers;
     categories = showcase.categories;
     draw();
+    if (bot && passkeyCode) void finishCheck(bot, passkeyCode);
   }, failure => {
     failed(failure);
     body.replaceChildren(h("p", { class: "error" }, t(errorText(failure))));
@@ -213,7 +222,8 @@ export function botPageScreen(app: App, username: string): Screen {
     }
     title.textContent = bot.name;
     const current = bot;
-    body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current), siteCard(current), ...(token ? [tokenCard(token)] : []),
+    body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current),
+      ...(current.private || current.passkey ? [passkeyCard(current)] : []), siteCard(current), ...(token ? [tokenCard(token)] : []),
       runItCard(t, mode => openGuide(current, mode)), showcaseCard(current));
   }
 
@@ -271,6 +281,12 @@ export function botPageScreen(app: App, username: string): Screen {
           box.checked = !next;
           return;
         }
+        // CLI-189: public turns Login with Passkey off too, so it asks and goes to the passkey check first.
+        if (!next && current.passkey) {
+          box.checked = true;
+          if (await ask(t, t("passkeyPublicConfirm"), "goOn")) await goCheck(current.id, "public");
+          return;
+        }
         const saved = await api.setBotPrivate(current.id, next);
         current.private = saved.private;
         current.showcase = saved.showcase;
@@ -286,6 +302,97 @@ export function botPageScreen(app: App, username: string): Screen {
     return h("section", { class: "card column" },
       h("label", { class: "check", for: id }, box, h("span", {}, t("privateSwitch"))),
       h("p", { class: "note" }, t("privateNote")));
+  }
+
+  /** CLI-187: Login with Passkey: on and off go to the check on the owner's console site (SITE-64) and come back here. */
+  function passkeyCard(current: BuilderBot): HTMLElement {
+    const id = `passkey-${current.id}`;
+    const noSite = !current.passkey_site && !current.passkey;
+    const box = h("input", { id, type: "checkbox", checked: current.passkey, disabled: noSite });
+    box.addEventListener("change", async () => {
+      const next = box.checked;
+      box.checked = !next;
+      box.disabled = true;
+      try {
+        if (!next && !await ask(t, t("passkeyOffConfirm"), "goOn")) return;
+        await goCheck(current.id, next ? "on" : "off");
+      } catch (failure) {
+        failed(failure);
+      } finally {
+        box.disabled = false;
+      }
+    });
+    const parts: HTMLElement[] = [
+      h("label", { class: "check", for: id }, box, h("span", {}, t("botPasskeySwitch"))),
+      h("p", { class: "note" }, t("botPasskeyNote")),
+    ];
+    if (noSite) {
+      parts.push(h("p", { class: "note" }, t("passkeyNoSite")),
+        linkButton(consoleGuidePath, t("passkeyGuide"), { go: app.go, small: true, glyph: "book" }));
+    }
+    if (recovery) parts.push(...recoveryCodes(recovery));
+    else if (current.passkey) parts.push(lostOpen ? lostForm(current) : smallButton(t("passkeyLost"), () => { lostOpen = true; draw(); }));
+    return h("section", { class: "card column" }, ...parts);
+  }
+
+  /** CLI-189: the recovery codes once, in two columns, with Copy, Download and Done (as CLI-92). */
+  function recoveryCodes(codes: string[]): HTMLElement[] {
+    const file = URL.createObjectURL(new Blob([recoveryFile(codes, t("recoveryCodesTitle"))], { type: "text/plain" }));
+    return [
+      h("h3", {}, t("recoveryCodesTitle")),
+      h("p", { class: "note" }, t("passkeyRecoveryNote")),
+      h("ol", { class: "recovery", dir: "ltr" }, ...codes.map(code => h("li", {}, h("code", {}, code)))),
+      h("div", { class: "row wrap" },
+        h("button", { type: "button", onclick: () => void navigator.clipboard.writeText(codes.join("\n")).then(() => toast(t("copied")), failed) }, t("copy")),
+        h("a", { class: "button", href: file, download: "dalan-bot-recovery-codes.txt" }, t("download")),
+        h("button", { type: "button", onclick: () => { URL.revokeObjectURL(file); recovery = null; draw(); } }, t("done"))),
+    ];
+  }
+
+  /** CLI-189: a recovery code turns Login with Passkey off when the passkey is lost. */
+  function lostForm(current: BuilderBot): HTMLElement {
+    const input = h("input", { id: `recovery-${current.id}`, dir: "ltr", autocomplete: "off", spellcheck: "false" });
+    const form = h("form", {
+      class: "column",
+      onsubmit: async (event: Event) => {
+        event.preventDefault();
+        try {
+          const saved = await api.setBotPasskey(current.id, { on: false, recovery_code: input.value.trim() });
+          Object.assign(current, saved.bot);
+          lostOpen = false;
+          toast(t("botPasskeyOff"));
+          draw();
+        } catch (failure) {
+          failed(failure);
+        }
+      },
+    }, field(input.id, t("passkeyRecoveryLabel"), input),
+    h("div", { class: "row" }, h("button", { type: "submit" }, t("passkeyOffAction")),
+      h("button", { type: "button", onclick: () => { lostOpen = false; draw(); } }, t("cancel"))));
+    queueMicrotask(() => input.focus({ preventScroll: true }));
+    return form;
+  }
+
+  /** CLI-187, CLI-189: the check came back with its code: do what the page asked for before it left. */
+  async function finishCheck(current: BuilderBot, code: string): Promise<void> {
+    const action = takePending(sessionStorage, current.id);
+    try {
+      if (action === "on") {
+        const saved = await api.setBotPasskey(current.id, { on: true, code });
+        Object.assign(current, saved.bot);
+        recovery = saved.recovery_codes ?? null;
+        toast(t("botPasskeyOn"));
+      } else if (action === "off") {
+        Object.assign(current, (await api.setBotPasskey(current.id, { on: false, code })).bot);
+        toast(t("botPasskeyOff"));
+      } else if (action === "public") {
+        Object.assign(current, await api.setBotPrivate(current.id, false, { code }));
+        toast(t("privateOff"));
+      } else return;
+      draw();
+    } catch (failure) {
+      failed(failure);
+    }
   }
 
   /** CLI-155: the builder's site this bot is linked to (the PC of the Dalan console, REL-65). */

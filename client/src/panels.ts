@@ -38,6 +38,10 @@ export interface BuilderBot {
   private: boolean;
   /** REL-65: the builder's site this bot is linked to, or null. */
   site: string | null;
+  /** REL-69: Login with Passkey is on. */
+  passkey: boolean;
+  /** REL-72: the owner's console site where the passkey check runs; null when there is none. */
+  passkey_site: string | null;
 }
 
 /** CLI-155: "" (none) first, then each site name; the linked one is chosen, also when it is no longer in the list. */

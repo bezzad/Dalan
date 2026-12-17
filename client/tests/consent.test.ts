@@ -71,7 +71,7 @@ test("CLI-132 both languages list the same items", () => {
 });
 
 const listed = privacyPrefs.en.items.flatMap(item => item.keeps.map(keep => keep.name));
-const server = files("src/Identity/", ".cs").join("\n");
+const server = [...files("src/Identity/", ".cs"), ...files("src/Relay/", ".cs")].join("\n");
 const client = files("client/src/", ".ts").join("\n");
 
 test("CLI-132 every listed cookie and key is one the code really sets", () => {

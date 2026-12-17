@@ -54,3 +54,6 @@ internal sealed record CommandJson(string Command, string Description);
 internal sealed record ClientSettingsJson(
     int MaxTextLength, int MaxCaptionLength, int MaxFileSizeMb, int SyncPageSize, int ReconnectMinSeconds, int ReconnectMaxSeconds,
     int StatusRefreshSeconds, int MaxBotIconKb, int PressWaitSeconds, bool FileView);
+
+/// <summary>REL-70: what find answers the owner of a locked bot before a passkey check.</summary>
+internal sealed record LockedBotJson(long Id, string Username, string Name, int IconVersion, bool PasskeyRequired);

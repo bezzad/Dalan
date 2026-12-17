@@ -58,6 +58,9 @@ export function errorText(error: unknown): TextKey {
   if (!(error instanceof ApiError)) return "failed";
   switch (error.code) {
     case "bot_not_found": return "botNotFound";
+    // REL-69 to REL-72
+    case "passkey_required": return "passkeyBadCode";
+    case "no_passkey_site": return "passkeyNoSite";
     case "text_too_long": return "textTooLong";
     case "file_too_big": return "fileTooBig";
     case "upload_limit": return "uploadLimit";

@@ -112,6 +112,12 @@ public sealed class SitesOptions
     /// <summary>SITE-54: life of the device mark of a browser that used a passkey on a site host.</summary>
     public int PasskeyDeviceDays { get; set; }
 
+    /// <summary>SITE-64: how long the link of a bot's passkey check works.</summary>
+    public int BotPasskeyCheckMinutes { get; set; }
+
+    /// <summary>SITE-65: how long the one-time code back to Dalan works.</summary>
+    public int BotPasskeyCodeSeconds { get; set; }
+
     /// <summary>SITE-30: the relying party id of the passkeys: the host of <see cref="Domain"/>.</summary>
     public string PasskeyRpId => HostOnly(Domain).ToLowerInvariant();
 

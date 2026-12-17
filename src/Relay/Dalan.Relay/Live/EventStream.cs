@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Dalan.Relay.ClientApi;
+using Dalan.Relay.Passkeys;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -16,14 +17,18 @@ internal static class EventStream
         IMessageNotifier notifier,
         IOptionsMonitor<RelayOptions> options,
         TimeProvider time,
-        IHostApplicationLifetime lifetime)
+        IHostApplicationLifetime lifetime,
+        BotLocks locks)
     {
         http.Response.ContentType = "text/event-stream";
         http.Response.Headers.CacheControl = "no-cache";
         // Tells a buffering proxy to pass each event on at once.
         http.Response.Headers["X-Accel-Buffering"] = "no";
 
-        using var subscription = notifier.Subscribe(ClientApiFilter.UserId(http));
+        var userId = ClientApiFilter.UserId(http);
+        using var subscription = notifier.Subscribe(userId);
+        // REL-70: a locked bot's events go only to a stream whose browser passed a passkey check (read once; the app reconnects after one).
+        var openUntil = locks.OpenUntil(http, userId);
 
         // LIVE-07: the stream ends with the session, with the server, or when the browser goes away.
         using var sessionEnd = new CancellationTokenSource(SessionEnd(http.User) - time.GetUtcNow() is { Ticks: > 0 } left ? left : TimeSpan.Zero, time);
@@ -36,7 +41,10 @@ internal static class EventStream
             while (await NextAsync(http, subscription, options.CurrentValue, time, end.Token))
             {
                 while (subscription.Events.TryRead(out var liveEvent))
+                {
+                    if (liveEvent is not ChatsReset && locks.IsLockedFor(liveEvent.BotId, userId) && openUntil <= time.GetUtcNow()) continue;
                     await WriteAsync(http, Format(liveEvent), end.Token);
+                }
             }
         }
         catch (OperationCanceledException)

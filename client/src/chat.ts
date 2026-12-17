@@ -14,6 +14,7 @@ import { openEditor } from "./editor.ts";
 import { formatNodes, formatTree } from "./format.ts";
 import { consoleSiteOf } from "./consoleGuide.ts";
 import { botIconUrl } from "./icon.ts";
+import { goCheck, takeCode } from "./botPasskey.ts";
 import { toast } from "./toast.ts";
 import {
   BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
@@ -717,9 +718,40 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   recCancel.addEventListener("click", () => stopRecording(false));
   recSend.addEventListener("click", () => stopRecording(true));
 
+  // CLI-188: the code of a passkey check that came back to this chat; out of the address at once.
+  const passkeyCode = takeCode();
+
+  /** CLI-188: a locked bot (REL-70): its name and icon, and one card that goes to the passkey check. */
+  function showLocked(locked: { id: number; name: string; icon_version: number }): void {
+    header.showBot(locked.name, botIconUrl(locked.id, locked.icon_version));
+    document.title = locked.name;
+    const confirm = h("button", { type: "button", class: "primary", onclick: () => {
+      confirm.disabled = true;
+      goCheck(locked.id, "chat").catch(failure => {
+        confirm.disabled = false;
+        toast(t(errorText(failure)), "error");
+      });
+    } }, t("passkeyCheckButton"));
+    header.element.parentElement?.replaceChildren(header.element,
+      h("section", { class: "card column chat-locked" }, h("p", {}, t("passkeyLocked")), h("div", { class: "row" }, confirm)));
+  }
+
   (async () => {
     try {
       const found = await api.findBot(username);
+      if (found.passkey_required) {
+        if (passkeyCode) {
+          // REL-70: the check opened this browser; a fresh load starts the live stream with it.
+          try {
+            await api.unlockBot(found.id, passkeyCode);
+            location.replace(location.pathname);
+            return;
+          } catch (failure) {
+            toast(t(errorText(failure)), "error");
+          }
+        }
+        return showLocked(found);
+      }
       bot = found;
       header.showBot(bot.name, botIconUrl(bot.id, bot.icon_version));
       // CLI-153: the bot's builder gets a console link: its linked site, else their console (a passkey site, CLI-164).

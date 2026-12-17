@@ -32,6 +32,9 @@ internal sealed class PasskeyStore(IDbContextFactory<SitesDb> dbFactory, IOption
 
     public bool IsLive(long passkeyId, long ownerUserId) => _live.TryGetValue(passkeyId, out var owner) && owner == ownerUserId;
 
+    /// <summary>SITE-64: the owner has at least one passkey.</summary>
+    public bool HasAny(long ownerUserId) => _live.Any(pair => pair.Value == ownerUserId);
+
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
