@@ -256,6 +256,8 @@ public class BotPasskeyTests(PostgresServer postgres)
 
         // REL-70: the browser's check ends after Relay:BotPasskeyHours.
         world.App.Time.Advance(TimeSpan.FromHours(13));
+        // The login's short access token ends too: a refresh keeps the login, not the check.
+        (await world.Builder.PostAsync("/api/auth/refresh", content: null, Cancel)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Forbidden, (await world.Builder.GetAsync($"/api/bots/{world.BotId}/qr", Cancel)).StatusCode);
     }
 
