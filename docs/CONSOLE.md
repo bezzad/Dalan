@@ -130,8 +130,14 @@ it to open the thread, and **‹ Main session** in the thread's bar goes back. O
 thread opens in a second pane beside the main session, both live, and its ✕ closes only the pane (CON-153). When a thread ends a turn, the main session
 gets a console message with the thread's last reply, so it can tell you or hand the next step. Threads follow the topic and
 the part of the code a task changes, never your message (CON-305): one message with several tasks is split, two account
-settings tasks share one thread, a photo upload task gets its own; a new task on the topic of an existing thread goes to
-that thread (Claude uses the same title), another topic gets a new one. This rule is built into the console. While a chat with threads is open, the threads button in the header shows
+settings tasks share one thread, a photo upload task gets its own; a new task on the topic of a thread still at work goes to
+that thread (Claude uses the same title), another topic gets a new one. Only a thread at work (running, waiting for an
+answer or a permission, or queued) takes a new task; a done, stopped, failed, cancelled or closed thread never does, because
+opening it again reads its old history and repeats old decisions (CON-323). If the main session still names one, the
+console gives the task to a new thread `Title (2)` and tells it (CON-324). Continue is only for a stopped or failed task;
+a failed task leaves the queue by Cancel; a stopped task that will not go on is cancelled and its thread closed. These rules
+are built into the console (Claude and Codex), never only in the owner's memory: `[[console:remember]]` is for the owner's
+own rules. While a chat with threads is open, the threads button in the header shows
 how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
 Sessions tab list sessions only: a session with threads has a **Threads** button (with their number) just before
 Archive, which lists its threads; tap one to open it (CON-126). A thread's state is always its real one (CON-140): working
@@ -148,7 +154,7 @@ prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3;
 that waits for a thread that failed, stopped or was cancelled stays blocked until the main session decides. Say it in
 words: "stop A", "go on with A", "cancel B", "close C", "make B urgent": the main session writes a control line and the
 console really does it. **Stop** interrupts the turn and keeps the history; **Continue** goes on in the same thread;
-**Cancel** drops the task; **Close** ends the thread's process (a new task opens it again); a priority change never stops
+**Cancel** drops the task; **Close** ends the thread's process (its history stays; it takes no new task); a priority change never stops
 a running thread. There is no pause: no engine can hold a turn half way. The main session hears every result with the
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.

@@ -1223,9 +1223,13 @@ class Console(unittest.TestCase):
         by_hand = None
         try:
             s.until(lambda e: e.get("t") == "state")
-            s.send({"t": "send", "id": "f1", "text": self.say("Planned.", self.hand("Done one", "worker fa"), self.hand("Busy one", "worker fb wait 4"), self.hand("Hand one", "worker fc"))})
+            # Done one and Hand one each finish a task and keep a second one queued after Busy one (CON-324: a thread takes a
+            # new task only while it is at work, so the one that goes on later is queued now)
+            s.send({"t": "send", "id": "f1", "text": self.say("Planned.", self.hand("Done one", "worker fa"), self.hand("Busy one", "worker fb wait 10"),
+                self.hand("Hand one", "worker fc"), self.hand("Done one", "worker fa again", after=["Busy one"]), self.hand("Hand one", "worker fc again", after=["Busy one"]))})
             s.until(lambda e: e.get("t") == "done")
-            t = self.wait_threads(main, h, lambda t: len(t) == 3 and t["Done one"]["state"] == "done" and t["Hand one"]["state"] == "done" and t["Busy one"]["state"] == "working")
+            first = lambda x: x["tasks"][0]["state"] == "done" and x.get("sid")
+            t = self.wait_threads(main, h, lambda t: len(t) == 3 and first(t["Done one"]) and first(t["Hand one"]) and t["Busy one"]["state"] == "working")
             done_sid = t["Done one"]["sid"]
             # the owner picks one thread's account by hand: it keeps it
             by_hand, _, _ = self.chat(sid=t["Hand one"]["sid"], account="pc", engine="claude")
@@ -1235,19 +1239,17 @@ class Console(unittest.TestCase):
             before = len(fake_log())
             s.send({"t": "account", "name": "tok"})
             _, seen = s.until(lambda e: e.get("t") == "state" and e.get("account") == "tok" and e.get("next_account") is None)
-            # nothing moves now: the done thread is never woken, the working one is not cut, no toast for a thread
-            _, more = s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Busy one" and e.get("state") == "done", timeout=20)
-            seen += more
+            # nothing moves now: the waiting thread is never woken, the working one is not cut, no toast for a thread
             t = self.threads_of(main, h)
+            self.assertEqual(t["Busy one"]["state"], "working")
             self.assertFalse([e for e in seen if e.get("t") == "thread_account"])
             self.assertEqual((t["Done one"]["account"], t["Busy one"]["account"], t["Hand one"]["account"]), ("pc", "pc", "tok2"))
             woken = [x for x in fake_log()[before:] if ("argv" in x and done_sid in x["argv"]) or (x.get("type") == "user" and "compact" in json.dumps(x))]
             self.assertEqual(woken, [])
-            # a new task: just before it goes on, the thread takes the main chat's account; a hand pick stays
-            s.send({"t": "send", "id": "f2", "text": self.say("More.", self.hand("Done one", "worker fa again"), self.hand("Hand one", "worker fc again"))})
-            s.until(lambda e: e.get("t") == "done")
-            t = self.wait_threads(main, h, lambda t: t["Done one"]["account"] == "tok" and t["Done one"]["state"] == "done" and t["Hand one"]["state"] == "done", timeout=20)
-            self.assertEqual((t["Busy one"]["account"], t["Hand one"]["account"]), ("pc", "tok2"))
+            # Busy one ends: just before its queued task goes on, the thread takes the main chat's account; a hand pick stays
+            done2 = lambda x: len(x["tasks"]) == 2 and x["tasks"][1]["state"] == "done"
+            t = self.wait_threads(main, h, lambda t: t["Busy one"]["state"] == "done" and done2(t["Done one"]) and done2(t["Hand one"]), timeout=40)
+            self.assertEqual((t["Done one"]["account"], t["Busy one"]["account"], t["Hand one"]["account"]), ("tok", "pc", "tok2"))
             self.assertTrue([x for x in fake_log()[before:] if "argv" in x and done_sid in x["argv"] and x["token"] == TOKEN])
         finally:
             for c in (s, by_hand):
@@ -1723,19 +1725,24 @@ class Console(unittest.TestCase):
             s.send({"t": "send", "id": "pr1", "text": "open pr"})
             s.until(lambda e: e.get("t") == "done")
             self.assertEqual(self.session_prs(main), [])
-            # CON-204: its chat closed, the next task opens it again on the thread permissions, not "default"
+            # CON-324: its chat closed and it is done: a task with its title goes to a new thread, never back into it
             self.post("/api/settings", {"thread_mode": "bypassPermissions"})
             self.post("/api/close", {"sid": thread})
             time.sleep(0.3)
-            # the same title: the task goes to the same thread, no new session
             starts = len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]])
-            s.send({"t": "send", "id": "th2", "text": "thread Fix login|now the logout"})
-            s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "working", timeout=20)
-            s.until(lambda e: e.get("t") == "thread" and e.get("title") == "Fix login" and e.get("state") == "done", timeout=20)
-            self.assertEqual(len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]), starts)
-            self.assertTrue(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] A new task from the main session:\nnow the logout") for x in fake_log()))
-            again = argv_of(lambda a: "--resume" in a and thread in a)
-            self.assertEqual(again[again.index("--permission-mode") + 1], "bypassPermissions")
+            s.send({"t": "send", "id": "th2", "text": "thread Fix login|worker fl now the logout"})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("threads"))
+            self.assertEqual(said["threads"], ["Fix login (2)"])  # the card is the new thread's
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Fix login (2)" in e.get("text", ""), timeout=20)
+            self.assertIn('the task went to a new thread "Fix login (2)"', told["text"])
+            self.wait_threads(main, h, lambda t: t.get("Fix login (2)", {}).get("state") == "done", timeout=20)
+            self.assertEqual(len([x for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]), starts + 1)  # its own session
+            self.assertFalse([x for x in fake_log() if "argv" in x and "--resume" in x["argv"] and thread in x["argv"]])  # the done thread was never opened again
+            self.assertFalse(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] A new task from the main session") for x in fake_log()))
+            new = argv_of(lambda a: "--resume" not in a and "--append-system-prompt" in a and "[[console:thread]]" not in a[a.index("--append-system-prompt") + 1])
+            self.assertEqual(new[new.index("--permission-mode") + 1], "bypassPermissions")  # CON-204: made on the thread permissions
+            got = json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])
+            self.assertEqual([(x["title"], x["state"]) for x in got["threads"]], [("Fix login", "done"), ("Fix login (2)", "done")])
             self.post("/api/settings", {"thread_mode": "acceptEdits"})
             s.until(lambda e: e.get("t") == "done")
             # CON-125: a question: the marker is taken out, the state says so and the main session hears it
@@ -1791,6 +1798,7 @@ class Console(unittest.TestCase):
         return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread")]
 
     # Rule: CON-311
+    # Rule: CON-323
     def test_a_codex_main_session_hands_tasks_to_threads(self):
         self.post("/api/settings", {"threads": True, "thread_max": 1})
         (TMP / "fake.log").write_text("")
@@ -1803,6 +1811,7 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "done")
             prompt = [x for x in codex_log() if "prompt" in x][0]["prompt"]
             self.assertIn("You are the main session (the orchestrator)", prompt)  # the rule reached Codex
+            self.assertIn("Only a thread still at work", prompt)  # CON-323: with the thread rules
             self.assertIn("[[console:thread]]", prompt)
             self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
             s.send({"t": "send", "id": "c1", "text": self.say("Planned.", self.hand("Codex task", "worker cx"))})
@@ -1818,6 +1827,7 @@ class Console(unittest.TestCase):
     # Rule: CON-144
     # Rule: CON-147
     # Rule: CON-305
+    # Rule: CON-323
     def test_the_parent_queues_tasks_by_priority_and_prerequisites(self):
         main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -1830,8 +1840,14 @@ class Console(unittest.TestCase):
             rule = argv_of(lambda a: main in a)[argv_of(lambda a: main in a).index("--append-system-prompt") + 1]
             self.assertIn("[[console:control]]", rule)
             for part in ("Make threads by topic, not by message", "Split a message with several tasks by topic",  # CON-305
-                         "goes to that thread: use its exact title", "A different topic always gets a new thread"):
+                         "a thread that is still working goes to that thread: use its exact title", "A different topic always gets a new thread",
+                         # CON-323: built in, so a console with no memory has them too
+                         "Only a thread still at work", "never takes a new task", "Give the task to a new thread with a new title",
+                         "continue is only for a stopped or failed task", "A failed task leaves the queue only by cancel",
+                         "cancel it and close its thread", "waits for the owner's answer in its own chat",
+                         "The [[console:remember]] line is only for the owner's own rules"):
                 self.assertIn(part, rule)
+            self.assertNotIn("still open or done", rule)
             # "Implement A and B, B after A; fix urgent C first": one place, so C first, A waits, B is blocked
             s.send({"t": "send", "id": "q1", "text": self.say("Planned.",
                 self.hand("Task A", "worker qa wait 1"), self.hand("Task B", "worker qb", priority="high", after=["Task A"]),
@@ -1901,6 +1917,7 @@ class Console(unittest.TestCase):
             self.post("/api/settings", {"threads": True, "thread_max": 3})
 
     # Rule: CON-145
+    # Rule: CON-324
     def test_the_parent_and_the_owner_stop_continue_cancel_and_close_threads(self):
         main = "f2f2f2f2-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -1926,20 +1943,36 @@ class Console(unittest.TestCase):
             self.assertIn("queued again", got["said"])
             t = self.wait_threads(main, h, lambda t: t["Task A"]["state"] == "working")
             self.assertEqual(t["Task A"]["sid"], a_sid)
+            # CON-324: continue on a thread that works changes nothing and says why
+            code, got = self.post("/api/threads/control", {"sid": main, "title": "Task A", "action": "continue"}, h, csrf)
+            self.assertIn("continue is only for a stopped or failed task", got["said"])
             self.assertTrue(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] Go on with your task") for x in fake_log()))
             self.assertEqual(len(self.thread_starts()), 2)  # no new thread
             # cancel: for good, history kept
             s.send({"t": "send", "id": "c3", "text": self.say("Dropping A.", self.control("Task A", "cancel"))})
             self.wait_threads(main, h, lambda t: t["Task A"]["state"] == "cancelled")
             self.assertEqual(self.threads_of(main, h)["Task A"]["tasks"][-1]["state"], "cancelled")
-            # close C: its process ends, the thread stays; a new task opens it again
+            # close C: its process ends, the thread and its history stay; it takes no new task (CON-324)
             code, got = self.post("/api/threads/control", {"sid": main, "title": "Task C", "action": "close"}, h, csrf)
             self.assertIn("was closed", got["said"])
+            self.assertIn("takes no new task", got["said"])
             t = self.wait_threads(main, h, lambda t: t["Task C"]["state"] == "stopped")
-            transcript(t["Task C"]["sid"], WORK, "[Console thread] You are a thread")  # the fake writes none; Claude would
-            s.send({"t": "send", "id": "c4", "text": self.say("More for C.", self.hand("Task C", "worker cc short job"))})
-            self.wait_threads(main, h, lambda t: t["Task C"]["state"] == "done", timeout=20)
-            self.assertEqual(len(self.thread_starts()), 2)
+            c_sid = t["Task C"]["sid"]
+            # a task titled C goes to a new thread "Task C (2)", with its own session; a second one while it works queues on it
+            s.send({"t": "send", "id": "c4", "text": self.say("More for C.", self.hand("Task C", "worker cd wait 4"))})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "More for C.")
+            self.assertEqual(said["threads"], ["Task C (2)"])
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Task C (2)" in e.get("text", ""), timeout=20)
+            self.assertIn('the task went to a new thread "Task C (2)"', told["text"])
+            t = self.wait_threads(main, h, lambda t: t.get("Task C (2)", {}).get("state") == "working" and t["Task C (2)"].get("sid"))
+            self.assertNotEqual(t["Task C (2)"]["sid"], c_sid)
+            s.send({"t": "send", "id": "c5", "text": self.say("And this.", self.hand("Task C (2)", "worker cd more"))})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "And this.")
+            self.assertEqual(said["threads"], ["Task C (2)"])
+            t = self.wait_threads(main, h, lambda t: len(t["Task C (2)"]["tasks"]) == 2 and t["Task C (2)"]["tasks"][-1]["state"] == "done", timeout=30)
+            self.assertEqual((t["Task C"]["state"], len(t["Task C"]["tasks"])), ("stopped", 1))  # C untouched
+            self.assertEqual(len(self.thread_starts()), 3)  # one new thread, not two
+            self.assertIn('"thread_hand_moved"', cli("audit", "300")[1])
             # a bad action, an unknown thread
             self.assertEqual(self.post("/api/threads/control", {"sid": main, "title": "Task C", "action": "pause"}, h, csrf)[0], 400)
             self.assertIn("no thread", self.post("/api/threads/control", {"sid": main, "title": "Nobody", "action": "stop"}, h, csrf)[1]["said"])
@@ -2114,6 +2147,7 @@ class Console(unittest.TestCase):
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-140
+    # Rule: CON-204
     def test_a_thread_run_again_shows_working_live(self):
         main, thread = "a4a4a4a4-1222-cccc-dddd-eeeeeeeeeeee", "7d7d7d7d-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan again")
@@ -2123,29 +2157,27 @@ class Console(unittest.TestCase):
         states = lambda: [x["state"] for x in json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"]]
         try:
             s.until(lambda e: e.get("t") == "state")
-            s.send({"t": "send", "id": "ra1", "text": "thread Run again|run again soon"})
-            s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done" and e.get("sid") == thread, timeout=20)
-            s.until(lambda e: e.get("t") == "done")
-            # its chat ends (a limit, a restart, an idle close): the card says so live, with no reload
-            self.post("/api/close", {"sid": thread})
-            s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "done", timeout=5)
-            self.assertEqual(states(), ["done"])
-            transcript(thread, WORK, "[Console thread] You are a thread")  # its session on the PC, to open again
-            # a new task with the same title opens its session again: working, live, in the card and the list
-            s.send({"t": "send", "id": "ra2", "text": "thread Run again|slow work, run again"})
-            ev, seen = s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "working", timeout=20)
-            self.assertEqual(states(), ["working"])
-            self.assertNotEqual(json.loads(self.req("GET", "/api/state", h)[2])["working"], "")  # CON-134 sees it too
-            _, seen = s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "done", timeout=20)
-            self.assertNotIn("stopped", [e.get("state") for e in seen if e.get("t") == "thread"])
-            self.assertEqual(states(), ["done"])
-            s.until(lambda e: e.get("t") == "done")
-            # the thread's chat stops mid-turn: stopped, live
-            s.send({"t": "send", "id": "ra3", "text": "thread Run again|slow work, once more"})
+            # its chat ends mid-turn (a limit, a restart, an idle close): the card says stopped live, with no reload
+            s.send({"t": "send", "id": "ra1", "text": "thread Run again|run again, slow work"})
             s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "working", timeout=20)
             self.post("/api/close", {"sid": thread})
             s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "stopped", timeout=5)
+            self.assertEqual(states(), ["stopped"])
+            transcript(thread, WORK, "[Console thread] You are a thread")  # its session on the PC, to open again
+            # continue opens its session again (CON-324: never a new task on an ended thread): working, live, in the card
+            # and the list, on the thread permissions (CON-204)
+            self.post("/api/settings", {"thread_mode": "bypassPermissions"})
+            s.send({"t": "send", "id": "ra2", "text": self.say("Going on.", self.control("Run again", "continue"))})
+            ev, seen = s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "working", timeout=20)
+            self.assertEqual(states(), ["working"])
+            self.assertNotEqual(json.loads(self.req("GET", "/api/state", h)[2])["working"], "")  # CON-134 sees it too
+            again = argv_of(lambda a: "--resume" in a and thread in a)
+            self.assertEqual(again[again.index("--permission-mode") + 1], "bypassPermissions")
+            _, seen = s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "done", timeout=20)
+            self.assertNotIn("stopped", [e.get("state") for e in seen if e.get("t") == "thread"])
+            self.assertEqual(states(), ["done"])
         finally:
+            self.post("/api/settings", {"thread_mode": "acceptEdits"})
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-135
