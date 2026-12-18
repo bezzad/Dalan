@@ -8,6 +8,8 @@ namespace Dalan.Notification.Sms;
 /// <summary>NTF-01: no provider is set, so no SMS can be sent.</summary>
 internal sealed partial class NoSmsSender(ILogger<NoSmsSender> logger) : ISmsSender
 {
+    public bool IsOn => false;
+
     public Task<bool> SendLoginCodeAsync(string phone, string code, CancellationToken cancellationToken)
     {
         LogNoProvider(logger);

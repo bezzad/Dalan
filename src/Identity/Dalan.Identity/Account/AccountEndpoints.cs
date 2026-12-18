@@ -25,7 +25,8 @@ internal static partial class AccountEndpoints
 
     private sealed record UsernameRequest(string? Username);
 
-    private sealed record PhoneRequest(string? Phone, string? Code);
+    /// <summary>AUTH-60: <see cref="NoMerge"/> (the login of an app) refuses a number of another account instead of a merge.</summary>
+    private sealed record PhoneRequest(string? Phone, string? Code, bool? NoMerge);
 
     public static void MapAccount(this IEndpointRouteBuilder endpoints)
     {
@@ -164,7 +165,11 @@ internal static partial class AccountEndpoints
         if (check == CodeCheck.Wrong || !await codes.UseAsync(codeId, http.RequestAborted)) return SmsLoginEndpoints.WrongCode();
 
         if (await MergeEndpoints.OwnerAsync(db, u => u.Phone == phone, http.RequestAborted) is { } other)
+        {
+            if (request.NoMerge == true) return MergeEndpoints.ContactInUse("mobile number");
             return await MergeEndpoints.OfferAsync(http, sessions, merger, userId, other, AccountMerger.ByPhone);
+        }
+
         try
         {
             await db.Users.Where(u => u.Id == userId && u.Phone == null)
@@ -176,11 +181,17 @@ internal static partial class AccountEndpoints
         {
             // Another account took the number in the same moment.
             if (await MergeEndpoints.OwnerAsync(db, u => u.Phone == phone, http.RequestAborted) is { } owner)
+            {
+                if (request.NoMerge == true) return MergeEndpoints.ContactInUse("mobile number");
                 return await MergeEndpoints.OfferAsync(http, sessions, merger, userId, owner, AccountMerger.ByPhone);
+            }
+
             throw;
         }
 
         log.PhoneAdded(userId);
+        // AUTH-68: the SMS code given in this browser is a phone proof of this session.
+        await sessions.AddProofAsync(http, userId, SessionTokens.BySms);
         await users.AutoApproveAsync(userId, http.RequestAborted);
         var profile = await users.ProfileAsync(userId, http.RequestAborted);
         return profile is null ? AuthJson.Unauthorized() : AuthJson.Ok(profile);

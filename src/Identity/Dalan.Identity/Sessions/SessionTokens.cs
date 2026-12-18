@@ -44,8 +44,26 @@ internal sealed class SessionTokens(
     public const string ByPassword = "pwd";
     public const string ByDevLogin = "dev";
 
-    /// <summary>Starts a session on this device: one row, two cookies. Every kind of login ends here.</summary>
-    public async Task SignInAsync(HttpContext http, long userId, string method)
+    /// <summary>AUTH-68: the second factor, kept in the session's proof log only (never the session's own method).</summary>
+    public const string ByTotp = "totp";
+
+    /// <summary>AUTH-68: a recovery code given in place of the TOTP code (RFC 8176 "otp").</summary>
+    public const string ByRecoveryCode = "otp";
+
+    /// <summary>
+    /// Starts a session on this device: one row, two cookies. Every kind of login ends here. AUTH-68: the login's method, and
+    /// the second factor when one was given, go into the session's proof log at this time.
+    /// </summary>
+    public Task SignInAsync(HttpContext http, long userId, string method, string? secondFactor = null)
+    {
+        var now = time.GetUtcNow();
+        List<SessionProof> proofs = [new(method, now)];
+        if (secondFactor is not null) proofs.Add(new SessionProof(secondFactor, now));
+        return SignInAsync(http, userId, method, proofs);
+    }
+
+    /// <summary>A session with proofs made before it (a merge keeps the proofs of the session it replaces, AUTH-68).</summary>
+    public async Task SignInAsync(HttpContext http, long userId, string method, IReadOnlyCollection<SessionProof> proofs)
     {
         var now = time.GetUtcNow();
         var refreshToken = NewRefreshToken();
@@ -57,7 +75,7 @@ internal sealed class SessionTokens(
         await db.Sessions
             .Where(s => (s.UserId == userId && s.ExpiresAt <= now) || (replaced != null && s.TokenHash == replaced))
             .ExecuteDeleteAsync(http.RequestAborted);
-        db.Sessions.Add(new Session
+        var session = new Session
         {
             UserId = userId,
             TokenHash = Hash(refreshToken),
@@ -68,8 +86,10 @@ internal sealed class SessionTokens(
             Browser = browser,
             Os = os,
             Address = Address(http),
-        });
+        };
+        db.Sessions.Add(session);
         await db.SaveChangesAsync(http.RequestAborted);
+        await SessionProofs.AddAsync(db, session.Id, proofs, http.RequestAborted);
 
         SetCookies(http, userId, method, refreshToken);
         log.Login(userId, method);
@@ -173,6 +193,26 @@ internal sealed class SessionTokens(
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         return await db.Sessions.Where(s => s.TokenHash == current && s.UserId == userId)
             .Select(s => (long?)s.Id).FirstOrDefaultAsync(http.RequestAborted);
+    }
+
+    /// <summary>AUTH-68: the proofs of this browser's session of the user, oldest first; null when it has no session row.</summary>
+    public async Task<List<SessionProof>?> ProofsAsync(HttpContext http, long userId)
+    {
+        if (await SessionIdAsync(http, userId) is not { } sessionId) return null;
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        return await SessionProofs.OfAsync(db, sessionId, http.RequestAborted);
+    }
+
+    /// <summary>
+    /// AUTH-60: a step-up proof (an SMS or email code to this account's own contact) goes into this browser's session of the
+    /// same user. It never starts a session or changes the user. False when this browser has no session of the user.
+    /// </summary>
+    public async Task<bool> AddProofAsync(HttpContext http, long userId, string method)
+    {
+        if (await SessionIdAsync(http, userId) is not { } sessionId) return false;
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        await SessionProofs.AddAsync(db, sessionId, [new SessionProof(method, time.GetUtcNow())], http.RequestAborted);
+        return true;
     }
 
     public static long UserId(ClaimsPrincipal user) =>

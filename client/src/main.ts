@@ -21,6 +21,7 @@ import { turnOff } from "./push.ts";
 import { totpTicketIn } from "./totp.ts";
 import { appLinksFor, Chats, loadsAnew } from "./messages.ts";
 import { authorizeScreen } from "./authorize.ts";
+import { authorizeQuery, isSilent } from "./loginGuide.ts";
 import { dashboardScreen } from "./settings/index.ts";
 import { menuSecondLine, userMenuGroups } from "./settings/model.ts";
 import { Theme, themeButton } from "./theme.ts";
@@ -155,6 +156,12 @@ function guest(): void {
   // CLI-63: a path kept for a GitHub round trip that was left halfway must not steer a later login.
   takeNext();
   const page = pageFor(location.pathname, false);
+  // AUTH-69: prompt=none shows no screen; the server sends the app login_required at once.
+  if (location.pathname === "/oauth/authorize" && isSilent(location.search)) {
+    void api.authorize(authorizeQuery(location.search), null, false)
+      .then(result => "redirect" in result ? location.assign(result.redirect) : showLogin(), () => showLogin());
+    return;
+  }
   if (page === "login") return showLogin();
   show(publicPage(page as PublicPage, false));
 }

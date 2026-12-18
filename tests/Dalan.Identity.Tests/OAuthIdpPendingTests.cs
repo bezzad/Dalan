@@ -13,18 +13,6 @@ public sealed class OAuthIdpPendingTests
     public static void AUTH56_apps_that_are_not_sites() { }
 
     [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-58")]
-    public static void AUTH58_authentication_method_policy() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-59")]
-    public static void AUTH59_prompt_max_age_acr_values() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-60")]
-    public static void AUTH60_missing_steps_inside_the_login() { }
-
-    [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-61")]
     public static void AUTH61_claims_and_policy_claim() { }
 
@@ -47,18 +35,6 @@ public sealed class OAuthIdpPendingTests
     [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-66")]
     public static void AUTH66_hardening() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-67")]
-    public static void AUTH67_impossible_policy_settings_are_refused() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-68")]
-    public static void AUTH68_auth_time_acr_amr() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-69")]
-    public static void AUTH69_cancel_prompt_none_loop_guard() { }
 
     [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-70")]

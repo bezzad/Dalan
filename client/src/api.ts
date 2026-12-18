@@ -405,8 +405,22 @@ export interface Consent {
   ask_email: boolean;
 }
 
-/** AUTH-41: the consent question, or the address back to the site. */
-export type AuthorizeAnswer = { consent: Consent } | { redirect: string };
+/** AUTH-60: one missing step of an app's login: add a contact by code, or prove the account's own one by code. */
+export type StepKind = "add_email" | "add_phone" | "prove_email" | "prove_phone";
+
+/** AUTH-60: what the app needs first, why (its account policy, or its login policy), and the account's own contacts. */
+export interface AuthorizeStep {
+  client_id: string;
+  url: string;
+  reason: "account" | "method";
+  /** One step, or two when either will do. */
+  choices: StepKind[];
+  email: string | null;
+  phone: string | null;
+}
+
+/** AUTH-41: the consent question, the address back to the site, or (AUTH-60) a missing step first. */
+export type AuthorizeAnswer = { consent: Consent } | { redirect: string } | { step: AuthorizeStep };
 
 /** AUTH-43: a site the user allowed. `url` is null when the site is gone. */
 export interface AllowedSite {
@@ -496,11 +510,15 @@ export const api = {
   verifyEmailCode: (email: string, code: string, name?: string, signup?: SignupFields) =>
     call<LoginAnswer>("POST", "/api/auth/email/verify", { email, code, name, ...signup }),
   /** AUTH-26: the code comes from sendCode. */
-  addPhone: (phone: string, code: string) => call<User>("POST", "/api/account/phone", { phone, code }),
+  addPhone: (phone: string, code: string, noMerge = false) =>
+    call<User>("POST", "/api/account/phone", { phone, code, ...(noMerge ? { no_merge: true } : {}) }),
   /** AUTH-52: keeps the number unproven, with no SMS. */
   keepPhone: (phone: string) => call<User>("POST", "/api/account/phone", { phone }),
   /** AUTH-30: the code comes from sendEmailCode. */
-  addEmail: (email: string, code: string) => call<User>("POST", "/api/account/email", { email, code }),
+  addEmail: (email: string, code: string, noMerge = false) =>
+    call<User>("POST", "/api/account/email", { email, code, ...(noMerge ? { no_merge: true } : {}) }),
+  /** AUTH-60: a code sent to the account's own email or phone proves it in this session (step-up). */
+  proveContact: (kind: "email" | "phone", code: string) => call<null>("POST", "/api/account/proof", { kind, code }),
   /** AUTH-49: keeps the address unproven and sends one link to it. */
   sendEmailLink: (email: string) => call<User>("POST", "/api/account/email", { email }),
   proveEmailLink: (token: string) => call<User>("POST", "/api/auth/email/link", { token }),

@@ -5,12 +5,12 @@
 
 ## 1. Provider core (next milestone)
 - [ ] 1.1 Apps table and migration (AUTH-56); policies on both client kinds, old rows ANY (AUTH-57)
-- [ ] 1.2 Proof log per session; amr, acr, auth_time, prompt, max_age (AUTH-58, AUTH-59)
+- [x] 1.2 Proof log per session; amr, acr, auth_time, prompt, max_age (AUTH-58, AUTH-59, AUTH-68) for site clients; apps follow with 1.1
 - [ ] 1.3 invalid_client 401, iss in the response, rate limits, proof log, amr (AUTH-59, AUTH-66, AUTH-68, AUTH-71)
 
 ## 2. Policies and user flow
 - [x] 2.1 Account policy check at authorize, token (AUTH-57); refresh (AUTH-62) must call `AccountPolicies.IsMet`
-- [ ] 2.2 Missing-step flow A to F in `authorize.ts`, step-up, loop guard (AUTH-60, AUTH-69); impossible settings (AUTH-67)
+- [x] 2.2 Missing-step flow A to F in `authorize.ts`, step-up, loop guard (AUTH-60, AUTH-69); impossible settings (AUTH-67, server; the dashboard part is CLI-190)
 - [ ] 2.3 Claims and the policy claim, `phone` scope (AUTH-61, AUTH-70)
 
 ## 3. Tokens

@@ -25,7 +25,8 @@ internal sealed record DiscoveryJson(
     string Issuer, string AuthorizationEndpoint, string TokenEndpoint, string UserinfoEndpoint, string JwksUri,
     string[] ResponseTypesSupported, string[] ResponseModesSupported, string[] GrantTypesSupported, string[] SubjectTypesSupported,
     string[] IdTokenSigningAlgValuesSupported, string[] ScopesSupported, string[] TokenEndpointAuthMethodsSupported,
-    string[] ClaimsSupported, string[] CodeChallengeMethodsSupported);
+    string[] ClaimsSupported, string[] CodeChallengeMethodsSupported, string[] AcrValuesSupported, bool ClaimsParameterSupported,
+    string[] AmrValuesSupported, string[] PromptValuesSupported);
 
 /// <summary>
 /// AUTH-42: the token step, the ID token, user info, discovery and the keys: standard OpenID Connect (authorization code with
@@ -48,7 +49,11 @@ internal static class TokenEndpoints
         issuer, $"{issuer}/oauth/authorize", $"{issuer}/oauth/token", $"{issuer}/oauth/userinfo", $"{issuer}/oauth/jwks",
         ["code"], ["query"], ["authorization_code"], ["pairwise"], [SecurityAlgorithms.EcdsaSha256],
         [Scopes.OpenId, Scopes.Profile, Scopes.Email], ["client_secret_basic", "client_secret_post"],
-        ["sub", "iss", "aud", "exp", "iat", "nonce", "name", "preferred_username", "email", "email_verified"], ["S256"]);
+        ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "acr", "amr", "name", "preferred_username", "email", "email_verified"],
+        ["S256"],
+        // AUTH-59, AUTH-68: the acr of each method policy; the claims parameter is not read; every amr value Dalan may give.
+        [.. MethodPolicies.AllNames.Select(name => MethodPolicies.Acr(issuer, MethodPolicies.Parse(name)!.Value))], false,
+        [.. AuthenticationMethods.All], ["none", "login", "consent"]);
 
     private static async Task<IResult> TokenAsync(
         HttpContext http, OAuthStore store, OAuthKey key, ISiteDirectory sites, IAccessLog accessLog,
@@ -87,11 +92,21 @@ internal static class TokenEndpoints
         if (user is null) return BadGrant();
         if (client.Policy() is not { } policy || !AccountPolicies.IsMet(policy, user))
             return Error("invalid_grant", "The account no longer meets this client's account policy. Log the person in again.");
+        // AUTH-58: a method policy made stronger after the code needs a new login.
+        if (row.Acr is { } metName && (client.Methods() is not { } methods || MethodPolicies.Parse(metName) is not { } met
+            || !MethodPolicies.Covers(met, methods)))
+        {
+            return Error("invalid_grant", "The login no longer meets this client's authentication policy. Log the person in again.");
+        }
 
         var minutes = options.CurrentValue.OAuthTokenMinutes;
         var now = time.GetUtcNow();
         var claims = Claims(key, client.ClientId, user, row.Scopes, row.Email);
         if (row.Nonce is not null) claims["nonce"] = row.Nonce;
+        // AUTH-68: what the login really proved, kept with the code.
+        if (row.AuthTime is { } authTime) claims["auth_time"] = authTime.ToUnixTimeSeconds();
+        if (row.Acr is { } acr && MethodPolicies.Parse(acr) is { } metPolicy) claims["acr"] = MethodPolicies.Acr(Issuer(configuration), metPolicy);
+        if (row.Amr is { } amr) claims["amr"] = amr.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer(configuration),

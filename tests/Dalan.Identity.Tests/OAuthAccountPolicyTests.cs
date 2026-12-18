@@ -130,15 +130,16 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "AUTH-57")]
-    [InlineData("VERIFIED_EMAIL", "verified_email_required", ContactState.None, ContactState.Verified, false)]
-    [InlineData("VERIFIED_EMAIL", "verified_email_required", ContactState.Unverified, ContactState.Verified, false)]
-    [InlineData("VERIFIED_PHONE", "verified_phone_required", ContactState.Verified, ContactState.Unverified, false)]
-    [InlineData("VERIFIED_PHONE", "verified_phone_required", ContactState.Verified, ContactState.None, false)]
-    [InlineData("VERIFIED_EMAIL_OR_PHONE", "verified_email_or_phone_required", ContactState.Unverified, ContactState.Unverified, true)]
-    [InlineData("VERIFIED_EMAIL_AND_PHONE", "verified_email_and_phone_required", ContactState.Verified, ContactState.Unverified, false)]
-    [InlineData("VERIFIED_EMAIL_AND_PHONE", "verified_email_and_phone_required", ContactState.None, ContactState.Verified, false)]
+    [Trait("Rule", "AUTH-60")]
+    [InlineData("VERIFIED_EMAIL", "add_email", ContactState.None, ContactState.Verified, false)]
+    [InlineData("VERIFIED_EMAIL", "add_email", ContactState.Unverified, ContactState.Verified, false)]
+    [InlineData("VERIFIED_PHONE", "add_phone", ContactState.Verified, ContactState.Unverified, false)]
+    [InlineData("VERIFIED_PHONE", "add_phone", ContactState.Verified, ContactState.None, false)]
+    [InlineData("VERIFIED_EMAIL_OR_PHONE", "prove_email add_phone", ContactState.Unverified, ContactState.Unverified, true)]
+    [InlineData("VERIFIED_EMAIL_AND_PHONE", "add_phone", ContactState.Verified, ContactState.Unverified, false)]
+    [InlineData("VERIFIED_EMAIL_AND_PHONE", "add_email", ContactState.None, ContactState.Verified, false)]
     public async Task AUTH57_authorize_makes_no_code_for_an_account_that_misses_the_policy(
-        string policy, string error, ContactState email, ContactState phone, bool unprovenEmail)
+        string policy, string choices, ContactState email, ContactState phone, bool unprovenEmail)
     {
         await using var app = await StartSitesAsync(postgres);
         var (owner, _) = await ClientAsync(app);
@@ -146,12 +147,13 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
         var (browser, userId) = await app.LoginAsync();
         await ContactsAsync(app, userId, email, phone, unprovenEmail);
 
-        var ask = await AuthorizeAsync(browser, Query());
-        var allow = await AuthorizeAsync(browser, Query(), "allow");
+        var ask = await JsonAsync(await AuthorizeAsync(browser, Query()));
+        var allow = await JsonAsync(await AuthorizeAsync(browser, Query(), "allow"));
 
-        Assert.Equal(HttpStatusCode.Forbidden, ask.StatusCode);
-        Assert.Equal(error, await ErrorCodeAsync(ask));
-        Assert.Equal(HttpStatusCode.Forbidden, allow.StatusCode);
+        // AUTH-60: the missing step of the account, on Dalan's page; nothing for the app yet.
+        Assert.Equal("account", ask.GetProperty("step").GetProperty("reason").GetString());
+        Assert.Equal(choices.Split(' '), ask.GetProperty("step").GetProperty("choices").EnumerateArray().Select(c => c.GetString()));
+        Assert.True(allow.TryGetProperty("step", out _), allow.ToString());
         Assert.Equal(0, await CodesAsync(app));
         Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_consents"));
     }
@@ -167,12 +169,15 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
         await ContactsAsync(app, userId, Ok, Un);
         var weaker = Query(scope: "openid") + "&acr_values=" + Uri.EscapeDataString("https://dalanet.ir/acr/any-supported-method")
             + "&claims=" + Uri.EscapeDataString("{\"id_token\":{\"phone_number_verified\":{\"essential\":false}}}")
-            + "&account_policy=ANY_DALAN_ACCOUNT&prompt=none&max_age=0";
+            + "&account_policy=ANY_DALAN_ACCOUNT";
 
-        var response = await AuthorizeAsync(browser, weaker, "allow");
+        var asked = await JsonAsync(await AuthorizeAsync(browser, weaker, "allow"));
+        var silent = Params(await RedirectAsync(await AuthorizeAsync(browser, weaker.Replace("st-1", "st-2", StringComparison.Ordinal)
+            + "&prompt=none&max_age=0", "allow")));
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("verified_phone_required", await ErrorCodeAsync(response));
+        Assert.Equal("account", asked.GetProperty("step").GetProperty("reason").GetString());
+        Assert.False(silent.ContainsKey("code"));
+        Assert.True(silent["error"] is "interaction_required" or "login_required", silent["error"]);
         Assert.Equal(0, await CodesAsync(app));
     }
 

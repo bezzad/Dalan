@@ -7,17 +7,27 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Identity.OAuth;
 
-/// <summary>AUTH-57: <see cref="Policy"/> gives null only for a value this server does not know (then the client is refused).</summary>
-internal sealed record ClientRow(string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt, string AccountPolicy)
+/// <summary>
+/// AUTH-57, AUTH-58: <see cref="Policy"/> and <see cref="Methods"/> give null only for a value this server does not know (then
+/// the client is refused). <see cref="MaxAuthAge"/> null: the server's <c>Identity:OAuthFreshProofSeconds</c>.
+/// </summary>
+internal sealed record ClientRow(
+    string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy,
+    int? MaxAuthAge)
 {
     public global::Dalan.Identity.OAuth.AccountPolicy? Policy() => AccountPolicies.Parse(AccountPolicy);
+
+    public global::Dalan.Identity.OAuth.MethodPolicy? Methods() => MethodPolicies.Parse(MethodPolicy);
 }
 
 internal sealed record ConsentRow(string ClientId, long OwnerUserId, string Scopes, bool Email, DateTimeOffset CreatedAt);
 
 internal sealed record CodeRow(
     string ClientId, long UserId, string RedirectUri, string Challenge, string? Nonce, string Scopes, bool Email, bool Proxy,
-    DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt);
+    DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt, DateTimeOffset? AuthTime, string? Amr, string? Acr);
+
+/// <summary>AUTH-68: what the login of a code proved: its time, its <c>amr</c> and the method policy it met.</summary>
+internal sealed record LoginProof(DateTimeOffset AuthTime, string[] Amr, MethodPolicy Met);
 
 internal sealed record TokenRow(string ClientId, long UserId, string Scopes, bool Email);
 
@@ -33,7 +43,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy FROM identity.oauth_clients WHERE client_id = {clientId}
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age FROM identity.oauth_clients WHERE client_id = {clientId}
             """).FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -41,7 +51,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy FROM identity.oauth_clients
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age FROM identity.oauth_clients
             WHERE owner_user_id = {ownerUserId} ORDER BY client_id
             """).ToListAsync(cancellationToken);
     }
@@ -58,7 +68,8 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             INSERT INTO identity.oauth_clients (client_id, owner_user_id, secret_hash, created_at)
             VALUES ({clientId}, {ownerUserId}, {Hash(secret)}, {time.GetUtcNow()})
             ON CONFLICT (client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, secret_hash = EXCLUDED.secret_hash,
-                created_at = EXCLUDED.created_at, account_policy = DEFAULT
+                created_at = EXCLUDED.created_at, account_policy = DEFAULT,
+                method_policy = DEFAULT, max_auth_age = NULL
             WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id
             """, cancellationToken);
         return changed == 0 ? null : secret;
@@ -82,6 +93,17 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.ExecuteSqlAsync($"""
             UPDATE identity.oauth_clients SET account_policy = {AccountPolicies.Name(policy)}
+            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
+            """, cancellationToken) > 0;
+    }
+
+    /// <summary>AUTH-58: the client's method policy and max_auth_age (null: the server's value); false when the owner has no such client.</summary>
+    public async Task<bool> SetMethodPolicyAsync(
+        string clientId, long ownerUserId, MethodPolicy policy, int? maxAuthAge, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET method_policy = {MethodPolicies.Name(policy)}, max_auth_age = {maxAuthAge}
             WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
             """, cancellationToken) > 0;
     }
@@ -132,16 +154,20 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     /// <summary>AUTH-41: a new one-use code. Old codes go at the same time.</summary>
     public async Task<string> NewCodeAsync(
         string clientId, long userId, string redirectUri, string challenge, string? nonce, string scopes, bool email, bool proxy,
-        CancellationToken cancellationToken)
+        LoginProof? proof, CancellationToken cancellationToken)
     {
+        var amr = proof is null ? null : string.Join(' ', proof.Amr);
+        var acr = proof is null ? null : MethodPolicies.Name(proof.Met);
         var code = NewSecret();
         var now = time.GetUtcNow();
         var expires = now.AddSeconds(options.CurrentValue.OAuthCodeSeconds);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_codes WHERE expires_at <= {now}", cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity.oauth_codes (code_hash, client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at)
-            VALUES ({Hash(code)}, {clientId}, {userId}, {redirectUri}, {challenge}, {nonce}, {scopes}, {email}, {proxy}, {expires})
+            INSERT INTO identity.oauth_codes (code_hash, client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at,
+                auth_time, amr, acr)
+            VALUES ({Hash(code)}, {clientId}, {userId}, {redirectUri}, {challenge}, {nonce}, {scopes}, {email}, {proxy}, {expires},
+                {proof?.AuthTime}, {amr}, {acr})
             """, cancellationToken);
         return code;
     }
@@ -150,7 +176,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<CodeRow>($"""
-            SELECT client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at, used_at
+            SELECT client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at, used_at, auth_time, amr, acr
             FROM identity.oauth_codes WHERE code_hash = {Hash(code)}
             """).FirstOrDefaultAsync(cancellationToken);
     }
@@ -194,4 +220,51 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             WHERE token_hash = {Hash(token)} AND expires_at > {time.GetUtcNow()}
             """).FirstOrDefaultAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// AUTH-59, AUTH-69: the row of one authorize request (made at its first post): when it started. The key is a hash of the
+    /// client, return address, state and PKCE challenge, so a login in between keeps the same row.
+    /// </summary>
+    public async Task<DateTimeOffset> StartRequestAsync(byte[] key, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var expires = now.AddMinutes(options.CurrentValue.OAuthRequestMinutes);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_requests WHERE expires_at <= {now}", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO identity.oauth_requests (key_hash, started_at, expires_at) VALUES ({key}, {now}, {expires})
+            ON CONFLICT (key_hash) DO NOTHING
+            """, cancellationToken);
+        return await db.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT started_at AS "Value" FROM identity.oauth_requests WHERE key_hash = {key}
+            """).FirstAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// AUTH-69: counts one more round of a step of the request. The same step asked again is a failed round; another step
+    /// starts its own count at 0. Returns the failed rounds of this step.
+    /// </summary>
+    public async Task<int> StepRoundAsync(byte[] key, string step, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // ToList, not First: EF must not wrap an UPDATE in a SELECT.
+        var rounds = await db.Database.SqlQuery<int>($"""
+            UPDATE identity.oauth_requests
+            SET rounds = CASE WHEN step IS NOT DISTINCT FROM {step} THEN rounds + 1 ELSE 0 END, step = {step}
+            WHERE key_hash = {key}
+            RETURNING rounds AS "Value"
+            """).ToListAsync(cancellationToken);
+        return rounds.FirstOrDefault();
+    }
+
+    /// <summary>The request ended (a code or an error went back to the app).</summary>
+    public async Task EndRequestAsync(byte[] key, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_requests WHERE key_hash = {key}", cancellationToken);
+    }
+
+    /// <summary>The key of an authorize request.</summary>
+    public static byte[] RequestKey(string clientId, string redirectUri, string? state, string challenge) =>
+        SHA256.HashData(Encoding.UTF8.GetBytes($"{clientId}\n{redirectUri}\n{state}\n{challenge}"));
 }

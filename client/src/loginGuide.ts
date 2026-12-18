@@ -165,16 +165,23 @@ export function authorizeQuery(search: string): string {
   return search.startsWith("?") ? search.slice(1) : search;
 }
 
-/** AUTH-57: the refusal of a site whose account policy this account does not meet yet, as a text key of the consent screen. */
-export function accountPolicyRefusal(code: string | undefined):
-  "consentNeedsEmail" | "consentNeedsPhone" | "consentNeedsEmailOrPhone" | "consentNeedsEmailAndPhone" | null {
-  switch (code) {
-    case "verified_email_required": return "consentNeedsEmail";
-    case "verified_phone_required": return "consentNeedsPhone";
-    case "verified_email_or_phone_required": return "consentNeedsEmailOrPhone";
-    case "verified_email_and_phone_required": return "consentNeedsEmailAndPhone";
-    default: return null;
-  }
+/** AUTH-69: `prompt=none`: the app asks for no screen at all, so a visitor is sent back at once. */
+export function isSilent(query: string): boolean {
+  return (new URLSearchParams(query).get("prompt") ?? "").split(" ").includes("none");
+}
+
+/** AUTH-60: the channel of a step (email or phone) and whether it adds a contact or proves the account's own one. */
+export function stepParts(kind: "add_email" | "add_phone" | "prove_email" | "prove_phone"): { channel: "email" | "phone"; adds: boolean } {
+  return { channel: kind.endsWith("email") ? "email" : "phone", adds: kind.startsWith("add_") };
+}
+
+/** AUTH-60: the sentence that says why the app needs the step, as a text key. */
+export function stepReason(reason: "account" | "method", choices: readonly string[]):
+  "stepNeedsEmail" | "stepNeedsPhone" | "stepNeedsEither" | "stepProveEmail" | "stepProvePhone" | "stepProveEither" {
+  const either = choices.length > 1;
+  const email = choices[0]?.endsWith("email") ?? false;
+  if (reason === "account") return either ? "stepNeedsEither" : email ? "stepNeedsEmail" : "stepNeedsPhone";
+  return either ? "stepProveEither" : email ? "stepProveEmail" : "stepProvePhone";
 }
 
 /** AUTH-43: what the site gets, as text keys of the consent screen: always the site's own id, the name with `profile`. */
