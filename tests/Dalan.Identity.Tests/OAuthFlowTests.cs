@@ -393,7 +393,7 @@ public class OAuthFlowTests(PostgresServer postgres)
         Assert.DoesNotContain("sara@example.com", info, StringComparison.Ordinal);
         Assert.DoesNotContain("\"email\"", info, StringComparison.Ordinal);
         // AUTH-70: the policy claim may say whether the email is verified, never the address; the standard claim is not there.
-        Assert.False(JsonDocument.Parse(info).RootElement.TryGetProperty("email_verified", out _));
+        Assert.False(JsonElement.Parse(info).TryGetProperty("email_verified", out _));
     }
 
     [Fact]
