@@ -319,7 +319,7 @@ public class OAuthFlowTests(PostgresServer postgres)
         await using var app = await StartSitesAsync(postgres);
 
         var response = await NoJar(app).PostAsync("/oauth/token",
-            new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = "x" }), Cancel);
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "password", ["username"] = "x", ["password"] = "y" }), Cancel);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("unsupported_grant_type", await ErrorCodeAsync(response));
@@ -369,7 +369,8 @@ public class OAuthFlowTests(PostgresServer postgres)
         foreach (var text in new[] { shop.ToString(), blog.ToString(), info, Claims(shop.GetProperty("id_token").GetString()!).ToString() })
         {
             Assert.DoesNotContain("9121112233", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("phone", text, StringComparison.Ordinal);
+            // AUTH-61: no phone without its scope, the app's switch and the tick; the policy claim says phone_verified only.
+            Assert.DoesNotContain("phone_number", text, StringComparison.Ordinal);
         }
     }
 
@@ -390,7 +391,8 @@ public class OAuthFlowTests(PostgresServer postgres)
         Assert.Equal("sara@example.com", consent.GetProperty("email").GetString());
         Assert.False(Claims(tokens.GetProperty("id_token").GetString()!).TryGetProperty("email", out _));
         Assert.DoesNotContain("sara@example.com", info, StringComparison.Ordinal);
-        Assert.DoesNotContain("email", info, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"email\"", info, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"email_verified\"", info, StringComparison.Ordinal);
     }
 
     [Fact]

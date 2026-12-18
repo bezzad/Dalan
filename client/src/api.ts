@@ -394,7 +394,7 @@ export interface LoginClient {
   secret?: string;
 }
 
-/** AUTH-41: what the consent screen shows. Never the phone (AUTH-43). */
+/** AUTH-41: what the consent screen shows. AUTH-61: the phone only when the app may ask for it; its tick starts off. */
 export interface Consent {
   client_id: string;
   url: string;
@@ -403,6 +403,8 @@ export interface Consent {
   email: string | null;
   scopes: string[];
   ask_email: boolean;
+  phone?: string | null;
+  ask_phone?: boolean;
 }
 
 /** AUTH-60: one missing step of an app's login: add a contact by code, or prove the account's own one by code. */
@@ -637,8 +639,8 @@ export const api = {
   newLoginSecret: (site: string) => call<LoginClient>("POST", `/api/oauth/clients/${encodeURIComponent(site)}/secret`),
   turnOffLogin: (site: string) => call<null>("DELETE", `/api/oauth/clients/${encodeURIComponent(site)}`),
   /** AUTH-41: `query` is the query of /oauth/authorize as the site sent it; answer null only asks. */
-  authorize: (query: string, answer: "allow" | "deny" | null, email: boolean) =>
-    call<AuthorizeAnswer>("POST", "/oauth/authorize", { query, answer, email }),
+  authorize: (query: string, answer: "allow" | "deny" | null, email: boolean, phone = false) =>
+    call<AuthorizeAnswer>("POST", "/oauth/authorize", { query, answer, email, phone }),
   /** AUTH-43 */
   allowedSites: async () => (await call<{ sites: AllowedSite[] }>("GET", "/api/account/allowed-sites")).sites,
   removeAllowedSite: (clientId: string) => call<null>("DELETE", `/api/account/allowed-sites/${encodeURIComponent(clientId)}`),

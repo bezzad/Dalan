@@ -160,7 +160,7 @@ public sealed class IdentityOptions
     /// <summary>AUTH-41: life of an authorization code.</summary>
     public int OAuthCodeSeconds { get; set; }
 
-    /// <summary>AUTH-42: life of an ID token and of an access token for /oauth/userinfo.</summary>
+    /// <summary>AUTH-42: life of an ID token and of an access token for /oauth/userinfo (a refresh token has its own, AUTH-62).</summary>
     public int OAuthTokenMinutes { get; set; }
 
     /// <summary>AUTH-58: how old an email or SMS proof may be for an app's method policy, unless the app set its own max_auth_age.</summary>
@@ -171,6 +171,12 @@ public sealed class IdentityOptions
 
     /// <summary>AUTH-59, AUTH-69: how long the start and the step counter of one authorize request are kept.</summary>
     public int OAuthRequestMinutes { get; set; }
+
+    /// <summary>
+    /// AUTH-62: life of a refresh token family, from its login. A rotation never makes it longer: after it the person logs in
+    /// again.
+    /// </summary>
+    public int OAuthRefreshDays { get; set; }
 
     public GitHubOptions GitHub { get; set; } = new();
 

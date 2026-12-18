@@ -13,18 +13,6 @@ public sealed class OAuthIdpPendingTests
     public static void AUTH56_apps_that_are_not_sites() { }
 
     [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-61")]
-    public static void AUTH61_claims_and_policy_claim() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-62")]
-    public static void AUTH62_refresh_rotation_and_replay() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-63")]
-    public static void AUTH63_revocation_and_account_changes() { }
-
-    [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-64")]
     public static void AUTH64_logout() { }
 
@@ -35,10 +23,6 @@ public sealed class OAuthIdpPendingTests
     [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-66")]
     public static void AUTH66_hardening() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-70")]
-    public static void AUTH70_policy_evidence_claim() { }
 
     [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-71")]

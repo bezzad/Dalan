@@ -16,10 +16,14 @@ internal sealed record TurnOnRequest(string? Site);
 /// AUTH-40: a client in the builder's list. The secret is never here. AUTH-57, AUTH-58: its account policy, method policy and
 /// max_auth_age (null: the server's value).
 /// </summary>
-internal sealed record ClientJson(string ClientId, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge)
+internal sealed record ClientJson(
+    string ClientId, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge, bool PhoneAllowed)
 {
-    public ClientJson(ClientRow row) : this(row.ClientId, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge) { }
+    public ClientJson(ClientRow row) : this(row.ClientId, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed) { }
 }
+
+/// <summary>AUTH-61: whether the client may ask for the phone (scope <c>phone</c>; the user still ticks it).</summary>
+internal sealed record PhoneRequest(bool? PhoneAllowed);
 
 /// <summary>AUTH-58: the new method policy of a client and, optionally, how old its email or SMS proof may be (seconds).</summary>
 internal sealed record MethodPolicyRequest(string? MethodPolicy, int? MaxAuthAge);
@@ -29,15 +33,16 @@ internal sealed record AccountPolicyRequest(string? AccountPolicy);
 
 /// <summary>AUTH-40: the answer that carries the secret, once.</summary>
 internal sealed record SecretJson(
-    string ClientId, string Secret, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge)
+    string ClientId, string Secret, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge, bool PhoneAllowed)
 {
-    public SecretJson(ClientRow row, string secret) : this(row.ClientId, secret, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge) { }
+    public SecretJson(ClientRow row, string secret)
+        : this(row.ClientId, secret, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed) { }
 }
 
 internal sealed record ClientsJson(IEnumerable<ClientJson> Clients);
 
 /// <summary>AUTH-43: a site the user allowed. <see cref="Url"/> is null when the site is gone.</summary>
-internal sealed record AllowedSiteJson(string ClientId, string? Url, string[] Scopes, bool Email, DateTimeOffset CreatedAt);
+internal sealed record AllowedSiteJson(string ClientId, string? Url, string[] Scopes, bool Email, DateTimeOffset CreatedAt, bool Phone);
 
 internal sealed record AllowedSitesJson(IEnumerable<AllowedSiteJson> Sites);
 
@@ -130,6 +135,21 @@ internal static class ClientEndpoints
             var client = await store.FindClientAsync(clientId, http.RequestAborted);
             return AuthJson.Ok(new ClientJson(client!));
         });
+        clients.MapPut("/{clientId}/phone", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
+        {
+            var userId = SessionTokens.UserId(http.User);
+            if ((await AuthJson.ReadAsync<PhoneRequest>(http))?.PhoneAllowed is not { } allowed)
+                return AuthJson.BadRequest("bad_request", "Send {\"phone_allowed\":true} or {\"phone_allowed\":false}.");
+            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+                || !await store.SetPhoneAllowedAsync(clientId, userId, allowed, http.RequestAborted))
+            {
+                return NotYours();
+            }
+
+            await audit.RecordAsync(userId, "oauth.phone", $"site {clientId}", allowed ? "on" : "off", http.RequestAborted);
+            var client = await store.FindClientAsync(clientId, http.RequestAborted);
+            return AuthJson.Ok(new ClientJson(client!));
+        });
         clients.MapDelete("/{clientId}", async (string clientId, HttpContext http, OAuthStore store, IAuditLog audit) =>
         {
             var userId = SessionTokens.UserId(http.User);
@@ -145,7 +165,7 @@ internal static class ClientEndpoints
             foreach (var consent in await store.ConsentsOfAsync(SessionTokens.UserId(http.User), http.RequestAborted))
             {
                 var site = await sites.FindAsync(consent.ClientId, http.RequestAborted);
-                list.Add(new AllowedSiteJson(consent.ClientId, site?.Url, consent.Scopes.Split(' '), consent.Email, consent.CreatedAt));
+                list.Add(new AllowedSiteJson(consent.ClientId, site?.Url, consent.Scopes.Split(' '), consent.Email, consent.CreatedAt, consent.Phone));
             }
 
             return AuthJson.Ok(new AllowedSitesJson(list));

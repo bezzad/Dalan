@@ -34,17 +34,17 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Public clients | Missing | every client must send a secret (only the in-process proxy has none) |
 | Clients outside Dalan sites | Missing | client id = site name; return address only on the site's host, its own domains or `http://localhost` |
 | Return address check | Done for sites | prefix of the site URL + parsed check; not an exact registered-list match |
-| ID token | Partial | ES256, `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, name, email; no `auth_time`, `acr`, `amr`, `azp` |
+| ID token | Done (AUTH-61, AUTH-68, AUTH-70) | ES256; `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, `auth_time`, `acr`, `amr`, profile, email, phone, policy claim; no `azp` (one audience) |
 | Access token | Done, opaque | hashed, 10 min (`Identity:OAuthTokenMinutes`); keep opaque |
-| UserInfo | Done | GET/POST, Bearer; current account values within consent |
+| UserInfo | Done | GET/POST, Bearer; current account values within consent; policy claim (AUTH-70) |
 | Discovery | Done, small | `issuer` = `Admin:SiteUrl`; no `end_session_endpoint`, `revocation_endpoint`, `acr_values_supported`, `claims_parameter_supported` |
 | JWKS | Done, one key | RFC 7638 `kid`; no rotation |
 | Signing key | Partial | `Identity:OAuthSigningKey` or a file in the state folder; the `sub` key is derived from it, so it can never rotate |
 | `sub` | Done | pairwise HMAC(site, user id) |
 | Consent | Done | per user and client, scopes and the email tick; owner change asks again; list and remove in Login and security |
-| Scopes | Partial | `openid`, `profile`, `email`; no `phone`, no `offline_access`; unknown scopes dropped |
-| Refresh tokens | Missing | — |
-| Revocation (RFC 7009) | Missing | — |
+| Scopes | Done (AUTH-61, AUTH-62) | `openid`, `profile`, `email`, `phone` (app switch + tick), `offline_access`; unknown scopes dropped |
+| Refresh tokens | Done (AUTH-62) | opaque, hashed, rotated, family = code, replay ends the family, absolute life |
+| Revocation (RFC 7009) | Done (AUTH-63) | `POST /oauth/revoke`; consent removal, client off, suspension end tokens at once |
 | Logout / end session | Missing | — |
 | `prompt` | Done (AUTH-59, AUTH-69) | `none` (no screen; `login_required`, `consent_required`, `interaction_required`), `login`, `consent`; `none` with another value is `invalid_request` |
 | `max_age`, `acr_values` | Done (AUTH-59) | `acr_values` of this issuer only make the method policy stronger; others ignored |
@@ -61,7 +61,8 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 
 Compliance today, honestly: a working subset of OIDC Core 1.0 (code flow, confidential site clients), Discovery 1.0
 (partial metadata), RFC 6749 (code grant only, error code of client auth differs), RFC 7636 (S256 only, required).
-Not implemented: RFC 7009, RFC 8176 (`amr`), refresh and the RFC 9700 refresh rules, RFC 9207, RP-Initiated Logout.
+Not implemented: RFC 9207, RP-Initiated Logout, key rotation. (RFC 7009, RFC 8176 `amr` and the RFC 9700 refresh rules are
+built since; see Completed.)
 No claim of conformance (no OpenID certification run).
 
 ## Architecture decisions
@@ -157,14 +158,45 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
     `tests/client-e2e/authorizeSteps.spec.ts` (A, C, D, E, F in both languages). The skipped placeholders of AUTH-58, 59, 60,
     67, 68, 69 are removed.
 
+- Claims and tokens (AUTH-61, AUTH-62, AUTH-63, AUTH-70), milestone "claims and tokens":
+  - Claims (`TokenEndpoints.Claims`): `email_verified`/`phone_number_verified` = Dalan's proof time (AUTH-48), never a fixed
+    true; `phone_number` (E.164) only with scope `phone`, the client's switch `oauth_clients.phone_allowed` (owner API
+    `PUT /api/oauth/clients/{id}/phone` `{"phone_allowed":true}`, audit `oauth.phone`; the dashboard control comes with
+    CLI-190) and the user's tick on the consent (`phone`, off at first). Turning the switch off stops the phone in userinfo
+    at once and at the next refresh. No `azp`: one audience.
+  - Policy claim `https://dalanet.ir/policy` (`TokenEndpoints.Evidence`) in every ID token and userinfo answer:
+    requirements read from the client now, `account_satisfied` from the account now, `authentication_satisfied` from the
+    login's `acr` (kept on the access token, `oauth_tokens.acr`); a token with no known `acr` never counts as satisfied.
+  - Refresh (`grant_type=refresh_token`): only with `offline_access` (named on the consent screen). Table
+    `identity.oauth_refresh_tokens`; family = `code_hash` (also on the access tokens), so a reused code, a replayed refresh
+    token or a revoke ends every token of the login. The family lives `Identity:OAuthRefreshDays` (30) from the login; a
+    rotation copies the end, never extends it. Checks again: client and site owner, consent (owner and scopes), account not
+    suspended, account policy, method policy covers. Keeps `auth_time`, `amr`, `acr`; no `nonce`; `scope` may shrink
+    (no `openid` = no ID token), wider is `invalid_scope` and the token is not spent.
+  - Revocation `POST /oauth/revoke` (RFC 7009): client auth as the token step; wrong = 401 `invalid_client` (+ `WWW-Authenticate:
+    Basic` after Basic); refresh token = its family; access token = only it; unknown or another client's = 200, nothing changes.
+  - Account events: consent removed, client off, site taken by a new owner (`TurnOnAsync`), admin suspension
+    (`UserAdmin.SetSuspendedAsync`) delete the tokens at once; delete = cascade. Userinfo also needs the client row on and its
+    site the owner's.
+  - Discovery: `scopes_supported` + `phone`, `offline_access`; `grant_types_supported` + `refresh_token`; `claims_supported` +
+    `phone_number`, `phone_number_verified`, the policy claim; `revocation_endpoint`, `revocation_endpoint_auth_methods_supported`.
+  - Consent screen (`client/src/authorize.ts`): phone tick (`consentPhone`), "Staying connected without a new login" item for
+    `offline_access`; the "never your phone" line only when the phone is not asked. `/guide/login` texts follow.
+  - Claims reference draft: `docs/implementation/oauth-claims.md` (type, where, scope, life of each claim and token).
+  - Tests: `tests/Dalan.Identity.Tests/OAuthTokenTests.cs` (claims and iss/aud check, opaque access token, phone scope/switch/
+    tick, email proof and changed contact, policy claim, discovery, refresh rotation/replay/reused code/policies/scope/other
+    client/expiry, revoke, account events, ticks taken back, no token in the log, migration); `OAuthFlowTests.cs` adjusted
+    (the policy claim names `email_verified`/`phone_verified`; `refresh_token` is now a grant). Placeholders of AUTH-61, 62, 63,
+    70 removed.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
 1. Provider core: apps table + migration (AUTH-56; apps get the same policy columns, evaluators and the step flow),
    `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
-2. Claims, `phone` scope and the policy claim (AUTH-61, AUTH-70; policies and the flow A–F are done). Dashboard
-   controls for both policies with the AUTH-67 reason come with CLI-190.
-3. Refresh, revoke, account events, logout, key rotation (AUTH-62 to AUTH-65).
+2. Done: claims, `phone`, policy claim, refresh, revoke, account events. Dashboard controls for both policies (AUTH-67
+   reason) and the phone switch come with CLI-190.
+3. Logout (AUTH-64) and key rotation with the separate `sub` key (AUTH-65).
 4. Dashboard (CLI-190), public docs with CI-run examples (CLI-191), Built with Dalan (CLI-192).
 5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
    completion gate; final report. Never touch Valorians.
@@ -181,6 +213,12 @@ Account policy: `src/Identity/Dalan.Identity/OAuth/AccountPolicy.cs` (new), `OAu
 `tests/Dalan.Sites.Tests/ProxyLoginTests.cs` (proxy keeps the policy).
 
 ## Migrations
+
+`20261218140000_OAuthTokens` (raw SQL): `oauth_clients.phone_allowed`, `oauth_consents.phone`, `oauth_codes.phone`,
+`oauth_tokens.phone` (all `false` by default, so nothing new goes out for existing rows), `oauth_tokens.acr` (null for older
+tokens: policy claim says not satisfied), indexes on `oauth_tokens (user_id, client_id)` and `(client_id)`, table
+`identity.oauth_refresh_tokens` (cascade with the user). Down drops them (tested by
+`AUTH62_migration_adds_the_refresh_tokens_with_nothing_new_on_and_rolls_back`). The old binary never read them.
 
 `20261218120000_OAuthAccountPolicy` (raw SQL, no snapshot change): `ALTER TABLE identity.oauth_clients ADD COLUMN
 account_policy text NOT NULL DEFAULT 'ANY_DALAN_ACCOUNT'` + `CHECK` (`ck_oauth_clients_account_policy`) on the five names.
@@ -219,13 +257,15 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 
 ## Branch / commit
 
+Claims and tokens: branch `m316-oauth-tokens` from main `1b22061c`, PR to main.
+
 Step 1: branch `spec/oauth-idp-audit` from main `b92384b9`, PR to main (see git log for its merge).
 Account policy: branch `m-oauth-account-policy` from main `0fb8bf97`, PR to main.
 Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-Start milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
+Logout (AUTH-64) and key rotation (AUTH-65), then milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
 addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and
 AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then build them.
 
@@ -251,3 +291,11 @@ AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then b
 | 2026-12-18 | One request row keyed by client, return, state, challenge | the page re-posts the same query, so a login in between keeps it |
 | 2026-12-18 | prompt=login answers 403 `login_again` | a 401 makes the page refresh the session and retry, a loop |
 | 2026-12-18 | No-merge flag on the existing add-contact doors | reuse their code checks and limits; merge stays AUTH-31..34 |
+| 2026-12-18 | Refresh family = the code (`code_hash`) | one key for code reuse, replay and revoke; no extra id |
+| 2026-12-18 | Refresh family life is absolute from the login | "a fixed expiry"; a stolen family cannot live forever |
+| 2026-12-18 | Wider scope on refresh: `invalid_scope`, token not spent | a client mistake should not log the person out |
+| 2026-12-18 | Revoke of another client's token: 200, nothing changes | RFC 7009 2.2 answers 200 for invalid tokens; tells nothing |
+| 2026-12-18 | `email_verified` from the proof time, not a fixed true | AUTH-48; fail closed for old unproven rows |
+| 2026-12-18 | Policy claim requirements read now, `authentication_satisfied` from the login | userinfo must show today's account and client |
+| 2026-12-18 | Phone switch as an owner API now, dashboard later (CLI-190) | the claim contract needs it; the UI milestone owns the screen |
+| 2026-12-18 | Wrong client auth on `/oauth/token` stays 400 `invalid_grant` for now | AUTH-66 changes it with its tests in "provider core"; revoke is 401 from the start |

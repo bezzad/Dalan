@@ -860,8 +860,8 @@
       "en": "Login with Dalan token life"
     },
     "help": {
-      "fa": "عمر ID token و توکن دسترسی که سایت پس از ورود می‌گیرد. توکن تمدید وجود ندارد.",
-      "en": "Life of the ID token and the access token a site gets after a login. There are no refresh tokens."
+      "fa": "عمر ID token و توکن دسترسی که سایت پس از ورود می‌گیرد. توکن تمدید عمر جدای خودش را دارد.",
+      "en": "Life of the ID token and the access token a site gets after a login. A refresh token has its own life."
     },
     "unit": "minutes",
     "min": 1,
@@ -914,6 +914,22 @@
     "unit": "minutes",
     "min": 5,
     "max": 1440,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:OAuthRefreshDays": {
+    "group": "Identity",
+    "name": {
+      "fa": "عمر توکن تمدید ورود با دالان",
+      "en": "Login with Dalan refresh token life"
+    },
+    "help": {
+      "fa": "برنامه‌ای که offline_access گرفته، تا این مدت پس از ورود می‌تواند توکن تازه بگیرد. هر تمدید این مدت را بلندتر نمی‌کند؛ بعد از آن کاربر دوباره وارد می‌شود.",
+      "en": "An app with offline_access may get new tokens for this long after the login. A refresh never makes it longer; after it the person logs in again."
+    },
+    "unit": "days",
+    "min": 1,
+    "max": 365,
     "risky": false,
     "restart": false
   },

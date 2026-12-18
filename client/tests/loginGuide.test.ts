@@ -60,6 +60,9 @@ test("AUTH-41 the consent screen posts the query as the site sent it, and the lo
 test("AUTH-43 the consent screen says what the site gets, never the phone", () => {
   assert.deepEqual(consentItems(["openid"]), ["consentId"]);
   assert.deepEqual(consentItems(["openid", "profile", "email"]), ["consentId", "consentName"]);
+  // AUTH-62: offline_access is named on the consent screen.
+  assert.deepEqual(consentItems(["openid", "offline_access"]), ["consentId", "consentOffline"]);
+  assert.deepEqual(consentItems(["openid", "profile", "offline_access"]), ["consentId", "consentName", "consentOffline"]);
   assert.equal(hostOf("https://shop.dalans.ir"), "shop.dalans.ir");
 });
 
