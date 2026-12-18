@@ -1157,7 +1157,7 @@ sealed partial class Chat : Hub
         var (before, sidBefore, tid) = (Account, Sid, ThreadId ?? Threads.OfSid(Sid));
         if (tid != null && by == "owner" && name != Account) Threads.PickedByHand(tid);  // CON-224: a pick by hand is kept
         SwitchAccountNow(name, by);
-        // CON-224, CON-323: no thread switches now; a Claude chat's paused or stopped Claude threads go on, on the new account
+        // CON-224, CON-326: no thread switches now; a Claude chat's paused or stopped Claude threads go on, on the new account
         if (Account != before && tid == null && sidBefore != null && !Closed && Engine == "claude") Threads.ParentSwitched(sidBefore, "claude", Account);
     }
 
@@ -1170,7 +1170,7 @@ sealed partial class Chat : Hub
             if (name == Account) { nextAccount = null; Emit(State()); return; }
             if (Busy && codex == null) { (nextAccount, nextBy) = (name, by); Emit(State()); return; }
             var c = Cfg.Load();
-            var plain = by is "thread_start" or "thread_owner";  // CON-224, CON-324: the thread's task is its next turn: nothing is sent before it
+            var plain = by is "thread_start" or "thread_owner";  // CON-224, CON-327: the thread's task is its next turn: nothing is sent before it
             var carry = !plain && Engine == "claude" && Sid != null && (c.SwitchCarry == "text" || (c.SwitchCarry == "auto" && limited));
             // CON-100: first a compact on the old account, while its cache is warm; the switch follows its answer
             if (!plain && !carry && c.CompactBeforeSwitch && Compact("switch")) { (nextAccount, nextBy) = (name, by); Emit(State()); return; }
@@ -1345,7 +1345,7 @@ sealed partial class Chat : Hub
             }
             Emit(State());
         }
-        if (moved != null) Threads.ParentSwitched(moved, "codex", name);  // CON-323: a Codex chat's paused or stopped Codex threads
+        if (moved != null) Threads.ParentSwitched(moved, "codex", name);  // CON-326: a Codex chat's paused or stopped Codex threads
     }
 
     // ---- the other engine --------------------------------------------------------------------------------------------

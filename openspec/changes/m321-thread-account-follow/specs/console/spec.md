@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: CON-322 A thread follows its main chat's account only on the same engine
+### Requirement: CON-325 A thread follows its main chat's account only on the same engine
 A new thread SHALL open on its main chat's account of the thread's engine only when the main chat runs the same
 engine (Claude under Claude, Codex under Codex). Under a main chat of the other engine it SHALL open on its own engine's
 default account and SHALL keep it when the main chat switches. A thread picked by hand SHALL keep its account. One account
@@ -21,7 +21,7 @@ MAY serve many threads.
 - **WHEN** it hands a new task
 - **THEN** the thread runs Codex on `gm2`
 
-### Requirement: CON-323 A switch of the main chat moves its stopped threads
+### Requirement: CON-326 A switch of the main chat moves its stopped threads
 When the main chat's account of its own engine changes, each same-engine thread not picked by hand SHALL move to the
 new account and be queued once to continue, when a usage limit paused its task or a limit, a closed chat or a restart
 stopped it. A task the owner or the main session stopped or cancelled, and a thread of the other engine, SHALL NOT change.
@@ -47,7 +47,7 @@ A Claude account whose usage reads full SHALL keep them as they are. Each moved 
 - **WHEN** the owner switches the main chat's Codex account
 - **THEN** the Claude thread does not change
 
-### Requirement: CON-324 The main session hears of a thread's limit, and the card switches it
+### Requirement: CON-327 The main session hears of a thread's limit, and the card switches it
 When a thread's turn ends on a usage limit, the console SHALL at once tell its main session one line with the thread,
 the account and the reset time, never the limit text, once per pause. The card of a limited, stopped or failed thread
 SHALL have "Switch account and continue": a dialog of its engine's accounts; the pick SHALL move only this thread, kept as
@@ -69,20 +69,20 @@ its own pick, leave the main chat's account and the default as they are, and que
 ### Requirement: CON-139 A thread stopped by the limit says so
 A thread whose turn ends on the usage limit SHALL be in the state `limited` with its reset time: its card says
 "Usage limit · resets 14:30". Its main session SHALL NOT be sent the limit text as the thread's reply; it SHALL get only the
-one line of CON-324. The thread list in a compact or a carry SHALL say it only stopped. A thread that ends on another error
+one line of CON-327. The thread list in a compact or a carry SHALL say it only stopped. A thread that ends on another error
 SHALL tell its main session only a real reply it gave in that turn.
 
 #### Scenario: Thread limit
 - **GIVEN** a thread working on an account
 - **WHEN** the account hits its limit
 - **THEN** its card says "Usage limit · resets 14:30"
-- **AND** the main session gets no message with the limit text, only the line of CON-324
+- **AND** the main session gets no message with the limit text, only the line of CON-327
 
 ### Requirement: CON-224 A thread takes its main chat's account when it starts
 A switch of a main chat's account SHALL change no thread at once, wake or send nothing to a finished, cancelled or closed
-thread, or one the owner or the main session stopped, and show no toast for a thread; the threads of CON-323 are the one
+thread, or one the owner or the main session stopped, and show no toast for a thread; the threads of CON-326 are the one
 exception. Just before a thread starts or goes on, it SHALL take its main chat's current account of the same engine
-(CON-322), with no compact or carried text; when they match, or the engines differ, nothing SHALL happen. A thread picked by
+(CON-325), with no compact or carried text; when they match, or the engines differ, nothing SHALL happen. A thread picked by
 hand SHALL keep its account. Each move SHALL write one audit event.
 
 #### Scenario: Idle and working threads

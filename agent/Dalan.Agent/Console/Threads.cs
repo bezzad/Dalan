@@ -432,7 +432,7 @@ static partial class Threads
     static string AccountOf(JsonObject t) => EngineOf(t) == "codex" ? Usable("codex", OwnAccount(t))
         : t.Str("sid") is { Length: > 0 } s && Sessions.AccountOf(s) is { Length: > 0 } a ? a : t.Str("account", "pc");
 
-    /// <summary>CON-322: the engine a thread runs: its session's (the open chat's first), else the one it will open with.</summary>
+    /// <summary>CON-325: the engine a thread runs: its session's (the open chat's first), else the one it will open with.</summary>
     static string EngineOf(JsonObject t)
     {
         if (t.Str("sid") is not { Length: > 0 } sid) return Cfg.Load().ThreadEngine;
@@ -516,7 +516,7 @@ static partial class Threads
     {
         if (until != null)
         {
-            var first = Get(id) is { } was && was.Long("resume_tries") == 0 && was.Str("state") != "limited";  // CON-324: once per pause
+            var first = Get(id) is { } was && was.Long("resume_tries") == 0 && was.Str("state") != "limited";  // CON-327: once per pause
             Note(id, "limited", "", until);
             if (first) TellLimit(cfg, id, until);
             Audit.Write("thread_limited", ("id", id), ("until", until), ("window", Get(id) is { } g ? Usage.FullWindowOf(AccountOf(g)) : ""));  // CON-227: which window
@@ -552,7 +552,7 @@ static partial class Threads
             : $"{Tag} The thread \"{t.Str("title")}\" {(asked ? "has a question" : "is done")}. Its last reply:\n{said}") + QueueText(cfg, t.Str("parent")));
     }
 
-    /// <summary>CON-324: the main session hears at once that its thread hit the limit: one line, never the limit text. Not
+    /// <summary>CON-327: the main session hears at once that its thread hit the limit: one line, never the limit text. Not
     /// while the main session is at its limit itself (it could not answer; its own resume tells it the queue).</summary>
     static void TellLimit(Cfg cfg, string id, string until)
     {
@@ -681,7 +681,7 @@ static partial class Threads
                     }
                     res = chat == null ? $"\"{title}\" was already closed; its history stays." : $"\"{title}\" was closed; its history stays. It takes no new task: a new task on its topic gets a new thread.";
                     break;
-                case "account":  // CON-324: switch this thread's account and continue its task
+                case "account":  // CON-327: switch this thread's account and continue its task
                 {
                     var engine = EngineOf(t);
                     var k = t.Str("state") == "limited" ? run : tasks.LastOrDefault(x => x.Str("state") is "stopped" or "failed");
@@ -767,7 +767,7 @@ static partial class Threads
     public static void PickedByHand(string id) => Save(id, t => t["account_hand"] = true);
 
     /// <summary>The account a thread should run on now: null when picked by hand, when its main chat runs another engine
-    /// (CON-322) or its account is not known; else its main chat's current account of that engine (the open chat's, else the
+    /// (CON-325) or its account is not known; else its main chat's current account of that engine (the open chat's, else the
     /// one its session last ran on).</summary>
     static (string Engine, string Account)? Target(JsonObject t)
     {
@@ -781,7 +781,7 @@ static partial class Threads
         return account is { Length: > 0 } ? (engine, account) : null;
     }
 
-    /// <summary>CON-224, CON-322: just before a thread starts or goes on, it moves to its main chat's account of its engine
+    /// <summary>CON-224, CON-325: just before a thread starts or goes on, it moves to its main chat's account of its engine
     /// when it is on another one; nothing when they match. No compact, carry, toast or message on the way: the task that
     /// follows is its next turn.</summary>
     static void SyncAccount(string id)
@@ -814,7 +814,7 @@ static partial class Threads
         if (codex) CodexAccounts.SetOf(sid, account); else Sessions.SetAccount(sid, account);
     }
 
-    /// <summary>CON-323: the main chat `sid` moved to `account` of `engine`. Each of its threads on that engine, not picked by
+    /// <summary>CON-326: the main chat `sid` moved to `account` of `engine`. Each of its threads on that engine, not picked by
     /// hand, whose task a limit paused, or that stopped by a limit, a closed chat or a restart (never by the owner or the main
     /// session), is queued once to continue; it moves to the account as it starts (CON-224). A Claude account whose usage reads
     /// full keeps them as they are. Runs off the caller's thread (it may read the usage).</summary>
@@ -849,7 +849,7 @@ static partial class Threads
         if (moved.Count > 0) Schedule(cfg);
     }
 
-    /// <summary>CON-323, CON-324: queue a paused or stopped task to go on where it stopped (under the lock); its pause is over.</summary>
+    /// <summary>CON-326, CON-327: queue a paused or stopped task to go on where it stopped (under the lock); its pause is over.</summary>
     static void GoOn(string id, JsonObject k)
     {
         SaveTask(id, k.Str("id"), x => { x["state"] = "queued"; x["resume"] = true; x.Remove("ended"); x.Remove("by"); });
@@ -861,7 +861,7 @@ static partial class Threads
         });
     }
 
-    /// <summary>CON-323: the task a switch of the main chat may continue: the running task of a thread a limit paused, else its
+    /// <summary>CON-326: the task a switch of the main chat may continue: the running task of a thread a limit paused, else its
     /// last task when it stopped by itself (no `by`: a limit, a closed chat or a restart) and nothing runs or waits after it.</summary>
     static JsonObject? Movable(JsonObject t)
     {
@@ -905,7 +905,7 @@ static partial class Threads
             }).ToArray()),
             ["limited_until"] = state == "limited" && t.Str("until").Length > 0 ? t.Str("until") : null,  // CON-139
             ["resume_next"] = state == "limited" && t.Str("resume_next").Length > 0 && !t.Bool("resume_held") ? t.Str("resume_next") : null,  // CON-228: when the console looks again
-            ["account"] = OwnAccount(t), ["engine"] = EngineOf(t),  // CON-322, CON-324: the account of its own engine
+            ["account"] = OwnAccount(t), ["engine"] = EngineOf(t),  // CON-325, CON-327: the account of its own engine
             ["model"] = ModelOf(id, sid), ["updated"] = t.Num("updated"),
             ["steps"] = t.A("steps").DeepClone(),  // CON-161: its own checklist
             ["prs"] = sid.Length > 0 ? PrWatch.Of(sid) : new JsonArray(),  // CON-222: its pull requests show on its card

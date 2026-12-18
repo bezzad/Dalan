@@ -1820,7 +1820,7 @@ class Console(unittest.TestCase):
             self.assertEqual((said["text"], said["threads"]), ("Planned.", ["Codex task"]))  # the line is taken, its card shown
             self.wait_threads(main, h, lambda t: "Codex task" in t and t["Codex task"]["state"] == "done", timeout=30)
             self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["cx"])
-            got = self.threads_of(main, h)["Codex task"]  # CON-322: a Claude thread under a Codex main chat: Claude's default account
+            got = self.threads_of(main, h)["Codex task"]  # CON-325: a Claude thread under a Codex main chat: Claude's default account
             self.assertEqual((got["engine"], got["account"]), ("claude", "pc"))
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
@@ -2522,7 +2522,7 @@ class Console(unittest.TestCase):
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache: the next test reads it again
 
-    # Rule: CON-324
+    # Rule: CON-327
     # Rule: CON-139
     def test_the_main_session_hears_of_a_thread_limit_and_the_card_switches_it(self):
         main = self.resume_setup()
@@ -2558,7 +2558,7 @@ class Console(unittest.TestCase):
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
 
-    # Rule: CON-323
+    # Rule: CON-326
     def test_a_switch_of_the_main_chat_moves_its_stopped_threads_not_the_owners(self):
         main = "b3b3b3b3-1319-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")

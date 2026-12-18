@@ -2488,7 +2488,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(stopped).toHaveAttribute("aria-expanded", "false");
     await stopped.click();
     await expect(pop.locator('.thread-card[data-thread="t3"]')).toHaveAttribute("data-group", "stopped");
-    // CON-324: a stopped thread's card switches its account and continues: a dialog of the engine's accounts as radios
+    // CON-327: a stopped thread's card switches its account and continues: a dialog of the engine's accounts as radios
     await pop.locator('.thread-card[data-thread="t3"] .thread-acct').click();
     const sheet = page.locator("dialog.modal:has(.thread-acct-list)");
     await expect(sheet).toBeVisible();
