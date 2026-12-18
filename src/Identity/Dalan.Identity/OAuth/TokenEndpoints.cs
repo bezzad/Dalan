@@ -83,7 +83,10 @@ internal static class TokenEndpoints
 
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
+        // AUTH-57: checked again here, so a policy made stronger, or a contact removed, after the code stops the tokens.
         if (user is null) return BadGrant();
+        if (client.Policy() is not { } policy || !AccountPolicies.IsMet(policy, user))
+            return Error("invalid_grant", "The account no longer meets this client's account policy. Log the person in again.");
 
         var minutes = options.CurrentValue.OAuthTokenMinutes;
         var now = time.GetUtcNow();

@@ -9,7 +9,7 @@
 - [ ] 1.3 invalid_client 401, iss in the response, rate limits, proof log, amr (AUTH-59, AUTH-66, AUTH-68, AUTH-71)
 
 ## 2. Policies and user flow
-- [ ] 2.1 Account policy check at authorize, token, refresh (AUTH-57)
+- [x] 2.1 Account policy check at authorize, token (AUTH-57); refresh (AUTH-62) must call `AccountPolicies.IsMet`
 - [ ] 2.2 Missing-step flow A to F in `authorize.ts`, step-up, loop guard (AUTH-60, AUTH-69); impossible settings (AUTH-67)
 - [ ] 2.3 Claims and the policy claim, `phone` scope (AUTH-61, AUTH-70)
 

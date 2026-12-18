@@ -280,4 +280,39 @@ public class ProxyLoginTests(PostgresServer postgres)
         Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
         Assert.True((await builder.GetFromJsonAsync<JsonElement>("/api/sites", Cancel)).GetProperty("sites")[0].GetProperty("login").GetBoolean());
     }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    [Trait("Rule", "SITE-26")]
+    public async Task AUTH57_the_proxy_login_keeps_the_site_clients_account_policy()
+    {
+        await using var app = await StartLoginAsync(postgres);
+        var (builder, _, _) = await ShopAsync(app);
+        (await builder.PostAsJsonAsync("/api/oauth/clients", new { site = "shop" }, Cancel)).EnsureSuccessStatusCode();
+        var (dalan, _) = await app.LoginAsync("Sara");
+
+        // A code made while the policy was met, swapped after it became stronger: no login cookie.
+        var visitor = app.Visitor("shop");
+        var authorize = (await visitor.GetAsync("/cart", Cancel)).Headers.Location!;
+        var back = await AllowAsync(dalan, authorize);
+        (await builder.PutAsJsonAsync("/api/oauth/clients/shop/account-policy", new { account_policy = "VERIFIED_EMAIL" }, Cancel))
+            .EnsureSuccessStatusCode();
+        var callback = await visitor.GetAsync(back.PathAndQuery, Cancel);
+
+        // A new visit is refused on Dalan's page: Sara has no verified email.
+        var again = app.Visitor("shop");
+        var second = (await again.GetAsync("/cart", Cancel)).Headers.Location!;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/authorize")
+        {
+            Content = JsonContent.Create(new { query = second.Query, answer = "allow", email = false }),
+        };
+        request.Headers.Add("Origin", "https://localhost");
+        var refused = await dalan.SendAsync(request, Cancel);
+
+        Assert.False(callback.Headers.TryGetValues("Set-Cookie", out var cookies)
+            && cookies.Any(c => c.StartsWith("__Host-dalan_login=", StringComparison.Ordinal)));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("verified_email_required",
+            (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("error").GetString());
+    }
 }

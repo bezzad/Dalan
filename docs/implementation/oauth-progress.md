@@ -49,7 +49,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | `prompt` | Missing | ignored; with no session the page shows Dalan's login even for `prompt=none` |
 | `max_age`, `acr_values` | Missing | ignored |
 | `auth_time`, `amr`, `acr` | Missing | a session keeps one `method` (`sms`, `email`, `github`, `google`, `pwd`, `dev`); a second factor (TOTP) and a trusted device are not recorded on the session |
-| Account policy | Missing | any account logs in |
+| Account policy | Done for site clients (AUTH-57) | `OAuth/AccountPolicy.cs`; checked at authorize and token; refresh must call it once AUTH-62 exists |
 | Method policy, step-up | Missing | — |
 | `iss` in the authorization response (RFC 9207) | Missing | — |
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
@@ -110,12 +110,27 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
 - Phase 0 (discovery and continuity): audit above; this file; OpenSpec change `openspec/changes/m316-oauth-idp`
   with AUTH-56 to AUTH-71, CLI-190 to CLI-192, changed AUTH-42 and AUTH-43.
 
+- Account policy (AUTH-57), milestone "account policy": enum `AccountPolicy` (five values, wire names
+  `ANY_DALAN_ACCOUNT` ... `VERIFIED_EMAIL_AND_PHONE`) and the one evaluator `AccountPolicies.IsMet` in
+  `src/Identity/Dalan.Identity/OAuth/AccountPolicy.cs` (verified = `email`/`phone` set with its `*_verified_at`; anything
+  only in `unverified_*`, or a contact with no proof time, is unverified). Column `identity.oauth_clients.account_policy`.
+  Authorize: after the login, before consent, an account that misses it gets 403 `<policy>_required` on Dalan's page
+  (`verified_email_required`, `verified_phone_required`, `verified_email_or_phone_required`,
+  `verified_email_and_phone_required`; text in `client/src/i18n.ts`, mapped in `loginGuide.ts`), no code and no consent are
+  made; an unknown stored value returns `temporarily_unavailable` to the site. Token: checked again on the current row and
+  the current account, `invalid_grant` when it fails. No query parameter is read for it. Owner API:
+  `PUT /api/oauth/clients/{id}/account-policy` `{"account_policy":"VERIFIED_EMAIL"}`; unknown value 400
+  `invalid_account_policy`, nothing changes; audit `oauth.account_policy`; the list and the turn-on answer carry
+  `account_policy`. A site taken again by a new owner gets the default back. The site's proxy login (SITE-26) is the same client:
+  checked at authorize and again when the proxy swaps its code (`ProxyLogin.RedeemAsync`). Only the owner's passkey
+  return (SITE-39) is not checked.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
-1. Provider core: apps table + migration (AUTH-56, AUTH-57 migration), proof log, `prompt`/`max_age`/`acr_values`
+1. Provider core: apps table + migration (AUTH-56; apps get the same `account_policy` column and evaluator), proof log, `prompt`/`max_age`/`acr_values`
    (AUTH-59), `auth_time`/`acr`/`amr` (AUTH-68), `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
-2. Policies (AUTH-57, AUTH-58, AUTH-67) and the user flow A–F (AUTH-60, AUTH-69), claims, `phone` scope and the
+2. Policies (AUTH-58, AUTH-67; AUTH-57 done) and the user flow A–F (AUTH-60, AUTH-69), claims, `phone` scope and the
    policy claim (AUTH-61, AUTH-70).
 3. Refresh, revoke, account events, logout, key rotation (AUTH-62 to AUTH-65).
 4. Dashboard (CLI-190), public docs with CI-run examples (CLI-191), Built with Dalan (CLI-192).
@@ -127,9 +142,21 @@ Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m3
 Step 1 (this change): `openspec/changes/m316-oauth-idp/*` (new), `docs/implementation/oauth-progress.md` (new),
 `tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs` (new). No product code.
 
+Account policy: `src/Identity/Dalan.Identity/OAuth/AccountPolicy.cs` (new), `OAuthStore.cs`, `AuthorizeEndpoints.cs`,
+`TokenEndpoints.cs`, `ClientEndpoints.cs`, `ProxyLogin.cs`, `Data/Migrations/20261218120000_OAuthAccountPolicy.cs` (new),
+`client/src/authorize.ts`, `loginGuide.ts`, `i18n.ts`, `client/tests/loginGuide.test.ts`,
+`tests/Dalan.Identity.Tests/OAuthAccountPolicyTests.cs` (new; the AUTH-57 placeholder removed),
+`tests/Dalan.Sites.Tests/ProxyLoginTests.cs` (proxy keeps the policy).
+
 ## Migrations
 
-None yet. Planned: `identity.oauth_apps` (or columns on `oauth_clients` with a `kind`), policy columns with default
+`20261218120000_OAuthAccountPolicy` (raw SQL, no snapshot change): `ALTER TABLE identity.oauth_clients ADD COLUMN
+account_policy text NOT NULL DEFAULT 'ANY_DALAN_ACCOUNT'` + `CHECK` (`ck_oauth_clients_account_policy`) on the five names.
+Every existing row becomes `ANY_DALAN_ACCOUNT`, the behavior before the rule. Rollback: Down drops the constraint and the
+column (tested); the binary before this change never read the column, so the old binary runs on the new schema too.
+Tested by `AUTH57_migration_keeps_old_clients_any_account_and_rolls_back`.
+
+Still planned: Planned: `identity.oauth_apps` (or columns on `oauth_clients` with a `kind`), policy columns with default
 `ANY_DALAN_ACCOUNT`/`ANY_SUPPORTED_METHOD`, `identity.session_proofs`, `identity.oauth_refresh_tokens` (hash, family,
 parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter). Each needs a migration test.
 
@@ -137,6 +164,8 @@ parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter
 
 Step 1: only `scripts/check-rules.sh` was run locally (a grep, not a build): "All 867 rules have tests." The 19 new
 placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --strict`: valid. `pr-checks` on GitHub: see the PR of this change.
+
+Account policy: nothing run on the owner's PC (rule 11). `pr-checks` on GitHub: see the PR of this milestone.
 
 ## Known issues (found in the audit)
 
@@ -151,8 +180,11 @@ placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --s
 ## Branch / commit
 
 Step 1: branch `spec/oauth-idp-audit` from main `b92384b9`, PR to main (see git log for its merge).
+Account policy: branch `m-oauth-account-policy` from main `0fb8bf97`, PR to main.
 
 ## Exact next action
+
+(After the account policy milestone; provider core below is still next.)
 
 Start milestone "provider core": open a new change (re-check the milestone number and rule IDs on fresh main), write
 real failing tests for AUTH-56 (apps, exact return addresses, public client), AUTH-59 and AUTH-68 (proof log, `prompt`,
@@ -172,3 +204,6 @@ real failing tests for AUTH-56 (apps, exact return addresses, public client), AU
 | 2026-12-18 | Opaque access token kept | owner's instruction |
 | 2026-12-18 | Separate `sub` key | key rotation must not change users' ids |
 | 2026-12-18 | Skipped placeholder tests per new rule | DEL-02 needs a test per ID; skipped is never "passed" |
+| 2026-12-18 | Account policy refused on Dalan's page (403 `<policy>_required`), not sent back to the site | AUTH-60 will turn it into the missing-step flow; until then the person sees what to verify |
+| 2026-12-18 | A contact with no proof time counts as unverified | fail closed; AUTH-48 says verified only with Dalan's proof |
+| 2026-12-18 | Token re-checks the current policy and account | a stronger policy or a removed contact between code and token must stop the tokens |
