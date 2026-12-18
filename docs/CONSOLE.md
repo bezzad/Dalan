@@ -412,6 +412,7 @@ Defaults:
 | `reindex_auto_off` | none | projects whose index is built only from the Reindex button (CON-269) |
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
+| `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
 | `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
@@ -495,7 +496,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/projects/main` | `{sid}`: this session becomes its project's one main session (CON-152); `/api/state` lists `project_mains`, `/api/sessions` marks `main` |
 | POST `/api/threads/control` | `{sid, title, action, priority}`: stop, continue, cancel, close or priority of a thread, as the main session's control line; the main session is told (CON-145) |
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
-| GET `/api/usage` | Account limits and usage |
+| GET `/api/usage` | Account limits and usage; `at` is when they were read, `stale` with `why` when only the last good read is known (CON-319) |
+| POST `/api/usage/refresh` | Every Claude and Codex account read again now, at once, each within its timeout (CON-320): `{claude, codex}` in the shapes of the two reads |
 | GET `/api/codex-usage` | Each Codex account's 5-hour and weekly quota from `codex app-server` (CON-299, CON-300): `{name, five_hour, seven_day}` as `{used, resets_at}`, or a short `error` code; `stale` with `at` when only the last good read is known; `fresh=1` reads again |
 | GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex, `source` all or one app (CON-131); totals by kind, per engine, per model, per app, per day, and the chart's series |
 | GET `/api/health` | Claude version check (`?live=1` for a live test) |

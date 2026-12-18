@@ -206,7 +206,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator('#acct-pop [data-choice="codex:gpt"] .meter.mini')).toHaveCount(2);
     expect(await problems(page, {
       rows: ["#acct-pop .acct-menu > .account-option"],
-      groups: [{ sel: '#acct-pop [data-choice="codex:gpt"] .selection-row > *' }],
+      groups: [{ sel: '#acct-pop [data-choice="codex:gpt"] .selection-row > *' },
+        { sel: "#acct-pop .pop-head > :is(.pop-refresh, .pop-close)", same: true }],  // CON-318: Refresh beside Close, one size
     })).toEqual([]);
   });
 }
