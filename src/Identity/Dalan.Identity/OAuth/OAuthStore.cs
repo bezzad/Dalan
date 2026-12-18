@@ -7,7 +7,11 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Identity.OAuth;
 
-internal sealed record ClientRow(string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt);
+/// <summary>AUTH-57: <see cref="Policy"/> gives null only for a value this server does not know (then the client is refused).</summary>
+internal sealed record ClientRow(string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt, string AccountPolicy)
+{
+    public global::Dalan.Identity.OAuth.AccountPolicy? Policy() => AccountPolicies.Parse(AccountPolicy);
+}
 
 internal sealed record ConsentRow(string ClientId, long OwnerUserId, string Scopes, bool Email, DateTimeOffset CreatedAt);
 
@@ -29,7 +33,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at FROM identity.oauth_clients WHERE client_id = {clientId}
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy FROM identity.oauth_clients WHERE client_id = {clientId}
             """).FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -37,7 +41,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at FROM identity.oauth_clients
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy FROM identity.oauth_clients
             WHERE owner_user_id = {ownerUserId} ORDER BY client_id
             """).ToListAsync(cancellationToken);
     }
@@ -54,7 +58,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             INSERT INTO identity.oauth_clients (client_id, owner_user_id, secret_hash, created_at)
             VALUES ({clientId}, {ownerUserId}, {Hash(secret)}, {time.GetUtcNow()})
             ON CONFLICT (client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, secret_hash = EXCLUDED.secret_hash,
-                created_at = EXCLUDED.created_at
+                created_at = EXCLUDED.created_at, account_policy = DEFAULT
             WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id
             """, cancellationToken);
         return changed == 0 ? null : secret;
@@ -70,6 +74,16 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
             """, cancellationToken);
         return changed == 0 ? null : secret;
+    }
+
+    /// <summary>AUTH-57: the client's account policy; false when the owner has no such client.</summary>
+    public async Task<bool> SetAccountPolicyAsync(string clientId, long ownerUserId, AccountPolicy policy, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET account_policy = {AccountPolicies.Name(policy)}
+            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
+            """, cancellationToken) > 0;
     }
 
     public async Task<bool> TurnOffAsync(string clientId, long ownerUserId, CancellationToken cancellationToken)

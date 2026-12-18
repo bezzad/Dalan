@@ -1,0 +1,293 @@
+using System.Net;
+using System.Net.Http.Json;
+using Dalan.Identity.Data;
+using Dalan.Identity.OAuth;
+using Dalan.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+using static Dalan.Identity.Tests.Http;
+using static Dalan.Identity.Tests.OAuth;
+
+namespace Dalan.Identity.Tests;
+
+/// <summary>AUTH-57: the account policy of a client: the truth table, the check at authorize and token, the save, the migration.</summary>
+public class OAuthAccountPolicyTests(PostgresServer postgres)
+{
+    private const ContactState No = ContactState.None;
+    private const ContactState Un = ContactState.Unverified;
+    private const ContactState Ok = ContactState.Verified;
+
+    /// <summary>
+    /// The full truth table: 3 email states × 3 phone states × 5 policies. Columns: ANY, EMAIL, PHONE, EMAIL_OR_PHONE,
+    /// EMAIL_AND_PHONE.
+    /// </summary>
+    public static TheoryData<ContactState, ContactState, bool, bool, bool, bool, bool> Table => new()
+    {
+        { No, No, true, false, false, false, false },
+        { No, Un, true, false, false, false, false },
+        { No, Ok, true, false, true, true, false },
+        { Un, No, true, false, false, false, false },
+        { Un, Un, true, false, false, false, false },
+        { Un, Ok, true, false, true, true, false },
+        { Ok, No, true, true, false, true, false },
+        { Ok, Un, true, true, false, true, false },
+        { Ok, Ok, true, true, true, true, true },
+    };
+
+    [Theory]
+    [Trait("Rule", "AUTH-57")]
+    [MemberData(nameof(Table))]
+    public void AUTH57_truth_table(ContactState email, ContactState phone, bool any, bool mail, bool tel, bool either, bool both)
+    {
+        Assert.Equal(any, AccountPolicies.IsMet(AccountPolicy.AnyDalanAccount, email, phone));
+        Assert.Equal(mail, AccountPolicies.IsMet(AccountPolicy.VerifiedEmail, email, phone));
+        Assert.Equal(tel, AccountPolicies.IsMet(AccountPolicy.VerifiedPhone, email, phone));
+        Assert.Equal(either, AccountPolicies.IsMet(AccountPolicy.VerifiedEmailOrPhone, email, phone));
+        Assert.Equal(both, AccountPolicies.IsMet(AccountPolicy.VerifiedEmailAndPhone, email, phone));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    public void AUTH57_counts_of_the_truth_table_and_the_names()
+    {
+        var pairs = (from e in new[] { No, Un, Ok } from p in new[] { No, Un, Ok } select (e, p)).ToList();
+        int Met(AccountPolicy policy) => pairs.Count(pair => AccountPolicies.IsMet(policy, pair.e, pair.p));
+
+        Assert.Equal(new[] { 9, 3, 3, 5, 1 }, Enum.GetValues<AccountPolicy>().Select(Met).ToArray());
+        Assert.Equal(new[] { "ANY_DALAN_ACCOUNT", "VERIFIED_EMAIL", "VERIFIED_PHONE", "VERIFIED_EMAIL_OR_PHONE", "VERIFIED_EMAIL_AND_PHONE" },
+            AccountPolicies.AllNames.ToArray());
+        foreach (var policy in Enum.GetValues<AccountPolicy>()) Assert.Equal(policy, AccountPolicies.Parse(AccountPolicies.Name(policy)));
+        Assert.Null(AccountPolicies.Parse("VERIFIED_ANYTHING"));
+        Assert.Null(AccountPolicies.Parse("verified_email"));
+        Assert.Null(AccountPolicies.Parse(" VERIFIED_EMAIL"));
+        Assert.Null(AccountPolicies.Parse(null));
+        Assert.Equal(AccountPolicy.AnyDalanAccount, AccountPolicies.Default);
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    [Trait("Rule", "AUTH-48")]
+    public void AUTH57_an_unverified_contact_is_read_from_the_account()
+    {
+        var user = new Dalan.Identity.Users.User { DisplayName = "Sara", Phone = "+989120000001", PhoneVerifiedAt = DateTimeOffset.UnixEpoch, UnverifiedEmail = "s@example.com" };
+
+        Assert.Equal(ContactState.Verified, AccountPolicies.PhoneOf(user));
+        Assert.Equal(ContactState.Unverified, AccountPolicies.EmailOf(user));
+        Assert.False(AccountPolicies.IsMet(AccountPolicy.VerifiedEmail, user));
+        Assert.True(AccountPolicies.IsMet(AccountPolicy.VerifiedEmailOrPhone, user));
+        user.Email = "s@example.com";
+        Assert.Equal(ContactState.Unverified, AccountPolicies.EmailOf(user));
+        user.EmailVerifiedAt = DateTimeOffset.UnixEpoch;
+        Assert.True(AccountPolicies.IsMet(AccountPolicy.VerifiedEmailAndPhone, user));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    public async Task AUTH57_a_new_client_is_any_account_and_the_owner_changes_it()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, userId) = await OwnerAsync(app, "shop");
+        var made = await owner.PostAsJsonAsync("/api/oauth/clients", new { site = "shop" }, Cancel);
+        var (other, _) = await app.LoginAsync("Other");
+
+        var set = await SetAsync(owner, "VERIFIED_EMAIL_AND_PHONE");
+        var notYours = await SetAsync(other, "ANY_DALAN_ACCOUNT");
+        var list = await JsonAsync(await owner.GetAsync("/api/oauth/clients", Cancel));
+
+        Assert.Equal("ANY_DALAN_ACCOUNT", (await JsonAsync(made)).GetProperty("account_policy").GetString());
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.Equal("VERIFIED_EMAIL_AND_PHONE", (await JsonAsync(set)).GetProperty("account_policy").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, notYours.StatusCode);
+        Assert.Equal("VERIFIED_EMAIL_AND_PHONE", list.GetProperty("clients")[0].GetProperty("account_policy").GetString());
+        Assert.Equal($"{userId} site shop VERIFIED_EMAIL_AND_PHONE", await PostgresServer.ScalarAsync<string>(app.ConnectionString,
+            "SELECT user_id || ' ' || target || ' ' || detail FROM admin.audit_log WHERE action = 'oauth.account_policy'"));
+    }
+
+    [Theory]
+    [Trait("Rule", "AUTH-57")]
+    [Trait("Rule", "AUTH-67")]
+    [InlineData("VERIFIED_ANYTHING")]
+    [InlineData("verified_email")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task AUTH57_an_unknown_value_is_refused_and_nothing_changes(string? value)
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, _) = await ClientAsync(app);
+        await SetAsync(owner, "VERIFIED_PHONE");
+
+        var response = await SetAsync(owner, value);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_account_policy", await ErrorCodeAsync(response));
+        Assert.Equal("VERIFIED_PHONE", await PolicyAsync(app));
+    }
+
+    [Theory]
+    [Trait("Rule", "AUTH-57")]
+    [InlineData("VERIFIED_EMAIL", "verified_email_required", ContactState.None, ContactState.Verified, false)]
+    [InlineData("VERIFIED_EMAIL", "verified_email_required", ContactState.Unverified, ContactState.Verified, false)]
+    [InlineData("VERIFIED_PHONE", "verified_phone_required", ContactState.Verified, ContactState.Unverified, false)]
+    [InlineData("VERIFIED_PHONE", "verified_phone_required", ContactState.Verified, ContactState.None, false)]
+    [InlineData("VERIFIED_EMAIL_OR_PHONE", "verified_email_or_phone_required", ContactState.Unverified, ContactState.Unverified, true)]
+    [InlineData("VERIFIED_EMAIL_AND_PHONE", "verified_email_and_phone_required", ContactState.Verified, ContactState.Unverified, false)]
+    [InlineData("VERIFIED_EMAIL_AND_PHONE", "verified_email_and_phone_required", ContactState.None, ContactState.Verified, false)]
+    public async Task AUTH57_authorize_makes_no_code_for_an_account_that_misses_the_policy(
+        string policy, string error, ContactState email, ContactState phone, bool unprovenEmail)
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, _) = await ClientAsync(app);
+        await SetAsync(owner, policy);
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, email, phone, unprovenEmail);
+
+        var ask = await AuthorizeAsync(browser, Query());
+        var allow = await AuthorizeAsync(browser, Query(), "allow");
+
+        Assert.Equal(HttpStatusCode.Forbidden, ask.StatusCode);
+        Assert.Equal(error, await ErrorCodeAsync(ask));
+        Assert.Equal(HttpStatusCode.Forbidden, allow.StatusCode);
+        Assert.Equal(0, await CodesAsync(app));
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_consents"));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    public async Task AUTH57_a_request_cannot_weaken_the_policy()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, _) = await ClientAsync(app);
+        await SetAsync(owner, "VERIFIED_PHONE");
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, Ok, Un);
+        var weaker = Query(scope: "openid") + "&acr_values=" + Uri.EscapeDataString("https://dalanet.ir/acr/any-supported-method")
+            + "&claims=" + Uri.EscapeDataString("{\"id_token\":{\"phone_number_verified\":{\"essential\":false}}}")
+            + "&account_policy=ANY_DALAN_ACCOUNT&prompt=none&max_age=0";
+
+        var response = await AuthorizeAsync(browser, weaker, "allow");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("verified_phone_required", await ErrorCodeAsync(response));
+        Assert.Equal(0, await CodesAsync(app));
+    }
+
+    [Theory]
+    [Trait("Rule", "AUTH-57")]
+    [InlineData("ANY_DALAN_ACCOUNT", ContactState.Unverified, ContactState.Verified)]
+    [InlineData("ANY_DALAN_ACCOUNT", ContactState.Verified, ContactState.None)]
+    [InlineData("VERIFIED_EMAIL", ContactState.Verified, ContactState.Unverified)]
+    [InlineData("VERIFIED_PHONE", ContactState.None, ContactState.Verified)]
+    [InlineData("VERIFIED_EMAIL_OR_PHONE", ContactState.Unverified, ContactState.Verified)]
+    [InlineData("VERIFIED_EMAIL_AND_PHONE", ContactState.Verified, ContactState.Verified)]
+    public async Task AUTH57_an_account_that_meets_the_policy_logs_in(string policy, ContactState email, ContactState phone)
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, secret) = await ClientAsync(app);
+        await SetAsync(owner, policy);
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, email, phone);
+
+        var tokens = await TokensAsync(app, await CodeAsync(browser, Query()), secret);
+
+        Assert.False(string.IsNullOrEmpty(tokens.GetProperty("id_token").GetString()));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    public async Task AUTH57_token_checks_the_policy_again()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, secret) = await ClientAsync(app);
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, Ok, Ok);
+        var stronger = await CodeAsync(browser, Query());
+        var removed = await CodeAsync(browser, Query());
+
+        await ContactsAsync(app, userId, No, Ok);
+        await SetAsync(owner, "VERIFIED_EMAIL");
+        var afterStronger = await TokenAsync(app, stronger, secret);
+        await SetAsync(owner, "VERIFIED_PHONE");
+        await ContactsAsync(app, userId, Ok, Un);
+        var afterRemoved = await TokenAsync(app, removed, secret);
+
+        Assert.Equal(HttpStatusCode.BadRequest, afterStronger.StatusCode);
+        Assert.Equal("invalid_grant", await ErrorCodeAsync(afterStronger));
+        Assert.Equal(HttpStatusCode.BadRequest, afterRemoved.StatusCode);
+        Assert.Equal("invalid_grant", await ErrorCodeAsync(afterRemoved));
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_tokens"));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-57")]
+    public async Task AUTH57_migration_keeps_old_clients_any_account_and_rolls_back()
+    {
+        const string Before = "20261202110000_SecurityAlerts";
+        var database = await postgres.NewEmptyDatabaseAsync();
+        var options = new DbContextOptionsBuilder<IdentityDb>()
+            .UseNpgsql(database, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", IdentityDb.Schema))
+            .UseSnakeCaseNamingConvention().ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)).Options;
+        await using (var db = new IdentityDb(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync(Before, Cancel);
+            await db.Database.ExecuteSqlRawAsync("""
+                INSERT INTO identity.users (phone, display_name, created_at, builder) VALUES ('+989120000001', 'owner', now(), 2);
+                INSERT INTO identity.oauth_clients (client_id, owner_user_id, secret_hash, created_at)
+                    VALUES ('shop', 1, '\x00', now()), ('blog', 1, '\x01', now());
+                """, Cancel);
+        }
+
+        await using (var db = new IdentityDb(options)) await db.Database.MigrateAsync(Cancel);
+
+        Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database,
+            "SELECT count(*) FROM identity.oauth_clients WHERE account_policy = 'ANY_DALAN_ACCOUNT'"));
+        var bad = await Assert.ThrowsAsync<PostgresException>(() => PostgresServer.ExecuteAsync(database,
+            "UPDATE identity.oauth_clients SET account_policy = 'VERIFIED_ANYTHING' WHERE client_id = 'shop'"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, bad.SqlState);
+        await Assert.ThrowsAsync<PostgresException>(() => PostgresServer.ExecuteAsync(database,
+            "UPDATE identity.oauth_clients SET account_policy = NULL WHERE client_id = 'shop'"));
+
+        await using (var db = new IdentityDb(options)) await db.GetService<IMigrator>().MigrateAsync(Before, Cancel);
+
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(database,
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'oauth_clients' AND column_name = 'account_policy'"));
+        Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database, "SELECT count(*) FROM identity.oauth_clients"));
+    }
+
+    private static Task<HttpResponseMessage> SetAsync(HttpClient owner, string? policy, string site = "shop") =>
+        owner.PutAsJsonAsync($"/api/oauth/clients/{site}/account-policy", new { account_policy = policy }, Cancel);
+
+    private static Task<string> PolicyAsync(DalanApp app) =>
+        PostgresServer.ScalarAsync<string>(app.ConnectionString, "SELECT account_policy FROM identity.oauth_clients WHERE client_id = 'shop'");
+
+    private static Task<long> CodesAsync(DalanApp app) =>
+        PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_codes");
+
+    /// <summary>
+    /// Sets the user's email and phone to each state (AUTH-48: unverified lives only in the unverified field). Every account
+    /// keeps a phone or an email (ck_users_phone_or_email), so with no verified contact <paramref name="unprovenEmail"/> keeps
+    /// an email that Dalan never proved (an old row): it must count as unverified.
+    /// </summary>
+    private static Task ContactsAsync(DalanApp app, long userId, ContactState email, ContactState phone, bool unprovenEmail = false)
+    {
+        if (unprovenEmail)
+        {
+            return PostgresServer.ExecuteAsync(app.ConnectionString, $"""
+                UPDATE identity.users SET email = 'u{userId}@example.com', email_verified_at = NULL, unverified_email = NULL,
+                    phone = NULL, phone_verified_at = NULL, unverified_phone = '+98912777{userId:D4}' WHERE id = {userId}
+                """);
+        }
+
+        static string Set(string column, ContactState state, string value) => state switch
+        {
+            ContactState.Verified => $"{column} = '{value}', {column}_verified_at = now(), unverified_{column} = NULL",
+            ContactState.Unverified => $"{column} = NULL, {column}_verified_at = NULL, unverified_{column} = '{value}'",
+            _ => $"{column} = NULL, {column}_verified_at = NULL, unverified_{column} = NULL",
+        };
+
+        return PostgresServer.ExecuteAsync(app.ConnectionString,
+            $"UPDATE identity.users SET {Set("email", email, $"u{userId}@example.com")}, {Set("phone", phone, $"+98912777{userId:D4}")} WHERE id = {userId}");
+    }
+}

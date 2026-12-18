@@ -1,10 +1,10 @@
-// Rules: CLI-97, AUTH-41, AUTH-43
+// Rules: CLI-97, AUTH-41, AUTH-43, AUTH-57
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { devicePageUrl } from "../src/consoleGuide.ts";
 import { texts } from "../src/i18n.ts";
-import { authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
+import { accountPolicyRefusal, authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
 import { loginTarget, safeNext } from "../src/next.ts";
 import { pageFor, type PublicNumbers } from "../src/pages.ts";
 
@@ -86,5 +86,17 @@ test("CLI-139 the passkey switch and the Dalan login switch turn each other off"
     const all = JSON.stringify(loginGuideSteps(lang, numbers));
     assert.ok(all.includes("dalan passkey on shop --fresh /admin"), `${lang}: the passkey way`);
     assert.ok(all.includes("sendPasskeyLink"), `${lang}: the bot's way`);
+  }
+});
+
+test("AUTH-57 each account policy refusal has its own text in both languages", () => {
+  const keys = ["verified_email_required", "verified_phone_required", "verified_email_or_phone_required", "verified_email_and_phone_required"]
+    .map(code => accountPolicyRefusal(code));
+  assert.deepEqual(keys, ["consentNeedsEmail", "consentNeedsPhone", "consentNeedsEmailOrPhone", "consentNeedsEmailAndPhone"]);
+  assert.equal(accountPolicyRefusal("owner_only"), null);
+  assert.equal(accountPolicyRefusal(undefined), null);
+  for (const key of keys) {
+    assert.ok(texts.fa[key!].length > 0 && texts.en[key!].length > 0, key!);
+    assert.notEqual(texts.fa[key!], texts.en[key!]);
   }
 });

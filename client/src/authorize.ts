@@ -5,7 +5,7 @@ import { errorText, type App } from "./app.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
 import type { TextKey } from "./i18n.ts";
-import { authorizeQuery, consentItems, hostOf } from "./loginGuide.ts";
+import { accountPolicyRefusal, authorizeQuery, consentItems, hostOf } from "./loginGuide.ts";
 import { toast } from "./toast.ts";
 
 /** The errors Dalan shows on its own page: nothing goes back to a site that is not sure. */
@@ -14,6 +14,9 @@ function refusal(failure: unknown): TextKey {
   if (failure instanceof ApiError && failure.code === "invalid_redirect_uri") return "consentBadReturn";
   // SITE-55, SITE-39: a passkey site of another user (a new device goes through this login).
   if (failure instanceof ApiError && failure.code === "owner_only") return "consentOwnerOnly";
+  // AUTH-57: the site's account policy asks for a verified email or phone this account lacks.
+  const policy = failure instanceof ApiError ? accountPolicyRefusal(failure.code) : null;
+  if (policy) return policy;
   return errorText(failure);
 }
 

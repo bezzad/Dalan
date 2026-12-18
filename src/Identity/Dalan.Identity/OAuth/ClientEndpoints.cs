@@ -11,11 +11,14 @@ namespace Dalan.Identity.OAuth;
 
 internal sealed record TurnOnRequest(string? Site);
 
-/// <summary>AUTH-40: a client in the builder's list. The secret is never here.</summary>
-internal sealed record ClientJson(string ClientId, DateTimeOffset CreatedAt);
+/// <summary>AUTH-40: a client in the builder's list. The secret is never here. AUTH-57: its account policy.</summary>
+internal sealed record ClientJson(string ClientId, DateTimeOffset CreatedAt, string AccountPolicy);
+
+/// <summary>AUTH-57: the new account policy of a client, one of the five names.</summary>
+internal sealed record AccountPolicyRequest(string? AccountPolicy);
 
 /// <summary>AUTH-40: the answer that carries the secret, once.</summary>
-internal sealed record SecretJson(string ClientId, string Secret, DateTimeOffset CreatedAt);
+internal sealed record SecretJson(string ClientId, string Secret, DateTimeOffset CreatedAt, string AccountPolicy);
 
 internal sealed record ClientsJson(IEnumerable<ClientJson> Clients);
 
@@ -41,7 +44,7 @@ internal static class ClientEndpoints
             // A client whose site was deleted or has another owner now is off, so it is not listed.
             foreach (var client in await store.ClientsOfAsync(userId, http.RequestAborted))
                 if ((await sites.FindAsync(client.ClientId, http.RequestAborted))?.OwnerUserId == userId)
-                    mine.Add(new ClientJson(client.ClientId, client.CreatedAt));
+                    mine.Add(new ClientJson(client.ClientId, client.CreatedAt, client.AccountPolicy));
             return AuthJson.Ok(new ClientsJson(mine));
         });
         clients.MapPost("", async (HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
@@ -52,12 +55,12 @@ internal static class ClientEndpoints
             if (await store.TurnOnAsync(name, userId, http.RequestAborted) is not { } secret)
             {
                 var client = await store.FindClientAsync(name, http.RequestAborted);
-                return AuthJson.Ok(new ClientJson(name, client!.CreatedAt));
+                return AuthJson.Ok(new ClientJson(name, client!.CreatedAt, client.AccountPolicy));
             }
 
             await audit.RecordAsync(userId, "oauth.on", $"site {name}", null, http.RequestAborted);
             var made = await store.FindClientAsync(name, http.RequestAborted);
-            return Results.Json(new SecretJson(name, secret, made!.CreatedAt), AuthJson.Options, statusCode: StatusCodes.Status201Created);
+            return Results.Json(new SecretJson(name, secret, made!.CreatedAt, made.AccountPolicy), AuthJson.Options, statusCode: StatusCodes.Status201Created);
         });
         clients.MapPost("/{clientId}/secret", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
@@ -70,7 +73,24 @@ internal static class ClientEndpoints
 
             await audit.RecordAsync(userId, "oauth.secret", $"site {clientId}", null, http.RequestAborted);
             var client = await store.FindClientAsync(clientId, http.RequestAborted);
-            return AuthJson.Ok(new SecretJson(clientId, secret, client!.CreatedAt));
+            return AuthJson.Ok(new SecretJson(clientId, secret, client!.CreatedAt, client.AccountPolicy));
+        });
+        clients.MapPut("/{clientId}/account-policy", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
+        {
+            var userId = SessionTokens.UserId(http.User);
+            var name = (await AuthJson.ReadAsync<AccountPolicyRequest>(http))?.AccountPolicy;
+            // AUTH-57, AUTH-67: only an exact known name; anything else changes nothing.
+            if (AccountPolicies.Parse(name) is not { } policy)
+                return AuthJson.BadRequest("invalid_account_policy", $"The account policy must be one of {string.Join(", ", AccountPolicies.AllNames)}.");
+            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+                || !await store.SetAccountPolicyAsync(clientId, userId, policy, http.RequestAborted))
+            {
+                return NotYours();
+            }
+
+            await audit.RecordAsync(userId, "oauth.account_policy", $"site {clientId}", AccountPolicies.Name(policy), http.RequestAborted);
+            var client = await store.FindClientAsync(clientId, http.RequestAborted);
+            return AuthJson.Ok(new ClientJson(clientId, client!.CreatedAt, client.AccountPolicy));
         });
         clients.MapDelete("/{clientId}", async (string clientId, HttpContext http, OAuthStore store, IAuditLog audit) =>
         {

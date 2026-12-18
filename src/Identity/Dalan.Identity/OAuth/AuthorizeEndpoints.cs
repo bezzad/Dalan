@@ -77,6 +77,14 @@ internal static partial class AuthorizeEndpoints
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, http.RequestAborted);
         if (user is null) return AuthJson.Unauthorized();
 
+        // AUTH-57: the client's account policy, from its row only; no parameter of the query is read for it.
+        if (kind != ReturnKind.Proxy)
+        {
+            if (client!.Policy() is not { } policy) return Back(redirect!, state, "temporarily_unavailable");
+            if (!AccountPolicies.IsMet(policy, user))
+                return AuthJson.Error(StatusCodes.Status403Forbidden, AccountPolicies.Missing(policy), Needs(policy));
+        }
+
         var granted = Scopes.Known(scopes);
         var askEmail = granted.Contains(Scopes.Email) && user.Email is not null;
         bool email;
@@ -116,6 +124,15 @@ internal static partial class AuthorizeEndpoints
             kind == ReturnKind.Proxy, http.RequestAborted);
         return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state }))));
     }
+
+    /// <summary>AUTH-57: what the account must prove first, for the person on Dalan's page.</summary>
+    private static string Needs(AccountPolicy policy) => policy switch
+    {
+        AccountPolicy.VerifiedEmail => "This site needs a verified email on your Dalan account. Add and verify it in Login and security, then try again.",
+        AccountPolicy.VerifiedPhone => "This site needs a verified phone number on your Dalan account. Add and verify it in Login and security, then try again.",
+        AccountPolicy.VerifiedEmailOrPhone => "This site needs a verified email or phone number on your Dalan account. Add and verify one in Login and security, then try again.",
+        _ => "This site needs a verified email and a verified phone number on your Dalan account. Add and verify both in Login and security, then try again.",
+    };
 
     private static IResult BadClient() => AuthJson.BadRequest("invalid_client",
         "This site has not turned on Login with Dalan, or it is not a site of Dalan. Its owner can turn it on in My apps.");

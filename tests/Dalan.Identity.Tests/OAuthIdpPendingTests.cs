@@ -13,10 +13,6 @@ public sealed class OAuthIdpPendingTests
     public static void AUTH56_apps_that_are_not_sites() { }
 
     [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-57")]
-    public static void AUTH57_account_policy_truth_table() { }
-
-    [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-58")]
     public static void AUTH58_authentication_method_policy() { }
 

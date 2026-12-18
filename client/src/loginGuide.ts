@@ -165,6 +165,18 @@ export function authorizeQuery(search: string): string {
   return search.startsWith("?") ? search.slice(1) : search;
 }
 
+/** AUTH-57: the refusal of a site whose account policy this account does not meet yet, as a text key of the consent screen. */
+export function accountPolicyRefusal(code: string | undefined):
+  "consentNeedsEmail" | "consentNeedsPhone" | "consentNeedsEmailOrPhone" | "consentNeedsEmailAndPhone" | null {
+  switch (code) {
+    case "verified_email_required": return "consentNeedsEmail";
+    case "verified_phone_required": return "consentNeedsPhone";
+    case "verified_email_or_phone_required": return "consentNeedsEmailOrPhone";
+    case "verified_email_and_phone_required": return "consentNeedsEmailAndPhone";
+    default: return null;
+  }
+}
+
 /** AUTH-43: what the site gets, as text keys of the consent screen: always the site's own id, the name with `profile`. */
 export function consentItems(scopes: readonly string[]): ("consentId" | "consentName")[] {
   return scopes.includes("profile") ? ["consentId", "consentName"] : ["consentId"];
