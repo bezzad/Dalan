@@ -36,11 +36,10 @@ permission or a limit) takes it as before. `continue` on a thread that runs a ta
 ## MODIFIED Requirements
 
 ### Requirement: CON-305 Threads by topic, not by message
-The main session's built-in system prompt SHALL tell it to make threads by topic and the part of the code a task
-changes, never by the owner's message: a message with several tasks SHALL be split by topic; tasks on the same topic
-and code SHALL go to one thread; a new task on the topic of an existing thread still at work SHALL go to that thread
-with its exact title (an ended thread never takes it, CON-323); a different topic SHALL get a new thread. The rule SHALL
-be part of the console, never only of the owner's memory.
+The main session's built-in prompt SHALL tell it to make threads by topic and the code a task changes, never by
+message: a message with several tasks SHALL be split by topic; tasks on one topic and code SHALL go to one thread; a
+new task on the topic of a thread still at work SHALL go to it by its exact title (never to an ended one, CON-323); a
+different topic SHALL get a new thread. The rule SHALL be part of the console, not only of the owner's memory.
 
 #### Scenario: One message, two topics
 - **GIVEN** a main session with threads on
