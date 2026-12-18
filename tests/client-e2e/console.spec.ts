@@ -1,4 +1,4 @@
-// Rules: CON-317, CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-319, CON-318, CON-317, CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -1646,6 +1646,51 @@ for (const lang of ["en", "fa"] as const) {
     const friend = page.locator('#acct-pop .account-option[data-choice="friend"] .usage-why small');
     await expect(friend).toBeVisible();
     await expect(friend).toHaveText("Claude answered 401: OAuth token has expired");
+  });
+}
+
+// CON-318, CON-319: Refresh beside Close in the account menu reads every account again; each account shows when it was read
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-318 the account menu refreshes every account's usage (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const soon = new Date(Date.now() + 3600e3).toISOString(), at = new Date().toISOString();
+    const friend = (used: number) => ({ name: "friend", five_hour: { used, resets_at: soon }, seven_day: { used: 10, resets_at: soon }, at });
+    await page.route("**/console/api/state", async route => {
+      const state = await (await route.fetch()).json();
+      state.accounts.push({ name: "friend", label: "Friend", added: "", note: "" });
+      state.default_account = "pc";
+      await route.fulfill({ json: state });
+    });
+    await page.route("**/console/api/usage*", route => route.fulfill({ json: [friend(20)] }));
+    let answer: any = { claude: [friend(40)], codex: [] }, asked = 0;
+    let release = () => {};
+    await page.route("**/console/api/usage/refresh", async route => {
+      asked++;
+      await new Promise<void>((done) => { release = done; });
+      await route.fulfill({ json: answer });
+    });
+    await openNewSession(page, lang, "light");
+    await page.locator("#btn-usage").click();
+    const row = page.locator('#acct-pop .account-option[data-choice="friend"]');
+    await expect(row.locator(".usage-at")).toBeVisible();  // CON-319: when the numbers were read
+    const refresh = page.locator("#acct-pop .pop-refresh");
+    await expect(refresh).toHaveAttribute("aria-label", lang === "en" ? "Refresh" : "به‌روزرسانی");
+    await refresh.click();
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    await expect(refresh).toHaveClass(/waiting/);
+    await refresh.click();  // busy: a second press asks nothing
+    await expect.poll(() => asked).toBe(1);
+    release();
+    await expect(page.locator("#acct-pop .pop-refresh")).not.toHaveAttribute("aria-busy", "true");
+    expect(asked).toBe(1);
+    await expect(page.locator(".toast.ok").last()).toBeVisible();
+    await expect(page.locator('#acct-pop .account-option[data-choice="friend"] .meter').first()).toContainText(lang === "en" ? "40" : "۴۰");
+    // no network: every read failed, so an error toast in plain words
+    answer = { claude: [{ name: "friend", error: "no answer from Claude (network or proxy)" }], codex: [{ name: "gpt", error: "timeout" }] };
+    await page.locator("#acct-pop .pop-refresh").click();
+    await expect.poll(() => asked).toBe(2);
+    release();
+    await expect(page.locator(".toast.error").last()).toContainText(lang === "en" ? "network" : "شبکه");
   });
 }
 

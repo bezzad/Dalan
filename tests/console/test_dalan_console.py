@@ -93,8 +93,9 @@ def codex_log():
         return []
 
 
-USAGE = {"5h": (0, 0), "7d": (0, 0), "fail": False}  # CON-226: (percent used, reset Unix seconds) the fake API answers
+USAGE = {"5h": (0, 0), "7d": (0, 0), "fail": False, "hang": None}  # CON-226: (percent used, reset Unix seconds) the fake API answers
 TOKEN2 = "sk-ant-oat01-" + "y" * 40  # CON-224: a second token account; the fake API says it always has room
+TOKEN3 = "sk-ant-oat01-" + "h" * 40  # CON-320: the fake API never answers it while USAGE["hang"] is set
 
 
 def fake_log():
@@ -198,6 +199,9 @@ class Console(unittest.TestCase):
         class UsageApi(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if USAGE["hang"] and USAGE["hang"] in (self.headers.get("Authorization") or ""):
+                    time.sleep(30)  # CON-320: a slow account; the console gives up long before
+                    return
                 if USAGE["fail"]:
                     body = b'{"error": {"message": "down"}}'
                     self.send_response(500)
@@ -2380,6 +2384,44 @@ class Console(unittest.TestCase):
         return self.wait_threads(main, h, lambda t: len(t) >= len(hands) and all(x["state"] == "limited" for x in t.values()), timeout=30)
 
     # Rule: CON-226
+    # Rule: CON-319, CON-320
+    def test_a_refresh_reads_every_account_at_once_and_a_failure_keeps_the_last_numbers(self):
+        self.post("/api/accounts/add", {"name": "rf1", "token": TOKEN2})
+        self.post("/api/accounts/add", {"name": "rf2", "token": TOKEN3})
+        claude = lambda r: {a["name"]: a for a in r["claude"]}
+        try:
+            USAGE.update({"5h": (30, time.time() + 3600), "7d": (50, time.time() + 86400), "fail": False, "hang": None})
+            status, got = self.post("/api/usage/refresh", {})
+            self.assertEqual(status, 200, got)
+            self.assertIsInstance(got["codex"], list)
+            self.assertEqual(claude(got)["rf2"]["five_hour"]["used"], 30)
+            self.assertIn("at", claude(got)["rf2"])  # CON-319: when it was read
+            self.assertEqual(claude(got)["rf1"]["five_hour"]["used"], 0)
+            # the minute cache answers a normal read; a refresh never does
+            USAGE["5h"] = (40, time.time() + 3600)
+            h, _ = self.login()
+            cached = {a["name"]: a for a in json.loads(self.req("GET", "/api/usage", h)[2])}
+            self.assertEqual(cached["rf2"]["five_hour"]["used"], 30)
+            self.assertEqual(claude(self.post("/api/usage/refresh", {})[1])["rf2"]["five_hour"]["used"], 40)
+            # rf2's API hangs: rf1 answers at once, rf2 ends after usage_timeout with its last numbers, marked stale (CON-300's way)
+            self.assertEqual(self.post("/api/settings", {"usage_timeout": 3})[0], 200)
+            USAGE["hang"] = TOKEN3
+            t0 = time.time()
+            status, got = self.post("/api/usage/refresh", {})
+            self.assertEqual(status, 200, got)
+            self.assertLess(time.time() - t0, 8)
+            self.assertEqual(claude(got)["rf1"]["five_hour"]["used"], 0)
+            self.assertNotIn("error", claude(got)["rf1"])
+            rf2 = claude(got)["rf2"]
+            self.assertEqual((rf2["five_hour"]["used"], rf2["stale"]), (40, True))
+            self.assertIn("no answer", rf2["why"])
+            self.assertIn("at", rf2)
+        finally:
+            USAGE.update({"5h": (0, 0), "7d": (0, 0), "fail": False, "hang": None})
+            self.post("/api/settings", {"usage_timeout": 10})
+            for n in ("rf1", "rf2"):
+                self.post("/api/accounts/remove", {"name": n})
+
     # Rule: CON-228
     def test_a_five_hour_reset_resumes_the_thread_once_when_the_weekly_window_has_room(self):
         main = self.resume_setup()
