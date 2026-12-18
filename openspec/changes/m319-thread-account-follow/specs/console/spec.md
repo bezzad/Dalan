@@ -1,12 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-322 A thread follows its main chat's account only on the same engine
-A thread's engine SHALL be the engine its session runs on, or `thread_engine` (CON-121) before it has one. A new thread
-SHALL open on its main chat's account of that engine only when the main chat runs the same engine: a Claude thread under a
-Claude main chat on its Claude account, a Codex thread under a Codex main chat on its Codex account. Under a main chat of
-the other engine it SHALL open on its own engine's default account (Claude's `default_account`, Codex's
-`default_codex_account`) and SHALL keep it when the main chat switches. A thread picked by hand SHALL keep its account. One
-account MAY serve many threads; nothing SHALL force one account per thread.
+A new thread SHALL open on its main chat's account of the thread's engine only when the main chat runs the same
+engine (Claude under Claude, Codex under Codex). Under a main chat of the other engine it SHALL open on its own engine's
+default account and SHALL keep it when the main chat switches. A thread picked by hand SHALL keep its account. One account
+MAY serve many threads.
 
 #### Scenario: Same engine
 - **GIVEN** a main chat on Claude with the account `work`, and `thread_engine` `claude`
@@ -24,14 +22,10 @@ account MAY serve many threads; nothing SHALL force one account per thread.
 - **THEN** the thread runs Codex on `gm2`
 
 ### Requirement: CON-323 A switch of the main chat moves its stopped threads
-When the main chat's account of its own engine changes (a Claude account of a Claude chat, a Codex account of a Codex chat;
-also a switch that waited for the end of a turn or a carry), each thread of it that runs the same engine and was not picked
-by hand SHALL move to the new account and be queued once to continue its task, when its task was paused by a usage limit
-(CON-139) or stopped by a limit, a closed chat or a restart. The queue's priority, prerequisites and `thread_max` (CON-143)
-rule when it starts, and the resume message says to go on where it stopped. A task the owner or the main session stopped or
-cancelled, a question, a done thread and a thread of the other engine SHALL NOT change. When the new account is a Claude
-account whose usage reads full (CON-226), a paused thread SHALL stay paused and a stopped one SHALL NOT be sent anything. An
-unknown usage (a Codex account) SHALL NOT hold the move. Each moved thread SHALL write one audit event.
+When the main chat's account of its own engine changes, each same-engine thread not picked by hand SHALL move to the
+new account and be queued once to continue, when a usage limit paused its task or a limit, a closed chat or a restart
+stopped it. A task the owner or the main session stopped or cancelled, and a thread of the other engine, SHALL NOT change.
+A Claude account whose usage reads full SHALL keep them as they are. Each moved thread SHALL write one audit event.
 
 #### Scenario: A paused Claude thread
 - **GIVEN** a Claude main chat on `rs1` and its Claude thread paused because `rs1` is full
@@ -54,15 +48,10 @@ unknown usage (a Codex account) SHALL NOT hold the move. Each moved thread SHALL
 - **THEN** the Claude thread does not change
 
 ### Requirement: CON-324 The main session hears of a thread's limit, and the card switches it
-When a thread's turn ends on a usage limit, the console SHALL at once tell its main session one line, never the limit text:
-`[Console thread] The thread "<title>" hit the usage limit of the account <account>` with the reset time when known and what
-happens next. It SHALL be told once per pause: a resumed turn that hits the limit again tells nothing more.
-
-The card of a thread that is limited, stopped or failed SHALL have an icon button "Switch account and continue". It SHALL
-open a `dialog.modal` with the accounts of the thread's engine as `selection-row` radios (the one it runs on picked), then
-Cancel and "Switch and continue" (primary). The pick SHALL move only this thread, kept as its own pick (CON-224), SHALL NOT
-change the main chat's account or the default (CON-95, CON-321), SHALL queue its task to continue, end in a toast, and the
-main session SHALL be told in one line.
+When a thread's turn ends on a usage limit, the console SHALL at once tell its main session one line with the thread,
+the account and the reset time, never the limit text, once per pause. The card of a limited, stopped or failed thread
+SHALL have "Switch account and continue": a dialog of its engine's accounts; the pick SHALL move only this thread, kept as
+its own pick, leave the main chat's account and the default as they are, and queue its task to continue.
 
 #### Scenario: The main session is told
 - **GIVEN** a working thread "Wall" on the account `rs1`
