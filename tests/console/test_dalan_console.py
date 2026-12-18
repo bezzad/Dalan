@@ -1642,7 +1642,7 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"main_engine": "gpt"})[0], 400)
         self.assertEqual(self.post("/api/settings", {"main_mode": "yolo"})[0], 400)
         self.assertEqual(self.post("/api/settings", {"main_model_claude": "two words"})[0], 400)
-        code, st = self.post("/api/settings", {"main_model_claude": "sonnet", "main_effort_claude": "high", "main_mode": "plan", "thread_model": "opus"})
+        code, st = self.post("/api/settings", {"main_engine": "claude", "main_model_claude": "sonnet", "main_effort_claude": "high", "main_mode": "plan", "thread_model": "opus"})
         self.assertEqual(code, 200)
         self.assertTrue(st["main_saved"])
         # another page's save (models, a thread setting) changes nothing of it
@@ -3210,6 +3210,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertNotEqual((home / "auth.json").read_text(), '{"pc": 1}')
         self.assertEqual(stat.S_IMODE(home.stat().st_mode), 0o700)
         self.post("/api/codex-accounts/remove", {"name": "cw"})
+        self.post("/api/settings", {"main_engine": "claude"})  # CON-321: the Codex pick made Codex the one default
 
     def codex_events(self, text, **q):
         """CON-278..280: one Codex message on this PC's account; returns (the fake's log line or None, the events to done)."""
@@ -3457,6 +3458,35 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertIn("* cd", cli("codex-accounts", "list")[1])
         self.post("/api/settings", {"default_codex_account": "pc"})
         self.post("/api/codex-accounts/remove", {"name": "cd"})
+        self.post("/api/settings", {"main_engine": "claude"})
+
+    # Rule: CON-321
+    def test_one_default_account_for_both_engines(self):
+        self.post("/api/accounts/add", {"name": "dw", "token": TOKEN})
+        self.post("/api/codex-accounts/add", {"name": "dg", "way": "key", "key": "sk-proj-" + "g" * 30})
+        h, _ = self.login()
+        state = lambda: json.loads(self.req("GET", "/api/state", h)[2])
+        _, st = self.post("/api/settings", {"default_account": "dw"})
+        self.assertEqual((st["default_engine"], st["default_account"], st["main_defaults"]["engine"]), ("claude", "dw", "claude"))
+        # a Codex pick replaces it: one default for both engines, both accounts still there
+        _, st = self.post("/api/settings", {"default_codex_account": "dg"})
+        self.assertEqual((st["default_engine"], st["default_codex_account"], st["main_defaults"]["engine"]), ("codex", "dg", "codex"))
+        self.assertIn("dw", [a["name"] for a in st["accounts"]])
+        # back to Claude
+        _, st = self.post("/api/settings", {"default_account": "dw"})
+        self.assertEqual((st["default_engine"], st["default_codex_account"]), ("claude", "dg"))
+        # the CLI makes it the one default too
+        self.assertEqual(cli("codex-accounts", "default", "dg")[0], 0)
+        self.assertEqual(state()["default_engine"], "codex")
+        # with Codex off, Claude's is the default
+        self.post("/api/settings", {"engines_off": ["codex"]})
+        self.assertEqual(state()["default_engine"], "claude")
+        self.post("/api/settings", {"engines_off": []})
+        # removing the default Codex account gives the default back to Claude, without an error
+        code, st = self.post("/api/codex-accounts/remove", {"name": "dg"})
+        self.assertEqual((code, st["default_engine"], st["default_codex_account"], st["default_account"]), (200, "claude", "pc", "dw"))
+        self.post("/api/settings", {"default_account": "pc"})
+        self.post("/api/accounts/remove", {"name": "dw"})
 
     # Rule: CON-65
     def test_codex_edit_and_remove(self):
@@ -3478,6 +3508,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertTrue((PC_CODEX / "sessions" / "keep.jsonl").exists())  # the links went, never what they point to
         self.assertEqual(self.post("/api/codex-accounts/remove", {"name": "pc"})[1]["default_codex_account"], "pc")
         self.assertEqual(cli("codex-accounts", "remove", "ce")[0], 1)
+        self.assertEqual(st["default_engine"], "claude")  # CON-321: the removed default gives it back to Claude
         audit = cli("audit", "300")[1]
         self.assertIn('"codex_account_edited"', audit)
         self.assertIn('"codex_account_removed"', audit)

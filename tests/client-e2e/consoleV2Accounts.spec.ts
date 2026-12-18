@@ -1,4 +1,4 @@
-// Rules: CON-303, CON-302, CON-301, CON-239, CON-240, CON-241, CON-242, CON-243
+// Rules: CON-321, CON-303, CON-302, CON-301, CON-239, CON-240, CON-241, CON-242, CON-243
 // m235 sections J and K: AI accounts (one grid of Claude and Codex cards, never the machine's own sign-in (CON-302), in the owner's order (CON-303), a grey tag and Add AI account, the add form a
 // card under the grid, a footer note on quotas) and the Models rows (icon, readable name, one line, round check), both languages.
 import { expect, test, type Page } from "@playwright/test";
@@ -13,6 +13,7 @@ async function accounts(page: Page, lang: "en" | "fa", theme: "light" | "dark") 
     body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "side", label: "Side", added: "2026-12-04", note: "", ready: true },
       { name: "gm", label: "GM", added: "2026-12-05", note: "", ready: true }];
     body.default_codex_account = "gm";
+    body.main_defaults = { ...body.main_defaults, engine: "claude" };  // CON-321: the one default is Claude's (work)
     body.account_order = { claude: [], codex: [] };
     await route.fulfill({ json: body });
   });
@@ -21,7 +22,7 @@ async function accounts(page: Page, lang: "en" | "fa", theme: "light" | "dark") 
 }
 
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-239 CON-302 Claude and Codex accounts are cards of one grid, no machine sign-in, with their provider, note, reset and default (${lang}, ${theme})`, async ({ page }) => {
+  test(`CON-239 CON-302 CON-321 Claude and Codex accounts are cards of one grid, no machine sign-in, with their provider, note, reset and default (${lang}, ${theme})`, async ({ page }) => {
     await accounts(page, lang, theme);
     const grid = page.locator("#card-accounts .acct-grid");
     await expect(grid.locator(".acct-card")).toHaveCount(3);
@@ -35,7 +36,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(work.locator(".acct-note")).toContainText("main account");
     await expect(work.locator(".acct-meters .meter")).toHaveCount(2);
     await expect(work.locator(".acct-meters")).toContainText(lang === "en" ? "Resets in" : "شروع دوباره تا");
-    await expect(work.locator(".badge")).toHaveText(lang === "en" ? "Claude default" : "پیش‌فرض Claude");
+    await expect(work.locator(".badge")).toHaveText(lang === "en" ? "Default" : "پیش‌فرض");
     await expect(work.locator("button.edit-account")).toHaveCount(1);
     const side = grid.locator('.acct-card[data-provider="codex"][data-account="side"]');
     await expect(side.locator(".acct-name small")).toHaveText("Codex · side");
@@ -52,14 +53,29 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(gm.locator(".meter")).toHaveCount(0);
     await expect(gm.locator(".usage-why")).toBeVisible();
     await expect(side.locator("button.edit-account")).toHaveCount(1);
-    // one default per provider
-    await expect(grid.locator('.acct-card.on[data-provider="claude"]')).toHaveCount(1);
-    await expect(grid.locator('.acct-card.on[data-provider="codex"]')).toHaveCount(1);
-    await expect(grid.locator(".badge")).toHaveCount(2);
-    // a tap anywhere on the pick makes the card the default of its provider
-    await page.route("**/console/api/settings", (route) => route.fulfill({ json: { default_codex_account: "side" } }));
+    // CON-321: one default for both engines, like a radio button: gm is Codex's saved account but not the default
+    await expect(grid.locator(".acct-card.on")).toHaveCount(1);
+    await expect(work).toHaveClass(/\bon\b/);
+    await expect(grid.locator(".badge")).toHaveCount(1);
+    await expect(grid.locator('input[type="radio"]')).toHaveCount(3);
+    expect(await grid.locator('input[type="radio"]').evaluateAll((els) => new Set(els.map((e) => (e as HTMLInputElement).name)).size)).toBe(1);
+    // a tap anywhere on a Codex card makes it the one default: the Claude card loses its pill
+    const posted: unknown[] = [];
+    await page.route("**/console/api/settings", (route) => { posted.push(route.request().postDataJSON()); return route.fulfill({ json: { default_codex_account: "side" } }); });
     await side.locator(".acct-pick").click();
     await expect(side).toHaveClass(/\bon\b/);
+    await expect(work).not.toHaveClass(/\bon\b/);
+    await expect(grid.locator(".badge")).toHaveCount(1);
+    await expect(side.locator(".badge")).toHaveText(lang === "en" ? "Default" : "پیش‌فرض");
+    expect(posted).toEqual([{ default_codex_account: "side" }]);
+    expect(await page.evaluate(() => S.st.main_defaults.engine)).toBe("codex");
+    // and back: a Claude card takes it again
+    await page.unroute("**/console/api/settings");
+    await page.route("**/console/api/settings", (route) => route.fulfill({ json: { default_account: "work" } }));
+    await work.locator(".acct-pick").click();
+    await expect(work).toHaveClass(/\bon\b/);
+    await expect(side).not.toHaveClass(/\bon\b/);
+    await expect(grid.locator(".badge")).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
@@ -77,6 +93,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(grid.locator('.acct-card[data-provider="claude"] .grip')).toHaveCount(0);  // one Claude account: nothing to move
     const gmGrip = grid.locator('.acct-card[data-account="gm"] .grip');
     await expect(gmGrip).toHaveAttribute("aria-label", lang === "en" ? "Move GM" : "جابه‌جا کردن GM");
+    const picked = await grid.locator(".acct-card.on").getAttribute("data-account");  // CON-321: the one default
     // the keyboard: ↑ moves gm one place up, keeps the focus, saves only the Codex order, says the place
     await gmGrip.focus();
     await page.keyboard.press("ArrowUp");
@@ -84,7 +101,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(saved).toEqual([{ codex: ["gm", "side"] }]);
     await expect(page.locator(".toast").last()).toContainText(lang === "en" ? "place 1 of 2" : "جای ۱ از ۲");
     await expect(grid.locator('.acct-card[data-account="gm"] .grip')).toBeFocused();
-    await expect(grid.locator('.acct-card.on[data-provider="codex"]')).toHaveAttribute("data-account", "gm");  // the grip never picks
+    await expect(grid.locator(".acct-card.on")).toHaveAttribute("data-account", picked!);  // the grip never picks
     // a drag with the mouse puts it back
     const from = await grid.locator('.acct-card[data-account="gm"] .grip').boundingBox();
     const to = await grid.locator('.acct-card[data-account="side"]').boundingBox();
@@ -111,7 +128,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   test(`CON-240 the head is a grey tag and Add AI account, no refresh and no long text (${lang}, ${theme})`, async ({ page }) => {
     await accounts(page, lang, theme);
     const head = page.locator("#card-accounts .acct-toolbar");
-    await expect(head.locator(".tag-grey")).toHaveText(lang === "en" ? "Defaults for new conversations" : "پیش‌فرض برای گفت‌وگوهای جدید");
+    await expect(head.locator(".tag-grey")).toHaveText(lang === "en" ? "Default for new conversations" : "پیش‌فرض برای گفت‌وگوهای جدید");
     await expect(head.locator("button")).toHaveCount(1);
     await expect(head.locator("button")).toContainText(lang === "en" ? "Add AI account" : "افزودن حساب هوش مصنوعی");
     const tag = await head.locator(".tag-grey").evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, color: c.color, border: c.borderTopWidth }; });
