@@ -662,6 +662,24 @@ public class OAuthTokenTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-65")]
+    public async Task AUTH65_a_replaced_root_key_leaves_the_jwks_and_the_new_one_signs()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var first = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
+        // As if the admin had put another key in the key file: the old root's row stays from before.
+        await PostgresServer.ExecuteAsync(app.ConnectionString, """
+            UPDATE identity.oauth_keys SET kid = 'old-root', active_from = active_from - interval '1 day' WHERE private_key IS NULL
+            """);
+        app.Time.Advance(TimeSpan.FromMinutes(2));
+
+        var keys = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
+
+        Assert.Equal([first.Keys[0].Kid], keys.Keys.Select(k => k.Kid));
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_keys WHERE kid = 'old-root'"));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-65")]
     public async Task AUTH65_no_rotation_when_turned_off()
     {
         await using var app = await StartSitesAsync(postgres, ("Identity:OAuthKeyRotateDays", "0"));

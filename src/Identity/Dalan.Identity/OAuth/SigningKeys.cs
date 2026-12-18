@@ -76,10 +76,12 @@ internal sealed class SigningKeys(
             var rows = await ReadAsync(db, cancellationToken);
             if (!rows.Any(r => r.Kid == root.Kid))
             {
-                // The first start with this rule (or a root key the admin replaced): it signs at once, as before.
+                // The first start with this rule (or a root key the admin replaced): it signs at once, as before. A replaced root
+                // is gone from this server, so its row goes too.
                 await db.Database.ExecuteSqlAsync($"""
+                    DELETE FROM identity.oauth_keys WHERE private_key IS NULL;
                     INSERT INTO identity.oauth_keys (kid, private_key, created_at, active_from) VALUES ({root.Kid}, NULL, {now}, {now})
-                    ON CONFLICT (kid) DO NOTHING
+                    ON CONFLICT (kid) DO NOTHING;
                     """, cancellationToken);
                 rows = await ReadAsync(db, cancellationToken);
             }
