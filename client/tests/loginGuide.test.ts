@@ -1,10 +1,10 @@
-// Rules: CLI-97, AUTH-41, AUTH-43, AUTH-57
+// Rules: CLI-97, AUTH-41, AUTH-43, AUTH-57, AUTH-60, AUTH-69
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { devicePageUrl } from "../src/consoleGuide.ts";
 import { texts } from "../src/i18n.ts";
-import { accountPolicyRefusal, authorizeQuery, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
+import { authorizeQuery, isSilent, stepParts, stepReason, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
 import { loginTarget, safeNext } from "../src/next.ts";
 import { pageFor, type PublicNumbers } from "../src/pages.ts";
 
@@ -89,14 +89,25 @@ test("CLI-139 the passkey switch and the Dalan login switch turn each other off"
   }
 });
 
-test("AUTH-57 each account policy refusal has its own text in both languages", () => {
-  const keys = ["verified_email_required", "verified_phone_required", "verified_email_or_phone_required", "verified_email_and_phone_required"]
-    .map(code => accountPolicyRefusal(code));
-  assert.deepEqual(keys, ["consentNeedsEmail", "consentNeedsPhone", "consentNeedsEmailOrPhone", "consentNeedsEmailAndPhone"]);
-  assert.equal(accountPolicyRefusal("owner_only"), null);
-  assert.equal(accountPolicyRefusal(undefined), null);
+test("AUTH-60 each step has its channel, its reason and its text in both languages", () => {
+  assert.deepEqual(stepParts("add_email"), { channel: "email", adds: true });
+  assert.deepEqual(stepParts("prove_phone"), { channel: "phone", adds: false });
+  assert.equal(stepReason("account", ["add_email"]), "stepNeedsEmail");
+  assert.equal(stepReason("account", ["add_phone"]), "stepNeedsPhone");
+  assert.equal(stepReason("account", ["prove_email", "add_phone"]), "stepNeedsEither");
+  assert.equal(stepReason("method", ["prove_email"]), "stepProveEmail");
+  assert.equal(stepReason("method", ["prove_phone"]), "stepProvePhone");
+  assert.equal(stepReason("method", ["prove_email", "prove_phone"]), "stepProveEither");
+  const keys = ["stepTitle", "stepNeedsEmail", "stepNeedsPhone", "stepNeedsEither", "stepProveEmail", "stepProvePhone", "stepProveEither",
+    "stepCancel", "stepContactInUse", "stepLoginTitle"] as const;
   for (const key of keys) {
-    assert.ok(texts.fa[key!].length > 0 && texts.en[key!].length > 0, key!);
-    assert.notEqual(texts.fa[key!], texts.en[key!]);
+    assert.ok(texts.fa[key].length > 0 && texts.en[key].length > 0, key);
+    assert.notEqual(texts.fa[key], texts.en[key]);
   }
+});
+
+test("AUTH-69 prompt=none is read from the query", () => {
+  assert.equal(isSilent("client_id=shop&prompt=none"), true);
+  assert.equal(isSilent("client_id=shop&prompt=login"), false);
+  assert.equal(isSilent("client_id=shop"), false);
 });

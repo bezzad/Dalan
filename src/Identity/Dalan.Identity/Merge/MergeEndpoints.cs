@@ -20,7 +20,8 @@ namespace Dalan.Identity.Merge;
 /// <summary>Link a login way (AUTH-30) and merge two accounts of one person (AUTH-31 to AUTH-34). Sessions only, never an access key.</summary>
 internal static class MergeEndpoints
 {
-    private sealed record EmailRequest(string? Email, string? Code);
+    /// <summary>AUTH-60: <see cref="NoMerge"/> (the login of an app) refuses an address of another account instead of a merge.</summary>
+    private sealed record EmailRequest(string? Email, string? Code, bool? NoMerge);
 
     private sealed record MergeRequest(string? Code);
 
@@ -73,6 +74,8 @@ internal static class MergeEndpoints
         var address = http.Connection.RemoteIpAddress?.ToString() ?? "";
         if (!string.IsNullOrEmpty(code) && tries.Check($"merge-code:{userId}", address) is { } wait)
             return AuthJson.TooManyRequests(http, "rate_limited", wait, $"Too many wrong codes. Wait {AuthJson.Seconds(wait)} second(s).");
+        // AUTH-68: the merged account's session keeps the proofs of this one (read before the merge may end this session).
+        var proofs = await sessions.ProofsAsync(http, userId) ?? [];
         if (await merger.MergeAsync(sessionId, userId, code, http.RequestAborted) is not { } plan) return NoMerge();
 
         if (plan.Refusal is { } refusal)
@@ -83,7 +86,7 @@ internal static class MergeEndpoints
 
         await users.AutoApproveAsync(plan.KeptId, http.RequestAborted);
         if (plan.KeptId != userId)
-            await sessions.SignInAsync(http, plan.KeptId, http.User.FindFirstValue(SessionTokens.MethodClaim) ?? SessionTokens.ByDevLogin);
+            await sessions.SignInAsync(http, plan.KeptId, http.User.FindFirstValue(SessionTokens.MethodClaim) ?? SessionTokens.ByDevLogin, proofs);
         return AuthJson.Ok(await users.ProfileAsync(plan.KeptId, http.RequestAborted));
     }
 
@@ -129,7 +132,7 @@ internal static class MergeEndpoints
         var (check, codeId) = await codes.CheckAsync(email, request.Code.Trim(), http.RequestAborted);
         if (check == CodeCheck.Wrong || !await codes.UseAsync(codeId, http.RequestAborted)) return SmsLoginEndpoints.WrongCode();
 
-        return await ProvenAsync(http, db, sessions, merger, users, log, time, userId, email);
+        return await ProvenAsync(http, db, sessions, merger, users, log, time, userId, email, request.NoMerge == true, byCode: true);
     }
 
     /// <summary>
@@ -138,11 +141,14 @@ internal static class MergeEndpoints
     /// </summary>
     private static async Task<IResult> ProvenAsync(
         HttpContext http, IdentityDb db, SessionTokens sessions, AccountMerger merger, UserAdmin users, SecurityLog log,
-        TimeProvider time, long userId, string email)
+        TimeProvider time, long userId, string email, bool noMerge = false, bool byCode = false)
     {
         var signedIn = http.User.Identity?.IsAuthenticated == true && SessionTokens.UserId(http.User) == userId;
         if (await OwnerAsync(db, u => u.Email == email, http.RequestAborted) is { } other && other != userId)
+        {
+            if (noMerge) return ContactInUse("email address");
             return signedIn ? await OfferAsync(http, sessions, merger, userId, other, AccountMerger.ByEmail) : LogInToMerge();
+        }
         try
         {
             await db.Users.Where(u => u.Id == userId && u.Email == null)
@@ -153,13 +159,23 @@ internal static class MergeEndpoints
         {
             // Another account took the address in the same moment.
             if (await OwnerAsync(db, u => u.Email == email, http.RequestAborted) is { } owner)
+            {
+                if (noMerge) return ContactInUse("email address");
                 return signedIn ? await OfferAsync(http, sessions, merger, userId, owner, AccountMerger.ByEmail) : LogInToMerge();
+            }
+
             throw;
         }
 
         log.WayLinked(userId, AccountMerger.ByEmail);
+        // AUTH-68: an email code given in this browser is an email proof of this session.
+        if (byCode && signedIn) await sessions.AddProofAsync(http, userId, SessionTokens.ByEmail);
         return AuthJson.Ok(await users.ProfileAsync(userId, http.RequestAborted));
     }
+
+    /// <summary>AUTH-60: inside an app's login a contact of another account is refused; nothing is merged (AUTH-31 stays apart).</summary>
+    public static IResult ContactInUse(string what) => AuthJson.Error(StatusCodes.Status409Conflict, "contact_in_use",
+        $"This {what} belongs to another Dalan account. Use another one; to merge the two accounts, use Login and security.");
 
     private static IResult LogInToMerge() => AuthJson.Error(StatusCodes.Status409Conflict, "log_in_to_merge",
         "This email belongs to another Dalan account. Log in to the account that asked for the link, then open the link again to merge.");

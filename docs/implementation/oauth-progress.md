@@ -46,11 +46,11 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Refresh tokens | Missing | — |
 | Revocation (RFC 7009) | Missing | — |
 | Logout / end session | Missing | — |
-| `prompt` | Missing | ignored; with no session the page shows Dalan's login even for `prompt=none` |
-| `max_age`, `acr_values` | Missing | ignored |
-| `auth_time`, `amr`, `acr` | Missing | a session keeps one `method` (`sms`, `email`, `github`, `google`, `pwd`, `dev`); a second factor (TOTP) and a trusted device are not recorded on the session |
+| `prompt` | Done (AUTH-59, AUTH-69) | `none` (no screen; `login_required`, `consent_required`, `interaction_required`), `login`, `consent`; `none` with another value is `invalid_request` |
+| `max_age`, `acr_values` | Done (AUTH-59) | `acr_values` of this issuer only make the method policy stronger; others ignored |
+| `auth_time`, `amr`, `acr` | Done (AUTH-68) | proof log `identity.session_proofs`; kept on the code; ID token only (userinfo does not repeat them) |
 | Account policy | Done for site clients (AUTH-57) | `OAuth/AccountPolicy.cs`; checked at authorize and token; refresh must call it once AUTH-62 exists |
-| Method policy, step-up | Missing | — |
+| Method policy, step-up | Done for site clients (AUTH-58, AUTH-60, AUTH-67) | `OAuth/MethodPolicy.cs`, `OAuth/MissingSteps.cs`, `POST /api/account/proof` |
 | `iss` in the authorization response (RFC 9207) | Missing | — |
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
 | Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
@@ -125,13 +125,45 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
   checked at authorize and again when the proxy swaps its code (`ProxyLogin.RedeemAsync`). Only the owner's passkey
   return (SITE-39) is not checked.
 
+- Method policy and the login flow (AUTH-58, AUTH-59, AUTH-60, AUTH-67, AUTH-68, AUTH-69), milestone "method policy":
+  - Enum `MethodPolicy` (five wire names) and `MethodPolicies` in `OAuth/MethodPolicy.cs`: truth table, `Stronger` (a request
+    only adds), `Acr`/`FromAcr` (`https://dalanet.ir/acr/<name-in-dashes>`), `IsPossible` (AUTH-67: email needs email
+    login on, phone needs an SMS provider; `ISmsSender.IsOn` added, false for `NoSmsSender`).
+  - Columns `oauth_clients.method_policy` (default `ANY_SUPPORTED_METHOD`) and `max_auth_age` (null = setting). Owner API
+    `PUT /api/oauth/clients/{id}/method-policy` `{"method_policy":"PHONE_AUTHENTICATION","max_auth_age":600}`; errors
+    `invalid_method_policy`, `invalid_max_auth_age`, `method_unavailable` (reason in the text); audit `oauth.method_policy`.
+  - Proof log `identity.session_proofs` (`Sessions/SessionProofs.cs`): every login writes its method; the TOTP step adds
+    `totp` (or `otp` for a recovery code); a trusted device adds none; a step-up adds `sms`/`email` to the same session; a
+    merge keeps the old session's proofs. `amr` (`AuthenticationMethods.Amr`): RFC 8176 `pwd`, `sms`, `otp`, `mfa` (only
+    second factor + another proof, or password + code) and Dalan's `email`, `github`, `google`, `totp`; `dev` gives
+    nothing. `auth_time` = newest proof. Only an `email` proof counts for email, only `sms` for the phone; password,
+    GitHub, Google, passkey, trusted device never.
+  - Authorize: `prompt` (`none`, `login`, `consent`), `max_age`, `acr_values`; one row per request
+    (`identity.oauth_requests`, key = SHA-256 of client, return address, state, challenge) for its start and the loop guard.
+    The account policy is no longer a 403 on Dalan's page: both policies give `{"step":{client_id,url,reason,choices,email,phone}}`
+    with only the missing step (`add_email`, `add_phone`, `prove_email`, `prove_phone`; two choices for "either"); the page
+    (`client/src/authorize.ts`) asks it, then posts the same query again. Cancel = `deny` = `access_denied` + `state`.
+    `Identity:OAuthStepTries` failed rounds of the same step end with `access_denied`. A policy that became impossible:
+    `temporarily_unavailable`. prompt=login/max_age: 403 `login_again` (not 401, so the page does not refresh and retry),
+    the page offers a new login.
+  - Contacts inside the login: `POST /api/account/phone` and `/api/account/email` take `no_merge: true`; a contact of
+    another account is 409 `contact_in_use`, no pending merge (AUTH-60). `POST /api/account/proof` `{"kind","code"}` checks a
+    code sent to the account's own contact only and marks an unproven own contact proven.
+  - Token: the code keeps `auth_time`, `amr` and the met policy; the ID token has `auth_time`, `acr`, `amr`; a method
+    policy made stronger after the code gives `invalid_grant`. Discovery: `acr_values_supported`,
+    `claims_parameter_supported: false`, `amr_values_supported`, `prompt_values_supported`.
+  - Tests: `tests/Dalan.Identity.Tests/OAuthMethodPolicyTests.cs` (scenarios A, B, C, D, E, F, loop guard, amr table,
+    migration), `OAuthAccountPolicyTests.cs` updated, `client/tests/loginGuide.test.ts`, browser test
+    `tests/client-e2e/authorizeSteps.spec.ts` (A, C, D, E, F in both languages). The skipped placeholders of AUTH-58, 59, 60,
+    67, 68, 69 are removed.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
-1. Provider core: apps table + migration (AUTH-56; apps get the same `account_policy` column and evaluator), proof log, `prompt`/`max_age`/`acr_values`
-   (AUTH-59), `auth_time`/`acr`/`amr` (AUTH-68), `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
-2. Policies (AUTH-58, AUTH-67; AUTH-57 done) and the user flow A–F (AUTH-60, AUTH-69), claims, `phone` scope and the
-   policy claim (AUTH-61, AUTH-70).
+1. Provider core: apps table + migration (AUTH-56; apps get the same policy columns, evaluators and the step flow),
+   `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
+2. Claims, `phone` scope and the policy claim (AUTH-61, AUTH-70; policies and the flow A–F are done). Dashboard
+   controls for both policies with the AUTH-67 reason come with CLI-190.
 3. Refresh, revoke, account events, logout, key rotation (AUTH-62 to AUTH-65).
 4. Dashboard (CLI-190), public docs with CI-run examples (CLI-191), Built with Dalan (CLI-192).
 5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
@@ -156,7 +188,13 @@ Every existing row becomes `ANY_DALAN_ACCOUNT`, the behavior before the rule. Ro
 column (tested); the binary before this change never read the column, so the old binary runs on the new schema too.
 Tested by `AUTH57_migration_keeps_old_clients_any_account_and_rolls_back`.
 
-Still planned: Planned: `identity.oauth_apps` (or columns on `oauth_clients` with a `kind`), policy columns with default
+`20261218130000_OAuthMethodPolicy` (raw SQL): `oauth_clients.method_policy` (default `ANY_SUPPORTED_METHOD`, CHECK on the five
+names) and `max_auth_age` (null, CHECK > 0); table `identity.session_proofs` (cascade with the session; every live session
+gets one proof: its own method at its start, which the row already records, so nothing is invented); table
+`identity.oauth_requests`; `oauth_codes.auth_time`, `amr`, `acr` (null for older codes: no `acr` check, no claims).
+Down drops them all (tested by `AUTH58_migration_keeps_old_clients_any_method_gives_sessions_their_proof_and_rolls_back`).
+
+Still planned: `identity.oauth_apps` (or columns on `oauth_clients` with a `kind`), policy columns with default
 `ANY_DALAN_ACCOUNT`/`ANY_SUPPORTED_METHOD`, `identity.session_proofs`, `identity.oauth_refresh_tokens` (hash, family,
 parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter). Each needs a migration test.
 
@@ -167,12 +205,14 @@ placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --s
 
 Account policy: nothing run on the owner's PC (rule 11). `pr-checks` on GitHub: see the PR of this milestone.
 
+Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-checks` run of its PR (see the PR).
+
 ## Known issues (found in the audit)
 
 1. The `sub` key is derived from the signing key (`OAuthKey.cs`): rotating the key would change every `sub`.
-2. `prompt=none` with no session shows Dalan's login instead of returning `login_required` to the app.
+2. Fixed (AUTH-69): `prompt=none` with no session returns `login_required` with no screen.
 3. Wrong client authentication answers 400 `invalid_grant`; RFC 6749 wants 401 `invalid_client`.
-4. The second factor and trusted device are not recorded on the session, so `amr` cannot be told today.
+4. Fixed (AUTH-68): the TOTP code (`totp`, `otp`) or a recovery code (`otp`) is a proof of the session; a trusted device adds none.
 5. No limiter seen on `/oauth/*` (to verify).
 6. Return addresses are a prefix match for sites (by design, AUTH-40); apps will use exact match.
 7. `http://localhost` with any path is allowed for every site client in production (AUTH-40, for builders' tests).
@@ -181,15 +221,13 @@ Account policy: nothing run on the owner's PC (rule 11). `pr-checks` on GitHub: 
 
 Step 1: branch `spec/oauth-idp-audit` from main `b92384b9`, PR to main (see git log for its merge).
 Account policy: branch `m-oauth-account-policy` from main `0fb8bf97`, PR to main.
+Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-(After the account policy milestone; provider core below is still next.)
-
-Start milestone "provider core": open a new change (re-check the milestone number and rule IDs on fresh main), write
-real failing tests for AUTH-56 (apps, exact return addresses, public client), AUTH-59 and AUTH-68 (proof log, `prompt`,
-`max_age`, `amr`), AUTH-66 and AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then build them in
-`src/Identity/Dalan.Identity/OAuth/` and `Sessions/`.
+Start milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
+addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and
+AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then build them.
 
 ## Decisions and rationale (log)
 
@@ -207,3 +245,9 @@ real failing tests for AUTH-56 (apps, exact return addresses, public client), AU
 | 2026-12-18 | Account policy refused on Dalan's page (403 `<policy>_required`), not sent back to the site | AUTH-60 will turn it into the missing-step flow; until then the person sees what to verify |
 | 2026-12-18 | A contact with no proof time counts as unverified | fail closed; AUTH-48 says verified only with Dalan's proof |
 | 2026-12-18 | Token re-checks the current policy and account | a stronger policy or a removed contact between code and token must stop the tokens |
+| 2026-12-18 | Account policy now asks the missing step instead of 403 | AUTH-60 replaced the temporary refusal |
+| 2026-12-18 | Only `email`/`sms` proofs count for the method policy; `dev` proves nothing | no fake evidence |
+| 2026-12-18 | `mfa` only for a second-factor code plus another proof, or password plus a code | RFC 8176: two kinds of factor really used |
+| 2026-12-18 | One request row keyed by client, return, state, challenge | the page re-posts the same query, so a login in between keeps it |
+| 2026-12-18 | prompt=login answers 403 `login_again` | a 401 makes the page refresh the session and retry, a loop |
+| 2026-12-18 | No-merge flag on the existing add-contact doors | reuse their code checks and limits; merge stays AUTH-31..34 |

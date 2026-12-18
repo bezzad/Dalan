@@ -1,11 +1,15 @@
 // AUTH-41, CLI-97: the consent screen of "Login with Dalan" at /oauth/authorize. The page posts the query as the site sent it;
-// the server answers with the question, or with the address back to the site. A visitor logs in first (main.ts, CLI-63).
-import { ApiError, api, type Consent } from "./api.ts";
+// the server answers with the question, a missing step (AUTH-60), or the address back to the site. A visitor logs in first
+// (main.ts, CLI-63).
+import { ApiError, api, type AuthorizeAnswer, type AuthorizeStep, type Consent, type StepKind } from "./api.ts";
 import { errorText, type App } from "./app.ts";
+import { latinDigits, phoneNumber } from "./digits.ts";
 import { h } from "./dom.ts";
+import { field } from "./field.ts";
 import { glyph } from "./icon.ts";
 import type { TextKey } from "./i18n.ts";
-import { accountPolicyRefusal, authorizeQuery, consentItems, hostOf } from "./loginGuide.ts";
+import { authorizeQuery, consentItems, hostOf, stepParts, stepReason } from "./loginGuide.ts";
+import { solve } from "./pow.ts";
 import { toast } from "./toast.ts";
 
 /** The errors Dalan shows on its own page: nothing goes back to a site that is not sure. */
@@ -14,9 +18,13 @@ function refusal(failure: unknown): TextKey {
   if (failure instanceof ApiError && failure.code === "invalid_redirect_uri") return "consentBadReturn";
   // SITE-55, SITE-39: a passkey site of another user (a new device goes through this login).
   if (failure instanceof ApiError && failure.code === "owner_only") return "consentOwnerOnly";
-  // AUTH-57: the site's account policy asks for a verified email or phone this account lacks.
-  const policy = failure instanceof ApiError ? accountPolicyRefusal(failure.code) : null;
-  if (policy) return policy;
+  return errorText(failure);
+}
+
+/** AUTH-60: the errors of a step: a contact of another account is refused, never merged. */
+function stepError(failure: unknown): TextKey {
+  if (failure instanceof ApiError && failure.code === "contact_in_use") return "stepContactInUse";
+  if (failure instanceof ApiError && failure.code === "wrong_code") return "stepWrongCode";
   return errorText(failure);
 }
 
@@ -27,13 +35,116 @@ export function authorizeScreen(app: App): HTMLElement {
   const element = h("main", { class: "consent-page" }, card);
 
   const leave = (redirect: string) => location.assign(redirect);
+  const show = (result: AuthorizeAnswer) =>
+    "redirect" in result ? leave(result.redirect) : "step" in result ? step(result.step) : ask(result.consent);
   const failed = (failure: unknown) => {
     if (failure instanceof ApiError && failure.status === 401) return app.logout();
+    // AUTH-59: prompt=login or max_age: the app wants a new login first.
+    if (failure instanceof ApiError && failure.code === "login_again") return loginAgain();
     card.replaceChildren(
       h("h1", {}, t("consentFailedTitle")),
       h("p", { role: "alert" }, t(refusal(failure))),
       h("div", { class: "row" }, h("button", { type: "button", onclick: () => app.go("/") }, t("home"))));
   };
+  const again = () => api.authorize(query, null, false).then(show).catch(failed);
+
+  /** AUTH-69: Cancel goes back to the app with access_denied and the same state; nothing is saved for it. */
+  const cancelButton = () => {
+    const button = h("button", { type: "button" }, t("stepCancel"));
+    button.onclick = () => {
+      button.disabled = true;
+      api.authorize(query, "deny", false).then(show).catch(failure => {
+        button.disabled = false;
+        toast(t(refusal(failure)), "error");
+      });
+    };
+    return button;
+  };
+
+  function loginAgain(): void {
+    card.replaceChildren(
+      h("h1", {}, t("stepLoginTitle")),
+      h("p", {}, t("stepLoginNote")),
+      h("div", { class: "row" },
+        h("button", { type: "button", class: "primary", onclick: () => app.logout() }, t("stepLoginAgain")),
+        cancelButton()));
+  }
+
+  /** AUTH-60: only the missing step, with the app's address and the reason; after it the same request goes on by itself. */
+  function step(need: AuthorizeStep, chosen: StepKind | null = null): void {
+    const host = "⁨" + hostOf(need.url) + "⁩";
+    const kind = chosen ?? (need.choices.length === 1 ? need.choices[0]! : null);
+    const head = [
+      h("h1", {}, t("stepTitle").replace("{site}", host)),
+      h("p", {}, t(stepReason(need.reason, need.choices)).replace("{site}", host)),
+    ];
+    if (kind === null) {
+      // Either will do: the person picks the way.
+      card.replaceChildren(...head,
+        h("div", { class: "row" }, ...need.choices.map(choice => h("button", { type: "button", onclick: () => step(need, choice) },
+          glyph(stepParts(choice).channel === "email" ? "mail" : "phone"), t(stepParts(choice).channel === "email" ? "email" : "phone")))),
+        h("div", { class: "row" }, cancelButton()));
+      return;
+    }
+
+    const { channel, adds } = stepParts(kind);
+    const own = channel === "email" ? need.email : need.phone;
+    const contact = h("input", channel === "email"
+      ? { id: "step-contact", type: "email", dir: "ltr", autocapitalize: "none", autocomplete: "email", placeholder: "sara@example.com" }
+      : { id: "step-contact", type: "tel", inputmode: "tel", dir: "ltr", autocomplete: "tel", placeholder: "09121234567" });
+    contact.value = own ?? "";
+    const code = h("input", { id: "step-code", type: "text", inputmode: "numeric", dir: "ltr", autocomplete: "one-time-code" });
+    const codeField = field("step-code", t("code"), code);
+    codeField.hidden = true;
+    let sentTo: string | null = null;
+    const send = h("button", { type: "button", class: "primary" }, t("sendCode"));
+    const confirm = h("button", { type: "button", class: "primary", hidden: true }, t("stepConfirm"));
+
+    send.onclick = async () => {
+      send.disabled = true;
+      try {
+        const to = channel === "email" ? contact.value.trim() : phoneNumber(contact.value);
+        const { challenge, difficulty } = await api.challenge(channel === "email" ? { email: to } : { phone: to });
+        const nonce = await solve(challenge, difficulty);
+        await (channel === "email" ? api.sendEmailCode(to, challenge, nonce) : api.sendCode(to, challenge, nonce));
+        sentTo = to;
+        contact.disabled = true;
+        codeField.hidden = false;
+        send.hidden = true;
+        confirm.hidden = false;
+        toast(t(channel === "email" ? "emailCodeSent" : "codeSent"), "ok");
+        code.focus();
+      } catch (failure) {
+        toast(t(stepError(failure)), "error");
+      } finally {
+        send.disabled = false;
+      }
+    };
+    confirm.onclick = async () => {
+      if (sentTo === null) return;
+      confirm.disabled = true;
+      const typed = latinDigits(code.value.trim());
+      try {
+        if (!adds) await api.proveContact(channel, typed);
+        else if (channel === "email") app.user = await api.addEmail(sentTo, typed, true);
+        else app.user = await api.addPhone(sentTo, typed, true);
+        toast(t("stepDone"), "ok");
+        await again();
+      } catch (failure) {
+        toast(t(stepError(failure)), "error");
+      } finally {
+        confirm.disabled = false;
+      }
+    };
+
+    // A step-up proof goes only to the account's own contact: its address is shown, not asked.
+    const target = adds
+      ? field("step-contact", t(channel === "email" ? "email" : "phone"), contact)
+      : h("p", { class: "note" }, t(channel === "email" ? "stepCodeToEmail" : "stepCodeToPhone").replace("{to}", "⁨" + (own ?? "") + "⁩"));
+    card.replaceChildren(...head, target, codeField,
+      h("div", { class: "row" }, send, confirm, ...(need.choices.length > 1 ? [h("button", { type: "button", onclick: () => step(need) }, t("stepOtherWay"))] : []),
+        cancelButton()));
+  }
 
   function ask(consent: Consent): void {
     const host = hostOf(consent.url);
@@ -42,7 +153,7 @@ export function authorizeScreen(app: App): HTMLElement {
     const answer = (value: "allow" | "deny") => {
       buttons.forEach(button => { button.disabled = true; });
       api.authorize(query, value, email.checked)
-        .then(result => "redirect" in result ? leave(result.redirect) : ask(result.consent))
+        .then(show)
         .catch(failure => {
           buttons.forEach(button => { button.disabled = false; });
           toast(t(refusal(failure)), "error");
@@ -65,8 +176,6 @@ export function authorizeScreen(app: App): HTMLElement {
       h("div", { class: "row" }, ...buttons));
   }
 
-  api.authorize(query, null, false)
-    .then(result => "redirect" in result ? leave(result.redirect) : ask(result.consent))
-    .catch(failed);
+  void again();
   return element;
 }

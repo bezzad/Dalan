@@ -869,6 +869,54 @@
     "risky": false,
     "restart": false
   },
+  "Identity:OAuthFreshProofSeconds": {
+    "group": "Identity",
+    "name": {
+      "fa": "تازگی تأیید ورود با دالان",
+      "en": "Login with Dalan proof freshness"
+    },
+    "help": {
+      "fa": "برنامه‌ای که کد ایمیل یا پیامک می‌خواهد، فقط کدی را می‌پذیرد که در این مدت در همین نشست داده شده باشد؛ مگر برنامه مقدار خودش را گذاشته باشد.",
+      "en": "An app that asks for an email or SMS code takes only a code given in this session within this time, unless the app set its own value."
+    },
+    "unit": "seconds",
+    "min": 30,
+    "max": 86400,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:OAuthStepTries": {
+    "group": "Identity",
+    "name": {
+      "fa": "دفعات یک مرحله‌ی ورود با دالان",
+      "en": "Login with Dalan step rounds"
+    },
+    "help": {
+      "fa": "اگر یک مرحله‌ی ناقص (تأیید ایمیل یا تلفن) در یک درخواست ورود این تعداد بار تمام نشود، برنامه خطای access_denied می‌گیرد.",
+      "en": "When a missing step (email or phone proof) of one login request fails this many times, the app gets access_denied."
+    },
+    "unit": "",
+    "min": 1,
+    "max": 20,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:OAuthRequestMinutes": {
+    "group": "Identity",
+    "name": {
+      "fa": "عمر درخواست ورود با دالان",
+      "en": "Login with Dalan request life"
+    },
+    "help": {
+      "fa": "مدتی که دالان آغاز و شمارنده‌ی مرحله‌های یک درخواست ورود را نگه می‌دارد.",
+      "en": "How long Dalan keeps the start and the step counter of one login request."
+    },
+    "unit": "minutes",
+    "min": 5,
+    "max": 1440,
+    "risky": false,
+    "restart": false
+  },
   "Identity:PasswordHashConcurrency": {
     "group": "Identity",
     "name": {

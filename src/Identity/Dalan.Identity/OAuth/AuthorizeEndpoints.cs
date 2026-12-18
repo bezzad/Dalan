@@ -1,13 +1,17 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Dalan.Admin.Contracts;
 using Dalan.Identity.Data;
 using Dalan.Identity.Sessions;
+using Dalan.Notification.Contracts;
 using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 
 namespace Dalan.Identity.OAuth;
@@ -19,6 +23,15 @@ internal sealed record AuthorizeRequest(string? Query, string? Answer, bool Emai
 internal sealed record ConsentJson(string ClientId, string Url, string Name, string? Username, string? Email, string[] Scopes, bool AskEmail);
 
 internal sealed record ConsentAnswer(ConsentJson Consent);
+
+/// <summary>
+/// AUTH-60: the one missing step: the app (its id and address), why (<c>account</c> or <c>method</c>), the choices (one of
+/// <c>add_email</c>, <c>add_phone</c>, <c>prove_email</c>, <c>prove_phone</c>; two when either will do) and the account's own
+/// email and phone, proven or not, for the page to fill in. Never another account's contact.
+/// </summary>
+internal sealed record StepJson(string ClientId, string Url, string Reason, string[] Choices, string? Email, string? Phone);
+
+internal sealed record StepAnswer(StepJson Step);
 
 /// <summary>The page goes to this address: back to the site, with a code or an error.</summary>
 internal sealed record RedirectAnswer(string Redirect);
@@ -34,7 +47,8 @@ internal static partial class AuthorizeEndpoints
 
     private static async Task<IResult> AuthorizeAsync(
         HttpContext http, ISiteDirectory sites, OAuthStore store, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory,
-        SessionTokens sessions, TimeProvider time)
+        SessionTokens sessions, TimeProvider time, IOptionsMonitor<IdentityOptions> options, ISmsSender sms, IEmailSender mail,
+        IConfiguration configuration)
     {
         if (!SameOrigin(http))
             return AuthJson.Error(StatusCodes.Status403Forbidden, "bad_origin", "This call must come from Dalan's own page.");
@@ -68,8 +82,34 @@ internal static partial class AuthorizeEndpoints
         if (One(query, "code_challenge_method") != "S256" || challenge is null || !ChallengePattern().IsMatch(challenge))
             return Back(redirect!, state, "invalid_request");
 
+        // AUTH-59: prompt (none alone), max_age (seconds, 0 or more).
+        var prompt = (One(query, "prompt") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        var silent = prompt.Contains("none");
+        if (silent && prompt.Count > 1) return Back(redirect!, state, "invalid_request");
+        int? maxAge = null;
+        if (query.ContainsKey("max_age"))
+        {
+            if (!int.TryParse(One(query, "max_age"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+                return Back(redirect!, state, "invalid_request");
+            maxAge = seconds;
+        }
+
+        // AUTH-69: Cancel on any step, or Deny on the consent: back to the app, nothing saved for it.
+        var key = OAuthStore.RequestKey(clientId!, redirect!, state, challenge);
+        if (body.Answer == "deny" && !addingPasskey)
+        {
+            await store.EndRequestAsync(key, http.RequestAborted);
+            return Back(redirect!, state, "access_denied");
+        }
+
         if (!(http.User.Identity?.IsAuthenticated ?? false))
-            return AuthJson.Error(StatusCodes.Status401Unauthorized, "login_required", "Log in to Dalan first.");
+        {
+            // AUTH-69: prompt=none never shows a screen.
+            return silent
+                ? Back(redirect!, state, "login_required")
+                : AuthJson.Error(StatusCodes.Status401Unauthorized, "login_required", "Log in to Dalan first.");
+        }
+
         var userId = SessionTokens.UserId(http.User);
         await accessLog.RecordAsync(AccessActor.User, userId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
 
@@ -77,18 +117,10 @@ internal static partial class AuthorizeEndpoints
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, http.RequestAborted);
         if (user is null) return AuthJson.Unauthorized();
 
-        // AUTH-57: the client's account policy, from its row only; no parameter of the query is read for it. The site's own
-        // proxy login (SITE-26) is the same client, so it is checked too; adding a passkey (SITE-39) is the owner's own step.
-        if (clientOn && !addingPasskey)
-        {
-            if (client!.Policy() is not { } policy) return Back(redirect!, state, "temporarily_unavailable");
-            if (!AccountPolicies.IsMet(policy, user))
-                return AuthJson.Error(StatusCodes.Status403Forbidden, AccountPolicies.Missing(policy), Needs(policy));
-        }
-
         var granted = Scopes.Known(scopes);
         var askEmail = granted.Contains(Scopes.Email) && user.Email is not null;
         bool email;
+        LoginProof? proof = null;
         if (addingPasskey)
         {
             // SITE-39: only the owner, with a fresh login in this browser; no consent, the site is the owner's own.
@@ -101,17 +133,68 @@ internal static partial class AuthorizeEndpoints
         }
         else
         {
+            // AUTH-57, AUTH-58: both policies from the client's row only; acr_values may only make the method policy stronger
+            // (AUTH-59). The site's own proxy login (SITE-26) is the same client. A value this server does not know, or a
+            // method it has turned off since the save (AUTH-67): temporarily_unavailable.
+            var account = AccountPolicies.Default;
+            var method = MethodPolicies.Default;
+            var maxAuthAge = options.CurrentValue.OAuthFreshProofSeconds;
+            if (clientOn)
+            {
+                if (client!.Policy() is not { } saved || client.Methods() is not { } savedMethod)
+                    return Back(redirect!, state, "temporarily_unavailable");
+                account = saved;
+                method = savedMethod;
+                maxAuthAge = client.MaxAuthAge ?? maxAuthAge;
+            }
+
+            var issuer = TokenEndpoints.Issuer(configuration);
+            var asked = (One(query, "acr_values") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(value => MethodPolicies.FromAcr(issuer, value)).FirstOrDefault(policy => policy is not null);
+            if (asked is { } more) method = MethodPolicies.Stronger(method, more);
+            if (!MethodPolicies.IsPossible(method, sms.IsOn, mail.IsOn)) return Back(redirect!, state, "temporarily_unavailable");
+
+            // AUTH-59: prompt=login and max_age need a login newer than the request's start (or within max_age).
+            var now = time.GetUtcNow();
+            var started = await store.StartRequestAsync(key, http.RequestAborted);
+            var proofs = await sessions.ProofsAsync(http, userId) ?? [];
+            var authTime = AuthenticationMethods.AuthTime(proofs);
+            var stale = authTime is not { } at
+                || (prompt.Contains("login") && at < started)
+                || (maxAge is { } age && at < now.AddSeconds(-age) && at < started);
+            if (stale)
+            {
+                if (silent) return await EndAsync(store, key, redirect!, state, "login_required", http);
+                if (await TooManyAsync(store, options, key, "login", http)) return await EndAsync(store, key, redirect!, state, "access_denied", http);
+                // 403, not 401: the session is fine, so the page must not refresh it and try again (CLI-11).
+                return AuthJson.Error(StatusCodes.Status403Forbidden, "login_again", "This app asks you to log in to Dalan again.");
+            }
+
+            // AUTH-60: the one missing step, on Dalan's page, with the app's name and the reason.
+            if (MissingSteps.Next(account, method, user, proofs, now, maxAuthAge, sms.IsOn, mail.IsOn) is { } step)
+            {
+                if (step.Choices.Length == 0) return await EndAsync(store, key, redirect!, state, "temporarily_unavailable", http);
+                if (silent) return await EndAsync(store, key, redirect!, state, "interaction_required", http);
+                if (await TooManyAsync(store, options, key, step.Key, http)) return await EndAsync(store, key, redirect!, state, "access_denied", http);
+                return AuthJson.Ok(new StepAnswer(new StepJson(clientId!, siteUrl, step.Reason, step.Choices,
+                    user.Email ?? user.UnverifiedEmail, user.Phone ?? user.UnverifiedPhone)));
+            }
+
+            proof = new LoginProof(authTime!.Value, AuthenticationMethods.Amr(proofs), method);
             switch (body.Answer)
             {
                 case null:
                     var consent = await store.FindConsentAsync(userId, clientId!, http.RequestAborted);
-                    if (consent is null || consent.OwnerUserId != site.OwnerUserId || !Scopes.Covers(consent.Scopes, granted))
+                    if (consent is null || consent.OwnerUserId != site.OwnerUserId || !Scopes.Covers(consent.Scopes, granted)
+                        || prompt.Contains("consent"))
+                    {
+                        if (silent) return await EndAsync(store, key, redirect!, state, "consent_required", http);
                         return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, siteUrl, user.DisplayName, user.Username,
                             user.Email, granted, askEmail)));
+                    }
+
                     email = consent.Email && askEmail;
                     break;
-                case "deny":
-                    return Back(redirect!, state, "access_denied");
                 case "allow":
                     email = body.Email && askEmail;
                     await store.SaveConsentAsync(userId, clientId!, site.OwnerUserId, string.Join(' ', granted), email, http.RequestAborted);
@@ -119,21 +202,25 @@ internal static partial class AuthorizeEndpoints
                 default:
                     return AuthJson.BadRequest("bad_request", "The answer must be \"allow\", \"deny\" or null.");
             }
+
+            await store.EndRequestAsync(key, http.RequestAborted);
         }
 
         var code = await store.NewCodeAsync(clientId!, userId, redirect!, challenge, One(query, "nonce"), string.Join(' ', granted), email,
-            kind == ReturnKind.Proxy, http.RequestAborted);
+            kind == ReturnKind.Proxy, proof, http.RequestAborted);
         return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state }))));
     }
 
-    /// <summary>AUTH-57: what the account must prove first, for the person on Dalan's page.</summary>
-    private static string Needs(AccountPolicy policy) => policy switch
+    /// <summary>AUTH-69: one more round of this step; true when its failed rounds reached <c>Identity:OAuthStepTries</c>.</summary>
+    private static async Task<bool> TooManyAsync(OAuthStore store, IOptionsMonitor<IdentityOptions> options, byte[] key, string step, HttpContext http) =>
+        await store.StepRoundAsync(key, step, http.RequestAborted) >= options.CurrentValue.OAuthStepTries;
+
+    /// <summary>The request ends with an error that goes back to the app.</summary>
+    private static async Task<IResult> EndAsync(OAuthStore store, byte[] key, string redirect, string? state, string error, HttpContext http)
     {
-        AccountPolicy.VerifiedEmail => "This site needs a verified email on your Dalan account. Add and verify it in Login and security, then try again.",
-        AccountPolicy.VerifiedPhone => "This site needs a verified phone number on your Dalan account. Add and verify it in Login and security, then try again.",
-        AccountPolicy.VerifiedEmailOrPhone => "This site needs a verified email or phone number on your Dalan account. Add and verify one in Login and security, then try again.",
-        _ => "This site needs a verified email and a verified phone number on your Dalan account. Add and verify both in Login and security, then try again.",
-    };
+        await store.EndRequestAsync(key, http.RequestAborted);
+        return Back(redirect, state, error);
+    }
 
     private static IResult BadClient() => AuthJson.BadRequest("invalid_client",
         "This site has not turned on Login with Dalan, or it is not a site of Dalan. Its owner can turn it on in My apps.");

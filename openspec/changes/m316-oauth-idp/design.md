@@ -21,5 +21,6 @@ The full audit, the honest compliance table and the decisions with their reasons
   bots and stays).
 
 New settings (rule 4): `Identity:OAuthFreshProofSeconds` (600), `Identity:OAuthStepTries` (3),
+`Identity:OAuthRequestMinutes` (30, how long one authorize request keeps its start and step counter),
 `Identity:OAuthRefreshDays` (30), `Identity:OAuthKeyKeepDays` (7), `Identity:OAuthKeyPublishHours` (24),
 `Identity:OAuthCallsPerMinute` (60).

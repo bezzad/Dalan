@@ -14,6 +14,9 @@ public sealed class FakeSmsSender : ISmsSender
 
     public IReadOnlyList<(string Phone, string Code)> Sent => [.. _sent];
 
+    /// <summary>AUTH-67: set to false to play a server with no SMS provider.</summary>
+    public bool IsOn { get; set; } = true;
+
     public Task<bool> SendLoginCodeAsync(string phone, string code, CancellationToken cancellationToken)
     {
         if (Fails) return Task.FromResult(false);
@@ -48,7 +51,8 @@ public sealed class FakeEmailSender : IEmailSender
     /// <summary>Set to true to play a provider that is down.</summary>
     public bool Fails { get; set; }
 
-    public bool IsOn => true;
+    /// <summary>AUTH-67: set to false to play a server with email login off.</summary>
+    public bool IsOn { get; set; } = true;
 
     public IReadOnlyList<(string Email, string Code)> Sent => [.. _sent];
 

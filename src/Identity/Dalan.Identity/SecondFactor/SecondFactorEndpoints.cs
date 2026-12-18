@@ -147,7 +147,9 @@ internal static class SecondFactorEndpoints
         await accessLog.RecordAsync(AccessActor.User, userId, http.Connection.RemoteIpAddress, http.Connection.RemotePort, http.RequestAborted);
         // AUTH-44: "Don't ask for the code on this device".
         if (request!.Trust == true) await trusted.TrustAsync(http, userId);
-        await sessions.SignInAsync(http, userId, method);
+        // AUTH-68: the code really given is a proof of its own ("totp", or "otp" for a recovery code); a trusted device that
+        // skipped it adds none.
+        await sessions.SignInAsync(http, userId, method, code.Length == Totp.Digits ? SessionTokens.ByTotp : SessionTokens.ByRecoveryCode);
         return AuthJson.Ok(await users.ProfileAsync(userId, http.RequestAborted));
     }
 
