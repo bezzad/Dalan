@@ -2497,6 +2497,7 @@ for (const lang of ["en", "fa"] as const) {
     await sheet.locator('button[value=""]').click();  // Cancel: nothing is sent
     await expect(sheet).toHaveCount(0);
     expect(posts.length).toBe(1);
+    if (!(await pop.isVisible())) await strip.locator(".task-chip").click();  // the dialog took the focus from the panel
     // a card opens its thread
     await pop.locator('.thread-card[data-thread="t1"] .thread-card-open').click();
     await expect.poll(() => page.evaluate("S.sid")).toBe("s1");

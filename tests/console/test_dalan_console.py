@@ -2560,7 +2560,7 @@ class Console(unittest.TestCase):
 
     # Rule: CON-323
     def test_a_switch_of_the_main_chat_moves_its_stopped_threads_not_the_owners(self):
-        main = "f4f4f4f4-1222-cccc-dddd-eeeeeeeeeeee"
+        main = "b3b3b3b3-1319-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
         self.post("/api/projects/main", {"sid": main})
         self.post("/api/settings", {"threads": True, "thread_max": 2, "thread_engine": "claude"})
