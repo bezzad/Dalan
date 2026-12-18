@@ -53,12 +53,14 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
     [Trait("Rule", "AUTH-57")]
     public void AUTH57_counts_of_the_truth_table_and_the_names()
     {
-        var pairs = (from e in new[] { No, Un, Ok } from p in new[] { No, Un, Ok } select (e, p)).ToList();
+        ContactState[] states = [No, Un, Ok];
+        var pairs = (from e in states from p in states select (e, p)).ToList();
         int Met(AccountPolicy policy) => pairs.Count(pair => AccountPolicies.IsMet(policy, pair.e, pair.p));
 
-        Assert.Equal(new[] { 9, 3, 3, 5, 1 }, Enum.GetValues<AccountPolicy>().Select(Met).ToArray());
-        Assert.Equal(new[] { "ANY_DALAN_ACCOUNT", "VERIFIED_EMAIL", "VERIFIED_PHONE", "VERIFIED_EMAIL_OR_PHONE", "VERIFIED_EMAIL_AND_PHONE" },
-            AccountPolicies.AllNames.ToArray());
+        var counts = Enum.GetValues<AccountPolicy>().Select(Met).ToList();
+        Assert.Equal([9, 3, 3, 5, 1], counts);
+        var names = AccountPolicies.AllNames.ToList();
+        Assert.Equal(["ANY_DALAN_ACCOUNT", "VERIFIED_EMAIL", "VERIFIED_PHONE", "VERIFIED_EMAIL_OR_PHONE", "VERIFIED_EMAIL_AND_PHONE"], names);
         foreach (var policy in Enum.GetValues<AccountPolicy>()) Assert.Equal(policy, AccountPolicies.Parse(AccountPolicies.Name(policy)));
         Assert.Null(AccountPolicies.Parse("VERIFIED_ANYTHING"));
         Assert.Null(AccountPolicies.Parse("verified_email"));

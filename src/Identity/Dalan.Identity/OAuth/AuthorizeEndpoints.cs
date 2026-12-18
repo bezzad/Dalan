@@ -77,8 +77,9 @@ internal static partial class AuthorizeEndpoints
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, http.RequestAborted);
         if (user is null) return AuthJson.Unauthorized();
 
-        // AUTH-57: the client's account policy, from its row only; no parameter of the query is read for it.
-        if (kind != ReturnKind.Proxy)
+        // AUTH-57: the client's account policy, from its row only; no parameter of the query is read for it. The site's own
+        // proxy login (SITE-26) is the same client, so it is checked too; adding a passkey (SITE-39) is the owner's own step.
+        if (clientOn && !addingPasskey)
         {
             if (client!.Policy() is not { } policy) return Back(redirect!, state, "temporarily_unavailable");
             if (!AccountPolicies.IsMet(policy, user))

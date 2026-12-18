@@ -121,8 +121,9 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
   the current account, `invalid_grant` when it fails. No query parameter is read for it. Owner API:
   `PUT /api/oauth/clients/{id}/account-policy` `{"account_policy":"VERIFIED_EMAIL"}`; unknown value 400
   `invalid_account_policy`, nothing changes; audit `oauth.account_policy`; the list and the turn-on answer carry
-  `account_policy`. A site taken again by a new owner gets the default back. The in-process proxy login (SITE-26) and the
-  passkey return (SITE-39) are not OIDC clients and are not checked.
+  `account_policy`. A site taken again by a new owner gets the default back. The site's proxy login (SITE-26) is the same client:
+  checked at authorize and again when the proxy swaps its code (`ProxyLogin.RedeemAsync`). Only the owner's passkey
+  return (SITE-39) is not checked.
 
 ## Pending
 
@@ -142,9 +143,10 @@ Step 1 (this change): `openspec/changes/m316-oauth-idp/*` (new), `docs/implement
 `tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs` (new). No product code.
 
 Account policy: `src/Identity/Dalan.Identity/OAuth/AccountPolicy.cs` (new), `OAuthStore.cs`, `AuthorizeEndpoints.cs`,
-`TokenEndpoints.cs`, `ClientEndpoints.cs`, `Data/Migrations/20261218120000_OAuthAccountPolicy.cs` (new),
+`TokenEndpoints.cs`, `ClientEndpoints.cs`, `ProxyLogin.cs`, `Data/Migrations/20261218120000_OAuthAccountPolicy.cs` (new),
 `client/src/authorize.ts`, `loginGuide.ts`, `i18n.ts`, `client/tests/loginGuide.test.ts`,
-`tests/Dalan.Identity.Tests/OAuthAccountPolicyTests.cs` (new; the AUTH-57 placeholder removed).
+`tests/Dalan.Identity.Tests/OAuthAccountPolicyTests.cs` (new; the AUTH-57 placeholder removed),
+`tests/Dalan.Sites.Tests/ProxyLoginTests.cs` (proxy keeps the policy).
 
 ## Migrations
 
