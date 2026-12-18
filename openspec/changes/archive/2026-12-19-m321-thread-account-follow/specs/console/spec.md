@@ -79,12 +79,10 @@ SHALL tell its main session only a real reply it gave in that turn.
 - **AND** the main session gets no message with the limit text, only the line of CON-327
 
 ### Requirement: CON-224 A thread takes its main chat's account when it starts
-A switch of a main chat's account SHALL change no thread at once, wake or send nothing to a finished, cancelled or closed
-thread, or one the owner or the main session stopped, and show no toast for a thread; the threads of CON-326 are the one
-exception. Just before a thread starts or goes on, it SHALL take its main chat's current account of the same engine
-(CON-325), with no compact or carried text; when they match, or the engines differ, nothing SHALL happen. A thread picked by
-hand SHALL keep its account. Each move SHALL write one audit event.
-
+A switch of a main chat's account SHALL change no thread at once, wake or send nothing to a finished, cancelled, closed
+or stopped thread, and show no toast for a thread; CON-326 is the one exception. Just before a thread starts or goes on, it
+SHALL take its main chat's current account of the same engine (CON-325), with no compact or carried text. A thread picked
+by hand SHALL keep its account. Each move SHALL write one audit event.
 #### Scenario: Idle and working threads
 - **GIVEN** a main chat on `pc` with a finished thread and a working thread
 - **WHEN** the owner switches the main chat to `tok`
