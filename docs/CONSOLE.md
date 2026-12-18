@@ -225,7 +225,15 @@ After idle time, an account switch or a full account, the whole chat is read aga
 - **Limit and error notices are not chat** (CON-138, CON-139): "You've hit your 5-hour limit · resets …" and other API
   errors show as one red note, never as Claude's answer; they stay out of carries, the other engine's context and a
   thread's result, and `/compact` is told to leave them out. A thread stopped by the limit says "Usage limit reached ·
-  resets 14:30" on its card; its main session is not sent the limit text.
+  resets 14:30" on its card; its main session is not sent the limit text, only one line that the thread hit the limit
+  of its account, with the reset time, once per pause (CON-324).
+- **A thread's account** (CON-322 to CON-324): a thread opens on its main chat's account only when both run the same
+  engine (Claude under Claude, Codex under Codex); under a main chat of the other engine it opens on its own engine's
+  default account. A thread picked by hand keeps its account. When the owner switches the main chat's account, its
+  same-engine threads that a limit paused, or that stopped by a limit, a closed chat or a restart (never by the owner or
+  the main session), move to the new account and go on once through the queue; a Claude account whose usage reads full
+  keeps them paused. A limited, stopped or failed thread's card has **Switch account and continue**: pick an account of
+  its engine, and only that thread moves and goes on (the main chat and the default stay).
 - **Plugins** (CON-102, CON-184, ⚙︎ Settings › Plugins): pick a project, then a card per built-in plugin with that
   project's switch (the same toggle as below) and its status; codebase-memory, RTK and caveman also show Install, which
   runs the plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).
@@ -500,7 +508,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/sessions` | Recent sessions |
 | GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply, priority, tasks (state, priority, what it waits for), and `thread_max` (CON-124, CON-147) |
 | POST `/api/projects/main` | `{sid}`: this session becomes its project's one main session (CON-152); `/api/state` lists `project_mains`, `/api/sessions` marks `main` |
-| POST `/api/threads/control` | `{sid, title, action, priority}`: stop, continue, cancel, close or priority of a thread, as the main session's control line; the main session is told (CON-145) |
+| POST `/api/threads/control` | `{sid, title, action, priority, account}`: stop, continue, cancel, close or priority of a thread, as the main session's control line, or `account` (switch its account and continue, CON-324); the main session is told (CON-145) |
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage; `at` is when they were read, `stale` with `why` when only the last good read is known (CON-319) |
 | POST `/api/usage/refresh` | Every Claude and Codex account read again now, at once, each within its timeout (CON-320): `{claude, codex}` in the shapes of the two reads |
