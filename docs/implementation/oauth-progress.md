@@ -29,7 +29,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Authorize, code flow | Done | `POST /oauth/authorize` from Dalan's own page; `response_type=code` only, `response_mode=query` |
 | PKCE S256 | Done, required | 43-char challenge, verifier 43–128, constant-time compare |
 | Code one use, expiry, replay | Done | 60 s (`Identity:OAuthCodeSeconds`), hashed; second use deletes its tokens |
-| Token endpoint | Partial | `authorization_code` only; wrong client auth answers 400 `invalid_grant`, RFC says 401 `invalid_client` |
+| Token endpoint | Partial | `authorization_code` and `refresh_token` (AUTH-62); wrong client auth still answers 400 `invalid_grant`, RFC says 401 `invalid_client` (AUTH-66) |
 | Confidential client auth | Done | `client_secret_basic`, `client_secret_post`; secret SHA-256 |
 | Public clients | Missing | every client must send a secret (only the in-process proxy has none) |
 | Clients outside Dalan sites | Missing | client id = site name; return address only on the site's host, its own domains or `http://localhost` |
@@ -49,7 +49,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | `prompt` | Done (AUTH-59, AUTH-69) | `none` (no screen; `login_required`, `consent_required`, `interaction_required`), `login`, `consent`; `none` with another value is `invalid_request` |
 | `max_age`, `acr_values` | Done (AUTH-59) | `acr_values` of this issuer only make the method policy stronger; others ignored |
 | `auth_time`, `amr`, `acr` | Done (AUTH-68) | proof log `identity.session_proofs`; kept on the code; ID token only (userinfo does not repeat them) |
-| Account policy | Done for site clients (AUTH-57) | `OAuth/AccountPolicy.cs`; checked at authorize and token; refresh must call it once AUTH-62 exists |
+| Account policy | Done for site clients (AUTH-57) | `OAuth/AccountPolicy.cs`; checked at authorize and token; checked again on each refresh (AUTH-62) |
 | Method policy, step-up | Done for site clients (AUTH-58, AUTH-60, AUTH-67) | `OAuth/MethodPolicy.cs`, `OAuth/MissingSteps.cs`, `POST /api/account/proof` |
 | `iss` in the authorization response (RFC 9207) | Missing | — |
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
