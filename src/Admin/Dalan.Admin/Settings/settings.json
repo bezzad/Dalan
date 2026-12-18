@@ -940,11 +940,11 @@
       "en": "Login with Dalan key rotation"
     },
     "help": {
-      "fa": "هر چند روز یک کلید جدید برای امضای ID token ساخته شود. صفر یعنی هرگز. شناسه‌ی کاربران سایت‌ها عوض نمی‌شود.",
-      "en": "How many days until a new key signs the ID tokens. 0 means never. The sites' user ids do not change."
+      "fa": "هر چند روز یک کلید جدید برای امضای ID token ساخته شود. شناسه‌ی کاربران سایت‌ها عوض نمی‌شود.",
+      "en": "How many days until a new key signs the ID tokens. The sites' user ids do not change."
     },
     "unit": "days",
-    "min": 0,
+    "min": 1,
     "max": 3650,
     "risky": false,
     "restart": false
@@ -960,7 +960,7 @@
       "en": "A new key is in the JWKS this long before it signs, so every app has fetched it."
     },
     "unit": "hours",
-    "min": 0,
+    "min": 1,
     "max": 720,
     "risky": false,
     "restart": false
