@@ -128,7 +128,7 @@ export function authorizeScreen(app: App): HTMLElement {
         if (!adds) await api.proveContact(channel, typed);
         else if (channel === "email") app.user = await api.addEmail(sentTo, typed, true);
         else app.user = await api.addPhone(sentTo, typed, true);
-        toast(t("stepDone"), "ok");
+        toast(t("stepVerified"), "ok");
         await again();
       } catch (failure) {
         toast(t(stepError(failure)), "error");
