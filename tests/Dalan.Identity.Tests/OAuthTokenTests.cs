@@ -579,7 +579,7 @@ public class OAuthTokenTests(PostgresServer postgres)
         await using (var db = new IdentityDb(options)) await db.Database.MigrateAsync(Cancel);
 
         // Nothing new goes out for an existing client, consent or token.
-        Assert.Equal("false false false", await PostgresServer.ScalarAsync<string>(database, """
+        Assert.Equal("f f f", await PostgresServer.ScalarAsync<string>(database, """
             SELECT concat_ws(' ', (SELECT phone_allowed FROM identity.oauth_clients), (SELECT phone FROM identity.oauth_consents),
                 (SELECT phone FROM identity.oauth_tokens))
             """));
