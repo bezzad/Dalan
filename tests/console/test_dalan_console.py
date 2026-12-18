@@ -1799,6 +1799,7 @@ class Console(unittest.TestCase):
 
     # Rule: CON-311
     # Rule: CON-323
+    # Rule: CON-325
     def test_a_codex_main_session_hands_tasks_to_threads(self):
         self.post("/api/settings", {"threads": True, "thread_max": 1})
         (TMP / "fake.log").write_text("")
@@ -1819,6 +1820,8 @@ class Console(unittest.TestCase):
             self.assertEqual((said["text"], said["threads"]), ("Planned.", ["Codex task"]))  # the line is taken, its card shown
             self.wait_threads(main, h, lambda t: "Codex task" in t and t["Codex task"]["state"] == "done", timeout=30)
             self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["cx"])
+            got = self.threads_of(main, h)["Codex task"]  # CON-325: a Claude thread under a Codex main chat: Claude's default account
+            self.assertEqual((got["engine"], got["account"]), ("claude", "pc"))
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
             self.post("/api/settings", {"thread_max": 3})
@@ -2518,6 +2521,87 @@ class Console(unittest.TestCase):
             self.resume_end(s, main)
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache: the next test reads it again
+
+    # Rule: CON-327
+    # Rule: CON-139
+    def test_the_main_session_hears_of_a_thread_limit_and_the_card_switches_it(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
+        self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
+        told = lambda: [str(x["message"]["content"]) for x in fake_log()
+                        if str((x.get("message") or {}).get("content", "")).startswith('[Console thread] The thread "Wall" hit the usage limit')]
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w7 hit the wall"))
+            for _ in range(100):
+                if told():
+                    break
+                time.sleep(0.1)
+            self.assertEqual(len(told()), 1)
+            self.assertIn('"rs1"', told()[0])
+            self.assertNotIn("hit your", told()[0])  # never the limit text
+            status, res = self.post("/api/threads/control", {"sid": main, "title": "Wall", "action": "account", "account": "rs2"})
+            self.assertEqual(status, 200, res)
+            self.assertIn("rs2", res["said"])
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            self.assertEqual(self.threads_of(main, h)["Wall"]["account"], "rs2")
+            self.assertEqual(len(self.go_ons()), 1)  # it went on once
+            self.assertEqual(len(told()), 1)  # told once per pause
+            self.assertFalse(self.audit_events("account_switch", sid=[main]))  # the main chat stays on rs1
+            self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")  # CON-95: the default too
+            status, res = self.post("/api/threads/control", {"sid": main, "title": "Wall", "action": "account", "account": "nope"})
+            self.assertIn("nope", res["said"])
+        finally:
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs2"})
+            self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
+    # Rule: CON-326
+    def test_a_switch_of_the_main_chat_moves_its_stopped_threads_not_the_owners(self):
+        main = "b3b3b3b3-1319-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_max": 2, "thread_engine": "claude"})
+        self.post("/api/accounts/add", {"name": "mv2", "token": TOKEN2})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "mv1", "text": self.say("Go.", self.hand("Task A", "worker ma wait 30"), self.hand("Task B", "worker mb wait 30"))})
+            self.wait_threads(main, h, lambda t: len(t) == 2 and all(x["state"] == "working" for x in t.values()))
+            self.post("/api/threads/control", {"sid": main, "title": "Task B", "action": "stop"})  # stopped by the owner
+        finally:
+            s.close()
+        self.srv.terminate(); self.srv.wait(10)  # Task A stops with the restart
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        h, _ = self.login()
+        self.wait_threads(main, h, lambda t: t["Task A"]["state"] == "stopped" and t["Task B"]["state"] == "stopped")
+        (TMP / "fake.log").write_text("")
+        s, _, _ = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "account", "name": "mv2"})
+            s.until(lambda e: e.get("t") == "state" and e.get("account") == "mv2")
+            t = self.wait_threads(main, h, lambda t: t["Task A"]["state"] not in ("stopped", "queued"), timeout=30)
+            self.assertEqual(t["Task A"]["account"], "mv2")
+            self.assertTrue(self.audit_events("thread_resume_parent_switch", id=[t["Task A"]["id"]]))
+            time.sleep(1.5)
+            t = self.threads_of(main, h)
+            self.assertEqual(t["Task B"]["state"], "stopped")  # the owner's stop is kept
+            self.assertFalse(self.audit_events("thread_resume_parent_switch", id=[t["Task B"]["id"]]))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/threads/control", {"sid": main, "title": "Task A", "action": "cancel"})
+            self.post("/api/settings", {"thread_max": 3})
+            self.post("/api/accounts/remove", {"name": "mv2"})
 
     # Rule: CON-227
     def test_the_main_session_resumes_its_own_interrupted_work(self):

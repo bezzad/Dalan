@@ -2442,7 +2442,7 @@ for (const lang of ["en", "fa"] as const) {
       { id: "t4", title: "Docs", state: "queued", sid: null, tasks: tasks("queued", { priority: "low", created: 4 }) }];
     await page.route("**/console/api/threads/control", async route => {
       posts.push(JSON.parse(route.request().postData() || "{}"));
-      threads = threads.map(th => th.title === "Pay page" ? { ...th, state: "stopped", tasks: tasks("stopped") } : th);
+      threads = threads.map(th => th.title === "Pay page" ? { ...th, state: "stopped", tasks: tasks("stopped"), account: "pc", engine: "claude" } : th);
       await route.fulfill({ json: { main: "fixture", threads, said: "stopped" } });
     });
     await page.route("**/console/api/threads?*", route => route.fulfill({ json: { main: "fixture", main_title: "Main", threads } }));
@@ -2488,6 +2488,16 @@ for (const lang of ["en", "fa"] as const) {
     await expect(stopped).toHaveAttribute("aria-expanded", "false");
     await stopped.click();
     await expect(pop.locator('.thread-card[data-thread="t3"]')).toHaveAttribute("data-group", "stopped");
+    // CON-327: a stopped thread's card switches its account and continues: a dialog of the engine's accounts as radios
+    await pop.locator('.thread-card[data-thread="t3"] .thread-acct').click();
+    const sheet = page.locator("dialog.modal:has(.thread-acct-list)");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.selection-row[role="radio"][aria-checked="true"]')).toHaveCount(1);
+    await expect(sheet.locator("button.primary")).toContainText(lang === "fa" ? "تغییر و ادامه" : "Switch and continue");
+    await sheet.locator('button[value=""]').click();  // Cancel: nothing is sent
+    await expect(sheet).toHaveCount(0);
+    expect(posts.length).toBe(1);
+    if (!(await pop.isVisible())) await strip.locator(".task-chip").click();  // the dialog took the focus from the panel
     // a card opens its thread
     await pop.locator('.thread-card[data-thread="t1"] .thread-card-open').click();
     await expect.poll(() => page.evaluate("S.sid")).toBe("s1");
