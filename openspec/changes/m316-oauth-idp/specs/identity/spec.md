@@ -207,7 +207,7 @@ With `offline_access` and consent, the token step SHALL also give an opaque, has
 - **THEN** none of her earlier tokens works again
 
 ### Requirement: AUTH-64 Logout
-Discovery SHALL list `end_session_endpoint` `/oauth/logout` (RP-Initiated Logout 1.0) with `id_token_hint`, `client_id`, `post_logout_redirect_uri` (exactly a registered logout address) and `state`. With a valid hint of this browser's user it SHALL ask "Log out of Dalan too?", end the session only on Yes, then return with `state`. A foreign address SHALL never be followed.
+Discovery SHALL list `end_session_endpoint` `/oauth/logout` (RP-Initiated Logout 1.0) with `id_token_hint`, `client_id`, `post_logout_redirect_uri` (a return address of the app, AUTH-40, AUTH-55, AUTH-56) and `state`. For this browser's user it SHALL ask "Log out of Dalan too?", end the session only on Yes, then return with `state`. A hint of another person SHALL end nothing; a foreign address or a bad hint SHALL never be followed.
 
 #### Scenario: Logout with a registered address
 - **WHEN** the app sends Sara to `/oauth/logout` with her ID token and its registered address
@@ -218,12 +218,16 @@ Discovery SHALL list `end_session_endpoint` `/oauth/logout` (RP-Initiated Logout
 - **THEN** Dalan shows its own page and goes nowhere
 
 ### Requirement: AUTH-65 Signing keys
-The JWKS SHALL hold the current key and those of the last `Identity:OAuthKeyKeepDays` (start 7) days, each with its RFC 7638 `kid`. A new key SHALL sign only after `Identity:OAuthKeyPublishHours` (start 24) in the JWKS. The `sub` key (AUTH-43) SHALL be a separate secret, made once from today's signing key, never changed by rotation. No private key SHALL be in a log or an answer.
+A new ID token key (RFC 7638 `kid`) SHALL come every `Identity:OAuthKeyRotateDays` (90; 0 never) and sign only `Identity:OAuthKeyPublishHours` (24) after it is in the JWKS. An old key SHALL stay there `Identity:OAuthKeyKeepDays` (7), then its private part is deleted. The `sub` key and session tokens SHALL keep the root key `Identity:OAuthSigningKey`; rotated keys are sealed with a key derived from it. No private key SHALL be in a log or an answer.
 
 #### Scenario: Rotation keeps sub
 - **GIVEN** Sara's `sub` on `shop`
 - **WHEN** the signing key is rotated
 - **THEN** her `sub` on `shop` is the same, and a token of the old key still checks until the old key leaves the JWKS
+
+#### Scenario: Published before it signs
+- **WHEN** a new key is made
+- **THEN** it is in the JWKS at once, and ID tokens use it only 24 hours later
 
 ### Requirement: AUTH-66 Protocol hardening
 Token and revoke SHALL answer wrong or missing client authentication with 401 `invalid_client` (RFC 6749 5.2). The authorization response SHALL carry `iss` (RFC 9207), and discovery `authorization_response_iss_parameter_supported` true. A code SHALL stay one use, short (`Identity:OAuthCodeSeconds`), bound to client, return address and PKCE challenge. The consent post SHALL keep its Origin check (CSRF); a login SHALL start a new session.

@@ -178,6 +178,15 @@ public sealed class IdentityOptions
     /// </summary>
     public int OAuthRefreshDays { get; set; }
 
+    /// <summary>AUTH-65: a new ID token signing key is made this many days after the newest one (0: never).</summary>
+    public int OAuthKeyRotateDays { get; set; }
+
+    /// <summary>AUTH-65: a new key is in the JWKS this long before it signs, so every client has fetched it.</summary>
+    public int OAuthKeyPublishHours { get; set; }
+
+    /// <summary>AUTH-65: a key that stopped signing stays in the JWKS this long, so the tokens it signed still check.</summary>
+    public int OAuthKeyKeepDays { get; set; }
+
     public GitHubOptions GitHub { get; set; } = new();
 
     /// <summary>AUTH-54.</summary>

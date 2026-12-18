@@ -37,15 +37,15 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | ID token | Done (AUTH-61, AUTH-68, AUTH-70) | ES256; `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, `auth_time`, `acr`, `amr`, profile, email, phone, policy claim; no `azp` (one audience) |
 | Access token | Done, opaque | hashed, 10 min (`Identity:OAuthTokenMinutes`); keep opaque |
 | UserInfo | Done | GET/POST, Bearer; current account values within consent; policy claim (AUTH-70) |
-| Discovery | Done, small | `issuer` = `Admin:SiteUrl`; no `end_session_endpoint`, `revocation_endpoint`, `acr_values_supported`, `claims_parameter_supported` |
-| JWKS | Done, one key | RFC 7638 `kid`; no rotation |
-| Signing key | Partial | `Identity:OAuthSigningKey` or a file in the state folder; the `sub` key is derived from it, so it can never rotate |
+| Discovery | Done | `issuer` = `Admin:SiteUrl`; scopes, claims, acr/amr, prompt, revocation and end session endpoints; no `authorization_response_iss_parameter_supported` yet (AUTH-66) |
+| JWKS | Done (AUTH-65) | RFC 7638 `kid`; current, next (published first) and recent keys |
+| Signing key | Done (AUTH-65) | root = `Identity:OAuthSigningKey` or the state file (never rotates: `sub` key, session tokens, sealing key); ID token keys rotate in `identity.oauth_keys` |
 | `sub` | Done | pairwise HMAC(site, user id) |
 | Consent | Done | per user and client, scopes and the email tick; owner change asks again; list and remove in Login and security |
 | Scopes | Done (AUTH-61, AUTH-62) | `openid`, `profile`, `email`, `phone` (app switch + tick), `offline_access`; unknown scopes dropped |
 | Refresh tokens | Done (AUTH-62) | opaque, hashed, rotated, family = code, replay ends the family, absolute life |
 | Revocation (RFC 7009) | Done (AUTH-63) | `POST /oauth/revoke`; consent removal, client off, suspension end tokens at once |
-| Logout / end session | Missing | — |
+| Logout / end session | Done for site clients (AUTH-64) | `/oauth/logout` page + `POST /oauth/logout`; return address = the site's addresses (apps: exact, with AUTH-56) |
 | `prompt` | Done (AUTH-59, AUTH-69) | `none` (no screen; `login_required`, `consent_required`, `interaction_required`), `login`, `consent`; `none` with another value is `invalid_request` |
 | `max_age`, `acr_values` | Done (AUTH-59) | `acr_values` of this issuer only make the method policy stronger; others ignored |
 | `auth_time`, `amr`, `acr` | Done (AUTH-68) | proof log `identity.session_proofs`; kept on the code; ID token only (userinfo does not repeat them) |
@@ -91,12 +91,14 @@ No claim of conformance (no OpenID certification run).
 9. **Refresh**: only with `offline_access` + consent; opaque, hashed, rotated, family revoke on replay; checks client,
    consent, account and account policy again; keeps the original `auth_time`/`amr`/`acr`; no `nonce`.
 10. **Access token stays opaque** (owner: do not make it a JWT).
-11. **Signing key rotation** with a published-before-use window; the `sub` key becomes its own secret, made once from
-    today's key so every `sub` stays the same.
+11. **Signing key rotation** with a published-before-use window. The configured key becomes the root key: it never rotates,
+    keeps the `sub` key (HKDF, as before, so every `sub` stays the same), signs Dalan's session tokens and seals the rotated keys
+    (AES-GCM, HKDF info `dalan:oauth-keys`). Only ID token keys rotate.
 12. **Missing steps** run on Dalan's authorize page with the original query, plus a small server row per authorize
     request for the step counter (loop guard `Identity:OAuthStepTries`).
 13. **Never merge** by email or phone inside a login; a contact of another account is refused (merge stays AUTH-31..34).
-14. **Logout**: RP-Initiated Logout 1.0 with registered logout addresses; Dalan's session ends only after the user's Yes.
+14. **Logout**: RP-Initiated Logout 1.0; the way back is a return address of the client (site clients: the site's addresses;
+    apps: exact registered ones); Dalan's session ends only after the user's Yes.
 15. **Client auth errors** move to 401 `invalid_client` (RFC 6749 5.2); AUTH-42 changed accordingly.
 16. **Built with Dalan** is a part of the showcase page, with owner entries reviewed by an admin (like CLI-29).
 17. **Placeholders**: each new rule has a skipped xUnit test in `tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs`
@@ -104,7 +106,7 @@ No claim of conformance (no OpenID certification run).
 
 New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofSeconds` 600, `Identity:OAuthStepTries`
 3, `Identity:OAuthRefreshDays` 30, `Identity:OAuthKeyKeepDays` 7, `Identity:OAuthKeyPublishHours` 24,
-`Identity:OAuthCallsPerMinute` 60.
+`Identity:OAuthCallsPerMinute` 60, `Identity:OAuthKeyRotateDays` 90.
 
 ## Completed
 
@@ -189,6 +191,24 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
     (the policy claim names `email_verified`/`phone_verified`; `refresh_token` is now a grant). Placeholders of AUTH-61, 62, 63,
     70 removed.
 
+- Logout and signing keys (AUTH-64, AUTH-65), milestone "logout and keys":
+  - Keys (`OAuth/SigningKeys.cs`): table `identity.oauth_keys` (kid, sealed private key or null for the root, created_at,
+    active_from). At the first start the root key gets its row and signs as before. Every `Identity:OAuthKeyRotateDays` (90, 0 =
+    never) a new P-256 key is made and published at once; it signs only `Identity:OAuthKeyPublishHours` (24) later; a key that
+    stopped signing stays in the JWKS `Identity:OAuthKeyKeepDays` (7), then its row (and private part) is deleted. Rows are
+    read again each minute; rotation happens on the next JWKS or token call (no background job). The root key keeps `sub`,
+    session tokens and the sealing key; the JWKS never has `d`.
+  - Logout (`OAuth/LogoutEndpoints.cs`, page `oauthLogout` in `client/src/public.ts`, address `/oauth/logout`): `id_token_hint`
+    checked against the published keys and the issuer (an old one is fine), its `aud` is the client; `client_id` must match;
+    `post_logout_redirect_uri` must be a return address of that client's site (`ReturnAddress.Check`, Site or Local), else
+    `invalid_post_logout_redirect_uri` on Dalan's page; `state` goes back. Logged in: the question (app, its address, the name);
+    Yes ends this browser's session (`SessionTokens.SignOutAsync`, access log) and returns; No returns. A hint of another person
+    asks nothing and ends nothing. No session: back at once, or "logged out". Same-Origin check as the consent post.
+    Discovery `end_session_endpoint`.
+  - Tests: `OAuthTokenTests.AUTH65_*` (rotation keeps `sub`, publish window, old key kept then gone, sealed in the database, off
+    with 0), `OAuthLogoutTests.cs` (Yes/No with state, foreign address, no client, forged hint, other client, other origin,
+    another person's hint, visitor), `client/tests/oauthLogout.test.ts`. Placeholders of AUTH-64, AUTH-65 removed.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
@@ -196,7 +216,7 @@ Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m3
    `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
 2. Done: claims, `phone`, policy claim, refresh, revoke, account events. Dashboard controls for both policies (AUTH-67
    reason) and the phone switch come with CLI-190.
-3. Logout (AUTH-64) and key rotation with the separate `sub` key (AUTH-65).
+3. Done: logout (AUTH-64) and key rotation (AUTH-65).
 4. Dashboard (CLI-190), public docs with CI-run examples (CLI-191), Built with Dalan (CLI-192).
 5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
    completion gate; final report. Never touch Valorians.
@@ -213,6 +233,9 @@ Account policy: `src/Identity/Dalan.Identity/OAuth/AccountPolicy.cs` (new), `OAu
 `tests/Dalan.Sites.Tests/ProxyLoginTests.cs` (proxy keeps the policy).
 
 ## Migrations
+
+`20261218150000_OAuthKeys` (raw SQL): table `identity.oauth_keys`; the root row is written by the server at its first start
+(no private part). Down drops it; the old binary signs with the root key, which never changed.
 
 `20261218140000_OAuthTokens` (raw SQL): `oauth_clients.phone_allowed`, `oauth_consents.phone`, `oauth_codes.phone`,
 `oauth_tokens.phone` (all `false` by default, so nothing new goes out for existing rows), `oauth_tokens.acr` (null for older
@@ -247,7 +270,7 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 
 ## Known issues (found in the audit)
 
-1. The `sub` key is derived from the signing key (`OAuthKey.cs`): rotating the key would change every `sub`.
+1. Fixed (AUTH-65): the configured key is the root and never rotates; only ID token keys rotate, so `sub` stays.
 2. Fixed (AUTH-69): `prompt=none` with no session returns `login_required` with no screen.
 3. Wrong client authentication answers 400 `invalid_grant`; RFC 6749 wants 401 `invalid_client`.
 4. Fixed (AUTH-68): the TOTP code (`totp`, `otp`) or a recovery code (`otp`) is a proof of the session; a trusted device adds none.
@@ -265,7 +288,7 @@ Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-Logout (AUTH-64) and key rotation (AUTH-65), then milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
+Milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
 addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and
 AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then build them.
 
@@ -298,4 +321,10 @@ AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then b
 | 2026-12-18 | `email_verified` from the proof time, not a fixed true | AUTH-48; fail closed for old unproven rows |
 | 2026-12-18 | Policy claim requirements read now, `authentication_satisfied` from the login | userinfo must show today's account and client |
 | 2026-12-18 | Phone switch as an owner API now, dashboard later (CLI-190) | the claim contract needs it; the UI milestone owns the screen |
+| 2026-12-18 | Root key never rotates; only ID token keys do | keeps `sub` and session tokens without a new secret or migration of ids |
+| 2026-12-18 | Rotated keys sealed in the database (AES-GCM, key from the root) | a database copy alone cannot sign; one place, no extra files |
+| 2026-12-18 | Rotation on the next call, not a background job | one process; nothing to schedule; tests move the clock |
+| 2026-12-18 | ES256 (P-256) kept, not P-384 | the OIDC default every library supports; changing it would break clients |
+| 2026-12-18 | Logout return address = the client's return addresses | site clients have no registered list; apps (AUTH-56) get exact ones |
+| 2026-12-18 | A hint of another person ends nothing | a page of one app must not log out someone else in a shared browser |
 | 2026-12-18 | Wrong client auth on `/oauth/token` stays 400 `invalid_grant` for now | AUTH-66 changes it with its tests in "provider core"; revoke is 401 from the start |

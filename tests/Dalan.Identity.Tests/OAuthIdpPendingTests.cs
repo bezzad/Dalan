@@ -13,14 +13,6 @@ public sealed class OAuthIdpPendingTests
     public static void AUTH56_apps_that_are_not_sites() { }
 
     [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-64")]
-    public static void AUTH64_logout() { }
-
-    [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-65")]
-    public static void AUTH65_key_rotation_keeps_sub() { }
-
-    [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-66")]
     public static void AUTH66_hardening() { }
 

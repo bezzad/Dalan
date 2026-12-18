@@ -63,6 +63,7 @@ public static class IdentityService
         services.TryAddSingleton<IIdentityCheck, Profile.NoIdentityCheck>();
         services.AddSingleton<MergeFollowUp>();
         services.AddSingleton<OAuthKey>();
+        services.AddSingleton<SigningKeys>();
         services.AddSingleton<OAuthStore>();
         services.AddSingleton<IProxyLogin, ProxyLogin>();
         services.AddHostedService(provider => provider.GetRequiredService<MergeFollowUp>());
@@ -111,6 +112,7 @@ public static class IdentityService
         endpoints.MapAccessKeys();
         endpoints.MapAuthorize();
         endpoints.MapTokens();
+        endpoints.MapLogout();
         endpoints.MapOAuthClients();
         endpoints.MapDevLogin();
         return endpoints;
