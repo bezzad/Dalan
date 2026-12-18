@@ -93,6 +93,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(grid.locator('.acct-card[data-provider="claude"] .grip')).toHaveCount(0);  // one Claude account: nothing to move
     const gmGrip = grid.locator('.acct-card[data-account="gm"] .grip');
     await expect(gmGrip).toHaveAttribute("aria-label", lang === "en" ? "Move GM" : "جابه‌جا کردن GM");
+    const picked = await grid.locator(".acct-card.on").getAttribute("data-account");  // CON-321: the one default
     // the keyboard: ↑ moves gm one place up, keeps the focus, saves only the Codex order, says the place
     await gmGrip.focus();
     await page.keyboard.press("ArrowUp");
@@ -100,7 +101,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     expect(saved).toEqual([{ codex: ["gm", "side"] }]);
     await expect(page.locator(".toast").last()).toContainText(lang === "en" ? "place 1 of 2" : "جای ۱ از ۲");
     await expect(grid.locator('.acct-card[data-account="gm"] .grip')).toBeFocused();
-    await expect(grid.locator('.acct-card.on[data-provider="codex"]')).toHaveAttribute("data-account", "gm");  // the grip never picks
+    await expect(grid.locator(".acct-card.on")).toHaveAttribute("data-account", picked!);  // the grip never picks
     // a drag with the mouse puts it back
     const from = await grid.locator('.acct-card[data-account="gm"] .grip').boundingBox();
     const to = await grid.locator('.acct-card[data-account="side"]').boundingBox();

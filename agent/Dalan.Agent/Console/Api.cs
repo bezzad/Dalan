@@ -353,6 +353,7 @@ static partial class Api
                 case "/api/codex-accounts/remove":
                 {
                     var done = CodexAccounts.Remove(data.Str("name"));
+                    r.Cfg = Cfg.Load();  // CON-321: the remove may have moved the one default back to Claude
                     Audit.Write("codex_account_removed", ("user", r.User), ("name", data.Str("name")), ("ok", done));
                     r.Reply(200, State(r));
                     return;
