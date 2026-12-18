@@ -58,6 +58,9 @@ export function errorText(error: unknown): TextKey {
   if (!(error instanceof ApiError)) return "failed";
   switch (error.code) {
     case "bot_not_found": return "botNotFound";
+    // CLI-190, AUTH-67
+    case "method_unavailable": return "methUnavailable";
+    case "invalid_max_auth_age": return "maxAgeBad";
     // REL-69 to REL-72
     case "passkey_required": return "passkeyBadCode";
     case "no_passkey_site": return "passkeyNoSite";

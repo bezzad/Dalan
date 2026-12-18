@@ -1,7 +1,7 @@
 // CLI-140: one app's own page (`/dashboard/apps/<name>`): the app with its start command, Login with Dalan for this app
 // only (CLI-97, CLI-139), "My domain" (CLI-157), and Delete; "Run it" opens the site guide (CLI-150). My apps (CLI-39) is only the list of headers; a row opens this page.
 import { backButton, linkButton } from "./buttons.ts";
-import { api, type LoginClient, type Site } from "./api.ts";
+import { api, type LoginClient, type LoginClients, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { httpCommand } from "./appGuide.ts";
 import { builderStep } from "./builder.ts";
@@ -16,6 +16,7 @@ import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGu
 import { devicePageUrl } from "./consoleGuide.ts";
 import { builderView } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
+import { connectBlock, loginRules } from "./oauthCard.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-39: My apps. */
@@ -58,7 +59,8 @@ export function appPageScreen(app: App, name: string): Screen {
     return { element };
   }
 
-  Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => [] as LoginClient[])])
+  const noClients: LoginClients = { clients: [], methods: { sms: false, email: false }, fresh_proof_seconds: 600 };
+  Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => noClients)])
     .then(([mine, settings, clients]) => {
       const site = mine.sites.find(entry => entry.name === name);
       if (!site) {
@@ -115,10 +117,13 @@ export function appPageScreen(app: App, name: string): Screen {
 
   /**
    * CLI-97, CLI-139: Login with Dalan for this app: the switch (AUTH-40), the client id, New secret (shown once, with Copy),
-   * the discovery address, "Visitors log in with Dalan first" (SITE-26) and "Only me, with my passkey" (SITE-29).
+   * the discovery address, the rules with their preview and how to connect (CLI-190), "Visitors log in with Dalan first"
+   * (SITE-26) and "Only me, with my passkey" (SITE-29).
    */
-  function loginCard(site: Site, siteUrl: string, clients: LoginClient[]): HTMLElement {
-    let on = clients.some(client => client.client_id === site.name);
+  function loginCard(site: Site, siteUrl: string, clients: LoginClients): HTMLElement {
+    // CLI-190: the client's rules come with it; a client just turned on has the defaults until the server answers.
+    let client: LoginClient | undefined = clients.clients.find(each => each.client_id === site.name);
+    let on = client !== undefined;
     let secret = "";
     /** The person pressed Cancel: the switch goes back, with no error. */
     const kept = new Error("kept");
@@ -157,12 +162,14 @@ export function appPageScreen(app: App, name: string): Screen {
           if (value) {
             const made = await api.turnOnLogin(site.name);
             on = true;
+            client = made;
             if (made.secret) secret = made.secret;
             toast(t(made.secret ? "loginOnCopySecret" : "loginOn"));
           } else {
             if (!await ask(t, t("loginOffConfirm").replace("{name}", site.name), "goOn", true)) throw kept;
             await api.turnOffLogin(site.name);
             on = false;
+            client = undefined;
             secret = "";
             toast(t("loginOff"));
           }
@@ -173,7 +180,16 @@ export function appPageScreen(app: App, name: string): Screen {
             h("dt", {}, t("clientId")), h("dd", { dir: "ltr" }, site.name),
             h("dt", {}, t("discovery")), h("dd", { dir: "ltr" }, discoveryUrl(siteUrl))),
           ...(secret ? [h("p", { class: "note" }, t("secretOnce")), codeBlock(secret, t)] : []),
+          // CLI-190: security: New secret (asks first) and what it and the switch end.
+          h("h3", {}, t("securityTitle")),
+          h("p", { class: "note" }, t("securityNote")),
           h("div", { class: "row" }, newSecret),
+          ...(client ? [loginRules({
+            t, n: value => app.language.number(value), site: site.name, issuer: siteUrl, client,
+            server: clients.methods, freshSeconds: clients.fresh_proof_seconds, failed,
+          }, fresh => { client = fresh; })] : []),
+          connectBlock(t, siteUrl),
+          h("div", { class: "row" }, linkButton("/guide/login", t("guide"), { go: app.go, glyph: "book" })),
         ] : []),
         switchRow(`proxy-${site.id}`, t("proxyLoginSwitch"), loginSwitches(site.login_mode).dalan, async value => {
           const saved = await api.setLoginMode(site.id, modeFor("dalan", value));

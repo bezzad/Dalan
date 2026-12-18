@@ -18,7 +18,8 @@
 - [x] 3.2 Logout (AUTH-64); key rotation and the separate sub key (AUTH-65)
 
 ## 4. Dashboard, docs, showcase
-- [ ] 4.1 My apps: Login with Dalan apps (CLI-190)
+- [x] 4.1a Login with Dalan rules on a site client's page (CLI-190 part 1)
+- [ ] 4.1b My apps: Login with Dalan apps (CLI-190 part 2, after AUTH-56)
 - [ ] 4.2 Public docs and tested examples (CLI-191)
 - [ ] 4.3 Built with Dalan (CLI-192)
 

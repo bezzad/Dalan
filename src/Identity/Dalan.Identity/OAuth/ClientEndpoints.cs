@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Dalan.Identity.OAuth;
 
@@ -39,7 +40,11 @@ internal sealed record SecretJson(
         : this(row.ClientId, secret, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed) { }
 }
 
-internal sealed record ClientsJson(IEnumerable<ClientJson> Clients);
+/// <summary>AUTH-67: which login methods this server can do now, so the dashboard explains a choice before a save.</summary>
+internal sealed record MethodsJson(bool Sms, bool Email);
+
+/// <summary>AUTH-40, AUTH-67: the owner's clients, the methods this server can do and its default proof age (seconds).</summary>
+internal sealed record ClientsJson(IEnumerable<ClientJson> Clients, MethodsJson Methods, int FreshProofSeconds);
 
 /// <summary>AUTH-43: a site the user allowed. <see cref="Url"/> is null when the site is gone.</summary>
 internal sealed record AllowedSiteJson(string ClientId, string? Url, string[] Scopes, bool Email, DateTimeOffset CreatedAt, bool Phone);
@@ -56,7 +61,9 @@ internal static class ClientEndpoints
     public static void MapOAuthClients(this IEndpointRouteBuilder endpoints)
     {
         var clients = endpoints.MapGroup("/api/oauth/clients").RequireAuthorization(AccessKeys.SessionOrKeyPolicy).AddEndpointFilter(RecordAccess);
-        clients.MapGet("", async (HttpContext http, OAuthStore store, ISiteDirectory sites) =>
+        clients.MapGet("", async (
+            HttpContext http, OAuthStore store, ISiteDirectory sites, ISmsSender sms, IEmailSender mail,
+            IOptionsMonitor<IdentityOptions> options) =>
         {
             var userId = SessionTokens.UserId(http.User);
             var mine = new List<ClientJson>();
@@ -64,7 +71,7 @@ internal static class ClientEndpoints
             foreach (var client in await store.ClientsOfAsync(userId, http.RequestAborted))
                 if ((await sites.FindAsync(client.ClientId, http.RequestAborted))?.OwnerUserId == userId)
                     mine.Add(new ClientJson(client));
-            return AuthJson.Ok(new ClientsJson(mine));
+            return AuthJson.Ok(new ClientsJson(mine, new MethodsJson(sms.IsOn, mail.IsOn), options.CurrentValue.OAuthFreshProofSeconds));
         });
         clients.MapPost("", async (HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {

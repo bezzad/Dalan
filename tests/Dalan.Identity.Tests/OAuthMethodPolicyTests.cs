@@ -149,6 +149,23 @@ public class OAuthMethodPolicyTests(PostgresServer postgres)
         Assert.Equal("ANY_SUPPORTED_METHOD", await MethodAsync(app));
     }
 
+    [Fact]
+    [Trait("Rule", "AUTH-67")]
+    public async Task AUTH67_the_client_list_says_which_methods_the_server_can_do()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, _) = await ClientAsync(app);
+        app.Sms.IsOn = false;
+        app.Email.IsOn = true;
+
+        var list = await JsonAsync(await owner.GetAsync("/api/oauth/clients", Cancel));
+
+        Assert.False(list.GetProperty("methods").GetProperty("sms").GetBoolean());
+        Assert.True(list.GetProperty("methods").GetProperty("email").GetBoolean());
+        Assert.True(list.GetProperty("fresh_proof_seconds").GetInt32() > 0);
+        Assert.Equal(1, list.GetProperty("clients").GetArrayLength());
+    }
+
     [Theory]
     [Trait("Rule", "AUTH-58")]
     [InlineData(0)]
