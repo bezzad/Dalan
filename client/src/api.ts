@@ -424,6 +424,9 @@ export interface AuthorizeStep {
 /** AUTH-41: the consent question, the address back to the site, or (AUTH-60) a missing step first. */
 export type AuthorizeAnswer = { consent: Consent } | { redirect: string } | { step: AuthorizeStep };
 
+/** AUTH-64: the logout question (the app, when known, and who is logged in), the way back, or where the person stands. */
+export type LogoutAnswer = { logout: { client_id: string | null; url: string | null; name: string } } | { redirect: string } | { logged_out: boolean };
+
 /** AUTH-43: a site the user allowed. `url` is null when the site is gone. */
 export interface AllowedSite {
   client_id: string;
@@ -641,6 +644,8 @@ export const api = {
   /** AUTH-41: `query` is the query of /oauth/authorize as the site sent it; answer null only asks. */
   authorize: (query: string, answer: "allow" | "deny" | null, email: boolean, phone = false) =>
     call<AuthorizeAnswer>("POST", "/oauth/authorize", { query, answer, email, phone }),
+  /** AUTH-64: `query` is the query of /oauth/logout as the app sent it; answer null only asks. */
+  oauthLogout: (query: string, answer: "yes" | "no" | null) => call<LogoutAnswer>("POST", "/oauth/logout", { query, answer }),
   /** AUTH-43 */
   allowedSites: async () => (await call<{ sites: AllowedSite[] }>("GET", "/api/account/allowed-sites")).sites,
   removeAllowedSite: (clientId: string) => call<null>("DELETE", `/api/account/allowed-sites/${encodeURIComponent(clientId)}`),

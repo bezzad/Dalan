@@ -36,7 +36,7 @@ internal sealed record DiscoveryJson(
     string[] IdTokenSigningAlgValuesSupported, string[] ScopesSupported, string[] TokenEndpointAuthMethodsSupported,
     string[] ClaimsSupported, string[] CodeChallengeMethodsSupported, string[] AcrValuesSupported, bool ClaimsParameterSupported,
     string[] AmrValuesSupported, string[] PromptValuesSupported, string RevocationEndpoint,
-    string[] RevocationEndpointAuthMethodsSupported);
+    string[] RevocationEndpointAuthMethodsSupported, string EndSessionEndpoint);
 
 /// <summary>
 /// AUTH-70: the policy evidence of one login for one client, about the account, never its address or number. A missing claim
@@ -62,7 +62,7 @@ internal static class TokenEndpoints
         endpoints.MapPost("/oauth/revoke", RevokeAsync);
         endpoints.MapMethods("/oauth/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfoAsync);
         endpoints.MapGet("/.well-known/openid-configuration", (IConfiguration configuration) => AuthJson.Ok(Discovery(Issuer(configuration))));
-        endpoints.MapGet("/oauth/jwks", (OAuthKey key) => AuthJson.Ok(key.Jwks));
+        endpoints.MapGet("/oauth/jwks", async (SigningKeys keys, HttpContext http) => AuthJson.Ok(await keys.JwksAsync(http.RequestAborted)));
     }
 
     /// <summary>Dalan's own address (Admin:SiteUrl), with no slash at the end: the issuer of every ID token.</summary>
@@ -82,10 +82,12 @@ internal static class TokenEndpoints
         ["S256"],
         // AUTH-59, AUTH-68: the acr of each method policy; the claims parameter is not read; every amr value Dalan may give.
         [.. MethodPolicies.AllNames.Select(name => MethodPolicies.Acr(issuer, MethodPolicies.Parse(name)!.Value))], false,
-        [.. AuthenticationMethods.All], ["none", "login", "consent"], $"{issuer}/oauth/revoke", ClientAuthMethods);
+        [.. AuthenticationMethods.All], ["none", "login", "consent"], $"{issuer}/oauth/revoke", ClientAuthMethods,
+        // AUTH-64: RP-Initiated Logout 1.0.
+        $"{issuer}/oauth/logout");
 
     private static async Task<IResult> TokenAsync(
-        HttpContext http, OAuthStore store, OAuthKey key, ISiteDirectory sites, IAccessLog accessLog,
+        HttpContext http, OAuthStore store, OAuthKey key, SigningKeys signing, ISiteDirectory sites, IAccessLog accessLog,
         IDbContextFactory<IdentityDb> dbFactory, IOptionsMonitor<IdentityOptions> options, IConfiguration configuration, TimeProvider time)
     {
         NoStore(http);
@@ -104,7 +106,7 @@ internal static class TokenEndpoints
             http.RequestAborted);
         var issuer = Issuer(configuration);
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
-        if (grant == RefreshToken) return await RefreshAsync(http, form, client, store, key, db, options, issuer, time);
+        if (grant == RefreshToken) return await RefreshAsync(http, form, client, store, key, signing, db, options, issuer, time);
 
         var code = form["code"].ToString();
         var row = code.Length == 0 ? null : await store.FindCodeAsync(code, http.RequestAborted);
@@ -128,7 +130,7 @@ internal static class TokenEndpoints
                 row.Acr, store.RefreshEnd(), http.RequestAborted);
         }
 
-        return await IssueAsync(http, store, key, options, time, issuer, client, user, family, row.Scopes, row.Email, phone, row.Nonce,
+        return await IssueAsync(http, store, key, signing, options, time, issuer, client, user, family, row.Scopes, row.Email, phone, row.Nonce,
             row.AuthTime, row.Amr, row.Acr, refresh);
     }
 
@@ -138,7 +140,7 @@ internal static class TokenEndpoints
     /// <c>acr</c> stay (a refresh is not a new login); there is no <c>nonce</c>.
     /// </summary>
     private static async Task<IResult> RefreshAsync(
-        HttpContext http, IFormCollection form, ClientRow client, OAuthStore store, OAuthKey key, IdentityDb db,
+        HttpContext http, IFormCollection form, ClientRow client, OAuthStore store, OAuthKey key, SigningKeys signing, IdentityDb db,
         IOptionsMonitor<IdentityOptions> options, string issuer, TimeProvider time)
     {
         var token = form["refresh_token"].ToString();
@@ -162,7 +164,7 @@ internal static class TokenEndpoints
         var refresh = await store.NewRefreshAsync(row.CodeHash, client.ClientId, user.Id, row.Scopes, email, phone, row.AuthTime, row.Amr,
             row.Acr, row.ExpiresAt, http.RequestAborted);
         var scopes = asked is null ? row.Scopes : string.Join(' ', Scopes.All.Where(asked.Contains));
-        return await IssueAsync(http, store, key, options, time, issuer, client, user, row.CodeHash, scopes, email, phone, null,
+        return await IssueAsync(http, store, key, signing, options, time, issuer, client, user, row.CodeHash, scopes, email, phone, null,
             row.AuthTime, row.Amr, row.Acr, refresh);
     }
 
@@ -183,7 +185,8 @@ internal static class TokenEndpoints
 
     /// <summary>The access token and, with <c>openid</c>, the ID token of one login.</summary>
     private static async Task<IResult> IssueAsync(
-        HttpContext http, OAuthStore store, OAuthKey key, IOptionsMonitor<IdentityOptions> options, TimeProvider time, string issuer,
+        HttpContext http, OAuthStore store, OAuthKey key, SigningKeys signing, IOptionsMonitor<IdentityOptions> options, TimeProvider time,
+        string issuer,
         ClientRow client, User user, byte[] family, string scopes, bool email, bool phone, string? nonce, DateTimeOffset? authTime,
         string? amr, string? acr, string? refresh)
     {
@@ -206,7 +209,8 @@ internal static class TokenEndpoints
                 IssuedAt = now.UtcDateTime,
                 NotBefore = now.UtcDateTime,
                 Expires = now.AddMinutes(minutes).UtcDateTime,
-                SigningCredentials = new SigningCredentials(key.Key, SecurityAlgorithms.EcdsaSha256),
+                // AUTH-65: the key that signs now; its kid is in the JWKS.
+                SigningCredentials = new SigningCredentials(await signing.CurrentAsync(http.RequestAborted), SecurityAlgorithms.EcdsaSha256),
             });
         }
 

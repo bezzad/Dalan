@@ -1,12 +1,12 @@
 // The public pages (CLI-26 to CLI-28, CLI-38, CLI-56, CLI-57): landing, privacy, FAQ, showcase, the guides, about and contact. They open with or without login.
-import { api, ApiError } from "./api.ts";
+import { api, ApiError, type LogoutAnswer } from "./api.ts";
 import { errorText } from "./app.ts";
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
 import { gate } from "./logo.ts";
 import { tunnel } from "./tunnel.ts";
-import { loginGuideSteps } from "./loginGuide.ts";
+import { hostOf, loginGuideSteps } from "./loginGuide.ts";
 import type { BuilderState } from "./panels.ts";
 import { botFlow, siteFlow } from "./setupGuides.ts";
 import { consoleFlow } from "./consoleGuide.ts";
@@ -23,10 +23,10 @@ import { changelogHead, type ChangelogEntry } from "./changelog.ts";
 import { supportForm, supportPage } from "./support.ts";
 import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "support" | "notFound";
+export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "support" | "oauthLogout" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideConsole", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "support", "notFound"];
+export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideConsole", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "support", "oauthLogout", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -308,6 +308,41 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       };
       const card = h("section", { class: "card column" }, h("h2", {}, t("revokeTitle")), result, end, error);
       body.append(card);
+      break;
+    }
+    case "oauthLogout": {
+      // AUTH-64: an app asks to log the person out; Dalan's own session ends only on Yes. The way back is the server's answer.
+      const query = location.search.startsWith("?") ? location.search.slice(1) : location.search;
+      const result = h("p", { role: "status" }, t("loading"));
+      const buttons = h("div", { class: "row" });
+      const card = h("section", { class: "card column" }, h("h2", {}, t("oauthLogoutTitle")), result, buttons, error);
+      body.append(card);
+      const done = (loggedOut: boolean) => {
+        result.textContent = t(loggedOut ? "oauthLogoutDone" : "oauthLogoutStayed");
+        buttons.replaceChildren(linkButton("/", t("home"), { go: path => context.go(path) }));
+      };
+      const show = (answer: LogoutAnswer) => {
+        if ("redirect" in answer) return location.assign(answer.redirect);
+        if ("logged_out" in answer) return done(answer.logged_out);
+        const site = answer.logout.url ? hostOf(answer.logout.url) : null;
+        result.textContent = (site ? t("oauthLogoutFrom").replace("{site}", "⁨" + site + "⁩") + " " : "")
+          + t("oauthLogoutAsk").replace("{name}", answer.logout.name);
+        const press = (value: "yes" | "no") => {
+          buttons.querySelectorAll("button").forEach(button => { button.disabled = true; });
+          api.oauthLogout(query, value).then(show, failure => {
+            buttons.querySelectorAll("button").forEach(button => { button.disabled = false; });
+            failed(failure);
+          });
+        };
+        buttons.replaceChildren(
+          h("button", { type: "button", class: "primary", onclick: () => press("yes") }, t("oauthLogoutYes")),
+          h("button", { type: "button", onclick: () => press("no") }, t("oauthLogoutNo")));
+      };
+      api.oauthLogout(query, null).then(show, failure => {
+        result.textContent = "";
+        buttons.replaceChildren(linkButton("/", t("home"), { go: path => context.go(path) }));
+        failed(failure);
+      });
       break;
     }
     case "changelog": {

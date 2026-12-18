@@ -28,7 +28,7 @@ export interface PublicNumbers {
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
 export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "login"
-  | "verifyEmail" | "revoke" | "support"
+  | "verifyEmail" | "revoke" | "support" | "oauthLogout"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
 
@@ -68,6 +68,8 @@ export function pageFor(path: string, loggedIn: boolean): Page {
   // CLI-132: the privacy preferences of the cookie pill.
   if (path === "/privacy-preferences") return "privacyPreferences";
   if (path === "/oauth/authorize") return loggedIn ? "authorize" : "login";
+  // AUTH-64: the logout page of Login with Dalan works logged in or not.
+  if (path === "/oauth/logout") return "oauthLogout";
   if (path.startsWith("/@")) return loggedIn ? "chat" : "login";
   // CLI-81: the dashboard; the old addresses move into it after login (dashboardAddress), so a visitor is asked to log in.
   if (path === dashboardPath || path.startsWith(`${dashboardPath}/`)) return loggedIn ? "dashboard" : "login";

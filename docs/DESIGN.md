@@ -536,7 +536,8 @@ None of these is planned work. They are recorded so the design does not block th
 | Login with Dalan: life of one authorize request's row (`Identity:OAuthRequestMinutes`) | 30 minutes | Assumed (m316) |
 | Login with Dalan: ID token and access token life (`Identity:OAuthTokenMinutes`) | 10 minutes | Assumed (milestone 39) |
 | Login with Dalan: refresh token family life from its login (`Identity:OAuthRefreshDays`) | 30 days, rotated on each use, never longer | Assumed (m316) |
-| Login with Dalan: signing key (`Identity:OAuthSigningKey`) | ES256, made once by `deploy/setup.sh`; never changed (the sites' user ids come from it) | Assumed (milestone 39) |
+| Login with Dalan: root key (`Identity:OAuthSigningKey`) | ES256, made once by `deploy/setup.sh`; never changed (the sites' user ids come from it) | Assumed (milestone 39) |
+| Login with Dalan: ID token key rotation (`Identity:OAuthKeyRotateDays`, `OAuthKeyPublishHours`, `OAuthKeyKeepDays`) | every 90 days; published 24 hours before it signs; kept 7 days after | Assumed (m316) |
 | Proxy login on a site: cookie life, time to log in (`Sites:LoginCookieHours`, `Sites:LoginStateMinutes`) | 24 hours, 10 minutes | Assumed (milestone 39) |
 | Passkey sites: one-time link life (`Sites:PasskeyLinkMinutes`) | 15 minutes, one use | Assumed (milestone 78) |
 | Passkey sites: QR of "Add a device", a link made with the computer's proof, a new computer's code (`Sites:PasskeyQrMinutes`) | 5 minutes, one use | Owner (2026-12-07, m173) |

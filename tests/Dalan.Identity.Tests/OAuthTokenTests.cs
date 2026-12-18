@@ -600,6 +600,96 @@ public class OAuthTokenTests(PostgresServer postgres)
             "SELECT count(*) FROM information_schema.columns WHERE column_name = 'phone_allowed' OR (table_name LIKE 'oauth_%' AND column_name = 'phone')"));
     }
 
+    // ---- AUTH-65 signing keys ----
+
+    [Fact]
+    [Trait("Rule", "AUTH-65")]
+    public async Task AUTH65_key_rotation_keeps_sub_publishes_first_and_keeps_old_keys_for_a_while()
+    {
+        await using var app = await StartSitesAsync(postgres,
+            ("Identity:OAuthKeyRotateDays", "10"), ("Identity:OAuthKeyPublishHours", "24"), ("Identity:OAuthKeyKeepDays", "7"));
+        var (_, secret) = await ClientAsync(app);
+        var browser = await app.LoginBySmsAsync("09121230065");
+        var first = await TokensAsync(app, await CodeAsync(browser, Query(scope: OfflineScope)), secret);
+        var firstId = first.GetProperty("id_token").GetString()!;
+        var rootKid = new JsonWebToken(firstId).Kid;
+        var refresh = first.GetProperty("refresh_token").GetString()!;
+
+        async Task<(string IdToken, string Refresh)> RefreshNowAsync()
+        {
+            var body = await JsonAsync(await RefreshAsync(app, refresh, secret));
+            return (body.GetProperty("id_token").GetString()!, body.GetProperty("refresh_token").GetString()!);
+        }
+
+        async Task<JsonWebKeySet> JwksAsync() => new(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
+
+        // Day 10: a new key is made and published, but the old one still signs.
+        app.Time.Advance(TimeSpan.FromDays(10));
+        var published = await JwksAsync();
+        (var waitingId, refresh) = await RefreshNowAsync();
+
+        // A day later the new key signs; the old one is still in the JWKS.
+        app.Time.Advance(TimeSpan.FromHours(25));
+        (var rotatedId, refresh) = await RefreshNowAsync();
+        var both = await JwksAsync();
+        var newKid = new JsonWebToken(rotatedId).Kid;
+
+        // Seven days after the new key started, the old one leaves the JWKS and its private part is gone.
+        app.Time.Advance(TimeSpan.FromDays(7));
+        var raw = await NoJar(app).GetStringAsync("/oauth/jwks", Cancel);
+        var later = new JsonWebKeySet(raw);
+
+        Assert.Equal(2, published.Keys.Count);
+        Assert.Equal(rootKid, new JsonWebToken(waitingId).Kid);
+        Assert.NotEqual(rootKid, newKid);
+        Assert.Equal(2, both.Keys.Count);
+        Assert.True((await CheckAsync(firstId, both.GetSigningKeys(), Issuer, "shop")).IsValid);
+        Assert.True((await CheckAsync(rotatedId, both.GetSigningKeys(), Issuer, "shop")).IsValid);
+        // The person's id on the site never changes with the key.
+        Assert.Equal(Claims(firstId).GetProperty("sub").GetString(), Claims(rotatedId).GetProperty("sub").GetString());
+        Assert.Equal([newKid], later.Keys.Select(k => k.Kid));
+        Assert.False((await CheckAsync(firstId, later.GetSigningKeys(), Issuer, "shop")).IsValid);
+        Assert.True((await CheckAsync(rotatedId, later.GetSigningKeys(), Issuer, "shop")).IsValid);
+        // No private part in the JWKS, and the rotated key is sealed in the database (not a plain PKCS#8 key).
+        Assert.DoesNotContain("\"d\"", raw, StringComparison.Ordinal);
+        Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            $"SELECT count(*) FROM identity.oauth_keys WHERE kid = '{rootKid}' AND private_key IS NULL"));
+        var sealedKey = await PostgresServer.ScalarAsync<byte[]>(app.ConnectionString,
+            $"SELECT private_key FROM identity.oauth_keys WHERE kid = '{newKid}'");
+        using var probe = System.Security.Cryptography.ECDsa.Create();
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => probe.ImportPkcs8PrivateKey(sealedKey, out _));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-65")]
+    public async Task AUTH65_a_replaced_root_key_leaves_the_jwks_and_the_new_one_signs()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var first = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
+        // As if the admin had put another key in the key file: the old root's row stays from before.
+        await PostgresServer.ExecuteAsync(app.ConnectionString, """
+            UPDATE identity.oauth_keys SET kid = 'old-root', active_from = active_from - interval '1 day' WHERE private_key IS NULL
+            """);
+        app.Time.Advance(TimeSpan.FromMinutes(2));
+
+        var keys = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
+
+        Assert.Equal([first.Keys[0].Kid], keys.Keys.Select(k => k.Kid));
+        Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_keys WHERE kid = 'old-root'"));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-65")]
+    public async Task AUTH65_no_rotation_when_turned_off()
+    {
+        await using var app = await StartSitesAsync(postgres, ("Identity:OAuthKeyRotateDays", "0"));
+        app.Time.Advance(TimeSpan.FromDays(400));
+
+        var keys = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
+
+        Assert.Single(keys.Keys);
+    }
+
     // ---- helpers ----
 
     private const string OfflineScope = "openid offline_access";

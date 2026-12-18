@@ -15,7 +15,7 @@
 
 ## 3. Tokens
 - [x] 3.1 Refresh with rotation and replay (AUTH-62); revoke and account events (AUTH-63)
-- [ ] 3.2 Logout (AUTH-64); key rotation and the separate sub key (AUTH-65)
+- [x] 3.2 Logout (AUTH-64); key rotation and the separate sub key (AUTH-65)
 
 ## 4. Dashboard, docs, showcase
 - [ ] 4.1 My apps: Login with Dalan apps (CLI-190)

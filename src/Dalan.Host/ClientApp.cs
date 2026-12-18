@@ -42,6 +42,8 @@ public static class ClientApp
         foreach (var path in (string[])["/", "/chats", "/bots", "/bots/new", "/bots/{username}", "/account", "/account/profile", "/account/security", "/account/notifications", "/account/preferences", "/account/builder", "/account/keys", "/admin", "/apps", "/privacy", "/privacy-preferences", "/faq", "/about", "/contact", "/changelog", "/showcase", "/guide", "/guide/bot", "/guide/site", "/guide/domain", "/guide/console", "/guide/login",
             // AUTH-41: the login and consent screen of "Login with Dalan"; the page posts its query to POST /oauth/authorize.
             "/oauth/authorize", "/@{username}",
+            // AUTH-64: the logout page of "Login with Dalan"; it posts its query to POST /oauth/logout.
+            "/oauth/logout",
             // CLI-119, AUTH-49: the page of the email proof link.
             "/verify-email", "/support", "/support/{id:long}", "/support/verify",
             // CLI-160, NTF-16: the page of a security alert's revoke link.

@@ -924,12 +924,60 @@
       "en": "Login with Dalan refresh token life"
     },
     "help": {
-      "fa": "برنامه‌ای که offline_access گرفته، تا این مدت پس از ورود می‌تواند توکن تازه بگیرد. هر تمدید این مدت را بلندتر نمی‌کند؛ بعد از آن کاربر دوباره وارد می‌شود.",
+      "fa": "برنامه‌ای که offline_access گرفته، تا این مدت پس از ورود می‌تواند توکن جدید بگیرد. هر تمدید این مدت را بلندتر نمی‌کند؛ بعد از آن کاربر دوباره وارد می‌شود.",
       "en": "An app with offline_access may get new tokens for this long after the login. A refresh never makes it longer; after it the person logs in again."
     },
     "unit": "days",
     "min": 1,
     "max": 365,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:OAuthKeyRotateDays": {
+    "group": "Identity",
+    "name": {
+      "fa": "چرخش کلید امضای ورود با دالان",
+      "en": "Login with Dalan key rotation"
+    },
+    "help": {
+      "fa": "هر چند روز یک کلید جدید برای امضای ID token ساخته شود. شناسه‌ی کاربران سایت‌ها عوض نمی‌شود.",
+      "en": "How many days until a new key signs the ID tokens. The sites' user ids do not change."
+    },
+    "unit": "days",
+    "min": 1,
+    "max": 3650,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:OAuthKeyPublishHours": {
+    "group": "Identity",
+    "name": {
+      "fa": "انتشار کلید جدید پیش از امضا",
+      "en": "Publish a new key before it signs"
+    },
+    "help": {
+      "fa": "کلید جدید این مدت در JWKS دیده می‌شود و بعد امضا می‌کند، تا هر برنامه آن را گرفته باشد.",
+      "en": "A new key is in the JWKS this long before it signs, so every app has fetched it."
+    },
+    "unit": "hours",
+    "min": 1,
+    "max": 720,
+    "risky": false,
+    "restart": false
+  },
+  "Identity:OAuthKeyKeepDays": {
+    "group": "Identity",
+    "name": {
+      "fa": "نگه‌داشتن کلید قدیمی",
+      "en": "Keep an old key"
+    },
+    "help": {
+      "fa": "کلیدی که دیگر امضا نمی‌کند این مدت در JWKS می‌ماند تا توکن‌هایش هنوز بررسی شوند؛ بعد کلید خصوصی‌اش پاک می‌شود.",
+      "en": "A key that stopped signing stays in the JWKS this long, so its tokens still check; then its private part is deleted."
+    },
+    "unit": "days",
+    "min": 1,
+    "max": 90,
     "risky": false,
     "restart": false
   },

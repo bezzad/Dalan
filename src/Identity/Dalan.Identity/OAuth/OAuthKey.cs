@@ -14,13 +14,15 @@ internal sealed record JwkJson(string Kty, string Crv, string X, string Y, strin
 internal sealed record JwksJson(JwkJson[] Keys);
 
 /// <summary>
-/// AUTH-42: the ES256 key that signs ID tokens, from Identity:OAuthSigningKey (PKCS#8, PEM or base64), or a temporary one that
-/// dies with the process. AUTH-43: the key of the per-site user ids is made from it, so they stay the same while it does.
+/// AUTH-42: the root ES256 key, from Identity:OAuthSigningKey (PKCS#8, PEM or base64), or a temporary one that dies with the
+/// process. AUTH-43, AUTH-65: the key of the per-site user ids and the key that seals rotated keys are made from it once; it
+/// signs Dalan's session tokens and the first ID tokens. Rotation (<see cref="SigningKeys"/>) never changes it.
 /// </summary>
 internal sealed partial class OAuthKey : IDisposable
 {
     private readonly ECDsa _ecdsa;
     private readonly byte[] _subjectKey;
+    private readonly byte[] _sealKey;
 
     public OAuthKey(IOptions<IdentityOptions> options, ILogger<OAuthKey> logger)
     {
@@ -42,18 +44,36 @@ internal sealed partial class OAuthKey : IDisposable
 
         var parameters = _ecdsa.ExportParameters(includePrivateParameters: true);
         _subjectKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, parameters.D!, outputLength: 32, info: Encoding.UTF8.GetBytes("dalan:oauth-sub"));
-        var x = Base64Url.EncodeToString(parameters.Q.X);
-        var y = Base64Url.EncodeToString(parameters.Q.Y);
-        // RFC 7638: the thumbprint of the public key is its id, so a new key gets a new id by itself.
-        var kid = Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            string.Create(CultureInfo.InvariantCulture, $$"""{"crv":"P-256","kty":"EC","x":"{{x}}","y":"{{y}}"}"""))));
-        Key = new ECDsaSecurityKey(_ecdsa) { KeyId = kid };
-        Jwks = new JwksJson([new JwkJson("EC", "P-256", x, y, kid, "sig", SecurityAlgorithms.EcdsaSha256)]);
+        _sealKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, parameters.D!, outputLength: 32, info: Encoding.UTF8.GetBytes("dalan:oauth-keys"));
+        CryptographicOperations.ZeroMemory(parameters.D!);
+        Kid = Thumbprint(parameters);
+        Key = new ECDsaSecurityKey(_ecdsa) { KeyId = Kid };
     }
 
-    public SecurityKey Key { get; }
+    public ECDsaSecurityKey Key { get; }
 
-    public JwksJson Jwks { get; }
+    /// <summary>RFC 7638 thumbprint of the root key.</summary>
+    public string Kid { get; }
+
+    /// <summary>AUTH-65: the AES key that seals rotated private keys in the database.</summary>
+    internal ReadOnlySpan<byte> SealKey => _sealKey;
+
+    /// <summary>RFC 7638: the thumbprint of a P-256 public key is its id, so a new key gets a new id by itself.</summary>
+    public static string Thumbprint(ECParameters parameters)
+    {
+        var x = Base64Url.EncodeToString(parameters.Q.X);
+        var y = Base64Url.EncodeToString(parameters.Q.Y);
+        return Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            string.Create(CultureInfo.InvariantCulture, $$"""{"crv":"P-256","kty":"EC","x":"{{x}}","y":"{{y}}"}"""))));
+    }
+
+    /// <summary>The public part of a key as a JWK; never the private part.</summary>
+    public static JwkJson Jwk(ECDsaSecurityKey key)
+    {
+        var q = key.ECDsa.ExportParameters(includePrivateParameters: false).Q;
+        return new JwkJson("EC", "P-256", Base64Url.EncodeToString(q.X), Base64Url.EncodeToString(q.Y), key.KeyId, "sig",
+            SecurityAlgorithms.EcdsaSha256);
+    }
 
     /// <summary>AUTH-43: the user's id for one site: stable, and two sites cannot match their users. Never the phone or the real id.</summary>
     public string Subject(string clientId, long userId) => Base64Url.EncodeToString(

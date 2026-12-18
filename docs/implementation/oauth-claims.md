@@ -102,4 +102,18 @@ A refresh token ends its family; an access token ends alone. Always 200, also fo
 `/.well-known/openid-configuration` lists: `scopes_supported` (above), `grant_types_supported` (`authorization_code`,
 `refresh_token`), `claims_supported` (every claim above), `acr_values_supported`, `amr_values_supported`,
 `prompt_values_supported`, `claims_parameter_supported: false`, `revocation_endpoint`,
-`revocation_endpoint_auth_methods_supported`. `end_session_endpoint` and key rotation come with AUTH-64 and AUTH-65.
+`revocation_endpoint_auth_methods_supported`, `end_session_endpoint` (`/oauth/logout`, AUTH-64).
+
+## Signing keys (AUTH-65)
+
+ID tokens are ES256. `/oauth/jwks` lists the key that signs now, a new key from the moment it is made (it signs only
+`Identity:OAuthKeyPublishHours`, 24, later) and an old key for `Identity:OAuthKeyKeepDays` (7) after it stopped. A new key comes
+every `Identity:OAuthKeyRotateDays` (90). Pick the key by the token's `kid`; fetch the JWKS again when a `kid` is unknown. `sub`
+never changes with the key.
+
+## Logout (AUTH-64)
+
+Send the browser to `/oauth/logout?id_token_hint=<ID token>&post_logout_redirect_uri=<an address of your site>&state=<value>`
+(`client_id` instead of the hint works too). Dalan asks the person "Log out of Dalan too?"; Dalan's session ends only on Yes.
+Then the browser comes back to the address with the same `state`. An address that is not your site's, or a hint Dalan did not
+give to you, is refused on Dalan's page. Your own session and tokens are yours to end (revoke the refresh token).

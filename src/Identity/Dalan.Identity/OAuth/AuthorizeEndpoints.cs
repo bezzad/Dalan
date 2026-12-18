@@ -243,11 +243,11 @@ internal static partial class AuthorizeEndpoints
         values.Where(pair => pair.Value is not null).ToDictionary();
 
     /// <summary>One value; a parameter that is missing, empty or given twice counts as missing.</summary>
-    private static string? One(Dictionary<string, StringValues> query, string name) =>
+    internal static string? One(Dictionary<string, StringValues> query, string name) =>
         query.TryGetValue(name, out var values) && values.Count == 1 && !string.IsNullOrEmpty(values[0]) ? values[0] : null;
 
     /// <summary>The page that posts is on this host. Not the scheme: behind the front proxy the server itself talks plain HTTP.</summary>
-    private static bool SameOrigin(HttpContext http) =>
+    internal static bool SameOrigin(HttpContext http) =>
         Uri.TryCreate(http.Request.Headers.Origin.ToString(), UriKind.Absolute, out var origin)
         && string.Equals(origin.Authority, http.Request.Host.Value, StringComparison.OrdinalIgnoreCase);
 
