@@ -13,23 +13,46 @@ namespace Dalan.Identity.OAuth;
 /// </summary>
 internal sealed record ClientRow(
     string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy,
-    int? MaxAuthAge)
+    int? MaxAuthAge, bool PhoneAllowed)
 {
     public global::Dalan.Identity.OAuth.AccountPolicy? Policy() => AccountPolicies.Parse(AccountPolicy);
 
     public global::Dalan.Identity.OAuth.MethodPolicy? Methods() => MethodPolicies.Parse(MethodPolicy);
 }
 
-internal sealed record ConsentRow(string ClientId, long OwnerUserId, string Scopes, bool Email, DateTimeOffset CreatedAt);
+/// <summary>AUTH-43, AUTH-61: what the user allowed a client: the scopes and the two ticks (email, phone).</summary>
+internal sealed record ConsentRow(string ClientId, long OwnerUserId, string Scopes, bool Email, DateTimeOffset CreatedAt, bool Phone);
 
 internal sealed record CodeRow(
     string ClientId, long UserId, string RedirectUri, string Challenge, string? Nonce, string Scopes, bool Email, bool Proxy,
-    DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt, DateTimeOffset? AuthTime, string? Amr, string? Acr);
+    DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt, DateTimeOffset? AuthTime, string? Amr, string? Acr, bool Phone);
 
 /// <summary>AUTH-68: what the login of a code proved: its time, its <c>amr</c> and the method policy it met.</summary>
 internal sealed record LoginProof(DateTimeOffset AuthTime, string[] Amr, MethodPolicy Met);
 
-internal sealed record TokenRow(string ClientId, long UserId, string Scopes, bool Email);
+/// <summary>AUTH-42, AUTH-61, AUTH-70: an access token: its client, user, scopes, ticks and the method policy its login met.</summary>
+internal sealed record TokenRow(string ClientId, long UserId, string Scopes, bool Email, bool Phone, string? Acr);
+
+/// <summary>
+/// AUTH-62: one refresh token. <see cref="CodeHash"/> is its family: every token made from one code. It keeps the login's
+/// <c>auth_time</c>, <c>amr</c> and met policy; a refresh is never a new login.
+/// </summary>
+internal sealed record RefreshRow(
+    byte[] CodeHash, string ClientId, long UserId, string Scopes, bool Email, bool Phone, DateTimeOffset? AuthTime, string? Amr,
+    string? Acr, DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt);
+
+/// <summary>AUTH-62: what a refresh token gave: the row (rotated), or why not.</summary>
+internal enum RefreshUse
+{
+    Spent,
+    Unknown,
+    OtherClient,
+    Expired,
+    Replayed,
+
+    /// <summary>The caller's check refused it (a wider scope); it was not spent.</summary>
+    Refused,
+}
 
 /// <summary>AUTH-40 to AUTH-43: the clients, consents, codes and access tokens. Secrets, codes and tokens are kept only as hashes.</summary>
 internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptionsMonitor<IdentityOptions> options, TimeProvider time)
@@ -43,7 +66,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age FROM identity.oauth_clients WHERE client_id = {clientId}
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed FROM identity.oauth_clients WHERE client_id = {clientId}
             """).FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -51,7 +74,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age FROM identity.oauth_clients
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed FROM identity.oauth_clients
             WHERE owner_user_id = {ownerUserId} ORDER BY client_id
             """).ToListAsync(cancellationToken);
     }
@@ -69,10 +92,13 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             VALUES ({clientId}, {ownerUserId}, {Hash(secret)}, {time.GetUtcNow()})
             ON CONFLICT (client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, secret_hash = EXCLUDED.secret_hash,
                 created_at = EXCLUDED.created_at, account_policy = DEFAULT,
-                method_policy = DEFAULT, max_auth_age = NULL
+                method_policy = DEFAULT, max_auth_age = NULL, phone_allowed = DEFAULT
             WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id
             """, cancellationToken);
-        return changed == 0 ? null : secret;
+        if (changed == 0) return null;
+        // AUTH-63: a name taken again by a new owner starts with no tokens of the old one.
+        await EndClientTokensAsync(db, clientId, cancellationToken);
+        return secret;
     }
 
     /// <summary>A new secret in place of the old one; null when the owner has no such client.</summary>
@@ -108,18 +134,52 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             """, cancellationToken) > 0;
     }
 
+    /// <summary>AUTH-61: whether the client may ask for the phone (scope <c>phone</c>); false when the owner has no such client.</summary>
+    public async Task<bool> SetPhoneAllowedAsync(string clientId, long ownerUserId, bool allowed, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var changed = await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET phone_allowed = {allowed} WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
+            """, cancellationToken) > 0;
+        // AUTH-63: turned off, the phone stops at once; a refresh checks the switch too.
+        if (changed && !allowed)
+        {
+            await db.Database.ExecuteSqlAsync($"UPDATE identity.oauth_tokens SET phone = false WHERE client_id = {clientId}", cancellationToken);
+        }
+
+        return changed;
+    }
+
+    /// <summary>AUTH-63: turning a client off ends every code and token it holds at once.</summary>
     public async Task<bool> TurnOffAsync(string clientId, long ownerUserId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Database.ExecuteSqlAsync(
+        var off = await db.Database.ExecuteSqlAsync(
             $"DELETE FROM identity.oauth_clients WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}", cancellationToken) > 0;
+        if (off) await EndClientTokensAsync(db, clientId, cancellationToken);
+        return off;
     }
+
+    private static async Task EndClientTokensAsync(IdentityDb db, string clientId, CancellationToken cancellationToken) =>
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity.oauth_codes WHERE client_id = {clientId};
+            DELETE FROM identity.oauth_tokens WHERE client_id = {clientId};
+            DELETE FROM identity.oauth_refresh_tokens WHERE client_id = {clientId};
+            """, cancellationToken);
+
+    /// <summary>AUTH-63: a suspended account: every code and token of every client ends at once.</summary>
+    public static async Task EndUserTokensAsync(IdentityDb db, long userId, CancellationToken cancellationToken) =>
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity.oauth_codes WHERE user_id = {userId};
+            DELETE FROM identity.oauth_tokens WHERE user_id = {userId};
+            DELETE FROM identity.oauth_refresh_tokens WHERE user_id = {userId};
+            """, cancellationToken);
 
     public async Task<ConsentRow?> FindConsentAsync(long userId, string clientId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ConsentRow>($"""
-            SELECT client_id, owner_user_id, scopes, email, created_at FROM identity.oauth_consents
+            SELECT client_id, owner_user_id, scopes, email, created_at, phone FROM identity.oauth_consents
             WHERE user_id = {userId} AND client_id = {clientId}
             """).FirstOrDefaultAsync(cancellationToken);
     }
@@ -128,32 +188,40 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ConsentRow>($"""
-            SELECT client_id, owner_user_id, scopes, email, created_at FROM identity.oauth_consents
+            SELECT client_id, owner_user_id, scopes, email, created_at, phone FROM identity.oauth_consents
             WHERE user_id = {userId} ORDER BY created_at
             """).ToListAsync(cancellationToken);
     }
 
-    public async Task SaveConsentAsync(long userId, string clientId, long ownerUserId, string scopes, bool email, CancellationToken cancellationToken)
+    public async Task SaveConsentAsync(
+        long userId, string clientId, long ownerUserId, string scopes, bool email, bool phone, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity.oauth_consents (user_id, client_id, owner_user_id, scopes, email, created_at)
-            VALUES ({userId}, {clientId}, {ownerUserId}, {scopes}, {email}, {time.GetUtcNow()})
+            INSERT INTO identity.oauth_consents (user_id, client_id, owner_user_id, scopes, email, phone, created_at)
+            VALUES ({userId}, {clientId}, {ownerUserId}, {scopes}, {email}, {phone}, {time.GetUtcNow()})
             ON CONFLICT (user_id, client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, scopes = EXCLUDED.scopes,
-                email = EXCLUDED.email, created_at = EXCLUDED.created_at
+                email = EXCLUDED.email, phone = EXCLUDED.phone, created_at = EXCLUDED.created_at
             """, cancellationToken);
     }
 
+    /// <summary>AUTH-43, AUTH-63: removing a site ends every code and token it holds for this user at once.</summary>
     public async Task<bool> RemoveConsentAsync(long userId, string clientId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Database.ExecuteSqlAsync(
+        var removed = await db.Database.ExecuteSqlAsync(
             $"DELETE FROM identity.oauth_consents WHERE user_id = {userId} AND client_id = {clientId}", cancellationToken) > 0;
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity.oauth_codes WHERE user_id = {userId} AND client_id = {clientId};
+            DELETE FROM identity.oauth_tokens WHERE user_id = {userId} AND client_id = {clientId};
+            DELETE FROM identity.oauth_refresh_tokens WHERE user_id = {userId} AND client_id = {clientId};
+            """, cancellationToken);
+        return removed;
     }
 
     /// <summary>AUTH-41: a new one-use code. Old codes go at the same time.</summary>
     public async Task<string> NewCodeAsync(
-        string clientId, long userId, string redirectUri, string challenge, string? nonce, string scopes, bool email, bool proxy,
+        string clientId, long userId, string redirectUri, string challenge, string? nonce, string scopes, bool email, bool phone, bool proxy,
         LoginProof? proof, CancellationToken cancellationToken)
     {
         var amr = proof is null ? null : string.Join(' ', proof.Amr);
@@ -165,9 +233,9 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_codes WHERE expires_at <= {now}", cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO identity.oauth_codes (code_hash, client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at,
-                auth_time, amr, acr)
+                auth_time, amr, acr, phone)
             VALUES ({Hash(code)}, {clientId}, {userId}, {redirectUri}, {challenge}, {nonce}, {scopes}, {email}, {proxy}, {expires},
-                {proof?.AuthTime}, {amr}, {acr})
+                {proof?.AuthTime}, {amr}, {acr}, {phone})
             """, cancellationToken);
         return code;
     }
@@ -176,7 +244,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<CodeRow>($"""
-            SELECT client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at, used_at, auth_time, amr, acr
+            SELECT client_id, user_id, redirect_uri, challenge, nonce, scopes, email, proxy, expires_at, used_at, auth_time, amr, acr, phone
             FROM identity.oauth_codes WHERE code_hash = {Hash(code)}
             """).FirstOrDefaultAsync(cancellationToken);
     }
@@ -193,12 +261,23 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         var spent = await db.Database.ExecuteSqlAsync($"""
             UPDATE identity.oauth_codes SET used_at = {now} WHERE code_hash = {hash} AND used_at IS NULL AND expires_at > {now}
             """, cancellationToken);
-        if (spent == 0) await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_tokens WHERE code_hash = {hash}", cancellationToken);
+        if (spent == 0) await EndFamilyAsync(db, hash, cancellationToken);
         return spent == 1;
     }
 
-    /// <summary>AUTH-42: a new access token for /oauth/userinfo. Old tokens go at the same time.</summary>
-    public async Task<string> NewTokenAsync(string code, CodeRow row, CancellationToken cancellationToken)
+    /// <summary>AUTH-62, AUTH-63: every access and refresh token made from one code ends.</summary>
+    private static async Task EndFamilyAsync(IdentityDb db, byte[] codeHash, CancellationToken cancellationToken) =>
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity.oauth_tokens WHERE code_hash = {codeHash};
+            DELETE FROM identity.oauth_refresh_tokens WHERE code_hash = {codeHash};
+            """, cancellationToken);
+
+    /// <summary>
+    /// AUTH-42: a new access token for /oauth/userinfo, in the family of <paramref name="codeHash"/>. AUTH-70: it keeps the
+    /// method policy its login met. Old tokens go at the same time.
+    /// </summary>
+    public async Task<string> NewTokenAsync(
+        byte[] codeHash, string clientId, long userId, string scopes, bool email, bool phone, string? acr, CancellationToken cancellationToken)
     {
         var token = NewSecret();
         var now = time.GetUtcNow();
@@ -206,8 +285,8 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_tokens WHERE expires_at <= {now}", cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity.oauth_tokens (token_hash, code_hash, client_id, user_id, scopes, email, expires_at)
-            VALUES ({Hash(token)}, {Hash(code)}, {row.ClientId}, {row.UserId}, {row.Scopes}, {row.Email}, {expires})
+            INSERT INTO identity.oauth_tokens (token_hash, code_hash, client_id, user_id, scopes, email, phone, acr, expires_at)
+            VALUES ({Hash(token)}, {codeHash}, {clientId}, {userId}, {scopes}, {email}, {phone}, {acr}, {expires})
             """, cancellationToken);
         return token;
     }
@@ -216,9 +295,80 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<TokenRow>($"""
-            SELECT client_id, user_id, scopes, email FROM identity.oauth_tokens
+            SELECT client_id, user_id, scopes, email, phone, acr FROM identity.oauth_tokens
             WHERE token_hash = {Hash(token)} AND expires_at > {time.GetUtcNow()}
             """).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// AUTH-62: a new refresh token in the family of <paramref name="codeHash"/>. Its end is <paramref name="expiresAt"/>: the
+    /// family lives <c>Identity:OAuthRefreshDays</c> from its login, and a rotation never makes it longer. Old rows go too.
+    /// </summary>
+    public async Task<string> NewRefreshAsync(
+        byte[] codeHash, string clientId, long userId, string scopes, bool email, bool phone, DateTimeOffset? authTime, string? amr,
+        string? acr, DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    {
+        var token = NewSecret();
+        var now = time.GetUtcNow();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_refresh_tokens WHERE expires_at <= {now}", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO identity.oauth_refresh_tokens (token_hash, code_hash, client_id, user_id, scopes, email, phone, auth_time, amr, acr,
+                created_at, expires_at)
+            VALUES ({Hash(token)}, {codeHash}, {clientId}, {userId}, {scopes}, {email}, {phone}, {authTime}, {amr}, {acr}, {now}, {expiresAt})
+            """, cancellationToken);
+        return token;
+    }
+
+    /// <summary>The end of a new refresh family: <c>Identity:OAuthRefreshDays</c> from now.</summary>
+    public DateTimeOffset RefreshEnd() => time.GetUtcNow().AddDays(options.CurrentValue.OAuthRefreshDays);
+
+    /// <summary>
+    /// AUTH-62: spends a refresh token of <paramref name="clientId"/>: only one call gets the row. A token that was already
+    /// spent comes again: it was copied, so its whole family ends (RFC 9700 4.14.2). Another client's token is refused and
+    /// left as it is.
+    /// </summary>
+    public async Task<(RefreshUse Use, RefreshRow? Row)> UseRefreshAsync(
+        string token, string clientId, Func<RefreshRow, bool> accept, CancellationToken cancellationToken)
+    {
+        var hash = Hash(token);
+        var now = time.GetUtcNow();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var row = await db.Database.SqlQuery<RefreshRow>($"""
+            SELECT code_hash, client_id, user_id, scopes, email, phone, auth_time, amr, acr, expires_at, used_at
+            FROM identity.oauth_refresh_tokens WHERE token_hash = {hash}
+            """).FirstOrDefaultAsync(cancellationToken);
+        if (row is null) return (RefreshUse.Unknown, null);
+        if (row.ClientId != clientId) return (RefreshUse.OtherClient, null);
+        if (row.ExpiresAt <= now) return (RefreshUse.Expired, null);
+        if (row.UsedAt is null && !accept(row)) return (RefreshUse.Refused, null);
+        var spent = row.UsedAt is null && await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_refresh_tokens SET used_at = {now} WHERE token_hash = {hash} AND used_at IS NULL
+            """, cancellationToken) == 1;
+        if (spent) return (RefreshUse.Spent, row);
+        await EndFamilyAsync(db, row.CodeHash, cancellationToken);
+        return (RefreshUse.Replayed, null);
+    }
+
+    /// <summary>
+    /// AUTH-63 (RFC 7009): ends a token of <paramref name="clientId"/>. A refresh token ends its whole family and its access
+    /// tokens; an access token ends alone. Unknown, or another client's: nothing changes (the caller answers 200 anyway).
+    /// </summary>
+    public async Task<bool> RevokeAsync(string token, string clientId, CancellationToken cancellationToken)
+    {
+        var hash = Hash(token);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var family = await db.Database.SqlQuery<byte[]>($"""
+            SELECT code_hash AS "Value" FROM identity.oauth_refresh_tokens WHERE token_hash = {hash} AND client_id = {clientId}
+            """).FirstOrDefaultAsync(cancellationToken);
+        if (family is not null)
+        {
+            await EndFamilyAsync(db, family, cancellationToken);
+            return true;
+        }
+
+        return await db.Database.ExecuteSqlAsync(
+            $"DELETE FROM identity.oauth_tokens WHERE token_hash = {hash} AND client_id = {clientId}", cancellationToken) > 0;
     }
 
     /// <summary>

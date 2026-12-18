@@ -158,7 +158,7 @@ Every ID token and userinfo answer SHALL have the claim named Dalan's issuer plu
 - **AND** the token has no phone number
 
 ### Requirement: AUTH-62 Refresh tokens
-With `offline_access` and consent, the token step SHALL also give an opaque, hashed refresh token (`Identity:OAuthRefreshDays`, start 30). Each use SHALL rotate it; a used one that comes again SHALL end its whole family and their access tokens (RFC 9700). A refresh SHALL check the client, consent, account and account policy again, else 400 `invalid_grant`; never widen scopes; keep the login's `auth_time`, `acr`, `amr`; carry no `nonce`.
+With `offline_access` and consent, the token step SHALL also give an opaque, hashed refresh token; its family (the tokens of one code) lives `Identity:OAuthRefreshDays` (30) from the login. Each use SHALL rotate it; a replay or a reused code SHALL end the family (RFC 9700). A refresh SHALL check the client, consent, account and policies again (else `invalid_grant`), never widen scopes, keep `auth_time`, `acr`, `amr`, and carry no `nonce`.
 
 #### Scenario: Replay
 - **GIVEN** a refresh token R1 that was swapped for R2
@@ -174,8 +174,21 @@ With `offline_access` and consent, the token step SHALL also give an opaque, has
 - **WHEN** the app refreshes an hour after the login
 - **THEN** the new ID token's `auth_time` is still the login's time
 
+#### Scenario: A wider scope
+- **WHEN** the app refreshes with a scope its login did not have
+- **THEN** the answer is 400 `invalid_scope` and the refresh token stays unused
+
+#### Scenario: A narrower scope
+- **WHEN** the app refreshes with `scope=profile`
+- **THEN** the access token has only `profile` and there is no ID token
+
+#### Scenario: A tick taken back
+- **GIVEN** Sara allowed her phone, then takes the tick back (or the app's phone switch is turned off)
+- **WHEN** the app refreshes
+- **THEN** the new tokens have no phone number
+
 ### Requirement: AUTH-63 Revocation and account changes
-`POST /oauth/revoke` (RFC 7009) SHALL end an access or refresh token of the calling client; an unknown token SHALL still be 200. Removing a consent, turning a client off, suspending or deleting the account SHALL end every token of that pair at once. A changed, removed or no longer verified contact SHALL show in userinfo at once, and the next refresh SHALL check the policy again.
+`POST /oauth/revoke` (RFC 7009) SHALL end an access token, or a refresh token with its family, of the calling client; an unknown token, or another client's, SHALL still be 200 and change nothing; wrong client authentication SHALL be 401 `invalid_client`. Removing a consent, turning a client off, suspending or deleting the account SHALL end every token of that pair at once. A changed or removed contact SHALL show in userinfo at once.
 
 #### Scenario: Revoke a refresh token
 - **WHEN** the app revokes its refresh token
@@ -184,6 +197,14 @@ With `offline_access` and consent, the token step SHALL also give an opaque, has
 #### Scenario: Consent removed
 - **WHEN** Sara removes `shop` from Sites you allowed
 - **THEN** every token `shop` holds for her stops working at once
+
+#### Scenario: Another client's token
+- **WHEN** `blog` revokes a refresh token of `shop`
+- **THEN** the answer is 200 and the token still works for `shop`
+
+#### Scenario: Suspension
+- **GIVEN** Sara's account is suspended, then the suspension is lifted
+- **THEN** none of her earlier tokens works again
 
 ### Requirement: AUTH-64 Logout
 Discovery SHALL list `end_session_endpoint` `/oauth/logout` (RP-Initiated Logout 1.0) with `id_token_hint`, `client_id`, `post_logout_redirect_uri` (exactly a registered logout address) and `state`. With a valid hint of this browser's user it SHALL ask "Log out of Dalan too?", end the session only on Yes, then return with `state`. A foreign address SHALL never be followed.

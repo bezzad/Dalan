@@ -17,10 +17,15 @@ using Microsoft.Extensions.Primitives;
 namespace Dalan.Identity.OAuth;
 
 /// <summary>What the consent screen posts: the query of its own address as the site sent it, and the person's answer.</summary>
-internal sealed record AuthorizeRequest(string? Query, string? Answer, bool Email);
+internal sealed record AuthorizeRequest(string? Query, string? Answer, bool Email, bool Phone = false);
 
-/// <summary>AUTH-41: what the consent screen shows. The phone is never here (AUTH-43).</summary>
-internal sealed record ConsentJson(string ClientId, string Url, string Name, string? Username, string? Email, string[] Scopes, bool AskEmail);
+/// <summary>
+/// AUTH-41: what the consent screen shows. AUTH-61: the user's own phone only when the app may ask for it (scope
+/// <c>phone</c> and the app's switch); its tick is off at first.
+/// </summary>
+internal sealed record ConsentJson(
+    string ClientId, string Url, string Name, string? Username, string? Email, string[] Scopes, bool AskEmail, string? Phone = null,
+    bool AskPhone = false);
 
 internal sealed record ConsentAnswer(ConsentJson Consent);
 
@@ -119,7 +124,10 @@ internal static partial class AuthorizeEndpoints
 
         var granted = Scopes.Known(scopes);
         var askEmail = granted.Contains(Scopes.Email) && user.Email is not null;
+        // AUTH-61: the phone only with its scope, the app's switch and (below) the user's tick.
+        var askPhone = granted.Contains(Scopes.Phone) && clientOn && client!.PhoneAllowed && user.Phone is not null;
         bool email;
+        var phone = false;
         LoginProof? proof = null;
         if (addingPasskey)
         {
@@ -190,14 +198,17 @@ internal static partial class AuthorizeEndpoints
                     {
                         if (silent) return await EndAsync(store, key, redirect!, state, "consent_required", http);
                         return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, siteUrl, user.DisplayName, user.Username,
-                            user.Email, granted, askEmail)));
+                            user.Email, granted, askEmail, askPhone ? user.Phone : null, askPhone)));
                     }
 
                     email = consent.Email && askEmail;
+                    phone = consent.Phone && askPhone;
                     break;
                 case "allow":
                     email = body.Email && askEmail;
-                    await store.SaveConsentAsync(userId, clientId!, site.OwnerUserId, string.Join(' ', granted), email, http.RequestAborted);
+                    phone = body.Phone && askPhone;
+                    await store.SaveConsentAsync(userId, clientId!, site.OwnerUserId, string.Join(' ', granted), email, phone,
+                        http.RequestAborted);
                     break;
                 default:
                     return AuthJson.BadRequest("bad_request", "The answer must be \"allow\", \"deny\" or null.");
@@ -207,7 +218,7 @@ internal static partial class AuthorizeEndpoints
         }
 
         var code = await store.NewCodeAsync(clientId!, userId, redirect!, challenge, One(query, "nonce"), string.Join(' ', granted), email,
-            kind == ReturnKind.Proxy, proof, http.RequestAborted);
+            phone, kind == ReturnKind.Proxy, proof, http.RequestAborted);
         return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state }))));
     }
 
@@ -245,14 +256,19 @@ internal static partial class AuthorizeEndpoints
     private static partial Regex ChallengePattern();
 }
 
-/// <summary>AUTH-42, AUTH-43: the scopes Dalan knows; any other is left out, as OpenID Connect says.</summary>
+/// <summary>
+/// AUTH-42, AUTH-43, AUTH-61, AUTH-62: the scopes Dalan knows; any other is left out, as OpenID Connect says.
+/// <c>offline_access</c> asks for a refresh token; the consent screen names it.
+/// </summary>
 internal static class Scopes
 {
     public const string OpenId = "openid";
     public const string Profile = "profile";
     public const string Email = "email";
+    public const string Phone = "phone";
+    public const string OfflineAccess = "offline_access";
 
-    private static readonly string[] All = [OpenId, Profile, Email];
+    public static readonly string[] All = [OpenId, Profile, Email, Phone, OfflineAccess];
 
     public static string[] Known(IEnumerable<string> asked) => [.. All.Where(asked.Contains)];
 

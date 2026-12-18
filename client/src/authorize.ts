@@ -149,10 +149,13 @@ export function authorizeScreen(app: App): HTMLElement {
   function ask(consent: Consent): void {
     const host = hostOf(consent.url);
     const email = h("input", { id: "consent-email", type: "checkbox" });
+    // AUTH-61: off at first; the phone goes only when the person ticks it.
+    const phone = h("input", { id: "consent-phone", type: "checkbox" });
+    const askPhone = consent.ask_phone === true && !!consent.phone;
     const buttons: HTMLButtonElement[] = [];
     const answer = (value: "allow" | "deny") => {
       buttons.forEach(button => { button.disabled = true; });
-      api.authorize(query, value, email.checked)
+      api.authorize(query, value, email.checked, askPhone && phone.checked)
         .then(show)
         .catch(failure => {
           buttons.forEach(button => { button.disabled = false; });
@@ -162,7 +165,7 @@ export function authorizeScreen(app: App): HTMLElement {
     buttons.push(
       h("button", { type: "button", class: "primary", onclick: () => answer("allow") }, t("consentAllow")),
       h("button", { type: "button", onclick: () => answer("deny") }, t("consentDeny")));
-    const items = consentItems(consent.scopes).map(key => h("li", {}, glyph(key === "consentName" ? "profile" : "key"),
+    const items = consentItems(consent.scopes).map(key => h("li", {}, glyph(key === "consentName" ? "profile" : key === "consentOffline" ? "lock" : "key"),
       h("span", {}, key === "consentName" ? t(key).replace("{name}", consent.name) : t(key))));
     card.replaceChildren(
       h("h1", {}, t("consentTitle").replace("{site}", "⁨" + host + "⁩")),
@@ -172,7 +175,9 @@ export function authorizeScreen(app: App): HTMLElement {
       h("ul", { class: "ticks" }, ...items),
       ...(consent.ask_email && consent.email ? [h("label", { class: "check", for: "consent-email" }, email,
         h("span", {}, t("consentEmail").replace("{email}", "⁨" + consent.email + "⁩")))] : []),
-      h("p", { class: "note" }, t("consentNoPhone")),
+      ...(askPhone ? [h("label", { class: "check", for: "consent-phone" }, phone,
+        h("span", {}, t("consentPhone").replace("{phone}", "⁨" + consent.phone + "⁩")))] : []),
+      h("p", { class: "note" }, t(askPhone ? "consentRemoveLater" : "consentNoPhone")),
       h("div", { class: "row" }, ...buttons));
   }
 

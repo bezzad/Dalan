@@ -121,7 +121,12 @@ internal sealed class UserAdmin(
 
         // First the memory, so the session token stops before the call returns; then every device's refresh token.
         suspendedUsers.Set(userId, suspended);
-        if (suspended) await db.Sessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        if (suspended)
+        {
+            await db.Sessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+            // AUTH-63: every Login with Dalan token of the account ends too, so a lifted suspension brings none back.
+            await OAuth.OAuthStore.EndUserTokensAsync(db, userId, cancellationToken);
+        }
         return await FindAsync(db, userId, cancellationToken);
     }
 

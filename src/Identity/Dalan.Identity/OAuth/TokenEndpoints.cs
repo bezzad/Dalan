@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dalan.Admin.Contracts;
 using Dalan.Identity.Data;
 using Dalan.Identity.Users;
@@ -18,7 +20,14 @@ namespace Dalan.Identity.OAuth;
 /// <summary>An error as OAuth 2.0 writes it (RFC 6749 section 5.2).</summary>
 internal sealed record OAuthErrorJson(string Error, string ErrorDescription);
 
-internal sealed record TokenJson(string AccessToken, string TokenType, int ExpiresIn, string IdToken, string Scope);
+/// <summary>
+/// AUTH-42: the token answer. AUTH-62: <see cref="RefreshToken"/> only with <c>offline_access</c>; <see cref="IdToken"/> only
+/// when the scope has <c>openid</c> (a refresh may ask for less).
+/// </summary>
+internal sealed record TokenJson(
+    string AccessToken, string TokenType, int ExpiresIn,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdToken, string Scope,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefreshToken);
 
 /// <summary>AUTH-42: what a library reads first. Fixed, but for the addresses.</summary>
 internal sealed record DiscoveryJson(
@@ -26,17 +35,31 @@ internal sealed record DiscoveryJson(
     string[] ResponseTypesSupported, string[] ResponseModesSupported, string[] GrantTypesSupported, string[] SubjectTypesSupported,
     string[] IdTokenSigningAlgValuesSupported, string[] ScopesSupported, string[] TokenEndpointAuthMethodsSupported,
     string[] ClaimsSupported, string[] CodeChallengeMethodsSupported, string[] AcrValuesSupported, bool ClaimsParameterSupported,
-    string[] AmrValuesSupported, string[] PromptValuesSupported);
+    string[] AmrValuesSupported, string[] PromptValuesSupported, string RevocationEndpoint,
+    string[] RevocationEndpointAuthMethodsSupported);
 
 /// <summary>
-/// AUTH-42: the token step, the ID token, user info, discovery and the keys: standard OpenID Connect (authorization code with
-/// PKCE, confidential clients, no refresh token), so every library works. AUTH-43: only the claims the person agreed to.
+/// AUTH-70: the policy evidence of one login for one client, about the account, never its address or number. A missing claim
+/// is never "verified": every value is written, true or false.
+/// </summary>
+internal sealed record PolicyEvidence(
+    string AccountRequirement, bool AccountSatisfied, string AuthenticationRequirement, bool AuthenticationSatisfied,
+    bool EmailVerified, bool PhoneVerified);
+
+/// <summary>
+/// AUTH-42: the token step (authorization code with PKCE, AUTH-62 refresh), the ID token, user info, discovery, the keys and
+/// (AUTH-63, RFC 7009) revocation: standard OpenID Connect, so every library works. AUTH-43, AUTH-61: only the claims the
+/// person agreed to. The access and refresh tokens are opaque (only their hashes are kept).
 /// </summary>
 internal static class TokenEndpoints
 {
+    public const string AuthorizationCode = "authorization_code";
+    public const string RefreshToken = "refresh_token";
+
     public static void MapTokens(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/oauth/token", TokenAsync);
+        endpoints.MapPost("/oauth/revoke", RevokeAsync);
         endpoints.MapMethods("/oauth/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfoAsync);
         endpoints.MapGet("/.well-known/openid-configuration", (IConfiguration configuration) => AuthJson.Ok(Discovery(Issuer(configuration))));
         endpoints.MapGet("/oauth/jwks", (OAuthKey key) => AuthJson.Ok(key.Jwks));
@@ -45,15 +68,21 @@ internal static class TokenEndpoints
     /// <summary>Dalan's own address (Admin:SiteUrl), with no slash at the end: the issuer of every ID token.</summary>
     public static string Issuer(IConfiguration configuration) => (configuration["Admin:SiteUrl"] ?? "").TrimEnd('/');
 
+    /// <summary>AUTH-70: the name of the policy claim: Dalan's issuer plus <c>/policy</c> (<c>https://dalanet.ir/policy</c>).</summary>
+    public static string PolicyClaim(string issuer) => $"{issuer}/policy";
+
+    private static readonly string[] ClientAuthMethods = ["client_secret_basic", "client_secret_post"];
+
     private static DiscoveryJson Discovery(string issuer) => new(
         issuer, $"{issuer}/oauth/authorize", $"{issuer}/oauth/token", $"{issuer}/oauth/userinfo", $"{issuer}/oauth/jwks",
-        ["code"], ["query"], ["authorization_code"], ["pairwise"], [SecurityAlgorithms.EcdsaSha256],
-        [Scopes.OpenId, Scopes.Profile, Scopes.Email], ["client_secret_basic", "client_secret_post"],
-        ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "acr", "amr", "name", "preferred_username", "email", "email_verified"],
+        ["code"], ["query"], [AuthorizationCode, RefreshToken], ["pairwise"], [SecurityAlgorithms.EcdsaSha256],
+        Scopes.All, ClientAuthMethods,
+        ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "acr", "amr", "name", "preferred_username", "email", "email_verified",
+            "phone_number", "phone_number_verified", PolicyClaim(issuer)],
         ["S256"],
         // AUTH-59, AUTH-68: the acr of each method policy; the claims parameter is not read; every amr value Dalan may give.
         [.. MethodPolicies.AllNames.Select(name => MethodPolicies.Acr(issuer, MethodPolicies.Parse(name)!.Value))], false,
-        [.. AuthenticationMethods.All], ["none", "login", "consent"]);
+        [.. AuthenticationMethods.All], ["none", "login", "consent"], $"{issuer}/oauth/revoke", ClientAuthMethods);
 
     private static async Task<IResult> TokenAsync(
         HttpContext http, OAuthStore store, OAuthKey key, ISiteDirectory sites, IAccessLog accessLog,
@@ -62,22 +91,20 @@ internal static class TokenEndpoints
         NoStore(http);
         if (!http.Request.HasFormContentType) return Error("invalid_request", "Send the form as application/x-www-form-urlencoded.");
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
-        if (form["grant_type"] != "authorization_code")
-            return Error("unsupported_grant_type", "Only grant_type=authorization_code is supported. There are no refresh tokens.");
+        var grant = form["grant_type"].ToString();
+        if (grant is not (AuthorizationCode or RefreshToken))
+            return Error("unsupported_grant_type", "Only grant_type=authorization_code and grant_type=refresh_token are supported.");
 
         // The spec (AUTH-42) answers a wrong secret like a wrong code: 400 invalid_grant.
-        var (clientId, secret) = ClientOf(http, form);
-        var client = clientId is null ? null : await store.FindClientAsync(clientId, http.RequestAborted);
-        var site = client is null ? null : await sites.FindAsync(client.ClientId, http.RequestAborted);
-        if (client is null || site is null || site.OwnerUserId != client.OwnerUserId || secret is null
-            || !CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash))
-        {
+        if (await ClientAsync(http, form, store, sites) is not { } client)
             return Error("invalid_grant", "The client id or the secret is wrong, or Login with Dalan is off for this site.");
-        }
 
         // ADM-01: the site's server is the owner's; its address is recorded.
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
             http.RequestAborted);
+        var issuer = Issuer(configuration);
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        if (grant == RefreshToken) return await RefreshAsync(http, form, client, store, key, db, options, issuer, time);
 
         var code = form["code"].ToString();
         var row = code.Length == 0 ? null : await store.FindCodeAsync(code, http.RequestAborted);
@@ -86,43 +113,136 @@ internal static class TokenEndpoints
         if (!await store.SpendCodeAsync(code, http.RequestAborted)) return BadGrant();
         if (form["redirect_uri"] != row.RedirectUri || !Pkce.Matches(form["code_verifier"].ToString(), row.Challenge)) return BadGrant();
 
-        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
         // AUTH-57: checked again here, so a policy made stronger, or a contact removed, after the code stops the tokens.
         if (user is null) return BadGrant();
+        if (PolicyRefusal(client, user, row.Acr) is { } refusal) return refusal;
+
+        var family = OAuthStore.Hash(code);
+        var phone = row.Phone && client.PhoneAllowed;
+        string? refresh = null;
+        // AUTH-62: a refresh token only with offline_access, which the consent screen named.
+        if (row.Scopes.Split(' ').Contains(Scopes.OfflineAccess))
+        {
+            refresh = await store.NewRefreshAsync(family, client.ClientId, user.Id, row.Scopes, row.Email, phone, row.AuthTime, row.Amr,
+                row.Acr, store.RefreshEnd(), http.RequestAborted);
+        }
+
+        return await IssueAsync(http, store, key, options, time, issuer, client, user, family, row.Scopes, row.Email, phone, row.Nonce,
+            row.AuthTime, row.Amr, row.Acr, refresh);
+    }
+
+    /// <summary>
+    /// AUTH-62: a refresh token for new tokens. It rotates; one that comes twice ends its family. The client, the consent, the
+    /// account and both policies are checked again; the scope may only shrink; the login's <c>auth_time</c>, <c>amr</c> and
+    /// <c>acr</c> stay (a refresh is not a new login); there is no <c>nonce</c>.
+    /// </summary>
+    private static async Task<IResult> RefreshAsync(
+        HttpContext http, IFormCollection form, ClientRow client, OAuthStore store, OAuthKey key, IdentityDb db,
+        IOptionsMonitor<IdentityOptions> options, string issuer, TimeProvider time)
+    {
+        var token = form["refresh_token"].ToString();
+        if (token.Length == 0) return Error("invalid_request", "Send refresh_token.");
+        string[]? asked = form.ContainsKey("scope") ? form["scope"].ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries) : null;
+
+        var (use, row) = await store.UseRefreshAsync(token, client.ClientId,
+            have => asked is null || asked.All(have.Scopes.Split(' ').Contains), http.RequestAborted);
+        if (use == RefreshUse.Refused) return Error("invalid_scope", "A refresh may ask only for the scopes of the first login, or fewer.");
+        if (use != RefreshUse.Spent || row is null) return BadRefresh();
+
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
+        var consent = user is null ? null : await store.FindConsentAsync(user.Id, client.ClientId, http.RequestAborted);
+        if (user is null || consent is null || consent.OwnerUserId != client.OwnerUserId || !Scopes.Covers(consent.Scopes, row.Scopes.Split(' ')))
+            return BadRefresh();
+        if (PolicyRefusal(client, user, row.Acr) is { } refusal) return refusal;
+
+        // AUTH-61, AUTH-63: a tick taken back on the consent, or the app's phone switch turned off, stops that claim.
+        var email = row.Email && consent.Email;
+        var phone = row.Phone && consent.Phone && client.PhoneAllowed;
+        var refresh = await store.NewRefreshAsync(row.CodeHash, client.ClientId, user.Id, row.Scopes, email, phone, row.AuthTime, row.Amr,
+            row.Acr, row.ExpiresAt, http.RequestAborted);
+        var scopes = asked is null ? row.Scopes : string.Join(' ', Scopes.All.Where(asked.Contains));
+        return await IssueAsync(http, store, key, options, time, issuer, client, user, row.CodeHash, scopes, email, phone, null,
+            row.AuthTime, row.Amr, row.Acr, refresh);
+    }
+
+    /// <summary>AUTH-57, AUTH-58: the account must meet the client's account policy now, and the login its method policy now.</summary>
+    private static IResult? PolicyRefusal(ClientRow client, User user, string? acr)
+    {
         if (client.Policy() is not { } policy || !AccountPolicies.IsMet(policy, user))
             return Error("invalid_grant", "The account no longer meets this client's account policy. Log the person in again.");
-        // AUTH-58: a method policy made stronger after the code needs a new login.
-        if (row.Acr is { } metName && (client.Methods() is not { } methods || MethodPolicies.Parse(metName) is not { } met
+        // AUTH-58: a method policy made stronger after the login needs a new login.
+        if (acr is { } metName && (client.Methods() is not { } methods || MethodPolicies.Parse(metName) is not { } met
             || !MethodPolicies.Covers(met, methods)))
         {
             return Error("invalid_grant", "The login no longer meets this client's authentication policy. Log the person in again.");
         }
 
+        return null;
+    }
+
+    /// <summary>The access token and, with <c>openid</c>, the ID token of one login.</summary>
+    private static async Task<IResult> IssueAsync(
+        HttpContext http, OAuthStore store, OAuthKey key, IOptionsMonitor<IdentityOptions> options, TimeProvider time, string issuer,
+        ClientRow client, User user, byte[] family, string scopes, bool email, bool phone, string? nonce, DateTimeOffset? authTime,
+        string? amr, string? acr, string? refresh)
+    {
         var minutes = options.CurrentValue.OAuthTokenMinutes;
         var now = time.GetUtcNow();
-        var claims = Claims(key, client.ClientId, user, row.Scopes, row.Email);
-        if (row.Nonce is not null) claims["nonce"] = row.Nonce;
-        // AUTH-68: what the login really proved, kept with the code.
-        if (row.AuthTime is { } authTime) claims["auth_time"] = authTime.ToUnixTimeSeconds();
-        if (row.Acr is { } acr && MethodPolicies.Parse(acr) is { } metPolicy) claims["acr"] = MethodPolicies.Acr(Issuer(configuration), metPolicy);
-        if (row.Amr is { } amr) claims["amr"] = amr.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        string? idToken = null;
+        if (scopes.Split(' ').Contains(Scopes.OpenId))
         {
-            Issuer = Issuer(configuration),
-            Audience = client.ClientId,
-            Claims = claims,
-            IssuedAt = now.UtcDateTime,
-            NotBefore = now.UtcDateTime,
-            Expires = now.AddMinutes(minutes).UtcDateTime,
-            SigningCredentials = new SigningCredentials(key.Key, SecurityAlgorithms.EcdsaSha256),
-        });
-        var accessToken = await store.NewTokenAsync(code, row, http.RequestAborted);
-        return AuthJson.Ok(new TokenJson(accessToken, "Bearer", minutes * 60, idToken, row.Scopes));
+            var claims = Claims(key, issuer, client, user, scopes, email, phone, acr);
+            if (nonce is not null) claims["nonce"] = nonce;
+            // AUTH-68: what the login really proved, kept with the code and the refresh token.
+            if (authTime is { } at) claims["auth_time"] = at.ToUnixTimeSeconds();
+            if (acr is { } met && MethodPolicies.Parse(met) is { } metPolicy) claims["acr"] = MethodPolicies.Acr(issuer, metPolicy);
+            if (amr is { } methods) claims["amr"] = methods.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+            {
+                Issuer = issuer,
+                Audience = client.ClientId,
+                Claims = claims,
+                IssuedAt = now.UtcDateTime,
+                NotBefore = now.UtcDateTime,
+                Expires = now.AddMinutes(minutes).UtcDateTime,
+                SigningCredentials = new SigningCredentials(key.Key, SecurityAlgorithms.EcdsaSha256),
+            });
+        }
+
+        var accessToken = await store.NewTokenAsync(family, client.ClientId, user.Id, scopes, email, phone, acr, http.RequestAborted);
+        return AuthJson.Ok(new TokenJson(accessToken, "Bearer", minutes * 60, idToken, scopes, refresh));
+    }
+
+    /// <summary>
+    /// AUTH-63 (RFC 7009): the client ends one of its own tokens. A refresh token ends its family and their access tokens.
+    /// Unknown, or another client's token: 200 too, so the answer tells nothing. Wrong client authentication: 401
+    /// <c>invalid_client</c> (RFC 6749 section 5.2).
+    /// </summary>
+    private static async Task<IResult> RevokeAsync(HttpContext http, OAuthStore store, ISiteDirectory sites, IAccessLog accessLog)
+    {
+        NoStore(http);
+        if (!http.Request.HasFormContentType) return Error("invalid_request", "Send the form as application/x-www-form-urlencoded.");
+        var form = await http.Request.ReadFormAsync(http.RequestAborted);
+        if (await ClientAsync(http, form, store, sites) is not { } client)
+        {
+            if (http.Request.Headers.Authorization.ToString().StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+                http.Response.Headers.WWWAuthenticate = "Basic realm=\"dalan\"";
+            return Results.Json(new OAuthErrorJson("invalid_client", "The client id or the secret is wrong, or Login with Dalan is off for this site."),
+                AuthJson.Options, statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
+            http.RequestAborted);
+        var token = form["token"].ToString();
+        if (token.Length == 0) return Error("invalid_request", "Send the token to end in the form field token.");
+        await store.RevokeAsync(token, client.ClientId, http.RequestAborted);
+        return Results.Ok();
     }
 
     private static async Task<IResult> UserInfoAsync(
-        HttpContext http, OAuthStore store, OAuthKey key, ISiteDirectory sites, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory)
+        HttpContext http, OAuthStore store, OAuthKey key, ISiteDirectory sites, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory,
+        IConfiguration configuration)
     {
         NoStore(http);
         var header = http.Request.Headers.Authorization.ToString();
@@ -132,7 +252,8 @@ internal static class TokenEndpoints
         var user = row is null ? null
             : await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
         var site = row is null ? null : await sites.FindAsync(row.ClientId, http.RequestAborted);
-        if (row is null || user is null || site is null)
+        var client = row is null ? null : await store.FindClientAsync(row.ClientId, http.RequestAborted);
+        if (row is null || user is null || site is null || client is null || client.OwnerUserId != site.OwnerUserId)
         {
             http.Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
             return Results.Json(new OAuthErrorJson("invalid_token", "The access token is wrong or has ended. Log the person in again."),
@@ -141,14 +262,21 @@ internal static class TokenEndpoints
 
         await accessLog.RecordAsync(AccessActor.User, site.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
             http.RequestAborted);
-        return Results.Json(Claims(key, row.ClientId, user, row.Scopes, row.Email), AuthJson.Options);
+        // AUTH-63: the account as it is now: a changed, removed or no longer verified contact shows at once.
+        return Results.Json(Claims(key, Issuer(configuration), client, user, row.Scopes, row.Email, row.Phone && client.PhoneAllowed, row.Acr),
+            AuthJson.Options);
     }
 
-    /// <summary>AUTH-43: the site's own user id, the name with "profile", the email only with "email" when the person ticked it.</summary>
-    public static Dictionary<string, object> Claims(OAuthKey key, string clientId, User user, string scopes, bool email)
+    /// <summary>
+    /// AUTH-43, AUTH-61: the client's own user id; the name with <c>profile</c>; the email with <c>email</c> and the user's
+    /// tick; the phone with <c>phone</c>, the app's switch and the user's tick. <c>*_verified</c> is true only with Dalan's own
+    /// proof (AUTH-48). AUTH-70: the policy claim, always.
+    /// </summary>
+    public static Dictionary<string, object> Claims(
+        OAuthKey key, string issuer, ClientRow client, User user, string scopes, bool email, bool phone, string? acr)
     {
         var given = scopes.Split(' ');
-        var claims = new Dictionary<string, object> { ["sub"] = key.Subject(clientId, user.Id) };
+        var claims = new Dictionary<string, object> { ["sub"] = key.Subject(client.ClientId, user.Id) };
         if (given.Contains(Scopes.Profile))
         {
             claims["name"] = user.DisplayName;
@@ -158,11 +286,45 @@ internal static class TokenEndpoints
         if (email && given.Contains(Scopes.Email) && user.Email is { } address)
         {
             claims["email"] = address;
-            // Every email of Dalan was proved with a code or by GitHub (AUTH-24, AUTH-28).
-            claims["email_verified"] = true;
+            claims["email_verified"] = AccountPolicies.EmailOf(user) == ContactState.Verified;
         }
 
+        if (phone && given.Contains(Scopes.Phone) && user.Phone is { } number)
+        {
+            // E.164, as Dalan keeps it.
+            claims["phone_number"] = number;
+            claims["phone_number_verified"] = AccountPolicies.PhoneOf(user) == ContactState.Verified;
+        }
+
+        claims[PolicyClaim(issuer)] = JsonSerializer.SerializeToElement(Evidence(client, user, acr), AuthJson.Options);
         return claims;
+    }
+
+    /// <summary>
+    /// AUTH-70: the client's current requirements and whether this account and this login meet them. A login with no known
+    /// method policy (a code from before AUTH-68) does not meet one: never guessed.
+    /// </summary>
+    public static PolicyEvidence Evidence(ClientRow client, User user, string? acr) => new(
+        client.AccountPolicy,
+        client.Policy() is { } account && AccountPolicies.IsMet(account, user),
+        client.MethodPolicy,
+        client.Methods() is { } needed && MethodPolicies.Parse(acr) is { } met && MethodPolicies.Covers(met, needed),
+        AccountPolicies.EmailOf(user) == ContactState.Verified,
+        AccountPolicies.PhoneOf(user) == ContactState.Verified);
+
+    /// <summary>
+    /// AUTH-42: the client of this call (its site still the owner's) when its secret matches; else null. RFC 6749 section
+    /// 2.3.1: Basic auth or the form.
+    /// </summary>
+    private static async Task<ClientRow?> ClientAsync(HttpContext http, IFormCollection form, OAuthStore store, ISiteDirectory sites)
+    {
+        var (clientId, secret) = ClientOf(http, form);
+        var client = clientId is null ? null : await store.FindClientAsync(clientId, http.RequestAborted);
+        var site = client is null ? null : await sites.FindAsync(client.ClientId, http.RequestAborted);
+        return client is null || site is null || site.OwnerUserId != client.OwnerUserId || secret is null
+            || !CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash)
+            ? null
+            : client;
     }
 
     /// <summary>RFC 6749 section 2.3.1: Basic auth (each part form-encoded), or client_id and client_secret in the form.</summary>
@@ -187,6 +349,9 @@ internal static class TokenEndpoints
     }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    private static IResult BadRefresh() =>
+        Error("invalid_grant", "The refresh token is wrong, used, revoked or old, or it is another client's. Log the person in again.");
 
     private static IResult BadGrant() =>
         Error("invalid_grant", "The code is wrong, used or old, or redirect_uri or code_verifier does not match. Log the person in again.");

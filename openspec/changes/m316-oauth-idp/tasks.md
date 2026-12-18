@@ -11,10 +11,10 @@
 ## 2. Policies and user flow
 - [x] 2.1 Account policy check at authorize, token (AUTH-57); refresh (AUTH-62) must call `AccountPolicies.IsMet`
 - [x] 2.2 Missing-step flow A to F in `authorize.ts`, step-up, loop guard (AUTH-60, AUTH-69); impossible settings (AUTH-67, server; the dashboard part is CLI-190)
-- [ ] 2.3 Claims and the policy claim, `phone` scope (AUTH-61, AUTH-70)
+- [x] 2.3 Claims and the policy claim, `phone` scope (AUTH-61, AUTH-70); the app's phone switch is an owner API until CLI-190
 
 ## 3. Tokens
-- [ ] 3.1 Refresh with rotation and replay (AUTH-62); revoke and account events (AUTH-63)
+- [x] 3.1 Refresh with rotation and replay (AUTH-62); revoke and account events (AUTH-63)
 - [ ] 3.2 Logout (AUTH-64); key rotation and the separate sub key (AUTH-65)
 
 ## 4. Dashboard, docs, showcase
