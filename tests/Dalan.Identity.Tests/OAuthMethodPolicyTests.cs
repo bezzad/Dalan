@@ -255,11 +255,12 @@ public class OAuthMethodPolicyTests(PostgresServer postgres)
     {
         await using var app = await StartSitesAsync(postgres);
         var (owner, _) = await ClientAsync(app);
-        (await SetMethodAsync(owner, "EMAIL_AUTHENTICATION", 600)).EnsureSuccessStatusCode();
+        (await SetMethodAsync(owner, "EMAIL_AUTHENTICATION", 300)).EnsureSuccessStatusCode();
         var browser = await app.LoginByEmailAsync("sara@example.com");
 
         var fresh = await JsonAsync(await AuthorizeAsync(browser, Query()));
-        app.Time.Advance(TimeSpan.FromMinutes(20));
+        // Older than the app's 300 seconds, younger than the session token (15 minutes).
+        app.Time.Advance(TimeSpan.FromMinutes(6));
         var old = await StepAsync(await AuthorizeAsync(browser, Query(state: "st-2")));
 
         Assert.True(fresh.TryGetProperty("consent", out _), fresh.ToString());
@@ -483,6 +484,8 @@ public class OAuthMethodPolicyTests(PostgresServer postgres)
         await SetAccountAsync(owner, "VERIFIED_EMAIL");
         await app.LoginByEmailAsync("taken@example.com", "Other");
         var (browser, userId) = await app.LoginAsync();
+        // Past the wait between two codes to one address (the other account's login sent one).
+        app.Time.Advance(TimeSpan.FromSeconds(61));
 
         (await DalanApp.AskEmailCodeAsync(browser, "taken@example.com")).EnsureSuccessStatusCode();
         var refused = await browser.PostAsJsonAsync("/api/account/email",

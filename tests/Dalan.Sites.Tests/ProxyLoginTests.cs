@@ -283,6 +283,7 @@ public class ProxyLoginTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-57")]
+    [Trait("Rule", "AUTH-60")]
     [Trait("Rule", "SITE-26")]
     public async Task AUTH57_the_proxy_login_keeps_the_site_clients_account_policy()
     {
@@ -299,7 +300,7 @@ public class ProxyLoginTests(PostgresServer postgres)
             .EnsureSuccessStatusCode();
         var callback = await visitor.GetAsync(back.PathAndQuery, Cancel);
 
-        // A new visit is refused on Dalan's page: Sara has no verified email.
+        // A new visit stops on Dalan's page at the missing step (AUTH-60): Sara has no verified email.
         var again = app.Visitor("shop");
         var second = (await again.GetAsync("/cart", Cancel)).Headers.Location!;
         using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/authorize")
@@ -311,8 +312,9 @@ public class ProxyLoginTests(PostgresServer postgres)
 
         Assert.False(callback.Headers.TryGetValues("Set-Cookie", out var cookies)
             && cookies.Any(c => c.StartsWith("__Host-dalan_login=", StringComparison.Ordinal)));
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.Equal("verified_email_required",
-            (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        var step = (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("step");
+        Assert.Equal("account", step.GetProperty("reason").GetString());
+        Assert.Equal("add_email", step.GetProperty("choices")[0].GetString());
     }
 }
