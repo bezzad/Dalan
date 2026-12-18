@@ -29,8 +29,7 @@ model. A chat's or thread's own pick SHALL NOT change it (CON-32). With no saved
 ## MODIFIED Requirements
 
 ### Requirement: CON-64 The default Codex account and one chat's account
-⚙︎ Settings SHALL set the default Codex account, which only Codex chats made after it changes use; no open chat
-SHALL move. Making a Codex account the default SHALL also make Codex the default engine, so it is the one default (CON-321).
+⚙︎ Settings SHALL set the default Codex account for new Codex chats only; no open chat SHALL move. Making a Codex account the default SHALL also make Codex the default engine, so it is the one default (CON-321).
 A chat on Codex SHALL show its
 Codex account beside its state, as a button that lists the Codex accounts; a pick SHALL switch only that chat, from its
 next message, and SHALL NOT change the default Codex account. A chat SHALL reopen on the Codex account it last ran on.
