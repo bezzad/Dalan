@@ -1,0 +1,27 @@
+## 0. Audit and rules (this change)
+- [x] 0.1 Audit of the current provider; `docs/implementation/oauth-progress.md`
+- [x] 0.2 Rules AUTH-56 to AUTH-71, CLI-190 to CLI-192; AUTH-42, AUTH-43 changed
+- [x] 0.3 One skipped test per new rule (`OAuthIdpPendingTests.cs`), so DEL-02 holds
+
+## 1. Provider core (next milestone)
+- [ ] 1.1 Apps table and migration (AUTH-56); policies on both client kinds, old rows ANY (AUTH-57)
+- [ ] 1.2 Proof log per session; amr, acr, auth_time, prompt, max_age (AUTH-58, AUTH-59)
+- [ ] 1.3 invalid_client 401, iss in the response, rate limits, proof log, amr (AUTH-59, AUTH-66, AUTH-68, AUTH-71)
+
+## 2. Policies and user flow
+- [ ] 2.1 Account policy check at authorize, token, refresh (AUTH-57)
+- [ ] 2.2 Missing-step flow A to F in `authorize.ts`, step-up, loop guard (AUTH-60, AUTH-69); impossible settings (AUTH-67)
+- [ ] 2.3 Claims and the policy claim, `phone` scope (AUTH-61, AUTH-70)
+
+## 3. Tokens
+- [ ] 3.1 Refresh with rotation and replay (AUTH-62); revoke and account events (AUTH-63)
+- [ ] 3.2 Logout (AUTH-64); key rotation and the separate sub key (AUTH-65)
+
+## 4. Dashboard, docs, showcase
+- [ ] 4.1 My apps: Login with Dalan apps (CLI-190)
+- [ ] 4.2 Public docs and tested examples (CLI-191)
+- [ ] 4.3 Built with Dalan (CLI-192)
+
+## 5. Levelwise and the gate
+- [ ] 5.1 Levelwise integrates from the public docs only; every doc gap goes back to 4.2
+- [ ] 5.2 Final report; archive

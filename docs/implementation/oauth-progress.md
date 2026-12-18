@@ -1,0 +1,174 @@
+# Login with Dalan: progress of the OpenID Connect provider project
+
+This file is enough to continue the work in a new session with any model or account. Update it after every milestone.
+It holds no token, key or secret.
+
+## Original requirements
+
+Text of the owner's request (2026-12-18), kept as given:
+
+> هدف کلی (پروژه‌ی چندمرحله‌ای): کامل کردن Dalan به‌عنوان OAuth 2.0 / OpenID Connect identity provider خودخدمت و آماده‌ی تولید.
+>
+> قوانین باید این‌ها را پوشش دهند: (الف) سیاست حساب per client با پنج مقدار ANY_DALAN_ACCOUNT, VERIFIED_EMAIL, VERIFIED_PHONE, VERIFIED_EMAIL_OR_PHONE, VERIFIED_EMAIL_AND_PHONE؛ truth table همه‌ی ترکیب‌های ایمیل/تلفن (نبود، تأییدنشده، تأییدشده)؛ اجرای سمت سرور؛ پارامتر درخواست هرگز نتواند سیاست را ضعیف کند؛ مهاجرت سازگار با عقب برای clientهای فعلی (رفتار مؤثر قبلی حفظ شود). (ب) سیاست روش احراز هویت جدا از وضعیت تأیید: ANY_SUPPORTED_METHOD, EMAIL_AUTHENTICATION, PHONE_AUTHENTICATION, EMAIL_OR_PHONE_AUTHENTICATION, BOTH_EMAIL_AND_PHONE_AUTHENTICATION فقط برای روش‌هایی که Dalan واقعاً دارد؛ fresh auth؛ auth_time, max_age, prompt (none/login), acr, amr با مقادیر استاندارد RFC 8176 (مثلاً sms، otp) و هر افزونه‌ی Dalan مستند شود؛ step-up امن؛ هیچ شواهد جعلی؛ ترکیب‌های متناقض در داشبورد و سرور رد شوند. (ج) تجربه‌ی کاربر: سناریوهای A..F (فقط مرحله‌های تأیید ناقص خواسته شود، ادامه‌ی خودکار تراکنش OAuth اصلی، نمایش هویت برنامه و دلیل، لغو، جلوگیری از حلقه، prompt=none، عدم ادغام خودکار حساب بر اساس ایمیل/تلفن). (د) قرارداد claim: iss, sub پایدار, aud, exp, iat, nonce, auth_time, acr, amr, email, email_verified, phone_number, phone_number_verified + یک claim با namespace مبتنی بر دامنه‌ی واقعی Dalan (از معماری موجود تعیین کن، نه placeholder) برای شواهد سیاست (account_requirement, satisfied, authentication_requirement, satisfied, phone_verified, email_verified) بدون افشای شماره/ایمیل؛ انتشار داده‌ی شخصی فقط با scope و consent؛ refresh سیاست را دوباره بسنجد و هرگز fresh auth نشان ندهد؛ رفتار هنگام تغییر/حذف/ابطال تأیید تماس؛ انقضا و ابطال توکن. اگر توکن دسترسی opaque است، jwt نکن. (ه) سخت‌سازی: redirect URI، یک‌بارمصرف و انقضای code، PKCE، state/nonce، iss/aud، کلید امضا و rotation، client auth، session fixation، CSRF، OTP، rate limit، account enumeration، replay رفرش، consent، audit، عدم لاگ راز. (و) داشبورد توسعه‌دهنده، مستندات عمومی، بخش «Built with Dalan». هر قانون یک تست دارد (CLAUDE.md قانون ۹ و ۱۱).
+>
+> متن اصلی نیازمندی: توسعه‌دهنده‌ی شخص ثالث بتواند بدون سورس و بدون کمک تیم Dalan یکپارچه شود. RFCها: OIDC Core 1.0, Discovery 1.0, RFC 6749, 7636, 7009, 8176, 9700. فازها: 0 کشف و تداوم؛ 1 IdP کامل؛ 2 سیاست حساب؛ 3 سیاست روش احراز؛ 4 تجربه‌ی کاربر؛ 5 claims؛ 6 داشبورد؛ 7 امنیت و دیتابیس؛ 8 مستندات عمومی (۲۳ بخش: What is Sign in with Dalan, Quick start, Create app, Callback URLs, Client ID/secret, Public vs confidential, Code+PKCE, Policies, Scopes, Consent, ID/access tokens, Claims reference, UserInfo, Refresh, Logout/revocation, Discovery, JWKS validation, Errors, Security, Troubleshooting, Examples, Migration guide, FAQ؛ مثال‌های کاری JS/TS، ASP.NET Core، مرورگر public PKCE، cURL؛ فقط رفتار واقعی)؛ 9 مثال‌های کاربردی سیاست و جدول مقایسه؛ 10 تست‌ها (واحد، یکپارچه، مهاجرت، پروتکل، OIDC، e2e مرورگر، UI دسکتاپ و موبایل، مثال‌های مستندات، امنیتی؛ همه ترکیب‌ها؛ هرگز تست اجرانشده را پاس گزارش نکن)؛ 11 بخش «Built with Dalan» قابل گسترش (Levelwise اولین نمونه‌ی واقعی؛ Valorians را دست نزن)؛ 12 گیت تکمیل Dalan؛ 13 یکپارچه‌سازی واقعی Levelwise مثل توسعه‌دهنده‌ی مستقل بدون هیچ استثنا؛ 14 حلقه‌ی بازخورد مستندات؛ 15 نمونه‌ی showcase منتشرنشده؛ 16 گزارش نهایی.
+
+Work rules of the owner: never build or test on the owner's PC; a worktree on fresh main; PR to main; merge with
+`scripts/pr-merge.sh` after green `pr-checks`; no Claude signature or Co-Authored-By in PRs and commits; never restart
+the dalan service; never edit `docs/UI.md`, `ui/tokens.css`, `ui/controls.css`; clean the worktree and the branch.
+Decide alone and record the decision here; do not ask.
+
+## What exists today (audit, 2026-12-18, main `b92384b9`)
+
+Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpoints.cs`, `OAuthStore.cs`, `OAuthKey.cs`,
+`ClientEndpoints.cs`, `ReturnAddress.cs`, `ProxyLogin.cs`), page `client/src/authorize.ts`, tests
+`tests/Dalan.Identity.Tests/OAuth*.cs`. Rules AUTH-40 to AUTH-43, AUTH-55, SITE-26, SITE-39, CLI-97.
+
+| Part | State | Where / note |
+|---|---|---|
+| Authorize, code flow | Done | `POST /oauth/authorize` from Dalan's own page; `response_type=code` only, `response_mode=query` |
+| PKCE S256 | Done, required | 43-char challenge, verifier 43–128, constant-time compare |
+| Code one use, expiry, replay | Done | 60 s (`Identity:OAuthCodeSeconds`), hashed; second use deletes its tokens |
+| Token endpoint | Partial | `authorization_code` only; wrong client auth answers 400 `invalid_grant`, RFC says 401 `invalid_client` |
+| Confidential client auth | Done | `client_secret_basic`, `client_secret_post`; secret SHA-256 |
+| Public clients | Missing | every client must send a secret (only the in-process proxy has none) |
+| Clients outside Dalan sites | Missing | client id = site name; return address only on the site's host, its own domains or `http://localhost` |
+| Return address check | Done for sites | prefix of the site URL + parsed check; not an exact registered-list match |
+| ID token | Partial | ES256, `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, name, email; no `auth_time`, `acr`, `amr`, `azp` |
+| Access token | Done, opaque | hashed, 10 min (`Identity:OAuthTokenMinutes`); keep opaque |
+| UserInfo | Done | GET/POST, Bearer; current account values within consent |
+| Discovery | Done, small | `issuer` = `Admin:SiteUrl`; no `end_session_endpoint`, `revocation_endpoint`, `acr_values_supported`, `claims_parameter_supported` |
+| JWKS | Done, one key | RFC 7638 `kid`; no rotation |
+| Signing key | Partial | `Identity:OAuthSigningKey` or a file in the state folder; the `sub` key is derived from it, so it can never rotate |
+| `sub` | Done | pairwise HMAC(site, user id) |
+| Consent | Done | per user and client, scopes and the email tick; owner change asks again; list and remove in Login and security |
+| Scopes | Partial | `openid`, `profile`, `email`; no `phone`, no `offline_access`; unknown scopes dropped |
+| Refresh tokens | Missing | — |
+| Revocation (RFC 7009) | Missing | — |
+| Logout / end session | Missing | — |
+| `prompt` | Missing | ignored; with no session the page shows Dalan's login even for `prompt=none` |
+| `max_age`, `acr_values` | Missing | ignored |
+| `auth_time`, `amr`, `acr` | Missing | a session keeps one `method` (`sms`, `email`, `github`, `google`, `pwd`, `dev`); a second factor (TOTP) and a trusted device are not recorded on the session |
+| Account policy | Missing | any account logs in |
+| Method policy, step-up | Missing | — |
+| `iss` in the authorization response (RFC 9207) | Missing | — |
+| CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
+| Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
+| Access log / audit | Done | every authorize, token, userinfo call in the access log; client on, off, new secret in the audit log |
+| Developer dashboard | Partial | per site in My apps: switch, client id, discovery, new secret, proxy switch (CLI-97); no apps, no policies |
+| Public docs | Partial | `/guide/login` and `/llms.txt` with short examples (Node, Python, PHP, PocketBase) |
+| Built with Dalan | Missing | the showcase lists bots only (CLI-28) |
+
+Compliance today, honestly: a working subset of OIDC Core 1.0 (code flow, confidential site clients), Discovery 1.0
+(partial metadata), RFC 6749 (code grant only, error code of client auth differs), RFC 7636 (S256 only, required).
+Not implemented: RFC 7009, RFC 8176 (`amr`), refresh and the RFC 9700 refresh rules, RFC 9207, RP-Initiated Logout.
+No claim of conformance (no OpenID certification run).
+
+## Architecture decisions
+
+1. **Two client kinds.** Site clients (AUTH-40) stay as they are. New "apps" (AUTH-56) for third parties: random
+   `dln_` id, exact registered return addresses (RFC 9700 4.1.3), loopback with any port (RFC 8252 7.3), confidential or
+   public, PKCE always. Reason: Levelwise and other third parties do not live on a Dalan site.
+2. **Policies on the client row**, enforced by the server at authorize, token and refresh. Requests can only add.
+   Migration gives every existing client `ANY_DALAN_ACCOUNT` + `ANY_SUPPORTED_METHOD` (today's effective behavior).
+3. **Verified = Dalan's own proof**: `email_verified_at`/`phone_verified_at` set; "unverified" = only
+   `unverified_email`/`unverified_phone` (AUTH-48).
+4. **Method proofs**: email code or link = email; SMS code = phone. Password, GitHub, Google, passkey and trusted device
+   never count as email or phone proof. A new per-session proof log (method, time) is the only source of `amr` and
+   `auth_time`; nothing is inferred.
+5. **No contradictory pairs exist logically** (both policies are requirements that add up; for example
+   `VERIFIED_EMAIL` + `PHONE_AUTHENTICATION` simply needs both). "Contradictory" is defined as: a method this server
+   has turned off, or an unknown value. Those are refused on save and at authorize (`temporarily_unavailable`).
+6. **`acr`** = the met method policy, `https://dalanet.ir/acr/<policy-in-dashes>`. **`amr`** = RFC 8176 `pwd`, `sms`,
+   `otp`, `mfa` plus Dalan's own `email`, `github`, `google`, `totp` (listed in discovery and docs).
+7. **Policy claim** `https://dalanet.ir/policy` (issuer `Admin:SiteUrl` = `https://dalanet.ir` + `/policy`): booleans and
+   the policy names, never an address or number. The user's list had "satisfied" twice; it is
+   `account_satisfied` and `authentication_satisfied`.
+8. **Phone**: only with scope `phone`, the app's "may ask for the phone" switch and the user's tick (off by default).
+   This changes AUTH-43 ("never the phone"); rule 5 of CLAUDE.md is about bots and stays. The owner asked for
+   `phone_number` in the claim contract.
+9. **Refresh**: only with `offline_access` + consent; opaque, hashed, rotated, family revoke on replay; checks client,
+   consent, account and account policy again; keeps the original `auth_time`/`amr`/`acr`; no `nonce`.
+10. **Access token stays opaque** (owner: do not make it a JWT).
+11. **Signing key rotation** with a published-before-use window; the `sub` key becomes its own secret, made once from
+    today's key so every `sub` stays the same.
+12. **Missing steps** run on Dalan's authorize page with the original query, plus a small server row per authorize
+    request for the step counter (loop guard `Identity:OAuthStepTries`).
+13. **Never merge** by email or phone inside a login; a contact of another account is refused (merge stays AUTH-31..34).
+14. **Logout**: RP-Initiated Logout 1.0 with registered logout addresses; Dalan's session ends only after the user's Yes.
+15. **Client auth errors** move to 401 `invalid_client` (RFC 6749 5.2); AUTH-42 changed accordingly.
+16. **Built with Dalan** is a part of the showcase page, with owner entries reviewed by an admin (like CLI-29).
+17. **Placeholders**: each new rule has a skipped xUnit test in `tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs`
+    so DEL-02 holds; a skipped test is never reported as passed.
+
+New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofSeconds` 600, `Identity:OAuthStepTries`
+3, `Identity:OAuthRefreshDays` 30, `Identity:OAuthKeyKeepDays` 7, `Identity:OAuthKeyPublishHours` 24,
+`Identity:OAuthCallsPerMinute` 60.
+
+## Completed
+
+- Phase 0 (discovery and continuity): audit above; this file; OpenSpec change `openspec/changes/m316-oauth-idp`
+  with AUTH-56 to AUTH-71, CLI-190 to CLI-192, changed AUTH-42 and AUTH-43.
+
+## Pending
+
+Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
+1. Provider core: apps table + migration (AUTH-56, AUTH-57 migration), proof log, `prompt`/`max_age`/`acr_values`
+   (AUTH-59), `auth_time`/`acr`/`amr` (AUTH-68), `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
+2. Policies (AUTH-57, AUTH-58, AUTH-67) and the user flow A–F (AUTH-60, AUTH-69), claims, `phone` scope and the
+   policy claim (AUTH-61, AUTH-70).
+3. Refresh, revoke, account events, logout, key rotation (AUTH-62 to AUTH-65).
+4. Dashboard (CLI-190), public docs with CI-run examples (CLI-191), Built with Dalan (CLI-192).
+5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
+   completion gate; final report. Never touch Valorians.
+
+## Modified files
+
+Step 1 (this change): `openspec/changes/m316-oauth-idp/*` (new), `docs/implementation/oauth-progress.md` (new),
+`tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs` (new). No product code.
+
+## Migrations
+
+None yet. Planned: `identity.oauth_apps` (or columns on `oauth_clients` with a `kind`), policy columns with default
+`ANY_DALAN_ACCOUNT`/`ANY_SUPPORTED_METHOD`, `identity.session_proofs`, `identity.oauth_refresh_tokens` (hash, family,
+parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter). Each needs a migration test.
+
+## Test results
+
+Step 1: only `scripts/check-rules.sh` was run locally (a grep, not a build): "All 867 rules have tests." The 19 new
+placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --strict`: valid. `pr-checks` on GitHub: see the PR of this change.
+
+## Known issues (found in the audit)
+
+1. The `sub` key is derived from the signing key (`OAuthKey.cs`): rotating the key would change every `sub`.
+2. `prompt=none` with no session shows Dalan's login instead of returning `login_required` to the app.
+3. Wrong client authentication answers 400 `invalid_grant`; RFC 6749 wants 401 `invalid_client`.
+4. The second factor and trusted device are not recorded on the session, so `amr` cannot be told today.
+5. No limiter seen on `/oauth/*` (to verify).
+6. Return addresses are a prefix match for sites (by design, AUTH-40); apps will use exact match.
+7. `http://localhost` with any path is allowed for every site client in production (AUTH-40, for builders' tests).
+
+## Branch / commit
+
+Step 1: branch `spec/oauth-idp-audit` from main `b92384b9`, PR to main (see git log for its merge).
+
+## Exact next action
+
+Start milestone "provider core": open a new change (re-check the milestone number and rule IDs on fresh main), write
+real failing tests for AUTH-56 (apps, exact return addresses, public client), AUTH-59 and AUTH-68 (proof log, `prompt`,
+`max_age`, `amr`), AUTH-66 and AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then build them in
+`src/Identity/Dalan.Identity/OAuth/` and `Sessions/`.
+
+## Decisions and rationale (log)
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-18 | Separate "apps" from site clients | third parties live on their own hosts |
+| 2026-12-18 | Old clients = ANY + ANY | keeps today's behavior exactly |
+| 2026-12-18 | Only real proofs count; proof log per session | no fake evidence in `amr`/`auth_time` |
+| 2026-12-18 | Contradiction = method off or unknown value | the two policies only add up; no pair is logically impossible |
+| 2026-12-18 | Claim `https://dalanet.ir/policy`, acr under `https://dalanet.ir/acr/` | Dalan's real issuer domain, collision-resistant |
+| 2026-12-18 | Phone with `phone` scope + app switch + user tick | the owner's claim contract; rule 5 is about bots |
+| 2026-12-18 | Opaque access token kept | owner's instruction |
+| 2026-12-18 | Separate `sub` key | key rotation must not change users' ids |
+| 2026-12-18 | Skipped placeholder tests per new rule | DEL-02 needs a test per ID; skipped is never "passed" |
