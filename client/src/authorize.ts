@@ -98,7 +98,7 @@ export function authorizeScreen(app: App): HTMLElement {
     codeField.hidden = true;
     let sentTo: string | null = null;
     const send = h("button", { type: "button", class: "primary" }, t("sendCode"));
-    const confirm = h("button", { type: "button", class: "primary", hidden: true }, t("stepConfirm"));
+    const confirm = h("button", { type: "button", class: "primary", hidden: true }, t("stepVerifyGoOn"));
 
     send.onclick = async () => {
       send.disabled = true;
