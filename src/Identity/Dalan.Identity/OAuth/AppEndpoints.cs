@@ -55,7 +55,7 @@ internal static class AppEndpoints
             AuthJson.Ok(new AppsJson([.. (await store.AppsOfAsync(SessionTokens.UserId(http.User), http.RequestAborted)).Select(a => new AppJson(a))])));
         apps.MapGet("/{clientId}", async (string clientId, HttpContext http, OAuthStore store) =>
             await store.AppOfAsync(clientId, SessionTokens.UserId(http.User), http.RequestAborted) is { } app ? AuthJson.Ok(new AppJson(app)) : NotYours());
-        apps.MapPost("", async (HttpContext http, OAuthStore store, IUserAdmin users, IAuditLog audit, IOptionsMonitor<IdentityOptions> options) =>
+        apps.MapPost("", async (HttpContext http, OAuthStore store, IUserDirectory users, IAuditLog audit, IOptionsMonitor<IdentityOptions> options) =>
         {
             var userId = SessionTokens.UserId(http.User);
             if (!(await users.GetAccessAsync(userId, http.RequestAborted)).IsBuilder)
