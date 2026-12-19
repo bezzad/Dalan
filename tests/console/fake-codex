@@ -52,7 +52,7 @@ if "app-server" in sys.argv[1:2]:  # CON-299: the quota read, one JSON object pe
         sys.stdout.write(json.dumps(m) + "\n")
         sys.stdout.flush()
 
-    log(rpc="start")
+    log(rpc="start", routed=os.environ.get("HTTPS_PROXY", "").startswith("http://127.0.0.1:") and os.environ.get("HTTPS_PROXY") == os.environ.get("ALL_PROXY"))
     ready = False
     for line in sys.stdin:
         m = json.loads(line)

@@ -294,6 +294,110 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
+    # Rules: CON-338, CON-339, CON-340, CON-341
+    def test_network_is_scoped_private_and_requires_explicit_actions(self):
+        h, csrf = self.login()
+        url = "/api/network"
+        def call(action, **data):
+            try:
+                code, result = self.post(url, {"action": action, **data}, h, csrf)
+            except TimeoutError:
+                print("NETDIAG", action, (TMP / "server.log").read_text()[-1500:], subprocess.run(["ps", "-eo", "pid,ppid,stat,etime,args", "--forest"], capture_output=True, text=True).stdout[-2500:], flush=True)
+                raise
+            deadline = time.time() + 15
+            while result.get("pending") and time.time() < deadline:
+                time.sleep(0.1)
+                code, result = self.post(url, {"action": "progress", "id": result["pending"]}, h, csrf)
+            return code, result
+        status = lambda: json.loads(self.req("GET", url, h)[2])
+        self.assertEqual(self.req("GET", url, self.gw())[0], 401)
+        self.assertEqual(self.req("POST", url, h, {})[0], 403)
+        self.assertEqual(status()["mode"], "off")
+        self.assertNotEqual(cli("network", "interval", "0")[0], 0)
+        self.assertNotEqual(cli("network", "probe", "http://example.org")[0], 0)
+        self.assertEqual(cli("network", "interval", "10")[0], 0)
+        self.assertEqual(call("progress", id="other")[0], 400)
+        self.assertEqual(call("update")[0], 400)
+        self.assertFalse(status()["version"])
+        self.assertEqual(call("save", mode="v2ray", profile="bad")[0], 400)
+        self.assertFalse((CONSOLE / "network" / "sing-box").exists())
+        bin_dir = TMP / "bin"
+        def fake(name, code):
+            p = bin_dir / name
+            p.write_text("#!/usr/bin/env python3\n" + code)
+            p.chmod(0o755)
+            self.addCleanup(p.unlink, missing_ok=True)
+        fake("sing-box", """import json, socket, sys
+if sys.argv[1] == "version":
+    print("sing-box version 1.14.10")
+    sys.exit()
+d = json.load(sys.stdin)
+listener, = d["inbounds"]
+assert listener["listen"] == "127.0.0.1" and len(d["outbounds"]) == 1
+if sys.argv[1] == "run":
+    sock = socket.socket()
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", listener["listen_port"]))
+    sock.listen()
+    while True:
+        client, _ = sock.accept()
+        client.close()
+""")
+        self.addCleanup(call, "save", mode="off")
+        self.assertEqual(status()["version"], "1.14.10")
+        self.assertEqual(call("install")[0], 400)
+        marker = os.urandom(18).hex()
+        self.assertEqual(call("save", mode="v2ray", profile=f"trojan://{marker}@example.org:443")[0], 200)
+        self.assertEqual(call("save", mode="v2ray", profile='{"type":"direct"}')[0], 400)
+        self.assertEqual(status()["mode"], "v2ray")
+        self.assertEqual(call("reset")[0], 200)
+        s, _, _ = self.chat(cwd=str(WORK), account="pc", engine="claude")
+        try:
+            self.run_turn(s)
+            self.assertTrue(any(row.get("routed") for row in fake_log()))
+        finally:
+            s.close()
+        self.req("GET", "/api/codex-usage?fresh=1", h)
+        self.assertTrue(any(row.get("routed") for row in codex_log()))
+        self.assertEqual(call("host", address="-oProxyCommand=x")[0], 400)
+        self.assertEqual(call("host", address="root:pw@example.org")[0], 400)
+        self.assertEqual(call("confirm", id="missing")[0], 400)
+        fake("ssh-keyscan", 'print("example.org ssh-ed25519 " + "AAAA" * 17)')
+        fake("ssh", """import os, subprocess, sys
+if "-i" in sys.argv:
+    assert subprocess.check_output([os.environ["SSH_ASKPASS"], "Passphrase:"]).strip()
+    print("active")
+    sys.exit()
+answer = subprocess.check_output([os.environ["SSH_ASKPASS"], "Password:"]).strip()
+assert len(answer) == 36 and answer not in str(sys.argv).encode() and answer not in str(os.environ).encode()
+assert sys.argv[sys.argv.index("-p")+1] == "22"
+print("other amd64" if "other.example.org" in sys.argv else "debian amd64", flush=True)
+if sys.stdin.readline().strip() == "apply":
+    open(os.path.join(os.environ["HOME"], "confirmed"), "w").close()
+    sys.stdin.read()
+    print("A" * 43)
+""")
+        rejected = call("host", address="root@other.example.org")[1]
+        self.assertEqual(call("login", id=rejected["id"], password=marker)[0], 400)
+        self.assertFalse((HOME / "confirmed").exists())
+        for action in ("cancel", "confirm"):
+            host = call("host", address="root@example.org")[1]
+            self.assertTrue(host["fingerprint"].startswith("SHA256:"))
+            code, plan = call("login", id=host["id"], password=marker)
+            self.assertEqual(code, 200)
+            self.assertFalse((HOME / "confirmed").exists())
+            self.assertFalse(marker in str(plan))
+            self.assertEqual(call(action, id=plan["id"])[0], 200)
+            self.assertEqual(call(action, id=plan["id"])[0], 400)
+        self.assertTrue((HOME / "confirmed").exists())
+        self.assertEqual(status()["mode"], "ssh")
+        for data in [str(status()), self.req("GET", "/api/state", h)[2].decode(), cli("audit")[1]]:
+            self.assertFalse(marker in data)
+        for file in [CONSOLE / "store", TMP / "server.log"]:
+            self.assertFalse(marker.encode() in file.read_bytes())
+        self.assertEqual(call("save", mode="off")[0], 200)
+        self.assertEqual(status()["state"], "off")
+
     # -- auth and page ---------------------------------------------------------------------------------------------
     # Rule: CON-25
     def test_needs_the_gateway_secret_cookie_and_csrf(self):

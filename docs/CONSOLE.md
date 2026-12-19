@@ -191,6 +191,18 @@ When `config.toml` sends Codex through a gateway on this PC (a `model_provider` 
 in one grey line; start the gateway to use it again (CON-278). A failed Codex message is one short red line, for example
 "Codex: cannot reach http://127.0.0.1:8787 (is it running?)", and the chat is free for the next message at once (CON-280).
 
+### Network (CON-338 to CON-341)
+
+**Settings › Network** affects online Claude Code, Codex and quota checks. The console sets proxy variables only on those processes. They and their children inherit them. The ordinary terminal, local models, OS routes and company VPN stay as they were. New launches use the change and a warm Claude chat picks it up on the next turn. Reopen a running terminal client to change its environment.
+
+- **Off** keeps the previous system behaviour. **System proxy** uses the proxy the service sees for HTTPS (HTTP, HTTPS or SOCKS without embedded credentials). If the service sees no proxy, check its environment.
+- **V2Ray** takes one VLESS, VMess, Trojan or Shadowsocks link, or JSON with a supported outbound. The scanner uses the camera locally on HTTPS browsers with QR detection. Else paste the text. The console builds its own loopback listener and ignores imported files, routing and listeners.
+- **Install** and **Update** each fetch the latest stable [official sing-box release](https://github.com/SagerNet/sing-box/releases/latest), check the asset SHA-256 and run the staged binary before replacing the console copy. A PATH installation is left alone. Linux x64, ARMv7 and ARM64, macOS and Windows (including IoT with matching CPU and executable support) use their own builds. There is no automatic download.
+- **SSH** needs OpenSSH and ssh-keyscan locally. Enter a host or user@host with an optional port. The default is root and port 22. Compare the Ed25519 fingerprint independently before entering the one-use password. Login checks Debian or Ubuntu with Python 3 and systemd 247 or later. Approve only on your own server with root or passwordless sudo and the selected TCP port free and reachable. Approval installs a verified Linux release in /opt/dalan-network and enables dalan-network.service with a VLESS Reality listener. The server keeps its private key. The SSH key added to authorized_keys can only check this service. No firewall edits. Off leaves the service and encrypted profiles in place.
+- Green means the last HTTPS check worked, orange means checking, red means repeated failures. Checks run even when the page is closed. Automatic retries wait longer up to the configured ceiling. **Reset** retries immediately.
+
+Change probe, timing and server defaults with `dalan console network KEY VALUE`. Use the key from the settings table without the `network_` prefix. Server options apply to the next setup.
+
 ### Installing Claude Code or Codex (CON-281 to CON-284)
 
 When Claude Code is not on this PC, the home page shows a box: the line its official installer runs
@@ -435,6 +447,10 @@ Defaults:
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_idle` | 900 s | Warn once after this many seconds without worker output. Checked every `resume_tick`. Set to 0 to disable (CON-335) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
+| `network_probe`, `network_interval`, `network_timeout` | HTTPS generate_204 at www.gstatic.com, 10 s, 5 s | Small HEAD through the proxy, interval and timeout |
+| `network_failures`, `network_backoff` | 3, 300 s | Misses before recovery and maximum retry delay |
+| `network_download_mb`, `network_install_timeout`, `network_confirm` | 128, 120 s, 120 s | Download limit, installation timeout and SSH approval lifetime |
+| `network_reality_host`, `network_reality_port` | www.microsoft.com, 443 | Reality handshake host and listener port |
 | `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |

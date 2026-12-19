@@ -46,6 +46,8 @@ const cases: Example[] = [
   { name: "console-account", path: "/console/", ready: "#home h1", activeConsole: true, open: "#btn-usage" },
   { name: "console-active", path: "/console/", ready: "#home h1", activeConsole: true },
   { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", sessions: true, open: "#btn-archived" },
+  { name: "console-network", path: "/console/#settings/network", ready: "#network-scan",
+    before: { path: "/console/#settings", ready: "#set-home" } },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
     baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
@@ -84,6 +86,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }, { lang, theme });
       await context.addCookies(Object.entries(entry.cookies ?? {}).map(([name, value]) => ({ name, value, url: "http://localhost:4173" })));
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      if (entry.name === "console-network") await page.route("**/console/api/network", route =>
+        route.fulfill({ json: { mode: "v2ray", state: "green", version: "1.14.10", saved: true } }));
       if (entry.activeConsole) await page.route("**/console/api/state", async route => {
         const response = await route.fetch();
         const state = await response.json();
@@ -108,7 +112,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       const consentAppName = lang === "fa" ? "کلاس زبان" : "Language class";
       if (entry.name === "authorize-app") await appConsent(page, consentAppName);
       // Only fall back to the list on revisions that predate standalone clients.
-      const before = beforeRoot && !(appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ? entry.before : undefined;
+      const before = beforeRoot && !(entry.name === "console-network" && existsSync(join(beforeRoot, "agent/Dalan.Agent/Console/web/network.js"))) && !(appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ? entry.before : undefined;
       if (["dashboard-apps", "dashboard-create-login", "dashboard-login-app"].includes(entry.name)) {
         await page.route("**/api/oauth/apps", route => route.fulfill({ json: { apps: [appFixture()] } }));
         await page.route("**/api/oauth/apps/" + appId, route => route.fulfill({ json: appFixture() }));
