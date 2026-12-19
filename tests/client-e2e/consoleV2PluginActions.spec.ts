@@ -71,29 +71,45 @@ for (const lang of ["en", "fa"] as const) {
 
     test(`CON-270 a project's plugins row asks before off and opens its plugins (${lang}, ${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      const sent: any[] = [];
-      await page.route("**/console/api/plugins", (route) => route.fulfill({ json: list() }));
-      await page.route("**/console/api/projects/tool", async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ json: { ok: true } }); });
+      const data = list();
+      const sent: unknown[] = [];
+      await page.route("**/console/api/plugins", (route) => route.fulfill({ json: data }));
+      await page.route("**/console/api/projects/tool", async (route) => {
+        const change = route.request().postDataJSON();
+        sent.push(change);
+        const tool = data.projects[0].tools.find((x) => x.id === change.tool);
+        if (tool) tool.on = change.on;
+        await route.fulfill({ json: { ok: true } });
+      });
       await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); }, lang);
       await page.goto("/console/#settings/folders");
       const box = page.locator(`#card-folders .project[data-project="${name}"] details.project-tools`);
       await box.locator("summary").click();
-      await box.locator('[data-tool="openspec"]').click();
+      const openspec = box.locator('[data-tool="openspec"]');
+      await openspec.click();
       const ask = page.locator("dialog.modal");
       await expect(ask).toBeVisible();
       await expect(ask.locator(".off-ask")).toContainText("OpenSpec");
       await ask.locator('button[value=""]').click();
       await expect(ask).toHaveCount(0);
       expect(sent).toEqual([]);
-      await box.locator('[data-tool="openspec"]').click();
+      await expect(openspec).toHaveAttribute("aria-checked", "true");
+      await openspec.click();
       await page.locator('dialog.modal button[value="ok"]').click();
       await expect.poll(() => sent).toEqual([{ project: name, tool: "openspec", on: false }]);
 
+      // The plugin refresh replaces the row after the POST. Measure the updated row and button together.
+      await expect(openspec).toHaveAttribute("aria-checked", "false");
       const manage = box.locator("button.manage-plugins");
+      await expect(manage).toBeVisible();
       await expect(manage).toHaveText(lang === "fa" ? "مدیریت افزونه‌ها" : "Manage plugins");
-      const [b, d] = [await manage.boundingBox(), await box.boundingBox()];
-      expect(b!.x).toBeGreaterThanOrEqual(d!.x - 0.5);
-      expect(b!.x + b!.width).toBeLessThanOrEqual(d!.x + d!.width + 0.5);
+      const bounds = await manage.evaluate((button) => {
+        const b = button.getBoundingClientRect();
+        const row = button.closest("details.project-tools")!.getBoundingClientRect();
+        return { left: b.left - row.left, right: row.right - b.right };
+      });
+      expect(bounds.left).toBeGreaterThanOrEqual(-0.5);
+      expect(bounds.right).toBeGreaterThanOrEqual(-0.5);
       await manage.click();
       await expect(page).toHaveURL(/#settings\/plugins$/);
       await expect(page.locator('#card-plugins [data-plugin="codebase-memory"] button.plugin-action')).toBeVisible();
