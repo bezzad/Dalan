@@ -275,6 +275,8 @@ public class OAuthHardeningTests(PostgresServer postgres)
     // ---- helpers ----
 
     private const string Callback = "https://levelwise.example/auth/callback";
+    private static readonly string[] Callbacks = [Callback];
+    private static readonly string[] AppScopes = ["openid", "profile"];
 
     private static HttpClient Server(DalanApp app) => DalanApp.From(NoJar(app), "80.1.2.3:44000");
 
@@ -302,8 +304,8 @@ public class OAuthHardeningTests(PostgresServer postgres)
         {
             name = "Levelwise",
             client_type = type,
-            redirect_uris = new[] { Callback },
-            scopes = new[] { "openid", "profile" },
+            redirect_uris = Callbacks,
+            scopes = AppScopes,
         }, Cancel);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await JsonAsync(response)).GetProperty("client_id").GetString()!;
