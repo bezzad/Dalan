@@ -41,7 +41,7 @@ My apps SHALL let owners manage Login with Dalan. Site clients show their name, 
 - **THEN** it sends only `client_id` and the PKCE verifier, never a secret
 
 ### Requirement: CLI-192 Built with Dalan
-The showcase page SHALL have a "Built with Dalan" part drawn from one data file (`client/public/built-with-dalan.json`), so a new entry needs no code change. Each entry SHALL have a name, a logo served by Dalan, one line, its address, its use case, its account and authentication policies, a short note on how it uses Sign in with Dalan and a link to the docs section it used, in both languages. Only entries marked `published` SHALL be shown; with none, the part is not drawn. No made-up entry SHALL be in the file. Levelwise is the first entry and stays unpublished until its real integration is live. The address opens in a new tab (`a.button.out`); the docs link is a plain button.
+The showcase page SHALL have a "Built with Dalan" part drawn from one data file (`client/public/built-with-dalan.json`), so a new entry needs no code change. Each entry SHALL have a name, a logo served by Dalan, one line, its address, its use case, its account and authentication policies, a short note on how it uses Sign in with Dalan and a link to the docs section it used, in both languages. Only entries marked `published` SHALL be shown; with none, the part is not drawn. No made-up entry SHALL be in the file. Levelwise is the first entry, added once its real integration is live; until then the file is empty. The address opens in a new tab (`a.button.out`); the docs link is a plain button.
 
 #### Scenario: A published entry
 - **GIVEN** a published entry for an app
