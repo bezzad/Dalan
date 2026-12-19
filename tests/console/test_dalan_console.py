@@ -1636,7 +1636,7 @@ class Console(unittest.TestCase):
         self.assertEqual(self.post("/api/settings", {"thread_model": "two words"})[0], 400)
         code, st = self.post("/api/settings", {"thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "high", "thread_mode": "plan"})
         self.assertEqual(code, 200)
-        self.assertEqual(st["thread_defaults"], {"parallel": True, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
+        self.assertEqual(st["thread_defaults"], {"parallel": True, "idle": 900, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
         self.post("/api/settings", {"thread_effort": "default", "thread_mode": "acceptEdits", "thread_model": "default"})
 
     # Rule: CON-142
@@ -1751,6 +1751,8 @@ class Console(unittest.TestCase):
             self.assertEqual((q["title"], q["sid"], q["summary"]), ("Colours", asks, "Which colour?"))
             told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Colours" in e.get("text", ""))
             self.assertIn("has a question", told["text"])
+            self.assertIn('- question: "Colours"', told["text"])
+            self.assertNotIn('- running: "Colours"', told["text"])
             self.assertNotIn("[[console:question]]", told["text"])
             s.until(lambda e: e.get("t") == "done")
         finally:
@@ -1797,6 +1799,7 @@ class Console(unittest.TestCase):
     def thread_starts():
         return [str(x["message"]["content"]) for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread")]
 
+    # Rule: CON-334
     # Rule: CON-311
     # Rule: CON-323
     # Rule: CON-325
@@ -1813,6 +1816,8 @@ class Console(unittest.TestCase):
             s.until(lambda e: e.get("t") == "done")
             prompt = [x for x in codex_log() if "prompt" in x][0]["prompt"]
             self.assertIn("You are the main session (the orchestrator)", prompt)  # the rule reached Codex
+            self.assertIn("latest thread report or queue", prompt)
+            self.assertIn("tell the owner immediately", prompt)
             self.assertIn("Only a thread still at work", prompt)  # CON-323: with the thread rules
             self.assertIn("[[console:thread]]", prompt)
             self.assertIn("remove the git worktrees and temporary branches you made", prompt)  # CON-328
@@ -1825,6 +1830,15 @@ class Console(unittest.TestCase):
             self.assertIn("When your task ends (done, failed or dropped), remove the git worktrees and temporary branches", self.thread_starts()[0])  # CON-328
             got = self.threads_of(main, h)["Codex task"]  # CON-325: a Claude thread under a Codex main chat: Claude's default account
             self.assertEqual((got["engine"], got["account"]), ("claude", "pc"))
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            s.until(lambda e: e.get("t") == "done")
+            # The reverse engine pairing uses Claude's own account in the quota report.
+            s.send({"t": "send", "id": "c2", "text": self.say("Checking.", self.hand("Claude wall", "worker cxwall hit the wall"))})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=20)
+            self.assertIn('The thread "Claude wall" hit the usage limit of the Claude account "pc"', told["text"])
+            self.assertIn('- limited: "Claude wall"', told["text"])
+            self.assertNotIn('- running: "Claude wall"', told["text"])
+            self.post("/api/threads/control", {"sid": main, "title": "Claude wall", "action": "cancel"})
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
             self.post("/api/settings", {"thread_max": 3})
@@ -1856,6 +1870,8 @@ class Console(unittest.TestCase):
                          "remove the git worktrees and temporary branches you made"):  # CON-328
                 self.assertIn(part, rule)
             self.assertNotIn("still open or done", rule)
+            self.assertIn("latest thread report or queue", rule)
+            self.assertIn("tell the owner immediately", rule)
             # "Implement A and B, B after A; fix urgent C first": one place, so C first, A waits, B is blocked
             s.send({"t": "send", "id": "q1", "text": self.say("Planned.",
                 self.hand("Task A", "worker qa wait 1"), self.hand("Task B", "worker qb", priority="high", after=["Task A"]),
@@ -1875,7 +1891,8 @@ class Console(unittest.TestCase):
             self.assertIn(t["Task C"]["state"], ("starting", "working"))
             # C ends: the main session hears it with the queue; A starts, then B after it
             told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and 'The thread "Task C" is done' in e.get("text", ""), timeout=20)
-            self.assertIn('- running: "Task A"', told["text"])
+            # CON-334: A has a slot, but its process may still be starting.
+            self.assertRegex(told["text"], r'- (starting|running): "Task A"')
             self.wait_threads(main, h, lambda t: t["Task B"]["state"] == "done", timeout=30)
             self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["qc", "qa", "qb"])
             # thread_max 2: two independent tasks work at once
@@ -2024,6 +2041,7 @@ class Console(unittest.TestCase):
                 s.close()
             self.assertEqual(self.post("/api/projects/main", {"sid": "00000000-0000-0000-0000-000000000000"})[0], 403)
 
+    # Rule: CON-333
     # Rule: CON-146
     def test_the_queue_survives_a_restart_without_running_a_task_twice(self):
         main = "f3f3f3f3-1222-cccc-dddd-eeeeeeeeeeee"
@@ -2035,7 +2053,7 @@ class Console(unittest.TestCase):
         try:
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "send", "id": "r1", "text": self.say("Go.", self.hand("Task A", "worker ra wait 30"), self.hand("Task B", "worker rb"))})
-            self.wait_threads(main, h, lambda t: len(t) == 2 and t["Task A"]["state"] == "working" and t["Task B"]["state"] == "queued")
+            self.wait_threads(main, h, lambda t: len(t) == 2 and t["Task A"]["state"] == "working" and t["Task A"]["sid"] and t["Task B"]["state"] == "queued")
         finally:
             s.close()
         self.srv.terminate(); self.srv.wait(10)
@@ -2049,6 +2067,17 @@ class Console(unittest.TestCase):
         h, _ = self.login()
         t = self.wait_threads(main, h, lambda t: t["Task B"]["state"] == "done", timeout=30)
         self.assertEqual(t["Task A"]["state"], "stopped")  # stopped by the restart, not run again by itself
+        self.assertEqual(t["Task A"]["tasks"][0]["state"], "stopped")
+        for _ in range(100):
+            reports = [str((x.get("message") or {}).get("content", "")) for x in fake_log()]
+            stopped = [x for x in reports if '[Console thread] The thread "Task A" stopped' in x]
+            if stopped:
+                break
+            time.sleep(0.1)
+        self.assertEqual(len(stopped), 1)
+        self.assertIn("console restarted", stopped[0])
+        self.assertIn('- stopped: "Task A" (the console restarted)', stopped[0])
+        self.assertNotIn('- running: "Task A"', stopped[0])
         self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["ra", "rb"])
         self.assertFalse(any(str((x.get("message") or {}).get("content", "")).startswith("[Console thread] Go on") for x in fake_log()))
         self.post("/api/settings", {"thread_max": 3})
@@ -2171,6 +2200,9 @@ class Console(unittest.TestCase):
             self.post("/api/close", {"sid": thread})
             s.until(lambda e: e.get("t") == "thread" and e.get("sid") == thread and e.get("state") == "stopped", timeout=5)
             self.assertEqual(states(), ["stopped"])
+            stopped, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and 'The thread "Run again" stopped' in e.get("text", ""))
+            self.assertIn("its chat closed", stopped["text"])
+            s.until(lambda e: e.get("t") == "done")
             transcript(thread, WORK, "[Console thread] You are a thread")  # its session on the PC, to open again
             # continue opens its session again (CON-324: never a new task on an ended thread): working, live, in the card
             # and the list, on the thread permissions (CON-204)
@@ -2527,6 +2559,79 @@ class Console(unittest.TestCase):
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache: the next test reads it again
 
+    # Rule: CON-139
+    # Rule: CON-333
+    # Rule: CON-334
+    def test_codex_worker_quota_and_failure_reach_a_claude_parent(self):
+        main = "a5a5a5a5-1333-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "check the accounts")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/codex-accounts/add", {"name": "quota7", "way": "key", "key": "sk-proj-" + "q" * 30})
+        self.post("/api/settings", {"default_codex_account": "quota7", "thread_engine": "codex", "thread_model": "default"})
+        reset = int(time.time()) + 3600
+        self.quota("quota7", {"result": {"rateLimits": {"primary": {
+            "windowDurationMins": 300, "usedPercent": 100, "resetsAt": reset}}}})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "cw1", "text": "thread OAuth 7|keep me worker quota wall"})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=30)
+            self.assertIn('The thread "OAuth 7" hit the usage limit of the Codex account "quota7"', told["text"])
+            self.assertIn(time.strftime("%Y-%m-%d %H:%M", time.localtime(reset)), told["text"])
+            self.assertIn('- limited: "OAuth 7"', told["text"])
+            self.assertNotIn('- running: "OAuth 7"', told["text"])
+            self.assertNotIn("Private quota details", told["text"])
+            row = self.threads_of(main, h)["OAuth 7"]
+            self.assertEqual((row["state"], row["tasks"][0]["state"]), ("limited", "limited"))
+            s.until(lambda e: e.get("t") == "done")
+            s.send({"t": "send", "id": "cw2", "text": "thread Offline|keep me gateway down"})
+            failed, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=20)
+            self.assertIn('The thread "Offline" failed', failed["text"])
+            self.assertIn("Codex could not reach its server", failed["text"])
+            self.assertIn('- failed: "Offline"', failed["text"])
+            self.assertNotIn("127.0.0.1", failed["text"])
+            self.assertEqual(sum('The thread "OAuth 7" hit the usage limit' in str((x.get("message") or {}).get("content", ""))
+                                 for x in fake_log()), 1)
+        finally:
+            self.post("/api/threads/control", {"sid": main, "title": "OAuth 7", "action": "cancel"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude"})
+            self.post("/api/settings", {"main_engine": "claude"})
+            self.post("/api/codex-accounts/remove", {"name": "quota7"})
+
+    # Rule: CON-334
+    # Rule: CON-335
+    def test_parent_hears_once_about_silence_and_sees_permission_separately(self):
+        main = "a5a5a5a5-1444-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "watch my workers")
+        self.post("/api/projects/main", {"sid": main})
+        self.assertEqual(self.post("/api/settings", {"thread_idle": -1})[0], 400)
+        _, settings = self.post("/api/settings", {"thread_engine": "claude", "thread_mode": "default", "thread_idle": 1, "resume_tick": 1})
+        self.assertEqual(settings["thread_defaults"]["idle"], 1)
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "p1", "text": "thread Quiet|worker quiet wait 5"})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=15)
+            self.assertIn('- inactive: "Quiet"', told["text"])
+            self.assertEqual(self.threads_of(main, h)["Quiet"]["tasks"][0]["state"], "inactive")
+            self.wait_threads(main, h, lambda t: t["Quiet"]["state"] == "done")
+            s.until(lambda e: e.get("t") == "user" and 'The thread "Quiet" is done' in e.get("text", ""))
+            s.until(lambda e: e.get("t") == "done")
+            self.assertEqual(sum('- inactive: "Quiet"' in str((x.get("message") or {}).get("content", ""))
+                                 for x in fake_log()), 1)
+            s.send({"t": "send", "id": "p2", "text": "thread Permit|worker permit"})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=15)
+            self.assertIn('- permission: "Permit"', told["text"])
+            self.assertNotIn('- running: "Permit"', told["text"])
+            self.assertEqual(self.threads_of(main, h)["Permit"]["state"], "waiting")
+        finally:
+            self.post("/api/threads/control", {"sid": main, "title": "Permit", "action": "close"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_idle": 900, "resume_tick": 60, "thread_mode": "acceptEdits"})
+
     # Rule: CON-327
     # Rule: CON-139
     def test_the_main_session_hears_of_a_thread_limit_and_the_card_switches_it(self):
@@ -2546,6 +2651,8 @@ class Console(unittest.TestCase):
                 time.sleep(0.1)
             self.assertEqual(len(told()), 1)
             self.assertIn('"rs1"', told()[0])
+            self.assertIn('- limited: "Wall"', told()[0])
+            self.assertNotIn('- running: "Wall"', told()[0])
             self.assertNotIn("hit your", told()[0])  # never the limit text
             status, res = self.post("/api/threads/control", {"sid": main, "title": "Wall", "action": "account", "account": "rs2"})
             self.assertEqual(status, 200, res)
