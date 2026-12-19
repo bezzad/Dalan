@@ -187,6 +187,12 @@ public sealed class IdentityOptions
     /// <summary>AUTH-65: a key that stopped signing stays in the JWKS this long, so the tokens it signed still check.</summary>
     public int OAuthKeyKeepDays { get; set; }
 
+    /// <summary>AUTH-71: calls per minute of one address on authorize, token, userinfo, revoke and logout.</summary>
+    public int OAuthCallsPerMinute { get; set; }
+
+    /// <summary>AUTH-71: token calls per minute of one client, from every address together.</summary>
+    public int OAuthTokenCallsPerClient { get; set; }
+
     /// <summary>AUTH-56: Login with Dalan apps (not sites) one owner may register.</summary>
     public int OAuthAppsPerOwner { get; set; }
 

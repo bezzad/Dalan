@@ -6,7 +6,7 @@
 ## 1. Provider core (next milestone)
 - [x] 1.1 Apps (columns on `oauth_clients`, kind `app`) and migration, owner API `/api/oauth/apps` (AUTH-56); policies on both client kinds, old rows ANY (AUTH-57)
 - [x] 1.2 Proof log per session; amr, acr, auth_time, prompt, max_age (AUTH-58, AUTH-59, AUTH-68) for site clients; apps follow with 1.1
-- [ ] 1.3 invalid_client 401, iss in the response, rate limits, proof log, amr (AUTH-59, AUTH-66, AUTH-68, AUTH-71)
+- [x] 1.3 invalid_client 401, iss in the response, rate limits, proof log, amr (AUTH-59, AUTH-66, AUTH-68, AUTH-71)
 
 ## 2. Policies and user flow
 - [x] 2.1 Account policy check at authorize, token (AUTH-57); refresh (AUTH-62) must call `AccountPolicies.IsMet`

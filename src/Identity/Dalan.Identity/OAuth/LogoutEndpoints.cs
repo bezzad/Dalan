@@ -31,7 +31,7 @@ internal sealed record LogoutDone(bool LoggedOut);
 /// </summary>
 internal static class LogoutEndpoints
 {
-    public static void MapLogout(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/logout", LogoutAsync);
+    public static void MapLogout(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/logout", LogoutAsync).AddEndpointFilter<OAuthLimitFilter>();
 
     private static async Task<IResult> LogoutAsync(
         HttpContext http, ISiteDirectory sites, OAuthStore store, OAuthKey key, SigningKeys signing, SessionTokens sessions,

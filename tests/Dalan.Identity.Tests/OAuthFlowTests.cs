@@ -306,8 +306,9 @@ public class OAuthFlowTests(PostgresServer postgres)
         };
         var after = await TokenAsync(app, code, secret);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("invalid_grant", await ErrorCodeAsync(response));
+        // AUTH-66: a wrong secret is the client's fault: 401 invalid_client; the rest is the grant's: 400 invalid_grant.
+        Assert.Equal(wrong == "secret" ? HttpStatusCode.Unauthorized : HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(wrong == "secret" ? "invalid_client" : "invalid_grant", await ErrorCodeAsync(response));
         // A wrong try spends the code: a stolen code cannot be guessed at.
         if (wrong is "verifier" or "redirect") Assert.Equal(HttpStatusCode.BadRequest, after.StatusCode);
     }

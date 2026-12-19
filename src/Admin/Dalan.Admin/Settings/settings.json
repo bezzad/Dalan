@@ -1061,6 +1061,38 @@
     "risky": false,
     "restart": false
   },
+  "Identity:OAuthCallsPerMinute": {
+    "group": "Identity",
+    "name": {
+      "fa": "درخواست‌های ورود با دالان از هر نشانی",
+      "en": "Login with Dalan calls per address"
+    },
+    "help": {
+      "fa": "بیشترین درخواست در دقیقه از یک نشانی IP به درهای ورود با دالان (اجازه، توکن، اطلاعات کاربر، ابطال و خروج). بیشتر از آن پاسخ 429 می‌گیرد.",
+      "en": "The most calls per minute from one IP address to the Login with Dalan doors (authorize, token, userinfo, revoke and logout). Over it the answer is 429."
+    },
+    "unit": "requests",
+    "min": 1,
+    "max": 100000,
+    "risky": true,
+    "restart": false
+  },
+  "Identity:OAuthTokenCallsPerClient": {
+    "group": "Identity",
+    "name": {
+      "fa": "درخواست‌های توکن هر برنامه",
+      "en": "Token calls per app"
+    },
+    "help": {
+      "fa": "بیشترین درخواست توکن در دقیقه برای یک برنامه یا سایت، از همه‌ی نشانی‌ها روی هم. بیشتر از آن پاسخ 429 می‌گیرد.",
+      "en": "The most token calls per minute for one app or site, from every address together. Over it the answer is 429."
+    },
+    "unit": "requests",
+    "min": 1,
+    "max": 1000000,
+    "risky": true,
+    "restart": false
+  },
   "Identity:PasswordHashConcurrency": {
     "group": "Identity",
     "name": {
