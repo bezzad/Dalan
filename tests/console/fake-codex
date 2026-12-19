@@ -123,6 +123,11 @@ if "keep me" in prompt or "resume" in argv:  # CON-296: a real Codex thread id, 
     with open(path, "a") as f:
         f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 print(json.dumps({"type": "thread.started", "thread_id": thread}), flush=True)
+if "worker quota wall" in prompt:  # CON-139: Codex repeats the rejection at turn end
+    bad = "You've hit your usage limit. Private quota details."
+    print(json.dumps({"type": "error", "message": bad}), flush=True)
+    print(json.dumps({"type": "turn.failed", "error": {"message": bad}}), flush=True)
+    sys.exit(1)
 if "gateway down" in prompt:  # CON-280: what Codex says when its provider's address does not answer
     bad = "stream disconnected before completion: error sending request for url (http://127.0.0.1:8787/chatgpt/responses)"
     print("2026-12-14T10:00:00.000000Z ERROR codex_models_manager::manager: failed to load models cache: missing field `supports_parallel_tool_calls` at line 140 column 5", file=sys.stderr, flush=True)

@@ -128,6 +128,10 @@ for line in sys.stdin:
             out({"type": "assistant", "message": {"content": [{"type": "text", "text": "did it"}]}})
             out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
+    if isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "worker permit" in text:
+        ask("wait-permit", "Bash", {"command": "pwd"})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        continue
     if isinstance(text, str) and text.startswith("thread "):  # CON-122: the orchestrator hands a task: "thread <title>|<task>"
         title, task = text[7:].split("|", 1)
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "On it.\n[[console:thread]] " + json.dumps({"title": title, "task": task})}]}})

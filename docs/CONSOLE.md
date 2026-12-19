@@ -162,6 +162,12 @@ itself; the queued ones start. `POST /api/threads/control` does the same for the
 The threads button and the "N threads" chip above the box open the task checklist, with Stop, Continue, a priority
 step and Cancel on each thread's current task (CON-150, CON-151). The line before the chip names the thread at work now; a tap on it opens that thread (CON-289).
 
+**Thread status (CON-333 to CON-335).** Only a busy turn with a live engine process appears as running. The main
+session hears about a stop, failure or restart even when the worker sent no answer. Permission requests and questions
+show separately. A Claude or Codex quota pause names the worker's account and reset time when known. The parent
+should tell you immediately and suggest how to continue. A quiet worker gets one warning per gap in output and
+keeps working. A new output clears that warning.
+
 **One main session per project (CON-152).** Only a project's main session hands work to threads. The console keeps
 which one it is: your pick, else the newest console session of the project that has threads, else its newest one; a new
 project's first chat. A message from the home in that project goes to it. Another chat of the project says it is not
@@ -426,6 +432,7 @@ Defaults:
 | `reindex`, `reindex_delay`, `reindex_off` | true, 30 s, none | codebase-memory indexes a project after a turn that changed files; projects turned off (CON-115) |
 | `reindex_auto_off` | none | projects whose index is built only from the Reindex button (CON-269) |
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
+| `thread_idle` | 900 s | Warn once after this many seconds without worker output. Checked every `resume_tick`. Set to 0 to disable (CON-335) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
 | `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |

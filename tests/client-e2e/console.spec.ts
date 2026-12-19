@@ -2428,6 +2428,30 @@ for (const lang of ["en", "fa"] as const) {
   }
 }
 
+// CON-334, CON-335: a reserved task may be waiting for input, quota or a long command.
+for (const lang of ["en", "fa"] as const) for (const theme of ["dark", "light"] as const) {
+  test("CON-334 CON-335 worker status in the queue " + lang + " " + theme, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await openNewSession(page, lang, theme);
+    await page.evaluate(`S.sid = "fixture";
+      S.threads = ["limited", "inactive", "waiting"].map((state, i) => ({
+        id: "worker" + i, title: "OAuth " + i, sid: "w" + i, state,
+        tasks: [{ state: state === "waiting" ? "permission" : state, priority: "normal" }]
+      }));
+      drawThreads();`);
+    const strip = page.locator("#task-strip");
+    await expect(strip.locator(".task-line .running")).toHaveCount(0);
+    await strip.locator(".task-chip").click();
+    const panel = page.locator("#threads-pop");
+    await expect(panel.locator('[data-state="limited"] .dependency-note')).toContainText(lang === "fa" ? "به سقف مصرف رسید" : "Usage limit reached");
+    await expect(panel.locator('[data-state="limited"] .thread-acct')).toHaveCount(1);
+    await expect(panel.locator('[data-state="inactive"] .dependency-note')).toContainText(lang === "fa" ? "بدون خروجی تازه" : "No recent output");
+    await expect(panel.locator('[data-state="waiting"] .dependency-note')).toContainText(lang === "fa" ? "منتظر اجازه" : "Waiting for a permission");
+    await expect(panel.locator('.thread-group[data-group="running"]')).toHaveCount(0);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+}
+
 // CON-150, CON-151, CON-161: the parent's threads grouped by state as the prototype's cards, their controls, and the folded line above the box
 for (const lang of ["en", "fa"] as const) {
   test(`CON-150 CON-151 the grouped thread cards, their controls and the folded line above the box (${lang})`, async ({ page }) => {
