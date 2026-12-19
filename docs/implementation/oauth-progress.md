@@ -285,13 +285,16 @@ parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter
 
 ## Test results
 
-Dashboard rules on `208a6702` in [PR 639](https://github.com/bezzad/Dalan/pull/639): [pr-checks](https://github.com/bezzad/Dalan/actions/runs/50393362310)
-had 720 passing browser tests and 512 passing client tests, including the design-system checks. CLI-03 flagged a literal
-localhost URL in both translations. The .NET tests did not run. [ui-test](https://github.com/bezzad/Dalan/actions/runs/50393362563)
-compared `cc8a2776` to `208a6702` in Chromium (1440×900 English light, 390×844 Persian dark, UTC, reduced motion).
-All 29 captures were identical with no horizontal overflow. The My apps list and the top of the gallery were visible,
-but the login form was outside these screenshots. The follow-up removes both literal URLs and adds direct captures of
-the form. The follow-up still needs CI. No local build or tests.
+Dashboard rules in [PR 639](https://github.com/bezzad/Dalan/pull/639). The two translations describe localhost over
+HTTP without a literal URL. On [`18f4d0b3`](https://github.com/bezzad/Dalan/actions/runs/50430064988), all 514 client
+tests passed, including unchanged CLI-03 and the design-system checks. In Chromium, 740 tests passed, including all
+30 OAuth rules cases, and 3 unrelated tests were skipped. Both builds flagged CA1859 on `WithdrawPhoneAsync`, so the
+.NET tests did not run. The fix returns the database call's `Task<int>` directly. See the latest PR run for results.
+No local build or tests.
+
+[ui-test](https://github.com/bezzad/Dalan/actions/runs/50430065098) compared `cc8a2776` to `18f4d0b3` in Chromium
+(1440×900 English light, 390×844 English and Persian in both themes, UTC, reduced motion). None of the 34 captures
+had horizontal overflow. Only the five Login with Dalan views changed. The radio cards align and mirror in Persian.
 
 Step 1: only `scripts/check-rules.sh` was run locally (a grep, not a build): "All 867 rules have tests." The 19 new
 placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --strict`: valid. `pr-checks` on GitHub: see the PR of this change.
@@ -322,11 +325,8 @@ Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-Finish [PR 639](https://github.com/bezzad/Dalan/pull/639) first. At handoff the branch head is `208a6702`, and
-the follow-up is staged in the `oauth-admin-ui` worktree. Commit and push were blocked by session permissions.
-Check the branch before resuming. If the follow-up is already present, do not apply the patch again. Review the new
-`dashboard-login` captures and the design-system tests, update the PR description for the single rules request and
-merge only with `scripts/pr-merge.sh 639` after a green Result for that head.
+If [PR 639](https://github.com/bezzad/Dalan/pull/639) is still open, check its latest head, review the
+`dashboard-login` captures and design-system tests, and merge only with `scripts/pr-merge.sh 639` after green Result.
 
 Milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
 addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and

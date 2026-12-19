@@ -164,7 +164,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         return changed;
     }
 
-    private static Task WithdrawPhoneAsync(IdentityDb db, string clientId, CancellationToken cancellationToken) =>
+    private static Task<int> WithdrawPhoneAsync(IdentityDb db, string clientId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"UPDATE identity.oauth_tokens SET phone = false WHERE client_id = {clientId} AND phone", cancellationToken);
 
     /// <summary>AUTH-63: turning a client off ends every code and token it holds at once.</summary>
