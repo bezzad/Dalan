@@ -1,4 +1,4 @@
-// Rules: CON-329, CON-330, CON-331, CON-332
+// Rules: CON-329, CON-330, CON-331, CON-332, CON-336
 // m323: beside its main session on a computer, each pane has its own usage pill in its own header (the main chat's before
 // the project's gear, the thread's at its header's end), of its own engine and account; a tap opens that session's
 // account menu; a limited account shows on its pill, not as header text; a refresh in one pane reaches the other. One pane
@@ -109,6 +109,8 @@ for (const [lang, theme, width] of [["en", "light", 1440], ["fa", "dark", 1180]]
     await f.evaluate(`threadEvent({ id: "t1", state: "limited", limited_until: "${soon()}" })`);
     await expect(thread).toHaveClass(/limited/);
     await expect(thread.locator(".usage-limit")).toBeVisible();
+    // CON-336: the reset hour beside the clock, in page digits
+    await expect(thread.locator(".usage-limit .usage-reset")).toHaveText(lang === "fa" ? /[۰-۹]{2}:[۰-۹]{2}/ : /\d{2}:\d{2}/);
     await expect(thread).toHaveAttribute("aria-label", new RegExp(limitWords));
     await expect(frame.locator("#chat-thread-state")).toBeHidden();
     await f.evaluate(`S.limited = true; S.limitedUntil = "${soon()}"; chatBar()`);
