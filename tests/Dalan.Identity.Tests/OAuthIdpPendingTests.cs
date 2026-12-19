@@ -21,10 +21,6 @@ public sealed class OAuthIdpPendingTests
     public static void AUTH71_limits_enumeration_and_logs() { }
 
     [Fact(Skip = Pending)]
-    [Trait("Rule", "CLI-190")]
-    public static void CLI190_developer_dashboard() { }
-
-    [Fact(Skip = Pending)]
     [Trait("Rule", "CLI-191")]
     public static void CLI191_public_docs_and_examples() { }
 

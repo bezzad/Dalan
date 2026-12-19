@@ -58,7 +58,11 @@ Every client SHALL have one method policy, apart from the account policy: `ANY_S
 - **THEN** Dalan asks for a new email code
 
 ### Requirement: AUTH-67 Impossible policy settings are refused
-The dashboard and the server SHALL refuse to save an unknown policy value or a method policy that needs a login method this server has turned off (no SMS sender, or email login off), with the reason. An authorize request of a client whose saved policy became impossible SHALL return `temporarily_unavailable` to the app. Any other pair of the two policies is valid: they add up.
+The dashboard and server SHALL reject unknown rules and methods unavailable on this server with a reason. Other pairs add up. Authorize SHALL return `temporarily_unavailable` for a saved rule that became impossible. The owner's client list SHALL report available methods, default proof age, scopes and active return hosts. A dashboard save SHALL apply the account rule, method rule, proof age and phone switch together or change nothing.
+
+#### Scenario: A provider stops before Save
+- **WHEN** the owner saves a new account rule and SMS authentication after the SMS provider was disabled
+- **THEN** the server refuses the entire change and keeps the previous rules
 
 #### Scenario: A method the server has turned off
 - **GIVEN** a server with no SMS sender
@@ -68,6 +72,11 @@ The dashboard and the server SHALL refuse to save an unknown policy value or a m
 #### Scenario: An unknown value
 - **WHEN** a builder sends the account policy `VERIFIED_ANYTHING`
 - **THEN** the answer is 400 and nothing changes
+
+#### Scenario: The dashboard knows the methods
+- **GIVEN** a server with no SMS sender and email login on
+- **WHEN** the owner reads the client list
+- **THEN** it has `methods.sms` false, `methods.email` true and the server's `fresh_proof_seconds`
 
 ### Requirement: AUTH-59 prompt, max_age and acr_values
 Authorize SHALL take `prompt` (`none`, `login`, `consent`; `select_account` gives `account_selection_required` with `none`, else the normal login), `max_age` and `acr_values`. `prompt=login`, or a `max_age` older than the last proof, SHALL ask for a new login. `acr_values` MAY ask for a stronger method policy, never a weaker one. Discovery SHALL list `acr_values_supported` and `claims_parameter_supported` false.

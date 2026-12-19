@@ -1,6 +1,7 @@
 // Calls to the server. Same origin only; the session is a cookie the browser sends by itself.
 import { adminListQuery } from "./adminTables.ts";
 import type { LoginMode } from "./loginGuide.ts";
+import type { PolicyValues } from "./oauthPolicy.ts";
 import { createCaller } from "./caller.ts";
 import type { Message, Page } from "./messages.ts";
 import type { PublicNumbers, ShowcaseBot } from "./pages.ts";
@@ -392,6 +393,20 @@ export interface LoginClient {
   client_id: string;
   created_at: string;
   secret?: string;
+  return_origins: string[];
+  /** AUTH-57, AUTH-58, AUTH-61: the client's rules (CLI-190); `max_auth_age` null is the server's value. */
+  account_policy?: string;
+  method_policy?: string;
+  max_auth_age?: number | null;
+  phone_allowed?: boolean;
+}
+
+/** AUTH-67: the owner's clients, what this server can send now and its default proof age in seconds. */
+export interface LoginClients {
+  clients: LoginClient[];
+  scopes: string[];
+  methods: { sms: boolean; email: boolean };
+  fresh_proof_seconds: number;
 }
 
 /** AUTH-41: what the consent screen shows. AUTH-61: the phone only when the app may ask for it; its tick starts off. */
@@ -637,10 +652,15 @@ export const api = {
   setLoginMode: (siteId: number, mode: LoginMode) => call<Site>("PUT", `/api/sites/${siteId}/login`, { mode }),
   /** SITE-31, CLI-142: a one-time link to add a passkey on the site; `url` holds the secret after "#". */
   /** AUTH-40 */
-  loginClients: async () => (await call<{ clients: LoginClient[] }>("GET", "/api/oauth/clients")).clients,
+  loginClients: () => call<LoginClients>("GET", "/api/oauth/clients"),
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),
   newLoginSecret: (site: string) => call<LoginClient>("POST", `/api/oauth/clients/${encodeURIComponent(site)}/secret`),
   turnOffLogin: (site: string) => call<null>("DELETE", `/api/oauth/clients/${encodeURIComponent(site)}`),
+  /** CLI-190: validation precedes the single write of all four fields. */
+  setLoginRules: (site: string, rules: PolicyValues) =>
+    call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/rules`, {
+      account_policy: rules.account, method_policy: rules.method, max_auth_age: rules.maxAge, phone_allowed: rules.phone,
+    }),
   /** AUTH-41: `query` is the query of /oauth/authorize as the site sent it; answer null only asks. */
   authorize: (query: string, answer: "allow" | "deny" | null, email: boolean, phone = false) =>
     call<AuthorizeAnswer>("POST", "/oauth/authorize", { query, answer, email, phone }),

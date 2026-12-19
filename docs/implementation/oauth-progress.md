@@ -55,7 +55,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
 | Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
 | Access log / audit | Done | every authorize, token, userinfo call in the access log; client on, off, new secret in the audit log |
-| Developer dashboard | Partial | per site in My apps: switch, client id, discovery, new secret, proxy switch (CLI-97); no apps, no policies |
+| Developer dashboard | Partial | per site (CLI-97, CLI-190 part 1): switch, client id, endpoints, new secret, both policies, code age, phone switch, summary and preview; no apps yet |
 | Public docs | Partial | `/guide/login` and `/llms.txt` with short examples (Node, Python, PHP, PocketBase) |
 | Built with Dalan | Missing | the showcase lists bots only (CLI-28) |
 
@@ -209,15 +209,39 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
     with 0), `OAuthLogoutTests.cs` (Yes/No with state, foreign address, no client, forged hint, other client, other origin,
     another person's hint, visitor), `client/tests/oauthLogout.test.ts`. Placeholders of AUTH-64, AUTH-65 removed.
 
+- Dashboard for site clients (CLI-190, part 1), milestone "dashboard rules":
+  - The Login with Dalan card of an app's page (`client/src/appPage.ts`) now holds, for its owner only (the server lists only
+    the owner's clients): Security (New secret asks first, what it and the off switch end), the rules form
+    (`client/src/oauthCard.ts`): Account requirements and Authentication for this login as radio cards (five each, one plain
+    line each, `.radio-card.choice`), proof age in minutes or exact seconds (empty = `Identity:OAuthFreshProofSeconds`), "The app may ask for
+    the phone number", a live summary (`role=status`) and a preview (who can log in, the steps a person may be asked for, the
+    ID token claims, the personal data the app gets); Save is primary only while something changed (CLI-77) and sends only
+    one owner request to `PUT /api/oauth/clients/{id}/rules` (account_policy, method_policy, max_auth_age, phone_allowed).
+    The server validates the whole form before one transaction, including withdrawal of phone access. The individual APIs
+    remain available. Rotating the secret keeps the pending edits. The secret can be dismissed and is never reloaded.
+    "Connect your app" shows the endpoints, PKCE, confidential client authentication, return hosts and the guide.
+    The preview lists scopes from the server, including phone only when enabled. When only one of SMS and email is
+    available, the "either" rule previews the available method. Logic in `client/src/oauthPolicy.ts`.
+  - Contradictions (AUTH-67): `GET /api/oauth/clients` now also answers `methods {sms, email}` and `fresh_proof_seconds`; a
+    method this server cannot do is a disabled card with its reason and is never sent. The server still refuses it
+    (`method_unavailable`, mapped to a text). A saved rule that became impossible shows a warning on the card.
+  - Pending AUTH-56 (no standalone app backend): separate app registration, editable name, logo, description, exact return and
+    logout addresses, per-app scope lists, public clients and app deletion. Site clients use their site name as client id.
+    The active return origins are from the same site directory as authorize. Localhost over HTTP is also accepted for tests.
+  - Tests: `client/tests/oauthPolicy.test.ts` (choices, truth table = server, code age, summary/preview, Save state, helpers),
+    `tests/client-e2e/oauthRules.spec.ts` (credentials, save, errors, Persian digits, alignment and fit at 320/375/740/1280 px,
+    both languages and themes), `alignment.spec.ts`, `OAuthMethodPolicyTests.AUTH67_*`, Development gallery and the
+    `dashboard-login` visual fixture. The CLI-190 placeholder is removed.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
 1. Provider core: apps table + migration (AUTH-56; apps get the same policy columns, evaluators and the step flow),
    `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
-2. Done: claims, `phone`, policy claim, refresh, revoke, account events. Dashboard controls for both policies (AUTH-67
-   reason) and the phone switch come with CLI-190.
+2. Done: claims, `phone`, policy claim, refresh, revoke, account events and both dashboard policies for site clients.
 3. Done: logout (AUTH-64) and key rotation (AUTH-65).
-4. Dashboard (CLI-190), public docs with CI-run examples (CLI-191), Built with Dalan (CLI-192).
+4. Dashboard for apps (CLI-190 part 2, after AUTH-56: name, logo, description, addresses, scopes, type, Delete), public docs with
+   CI-run examples (CLI-191), Built with Dalan (CLI-192). Part 1 (site clients) is done.
 5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
    completion gate; final report. Never touch Valorians.
 
@@ -261,6 +285,17 @@ parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter
 
 ## Test results
 
+Dashboard rules in [PR 639](https://github.com/bezzad/Dalan/pull/639). The two translations describe localhost over
+HTTP without a literal URL. On [`18f4d0b3`](https://github.com/bezzad/Dalan/actions/runs/50430064988), all 514 client
+tests passed, including unchanged CLI-03 and the design-system checks. In Chromium, 740 tests passed, including all
+30 OAuth rules cases, and 3 unrelated tests were skipped. Both builds flagged CA1859 on `WithdrawPhoneAsync`, so the
+.NET tests did not run. The fix returns the database call's `Task<int>` directly. See the latest PR run for results.
+No local build or tests.
+
+[ui-test](https://github.com/bezzad/Dalan/actions/runs/50430065098) compared `cc8a2776` to `18f4d0b3` in Chromium
+(1440×900 English light, 390×844 English and Persian in both themes, UTC, reduced motion). None of the 34 captures
+had horizontal overflow. Only the five Login with Dalan views changed. The radio cards align and mirror in Persian.
+
 Step 1: only `scripts/check-rules.sh` was run locally (a grep, not a build): "All 867 rules have tests." The 19 new
 placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --strict`: valid. `pr-checks` on GitHub: see the PR of this change.
 
@@ -280,6 +315,8 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 
 ## Branch / commit
 
+Dashboard rules: branch `oauth-admin-ui` from main `cc8a2776`, PR 639 to main.
+
 Claims and tokens: branch `m316-oauth-tokens` from main `1b22061c`, PR to main.
 
 Step 1: branch `spec/oauth-idp-audit` from main `b92384b9`, PR to main (see git log for its merge).
@@ -287,6 +324,9 @@ Account policy: branch `m-oauth-account-policy` from main `0fb8bf97`, PR to main
 Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
+
+If [PR 639](https://github.com/bezzad/Dalan/pull/639) is still open, check its latest head, review the
+`dashboard-login` captures and design-system tests, and merge only with `scripts/pr-merge.sh 639` after green Result.
 
 Milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
 addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and
@@ -327,4 +367,8 @@ AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then b
 | 2026-12-18 | ES256 (P-256) kept, not P-384 | the OIDC default every library supports; changing it would break clients |
 | 2026-12-18 | Logout return address = the client's return addresses | site clients have no registered list; apps (AUTH-56) get exact ones |
 | 2026-12-18 | A hint of another person ends nothing | a page of one app must not log out someone else in a shared browser |
+| 2026-12-19 | Dashboard rules only for site clients now | owner: only features with a real backend; apps wait for AUTH-56 |
+| 2026-12-19 | The client list carries the server's methods | the page must refuse an impossible rule before a save, with the same table as the server |
+| 2026-12-19 | Use seconds when a saved proof age is not a whole minute | editing another field must never extend a proof |
+| 2026-12-19 | Save the whole form in one transaction | a provider going offline must not leave half the rules changed |
 | 2026-12-18 | Wrong client auth on `/oauth/token` stays 400 `invalid_grant` for now | AUTH-66 changes it with its tests in "provider core"; revoke is 401 from the start |

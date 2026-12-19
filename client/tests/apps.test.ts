@@ -46,7 +46,7 @@ test("CLI-140 the app's page: the app with its command, Login with Dalan for thi
   assert.match(page, /api\.mySites\(\)/);
   assert.match(page, /httpCommand\(\[\{ port: 3000, name: site\.name \}\]\)/);
   // The login card is for one site, not a list of all sites.
-  assert.match(page, /function loginCard\(site: Site, siteUrl: string, clients: LoginClient\[\]\)/);
+  assert.match(page, /function loginCard\(site: Site, siteUrl: string, clients: LoginClients\)/);
   assert.doesNotMatch(page, /mine\.sites\.map/);
   // Delete asks first, then opens My apps.
   assert.match(page, /ask\(t, t\("deleteSiteConfirm"\)/);

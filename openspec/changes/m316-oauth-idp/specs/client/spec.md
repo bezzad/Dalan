@@ -1,13 +1,22 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-190 Developer dashboard for Login with Dalan apps
-My apps SHALL list Login with Dalan apps (`.rows`, "New app"). An app's page SHALL set its name, type (fixed after create), return and logout addresses (checked as AUTH-56 before save), both policies and `max_auth_age`, "may ask for the phone"; show the client id, discovery address, the secret once (New secret asks first) and a preview of what a user must have and prove. Delete SHALL ask first. It SHALL follow `docs/UI.md` at 320px in both languages.
+My apps SHALL let owners manage Login with Dalan. Site clients show their name, type, return hosts and scopes. Apps (AUTH-56) add name, logo, description, type fixed at creation, return and logout addresses, scopes and confirmed deletion. Show the secret once and confirm rotation and disabling. Use radio cards with reasons (AUTH-67), proof age, phone permission, live summary, preview and connection instructions per `docs/UI.md`.
+
+#### Scenario: Manage a site client
+- **WHEN** the owner enables Login with Dalan, edits the rules and rotates the secret
+- **THEN** the card shows the confidential client id, active return hosts and available scopes, keeps unsaved edits during rotation and never recovers a secret after reload
+- **AND** disabling asks first and revokes access
+
+#### Scenario: The preview
+- **WHEN** the owner picks a choice
+- **THEN** the page shows at once who can log in, the steps a person may be asked for, the ID token claims and the personal data the app gets, at 320px in both languages and themes
 
 #### Scenario: Save a policy
 - **WHEN** the owner sets `VERIFIED_EMAIL_AND_PHONE` and `PHONE_AUTHENTICATION`
-- **THEN** the page saves it with an `ok` toast and the preview says "a verified email and phone; an SMS code at each login"
+- **THEN** the page saves it with an `ok` toast and the preview shows that both contacts must be verified and each login needs a recent SMS code
 
-#### Scenario: A wrong return address
+#### Scenario: A wrong return address (apps, AUTH-56)
 - **WHEN** the owner adds `http://levelwise.example/cb`
 - **THEN** the field shows that only https or a loopback address is allowed, and nothing is saved
 

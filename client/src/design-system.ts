@@ -3,6 +3,7 @@ import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { field } from "./field.ts";
 import { pendingStatus, readyView } from "./flow.ts";
+import { choiceCard } from "./oauthCard.ts";
 import { Language } from "./i18n.ts";
 import { docsMenu, emptyState } from "./listPage.ts";
 import { keepMenusInside } from "./menuFit.ts";
@@ -78,7 +79,12 @@ function start(): void {
           settingRow(word("Contact", "تماس"), word("Example of field validation", "نمونهٔ اعتبارسنجی فیلد"),
             field(invalid.id, t("email"), invalid), h("p", { id: "gallery-email-error", class: "error" },
               word("Enter a valid email address.", "نشانی ایمیل معتبری وارد کنید.")),
-            field(disabled.id, word("Unavailable", "در دسترس نیست"), disabled))),
+            field(disabled.id, word("Unavailable", "در دسترس نیست"), disabled)),
+          // CLI-190: choice cards: one chosen, one plain, one this server cannot do (its reason under it).
+          settingRow(t("authReqTitle"), t("authReqHelp"), h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("authReqTitle") },
+            choiceCard("gallery-method", "ANY", true, t("methAny"), t("methAnyNote"), null, notify),
+            choiceCard("gallery-method", "EMAIL", false, t("methEmail"), t("methEmailNote"), null, notify),
+            choiceCard("gallery-method", "PHONE", false, t("methPhone"), t("methPhoneNote"), t("methNoSms"), notify)))),
         section(word("Cards, tables and status", "کارت‌ها، جدول‌ها و وضعیت"),
           methodCard(t("email"), "mail", true, t, smallButton(t("change"), notify), "test@example.com"),
           dataTable(word("Sample table", "جدول نمونه"), [t("name"), word("Status", "وضعیت")],
