@@ -51,7 +51,7 @@ public class OAuthExampleTests(PostgresServer postgres)
         var again = await browser.GetAsync(back.PathAndQuery, Cancel);
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        var claims = JsonDocument.Parse(body).RootElement;
+        var claims = JsonElement.Parse(body);
         Assert.Equal(await dalan.SubAsync(person, clientId, secret, $"{site}/callback"), claims.GetProperty("sub").GetString());
         Assert.Equal("Sara", claims.GetProperty("name").GetString());
         // The login is spent: the same answer again is refused, never a second login.
@@ -77,7 +77,7 @@ public class OAuthExampleTests(PostgresServer postgres)
         var result = await page.LineAsync();
 
         Assert.StartsWith("CLAIMS ", result, StringComparison.Ordinal);
-        var claims = JsonDocument.Parse(result["CLAIMS ".Length..]).RootElement;
+        var claims = JsonElement.Parse(result["CLAIMS ".Length..]);
         Assert.Equal(await dalan.SubAsync(person, clientId, null, $"{Spa}/callback"), claims.GetProperty("sub").GetString());
         Assert.Equal(clientId, claims.GetProperty("aud").GetString());
         // No secret anywhere in the browser code: a page can keep none.
@@ -99,7 +99,7 @@ public class OAuthExampleTests(PostgresServer postgres)
         Assert.Equal("Open this address in a browser:", await script.LineAsync());
         var back = await dalan.AllowAsync(person, new Uri(await script.LineAsync()));
         await script.WriteLineAsync(back.ToString());
-        var userInfo = JsonDocument.Parse(await script.LineAsync()).RootElement;
+        var userInfo = JsonElement.Parse(await script.LineAsync());
 
         Assert.Equal(await dalan.SubAsync(person, clientId, null, $"{Spa}/callback"), userInfo.GetProperty("sub").GetString());
         Assert.Equal("Sara", userInfo.GetProperty("name").GetString());
@@ -202,6 +202,8 @@ public class OAuthExampleTests(PostgresServer postgres)
     /// <summary>Dalan on a real port, with the clock set to the machine's, because the examples check <c>exp</c> with it.</summary>
     private sealed class RealDalan(DalanApp app, string issuer) : IAsyncDisposable
     {
+        private static readonly string[] AppScopes = ["openid", "profile"];
+
         private HttpClient? _builder;
 
         public string Issuer => issuer;
@@ -237,7 +239,7 @@ public class OAuthExampleTests(PostgresServer postgres)
             var made = await _builder.PostAsJsonAsync("/api/oauth/apps", new
             {
                 name = "Shop", description = "A test app", client_type = type, redirect_uris = redirects, post_logout_redirect_uris = logouts,
-                scopes = new[] { "openid", "profile" },
+                scopes = AppScopes,
             }, Cancel);
             Assert.Equal(HttpStatusCode.Created, made.StatusCode);
             var body = await JsonAsync(made);
