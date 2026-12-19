@@ -53,7 +53,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Method policy, step-up | Done (AUTH-58, AUTH-60, AUTH-67, sites and apps) | `OAuth/MethodPolicy.cs`, `OAuth/MissingSteps.cs`, `POST /api/account/proof` |
 | `iss` in the authorization response (RFC 9207) | Missing | — |
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
-| Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
+| Rate limits on OAuth endpoints | Done (AUTH-71) | `Identity:OAuthCallsPerMinute` 60 per address, `Identity:OAuthTokenCallsPerClient` 600 per client |
 | Access log / audit | Done | every authorize, token, userinfo call in the access log; client on, off, new secret in the audit log |
 | Developer dashboard | Implemented (CLI-190) | Site switches, standalone app management, credentials, rules, scope-aware preview and client-specific connection instructions |
 | Public docs | Done (CLI-191) | `/guide/login`: site steps, then a bilingual reference with 23 anchors and the example sources; `/llms.txt` |
@@ -289,7 +289,7 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
-1. Provider core: apps are done (AUTH-56). Left: `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
+1. Done: provider core (AUTH-56, AUTH-66, AUTH-71).
 2. Done: claims, `phone`, policy claim, refresh, revoke, account events and both dashboard policies for site clients.
 3. Done: logout (AUTH-64) and key rotation (AUTH-65).
 4. Done: public docs with CI-run examples (CLI-191) and Built with Dalan (CLI-192).
@@ -339,10 +339,22 @@ All planned tables are built.
 
 ## Test results
 
-CLI-191, CLI-192 and AUTH-72 on `m316-cli191-docs` from `33e6158e` still need GitHub verification.
-The first session could read GitHub but could not publish the branch. Keep these tasks pending review until the PR runs.
-No local builds or tests. Compare the reference, sample tabs and fixture showcase against the same routes
-on the PR base. The UI job records both revisions, viewports, language, direction and theme.
+Docs, examples, Built with Dalan and CORS (CLI-191, CLI-192, AUTH-72) in [PR 656](https://github.com/bezzad/Dalan/pull/656):
+on [`7b1cfd58`](https://github.com/bezzad/Dalan/actions/runs/50491397571) every pr-checks job passed, including
+`Dalan.Identity.Tests` with `OAuthExampleTests` (the Node, browser, ASP.NET and cURL examples run against a real Dalan)
+and the Browser tests with `built.spec.ts` and the CLI-192 alignment cases. ui-test passed. Earlier pushes fixed CA2026
+and CA1861 in `OAuthExampleTests.cs`, and the showcase specs, where the app's service worker answered
+`built-with-dalan.json` past `page.route` (now `serviceWorkers: "block"`). Merged as `63b029a8`; live in `v1.372.0`:
+`/guide/login` and `/built-with-dalan.json` answer 200 and `/oauth/jwks` sends `Access-Control-Allow-Origin: *`.
+
+Hardening (AUTH-66, AUTH-71) in [PR 655](https://github.com/bezzad/Dalan/pull/655): on
+[run 50488123569](https://github.com/bezzad/Dalan/actions/runs/50488123569) every pr-checks job passed, with the 17 cases
+of `OAuthHardeningTests`. Earlier pushes fixed CA1861 and five older tests that still expected 400. Merged as `fb5b3873`;
+live in `v1.371.0`: discovery has `authorization_response_iss_parameter_supported: true`.
+
+App dashboard (CLI-190 part 2) in [PR 654](https://github.com/bezzad/Dalan/pull/654): every pr-checks job and ui-test passed
+on [run 50486071455](https://github.com/bezzad/Dalan/actions/runs/50486071455). Merged as `c2c04b81`.
+No local build or tests for any of these.
 
 Apps (AUTH-56) in [PR 647](https://github.com/bezzad/Dalan/pull/647): on [`382c6057`](https://github.com/bezzad/Dalan/actions/runs/50437919535)
 every pr-checks job passed, including `Dalan.Identity.Tests` with `OAuthAppTests` and the migration test. Earlier pushes
@@ -380,9 +392,9 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 
 1. Fixed (AUTH-65): the configured key is the root and never rotates; only ID token keys rotate, so `sub` stays.
 2. Fixed (AUTH-69): `prompt=none` with no session returns `login_required` with no screen.
-3. Wrong client authentication answers 400 `invalid_grant`; RFC 6749 wants 401 `invalid_client`.
+3. Fixed (AUTH-66): wrong or missing client authentication answers 401 `invalid_client`.
 4. Fixed (AUTH-68): the TOTP code (`totp`, `otp`) or a recovery code (`otp`) is a proof of the session; a trusted device adds none.
-5. No limiter seen on `/oauth/*` (to verify).
+5. Fixed (AUTH-71): a limit per address on each `/oauth/*` door and per client on the token door (429, `Retry-After`).
 6. Return addresses are a prefix match for sites (by design, AUTH-40); apps use exact match (AUTH-56).
 7. `http://localhost` with any path is allowed for every site client in production (AUTH-40, for builders' tests).
 
