@@ -324,7 +324,7 @@ function acctChip() {
     if (!$("#acct-pop").hidden) popAcct(false);
     b.setAttribute("aria-controls", "usage-pop"); b.setAttribute("aria-busy", "false");
     const c = appChoice();
-    if (isCodexRow(c)) {  // CON-321: the one default is a Codex account: its name and what is left
+    if (isCodexRow(c)) {  // CON-321: the one default is a Codex account: its name and what is used
       choiceButton(b, "usage-btn", codexName(c), codexLabel(codexName(c)), t("defaultAccount"), "codex");
       if (Date.now() - (S.codexUsageAt || 0) > 60000) { S.codexUsageAt = Date.now(); loadCodexUsage(false); }
     } else choiceButton(b, "usage-btn", c, "", t("defaultAccount"));
@@ -334,7 +334,7 @@ function acctChip() {
   const moving = !!S.switching?.codex, cur = moving ? codexName(S.switching.name) : chatChoice(), wait = !!S.switching && (moving || !onCodex());
   b.setAttribute("aria-controls", "acct-pop");
   if (onCodex() || moving) {  // CON-271: a move to Codex waits on the picked Codex account
-    // CON-312: its name, then its rings and what is left, as a Claude chat shows its use; read for the header too
+    // CON-312: its name, then its rings and what is used, as a Claude chat shows its use; read for the header too
     choiceButton(b, "usage-btn", cur, codexLabel(cur), t("codexAccount"), "codex");
     if (Date.now() - (S.codexUsageAt || 0) > 60000) { S.codexUsageAt = Date.now(); loadCodexUsage(false); }
   } else choiceButton(b, "usage-btn", wait ? S.switching.name : cur, "", t("sessionAccount"));
@@ -1221,7 +1221,7 @@ function popUsage(open) {
     name, never invented limits. The default account is picked in Settings › AI accounts. */
 function usagePanel() {
   const c = appChoice(), codex = isCodexRow(c), name = codex ? codexName(c) : c, local = isLocal(name);
-  const u = local || codex ? null : S.usage.find((a) => a.name === name);  // CON-321: a Codex default shows what is left
+  const u = local || codex ? null : S.usage.find((a) => a.name === name);  // CON-321: a Codex default shows what is used
   const close = iconButton("x", t("close"), (e) => { e.stopPropagation(); popUsage(false); $("#btn-usage").focus({ preventScroll: true }); }, "pop-close");
   const body = local ? [h("p", { class: "note usage-local" }, t("localNote"))]
     : u && !u.error && (u.five_hour || u.seven_day) ? [meter(t("fiveHourWindow"), u.five_hour), meter(t("sevenDayWindow"), u.seven_day)]
