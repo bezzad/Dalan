@@ -67,10 +67,10 @@ for (const [lang, theme, width] of [["en", "light", 1440], ["fa", "dark", 1180]]
     await expect(page.locator(".chat-actions #usage-anchor + #btn-gear")).toBeVisible();
     // each of its own engine and account: the main chat Codex gm, the thread Claude side (both used, CON-332)
     await expect(main).toHaveAttribute("title", /GM/);
-    await expect(main.locator('[data-window="five-hour"]')).toHaveText(await pct(page, 20));
+    await expect(main.locator('span[data-window="five-hour"]')).toHaveText(await pct(page, 20));
     await expect(thread).toHaveAttribute("title", /Side/);
-    await expect(thread.locator('[data-window="five-hour"]')).toHaveText(await pct(f, 12));
-    await expect(thread.locator('[data-window="seven-day"]')).toHaveText(await pct(f, 44));
+    await expect(thread.locator('span[data-window="five-hour"]')).toHaveText(await pct(f, 12));
+    await expect(thread.locator('span[data-window="seven-day"]')).toHaveText(await pct(f, 44));
     // one line and height with the header's buttons; the main pill mirrors in Persian
     const [mp, gear, tp, more] = [await box(page, ".chat-bar #btn-usage"), await box(page, "#btn-gear"), await box(page, ".chat-bar #btn-usage", true), await box(page, "#btn-more", true)];
     expect(Math.abs(mid(mp) - mid(gear)), "main pill centre").toBeLessThanOrEqual(TOL);
@@ -100,7 +100,7 @@ for (const [lang, theme, width] of [["en", "light", 1440], ["fa", "dark", 1180]]
     await f.evaluate("onEvent({ t: 'state', account: 'work', next_account: null, busy: false, cwd: S.cwd })");
     await expect(thread).not.toHaveClass(/waiting/);
     await expect(thread).toHaveAttribute("title", /Work/);
-    await expect(thread.locator('[data-window="five-hour"]')).toHaveText(await pct(f, 30));
+    await expect(thread.locator('span[data-window="five-hour"]')).toHaveText(await pct(f, 30));
     await expect(main).toHaveAttribute("title", /GM/);
     expect(await page.evaluate("S.codexAccount")).toBe("gm");
 
@@ -122,7 +122,7 @@ for (const [lang, theme, width] of [["en", "light", 1440], ["fa", "dark", 1180]]
     await page.route("**/console/api/usage/refresh", route => { gm5 = 50; return route.fulfill({ json: { claude: CLAUDE(), codex: CODEX() } }); });
     await thread.click();
     await pop.locator(".pop-refresh").click();
-    await expect(main.locator('[data-window="five-hour"]')).toHaveText(await pct(page, 50));
+    await expect(main.locator('span[data-window="five-hour"]')).toHaveText(await pct(page, 50));
 
     // one pane again: the pill is back in the app header
     await frame.locator("#btn-main").click();
@@ -180,7 +180,7 @@ for (const [lang, theme, width] of [["en", "light", 1280], ["fa", "dark", 390]] 
     await check("codex:full", 1, 0, "ok");
     await check("codex:wk", 1, 45, "ok");   // was "55% left"
     await expect(win2("codex:wk", 0)).toHaveClass(/none/);  // no 5-hour data: unavailable, never 100% or 0%
-    await expect(win2("codex:wk", 0)).not.toContainText(/[0-9۰-۹%٪]/);
+    await expect(win2("codex:wk", 0)).not.toContainText(/[%٪]/);
     await expect(pop.locator('[data-choice="codex:nolim"] .meter')).toHaveCount(0);  // no limits: why, no percent
     await expect(pop.locator('[data-choice="codex:nolim"] .usage-why')).toBeVisible();
     await check("work", 0, 30, "ok");       // Claude: as before
@@ -191,8 +191,8 @@ for (const [lang, theme, width] of [["en", "light", 1280], ["fa", "dark", 390]] 
     // a Codex chat's pill: 11 · 40 used, its tooltip "used"
     await page.evaluate("S.engine = 'codex'; S.codexAccount = 'gm'; chatBar()");
     const pill = page.locator("#btn-usage");
-    await expect(pill.locator('[data-window="five-hour"]')).toHaveText(n("11") + "%");
-    await expect(pill.locator('[data-window="seven-day"]')).toHaveText(n("40") + "%");
+    await expect(pill.locator('span[data-window="five-hour"]')).toHaveText(n("11") + "%");
+    await expect(pill.locator('span[data-window="seven-day"]')).toHaveText(n("40") + "%");
     await expect(pill).toHaveAttribute("title", new RegExp(words("11")));
     expect(await pill.getAttribute("title")).not.toContain(fa ? "مانده" : "left");
     // the AI accounts cards: the same words

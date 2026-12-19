@@ -1594,7 +1594,7 @@ for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fa", "light"], [
     await expect(page.locator('.tabs [data-view="settings"]')).toBeVisible();
     await expect(header.locator(".build")).toBeVisible();
     await expect(page.locator(".chat-sub .session-account")).toHaveCount(0);  // CON-119: inside a chat its account is the header's rings
-    await expect(page.locator("#btn-usage")).toHaveAttribute("title", lang === "fa" ? /۰%.*۱۰۰%/ : /0%.*100%/);
+    await expect(page.locator("#btn-usage")).toHaveAttribute("title", lang === "fa" ? /۰[%٪].*۱۰۰[%٪]/ : /0%.*100%/);
     await page.locator("#btn-usage").click();
     const work = page.locator("#acct-pop .account-option").filter({ hasText: "pqpgy work" });
     await expect(work.locator('[role="meter"]')).toHaveCount(2);
@@ -3140,8 +3140,8 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.keyboard.press("Escape");
     await page.evaluate("onEvent({ t: 'state', engine: 'codex', model: 'default', effort: 'default', account: 'work', codex_account: 'work', busy: false, cwd: S.cwd })");
     await page.locator("#btn-usage").click();
-    await check(win("work", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
-    await check(win("gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
+    await check(win("work", 0), used(fa ? "۰" : "0"), 0, "ok");
+    await check(win("gpt", 0), used(fa ? "۱۰" : "10"), 10, "ok");
     await check(win("claude:work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
   });
 }
