@@ -26,8 +26,11 @@ My apps SHALL let owners manage Login with Dalan. Site clients show their name, 
 - **THEN** the page shows the reason from AUTH-67 and nothing is saved
 
 ### Requirement: CLI-191 Public docs of Sign in with Dalan
-`/guide/login` SHALL hold, in both languages, after its short steps, a reference of 23 sections about real, tested behavior only, each with an anchor and a table of contents of `a.nav` items. Addresses SHALL come from the server's public settings, never written in the client. The reference SHALL explain the account and authentication policies with use cases (a public forum, a newsletter, a delivery, email or phone, both, a new phone proof each time) and one table of all ten policies with their result and a sample policy claim, and SHALL say that a verified contact proves neither a legal identity nor how the person logged in. Each documented example (a TypeScript server for Node.js with no package, ASP.NET Core with Microsoft's OpenIdConnect handler, a browser public client with PKCE and no secret, cURL) SHALL be a file in `client/examples/sign-in-with-dalan/` that the page shows as it is, and SHALL run in CI against a real Dalan server and log a user in. `/llms.txt` SHALL hold the same facts in short English.
+`/guide/login` SHALL hold, in both languages, after its short steps, a reference of 23 sections of real, tested behavior, each with an anchor and in a table of contents. Each documented example (TypeScript for Node.js, ASP.NET Core, a browser public client with PKCE, cURL) SHALL be a file in `client/examples/sign-in-with-dalan/` that the page shows as it is and that CI runs against a real Dalan server. `/llms.txt` SHALL hold the same facts in short English.
 
+#### Scenario: Policies explained
+- **WHEN** a reader opens the policies section
+- **THEN** it has use cases (a public forum, a newsletter, a delivery, email or phone, both, a new phone proof each time), one table of all ten policies with their result and a sample policy claim, and says that a verified contact proves neither a legal identity nor how the person logged in
 #### Scenario: Every section is there
 - **WHEN** `/guide/login` is drawn in English and in Persian
 - **THEN** it has, each with an anchor: What is Sign in with Dalan, Quick start, Create an app, Callback URLs, Client ID and secret, Public and confidential clients, Authorization code with PKCE, Authentication and verification policies, Scopes, Consent and privacy, ID tokens and access tokens, Token claims reference, UserInfo, Refresh tokens, Logout and revocation, Discovery, JWKS and validation, Errors, Security best practices, Troubleshooting, Examples, Migration guide, FAQ
@@ -41,8 +44,11 @@ My apps SHALL let owners manage Login with Dalan. Site clients show their name, 
 - **THEN** it sends only `client_id` and the PKCE verifier, never a secret
 
 ### Requirement: CLI-192 Built with Dalan
-The showcase page SHALL have a "Built with Dalan" part drawn from one data file (`client/public/built-with-dalan.json`), so a new entry needs no code change. Each entry SHALL have a name, a logo served by Dalan, one line, its address, its use case, its account and authentication policies, a short note on how it uses Sign in with Dalan and a link to the docs section it used, in both languages. Only entries marked `published` SHALL be shown; with none, the part is not drawn. No made-up entry SHALL be in the file. Levelwise is the first entry, added once its real integration is live; until then the file is empty. The address opens in a new tab (`a.button.out`); the docs link is a plain button.
+The showcase page SHALL have a "Built with Dalan" part drawn from one data file (`client/public/built-with-dalan.json`), so a new entry needs no code change. Only entries marked `published` SHALL be shown; with none, the part is not drawn. No made-up entry SHALL be in the file. Levelwise is the first entry, added once its real integration is live; until then the file is empty.
 
+#### Scenario: What an entry holds
+- **WHEN** an entry is written
+- **THEN** it has, in both languages, a name, a logo served by Dalan, one line, its address (opens in a new tab, `a.button.out`), its use case, its account and authentication policies, a short note on its use of Sign in with Dalan and a plain button to the docs section it used
 #### Scenario: A published entry
 - **GIVEN** a published entry for an app
 - **WHEN** a visitor opens the showcase

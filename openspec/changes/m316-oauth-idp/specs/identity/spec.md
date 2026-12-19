@@ -298,8 +298,7 @@ Authorize, token, userinfo, revoke and logout SHALL have a per-address limit (`I
 - **THEN** the server log holds none of the code, the tokens, the secret or the verifier
 
 ### Requirement: AUTH-72 Browser apps read the token answer
-A public app (AUTH-56) SHALL be able to run in a browser on its own origin: the answers of `/oauth/token` and `/oauth/revoke` SHALL carry `Access-Control-Allow-Origin` with the request's `Origin` only when that origin is the origin of one of the app's return addresses (a loopback `http` address on any port), with `Vary: Origin`, and never `Access-Control-Allow-Credentials`. The discovery document and the JWKS SHALL allow every origin. A confidential client and a site client SHALL never get this header, so their secret stays on their server.
-
+A public app (AUTH-56) SHALL be able to run in a browser on its own origin: answers of `/oauth/token` and `/oauth/revoke` SHALL carry `Access-Control-Allow-Origin` with the request's `Origin` only when it is the origin of one of the app's return addresses (a loopback `http` one on any port), with `Vary: Origin` and never `Access-Control-Allow-Credentials`. The discovery and the JWKS SHALL allow every origin. A confidential client or a site client SHALL never get this header.
 #### Scenario: A single-page app swaps its code
 - **GIVEN** the public app `dln_A` with the return address `https://spa.example/callback`
 - **WHEN** a page on `https://spa.example` posts its code to `/oauth/token`
