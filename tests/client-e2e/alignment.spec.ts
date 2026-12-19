@@ -3,6 +3,7 @@
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
 import { expect, test, type Page } from "@playwright/test";
+import { builtFixture } from "./built-fixture";
 import { appFixture, loginFixture } from "./oauth-fixture";
 import { FIXED_NOW, IDS, projects, sessions } from "./session-fixture";
 
@@ -734,4 +735,26 @@ for (const lang of ["en", "fa"] as const) {
       })).toEqual([]);
     });
   }
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-184 CLI-191 login reference cards share their edges (${lang})`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem("dalan.lang", value), lang);
+    await page.goto("/guide/login");
+    await expect(page.locator(".login-reference > section")).toHaveCount(23);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await problems(page, { rows: [".login-reference > .card"] })).toEqual([]);
+    }
+  });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-184 CLI-192 showcase cards and link buttons align (${lang})`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem("dalan.lang", value), lang);
+    await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [builtFixture, builtFixture] }));
+    await page.goto("/showcase");
+    await expect(page.locator(".built article")).toHaveCount(2);
+    expect(await problems(page, { rows: [".built article"], groups: [{ sel: ".built article:first-of-type .row a" }] })).toEqual([]);
+  });
 }

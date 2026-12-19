@@ -5,7 +5,7 @@ const casesByArea = {
   public: ["home", "404", "guide-index"],
   dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
   auth: ["login", "authorize"],
-  guides: ["guide-index", "bot-guide", "site-guide"],
+  guides: ["guide-index", "bot-guide", "site-guide", "login-guide", "login-examples"],
   chat: ["chat", "chat-offline"],
   console: ["console-account", "console-active", "console-chat", "console-sessions", "console-settings", "gallery-console"],
   gates: ["passkey-login", "passkey-register", "site-offline", "site-missing"],
@@ -18,7 +18,7 @@ const featurePaths = {
   public: /^client\/src\/(public|pages|consent|changelog|tunnel|logos)\.ts$/,
   dashboard: /^client\/src\/(settings\/|(?:admin\w*|appPage|apps|builder|bots|agents|panels|siteStats)\.ts$)/,
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
-  guides: /^client\/src\/(setup\w*|consoleGuide|loginGuide|flow|osPicker)\.ts$/,
+  guides: /^client\/src\/(setup\w*|consoleGuide|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,
   chat: /^client\/src\/(chat\w*|compose|messages|format|viewer|reply\w*)\.ts$/,
   console: /^(?:agent\/Dalan\.Agent\/(?:Console\/web\/|Dalan\.Agent\.csproj$)|tests\/client-e2e\/console\.spec\.ts$)/,
   gates: /^src\/Sites\/Dalan\.Sites\/(Passkeys\/(?:PasskeyPage\.cs|passkey\.js)$|Proxy\/SitePages\.cs$|UiStyles\.cs$|Dalan\.Sites\.csproj$)/,
@@ -42,6 +42,7 @@ export function selectVisualCases(paths, area = "auto") {
       cases.add("dashboard-create-login");
       cases.add("dashboard-login-app");
     }
+    if (/^client\/(src\/built\.ts|public\/built-with-dalan\.json)$/.test(path)) cases.add("built");
     const feature = Object.keys(featurePaths).find(key => featurePaths[key].test(path));
     if (feature) {
       casesByArea[feature].forEach(name => cases.add(name));

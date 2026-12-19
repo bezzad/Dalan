@@ -1,0 +1,10 @@
+<!-- CLI-191: the ASP.NET Core example of the Sign in with Dalan docs. Dalan.Identity.Tests runs it against a real Dalan server.
+     The docs show Program.cs; a new app gets the same with "dotnet new web" and the package below. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dalan.Identity.Tests" />
+  </ItemGroup>
+</Project>

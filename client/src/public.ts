@@ -1,6 +1,7 @@
 // The public pages (CLI-26 to CLI-28, CLI-38, CLI-56, CLI-57): landing, privacy, FAQ, showcase, the guides, about and contact. They open with or without login.
 import { api, ApiError, type LogoutAnswer } from "./api.ts";
 import { errorText } from "./app.ts";
+import { showBuilt } from "./built.ts";
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { botFace } from "./icon.ts";
@@ -360,6 +361,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "showcase":
       body.append(h("h2", { class: "title" }, t("showcase")));
       showcase(body);
+      void showBuilt(body, lang, context.go).catch(failed);
       break;
     case "notFound":
       body.append(notFoundSection(t, context.go));
@@ -389,7 +391,17 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "guideLogin":
       // CLI-97: both ways of Login with Dalan, for everyone; the server knows none of these steps, so each is done by Next.
       body.append(h("h2", { class: "title" }, t("guideLoginTitle")), h("p", { class: "note" }, t("guideLoginNote")));
-      withNumbers(values => body.append(stepper({ steps: loginGuideSteps(lang, values), done: [], t, n })));
+      withNumbers(values => {
+        body.append(stepper({ steps: loginGuideSteps(lang, values), done: [], t, n }));
+        void import("./loginReference.ts").then(({ loginReference }) => {
+          if (!body.isConnected) return;
+          const reference = loginReference(lang, values.site_url, t);
+          body.append(reference);
+          // main.ts checks the fragment before the settings and reference arrive.
+          const target = document.getElementById(location.hash.slice(1));
+          if (target && reference.contains(target)) target.scrollIntoView();
+        }).catch(failed);
+      });
       break;
     case "guideSite":
     case "guideDomain":

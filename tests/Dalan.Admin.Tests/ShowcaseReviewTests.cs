@@ -173,6 +173,7 @@ public class ShowcaseReviewTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "CLI-97")]
+    [Trait("Rule", "CLI-191")]
     public async Task CLI97_llms_txt_explains_login_with_dalan_both_ways()
     {
         await using var app = await AdminApp.StartAsync(postgres);
@@ -185,6 +186,11 @@ public class ShowcaseReviewTests(PostgresServer postgres)
         Assert.Contains("--login", text, StringComparison.Ordinal);
         Assert.Contains("X-Dalan-User", text, StringComparison.Ordinal);
         Assert.Contains("PKCE", text, StringComparison.Ordinal);
+        Assert.Contains("https://dalanet.ir/guide/login#examples", text, StringComparison.Ordinal);
+        Assert.Contains("https://dalanet.ir/policy", text, StringComparison.Ordinal);
+        Assert.Contains("PHONE_AUTHENTICATION", text, StringComparison.Ordinal);
+        Assert.Contains("offline_access", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("no refresh tokens", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

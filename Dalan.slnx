@@ -2,6 +2,9 @@
   <Folder Name="/agent/">
     <Project Path="agent/Dalan.Agent/Dalan.Agent.csproj" />
   </Folder>
+  <Folder Name="/client/">
+    <Project Path="client/examples/sign-in-with-dalan/aspnet/DalanLoginExample.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Admin/Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />
     <Project Path="src/Admin/Dalan.Admin/Dalan.Admin.csproj" />

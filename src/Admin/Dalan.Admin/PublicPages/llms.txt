@@ -96,22 +96,23 @@ An approved builder shows a web app that runs on their own computer at `https://
 
 ## Login with Dalan (OpenID Connect)
 
-A site of Dalan can let its visitors log in with their Dalan account. Two ways; guide for people: {site}/guide/login.
+Visitors can sign in to your app with their Dalan account. The full reference is at {site}/guide/login#reference.
 
 1. The proxy does it (no code): in "My apps" turn on "Require login on the proxy" for the site, or run `dalan http 3000 --name shop --login`. A visitor with no login goes to Dalan's login and back. Every request then reaches your app with `X-Dalan-User` (the user's id for this site) and `X-Dalan-Name` (the name, percent-encoded UTF-8). A visitor cannot send these headers themselves. A call that is not a page load (POST, fetch) with no login gets 401. `/.dalan/logout` on the site logs out.
-2. OpenID Connect in your app (any library): in "My apps" turn on "Login with Dalan" for the site and copy the secret (shown once; "New secret" replaces it).
+2. OpenID Connect works for Dalan sites and independent apps. On a Dalan site, enable Login with Dalan in My apps. The site name is the client_id. Callbacks can use a path on the site or an active custom domain, or HTTP on localhost for tests.
 
-    issuer / discovery    {site}  ->  {site}/.well-known/openid-configuration
-    client_id             the site name, for example shop
-    client_secret         from My apps
-    redirect_uri          https://shop.<sites domain>/... or http://localhost:<port>/... for tests
-    flow                  authorization code with PKCE (S256, required); client_secret_basic or client_secret_post
-    scopes                openid (needed), profile (name, preferred_username), email (email, email_verified, only when the user ticks it)
+For other apps, an approved builder sends POST {site}/api/oauth/apps with the access key as Bearer and JSON fields name, description, client_type, redirect_uris, post_logout_redirect_uris and scopes. Register exact HTTPS URLs without fragments or user info. HTTP loopback callbacks on localhost, 127.0.0.1 or [::1] allow any port. Use the returned client_id. The type is fixed.
 
-- The `sub` is different for each site, so two sites cannot match their users. A site never gets the phone number.
-- The code works once and only for a short time; the ID token and access token (for `{site}/oauth/userinfo`) are short too. There are no refresh tokens: keep your own session after login.
-- Errors come back to `redirect_uri` as `error=access_denied` (the user said no) or `error=invalid_request` (no PKCE). A wrong return address is refused on Dalan's own page.
-- The user sees and removes the sites they allowed in "Login and security"; the next login then asks again.
+- A confidential app or site keeps its one-time secret on the server and uses client_secret_basic or client_secret_post. A public app (browser, desktop, mobile) sends client_id only. For browser token and revoke requests, use a form from a registered callback origin without credentials. Discovery and JWKS allow any origin.
+- Use issuer {site} and discovery {site}/.well-known/openid-configuration. Send the browser to {site}/oauth/authorize with response_type=code, client_id, redirect_uri, scope=openid, random state and nonce, code_challenge_method=S256 and code_challenge=base64url(SHA-256(verifier)). Use a fresh random verifier of 43–128 characters for every request. Keep it, state and nonce in the login session.
+- Check state in the query response. Exchange the one-use code promptly (60 s by default). POST form data to {site}/oauth/token with grant_type=authorization_code, code, the same redirect_uri, code_verifier and client authentication. Code reuse invalidates its tokens.
+- Verify the ES256 ID token with the key matching kid at {site}/oauth/jwks. Reload once for a new kid. Check iss, aud (your client_id), exp, iat and nonce. Use (iss, sub) as your user key. The stable sub differs per client. Migrating requires linking accounts through authenticated logins to both providers. Keep your own session.
+- Use the opaque access token as Bearer at {site}/oauth/userinfo (GET or POST from a server). Check that sub matches. profile adds name and optional preferred_username. email adds email and email_verified with the person's approval. phone adds phone_number and phone_number_verified only with phone_allowed and a separate tick. Request only allowed scopes.
+- PUT {site}/api/oauth/clients/<client_id>/rules with account_policy, method_policy, max_auth_age (positive seconds or null for the default) and phone_allowed. Account choices are ANY_DALAN_ACCOUNT (default), VERIFIED_EMAIL, VERIFIED_PHONE, VERIFIED_EMAIL_OR_PHONE and VERIFIED_EMAIL_AND_PHONE. Method choices are ANY_SUPPORTED_METHOD (default), EMAIL_AUTHENTICATION, PHONE_AUTHENTICATION, EMAIL_OR_PHONE_AUTHENTICATION and BOTH_EMAIL_AND_PHONE_AUTHENTICATION. A verified contact proves neither legal identity nor how this login happened. See {site}/guide/login#policies.
+- The {site}/policy claim gives account_requirement, account_satisfied, authentication_requirement, authentication_satisfied, email_verified and phone_verified without contact details. ID token auth_time, acr and amr describe actual proof. amr uses pwd, sms, otp, mfa and Dalan values email, github, google, totp. Use max_age, prompt=login or discovery acr_values for stronger requirements. prompt=none returns login_required, consent_required or interaction_required when a screen is needed.
+- Ask for offline_access for a rotating refresh token. POST grant_type=refresh_token, refresh_token and client authentication to the token endpoint. Save the replacement once. Replay ends the family. Refresh checks policies again and keeps the original proof times. A scope increase fails with invalid_scope. On invalid_grant check credentials, redirect_uri and PKCE, then restart login.
+- To revoke, POST token and client authentication to {site}/oauth/revoke. A refresh token revokes its family. Users can withdraw consent in Login and security. End your session and send the browser to {site}/oauth/logout with id_token_hint, registered post_logout_redirect_uri and state to offer Dalan logout.
+- Denial returns access_denied. A bad callback stays on Dalan. See {site}/guide/login#errors and {site}/guide/login#troubleshooting. Working TypeScript, ASP.NET Core, browser and cURL sources are at {site}/guide/login#examples and {site}/examples/sign-in-with-dalan.json.
 
 ## Only the owner, with a passkey
 

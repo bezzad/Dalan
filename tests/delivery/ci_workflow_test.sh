@@ -176,6 +176,8 @@ built() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^build=//p'; }
 tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(parts client/src/pages/not-found.ts)" = "web=true server=false agent=false " ] || fail "client only: $(parts client/src/pages/not-found.ts)"
 [ "$(tests client/src/pages/not-found.ts)" = '["Dalan.Host.Tests"]' ] || fail "client only tests: $(tests client/src/pages/not-found.ts)"
+[ "$(tests client/examples/sign-in-with-dalan/node/server.ts)" = '["Dalan.Host.Tests","Dalan.Identity.Tests"]' ] ||
+  fail "a docs example does not run its tests: $(tests client/examples/sign-in-with-dalan/node/server.ts)"
 [ "$(parts agent/Dalan.Agent/Updater.cs)" = "web=false server=false agent=true " ] || fail "agent only: $(parts agent/Dalan.Agent/Updater.cs)"
 [ "$(tests agent/Dalan.Agent/Updater.cs)" = '["Dalan.Sites.Tests"]' ] || fail "agent only tests: $(tests agent/Dalan.Agent/Updater.cs)"
 [ "$(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)" = "web=false server=true agent=false " ] || fail "server: $(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)"

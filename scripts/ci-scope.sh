@@ -16,6 +16,8 @@ while IFS= read -r file; do
     .github/workflows/agent-release.yml|.github/agent-systems.json) agent=true ;;
     .github/workflows/pr-checks.yml) web=true server=true agent=true ;;
     .github/*) ;;
+    # CLI-191: the examples of the docs run in the Identity tests too.
+    client/examples/*) web=true; changed_tests+=(Dalan.Identity.Tests) ;;
     client/*|ui/*|tests/client-e2e/*|VERSION) web=true ;;
     agent/*|tests/console/*) agent=true ;;
     # Relay's test app is also compiled into the Telegram tests.

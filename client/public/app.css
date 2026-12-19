@@ -1736,3 +1736,34 @@ dialog.support-dialog::backdrop { background: transparent; }
 
 /* CLI-188: a locked chat (REL-70): one card in place of the messages, with "Confirm with passkey". */
 .chat-locked { margin: var(--space-m); margin-inline: auto; inline-size: min(32rem, calc(100% - 2 * var(--space-m))); }
+
+/* CLI-191. Keep the reference below the stepper. Only wide data tables scroll inside the page. */
+.login-reference { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-m); margin-block-start: var(--space-l); }
+.login-reference > .card { min-width: 0; max-width: none; gap: var(--space-m); scroll-margin-block-start: var(--space-m); overflow-wrap: anywhere; }
+.login-reference :is(p, li) { max-inline-size: 76ch; line-height: 1.75; color: var(--text); }
+.login-reference :is(ul, ol) { margin: 0; padding-inline-start: var(--space-l); }
+.login-reference section li + li { margin-block-start: var(--space-s); }
+.login-reference :is(p, li, td) code { font-family: var(--code); background: var(--surface-2); border-radius: var(--radius-s); unicode-bidi: isolate; }
+.login-index ol { columns: 17rem; column-gap: var(--space-l); }
+.login-index li { break-inside: avoid; color: var(--muted); }
+.login-index a.nav { display: flex; align-items: center; min-block-size: 40px; padding-inline: var(--space-s); border-radius: var(--radius-s); color: var(--text); }
+.login-index a.nav:hover, .login-index a.nav:focus-visible { background: var(--brand-soft); color: var(--brand); }
+.login-reference table.admin-table :is(th, td) { min-inline-size: 8rem; white-space: normal; vertical-align: top; line-height: 1.6; }
+.login-reference table.admin-table tbody tr { cursor: auto; }
+.login-examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-s); }
+.login-examples .code { padding-block-start: var(--control); }
+.login-examples .code pre { max-block-size: 60vh; padding-block-start: var(--space-s); white-space: pre; }
+@media (max-width: 760px) {
+  .login-index a.nav { min-block-size: 48px; }
+  .login-reference > .card { padding: var(--space-m); }
+}
+
+/* CLI-192: app integrations use the same card header and facts as the dashboard. */
+.built { display: flex; flex-direction: column; gap: var(--space-m); margin-block-start: var(--space-l); }
+.built > .card { max-width: none; gap: var(--space-m); overflow-wrap: anywhere; }
+.built .card-head img { border-radius: var(--radius-s); object-fit: contain; }
+.built .row { align-items: center; gap: var(--space-s); }
+@media (max-width: 760px) {
+  .built dl.facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-s); }
+  .built dl.facts dd + dt { margin-block-start: var(--space-s); }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Sign in with Dalan</title>
+</head>
+<body>
+  <button id="login" type="button">Sign in with Dalan</button>
+  <p id="result"></p>
+  <script type="module">
+    import { login, finish } from "./app.js";
+
+    // Put your values here. This page is also the callback URL, so register its own address.
+    const config = {
+      issuer: "__DALAN_ISSUER__",
+      clientId: "__CLIENT_ID__",
+      redirectUri: location.origin + location.pathname,
+    };
+
+    const result = document.getElementById("result");
+    document.getElementById("login").addEventListener("click", () => login(config).catch(error => result.textContent = error.message));
+    if (new URLSearchParams(location.search).has("state")) {
+      finish(config).then(
+        claims => result.textContent = `Hello ${claims.name ?? ""} (${claims.sub})`,
+        error => result.textContent = error.message);
+      history.replaceState(null, "", location.pathname);
+    }
+  </script>
+</body>
+</html>

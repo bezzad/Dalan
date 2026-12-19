@@ -109,3 +109,35 @@ for (const [lang, theme, width] of [["fa", "light", 1440], ["en", "dark", 390]] 
     }
   });
 }
+
+for (const lang of ["fa", "en"] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`CLI-191 login reference, anchors and examples (${lang}, ${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.addInitScript(theme => {
+        localStorage.setItem("dalan.theme", theme);
+        localStorage.setItem("dalan.consent", "required");
+      }, theme);
+      await open(page, "/guide/login#policies", lang);
+      await expect(page.locator("#policies")).toBeInViewport();
+      const links = page.locator(".login-index a.nav");
+      await expect(links).toHaveCount(23);
+      expect(await links.evaluateAll(items => items.every(a =>
+        document.getElementById((a as HTMLAnchorElement).hash.slice(1))?.querySelector("h3")?.textContent === a.textContent))).toBe(true);
+      await page.locator('.login-index a[href="#examples"]').click();
+      const examples = page.locator("#examples");
+      await expect(examples).toBeInViewport();
+      const tabs = examples.getByRole("tab");
+      await expect(tabs).toHaveCount(5);
+      for (const [i, token] of ["createServer", "sessionStorage", "location.origin", "AddOpenIdConnect", "openssl"].entries()) {
+        await tabs.nth(i).click();
+        await expect(examples.locator("pre[dir=ltr] code")).toContainText(token);
+        await expect(examples.locator("button.copy")).toBeVisible();
+      }
+      for (const [width, height] of [[320, 700], [740, 360], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+    });
+  }
+}

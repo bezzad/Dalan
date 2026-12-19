@@ -35,7 +35,9 @@ first (rule 9), then builds it.
 - AUTH-42, AUTH-43 (modified): refresh token and `invalid_client`; the phone only with the `phone` scope and an explicit
   tick (rule 5 is about bots; AUTH-43 said "never the phone" for sites).
 - CLI-190 (new): the developer dashboard for apps. CLI-191 (new): the public "Sign in with Dalan" docs (23 sections,
-  working examples tested in CI). CLI-192 (new): "Built with Dalan" on the showcase page.
+  working examples tested in CI). CLI-192 (new): "Built with Dalan" on the showcase page, from one data file.
+- AUTH-72 (new): CORS for browser public apps on the token and revoke doors (origins of their return addresses), and for
+  the discovery and the keys, so the documented browser example really works.
 
 ## Impact
 - Spec: `openspec/changes/m316-oauth-idp/specs/identity/spec.md`, `specs/client/spec.md`.

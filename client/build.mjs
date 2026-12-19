@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { changelogEntries } from "./src/changelog.ts";
+import { examplesAddress, exampleTabs } from "./src/loginDocs.ts";
 import { readCommits } from "./history.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -14,6 +15,12 @@ rmSync(path("dist"), { recursive: true, force: true });
 execFileSync(process.execPath, [path("node_modules/typescript/bin/tsc"), "-p", path("tsconfig.build.json")], { stdio: "inherit" });
 cpSync(path("public"), path("dist"), { recursive: true });
 for (const file of ["tokens.css", "controls.css", "not-found.css"]) cpSync(path("../ui", file), path("dist", file));
+
+// CLI-191: use only the files in the guide. Build output and local settings never go into the samples.
+mkdirSync(path("dist/examples"), { recursive: true });
+const examples = Object.fromEntries(exampleTabs.map(({ file }) =>
+  [file, readFileSync(path("examples/sign-in-with-dalan", file), "utf8")]));
+writeFileSync(path("dist" + examplesAddress), JSON.stringify(examples));
 
 // The fonts come from npm packages and is served by us, never by a foreign host (CLAUDE.md rule 7).
 mkdirSync(path("dist/fonts"), { recursive: true });

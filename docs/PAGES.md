@@ -9,13 +9,13 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Address | Page | Notes |
 |---|---|---|
 | `/` | Landing | what Dalan does, plans, "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
-| `/showcase` | Showcase | listed bots (admin approved) |
+| `/showcase` | Showcase | listed bots (admin approved) and published sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-192) |
 | `/guide` | Guide | pick a plan: bot or site; buttons to Login with Dalan and the console guide (CLI-180) |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
 | `/guide/domain` | Own domain guide; `?site=<name>&domain=<host>`: the records, then a live box (TXT, pointer, HTTPS) that checks by itself (CLI-161) | `domains.ts`; needs login and a builder; in the Documentation menu of My apps and an app's page |
 | `/guide/console` | Console guide: pick the system (Linux, Pi, macOS, Windows; CLI-180, CON-84) and install, a key, a name and the one command `dalan console setup --name <name>`, the passkey, a live box with Open console (CLI-162), then "Add a new device": Settings > Add a device, or `dalan passkey link` with sudo (CLI-182) | `consoleGuide.ts`; needs login and a builder; the Console button, `/guide` and the Documentation menus |
-| `/guide/login` | Login with Dalan guide | `loginGuide.ts` (CLI-97) |
+| `/guide/login` | Login with Dalan guide | `loginGuide.ts` steps, `loginReference.ts` and `loginDocs.ts` for the bilingual reference and runnable examples (CLI-97, CLI-191) |
 | `/faq`, `/about`, `/privacy` | text pages | |
 | `/contact` | start a support conversation through the footer | visitor or signed in |
 | `/support`, `/support/{id}`, `/support/verify` | conversation list, one conversation, guest email proof | owner or verified guest for a thread |

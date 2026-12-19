@@ -58,12 +58,21 @@ internal static class TokenEndpoints
 
     public static void MapTokens(this IEndpointRouteBuilder endpoints)
     {
-        // AUTH-71: a limit per address on each door.
+        // AUTH-71: a limit per address on each door. AUTH-72: the discovery and the keys are public, so a browser app on any
+        // origin reads them.
         endpoints.MapPost("/oauth/token", TokenAsync).AddEndpointFilter<OAuthLimitFilter>();
         endpoints.MapPost("/oauth/revoke", RevokeAsync).AddEndpointFilter<OAuthLimitFilter>();
         endpoints.MapMethods("/oauth/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfoAsync).AddEndpointFilter<OAuthLimitFilter>();
-        endpoints.MapGet("/.well-known/openid-configuration", (IConfiguration configuration) => AuthJson.Ok(Discovery(Issuer(configuration))));
-        endpoints.MapGet("/oauth/jwks", async (SigningKeys keys, HttpContext http) => AuthJson.Ok(await keys.JwksAsync(http.RequestAborted)));
+        endpoints.MapGet("/.well-known/openid-configuration", (IConfiguration configuration, HttpContext http) =>
+        {
+            BrowserApps.AllowAny(http);
+            return AuthJson.Ok(Discovery(Issuer(configuration)));
+        });
+        endpoints.MapGet("/oauth/jwks", async (SigningKeys keys, HttpContext http) =>
+        {
+            BrowserApps.AllowAny(http);
+            return AuthJson.Ok(await keys.JwksAsync(http.RequestAborted));
+        });
     }
 
     /// <summary>Dalan's own address (Admin:SiteUrl), with no slash at the end: the issuer of every ID token.</summary>
@@ -96,14 +105,17 @@ internal static class TokenEndpoints
         NoStore(http);
         if (!http.Request.HasFormContentType) return Error("invalid_request", "Send the form as application/x-www-form-urlencoded.");
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
+        // AUTH-71: a limit per client too, counted before its secret is checked, so many addresses cannot guess at it.
+        if (ClientOf(http, form).ClientId is { } asked && limits.Check("client:" + asked) is { } wait) return OAuthLimits.TooMany(http, wait);
+        // AUTH-72: even a grant error should be readable from a registered browser origin.
+        var client = await ClientAsync(http, form, store, sites);
+        if (client is not null) BrowserApps.Allow(http, client);
         var grant = form["grant_type"].ToString();
         if (grant is not (AuthorizationCode or RefreshToken))
             return Error("unsupported_grant_type", "Only grant_type=authorization_code and grant_type=refresh_token are supported.");
 
-        // AUTH-71: a limit per client too, counted before its secret is checked, so many addresses cannot guess at it.
-        if (ClientOf(http, form).ClientId is { } asked && limits.Check("client:" + asked) is { } wait) return OAuthLimits.TooMany(http, wait);
         // AUTH-66 (RFC 6749 section 5.2): wrong or missing client authentication is 401 invalid_client.
-        if (await ClientAsync(http, form, store, sites) is not { } client) return BadClient(http);
+        if (client is null) return BadClient(http);
 
         // ADM-01: the site's server is the owner's; its address is recorded.
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
@@ -237,6 +249,7 @@ internal static class TokenEndpoints
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
         if (await ClientAsync(http, form, store, sites) is not { } client) return BadClient(http);
 
+        BrowserApps.Allow(http, client);
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
             http.RequestAborted);
         var token = form["token"].ToString();
