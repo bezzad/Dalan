@@ -289,12 +289,20 @@ Dashboard rules in [PR 639](https://github.com/bezzad/Dalan/pull/639). The two t
 HTTP without a literal URL. On [`18f4d0b3`](https://github.com/bezzad/Dalan/actions/runs/50430064988), all 514 client
 tests passed, including unchanged CLI-03 and the design-system checks. In Chromium, 740 tests passed, including all
 30 OAuth rules cases, and 3 unrelated tests were skipped. Both builds flagged CA1859 on `WithdrawPhoneAsync`, so the
-.NET tests did not run. The fix returns the database call's `Task<int>` directly. See the latest PR run for results.
+.NET tests did not run. The fix returns the database call's `Task<int>` directly.
+
+On [`5d3d86c1`](https://github.com/bezzad/Dalan/actions/runs/50431179899), both builds, the .NET test jobs, the
+specs and all 514 client tests passed. Chromium finished with 740 passes (all 30 OAuth cases) and 3 skips.
+On the first attempt CON-270 measured the Manage plugins button during a redraw in Persian at 1280 px.
+All four CON-270 cases passed on retry on the same commit. The merge did not change CON-270.
 No local build or tests.
 
 [ui-test](https://github.com/bezzad/Dalan/actions/runs/50430065098) compared `cc8a2776` to `18f4d0b3` in Chromium
 (1440×900 English light, 390×844 English and Persian in both themes, UTC, reduced motion). None of the 34 captures
 had horizontal overflow. Only the five Login with Dalan views changed. The radio cards align and mirror in Persian.
+The [next comparison](https://github.com/bezzad/Dalan/actions/runs/50431179909) on `5d3d86c1` used the same baseline
+and settings. The five form images matched `18f4d0b3`. No overflow in 34 pairs. The other differences were confined
+to rounded edges in desktop console search and filters (6 pixels) and the guide's account button (19 pixels).
 
 Step 1: only `scripts/check-rules.sh` was run locally (a grep, not a build): "All 867 rules have tests." The 19 new
 placeholder tests are skipped, not passed. `openspec validate m316-oauth-idp --strict`: valid. `pr-checks` on GitHub: see the PR of this change.
@@ -315,7 +323,9 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 
 ## Branch / commit
 
-Dashboard rules: branch `oauth-admin-ui` from main `cc8a2776`, PR 639 to main.
+Dashboard rules on `oauth-admin-ui` from `cc8a2776` merged into main as [`48bdd186`](https://github.com/bezzad/Dalan/commit/48bdd186196ad3bc98b0fcc9c014991e34026b45).
+The [site changelog](https://dalanet.ir/changelog.json) lists PR 639 in `v1.364.0`. The deployed app page imports
+`oauthCard.js`, which calls `setLoginRules`. The public client includes the rules endpoint and both translations.
 
 Claims and tokens: branch `m316-oauth-tokens` from main `1b22061c`, PR to main.
 
@@ -324,9 +334,6 @@ Account policy: branch `m-oauth-account-policy` from main `0fb8bf97`, PR to main
 Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
-
-If [PR 639](https://github.com/bezzad/Dalan/pull/639) is still open, check its latest head, review the
-`dashboard-login` captures and design-system tests, and merge only with `scripts/pr-merge.sh 639` after green Result.
 
 Milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
 addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and
