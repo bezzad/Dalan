@@ -5,4 +5,6 @@
 - [x] 1.4 `app.css`: the pill on the header's line and height; `.usage-btn.limited` (CON-329, CON-330)
 - [x] 1.5 Gallery: the pill and the limited pill
 - [x] 1.6 Tests: `consoleThreadPane.spec.ts` (both languages and themes, 1180 and 1440 px, different engines and accounts, limit, switch, phone)
-- [x] 1.7 docs/CONSOLE-UI.md, docs/UI.md
+- [x] 1.7 `ui.js`, `chat.js`, `i18n.js`, `app.css`: the percent used on every engine, `leftPct` and `.remain` gone (CON-332)
+- [x] 1.8 Tests: CON-301, CON-312, CON-239 updated; CON-332 with 11/45 used, 0, 100, no data, no limits, Claude unchanged
+- [x] 1.9 docs/CONSOLE-UI.md, docs/UI.md

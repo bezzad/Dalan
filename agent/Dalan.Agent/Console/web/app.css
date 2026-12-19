@@ -343,9 +343,6 @@ dialog.threads-sheet:not([open]) { display: none; }
 .meter.mini b { flex: none; }
 .meter.mini .meter-bar { height: var(--console-space-xs); }
 /* CON-301: a Codex meter says "96% left": on a narrow row the words go under the label and the reset time, never over them */
-.meter.mini.remain .meter-head { flex-wrap: wrap; row-gap: 0; }
-.meter.mini.remain small { flex: 1 0 auto; overflow: visible; }
-.meter.mini.remain b { margin-inline-start: auto; }
 .account-windows .meter-bar { background: var(--control-line); }
 .account-windows .meter-bar i { background: var(--brand); }
 .account-windows .meter.warn .meter-bar i { background: var(--amber); }

@@ -3073,10 +3073,10 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-301: Codex accounts show what is left of their 5-hour and weekly quotas, Claude accounts what is used; a name that is
+// CON-301, CON-332: Codex accounts show what is used of their 5-hour and weekly quotas, as Claude accounts; a name that is
 // both a Claude and a Codex account ("work") shows each engine's own numbers; no data is never shown as 0.
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-301 a Codex account shows its quota left, a Claude one its use (${lang}, ${theme})`, async ({ page }) => {
+  test(`CON-301 CON-332 a Codex account shows its quota used, as a Claude one (${lang}, ${theme})`, async ({ page }) => {
     const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
     await page.route("**/console/api/state", async route => {
       const state = await (await route.fetch()).json();
@@ -3099,7 +3099,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect.poll(() => page.evaluate("S.busy"), { timeout: 10000 }).toBe(false);
     await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', account: 'work', codex_account: 'work', busy: false, cwd: S.cwd })");
     await page.locator("#btn-usage").click();
-    const fa = lang === "fa", left = (n: string) => fa ? `${n}٪ مانده` : `${n}% left`;
+    const fa = lang === "fa", used = (n: string) => `${n}%`;
     const win = (choice: string, i: number) => page.locator(`#acct-pop [data-choice="${choice}"] .meter.mini`).nth(i);
     const check = async (m: ReturnType<typeof win>, text: string, now: number, cls: string) => {
       await expect(m.locator("b")).toHaveText(text);
@@ -3113,17 +3113,19 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // the Claude account work: used, a full window is red
     await check(win("work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");
     await expect(page.locator('#acct-pop [data-choice="work"] .account-windows')).toHaveAttribute("data-provider", "claude");
-    // the Codex account work: left; used 0 is a full bar, used 20 is 80% left
+    // CON-332: the Codex account work: used, never "left"; used 0 is an empty bar, used 20 is 20%, as Claude
     await expect(page.locator('#acct-pop [data-choice="codex:work"] .account-windows')).toHaveAttribute("data-provider", "codex");
-    await check(win("codex:work", 0), left(fa ? "۱۰۰" : "100"), 100, "ok");
-    await check(win("codex:work", 1), left(fa ? "۸۰" : "80"), 80, "ok");
-    await check(win("codex:gpt", 0), left(fa ? "۲۰" : "20"), 20, "warn");
-    await check(win("codex:gpt", 1), left(fa ? "۰" : "0"), 0, "bad");
+    await check(win("codex:work", 0), used(fa ? "۰" : "0"), 0, "ok");
+    await check(win("codex:work", 1), used(fa ? "۲۰" : "20"), 20, "ok");
+    await check(win("codex:gpt", 0), used(fa ? "۸۰" : "80"), 80, "warn");
+    await check(win("codex:gpt", 1), used(fa ? "۱۰۰" : "100"), 100, "bad");
+    expect(await win("codex:gpt", 1).getAttribute("title")).toContain(fa ? "مصرف‌شده" : "used");
+    await expect(page.locator("#acct-pop")).not.toContainText(fa ? "مانده" : "left");
     // no number is never 0: the missing 5 hours is unavailable, a passed reset is being read again
     await expect(win("codex:wk", 0)).toHaveClass(/none/);
     await expect(win("codex:wk", 0).locator(".note")).not.toContainText(/[0-9۰-۹%٪]/);
     await expect(win("codex:wk", 0).locator('[role="meter"]')).toHaveCount(0);
-    await check(win("codex:wk", 1), left(fa ? "۵۰" : "50"), 50, "ok");
+    await check(win("codex:wk", 1), used(fa ? "۵۰" : "50"), 50, "ok");
     await expect(page.locator('#acct-pop [data-choice="codex:bad"] .usage-why')).toContainText(fa ? "به‌موقع جواب نداد" : "did not answer in time");
     await expect(page.locator('#acct-pop [data-choice="codex:bad"] .meter')).toHaveCount(0);
     await expect(win("codex:old", 0)).toHaveClass(/none/);
@@ -3131,7 +3133,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // the open menu takes new numbers in place
     codex = codex.map(a => (a as { name: string }).name === "gpt" ? { name: "gpt", five_hour: { used: 10, resets_at: soon(3) }, seven_day: { used: 30, resets_at: soon(40) } } : a);
     await page.evaluate("loadCodexUsage(true)");
-    await check(win("codex:gpt", 0), left(fa ? "۹۰" : "90"), 90, "ok");
+    await check(win("codex:gpt", 0), used(fa ? "۱۰" : "10"), 10, "ok");
     await check(win("work", 0), fa ? "۱۰۰%" : "100%", 100, "bad");  // the Claude work is untouched
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // a Codex chat: its own rows are Codex accounts, "claude:work" the Claude one
@@ -3204,9 +3206,9 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
   });
 }
 
-// CON-312: a Codex chat's header button shows its Codex account's rings and what is left, with no menu open.
+// CON-312, CON-332: a Codex chat's header button shows its Codex account's rings and what is used, with no menu open.
 for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
-  test(`CON-312 a Codex chat's header shows its quota left (${lang}, ${theme})`, async ({ page }) => {
+  test(`CON-312 CON-332 a Codex chat's header shows its quota used (${lang}, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const soon = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
     await page.route("**/console/api/state", async route => {
@@ -3227,13 +3229,13 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(page.locator("#acct-pop")).toBeHidden();
     await expect(chip.locator(".acct-label")).toHaveText("gpt");
     await expect(chip.locator(".ring circle.value")).toHaveCount(2);
-    await expect(chip.locator('.usage-num [data-window="five-hour"]')).toHaveText(d("96") + "%");
-    await expect(chip.locator('.usage-num [data-window="seven-day"]')).toHaveText(d("70") + "%");
+    await expect(chip.locator('.usage-num [data-window="five-hour"]')).toHaveText(d("4") + "%");
+    await expect(chip.locator('.usage-num [data-window="seven-day"]')).toHaveText(d("30") + "%");
     await expect(chip.locator('.usage-num [data-window="five-hour"]')).toHaveClass(/\bok\b/);  // coloured by what is used
     const title = await chip.getAttribute("title");
-    expect(title).toContain(fa ? `${d("96")}٪ مانده` : "96% left");
-    expect(title).toContain(fa ? `${d("70")}٪ مانده` : "70% left");
-    expect(await chip.getAttribute("aria-label")).toContain(fa ? "مانده" : "left");
+    expect(title).toContain(fa ? `${d("4")}٪ مصرف‌شده` : "4% used");
+    expect(title).toContain(fa ? `${d("30")}٪ مصرف‌شده` : "30% used");
+    expect(await chip.getAttribute("aria-label")).not.toContain(fa ? "مانده" : "left");
     const box = await chip.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
@@ -3309,10 +3311,10 @@ for (const lang of ["en", "fa"] as const) {
     const gpt = page.locator('#acct-pop [data-choice="codex:gpt"]');
     await expect(gpt.locator(".acct-label")).toHaveText("GPT work");
     await expect(gpt.locator(".selection-row svg")).toHaveCount(1);  // the code icon
-    // CON-301: its own quota, what is left, with "left" written beside the number
+    // CON-301, CON-332: its own quota, what is used, as a Claude row
     await expect(gpt.locator(".account-windows")).toHaveAttribute("data-provider", "codex");
     await expect(gpt.locator(".meter.mini")).toHaveCount(2);
-    await expect(gpt.locator('.meter.mini b').first()).toHaveText(lang === "fa" ? "۹۶٪ مانده" : "96% left");
+    await expect(gpt.locator('.meter.mini b').first()).toHaveText(lang === "fa" ? "۴%" : "4%");
     await expect(page.locator('#acct-pop [data-choice="codex:new"] > .note')).toHaveText(lang === "fa" ? "Codex · بدون ورود" : "Codex · not signed in");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     // while Claude answers: stop first, nothing sent

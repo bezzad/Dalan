@@ -293,23 +293,23 @@ async function refreshUsage(e) {
     if (S.view === "settings") renderAccounts();
   }
 }
-/** A chip or header button: the account's usage ring and both numbers, or the local model's name. A Codex account shows
-    what is left (CON-312, as CON-301), each number and ring coloured by what is used. */
+/** A chip or header button: the account's usage ring and both numbers, or the local model's name. Every engine shows the
+    percent used (CON-332); a Codex account its name first (CON-312). */
 function choiceButton(b, cls, name, label, prefix, provider = "claude") {
   if (isLocal(name)) {
     b.className = "button " + cls;
     b.replaceChildren(icon("monitor", 16), h("span", { class: "acct-label", dir: "auto" }, localName(name)));
     b.title = `${prefix}: ${localName(name)} (${t("localModel")})`;
   } else {
-    const left = provider === "codex", h5 = usedOf(name, "five_hour", provider), wk = usedOf(name, "seven_day", provider);
-    const shown = (v) => v == null ? null : left ? Math.max(0, 100 - v) : v, pct = (v) => v == null ? "–" : L.num(shown(v)) + "%";
-    const words = (v) => v == null ? "–" : left ? t("leftPct", { n: L.num(shown(v)) }) : pct(v);
+    const codex = provider === "codex", h5 = usedOf(name, "five_hour", provider), wk = usedOf(name, "seven_day", provider);
+    const shown = (v) => v == null ? null : Math.max(0, Math.min(100, v)), pct = (v) => v == null ? "–" : L.num(shown(v)) + "%";
+    const words = (v) => v == null ? "–" : t("usedPct", { n: L.num(shown(v)) });
     b.className = "button " + cls + " " + (h5 == null && wk == null ? "" : level(Math.max(h5 ?? 0, wk ?? 0)));
     // CON-157: the outer ring is the 5 hours, the inner one the week; each number takes its own window's colour
     const num = (v, w) => h("span", { class: v == null ? null : level(v), "data-window": w }, pct(v));
     b.replaceChildren(...[ring([shown(h5), shown(wk)], ["five-hour", "seven-day"], [h5, wk]), label && h("span", { class: "acct-label", dir: "auto" }, label),
       h("span", { class: "usage-num", dir: "ltr" }, num(h5, "five-hour"), h("span", { class: "usage-sep" }, " · "), num(wk, "seven-day"))].filter(Boolean));  // replaceChildren would write "null"  // CON-69: 5-hour · weekly
-    b.title = `${prefix}: ${left ? codexLabel(name) : acctLabel(name)}\n${t("fiveHour")} ${words(h5)}, ${t("weekly")} ${words(wk)}`;
+    b.title = `${prefix}: ${codex ? codexLabel(name) : acctLabel(name)}\n${t("fiveHour")} ${words(h5)}, ${t("weekly")} ${words(wk)}`;
   }
   b.setAttribute("aria-label", b.title.replace("\n", " — "));
 }
@@ -1033,11 +1033,11 @@ const usageOf = (provider, name) => (provider === "codex" ? S.codexUsage : S.usa
 const CODEX_WHY = { not_ready: "codexNoSignIn", signed_out: "codexWhySignedOut", unsupported: "codexWhyUnsupported", no_limits: "codexWhyNoLimits",
   timeout: "codexWhyTimeout", no_codex: "codexWhyNoCodex", failed: "codexWhyFailed" };
 /** An account's usage: its two limit meters (small ones in the account picker), or one line saying why there are none.
-    Codex's meters show what is left (CON-301). */
+    Every engine shows the percent used (CON-332). */
 function usageParts(name, small, provider = "claude") {
   const codex = provider === "codex", u = usageOf(provider, name), m = small ? miniMeter : meter;
   if (u && !u.error && (u.five_hour || u.seven_day)) {
-    const parts = [m(t("fiveHour"), u.five_hour, codex), m(t("weekly"), u.seven_day, codex)];
+    const parts = [m(t("fiveHour"), u.five_hour), m(t("weekly"), u.seven_day)];
     // a read that failed keeps the last good numbers of the same sign-in, with their time
     if (u.stale) parts.push(h("span", { class: "note usage-stale" }, t("codexStale", { t: hourOf(Date.parse(u.at) / 1000) })));
     else if (Number.isFinite(Date.parse(u.at))) parts.push(h("span", { class: "note usage-at" }, t("usageAt", { t: hourOf(Date.parse(u.at) / 1000) })));  // CON-319
@@ -1049,15 +1049,15 @@ function usageParts(name, small, provider = "claude") {
   const why = u.error === "no Claude login on the PC" ? t("pcNoLogin") : u.error || "";
   return [h("span", { class: "note usage-why" }, t("noUsage"), why ? h("small", { dir: "auto" }, why) : null)];
 }
-/** CON-69: a small meter: "5-hour · 28m   12%" over a thin bar; the full words in its tooltip. CON-301: a Codex one
-    ("left") shows "96% left" and a bar of what is left. */
-function miniMeter(label, v, left = false) {
+/** CON-69: a small meter: "5-hour · 28m   12%" over a thin bar; the full words in its tooltip; the percent used on every
+    engine (CON-332). */
+function miniMeter(label, v) {
   if (!Number.isFinite(v?.used)) return h("div", { class: "meter mini none" }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), h("span", { class: "note" }, noWindow(v))));
   const reset = Date.parse(v.resets_at), when = Number.isFinite(reset) ? t("resetsIn", { t: L.left(v.resets_at) }) : t("resetUnavailable");
-  const { n, words } = shownOf(v, left);
-  return h("div", { class: "meter mini " + level(v.used) + (left ? " remain" : ""), title: `${label}: ${words}, ${when}` },
+  const { n, words } = shownOf(v);
+  return h("div", { class: "meter mini " + level(v.used), title: `${label}: ${words}, ${when}` },
     h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label),
-      h("small", { class: "note" }, Number.isFinite(reset) ? L.left(v.resets_at) : t("resetUnavailable")), h("b", {}, left ? words : L.num(n) + "%")),
+      h("small", { class: "note" }, Number.isFinite(reset) ? L.left(v.resets_at) : t("resetUnavailable")), h("b", {}, L.num(n) + "%")),
     h("div", { class: "meter-bar", role: "meter", "aria-valuenow": n, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuetext": words, "aria-label": `${label}, ${when}` },
       h("i", { style: `inline-size:${n}%` })));
 }

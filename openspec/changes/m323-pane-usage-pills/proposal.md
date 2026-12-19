@@ -1,4 +1,4 @@
-# m323: Each pane of the split has its own usage pill
+# m323: Each pane of the split has its own usage pill; usage is "used" on every engine
 
 ## Why
 On a computer a thread opens beside its main session (CON-153). The app header has one usage pill, of the main chat only,
@@ -16,5 +16,9 @@ the main chat runs Codex and the thread Claude (or two accounts of one engine) t
   the red state dot stays.
 - CON-331 (new): the pills follow at once: a thread change or an account switch redraws its pill, and a refresh in one pane
   gives the other pane the same fresh numbers.
+- CON-332 (new): every usage number of the console shows the percent used, as Claude does: Codex windows show the
+  console's own `used` (Codex's `usedPercent`) as it is, never turned into "left"; numbers, bars, colours, tooltips and
+  both languages say "used". No data and no limits never read as 100% or 0%. The API data stays as it is.
+- CON-301, CON-312 renamed and changed to "used"; CON-239, CON-271 say "used" for Codex too.
 - CON-119 changes: the exception of CON-329 for the split.
 - CON-98 changes: in the split the limit and its reset are on the chat's pill, not in its title.

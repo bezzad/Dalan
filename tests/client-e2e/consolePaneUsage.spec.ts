@@ -1,8 +1,9 @@
-// Rules: CON-329, CON-330, CON-331
+// Rules: CON-329, CON-330, CON-331, CON-332
 // m323: beside its main session on a computer, each pane has its own usage pill in its own header (the main chat's before
 // the project's gear, the thread's at its header's end), of its own engine and account; a tap opens that session's
 // account menu; a limited account shows on its pill, not as header text; a refresh in one pane reaches the other. One pane
-// and a phone keep the pill in the app header. Both languages and themes, a wide and a limited width.
+// and a phone keep the pill in the app header. Both languages and themes, a wide and a limited width. CON-332: every
+// engine shows the percent used: Codex's own used, never turned into "left".
 import { expect, test, type Frame, type Page } from "@playwright/test";
 
 type Lang = "en" | "fa";
@@ -12,16 +13,18 @@ const soon = () => new Date(Date.now() + 2 * 3600e3).toISOString();
 const win = (used: number) => ({ used, resets_at: soon() });
 const CLAUDE = () => [{ name: "work", five_hour: win(30), seven_day: win(61) }, { name: "side", five_hour: win(12), seven_day: win(44) }];
 let gm5 = 20;  // the Codex account's 5 hours used; a refresh reads 50
-const CODEX = () => [{ name: "gm", five_hour: win(gm5), seven_day: win(40) }];
+let extra: object[] = [];  // more Codex accounts for the CON-332 test
+const CODEX = () => [{ name: "gm", five_hour: win(gm5), seven_day: win(40) }, ...extra];
 
 async function start(page: Page, lang: Lang, theme: "light" | "dark", width: number) {
-  gm5 = 20;
+  gm5 = 20; extra = [];
   await page.setViewportSize({ width, height: width < 600 ? 844 : 860 });
   await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
   await page.route("**/console/api/state", async route => {
     const body = await (await route.fetch()).json();
     body.accounts = [{ name: "pc", label: "pc", added: "", note: "" }, { name: "work", label: "Work", added: "", note: "" }, { name: "side", label: "Side", added: "", note: "" }];
-    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "gm", label: "GM", added: "", note: "", ready: true }];
+    body.codex_accounts = [{ name: "pc", label: "pc", added: "", note: "", ready: true }, { name: "gm", label: "GM", added: "", note: "", ready: true },
+      ...["full", "wk", "nolim"].map((name) => ({ name, label: name, added: "", note: "", ready: true }))];
     body.models = { ...body.models, codex_installed: true };
     body.account_order = { claude: [], codex: [] };
     body.switch_wait = 30;
@@ -62,9 +65,9 @@ for (const [lang, theme, width] of [["en", "light", 1440], ["fa", "dark", 1180]]
     await expect(main).toBeVisible();
     await expect(thread).toBeVisible();
     await expect(page.locator(".chat-actions #usage-anchor + #btn-gear")).toBeVisible();
-    // each of its own engine and account: the main chat Codex gm (what is left), the thread Claude side (used)
+    // each of its own engine and account: the main chat Codex gm, the thread Claude side (both used, CON-332)
     await expect(main).toHaveAttribute("title", /GM/);
-    await expect(main.locator('[data-window="five-hour"]')).toHaveText(await pct(page, 80));
+    await expect(main.locator('[data-window="five-hour"]')).toHaveText(await pct(page, 20));
     await expect(thread).toHaveAttribute("title", /Side/);
     await expect(thread.locator('[data-window="five-hour"]')).toHaveText(await pct(f, 12));
     await expect(thread.locator('[data-window="seven-day"]')).toHaveText(await pct(f, 44));
@@ -143,5 +146,60 @@ for (const lang of ["en", "fa"] as const) {
     const b = (await page.locator(".top #btn-usage").boundingBox())!;
     expect(b.x >= 0 && b.x + b.width <= 390).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+// CON-332: the owner's examples: a page that showed 89% and 55% left now shows 11% and 45% used; 0 and 100 at the ends;
+// no data and no limits never read as 100% (or 0%); Claude's numbers do not change. Menu, pill, card, phone.
+for (const [lang, theme, width] of [["en", "light", 1280], ["fa", "dark", 390]] as const) {
+  test(`CON-332 a Codex quota shows what is used, as Claude (${lang}, ${theme}, ${width}px)`, async ({ page }) => {
+    gm5 = 11;
+    await start(page, lang, theme, width);
+    gm5 = 11; extra = [{ name: "full", five_hour: win(100), seven_day: win(0) }, { name: "wk", seven_day: win(45) }, { name: "nolim", error: "no_limits" }];
+    await page.evaluate("S.codexUsageAt = Date.now()");
+    await page.evaluate("loadCodexUsage(true)");
+    const fa = lang === "fa", n = (v: string) => fa ? v.replace(/\d/g, (x) => "۰۱۲۳۴۵۶۷۸۹"[+x]) : v;
+    const words = (v: string) => fa ? `${n(v)}٪ مصرف‌شده` : `${v}% used`;
+    await page.locator("#btn-usage").click();
+    const pop = page.locator("#acct-pop");
+    await expect(pop).toBeVisible();
+    const win2 = (choice: string, i: number) => pop.locator(`[data-choice="${choice}"] .meter.mini`).nth(i);
+    const check = async (choice: string, i: number, v: number, cls: string) => {
+      const m = win2(choice, i);
+      await expect(m.locator("b")).toHaveText(n(String(v)) + "%");
+      await expect(m).toHaveClass(new RegExp(`\\b${cls}\\b`));
+      const bar = m.locator('[role="meter"]');
+      await expect(bar).toHaveAttribute("aria-valuenow", String(v));
+      await expect(bar).toHaveAttribute("aria-valuetext", words(String(v)));
+      expect(await bar.locator("i").getAttribute("style")).toBe(`inline-size:${v}%`);
+      expect(await m.getAttribute("title")).toContain(words(String(v)));
+    };
+    await check("codex:gm", 0, 11, "ok");   // was "89% left"
+    await check("codex:gm", 1, 40, "ok");
+    await check("codex:full", 0, 100, "bad");
+    await check("codex:full", 1, 0, "ok");
+    await check("codex:wk", 1, 45, "ok");   // was "55% left"
+    await expect(win2("codex:wk", 0)).toHaveClass(/none/);  // no 5-hour data: unavailable, never 100% or 0%
+    await expect(win2("codex:wk", 0)).not.toContainText(/[0-9۰-۹%٪]/);
+    await expect(pop.locator('[data-choice="codex:nolim"] .meter')).toHaveCount(0);  // no limits: why, no percent
+    await expect(pop.locator('[data-choice="codex:nolim"] .usage-why')).toBeVisible();
+    await check("work", 0, 30, "ok");       // Claude: as before
+    await check("work", 1, 61, "ok");
+    await expect(pop).not.toContainText(fa ? "مانده" : " left");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    // a Codex chat's pill: 11 · 40 used, its tooltip "used"
+    await page.evaluate("S.engine = 'codex'; S.codexAccount = 'gm'; chatBar()");
+    const pill = page.locator("#btn-usage");
+    await expect(pill.locator('[data-window="five-hour"]')).toHaveText(n("11") + "%");
+    await expect(pill.locator('[data-window="seven-day"]')).toHaveText(n("40") + "%");
+    await expect(pill).toHaveAttribute("title", new RegExp(words("11")));
+    expect(await pill.getAttribute("title")).not.toContain(fa ? "مانده" : "left");
+    // the AI accounts cards: the same words
+    await page.goto("/console/#settings/accounts");
+    const card = page.locator('#card-accounts .acct-card[data-provider="codex"][data-account="gm"]');
+    await expect(card.locator(".acct-meters .meter b").first()).toHaveText(words("11"));
+    await expect(page.locator('#card-accounts .acct-card[data-provider="codex"][data-account="wk"] .acct-meters .meter b').last()).toHaveText(words("45"));
+    await expect(page.locator("#card-accounts")).not.toContainText(fa ? "مانده" : " left");
   });
 }
