@@ -74,11 +74,10 @@ account with no limits, SHALL never show 100% or 0%.
 ## MODIFIED Requirements
 
 ### Requirement: CON-119 The header account follows the page
-The app header's usage rings SHALL show the account of the page: inside a chat or a thread, that chat's own account (or
-its Codex account or local model), its name and usage in the tooltip; elsewhere the app's default (new sessions only).
-Inside a chat a tap on the rings SHALL open that chat's account menu (CON-75), the current one marked Active; a pick
-SHALL switch only that chat. Elsewhere it SHALL open the default's usage panel (CON-182). The chat header SHALL have no
-account button, except in the split of CON-329, where each pane's header has its own pill and the app header none.
+The header's usage rings SHALL show the page's account: in a chat or thread, that chat's own (or its Codex account or
+local model), name and usage in the tooltip; elsewhere the default. In a chat a tap SHALL open that chat's account menu
+(CON-75), the current one Active, and a pick SHALL switch only that chat; elsewhere the default's usage panel (CON-182).
+The chat header SHALL have no account button, except in the split of CON-329.
 
 #### Scenario: In a chat
 - **GIVEN** the default account is `work` and an open chat runs on `pc`
