@@ -36,7 +36,7 @@ internal sealed record DiscoveryJson(
     string[] IdTokenSigningAlgValuesSupported, string[] ScopesSupported, string[] TokenEndpointAuthMethodsSupported,
     string[] ClaimsSupported, string[] CodeChallengeMethodsSupported, string[] AcrValuesSupported, bool ClaimsParameterSupported,
     string[] AmrValuesSupported, string[] PromptValuesSupported, string RevocationEndpoint,
-    string[] RevocationEndpointAuthMethodsSupported, string EndSessionEndpoint);
+    string[] RevocationEndpointAuthMethodsSupported, string EndSessionEndpoint, bool AuthorizationResponseIssParameterSupported);
 
 /// <summary>
 /// AUTH-70: the policy evidence of one login for one client, about the account, never its address or number. A missing claim
@@ -58,9 +58,10 @@ internal static class TokenEndpoints
 
     public static void MapTokens(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/oauth/token", TokenAsync);
-        endpoints.MapPost("/oauth/revoke", RevokeAsync);
-        endpoints.MapMethods("/oauth/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfoAsync);
+        // AUTH-71: a limit per address on each door.
+        endpoints.MapPost("/oauth/token", TokenAsync).AddEndpointFilter<OAuthLimitFilter>();
+        endpoints.MapPost("/oauth/revoke", RevokeAsync).AddEndpointFilter<OAuthLimitFilter>();
+        endpoints.MapMethods("/oauth/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfoAsync).AddEndpointFilter<OAuthLimitFilter>();
         endpoints.MapGet("/.well-known/openid-configuration", (IConfiguration configuration) => AuthJson.Ok(Discovery(Issuer(configuration))));
         endpoints.MapGet("/oauth/jwks", async (SigningKeys keys, HttpContext http) => AuthJson.Ok(await keys.JwksAsync(http.RequestAborted)));
     }
@@ -84,12 +85,13 @@ internal static class TokenEndpoints
         // AUTH-59, AUTH-68: the acr of each method policy; the claims parameter is not read; every amr value Dalan may give.
         [.. MethodPolicies.AllNames.Select(name => MethodPolicies.Acr(issuer, MethodPolicies.Parse(name)!.Value))], false,
         [.. AuthenticationMethods.All], ["none", "login", "consent"], $"{issuer}/oauth/revoke", ClientAuthMethods,
-        // AUTH-64: RP-Initiated Logout 1.0.
-        $"{issuer}/oauth/logout");
+        // AUTH-64: RP-Initiated Logout 1.0. AUTH-66: RFC 9207, iss in every authorization response.
+        $"{issuer}/oauth/logout", true);
 
     private static async Task<IResult> TokenAsync(
         HttpContext http, OAuthStore store, OAuthKey key, SigningKeys signing, ISiteDirectory sites, IAccessLog accessLog,
-        IDbContextFactory<IdentityDb> dbFactory, IOptionsMonitor<IdentityOptions> options, IConfiguration configuration, TimeProvider time)
+        IDbContextFactory<IdentityDb> dbFactory, IOptionsMonitor<IdentityOptions> options, IConfiguration configuration, TimeProvider time,
+        OAuthLimits limits)
     {
         NoStore(http);
         if (!http.Request.HasFormContentType) return Error("invalid_request", "Send the form as application/x-www-form-urlencoded.");
@@ -98,9 +100,10 @@ internal static class TokenEndpoints
         if (grant is not (AuthorizationCode or RefreshToken))
             return Error("unsupported_grant_type", "Only grant_type=authorization_code and grant_type=refresh_token are supported.");
 
-        // The spec (AUTH-42) answers a wrong secret like a wrong code: 400 invalid_grant.
-        if (await ClientAsync(http, form, store, sites) is not { } client)
-            return Error("invalid_grant", "The client id or the secret is wrong, or Login with Dalan is off for this site.");
+        // AUTH-71: a limit per client too, counted before its secret is checked, so many addresses cannot guess at it.
+        if (ClientOf(http, form).ClientId is { } asked && limits.Check("client:" + asked) is { } wait) return OAuthLimits.TooMany(http, wait);
+        // AUTH-66 (RFC 6749 section 5.2): wrong or missing client authentication is 401 invalid_client.
+        if (await ClientAsync(http, form, store, sites) is not { } client) return BadClient(http);
 
         // ADM-01: the site's server is the owner's; its address is recorded.
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
@@ -232,13 +235,7 @@ internal static class TokenEndpoints
         NoStore(http);
         if (!http.Request.HasFormContentType) return Error("invalid_request", "Send the form as application/x-www-form-urlencoded.");
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
-        if (await ClientAsync(http, form, store, sites) is not { } client)
-        {
-            if (http.Request.Headers.Authorization.ToString().StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
-                http.Response.Headers.WWWAuthenticate = "Basic realm=\"dalan\"";
-            return Results.Json(new OAuthErrorJson("invalid_client", "The client id or the secret is wrong, or Login with Dalan is off for this site."),
-                AuthJson.Options, statusCode: StatusCodes.Status401Unauthorized);
-        }
+        if (await ClientAsync(http, form, store, sites) is not { } client) return BadClient(http);
 
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
             http.RequestAborted);
@@ -356,6 +353,18 @@ internal static class TokenEndpoints
     }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    /// <summary>
+    /// AUTH-66 (RFC 6749 section 5.2): 401 <c>invalid_client</c>, with <c>WWW-Authenticate</c> when the client used Basic auth.
+    /// The same answer for an unknown client, a wrong secret and a client that is off, so it tells nothing more.
+    /// </summary>
+    private static IResult BadClient(HttpContext http)
+    {
+        if (http.Request.Headers.Authorization.ToString().StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+            http.Response.Headers.WWWAuthenticate = "Basic realm=\"dalan\"";
+        return Results.Json(new OAuthErrorJson("invalid_client", "The client id or the secret is wrong, or Login with Dalan is off for this site."),
+            AuthJson.Options, statusCode: StatusCodes.Status401Unauthorized);
+    }
 
     private static IResult BadRefresh() =>
         Error("invalid_grant", "The refresh token is wrong, used, revoked or old, or it is another client's. Log the person in again.");

@@ -276,7 +276,7 @@ A new ID token key (RFC 7638 `kid`) SHALL come every `Identity:OAuthKeyRotateDay
 - **THEN** it is in the JWKS at once, and ID tokens use it only 24 hours later
 
 ### Requirement: AUTH-66 Protocol hardening
-Token and revoke SHALL answer wrong or missing client authentication with 401 `invalid_client` (RFC 6749 5.2). The authorization response SHALL carry `iss` (RFC 9207), and discovery `authorization_response_iss_parameter_supported` true. A code SHALL stay one use, short (`Identity:OAuthCodeSeconds`), bound to client, return address and PKCE challenge. The consent post SHALL keep its Origin check (CSRF); a login SHALL start a new session.
+Token and revoke SHALL answer wrong or missing client authentication with 401 `invalid_client` (RFC 6749 5.2). Every authorization response that goes back to the app, a code or an error, SHALL carry `iss` (RFC 9207), and discovery `authorization_response_iss_parameter_supported` true. A code SHALL stay one use, short (`Identity:OAuthCodeSeconds`), bound to client, return address and PKCE challenge. The consent post SHALL keep its Origin check (CSRF); a login SHALL start a new session.
 
 #### Scenario: Wrong client secret
 - **WHEN** an app sends a wrong secret to `/oauth/token`
@@ -287,7 +287,7 @@ Token and revoke SHALL answer wrong or missing client authentication with 401 `i
 - **THEN** the address has `iss` equal to the discovery `issuer`
 
 ### Requirement: AUTH-71 Limits, enumeration and logs of the provider
-Authorize, token, userinfo, revoke and logout SHALL have a per-address limit (`Identity:OAuthCallsPerMinute`, start 60), the token step also per client; over it is 429 with `Retry-After`. No answer SHALL tell whether an email or phone has an account. No secret, code, token, verifier or one-time code SHALL be written to a log. Every call SHALL be in the access log (ADM-01), every client change in the audit log (ADM-09).
+Authorize, token, userinfo, revoke and logout SHALL have a per-address limit (`Identity:OAuthCallsPerMinute`, start 60), token also per client (`Identity:OAuthTokenCallsPerClient`, start 600); over it is 429 with `Retry-After`. No answer SHALL tell whether an email or phone has an account. No secret, code, token, verifier or one-time code SHALL be written to a log. Every call SHALL be in the access log (ADM-01), every client change in the audit log (ADM-09).
 
 #### Scenario: Over the limit
 - **WHEN** one address calls `/oauth/token` more than the limit in a minute

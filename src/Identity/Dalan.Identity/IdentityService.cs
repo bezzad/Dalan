@@ -65,6 +65,7 @@ public static class IdentityService
         services.AddSingleton<OAuthKey>();
         services.AddSingleton<SigningKeys>();
         services.AddSingleton<OAuthStore>();
+        services.AddSingleton<OAuthLimits>();
         services.AddSingleton<IProxyLogin, ProxyLogin>();
         services.AddHostedService(provider => provider.GetRequiredService<MergeFollowUp>());
         services.AddHttpClient<GitHubClient>((provider, client) =>

@@ -68,8 +68,8 @@ public class OAuthClientTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotEqual(old, secret);
-        Assert.Equal(HttpStatusCode.BadRequest, withOld.StatusCode);
-        Assert.Equal("invalid_grant", await ErrorCodeAsync(withOld));
+        Assert.Equal(HttpStatusCode.Unauthorized, withOld.StatusCode);
+        Assert.Equal("invalid_client", await ErrorCodeAsync(withOld));
         Assert.Equal(HttpStatusCode.OK, withNew.StatusCode);
         Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
             "SELECT count(*) FROM admin.audit_log WHERE action = 'oauth.secret' AND target = 'site shop'"));

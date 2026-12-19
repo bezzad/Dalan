@@ -269,6 +269,9 @@ public sealed class DalanApp(
         builder.UseSetting("Identity:PasswordMemoryKb", "64");
         builder.UseSetting("Identity:PasswordIterations", "1");
         builder.UseSetting("Notification:SmsProvider", "");
+        // AUTH-71: the provider's limits are off unless a test sets them, like the host's own (SEC-02) tests.
+        builder.UseSetting("Identity:OAuthCallsPerMinute", "100000");
+        builder.UseSetting("Identity:OAuthTokenCallsPerClient", "100000");
         // Tests run the expiry sweep themselves, so it never runs in the background at a moment they do not choose.
         builder.UseSetting("Relay:ExpirySweepSeconds", "86400");
         builder.UseSetting("Relay:FileSweepMinutes", "1440");

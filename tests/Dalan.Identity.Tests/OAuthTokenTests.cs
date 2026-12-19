@@ -392,7 +392,8 @@ public class OAuthTokenTests(PostgresServer postgres)
         var empty = await RefreshAsync(app, "", secret);
         var stillGood = await RefreshAsync(app, refresh, secret);
 
-        Assert.Equal(HttpStatusCode.BadRequest, wrongSecret.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongSecret.StatusCode);
+        Assert.Equal("invalid_client", await ErrorCodeAsync(wrongSecret));
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
         Assert.Equal("invalid_request", await ErrorCodeAsync(empty));
         Assert.Equal(HttpStatusCode.OK, stillGood.StatusCode);

@@ -48,7 +48,7 @@ internal sealed record RedirectAnswer(string Redirect);
 /// </summary>
 internal static partial class AuthorizeEndpoints
 {
-    public static void MapAuthorize(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/authorize", AuthorizeAsync);
+    public static void MapAuthorize(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/authorize", AuthorizeAsync).AddEndpointFilter<OAuthLimitFilter>();
 
     private static async Task<IResult> AuthorizeAsync(
         HttpContext http, ISiteDirectory sites, OAuthStore store, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory,
@@ -103,22 +103,23 @@ internal static partial class AuthorizeEndpoints
 
         // From here the return address is the site's own, so errors go back to it (RFC 6749 section 4.1.2.1).
         var state = One(query, "state");
+        var iss = TokenEndpoints.Issuer(configuration);
         var scopes = (One(query, "scope") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var challenge = One(query, "code_challenge");
-        if (One(query, "response_type") != "code") return Back(redirect!, state, "unsupported_response_type");
-        if (!scopes.Contains(Scopes.OpenId)) return Back(redirect!, state, "invalid_scope");
+        if (One(query, "response_type") != "code") return Back(iss, redirect!, state, "unsupported_response_type");
+        if (!scopes.Contains(Scopes.OpenId)) return Back(iss, redirect!, state, "invalid_scope");
         if (One(query, "code_challenge_method") != "S256" || challenge is null || !ChallengePattern().IsMatch(challenge))
-            return Back(redirect!, state, "invalid_request");
+            return Back(iss, redirect!, state, "invalid_request");
 
         // AUTH-59: prompt (none alone), max_age (seconds, 0 or more).
         var prompt = (One(query, "prompt") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
         var silent = prompt.Contains("none");
-        if (silent && prompt.Count > 1) return Back(redirect!, state, "invalid_request");
+        if (silent && prompt.Count > 1) return Back(iss, redirect!, state, "invalid_request");
         int? maxAge = null;
         if (query.ContainsKey("max_age"))
         {
             if (!int.TryParse(One(query, "max_age"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
-                return Back(redirect!, state, "invalid_request");
+                return Back(iss, redirect!, state, "invalid_request");
             maxAge = seconds;
         }
 
@@ -127,14 +128,14 @@ internal static partial class AuthorizeEndpoints
         if (body.Answer == "deny" && !addingPasskey)
         {
             await store.EndRequestAsync(key, http.RequestAborted);
-            return Back(redirect!, state, "access_denied");
+            return Back(iss, redirect!, state, "access_denied");
         }
 
         if (!(http.User.Identity?.IsAuthenticated ?? false))
         {
             // AUTH-69: prompt=none never shows a screen.
             return silent
-                ? Back(redirect!, state, "login_required")
+                ? Back(iss, redirect!, state, "login_required")
                 : AuthJson.Error(StatusCodes.Status401Unauthorized, "login_required", "Log in to Dalan first.");
         }
 
@@ -174,17 +175,16 @@ internal static partial class AuthorizeEndpoints
             if (clientOn)
             {
                 if (client!.Policy() is not { } saved || client.Methods() is not { } savedMethod)
-                    return Back(redirect!, state, "temporarily_unavailable");
+                    return Back(iss, redirect!, state, "temporarily_unavailable");
                 account = saved;
                 method = savedMethod;
                 maxAuthAge = client.MaxAuthAge ?? maxAuthAge;
             }
 
-            var issuer = TokenEndpoints.Issuer(configuration);
             var asked = (One(query, "acr_values") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Select(value => MethodPolicies.FromAcr(issuer, value)).FirstOrDefault(policy => policy is not null);
+                .Select(value => MethodPolicies.FromAcr(iss, value)).FirstOrDefault(policy => policy is not null);
             if (asked is { } more) method = MethodPolicies.Stronger(method, more);
-            if (!MethodPolicies.IsPossible(method, sms.IsOn, mail.IsOn)) return Back(redirect!, state, "temporarily_unavailable");
+            if (!MethodPolicies.IsPossible(method, sms.IsOn, mail.IsOn)) return Back(iss, redirect!, state, "temporarily_unavailable");
 
             // AUTH-59: prompt=login and max_age need a login newer than the request's start (or within max_age).
             var now = time.GetUtcNow();
@@ -196,8 +196,8 @@ internal static partial class AuthorizeEndpoints
                 || (maxAge is { } age && at < now.AddSeconds(-age) && at < started);
             if (stale)
             {
-                if (silent) return await EndAsync(store, key, redirect!, state, "login_required", http);
-                if (await TooManyAsync(store, options, key, "login", http)) return await EndAsync(store, key, redirect!, state, "access_denied", http);
+                if (silent) return await EndAsync(store, key, iss, redirect!, state, "login_required", http);
+                if (await TooManyAsync(store, options, key, "login", http)) return await EndAsync(store, key, iss, redirect!, state, "access_denied", http);
                 // 403, not 401: the session is fine, so the page must not refresh it and try again (CLI-11).
                 return AuthJson.Error(StatusCodes.Status403Forbidden, "login_again", "This app asks you to log in to Dalan again.");
             }
@@ -205,9 +205,9 @@ internal static partial class AuthorizeEndpoints
             // AUTH-60: the one missing step, on Dalan's page, with the app's name and the reason.
             if (MissingSteps.Next(account, method, user, proofs, now, maxAuthAge, sms.IsOn, mail.IsOn) is { } step)
             {
-                if (step.Choices.Length == 0) return await EndAsync(store, key, redirect!, state, "temporarily_unavailable", http);
-                if (silent) return await EndAsync(store, key, redirect!, state, "interaction_required", http);
-                if (await TooManyAsync(store, options, key, step.Key, http)) return await EndAsync(store, key, redirect!, state, "access_denied", http);
+                if (step.Choices.Length == 0) return await EndAsync(store, key, iss, redirect!, state, "temporarily_unavailable", http);
+                if (silent) return await EndAsync(store, key, iss, redirect!, state, "interaction_required", http);
+                if (await TooManyAsync(store, options, key, step.Key, http)) return await EndAsync(store, key, iss, redirect!, state, "access_denied", http);
                 return AuthJson.Ok(new StepAnswer(new StepJson(clientId!, siteUrl, step.Reason, step.Choices,
                     user.Email ?? user.UnverifiedEmail, user.Phone ?? user.UnverifiedPhone)));
             }
@@ -220,7 +220,7 @@ internal static partial class AuthorizeEndpoints
                     if (consent is null || consent.OwnerUserId != ownerUserId || !Scopes.Covers(consent.Scopes, granted)
                         || prompt.Contains("consent"))
                     {
-                        if (silent) return await EndAsync(store, key, redirect!, state, "consent_required", http);
+                        if (silent) return await EndAsync(store, key, iss, redirect!, state, "consent_required", http);
                         return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, siteUrl, user.DisplayName, user.Username,
                             user.Email, granted, askEmail, askPhone ? user.Phone : null, askPhone, AppOf(client)?.Name, AppOf(client)?.Description,
                             AppOf(client) is { HasLogo: true } ? OAuthApps.LogoPath(clientId!) : null)));
@@ -244,7 +244,7 @@ internal static partial class AuthorizeEndpoints
 
         var code = await store.NewCodeAsync(clientId!, userId, redirect!, challenge, One(query, "nonce"), string.Join(' ', granted), email,
             phone, kind == ReturnKind.Proxy, proof, http.RequestAborted);
-        return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state }))));
+        return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state, ["iss"] = iss }))));
     }
 
     /// <summary>AUTH-69: one more round of this step; true when its failed rounds reached <c>Identity:OAuthStepTries</c>.</summary>
@@ -252,10 +252,11 @@ internal static partial class AuthorizeEndpoints
         await store.StepRoundAsync(key, step, http.RequestAborted) >= options.CurrentValue.OAuthStepTries;
 
     /// <summary>The request ends with an error that goes back to the app.</summary>
-    private static async Task<IResult> EndAsync(OAuthStore store, byte[] key, string redirect, string? state, string error, HttpContext http)
+    private static async Task<IResult> EndAsync(
+        OAuthStore store, byte[] key, string iss, string redirect, string? state, string error, HttpContext http)
     {
         await store.EndRequestAsync(key, http.RequestAborted);
-        return Back(redirect, state, error);
+        return Back(iss, redirect, state, error);
     }
 
     /// <summary>AUTH-56: the client when it is an app, so the consent shows its own name, description and logo.</summary>
@@ -264,8 +265,11 @@ internal static partial class AuthorizeEndpoints
     private static IResult BadClient() => AuthJson.BadRequest("invalid_client",
         "This site has not turned on Login with Dalan, or it is not a site of Dalan. Its owner can turn it on in My apps.");
 
-    private static IResult Back(string redirect, string? state, string error) =>
-        AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect, Without(new() { ["error"] = error, ["state"] = state }))));
+    /// <summary>AUTH-66 (RFC 9207): every answer that goes back to the app names Dalan as its issuer, so a client that talks to
+    /// several providers can tell which one answered (mix-up attack).</summary>
+    private static IResult Back(string iss, string redirect, string? state, string error) =>
+        AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect,
+            Without(new() { ["error"] = error, ["state"] = state, ["iss"] = iss }))));
 
     private static Dictionary<string, string?> Without(Dictionary<string, string?> values) =>
         values.Where(pair => pair.Value is not null).ToDictionary();

@@ -194,8 +194,8 @@ public class OAuthAppTests(PostgresServer postgres)
         Assert.Equal("Levelwise", consent.GetProperty("consent").GetProperty("app_name").GetString());
         Assert.Equal("https://levelwise.example", consent.GetProperty("consent").GetProperty("url").GetString());
         Assert.StartsWith(Callback + "?code=", back.ToString(), StringComparison.Ordinal);
-        Assert.Equal(HttpStatusCode.BadRequest, noSecret.StatusCode);
-        Assert.Equal("invalid_grant", await ErrorCodeAsync(noSecret));
+        Assert.Equal(HttpStatusCode.Unauthorized, noSecret.StatusCode);
+        Assert.Equal("invalid_client", await ErrorCodeAsync(noSecret));
         Assert.Equal(clientId, Claims(tokens.GetProperty("id_token").GetString()!).GetProperty("aud").GetString());
         Assert.Equal(Claims(tokens.GetProperty("id_token").GetString()!).GetProperty("sub").GetString(), info.GetProperty("sub").GetString());
     }
@@ -220,7 +220,8 @@ public class OAuthAppTests(PostgresServer postgres)
         Assert.Equal("public", made.GetProperty("client_type").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         Assert.Equal("invalid_grant", await ErrorCodeAsync(wrong));
-        Assert.Equal(HttpStatusCode.BadRequest, withSecret.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, withSecret.StatusCode);
+        Assert.Equal("invalid_client", await ErrorCodeAsync(withSecret));
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.True((await JsonAsync(ok)).TryGetProperty("id_token", out _));
         Assert.Equal(HttpStatusCode.BadRequest, newSecret.StatusCode);
