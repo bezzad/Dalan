@@ -1849,6 +1849,7 @@ class Console(unittest.TestCase):
     # Rule: CON-305
     # Rule: CON-323
     # Rule: CON-328
+    # Rule: CON-337
     def test_the_parent_queues_tasks_by_priority_and_prerequisites(self):
         main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -1900,6 +1901,13 @@ class Console(unittest.TestCase):
             s.send({"t": "send", "id": "q3", "text": self.say("Both.", self.hand("Task D", "worker qd wait 3"), self.hand("Task E", "worker qe wait 3"))})
             self.wait_threads(main, h, lambda t: "Task E" in t and t["Task D"]["state"] == "working" and t["Task E"]["state"] == "working")
             self.wait_threads(main, h, lambda t: t["Task D"]["state"] == "done" and t["Task E"]["state"] == "done", timeout=20)
+            # CON-337: a cancelled prerequisite no longer holds its task: G starts once F is cancelled
+            s.send({"t": "send", "id": "q5", "text": self.say("Chain.", self.hand("Task F", "worker qf wait 30"), self.hand("Task G", "worker qg", after=["Task F"]))})
+            t = self.wait_threads(main, h, lambda t: "Task G" in t and t["Task F"]["state"] == "working")
+            self.assertEqual(t["Task G"]["state"], "blocked")
+            s.send({"t": "send", "id": "q6", "text": self.say("Drop F.", self.control("Task F", "cancel"))})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "no longer wait" in e.get("text", ""), timeout=20)
+            self.wait_threads(main, h, lambda t: t["Task G"]["state"] == "done", timeout=30)
             # CON-144: a cycle and an unknown prerequisite are refused, and the main session is told
             s.send({"t": "send", "id": "q4", "text": self.say("Loop.", self.hand("Task X", "worker qx", after=["Task Y"]),
                 self.hand("Task Y", "worker qy", after=["Task X"]), self.hand("Task Z", "worker qz", after=["Nobody"]))})

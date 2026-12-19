@@ -152,7 +152,8 @@ they never edit the same files together (an old saved "off" now means this).
 **The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. A main session on Codex leads the same way: Codex gets the same rule with the console memory, and its thread and control lines are taken as Claude's (CON-311). Each task it hands has a
 priority (high, normal or low) and may wait for other threads (`after`). The console starts the most urgent tasks whose
 prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3; one when the switch above is off), one task at a time per thread. A task
-that waits for a thread that failed, stopped or was cancelled stays blocked until the main session decides. Say it in
+that waits for a thread that failed or stopped stays blocked until the main session decides; a cancel drops the task for
+good, so the tasks that waited for it start (CON-337). Say it in
 words: "stop A", "go on with A", "cancel B", "close C", "make B urgent": the main session writes a control line and the
 console really does it. **Stop** interrupts the turn and keeps the history; **Continue** goes on in the same thread;
 **Cancel** drops the task; **Close** ends the thread's process (its history stays; it takes no new task); a priority change never stops
