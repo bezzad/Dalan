@@ -1552,8 +1552,8 @@ the owner's answer or a usage limit holds no place), at every change, never only
 - **THEN** both threads work at once
 
 ### Requirement: CON-144 A task waits for its prerequisites
-A task with `after` SHALL stay blocked until the latest task of each named thread is done, whatever its priority. A
-failed, stopped or cancelled prerequisite SHALL keep it blocked. A hand that makes a cycle, or names an unknown
+A task with `after` SHALL stay blocked until the latest task of each named thread is done or cancelled, whatever its
+priority. A failed or stopped prerequisite SHALL keep it blocked. A hand that makes a cycle, or names an unknown
 thread, SHALL be refused and the main session told why.
 
 #### Scenario: B after A
@@ -3846,3 +3846,12 @@ clock alone. The tooltip and accessible name SHALL stay as in CON-330.
 - **GIVEN** a chat whose account hit its limit with no reset time
 - **WHEN** the owner looks at its usage pill
 - **THEN** the pill shows the red clock alone
+
+### Requirement: CON-337 A cancelled prerequisite frees its tasks
+A cancel SHALL drop a task for good: the tasks that waited for it SHALL no longer wait and SHALL start in their turn. The
+cancel's result told to the main session SHALL say so.
+
+#### Scenario: B after a cancelled A
+- **GIVEN** `B` waits for `A`, and `A` works
+- **WHEN** the main session cancels `A`
+- **THEN** it is told the waiting tasks no longer wait, and `B` starts
