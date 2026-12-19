@@ -348,6 +348,7 @@ if sys.argv[1] == "run":
         fake("ssh-keyscan", 'print("example.org ssh-ed25519 " + "AAAA" * 17)')
         fake("ssh", """import os, subprocess, sys
 if "-i" in sys.argv:
+    assert subprocess.check_output([os.environ["SSH_ASKPASS"], "Passphrase:"]).strip()
     print("active")
     sys.exit()
 answer = subprocess.check_output([os.environ["SSH_ASKPASS"], "Password:"]).strip()
