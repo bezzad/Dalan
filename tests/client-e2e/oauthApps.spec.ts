@@ -177,6 +177,17 @@ for (const lang of ["fa", "en"] as const) {
     expect(writes).toEqual([]);
   });
 
+  test(`CLI-190 connection details stay available when rules cannot load (${lang})`, async ({ page }) => {
+    await owner(page, lang, 320, "dark");
+    await page.route("**/api/oauth/clients", route => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+    await page.goto(appPath);
+    await expect(page.locator(".app-rules [role=alert]")).toBeVisible();
+    await expect(page.locator(".oauth-rules")).toHaveCount(0);
+    await expect(page.locator(".oauth-connect")).toContainText("https://levelwise.example");
+    await expect(page.locator(".oauth-connect")).toContainText("/oauth/token");
+    await fits(page);
+  });
+
   test(`AUTH-56 the consent page shows an app's identity and its actual return host (${lang})`, async ({ page }) => {
     await owner(page, lang, 320);
     await page.route("**/oauth/authorize", route => route.request().method() === "POST" ? route.fulfill({ json: { consent: {

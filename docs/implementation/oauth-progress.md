@@ -269,7 +269,7 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
   The rules use the existing client endpoint. The preview follows the selected scopes and the phone switch.
   Consent shows the app identity together with the actual return host.
   Coverage lives in `client/tests/oauthApps.test.ts` and `tests/client-e2e/oauthApps.spec.ts`. The advisory captures
-  include `dashboard-apps`, `dashboard-create-login`, `dashboard-login-app`, the site rules and the gallery.
+  include `dashboard-apps`, `dashboard-create-login`, `dashboard-login-app`, `authorize-app`, the site rules and the gallery.
 
 ## Pending
 

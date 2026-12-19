@@ -66,6 +66,11 @@ for (const lang of ["en", "fa"] as const) {
       test(`CLI-185 every button is readable when logged in: ${path} (${lang}, ${theme})`, async ({ page }) => {
         await open(page, path, lang, theme, true);
         expect(await unreadable(page)).toEqual([]);
+        if (path === "/dashboard/apps") {
+          await page.locator(".login-app-new").click();
+          await expect(page.locator(".login-app-form")).toBeVisible();
+          expect(await unreadable(page)).toEqual([]);
+        }
       });
     }
   }

@@ -395,8 +395,10 @@ export function loginAppScreen(app: App, clientId: string): Screen {
     /** CLI-190: the rules with their preview (the same card as a site client's), then how to connect. */
     function rulesCard(): HTMLElement {
       const card = h("section", { class: "card column app-rules" }, h("h2", {}, t("loginWithDalan")));
+      const content = h("div", { class: "login-site" }, connect);
+      card.append(content);
       if (!clients?.methods) {
-        card.append(h("p", { class: "error", role: "alert" }, t("rulesLoadFailed")));
+        content.prepend(h("p", { class: "error", role: "alert" }, t("rulesLoadFailed")));
         return card;
       }
       const rules = loginRules({
@@ -404,7 +406,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
         server: clients.methods, freshSeconds: clients.fresh_proof_seconds, scopes: chosenScopes(current.scopes), failed,
       });
       setScopes = rules.setScopes;
-      card.append(h("div", { class: "login-site" }, rules.element, connect));
+      content.prepend(rules.element);
       return card;
     }
 

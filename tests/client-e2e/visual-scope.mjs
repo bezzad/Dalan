@@ -36,6 +36,7 @@ export function selectVisualCases(paths, area = "auto") {
 
   const cases = new Set();
   for (const path of paths) {
+    if (path === "client/src/authorize.ts" || path === "client/src/loginApps.ts") cases.add("authorize-app");
     if (/^client\/src\/(appPage|oauthCard|oauthPolicy)\.ts$/.test(path)) cases.add("dashboard-login");
     if (/^client\/src\/(loginApps|oauthApps|oauthCard|oauthPolicy)\.ts$/.test(path)) {
       cases.add("dashboard-create-login");
