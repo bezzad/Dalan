@@ -14,7 +14,9 @@ function networkPaint() {
   indicator.hidden = state === "off";
   indicator.className = "net-signal " + networkTone(state);
   indicator.title = t("network") + " · " + networkLabel(state);
-  indicator.setAttribute("aria-label", indicator.title);
+  const brand = indicator.closest(".brand");
+  brand.dataset.name ||= brand.getAttribute("aria-label");
+  brand.setAttribute("aria-label", state === "off" ? brand.dataset.name : brand.dataset.name + " · " + indicator.title);
   $("#network-status")?.replaceChildren(networkPill(state));
   const row = $("#set-network");
   if (row) row.textContent = networkLabel(network.mode);
@@ -28,11 +30,22 @@ async function networkPoll() {
   try {
     const info = await api("/api/network");
     if (networkBusy || !info.mode) return;
-    const changed = info.mode !== network.mode || info.version !== network.version;
+    const changed = info.mode !== network.mode || info.version !== network.version ||
+      info.paired !== network.paired || info.saved !== network.saved;
     Object.assign(network, info);
     if (changed && $("#card-network") && !$("#card-network").contains(document.activeElement)) renderNetwork();
     networkPaint();
   } catch { if (network.mode !== "off") { network.state = "red"; networkPaint(); } }
+}
+
+// An install can outlast a site request. Poll its receipt without replaying the action.
+async function networkCommand(body) {
+  let result = await api("/api/network", body);
+  while (result.pending) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    result = await api("/api/network", { action: "progress", id: result.pending });
+  }
+  return result;
 }
 
 async function networkAction(trigger, run) {
@@ -40,6 +53,8 @@ async function networkAction(trigger, run) {
   networkBusy = true;
   trigger.setAttribute("aria-busy", "true");
   trigger.disabled = true;
+  const control = $("#network-mode");
+  if (control) control.disabled = true;
   try {
     const info = await run();
     if (info?.mode) {
@@ -52,6 +67,7 @@ async function networkAction(trigger, run) {
   finally {
     trigger.removeAttribute("aria-busy");
     trigger.disabled = networkBusy = false;
+    if (control) control.disabled = false;
   }
 }
 
@@ -75,7 +91,7 @@ async function networkLogin(address) {
     if (ok !== "yes") return;
     const confirmed = id;
     id = "";
-    return await api("/api/network", { action: "confirm", id: confirmed });
+    return await networkCommand({ action: "confirm", id: confirmed });
   } finally {
     password.value = "";
     if (id) await api("/api/network", { action: "cancel", id }).catch(() => {});
@@ -86,7 +102,7 @@ async function networkScan(input) {
   const video = h("video", { muted: true, playsinline: true, class: "net-video" });
   let stream, timer;
   try {
-    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
     video.srcObject = stream;
     const done = dialog([h("h3", {}, t("netScan")), video], [{ value: "", label: t("cancel") }]);
@@ -123,7 +139,7 @@ function renderNetwork() {
   function draw() {
     const vpn = ["v2ray", "ssh"].includes(mode.value);
     const install = button({ id: "network-install", class: "small", onclick: async () => {
-      const info = await networkAction(install, () => api("/api/network", { action: network.version ? "update" : "install" }));
+      const info = await networkAction(install, () => networkCommand({ action: network.version ? "update" : "install" }));
       if (info) draw();
     } }, t(network.version ? "netUpdate" : "netInstall"));
     details.replaceChildren();

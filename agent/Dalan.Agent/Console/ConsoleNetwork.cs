@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace Dalan.WebConsole;
 
-sealed class NetworkRecovery
+public sealed class NetworkRecovery
 {
     int misses;
     double next, delay;
@@ -113,6 +113,28 @@ static class ConsoleNetwork
         foreach (var (key, value) in Variables()) env[key] = value;
     }
 
+    public static void Configure(string key, string value)
+    {
+        var (min, max) = key switch
+        {
+            "interval" => (1, 3600), "timeout" => (1, 60), "failures" => (1, 100),
+            "backoff" => (1, 86400), "confirm" => (15, 600), "download_mb" => (1, 512),
+            "install_timeout" => (10, 900), "reality_port" => (1, 65535),
+            "probe" when Uri.TryCreate(value, UriKind.Absolute, out var u) && u.Scheme == "https" &&
+                u.UserInfo.Length == 0 && u.Fragment.Length == 0 && u.Query.Length == 0 => (0, 0),
+            "reality_host" when Uri.CheckHostName(value) == UriHostNameType.Dns => (0, 0),
+            _ => throw new ArgumentException("invalid network option")
+        };
+        JsonNode option = value;
+        if (min > 0)
+        {
+            if (!long.TryParse(value, out var n) || n < min || n > max) throw new ArgumentException("invalid network value");
+            option = n;
+        }
+        Cfg.Set(c => c["network_" + key] = option);
+        Audit.Write("network_option", ("option", key));
+    }
+
     static string Version()
     {
         var file = SingBox.Binary ?? "";
@@ -132,17 +154,50 @@ static class ConsoleNetwork
         ["version"] = Version(), ["saved"] = Saved.ContainsKey("v2ray"), ["paired"] = Saved.ContainsKey("ssh")
     };
 
+    // A site has 30 seconds for the first response. A receipt lets the initiating browser
+    // check a long install without resending the action. Never keep a login body in a job.
+    static readonly object Jobs = new();
+    static Task<JsonObject?>? job;
+    static string receipt = "", owner = "";
+
+    static JsonObject Dispatch(Request r, JsonObject? data)
+    {
+        var action = data.Str("action");
+        lock (Jobs)
+        {
+            if (action == "progress")
+            {
+                if (job == null || receipt != data.Str("id") || owner != Auth.Csrf(r.Cookie!)) throw new InvalidDataException();
+                if (!job.IsCompleted) return new JsonObject { ["pending"] = receipt };
+                return job.GetAwaiter().GetResult() ?? throw new InvalidDataException();
+            }
+            if (job is { IsCompleted: false })
+            {
+                if (data != null) throw new InvalidDataException();
+                return new JsonObject { ["busy"] = true };
+            }
+            if (action is "install" or "update" or "confirm")
+            {
+                owner = Auth.Csrf(r.Cookie!);
+                receipt = Guid.NewGuid().ToString("N");
+                var input = new JsonObject { ["action"] = action, ["id"] = data.Str("id") };
+                job = Task.Run<JsonObject?>(() =>
+                {
+                    try { lock (Gate) return Change(r, input); }
+                    catch (Exception) { return null; }
+                });
+                return new JsonObject { ["pending"] = receipt };
+            }
+        }
+        lock (Gate) return data == null ? Status() : Change(r, data);
+    }
+
     public static void Handle(Request r, JsonObject? data = null)
     {
         // Child errors, importer exceptions and untrusted server output never reach the global error logger.
         try
         {
-            JsonObject reply;
-            lock (Gate)
-            {
-                reply = data == null ? Status() : Change(r, data);
-            }
-            r.Reply(200, reply);
+            r.Reply(200, Dispatch(r, data));
         }
         catch (Exception)
         {
@@ -163,7 +218,7 @@ static class ConsoleNetwork
                     var running = child != null;
                     if (running) StopChild();
                     try { SingBox.Replace(staged); knownFile = ""; }
-                    finally { if (running) Restart(); }
+                    finally { if (running) Restart(keepPort: true); }
                 });
                 break;
             case "host" or "login" or "cancel" or "confirm":
@@ -180,8 +235,8 @@ static class ConsoleNetwork
                 Save(saved, mode);
                 break;
             case "reset" when Mode != "off":
+                Restart(keepPort: true);
                 if (Mode == "ssh") NetworkSsh.Check(saved.O("ssh"));
-                Restart();
                 break;
             default: throw new InvalidDataException();
         }
@@ -230,13 +285,16 @@ static class ConsoleNetwork
         SingBox.Stop(old);
     }
 
-    static void Restart()
+    static void Restart(bool keepPort = false)
     {
         revision++;
         recovery = new();
-        proxy?.Dispose();
-        proxy = null;
-        address = Mode == "off" ? null : "http://127.0.0.1:0";
+        if (!keepPort)
+        {
+            proxy?.Dispose();
+            proxy = null;
+            address = Mode == "off" ? null : "http://127.0.0.1:0";
+        }
         Reconnect();
         Changed.Set();
     }
@@ -281,15 +339,21 @@ static class ConsoleNetwork
             if (address == null) { Changed.WaitOne(); continue; }
             Changed.Reset();
             var cfg = Cfg.Load().Raw;
-            var interval = (int)Math.Clamp(cfg.Long("network_interval"), 1, 3600);
+            var interval = (int)Math.Clamp(cfg.Long("network_interval", 10), 1, 3600);
             int current;
-            lock (Gate) { if (address == null) continue; current = revision; }
+            string route;
+            lock (Gate)
+            {
+                if (address is not { } endpoint) continue;
+                current = revision;
+                route = endpoint;
+            }
             var started = Environment.TickCount64;
             var ok = false;
             try
             {
-                using var http = new HttpClient(new SocketsHttpHandler { Proxy = new WebProxy(address!), AllowAutoRedirect = false })
-                { Timeout = TimeSpan.FromSeconds(Math.Clamp(cfg.Long("network_timeout"), 1, 60)) };
+                using var http = new HttpClient(new SocketsHttpHandler { Proxy = new WebProxy(route), AllowAutoRedirect = false })
+                { Timeout = TimeSpan.FromSeconds(Math.Clamp(cfg.Long("network_timeout", 5), 1, 60)) };
                 using var request = new HttpRequestMessage(HttpMethod.Head, new Uri(cfg.Str("network_probe")));
                 using var reply = http.Send(request, HttpCompletionOption.ResponseHeadersRead);
                 ok = reply.IsSuccessStatusCode;
@@ -298,7 +362,7 @@ static class ConsoleNetwork
             lock (Gate)
             {
                 if (current == revision && recovery.Record(ok, Environment.TickCount64 / 1000d,
-                    (int)Math.Clamp(cfg.Long("network_failures"), 1, 100), interval, (int)Math.Clamp(cfg.Long("network_backoff"), interval, 86400)))
+                    (int)Math.Clamp(cfg.Long("network_failures", 3), 1, 100), interval, (int)Math.Clamp(cfg.Long("network_backoff", 300), interval, 86400)))
                     Reconnect();
             }
             Changed.WaitOne((int)Math.Max(0, started + interval * 1000 - Environment.TickCount64));

@@ -19,12 +19,14 @@ public class ConsoleNetworkTests
             """{"type":"trojan","server":"example.org","server_port":443,"password":"example","detour":"evil","tls":{"certificate_path":"file"}}""" })
         {
             var config = TunnelProfile.Config(TunnelProfile.Parse(link), 20000);
-            Assert.Equal("127.0.0.1", Assert.Single(config.A("inbounds")).Str("listen"));
-            var outbound = Assert.Single(config.A("outbounds"));
-            Assert.Equal("example.org", outbound.Str("server"));
-            Assert.DoesNotContain("detour", J.Dump(config));
-            Assert.DoesNotContain("certificate_path", J.Dump(config));
+            Assert.Equal("127.0.0.1", Assert.Single(config["inbounds"]!.AsArray())!["listen"]!.GetValue<string>());
+            var outbound = Assert.Single(config["outbounds"]!.AsArray())!;
+            Assert.Equal("example.org", outbound["server"]!.GetValue<string>());
+            Assert.Equal(443, outbound["server_port"]!.GetValue<int>());
+            Assert.DoesNotContain("detour", config.ToJsonString());
+            Assert.DoesNotContain("certificate_path", config.ToJsonString());
         }
+        Assert.Throws<InvalidDataException>(() => TunnelProfile.Parse($"vless://{id}@example.org:443?security=unknown"));
         Assert.Throws<InvalidDataException>(() => TunnelProfile.Parse("""{"type":"direct"}"""));
     }
 
@@ -38,11 +40,11 @@ public class ConsoleNetworkTests
     [InlineData("windows", "x64", "windows-amd64.zip")]
     public void Release_requires_the_right_platform_and_digest(string os, string cpu, string suffix)
     {
-        Assert.Equal(suffix, SingBox.Asset(os, cpu));
+        Assert.Equal(suffix, SingBoxRelease.Asset(os, cpu));
         var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData("archive"u8));
-        SingBox.Verify("archive"u8, digest);
-        Assert.Throws<InvalidDataException>(() => SingBox.Verify("broken"u8, digest));
-        Assert.Throws<InvalidDataException>(() => SingBox.Verify("archive"u8, ""));
+        SingBoxRelease.Verify("archive"u8, digest);
+        Assert.Throws<InvalidDataException>(() => SingBoxRelease.Verify("broken"u8, digest));
+        Assert.Throws<InvalidDataException>(() => SingBoxRelease.Verify("archive"u8, ""));
     }
 
     [Fact]

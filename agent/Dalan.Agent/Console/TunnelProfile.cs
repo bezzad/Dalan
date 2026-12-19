@@ -5,7 +5,7 @@ namespace Dalan.WebConsole;
 
 // CON-338. Never pass an imported document through to sing-box. In particular it cannot
 // supply listeners, files, DNS, routing, detours, insecure TLS, plugins or management APIs.
-static class TunnelProfile
+public static class TunnelProfile
 {
     static string Decode(string value)
     {
@@ -31,11 +31,13 @@ static class TunnelProfile
         var u = new Uri(text, UriKind.Absolute);
         var o = new JsonObject();
         foreach (var pair in u.Query.TrimStart('?').Split('&'))
-            if (pair.Split('=', 2) is [var k, var v]) o[k] = Uri.UnescapeDataString(v);
+            if (pair.Split('=', 2) is [var k, var v] && k is "security" or "flow" or "type" or "host" or "path"
+                or "fp" or "sni" or "pbk" or "sid" or "serviceName" or "alpn" or "plugin")
+                o[k] = Uri.UnescapeDataString(v);
         if (o.ContainsKey("plugin")) throw new InvalidDataException();
         o["protocol"] = u.Scheme;
         o["add"] = u.IdnHost;
-        o["port"] = u.Port;
+        o["port"] = (long)u.Port;
         o["net"] = o.Str("type", "tcp");
         var value = Uri.UnescapeDataString(u.UserInfo);
         if (u.Scheme == "ss")
@@ -93,6 +95,7 @@ static class TunnelProfile
         var tls = o.O("tls");
         var reality = tls.O("reality");
         var security = stream.Str("security", protocol == "vmess" ? o.Str("tls") : o.Str("security"));
+        if (security is not ("" or "none" or "tls" or "reality")) throw new InvalidDataException();
         if (security is "reality" or "tls" || tls.Bool("enabled") || protocol == "trojan")
         {
             var useReality = security == "reality" || reality.Bool("enabled");

@@ -46,7 +46,7 @@ static class NetworkSsh
                 Close();
                 var p = pending = new Pending(host, owner);
                 p.Expiry = new Timer(_ => { lock (Gate) if (pending == p) Close(); }, null,
-                    TimeSpan.FromSeconds(Math.Clamp(r.Cfg.Raw.Long("network_confirm"), 15, 600)), Timeout.InfiniteTimeSpan);
+                    TimeSpan.FromSeconds(Math.Clamp(r.Cfg.Raw.Long("network_confirm", 120), 15, 600)), Timeout.InfiniteTimeSpan);
                 return new JsonObject { ["id"] = p.Id, ["fingerprint"] = host.Str("fingerprint") };
             }
             var request = pending;
@@ -59,10 +59,10 @@ static class NetworkSsh
                     data.Remove("password");
                     if (password.Length == 0 || password.Any(c => c is '\r' or '\n' or '\0')) throw new InvalidDataException();
                     var session = request.Session = Connect(request.Target, password, false);
-                    var info = Line(session, 20).Split(' ');
+                    var info = Line(session, 12).Split(' ');
                     if (info is not ["debian" or "ubuntu", "amd64" or "arm64" or "armhf"]) throw new InvalidDataException();
                     request.Id = Guid.NewGuid().ToString("N");
-                    var port = Math.Clamp(r.Cfg.Raw.Long("network_reality_port"), 1, 65535);
+                    var port = Math.Clamp(r.Cfg.Raw.Long("network_reality_port", 443), 1, 65535);
                     var sni = r.Cfg.Raw.Str("network_reality_host");
                     if (Uri.CheckHostName(sni) != UriHostNameType.Dns || sni.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-')))
                         throw new InvalidDataException();
@@ -99,7 +99,7 @@ static class NetworkSsh
         if (decoded.Length != 51) throw new InvalidDataException();
         return new JsonObject
         {
-            ["user"] = user, ["server"] = host, ["ssh_port"] = port, ["host_key"] = key,
+            ["user"] = user, ["server"] = host, ["ssh_port"] = (long)port, ["host_key"] = key,
             ["fingerprint"] = "SHA256:" + Convert.ToBase64String(SHA256.HashData(decoded)).TrimEnd('=')
         };
     }
@@ -131,6 +131,7 @@ static class NetworkSsh
             var args = new List<string>
             {
                 "ssh", "-T", "-F", "none", "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlias=dalan-network",
+                "-o", "HostKeyAlgorithms=ssh-ed25519",
                 "-o", $"UserKnownHostsFile=\"{known.Replace('\\', '/')}\"", "-o", "GlobalKnownHostsFile=none",
                 "-o", "UpdateHostKeys=no", "-o", "IdentityAgent=none", "-o", "IdentitiesOnly=yes",
                 "-o", "NumberOfPasswordPrompts=1", "-o", "ConnectTimeout=10", "-o", "ClearAllForwardings=yes",
@@ -155,21 +156,31 @@ static class NetworkSsh
             using var pipe = new NamedPipeServerStream(id, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
                 PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
             p = Process.Start(psi)!;
-            p.BeginErrorReadLine();
+            _ = p.StandardError.BaseStream.CopyToAsync(Stream.Null);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var connected = pipe.WaitForConnectionAsync(timeout.Token);
             var exited = p.WaitForExitAsync(timeout.Token);
             if (Task.WhenAny(connected, exited).GetAwaiter().GetResult() == exited) throw new InvalidDataException();
             connected.GetAwaiter().GetResult();
             using (var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true)) writer.WriteLine(secret);
+            if (OperatingSystem.IsWindows()) pipe.WaitForPipeDrain();
             return p;
         }
         catch { SingBox.Stop(p); throw; }
         finally { File.Delete(known); File.Delete(identity); }
     }
 
-    static string Line(Process p, long seconds) =>
-        p.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(seconds)).GetAwaiter().GetResult()?.Trim() ?? throw new InvalidDataException();
+    static string Line(Process p, long seconds)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        var buffer = new char[128];
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            if (p.StandardOutput.ReadAsync(buffer.AsMemory(i, 1), timeout.Token).AsTask().GetAwaiter().GetResult() == 0) break;
+            if (buffer[i] == '\n') return new string(buffer, 0, i).Trim();
+        }
+        throw new InvalidDataException();
+    }
 
     public static void Check(JsonObject target)
     {
@@ -212,8 +223,8 @@ static class NetworkSsh
         var id = Guid.NewGuid().ToString();
         var sid = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
         var key = NewIdentity(target);
-        var limit = Math.Clamp(cfg.Raw.Long("network_download_mb"), 1, 512) * 1024 * 1024;
-        var timeout = Math.Clamp(cfg.Raw.Long("network_install_timeout"), 10, 900);
+        var limit = Math.Clamp(cfg.Raw.Long("network_download_mb", 128), 1, 512) * 1024 * 1024;
+        var timeout = Math.Clamp(cfg.Raw.Long("network_install_timeout", 120), 10, 900);
         var input = p.StandardInput;
         input.NewLine = "\n";
         input.WriteLine("apply");
@@ -230,6 +241,13 @@ static class NetworkSsh
             ["protocol"] = "vless", ["id"] = id, ["add"] = target.Str("server"), ["port"] = target.Long("port"),
             ["flow"] = "xtls-rprx-vision", ["security"] = "reality", ["pbk"] = pub, ["sid"] = sid, ["sni"] = target.Str("sni")
         }));
+        // Keep the only copy of the key even if the first status check is interrupted.
+        Store.Update(d =>
+        {
+            var network = d.O("network");
+            network["ssh"] = target.Copy();
+            if (!d.ContainsKey("network")) d["network"] = network;
+        });
         Check(target);
         return target;
     }
@@ -243,6 +261,7 @@ static class NetworkSsh
         test "$(systemctl --version | awk 'NR==1 {print $2}')" -ge 247
         test ! -e /opt/dalan-network
         test ! -e /etc/systemd/system/dalan-network.service
+        test "$(systemctl show -p LoadState --value dalan-network.service)" = not-found
         printf '%s %s\n' "$ID" "$(dpkg --print-architecture)"
         read -r choice && test "$choice" = apply || exit 1
         read -r pub || exit 1
@@ -255,7 +274,7 @@ static class NetworkSsh
     // Sent on stdin only after approval. The server fetches its own Linux build and keeps
     // the Reality private key. Only the public half comes back through the SSH channel.
     const string Install = """
-        import hashlib, io, json, os, re, shutil, subprocess, tarfile, urllib.parse, urllib.request
+        import gzip, hashlib, io, json, os, re, shutil, socket, subprocess, tarfile, urllib.parse, urllib.request
         from pathlib import Path
 
         def trusted(url):
@@ -277,6 +296,9 @@ static class NetworkSsh
                 return data
 
         os.umask(0o077)
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            probe.bind(('::', port))
         release = json.loads(get('https://api.github.com/repos/SagerNet/sing-box/releases/latest'))
         tag = release['tag_name']
         if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag) or release['prerelease'] or release['draft']:
@@ -295,7 +317,11 @@ static class NetworkSsh
         created = False
         try:
             folder.chmod(0o755)
-            with tarfile.open(fileobj=io.BytesIO(archive), mode='r:gz') as tar:
+            with gzip.GzipFile(fileobj=io.BytesIO(archive)) as compressed:
+                unpacked = compressed.read(limit + 1)
+                if len(unpacked) > limit:
+                    raise ValueError()
+            with tarfile.open(fileobj=io.BytesIO(unpacked), mode='r:') as tar:
                 entry = tar.getmember(root + '/sing-box')
                 if not entry.isfile() or entry.size > limit:
                     raise ValueError()

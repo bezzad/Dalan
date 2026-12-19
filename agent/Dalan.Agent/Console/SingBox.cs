@@ -8,16 +8,11 @@ using System.Text.Json.Nodes;
 
 namespace Dalan.WebConsole;
 
-// CON-339. Only Install reaches the release network. No archive paths become local paths.
-static class SingBox
+public static class SingBoxRelease
 {
-    static string FileName => OperatingSystem.IsWindows() ? "sing-box.exe" : "sing-box";
-    static string Folder => Path.Combine(Paths.Home, "network");
-    static string Local => Path.Combine(Folder, FileName);
-    public static string? Binary => File.Exists(Local) ? Local : Proc.Which(FileName);
-
     public static string Asset(string os, string cpu)
     {
+        if (os is not ("darwin" or "linux" or "windows")) throw new PlatformNotSupportedException();
         var arch = cpu switch
         {
             "x64" => "amd64", "arm64" => "arm64", "arm" when os == "linux" => "armv7",
@@ -31,6 +26,15 @@ static class SingBox
         if (!string.Equals("sha256:" + Convert.ToHexStringLower(SHA256.HashData(archive)), digest, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();
     }
+}
+
+// CON-339. Only Install reaches the release network. No archive paths become local paths.
+static class SingBox
+{
+    static string FileName => OperatingSystem.IsWindows() ? "sing-box.exe" : "sing-box";
+    static string Folder => Path.Combine(Paths.Home, "network");
+    static string Local => Path.Combine(Folder, FileName);
+    public static string? Binary => File.Exists(Local) ? Local : Proc.Which(FileName);
 
     static byte[] Read(Stream stream, long limit, CancellationToken stop)
     {
@@ -96,11 +100,11 @@ static class SingBox
     {
         var os = OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsMacOS() ? "darwin" :
             OperatingSystem.IsWindows() ? "windows" : throw new PlatformNotSupportedException();
-        var suffix = Asset(os, RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant());
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(cfg.Raw.Long("network_install_timeout"), 10, 900)));
+        var suffix = SingBoxRelease.Asset(os, RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant());
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(cfg.Raw.Long("network_install_timeout", 120), 10, 900)));
         using var http = Net.Direct(Timeout.InfiniteTimeSpan);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Dalan-Console");
-        var limit = Math.Clamp(cfg.Raw.Long("network_download_mb"), 1, 512) * 1024 * 1024;
+        var limit = Math.Clamp(cfg.Raw.Long("network_download_mb", 128), 1, 512) * 1024 * 1024;
         var release = J.Obj(Encoding.UTF8.GetString(Get(http, new Uri("https://api.github.com/repos/SagerNet/sing-box/releases/latest"), limit, stop.Token)));
         var tag = release.Str("tag_name");
         if (!tag.StartsWith('v') || !Version.TryParse(tag[1..], out var version) || tag != "v" + version ||
@@ -108,7 +112,7 @@ static class SingBox
         var name = $"sing-box-{version}-{suffix}";
         var asset = release.A("assets").Single(a => a.Str("name") == name);
         var archive = Get(http, new Uri($"https://github.com/SagerNet/sing-box/releases/download/{tag}/{name}"), limit, stop.Token);
-        Verify(archive, asset.Str("digest"));
+        SingBoxRelease.Verify(archive, asset.Str("digest"));
         var bytes = Extract(archive, name[..^(os == "windows" ? 4 : 7)], limit, stop.Token);
         var path = Path.Combine(Paths.Dir(Folder), Guid.NewGuid().ToString("N") + "-" + FileName);
         try
@@ -128,8 +132,9 @@ static class SingBox
         var psi = Proc.Info([file, .. args]);
         Accounts.NoClaudeEnv(psi.Environment);
         psi.RedirectStandardOutput = psi.RedirectStandardError = psi.RedirectStandardInput = true;
+        psi.StandardInputEncoding = new UTF8Encoding(false);
         var p = Process.Start(psi)!;
-        p.BeginErrorReadLine(); // drain without logging
+        _ = p.StandardError.BaseStream.CopyToAsync(Stream.Null); // drain without logging
         return p;
     }
 
@@ -137,7 +142,7 @@ static class SingBox
     {
         if (p == null) return;
         try { if (!p.HasExited) { p.Kill(true); p.WaitForExit(3000); } }
-        catch (InvalidOperationException) { }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         finally { p.Dispose(); }
     }
 
@@ -163,8 +168,8 @@ static class SingBox
         var p = Start(Binary ?? throw new InvalidDataException(), check ? "check" : "run", "-c", "stdin");
         try
         {
-            p.BeginOutputReadLine();
-            p.StandardInput.Write(J.Dump(config));
+            _ = p.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
+            p.StandardInput.WriteAsync(J.Dump(config)).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
             p.StandardInput.Close();
             if (check && (!p.WaitForExit(5000) || p.ExitCode != 0)) throw new InvalidDataException();
             return p;

@@ -298,11 +298,22 @@ class Console(unittest.TestCase):
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
-        call = lambda action, **data: self.post(url, {"action": action, **data}, h, csrf)
+        def call(action, **data):
+            code, result = self.post(url, {"action": action, **data}, h, csrf)
+            deadline = time.time() + 15
+            while result.get("pending") and time.time() < deadline:
+                time.sleep(0.1)
+                code, result = self.post(url, {"action": "progress", "id": result["pending"]}, h, csrf)
+            return code, result
         status = lambda: json.loads(self.req("GET", url, h)[2])
         self.assertEqual(self.req("GET", url, self.gw())[0], 401)
         self.assertEqual(self.req("POST", url, h, {})[0], 403)
         self.assertEqual(status()["mode"], "off")
+        self.assertNotEqual(cli("network", "interval", "0")[0], 0)
+        self.assertNotEqual(cli("network", "probe", "http://example.org")[0], 0)
+        self.assertEqual(cli("network", "interval", "10")[0], 0)
+        self.assertEqual(call("progress", id="other")[0], 400)
+        self.assertEqual(call("update")[0], 400)
         self.assertFalse(status()["version"])
         self.assertEqual(call("save", mode="v2ray", profile="bad")[0], 400)
         self.assertFalse((CONSOLE / "network" / "sing-box").exists())
@@ -330,6 +341,7 @@ if sys.argv[1] == "run":
 """)
         self.addCleanup(call, "save", mode="off")
         self.assertEqual(status()["version"], "1.14.10")
+        self.assertEqual(call("install")[0], 400)
         marker = os.urandom(18).hex()
         self.assertEqual(call("save", mode="v2ray", profile=f"trojan://{marker}@example.org:443")[0], 200)
         self.assertEqual(call("save", mode="v2ray", profile='{"type":"direct"}')[0], 400)
@@ -344,6 +356,7 @@ if sys.argv[1] == "run":
         self.req("GET", "/api/codex-usage?fresh=1", h)
         self.assertTrue(any(row.get("routed") for row in codex_log()))
         self.assertEqual(call("host", address="-oProxyCommand=x")[0], 400)
+        self.assertEqual(call("host", address="root:pw@example.org")[0], 400)
         self.assertEqual(call("confirm", id="missing")[0], 400)
         fake("ssh-keyscan", 'print("example.org ssh-ed25519 " + "AAAA" * 17)')
         fake("ssh", """import os, subprocess, sys
@@ -353,27 +366,31 @@ if "-i" in sys.argv:
     sys.exit()
 answer = subprocess.check_output([os.environ["SSH_ASKPASS"], "Password:"]).strip()
 assert len(answer) == 36 and answer not in str(sys.argv).encode() and answer not in str(os.environ).encode()
-print("debian amd64", flush=True)
+assert sys.argv[sys.argv.index("-p")+1] == "22"
+print("other amd64" if "other.example.org" in sys.argv else "debian amd64", flush=True)
 if sys.stdin.readline().strip() == "apply":
     open(os.path.join(os.environ["HOME"], "confirmed"), "w").close()
     sys.stdin.read()
     print("A" * 43)
 """)
+        rejected = call("host", address="root@other.example.org")[1]
+        self.assertEqual(call("login", id=rejected["id"], password=marker)[0], 400)
+        self.assertFalse((HOME / "confirmed").exists())
         for action in ("cancel", "confirm"):
             host = call("host", address="root@example.org")[1]
             self.assertTrue(host["fingerprint"].startswith("SHA256:"))
             code, plan = call("login", id=host["id"], password=marker)
             self.assertEqual(code, 200)
             self.assertFalse((HOME / "confirmed").exists())
-            self.assertNotIn(marker, str(plan))
+            self.assertFalse(marker in str(plan))
             self.assertEqual(call(action, id=plan["id"])[0], 200)
             self.assertEqual(call(action, id=plan["id"])[0], 400)
         self.assertTrue((HOME / "confirmed").exists())
         self.assertEqual(status()["mode"], "ssh")
         for data in [str(status()), self.req("GET", "/api/state", h)[2].decode(), cli("audit")[1]]:
-            self.assertNotIn(marker, data)
+            self.assertFalse(marker in data)
         for file in [CONSOLE / "store", TMP / "server.log"]:
-            self.assertNotIn(marker.encode(), file.read_bytes())
+            self.assertFalse(marker.encode() in file.read_bytes())
         self.assertEqual(call("save", mode="off")[0], 200)
         self.assertEqual(status()["state"], "off")
 
