@@ -105,10 +105,11 @@ function chatBar() {
   // the project's gear and ⋯ (New session, Archive, End)
   for (const el of [$(".chat-head"), $(".chat-actions")]) el.hidden = home;
   const lim = home ? null : limitNote(S.limited ? S.limitedUntil : false);  // CON-98
+  const onPill = !home && paneRings();  // CON-330: in the split the pill in this header carries the limit and its reset
   // CON-215: the project's main session (or the one it is about to be) is titled by its project, as the approved design
   const parent = !home && !thread && !!S.project && (S.st?.project_mains?.[S.project] === S.sid || !S.sid);
   $("#chat-title").replaceChildren(...(home ? [] : [h("span", { class: "title-text", dir: "auto" }, parent ? S.project : S.title || ""),
-    lim && h("span", { class: "title-limit", role: "status" }, lim)].filter(Boolean)));
+    lim && !onPill && h("span", { class: "title-limit", role: "status" }, lim)].filter(Boolean)));
   $("#chat-title").title = home ? "" : [S.title, S.project, isGeneral() ? "" : S.cwd].filter(Boolean).join("\n");  // the folder only on hover
   $("#chat-mark").hidden = home || thread;
   $("#chat-mark").replaceChildren(...(home || thread ? [] : [S.project ? projectIcon(S.project, 20) : h("span", { class: "proj-icon chat-mark-plain" }, icon("chat", 19))]));
@@ -135,7 +136,7 @@ function chatBar() {
   if (parent) $("#chat-title").after(st); else if (st.parentElement !== $(".chat-sub")) $(".chat-sub").prepend(st);  // CON-254
   $(".chat-head").classList.toggle("main-chat", parent);
   $(".chat-sub").hidden = (parent || ownPrs) && !$("#chat-prs").childElementCount;  // CON-258: a thread's title alone, on the bar's middle
-  $("#chat-thread-state").hidden = !me;
+  $("#chat-thread-state").hidden = !me || (onPill && me.state === "limited");  // CON-330: the pill says it, once
   $("#chat-thread-state").className = "thread-badge" + (me ? " " + me.state : "");
   $("#chat-thread-state").replaceChildren(...(me ? [icon(THREAD_ICON[me.state] || "pulse", 14), h("span", {}, threadWord(me))] : []));
   const state = lim ? lim : S.busy ? (S.thinking ? t("thinking") : t("working")) : S.ws ? t("ready") : t("offline");
@@ -280,6 +281,7 @@ async function refreshUsage(e) {
     if (!bad.length) toast(t("usageRefreshed"), "ok");
     else if (bad.length === all.length) toast(t(bad.every(offline) ? "usageOffline" : "usageUnread", { n: L.num(bad.length) }), "error");
     else toast(t("usageUnread", { n: L.num(bad.length) }), "info");
+    shareUsage();  // CON-331: the other pane's pill shows the same fresh numbers at once
     if (S.usage.some((a) => a.error === "…")) setTimeout(() => loadUsage(false), 4000);  // still reading: fills in soon
     if (S.codexUsage.some((a) => a.error === "…")) { clearTimeout(S.codexUsageTimer); S.codexUsageTimer = setTimeout(() => loadCodexUsage(false), 4000); }
   } catch (err) {
@@ -317,6 +319,7 @@ function choiceButton(b, cls, name, label, prefix, provider = "claude") {
 const chatRings = () => inChat() && (S.engine === "claude" || onCodex()) && menuItems("chat", chatChoice()).length > 0;
 function acctChip() {
   const b = $("#btn-usage");
+  placeUsage();
   if (!chatRings()) {
     if (!$("#acct-pop").hidden) popAcct(false);
     b.setAttribute("aria-controls", "usage-pop"); b.setAttribute("aria-busy", "false");
@@ -337,6 +340,34 @@ function acctChip() {
   } else choiceButton(b, "usage-btn", wait ? S.switching.name : cur, "", t("sessionAccount"));
   b.classList.toggle("waiting", wait);  // CON-95: the picked account waits for the console's state
   b.setAttribute("aria-busy", String(wait));
+  limitPill(b, wait ? null : chatLimit());
+}
+/* ---- CON-329: on a computer with a thread beside its main session, the app header has no usage pill: each pane has its
+   own in its own header, of its own session's account (the main page's for the main chat, the pane's page for the thread),
+   before the project's gear. One pane (and a phone) keeps it in the app header. ---- */
+const paneRings = () => S.view === "chat" && !!S.cwd && (!!PANE || (!!S.paneSid && document.body.classList.contains("split")));
+function placeUsage() {
+  const a = $("#usage-anchor"), bar = paneRings() && !$(".chat-actions").hidden;
+  if (a.parentElement === (bar ? $(".chat-actions") : $(".top"))) return;
+  if (!$("#acct-pop").hidden || !$("#usage-pop").hidden) { popAcct(false); popUsage(false); }
+  if (bar) $(".chat-actions").insertBefore(a, $("#btn-gear")); else $(".top").append(a);
+  a.classList.toggle("in-bar", bar);
+}
+/** CON-330: the chat's own limit, from its stream (CON-98) or, in a thread, from its thread's state; null when not limited. */
+function chatLimit() {
+  if (!inChat()) return null;
+  if (S.limited) return limitNote(S.limitedUntil);
+  const me = (S.threads || []).find((x) => x.sid === S.sid && x.sid);
+  return me?.state === "limited" ? limitNote(me.limited_until || null) : null;
+}
+/** CON-330: a limited account's pill: a red border and a clock first; the words and the reset in its tooltip and name. */
+function limitPill(b, lim) {
+  b.classList.toggle("limited", !!lim);
+  b.querySelector(".usage-limit")?.remove();
+  if (!lim) return;
+  b.prepend(h("span", { class: "usage-limit", "aria-hidden": "true" }, icon("clock", 14)));
+  b.title = lim + "\n" + b.title;
+  b.setAttribute("aria-label", b.title.replaceAll("\n", " — "));
 }
 /* ---- CON-120: the chat's model in the second bar; a pick changes only this chat (or the new one), from its next message ---- */
 /** The models an engine offers (the local ones are in the account menu, CON-75). */
@@ -709,6 +740,7 @@ else {
   addEventListener("message", (e) => {  // only the pane's own page, never another window
     if (e.origin !== location.origin || e.source !== $("#thread-pane iframe")?.contentWindow) return;
     if (e.data?.pane === "close") closePane();
+    else if (e.data?.usage) takeUsage(e.data);
   });
   WIDE.addEventListener("change", () => {  // narrow again: one pane, the thread in it with Back
     if (WIDE.matches || !S.paneSid) return;
@@ -717,6 +749,15 @@ else {
   });
 }
 const leavePane = () => parent.postMessage({ pane: "close" }, location.origin);
+/* CON-331: the two panes are two pages of one console: fresh usage numbers read in one go to the other (same origin only) */
+const otherPane = () => PANE ? parent : $("#thread-pane iframe")?.contentWindow;
+function shareUsage() { otherPane()?.postMessage({ usage: S.usage, codexUsage: S.codexUsage }, location.origin); }
+function takeUsage(d) {
+  if (Array.isArray(d.usage)) S.usage = d.usage;
+  if (Array.isArray(d.codexUsage)) S.codexUsage = d.codexUsage;
+  usageRing();
+}
+if (PANE) addEventListener("message", (e) => { if (e.origin === location.origin && e.source === parent && e.data?.usage) takeUsage(e.data); });
 function backToMain() {
   if (PANE) { leavePane(); return; }
   if (!S.mainSid) return;
