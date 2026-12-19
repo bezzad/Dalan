@@ -137,7 +137,8 @@ opening it again reads its old history and repeats old decisions (CON-323). If t
 console gives the task to a new thread `Title (2)` and tells it (CON-324). Continue is only for a stopped or failed task;
 a failed task leaves the queue by Cancel; a stopped task that will not go on is cancelled and its thread closed. These rules
 are built into the console (Claude and Codex), never only in the owner's memory: `[[console:remember]]` is for the owner's
-own rules. While a chat with threads is open, the threads button in the header shows
+own rules. Each thread is told to remove the git worktrees and temporary branches it made when its task ends
+(CON-328). While a chat with threads is open, the threads button in the header shows
 how many still work and lists them. A thread asks you by ending its reply with `[[console:question]]`; the home and the
 Sessions tab list sessions only: a session with threads has a **Threads** button (with their number) just before
 Archive, which lists its threads; tap one to open it (CON-126). A thread's state is always its real one (CON-140): working

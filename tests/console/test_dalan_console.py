@@ -1800,6 +1800,7 @@ class Console(unittest.TestCase):
     # Rule: CON-311
     # Rule: CON-323
     # Rule: CON-325
+    # Rule: CON-328
     def test_a_codex_main_session_hands_tasks_to_threads(self):
         self.post("/api/settings", {"threads": True, "thread_max": 1})
         (TMP / "fake.log").write_text("")
@@ -1814,12 +1815,14 @@ class Console(unittest.TestCase):
             self.assertIn("You are the main session (the orchestrator)", prompt)  # the rule reached Codex
             self.assertIn("Only a thread still at work", prompt)  # CON-323: with the thread rules
             self.assertIn("[[console:thread]]", prompt)
+            self.assertIn("remove the git worktrees and temporary branches you made", prompt)  # CON-328
             self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
             s.send({"t": "send", "id": "c1", "text": self.say("Planned.", self.hand("Codex task", "worker cx"))})
             said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("threads"))
             self.assertEqual((said["text"], said["threads"]), ("Planned.", ["Codex task"]))  # the line is taken, its card shown
             self.wait_threads(main, h, lambda t: "Codex task" in t and t["Codex task"]["state"] == "done", timeout=30)
             self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["cx"])
+            self.assertIn("When your task ends (done, failed or dropped), remove the git worktrees and temporary branches", self.thread_starts()[0])  # CON-328
             got = self.threads_of(main, h)["Codex task"]  # CON-325: a Claude thread under a Codex main chat: Claude's default account
             self.assertEqual((got["engine"], got["account"]), ("claude", "pc"))
         finally:
@@ -1831,6 +1834,7 @@ class Console(unittest.TestCase):
     # Rule: CON-147
     # Rule: CON-305
     # Rule: CON-323
+    # Rule: CON-328
     def test_the_parent_queues_tasks_by_priority_and_prerequisites(self):
         main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -1848,7 +1852,8 @@ class Console(unittest.TestCase):
                          "Only a thread still at work", "never takes a new task", "Give the task to a new thread with a new title",
                          "continue is only for a stopped or failed task", "A failed task leaves the queue only by cancel",
                          "cancel it and close its thread", "waits for the owner's answer in its own chat",
-                         "The [[console:remember]] line is only for the owner's own rules"):
+                         "The [[console:remember]] line is only for the owner's own rules",
+                         "remove the git worktrees and temporary branches you made"):  # CON-328
                 self.assertIn(part, rule)
             self.assertNotIn("still open or done", rule)
             # "Implement A and B, B after A; fix urgent C first": one place, so C first, A waits, B is blocked
