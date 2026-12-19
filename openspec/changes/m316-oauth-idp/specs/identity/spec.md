@@ -3,6 +3,7 @@
 ### Requirement: AUTH-56 Apps that are not Dalan sites
 A builder SHALL register apps that are not Dalan sites: a random client id (`dln_` + 22 base64url characters), a list of return addresses matched as exact strings (`https`, or loopback `http` on any port, RFC 8252), type `confidential` (hashed secret) or `public` (no secret, `token_endpoint_auth_method=none`). PKCE S256 SHALL be required for both. Site clients (AUTH-40) SHALL work as before.
 
+
 #### Scenario: Exact return addresses
 - **GIVEN** the app `dln_A` with the return address `https://levelwise.example/auth/callback`
 - **WHEN** a login asks for `https://levelwise.example/auth/callback?x=1` or `https://levelwise.example/auth/`
@@ -17,6 +18,42 @@ A builder SHALL register apps that are not Dalan sites: a random client id (`dln
 - **GIVEN** an app with the return address `http://127.0.0.1/callback`
 - **WHEN** a login asks for `http://127.0.0.1:53121/callback`
 - **THEN** it is allowed; `http://example.com/callback` is not
+
+#### Scenario: Register an app
+- **GIVEN** an approved builder (or an admin)
+- **WHEN** they post a name, an optional description, the type, return and logout addresses and scopes to `/api/oauth/apps`
+- **THEN** the app is made with `openid` always allowed, a confidential app's secret is shown once, and the audit log has it
+- **AND** a person who is not a builder gets 403 `not_builder`, and another person's app is 404 for every door
+
+#### Scenario: Name, logo and fixed type
+- **WHEN** the owner changes the name, description, addresses or scopes, or puts a PNG, JPEG or WebP logo
+- **THEN** the consent page shows the name, description, logo (served by Dalan at `/oauth/apps/{id}/logo`) and the host it returns to
+- **AND** an SVG or a file too big is refused, and a change of type is 400 `client_type_fixed`
+
+#### Scenario: Limits are settings
+- **WHEN** an owner passes `Identity:OAuthAppsPerOwner` (20), `Identity:OAuthAppAddresses` (10 of each kind), `Identity:OAuthAppNameLength` (60), `Identity:OAuthAppDescriptionLength` (300) or `Identity:OAuthAppLogoKb` (256)
+- **THEN** nothing is saved and the answer names the limit
+
+#### Scenario: Logout addresses are exact
+- **WHEN** an app sends a person to `/oauth/logout` with an address that is not one of its registered logout addresses
+- **THEN** Dalan shows its own page and goes nowhere
+
+#### Scenario: A public app never sends a secret
+- **WHEN** a public app sends a secret to `/oauth/token`
+- **THEN** it is refused; a confidential app gets a new secret on request, a public one 400 `public_client`
+
+#### Scenario: A wrong address is never saved
+- **WHEN** the owner registers `http://levelwise.example/cb` as a return or logout address
+- **THEN** the answer is 400 `invalid_redirect_uri` or `invalid_post_logout_redirect_uri` and nothing is saved
+
+#### Scenario: Only the allowed scopes
+- **GIVEN** an app that allows `openid profile`
+- **WHEN** a login asks for `openid email profile offline_access`
+- **THEN** the consent and the tokens carry only `openid profile`, and there is no refresh token
+
+#### Scenario: Deleting an app
+- **WHEN** the owner deletes the app
+- **THEN** its access and refresh tokens, codes and consents end at once, and a new login is `invalid_client` on Dalan's page
 
 ### Requirement: AUTH-57 Account policy per app
 Every client SHALL have one account policy, kept on the server: `ANY_DALAN_ACCOUNT`, `VERIFIED_EMAIL`, `VERIFIED_PHONE`, `VERIFIED_EMAIL_OR_PHONE` or `VERIFIED_EMAIL_AND_PHONE`. Verified means proven by Dalan (AUTH-48); a contact only in `unverified_email` or `unverified_phone` counts as not verified. The server SHALL check it at authorize, token and refresh. No request parameter SHALL weaken it. Clients made before this rule SHALL get `ANY_DALAN_ACCOUNT`.

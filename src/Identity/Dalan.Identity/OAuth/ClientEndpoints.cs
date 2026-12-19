@@ -55,7 +55,8 @@ internal sealed record MethodsJson(bool Sms, bool Email);
 internal sealed record ClientsJson(IEnumerable<ClientJson> Clients, MethodsJson Methods, int FreshProofSeconds, string[] Scopes);
 
 /// <summary>AUTH-43: a site the user allowed. <see cref="Url"/> is null when the site is gone.</summary>
-internal sealed record AllowedSiteJson(string ClientId, string? Url, string[] Scopes, bool Email, DateTimeOffset CreatedAt, bool Phone);
+internal sealed record AllowedSiteJson(
+    string ClientId, string? Url, string[] Scopes, bool Email, DateTimeOffset CreatedAt, bool Phone, string? Name = null);
 
 internal sealed record AllowedSitesJson(IEnumerable<AllowedSiteJson> Sites);
 
@@ -114,7 +115,7 @@ internal static class ClientEndpoints
             string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit, ISmsSender sms, IEmailSender mail) =>
         {
             var userId = SessionTokens.UserId(http.User);
-            if (await sites.FindAsync(clientId, http.RequestAborted) is not { } site || site.OwnerUserId != userId) return NotYours();
+            if (!await OwnsAsync(clientId, userId, store, sites, http.RequestAborted)) return NotYours();
             var request = await AuthJson.ReadAsync<RulesRequest>(http);
             if (request?.PhoneAllowed is not { } phone)
                 return AuthJson.BadRequest("bad_request", "Send both policies, max_auth_age and phone_allowed.");
@@ -125,10 +126,9 @@ internal static class ClientEndpoints
             if (ValidateMethod(method, request.MaxAuthAge, sms, mail) is { } error) return error;
             if (!await store.SetRulesAsync(clientId, userId, account, method, request.MaxAuthAge, phone, http.RequestAborted)) return NotYours();
 
-            await audit.RecordAsync(userId, "oauth.rules", $"site {clientId}",
+            await audit.RecordAsync(userId, "oauth.rules", Target(clientId),
                 $"{AccountPolicies.Name(account)} {MethodPolicies.Name(method)} age={request.MaxAuthAge} phone={phone}", http.RequestAborted);
-            var client = await store.FindClientAsync(clientId, http.RequestAborted);
-            return client?.OwnerUserId == userId ? AuthJson.Ok(new ClientJson(client, site)) : NotYours();
+            return await AnswerAsync(clientId, userId, store, sites, http.RequestAborted);
         });
         clients.MapPut("/{clientId}/account-policy", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
@@ -137,15 +137,14 @@ internal static class ClientEndpoints
             // AUTH-57, AUTH-67: only an exact known name; anything else changes nothing.
             if (AccountPolicies.Parse(name) is not { } policy)
                 return AuthJson.BadRequest("invalid_account_policy", $"The account policy must be one of {string.Join(", ", AccountPolicies.AllNames)}.");
-            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+            if (!await OwnsAsync(clientId, userId, store, sites, http.RequestAborted)
                 || !await store.SetAccountPolicyAsync(clientId, userId, policy, http.RequestAborted))
             {
                 return NotYours();
             }
 
-            await audit.RecordAsync(userId, "oauth.account_policy", $"site {clientId}", AccountPolicies.Name(policy), http.RequestAborted);
-            var client = await store.FindClientAsync(clientId, http.RequestAborted);
-            return AuthJson.Ok(new ClientJson(client!));
+            await audit.RecordAsync(userId, "oauth.account_policy", Target(clientId), AccountPolicies.Name(policy), http.RequestAborted);
+            return await AnswerAsync(clientId, userId, store, sites, http.RequestAborted);
         });
         clients.MapPut("/{clientId}/method-policy", async (
             string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit, ISmsSender sms, IEmailSender mail) =>
@@ -156,32 +155,30 @@ internal static class ClientEndpoints
             if (MethodPolicies.Parse(request?.MethodPolicy) is not { } policy)
                 return AuthJson.BadRequest("invalid_method_policy", $"The method policy must be one of {string.Join(", ", MethodPolicies.AllNames)}.");
             if (ValidateMethod(policy, request!.MaxAuthAge, sms, mail) is { } error) return error;
-            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+            if (!await OwnsAsync(clientId, userId, store, sites, http.RequestAborted)
                 || !await store.SetMethodPolicyAsync(clientId, userId, policy, request.MaxAuthAge, http.RequestAborted))
             {
                 return NotYours();
             }
 
-            await audit.RecordAsync(userId, "oauth.method_policy", $"site {clientId}",
+            await audit.RecordAsync(userId, "oauth.method_policy", Target(clientId),
                 $"{MethodPolicies.Name(policy)} {request.MaxAuthAge?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default"}",
                 http.RequestAborted);
-            var client = await store.FindClientAsync(clientId, http.RequestAborted);
-            return AuthJson.Ok(new ClientJson(client!));
+            return await AnswerAsync(clientId, userId, store, sites, http.RequestAborted);
         });
         clients.MapPut("/{clientId}/phone", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
             var userId = SessionTokens.UserId(http.User);
             if ((await AuthJson.ReadAsync<PhoneRequest>(http))?.PhoneAllowed is not { } allowed)
                 return AuthJson.BadRequest("bad_request", "Send {\"phone_allowed\":true} or {\"phone_allowed\":false}.");
-            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+            if (!await OwnsAsync(clientId, userId, store, sites, http.RequestAborted)
                 || !await store.SetPhoneAllowedAsync(clientId, userId, allowed, http.RequestAborted))
             {
                 return NotYours();
             }
 
-            await audit.RecordAsync(userId, "oauth.phone", $"site {clientId}", allowed ? "on" : "off", http.RequestAborted);
-            var client = await store.FindClientAsync(clientId, http.RequestAborted);
-            return AuthJson.Ok(new ClientJson(client!));
+            await audit.RecordAsync(userId, "oauth.phone", Target(clientId), allowed ? "on" : "off", http.RequestAborted);
+            return await AnswerAsync(clientId, userId, store, sites, http.RequestAborted);
         });
         clients.MapDelete("/{clientId}", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
@@ -198,8 +195,12 @@ internal static class ClientEndpoints
             var list = new List<AllowedSiteJson>();
             foreach (var consent in await store.ConsentsOfAsync(SessionTokens.UserId(http.User), http.RequestAborted))
             {
-                var site = await sites.FindAsync(consent.ClientId, http.RequestAborted);
-                list.Add(new AllowedSiteJson(consent.ClientId, site?.Url, consent.Scopes.Split(' '), consent.Email, consent.CreatedAt, consent.Phone));
+                // AUTH-56: an app shows its name and where it returns; a site its address.
+                var client = await store.FindClientAsync(consent.ClientId, http.RequestAborted);
+                var url = client is { IsApp: true, RedirectUris: [var first, ..] } ? OAuthApps.Origin(first)
+                    : (await sites.FindAsync(consent.ClientId, http.RequestAborted))?.Url;
+                list.Add(new AllowedSiteJson(consent.ClientId, url, consent.Scopes.Split(' '), consent.Email, consent.CreatedAt, consent.Phone,
+                    client is { IsApp: true } ? client.Name : null));
             }
 
             return AuthJson.Ok(new AllowedSitesJson(list));
@@ -209,6 +210,24 @@ internal static class ClientEndpoints
                 ? Results.NoContent()
                 : AuthJson.Error(StatusCodes.Status404NotFound, "not_found", "This site is not in your list."));
     }
+
+    /// <summary>AUTH-40, AUTH-56: the caller owns this client: an app by its row, a site client by its site (asked of Sites).</summary>
+    private static async Task<bool> OwnsAsync(string clientId, long userId, OAuthStore store, ISiteDirectory sites, CancellationToken cancellationToken) =>
+        await store.AppOfAsync(clientId, userId, cancellationToken) is not null
+        || (await sites.FindAsync(clientId, cancellationToken))?.OwnerUserId == userId;
+
+    /// <summary>The client after a change: an app as in its own list, a site client with its return addresses.</summary>
+    private static async Task<IResult> AnswerAsync(string clientId, long userId, OAuthStore store, ISiteDirectory sites, CancellationToken cancellationToken)
+    {
+        var client = await store.FindClientAsync(clientId, cancellationToken);
+        if (client is null || client.OwnerUserId != userId) return NotYours();
+        if (client.IsApp) return AuthJson.Ok(new AppJson(client));
+        return await sites.FindAsync(clientId, cancellationToken) is { } site && site.OwnerUserId == userId
+            ? AuthJson.Ok(new ClientJson(client, site))
+            : NotYours();
+    }
+
+    private static string Target(string clientId) => clientId.StartsWith(OAuthApps.IdPrefix, StringComparison.Ordinal) ? $"app {clientId}" : $"site {clientId}";
 
     private static IResult? ValidateMethod(MethodPolicy policy, int? age, ISmsSender sms, IEmailSender mail)
     {
@@ -232,7 +251,7 @@ internal static class ClientEndpoints
     private static IResult NotYours() => AuthJson.Error(StatusCodes.Status404NotFound, "site_not_found",
         "You have no site with this name, or Login with Dalan is not on for it. Reserve the name in My apps first.");
 
-    private static async ValueTask<object?> RecordAccess(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> RecordAccess(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         await http.RequestServices.GetRequiredService<IAccessLog>().RecordAsync(AccessActor.User,

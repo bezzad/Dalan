@@ -187,6 +187,21 @@ public sealed class IdentityOptions
     /// <summary>AUTH-65: a key that stopped signing stays in the JWKS this long, so the tokens it signed still check.</summary>
     public int OAuthKeyKeepDays { get; set; }
 
+    /// <summary>AUTH-56: Login with Dalan apps (not sites) one owner may register.</summary>
+    public int OAuthAppsPerOwner { get; set; }
+
+    /// <summary>AUTH-56: return addresses of one app, and logout addresses of one app (each list).</summary>
+    public int OAuthAppAddresses { get; set; }
+
+    /// <summary>AUTH-56: the longest name of an app (characters).</summary>
+    public int OAuthAppNameLength { get; set; }
+
+    /// <summary>AUTH-56: the longest description of an app (characters).</summary>
+    public int OAuthAppDescriptionLength { get; set; }
+
+    /// <summary>AUTH-56: the largest logo of an app (PNG, JPEG or WebP).</summary>
+    public int OAuthAppLogoKb { get; set; }
+
     public GitHubOptions GitHub { get; set; } = new();
 
     /// <summary>AUTH-54.</summary>

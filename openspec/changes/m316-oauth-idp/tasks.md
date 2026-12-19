@@ -4,7 +4,7 @@
 - [x] 0.3 One skipped test per new rule (`OAuthIdpPendingTests.cs`), so DEL-02 holds
 
 ## 1. Provider core (next milestone)
-- [ ] 1.1 Apps table and migration (AUTH-56); policies on both client kinds, old rows ANY (AUTH-57)
+- [x] 1.1 Apps (columns on `oauth_clients`, kind `app`) and migration, owner API `/api/oauth/apps` (AUTH-56); policies on both client kinds, old rows ANY (AUTH-57)
 - [x] 1.2 Proof log per session; amr, acr, auth_time, prompt, max_age (AUTH-58, AUTH-59, AUTH-68) for site clients; apps follow with 1.1
 - [ ] 1.3 invalid_client 401, iss in the response, rate limits, proof log, amr (AUTH-59, AUTH-66, AUTH-68, AUTH-71)
 

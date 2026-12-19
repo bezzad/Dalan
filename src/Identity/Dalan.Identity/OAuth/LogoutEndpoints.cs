@@ -17,7 +17,7 @@ namespace Dalan.Identity.OAuth;
 internal sealed record LogoutRequest(string? Query, string? Answer);
 
 /// <summary>AUTH-64: the question "Log out of Dalan too?": the app (null when unknown) and who is logged in.</summary>
-internal sealed record LogoutJson(string? ClientId, string? Url, string Name);
+internal sealed record LogoutJson(string? ClientId, string? Url, string Name, string? AppName = null);
 
 internal sealed record LogoutAnswer(LogoutJson Logout);
 
@@ -68,17 +68,19 @@ internal static class LogoutEndpoints
         }
 
         // The way back: only a return address of this app, never a foreign one.
-        var site = clientId is null ? null : await sites.FindAsync(clientId, http.RequestAborted);
-        var client = site is null ? null : await store.FindClientAsync(clientId!, http.RequestAborted);
-        if (clientId is not null && (client is null || client.OwnerUserId != site!.OwnerUserId))
+        // AUTH-56: an app by its own row, with its registered logout addresses only (exact; loopback on any port).
+        var client = clientId is null ? null : await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
+        if (clientId is not null && client is null)
             return AuthJson.BadRequest("invalid_client", "This app has not turned on Login with Dalan.");
+        var site = client is null || client.IsApp ? null : await sites.FindAsync(client.ClientId, http.RequestAborted);
         string? redirect = null;
         if (back is not null)
         {
-            var kind = site is null ? ReturnKind.Bad : ReturnAddress.Check(back, [site.Url, .. site.OtherUrls ?? []]).Kind;
-            if (kind is not (ReturnKind.Site or ReturnKind.Local))
+            var allowed = client is { IsApp: true } ? OAuthApps.Matches(back, client.PostLogoutRedirectUris)
+                : site is not null && ReturnAddress.Check(back, [site.Url, .. site.OtherUrls ?? []]).Kind is ReturnKind.Site or ReturnKind.Local;
+            if (!allowed)
                 return AuthJson.BadRequest("invalid_post_logout_redirect_uri",
-                    "post_logout_redirect_uri must be an address of this app's own site (with client_id or id_token_hint).");
+                    "post_logout_redirect_uri must be a logout address of this app: its own site, or one registered for it (with client_id or id_token_hint).");
             redirect = state is null ? back : QueryHelpers.AddQueryString(back, "state", state);
         }
 
@@ -95,7 +97,8 @@ internal static class LogoutEndpoints
                 await using (var db = await dbFactory.CreateDbContextAsync(http.RequestAborted))
                 {
                     var name = await db.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).FirstOrDefaultAsync(http.RequestAborted);
-                    return AuthJson.Ok(new LogoutAnswer(new LogoutJson(clientId, site?.Url, name ?? "")));
+                    var url = client is { IsApp: true, RedirectUris: [var first, ..] } ? OAuthApps.Origin(first) : site?.Url;
+                    return AuthJson.Ok(new LogoutAnswer(new LogoutJson(clientId, url, name ?? "", client is { IsApp: true } ? client.Name : null)));
                 }
             case "yes":
                 await accessLog.RecordAsync(AccessActor.User, userId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
