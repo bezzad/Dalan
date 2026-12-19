@@ -318,6 +318,12 @@ All planned tables are built.
 
 ## Test results
 
+Apps (AUTH-56) in [PR 647](https://github.com/bezzad/Dalan/pull/647): on [`382c6057`](https://github.com/bezzad/Dalan/actions/runs/50437919535)
+every pr-checks job passed, including `Dalan.Identity.Tests` with `OAuthAppTests` and the migration test. Earlier pushes
+fixed a tuple element named `Rest` (CS8126), `GetAccessAsync` on `IUserDirectory`, and two setting descriptions (ADM-19).
+Merged as `8bfab7e4`; live in `v1.366.0`: `/api/oauth/apps` answers 401 without a login and discovery lists `none`.
+No local build or tests.
+
 Dashboard rules in [PR 639](https://github.com/bezzad/Dalan/pull/639). The two translations describe localhost over
 HTTP without a literal URL. On [`18f4d0b3`](https://github.com/bezzad/Dalan/actions/runs/50430064988), all 514 client
 tests passed, including unchanged CLI-03 and the design-system checks. In Chromium, 740 tests passed, including all
@@ -355,6 +361,8 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 7. `http://localhost` with any path is allowed for every site client in production (AUTH-40, for builders' tests).
 
 ## Branch / commit
+
+Apps (AUTH-56): branch `m316-auth56-apps` from `d1c11e75`, merged as `8bfab7e4` ([PR 647](https://github.com/bezzad/Dalan/pull/647)).
 
 Dashboard rules on `oauth-admin-ui` from `cc8a2776` merged into main as [`48bdd186`](https://github.com/bezzad/Dalan/commit/48bdd186196ad3bc98b0fcc9c014991e34026b45).
 The [site changelog](https://dalanet.ir/changelog.json) lists PR 639 in `v1.364.0`. The deployed app page imports
