@@ -15,16 +15,17 @@ export async function login(config) {
   location.assign(to.href);
 }
 
-/** Step 2, on the callback page: check the state, swap the code (client_id and verifier only), check the ID token. */
+/** Step 2, on the callback page: check the state and iss, swap the code (client_id and verifier only), check the ID token. */
 export async function finish(config) {
   const back = new URL(location.href).searchParams;
   const login = JSON.parse(sessionStorage.getItem("dalan_login") ?? "null");
   sessionStorage.removeItem("dalan_login");
   if (!login || back.get("state") !== login.state) throw new Error("This login is unknown. Start again.");
-  if (back.get("error")) throw new Error(`Dalan answered ${back.get("error")}.`);
-
   const discovery = await getJson(`${config.issuer}/.well-known/openid-configuration`);
   if (discovery.issuer !== config.issuer) throw new Error("The discovery names another issuer.");
+  // RFC 9207: the answer names its issuer, so an answer of another provider is never taken for Dalan's.
+  if (back.get("iss") !== discovery.issuer) throw new Error("This answer is not from Dalan.");
+  if (back.get("error")) throw new Error(`Dalan answered ${back.get("error")}.`);
   const answer = await fetch(discovery.token_endpoint, {
     method: "POST",
     body: new URLSearchParams({

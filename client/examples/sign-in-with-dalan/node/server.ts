@@ -48,6 +48,11 @@ createServer(async (request, response) => {
         response.writeHead(400).end("This login is unknown or old. Start again at /login.");
         return;
       }
+      // RFC 9207: Dalan names itself in every answer, so an answer of another provider is never taken for Dalan's.
+      if (url.searchParams.get("iss") !== discovery.issuer) {
+        response.writeHead(400).end("This answer is not from Dalan. Start again at /login.");
+        return;
+      }
       const error = url.searchParams.get("error");
       if (error) {
         response.writeHead(403, { "Content-Type": "text/plain" }).end(`Dalan answered ${error}.`);

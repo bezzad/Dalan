@@ -22,6 +22,8 @@ echo "$DALAN/oauth/authorize?response_type=code&client_id=$(uri "$CLIENT_ID")&re
 # 3. Dalan sends the browser to REDIRECT_URI?code=...&state=... Paste that whole address.
 read -r -p "Paste the address you came back to: " back
 [ "$(sed -n 's/.*[?&]state=\([^&]*\).*/\1/p' <<< "$back")" = "$state" ] || { echo "Wrong state" >&2; exit 1; }
+# RFC 9207: the answer names Dalan as its issuer.
+[ "$(sed -n 's/.*[?&]iss=\([^&]*\).*/\1/p' <<< "$back")" = "$(uri "$DALAN")" ] || { echo "Not an answer of $DALAN" >&2; exit 1; }
 code=$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<< "$back")
 [ -n "$code" ] || { echo "No code in the response" >&2; exit 1; }
 
