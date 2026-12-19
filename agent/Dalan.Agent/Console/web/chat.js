@@ -136,11 +136,13 @@ function chatBar() {
   if (parent) $("#chat-title").after(st); else if (st.parentElement !== $(".chat-sub")) $(".chat-sub").prepend(st);  // CON-254
   $(".chat-head").classList.toggle("main-chat", parent);
   $(".chat-sub").hidden = (parent || ownPrs) && !$("#chat-prs").childElementCount;  // CON-258: a thread's title alone, on the bar's middle
-  $("#chat-thread-state").hidden = !me || (onPill && me.state === "limited");  // CON-330: the pill says it, once
-  $("#chat-thread-state").className = "thread-badge" + (me ? " " + me.state : "");
-  $("#chat-thread-state").replaceChildren(...(me ? [icon(THREAD_ICON[me.state] || "pulse", 14), h("span", {}, threadWord(me))] : []));
-  const state = lim ? lim : S.busy ? (S.thinking ? t("thinking") : t("working")) : S.ws ? t("ready") : t("offline");
-  st.className = "chat-state " + (lim ? "limited" : S.busy ? (S.thinking ? "think" : "busy") : S.ws ? "ok" : "");
+  const badge = !!me && !(onPill && me.state === "limited");  // CON-330: the pill says it, once (not even hidden words)
+  $("#chat-thread-state").hidden = !badge;
+  $("#chat-thread-state").className = "thread-badge" + (badge ? " " + me.state : "");
+  $("#chat-thread-state").replaceChildren(...(badge ? [icon(THREAD_ICON[me.state] || "pulse", 14), h("span", {}, threadWord(me))] : []));
+  const lim2 = onPill ? null : lim;  // CON-330: on the pill, the state's words never repeat the limit
+  const state = lim2 ? lim2 : S.busy ? (S.thinking ? t("thinking") : t("working")) : S.ws ? t("ready") : t("offline");
+  st.className = "chat-state " + (lim2 ? "limited" : S.busy ? (S.thinking ? "think" : "busy") : S.ws ? "ok" : "");
   $("#chat-state-text").textContent = state;
   st.title = [state, healthNote(), ctxOf() && usesAccount() ? `${t("context")}: ${ctxOf().note}` : ""].filter(Boolean).join("\n");  // the dot alone; the words in its tooltip
   $("#btn-stop").hidden = !S.busy;
