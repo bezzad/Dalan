@@ -48,8 +48,8 @@ export function appsScreen(app: App): Screen {
     const creating = newAppForm(mine, site => {
       const wasEmpty = mine.sites.length === 0;
       mine.sites = [...mine.sites.filter(other => other.id !== site.id), site].sort((a, b) => a.name.localeCompare(b.name));
+      drawList();
       if (wasEmpty) render();
-      else drawList();
     }, () => {
       open = false;
       render();
@@ -88,8 +88,8 @@ export function appsScreen(app: App): Screen {
       api.mySites().then(fresh => {
         const emptied = (mine.sites.length === 0) !== (fresh.sites.length === 0);
         mine.sites = fresh.sites;
+        drawList();
         if (emptied) render();
-        else drawList();
       }).catch(() => { /* the next round tries again */ });
     }, refreshMs);
     // CLI-39: only the header of each app; the whole row opens its page. The address is text: a link holds no other link.

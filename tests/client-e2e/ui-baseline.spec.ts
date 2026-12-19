@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { appFixture, appId, appPath, loginFixture } from "./oauth-fixture";
+import { appConsent, appFixture, appId, appPath, loginFixture } from "./oauth-fixture";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -58,8 +58,7 @@ test.describe.configure({ mode: "parallel" });
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
   if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
-      entry.name.startsWith("dashboard-login") || entry.name === "dashboard-create-login" || entry.name === "dashboard-apps" ||
-      entry.name === "authorize-app" || entry.name === "gallery") {
+      entry.name.startsWith("dashboard-login") || ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
   for (const [size, lang, theme] of variants) {
@@ -98,6 +97,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.route("**/console/api/sessions", route => route.fulfill({ json: fixtureSessions(lang as "en" | "fa") }));
       }
       const appScreen = entry.name === "dashboard-create-login" || entry.name === "dashboard-login-app";
+      const consentAppName = lang === "fa" ? "کلاس زبان" : "Language class";
+      if (entry.name === "authorize-app") await appConsent(page, consentAppName);
       // Only fall back to the list on revisions that predate standalone clients.
       const before = beforeRoot && !(appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ? entry.before : undefined;
       if (["dashboard-apps", "dashboard-create-login", "dashboard-login-app"].includes(entry.name)) {
@@ -106,21 +107,14 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }
       if (entry.name === "dashboard-login")
         await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
-      if (entry.name === "authorize-app") {
-        const app = appFixture();
-        await page.route("**/oauth/authorize", route => route.request().method() !== "POST" ? route.continue() : route.fulfill({
-          json: { consent: {
-            client_id: app.client_id, app_name: app.name, app_description: app.description, url: app.redirect_uris[0],
-            name: "Ada", scopes: app.scopes, ask_email: true, email: "ada@example.com",
-          } },
-        }));
-      }
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
       await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
-      if (entry.name === "authorize-app" && !beforeRoot)
-        await expect(page.locator(".consent .app-identity")).toContainText(appFixture().name);
+      if (entry.name === "authorize-app" && !beforeRoot) {
+        await expect(page.locator(".consent .app-identity")).toContainText(consentAppName);
+        await expect(page.locator(".app-identity img")).toBeVisible();
+      }
       if (entry.activeConsole) {
         await page.locator(entry.ready).first().click();
         await page.locator("#input").fill(lang === "fa" ? "چیدمان موبایل را بررسی کن." : "Review the mobile layout.");

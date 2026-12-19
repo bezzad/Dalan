@@ -20,8 +20,12 @@ import { toast } from "./toast.ts";
 type T = (key: TextKey) => string;
 type Kind = OAuthApp["client_type"];
 
-/** The app's logo from Dalan itself (rule 7), or the apps glyph on a tile. `version` makes a changed logo load again. */
-function appLogo(app: Pick<OAuthApp, "logo">, version = ""): HTMLElement {
+// The same public URL is cached for five minutes. Keep a replacement fresh on the detail page and back in My apps.
+const logoVersions = new Map<string, number>();
+
+/** The app's logo from Dalan itself (rule 7), or the apps glyph on a tile. */
+function appLogo(app: Pick<OAuthApp, "client_id" | "logo">): HTMLElement {
+  const version = logoVersions.get(app.client_id);
   return app.logo
     ? h("img", { class: "app-logo", src: version ? `${app.logo}?v=${version}` : app.logo, alt: "" })
     : h("span", { class: "app-logo" }, glyph("apps"));
@@ -43,19 +47,16 @@ function secretView(t: T, secret: string, closed: () => void): HTMLElement {
  * its box and nothing is sent (CLI-190 scenario "A wrong return address").
  */
 function appFields(t: T, idBase: string, app: OAuthApp | null, changed?: (scopes: boolean) => void) {
-  const name = h("input", { id: `${idBase}-name`, type: "text", autocomplete: "off", value: app?.name ?? "", "aria-describedby": `${idBase}-name-note` });
-  const description = h("textarea", { id: `${idBase}-description`, rows: "2", "aria-describedby": `${idBase}-description-note` });
+  const name = h("input", { id: `${idBase}-name`, type: "text", autocomplete: "off", value: app?.name ?? "" });
+  const description = h("textarea", { id: `${idBase}-description`, rows: "2" });
   description.value = app?.description ?? "";
   const box = (id: string, values: string[]) => {
-    const area = h("textarea", { id, rows: "3", dir: "ltr", autocapitalize: "none", autocomplete: "off", spellcheck: "false", "aria-describedby": `${id}-note ${id}-error` });
+    const area = h("textarea", { id, rows: "3", dir: "ltr", autocapitalize: "none", autocomplete: "off", spellcheck: "false" });
     area.value = values.join("\n");
     return area;
   };
   const redirects = box(`${idBase}-redirects`, app?.redirect_uris ?? []);
   const logouts = box(`${idBase}-logouts`, app?.post_logout_redirect_uris ?? []);
-  const errorOf = (area: HTMLTextAreaElement) => h("p", { class: "error", role: "alert", id: `${area.id}-error`, hidden: true });
-  const redirectError = errorOf(redirects);
-  const logoutError = errorOf(logouts);
   const chosen = new Set(app ? app.scopes : ["openid", "profile"]);
   const scopeBoxes = appScopes.map(scope => {
     const id = `${idBase}-scope-${scope}`;
@@ -63,22 +64,35 @@ function appFields(t: T, idBase: string, app: OAuthApp | null, changed?: (scopes
     if (changed) input.addEventListener("change", () => changed(true));
     return { input, element: h("label", { class: "check", for: id }, input, h("span", {}, t(scopeTexts[scope]))) };
   });
-  for (const control of [name, description, redirects, logouts]) control.addEventListener("input", () => {
-    if (control === redirects || control === logouts) {
-      const error = control === redirects ? redirectError : logoutError;
+  function textRow(control: HTMLInputElement | HTMLTextAreaElement, label: TextKey, help: TextKey) {
+    const note = h("p", { class: "note", id: `${control.id}-note` }, t(help));
+    const error = h("p", { class: "error", role: "alert", id: `${control.id}-error`, hidden: true });
+    control.setAttribute("aria-describedby", `${note.id} ${error.id}`);
+    control.addEventListener("input", () => {
       error.hidden = true;
       error.textContent = "";
-    }
-    control.removeAttribute("aria-invalid");
-    changed?.(false);
-  });
-
-  const note = (id: string, key: TextKey) => h("p", { class: "note", id: `${id}-note` }, t(key));
+      control.removeAttribute("aria-invalid");
+      changed?.(false);
+    });
+    return {
+      element: h("div", { class: "column app-field" }, field(control.id, t(label), control), note, error),
+      refuse(text: string): null {
+        error.textContent = text;
+        error.hidden = false;
+        control.setAttribute("aria-invalid", "true");
+        control.focus();
+        return null;
+      },
+    };
+  }
+  const byCode = {
+    invalid_name: textRow(name, "loginAppName", "appNameNote"),
+    invalid_description: textRow(description, "appDescription", "appDescriptionNote"),
+    invalid_redirect_uri: textRow(redirects, "returnAddresses", "returnAddressesNote"),
+    invalid_post_logout_redirect_uri: textRow(logouts, "logoutAddresses", "logoutAddressesNote"),
+  };
   const rows = [
-    h("div", { class: "column app-field" }, field(name.id, t("loginAppName"), name), note(name.id, "appNameNote")),
-    h("div", { class: "column app-field" }, field(description.id, t("appDescription"), description), note(description.id, "appDescriptionNote")),
-    h("div", { class: "column app-field" }, field(redirects.id, t("returnAddresses"), redirects), note(redirects.id, "returnAddressesNote"), redirectError),
-    h("div", { class: "column app-field" }, field(logouts.id, t("logoutAddresses"), logouts), note(logouts.id, "logoutAddressesNote"), logoutError),
+    ...Object.values(byCode).map(row => row.element),
     group(t("appScopesTitle"), t("appScopesHelp"), h("div", { class: "scope-checks" }, ...scopeBoxes.map(entry => entry.element))),
   ];
 
@@ -87,29 +101,24 @@ function appFields(t: T, idBase: string, app: OAuthApp | null, changed?: (scopes
     redirect_uris: addressLines(redirects.value), post_logout_redirect_uris: addressLines(logouts.value),
     scopes: chosenScopes(scopeBoxes.filter(entry => entry.input.checked).map(entry => entry.input.value)),
   });
-  const refuse = (control: HTMLInputElement | HTMLTextAreaElement, error: HTMLElement | null, text: string): null => {
-    if (error) {
-      error.textContent = text;
-      error.hidden = false;
-    }
-    control.setAttribute("aria-invalid", "true");
-    control.focus();
-    if (!error) toast(text, "error");
-    return null;
-  };
-
   return {
     rows,
     draft,
+    failed(failure: unknown): void {
+      const text = t(errorText(failure));
+      if (failure instanceof ApiError && Object.hasOwn(byCode, failure.code)) {
+        byCode[failure.code as keyof typeof byCode].refuse(text);
+      } else toast(text, "error");
+    },
     /** The draft when the server would take its name and addresses; else null, the reason shown and the field focused. */
     checked(): AppDraft | null {
       const now = draft();
-      if (now.name === "") return refuse(name, null, t("appNameBad"));
-      if (now.redirect_uris.length === 0) return refuse(redirects, redirectError, t("returnAddressNeeded"));
+      if (now.name === "") return byCode.invalid_name.refuse(t("appNameBad"));
+      if (now.redirect_uris.length === 0) return byCode.invalid_redirect_uri.refuse(t("returnAddressNeeded"));
       const badReturn = wrongAddress(now.redirect_uris);
-      if (badReturn) return refuse(redirects, redirectError, t("addressBad").replace("{address}", () => `⁨${badReturn}⁩`));
+      if (badReturn) return byCode.invalid_redirect_uri.refuse(t("addressBad").replace("{address}", () => `⁨${badReturn}⁩`));
       const badLogout = wrongAddress(now.post_logout_redirect_uris);
-      if (badLogout) return refuse(logouts, logoutError, t("addressBad").replace("{address}", () => `⁨${badLogout}⁩`));
+      if (badLogout) return byCode.invalid_post_logout_redirect_uri.refuse(t("addressBad").replace("{address}", () => `⁨${badLogout}⁩`));
       return now;
     },
     focus(): void { queueMicrotask(() => name.focus()); },
@@ -135,7 +144,6 @@ function kindChoice(t: T, idBase: string, picked: (kind: Kind) => void): HTMLEle
  */
 export function loginAppsPart(app: App, apps: OAuthApp[], changed: () => void) {
   const t = app.language.t.bind(app.language);
-  const failed = (failure: unknown) => toast(t(errorText(failure)), "error");
   let open: HTMLElement | null = null;
 
   const row = (entry: OAuthApp) => h("li", {}, h("a", {
@@ -170,23 +178,17 @@ export function loginAppsPart(app: App, apps: OAuthApp[], changed: () => void) {
         try {
           const made = await api.createLoginApp(kind, draft);
           const { secret, ...saved } = made;
-          // The logo has its own endpoint. A refused upload must never lose the only copy of the secret.
-          let logoError = "";
+          // Show the one-time secret immediately, even when the separate logo request stalls.
           const image = logo.files?.[0];
-          if (image) {
-            try {
-              saved.logo = (await api.setLoginAppLogo(saved.client_id, image)).logo;
-            } catch (failure) {
-              logoError = t("logoRetry") + " " + t(errorText(failure));
-            }
-          }
+          const tile = appLogo(saved);
+          const logoError = h("p", { class: "error", role: "alert", hidden: true });
           apps.push(saved);
           toast(t(secret ? "loginAppMadeSecret" : "loginAppMade"));
           element.replaceChildren(
-            h("div", { class: "card-head" }, appLogo(saved), h("h2", { dir: "auto" }, saved.name ?? saved.client_id)),
+            h("div", { class: "card-head" }, tile, h("h2", { dir: "auto" }, saved.name ?? saved.client_id)),
             h("dl", { class: "facts" }, h("dt", {}, t("clientId")), h("dd", { dir: "ltr" }, saved.client_id),
               h("dt", {}, t("clientType")), h("dd", {}, t(saved.client_type === "public" ? "kindPublic" : "kindConfidential"))),
-            ...(logoError ? [h("p", { class: "error", role: "alert" }, logoError)] : []),
+            logoError,
             ...(secret ? [h("p", { class: "note" }, t("secretOnce")), codeBlock(secret, t)] : [h("p", { class: "note" }, t("kindPublicNoSecret"))]),
             h("div", { class: "row" },
               linkButton(appPath(saved.client_id), t("openLoginApp"), { variant: "primary", go: path => app.go(path) }),
@@ -195,11 +197,24 @@ export function loginAppsPart(app: App, apps: OAuthApp[], changed: () => void) {
           element.inert = false;
           element.querySelector<HTMLElement>("button.copy, a.primary")?.focus({ preventScroll: true });
           element.scrollIntoView({ block: "start" });
+          if (image) {
+            try {
+              saved.logo = (await api.setLoginAppLogo(saved.client_id, image)).logo;
+              tile.replaceWith(appLogo(saved));
+              changed();
+            } catch (failure) {
+              const message = t("logoRetry") + " " + t(errorText(failure));
+              if (!element.isConnected) toast(message, "error");
+              else {
+                logoError.textContent = message;
+                logoError.hidden = false;
+              }
+            }
+          }
         } catch (failure) {
-          failed(failure);
-        } finally {
-          if (element.contains(submit)) submit.disabled = false;
           element.inert = false;
+          submit.disabled = false;
+          fields.failed(failure);
         }
       },
     },
@@ -273,7 +288,6 @@ export function loginAppScreen(app: App, clientId: string): Screen {
       current.client_type === "public" ? "connectPublic" : "connectConfidential"));
     let setScopes: ((scopes: string[]) => void) | undefined;
 
-    let version = "";
     function drawHead(): void {
       const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true, "aria-label": t("uploadLogo") });
       const upload = smallButton(t("uploadLogo"), () => file.click());
@@ -284,7 +298,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
         try {
           current.logo = (await api.setLoginAppLogo(current.client_id, picked)).logo;
           toast(t("logoSaved"));
-          version = String(Date.now());
+          logoVersions.set(current.client_id, Date.now());
           drawHead();
         } catch (failure) {
           failed(failure);
@@ -298,6 +312,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
         try {
           head.inert = true;
           current.logo = (await api.removeLoginAppLogo(current.client_id)).logo;
+          logoVersions.delete(current.client_id);
           toast(t("logoRemoved"));
           drawHead();
         } catch (failure) {
@@ -308,7 +323,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
       }, "danger");
       head.replaceChildren(
         h("div", { class: "app-identity" },
-          appLogo(current, version),
+          appLogo(current),
           h("div", { class: "who" },
             h("strong", { dir: "auto" }, current.name ?? current.client_id),
             ...(current.description ? [h("span", { class: "note", dir: "auto" }, current.description)] : []))),
@@ -347,7 +362,8 @@ export function loginAppScreen(app: App, clientId: string): Screen {
             drawHead();
             drawConnect();
           } catch (failure) {
-            failed(failure);
+            form.inert = false;
+            fields.failed(failure);
           } finally {
             save.disabled = false;
             form.inert = false;
@@ -416,6 +432,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
         if (!await ask(t, t("deleteLoginAppConfirm").replace("{name}", () => `⁨${current.name ?? current.client_id}⁩`), "delete", true)) return;
         try {
           await api.deleteLoginApp(current.client_id);
+          logoVersions.delete(current.client_id);
           toast(t("loginAppDeleted"));
           app.go(appsPath);
         } catch (failure) {

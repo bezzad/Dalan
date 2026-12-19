@@ -265,7 +265,8 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
 
 - Independent app dashboard (CLI-190 part 2, task 4.1b). My apps registers public or confidential clients and opens
   `/dashboard/apps/<client_id>` for each owner. The app API handles details, exact addresses, scopes, logo, secret and
-  deletion. Logo upload follows registration. A failed upload keeps the one-time secret visible for copying.
+  deletion. Registration shows a confidential app's one-time secret before uploading the logo. The owner can still
+  copy it if the upload stalls or fails. Field errors from the server keep the draft and focus the affected field.
   The rules use the existing client endpoint. The preview follows the selected scopes and the phone switch.
   Consent shows the app identity together with the actual return host.
   Coverage lives in `client/tests/oauthApps.test.ts` and `tests/client-e2e/oauthApps.spec.ts`. The advisory captures

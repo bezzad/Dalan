@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 // One owned site client. Both revisions of the visual comparison get the same data.
 export function loginFixture() {
   return {
@@ -16,6 +18,16 @@ export function loginFixture() {
 export const appId = "dln_AbCdEfGhIjKlMnOpQrS-_Q";
 export const appPath = "/dashboard/apps/" + appId;
 export const logoPath = "/oauth/apps/" + appId + "/logo";
+export const logo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+
+export async function appConsent(page: Page, name: string) {
+  await page.route("**" + logoPath, route => route.fulfill({ body: logo, contentType: "image/png" }));
+  await page.route("**/oauth/authorize", route => route.request().method() === "POST" ? route.fulfill({ json: { consent: {
+    client_id: appId, url: "https://levelwise.example", name: "Ada", scopes: ["openid", "profile"], ask_email: false,
+    app_name: name, app_logo: logoPath, app_description: appFixture().description,
+  } } }) : route.continue());
+}
+
 export function appFixture() {
   return {
     client_id: appId, client_type: "confidential", created_at: "2026-12-01T00:00:00Z",

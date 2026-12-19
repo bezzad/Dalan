@@ -1,11 +1,10 @@
 // Rules: CLI-190, AUTH-56, AUTH-67, CLI-184
 import { expect, test, type Page } from "@playwright/test";
-import { appFixture, appId, appPath, loginFixture, logoPath } from "./oauth-fixture";
+import { appConsent, appFixture, appId, appPath, loginFixture, logo, logoPath } from "./oauth-fixture";
 
 const apiPath = "/api/oauth/apps";
 const detail = apiPath + "/" + appId;
 const rules = "/api/oauth/clients/" + appId + "/rules";
-const logo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 const image = { name: "logo.png", mimeType: "image/png", buffer: logo };
 
 async function owner(page: Page, lang: "fa" | "en", width: number, theme = "light", registered = true) {
@@ -39,7 +38,7 @@ async function owner(page: Page, lang: "fa" | "en", width: number, theme = "ligh
       return route.fulfill({ status: 204 });
     }
     if (path === detail + "/logo") {
-      if (method === "PUT" && !logo.equals(body)) return route.fulfill({ status: 400, json: { error: "invalid_logo" } });
+      if (method === "PUT" && (!Buffer.isBuffer(body) || !logo.equals(body))) return route.fulfill({ status: 400, json: { error: "invalid_logo" } });
       app.logo = method === "PUT" ? logoPath : null;
       return route.fulfill({ json: app });
     }
@@ -65,6 +64,25 @@ async function fits(page: Page) {
 for (const lang of ["fa", "en"] as const) {
   const name = lang === "fa" ? "کلاس زبان" : "Language class";
   const title = lang === "fa" ? "ثبت برنامهٔ ورود" : "New login app";
+  test(`CLI-39 CLI-190 the first site appears beside an existing login app immediately (${lang})`, async ({ page }) => {
+    await owner(page, lang, 375);
+    const site = { id: 2, name: "shop", url: "http://shop.localhost", online: false };
+    const sites: (typeof site)[] = [];
+    await page.route("**/api/sites", route => {
+      if (route.request().method() === "POST") {
+        sites.push(site);
+        return route.fulfill({ status: 201, json: site });
+      }
+      return route.fulfill({ json: { domain: "localhost", scheme: "http", tunnel_url: "", sites } });
+    });
+    await page.goto("/dashboard/apps");
+    await page.locator(".workspace button.new").click();
+    await page.locator("#site-name").fill(site.name);
+    await page.locator("form.create button[type=submit]").click();
+    await expect(page.locator(".app-list a[href='/dashboard/apps/shop']")).toBeVisible();
+    await expect(page.locator(".login-app-list a")).toHaveAttribute("href", appPath);
+  });
+
   test(`CLI-190 register, edit, change credentials and delete an independent client (${lang})`, async ({ page }) => {
     const { writes } = await owner(page, lang, 375, "dark", false);
     await page.goto("/dashboard/apps");
@@ -87,9 +105,22 @@ for (const lang of ["fa", "en"] as const) {
     await logout.fill("https://levelwise.example/end");
     await form.locator("[value=email]").check();
     await form.locator("[type=file]").setInputFiles({ ...image, buffer: Buffer.from("invalid") });
+    // Wait for the one-time secret before letting the independent logo request complete.
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**" + detail + "/logo", async route => {
+      await pending;
+      await route.fallback();
+    }, { times: 1 });
     await submit.click();
-    await expect(form.locator(".code pre")).toHaveText("first-example");
+    try {
+      await expect(form.locator(".code pre")).toHaveText("first-example");
+      await expect(form.locator("button.copy")).toBeEnabled();
+    } finally {
+      release();
+    }
     await expect(form.locator("[role=alert]")).toContainText("PNG");
+    await expect(form.locator(".code pre")).toHaveText("first-example");
     expect(writes[0]).toEqual({ method: "POST", path: apiPath, body: {
       name, description: "Example", client_type: "confidential", scopes: ["openid", "profile", "email"],
       redirect_uris: ["https://levelwise.example/cb", "http://[::1]:123/cb"], post_logout_redirect_uris: ["https://levelwise.example/end"],
@@ -148,6 +179,31 @@ for (const lang of ["fa", "en"] as const) {
     expect(writes.at(-1)).toMatchObject({ method: "DELETE", path: detail });
   });
 
+  test(`CLI-190 server errors stay beside the affected field without discarding edits (${lang})`, async ({ page }) => {
+    const { writes } = await owner(page, lang, 320, "dark");
+    await page.goto(appPath);
+    const form = page.locator(".app-details");
+    const logout = form.locator('textarea[id$="-logouts"]');
+    const submit = form.locator("button[type=submit]");
+    const edited = form.locator("input[type=text]");
+    await edited.fill(name);
+    await logout.fill("https://levelwise.example/exit");
+    await page.route("**" + detail, route => route.fulfill({
+      status: 400, json: { error: "invalid_post_logout_redirect_uri" },
+    }), { times: 1 });
+    await submit.click();
+    await expect(logout).toBeFocused();
+    await expect(logout).toHaveAttribute("aria-invalid", "true");
+    await expect(form.getByRole("alert")).toContainText("HTTPS");
+    await expect(edited).toHaveValue(name);
+    await logout.fill("https://levelwise.example/end");
+    await expect(form.getByRole("alert")).toHaveCount(0);
+    await expect(logout).not.toHaveAttribute("aria-invalid", "true");
+    await submit.click();
+    await expect(page.locator(".app-head")).toContainText(name);
+    expect(writes.at(-1)?.body).toMatchObject({ name, post_logout_redirect_uris: ["https://levelwise.example/end"] });
+  });
+
   test(`CLI-190 public clients have no secret and only show their own scopes (${lang})`, async ({ page }) => {
     const { writes } = await owner(page, lang, 320, "light", false);
     await page.goto("/dashboard/apps");
@@ -190,14 +246,11 @@ for (const lang of ["fa", "en"] as const) {
 
   test(`AUTH-56 the consent page shows an app's identity and its actual return host (${lang})`, async ({ page }) => {
     await owner(page, lang, 320);
-    await page.route("**/oauth/authorize", route => route.request().method() === "POST" ? route.fulfill({ json: { consent: {
-      client_id: appId, url: "https://levelwise.example", name: "Ada", scopes: ["openid"], ask_email: false,
-      app_name: name, app_logo: logoPath, app_description: "Example",
-    } } }) : route.continue());
+    await appConsent(page, name);
     await page.goto("/oauth/authorize");
     await expect(page.locator(".consent h1")).toContainText("levelwise.example");
     await expect(page.locator(".app-identity")).toContainText(name);
-    await expect(page.locator(".app-identity")).toContainText("Example");
+    await expect(page.locator(".app-identity")).toContainText(appFixture().description);
     await expect(page.locator(".app-identity img")).toHaveAttribute("src", logoPath);
     await fits(page);
   });
