@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { builtFixture } from "./built-fixture";
 import { appConsent, appFixture, appId, appPath, loginFixture } from "./oauth-fixture";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -13,9 +14,15 @@ const source = process.env.DALAN_UI_REVISION ?? "working-tree";
 type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; activeConsole?: boolean; sessions?: boolean };
 
 const cases: Example[] = [
+  { name: "built", path: "/showcase", ready: ".built article", cookies: { guest: "1" },
+    before: { path: "/showcase", ready: ".showcase li" } },
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
   { name: "404", path: "/missing-page", ready: ".not-found", status: 404, cookies: { guest: "1" } },
   { name: "guide-index", path: "/guide", ready: ".choices article", cookies: { full: "1" } },
+  ...["login-guide", "login-examples"].map(name => ({
+    name, path: "/guide/login", ready: "#examples pre", cookies: { guest: "1" },
+    before: { path: "/guide/login", ready: ".stepper" },
+  })),
   { name: "bot-guide", path: "/guide/bot", ready: "ol.flow", cookies: { full: "1" } },
   { name: "site-guide", path: "/guide/site", ready: "ol.flow", cookies: { full: "1" } },
   { name: "login", path: "/dashboard/profile", ready: ".login .card", cookies: { guest: "1" } },
@@ -58,7 +65,8 @@ test.describe.configure({ mode: "parallel" });
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
   if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
-      entry.name.startsWith("dashboard-login") || ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
+      entry.name.startsWith("dashboard-login") || entry.name.startsWith("login-") || entry.name === "built" ||
+      ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
   for (const [size, lang, theme] of variants) {
@@ -107,6 +115,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }
       if (entry.name === "dashboard-login")
         await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
+      if (entry.name === "built")
+        await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [builtFixture] }));
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
@@ -141,6 +151,10 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }
       if (entry.name === "dashboard-login") {
         const focus = page.locator(beforeRoot ? ".login-site" : ".oauth-rules");
+        await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
+      if (entry.name === "login-guide" || entry.name === "login-examples") {
+        const focus = page.locator(beforeRoot ? ".stepper" : entry.name === "login-guide" ? "#reference" : "#examples");
         await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
       }
       const layout = await page.evaluate(() => ({

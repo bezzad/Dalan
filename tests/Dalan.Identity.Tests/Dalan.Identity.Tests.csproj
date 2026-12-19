@@ -8,5 +8,13 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Dalan.Host/Dalan.Host.csproj" />
+    <!-- CLI-191: the ASP.NET Core example of the docs; an alias, because it has its own Program. -->
+    <ProjectReference Include="../../client/examples/sign-in-with-dalan/aspnet/DalanLoginExample.csproj" Aliases="LoginExample" />
+  </ItemGroup>
+  <!-- CLI-191: the other examples of the docs run as their reader runs them (node, bash), from the test output. -->
+  <ItemGroup>
+    <None Include="../../client/examples/sign-in-with-dalan/**/*" Exclude="../../client/examples/sign-in-with-dalan/aspnet/**"
+          LinkBase="Examples" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Examples/browser-harness.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

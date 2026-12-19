@@ -137,6 +137,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      # CLI-191: the Identity tests run the TypeScript and browser examples of the docs with Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
       - uses: actions/download-artifact@v8
         with:
           name: tests

@@ -26,20 +26,35 @@ My apps SHALL let owners manage Login with Dalan. Site clients show their name, 
 - **THEN** the page shows the reason from AUTH-67 and nothing is saved
 
 ### Requirement: CLI-191 Public docs of Sign in with Dalan
-`/guide/login` and `/llms.txt` SHALL hold, in both languages, 23 sections about real, tested behavior only, in the order of the scenario below. Each documented example (JavaScript/TypeScript server, ASP.NET Core, a browser public client with PKCE, cURL) SHALL run in CI against a test server and log a user in.
+`/guide/login` SHALL hold, in both languages, after its short steps, a reference of 23 sections of real, tested behavior, each with an anchor and in a table of contents. Each documented example (TypeScript for Node.js, ASP.NET Core, a browser public client with PKCE, cURL) SHALL be a file in `client/examples/sign-in-with-dalan/` that the page shows as it is and that CI runs against a real Dalan server. `/llms.txt` SHALL hold the same facts in short English.
 
+#### Scenario: Policies explained
+- **WHEN** a reader opens the policies section
+- **THEN** it has use cases (a public forum, a newsletter, a delivery, email or phone, both, a new phone proof each time), one table of all ten policies with their result and a sample policy claim, and says that a verified contact proves neither a legal identity nor how the person logged in
 #### Scenario: Every section is there
 - **WHEN** `/guide/login` is drawn in English and in Persian
-- **THEN** it has, each with an anchor: What is Sign in with Dalan, Quick start, Create an app, Callback URLs, Client ID and secret, Public and confidential clients, Authorization code with PKCE, Policies, Scopes, Consent, ID and access tokens, Claims reference, UserInfo, Refresh tokens, Logout and revocation, Discovery, JWKS validation, Errors, Security, Troubleshooting, Examples, Migration guide, FAQ
+- **THEN** it has, each with an anchor: What is Sign in with Dalan, Quick start, Create an app, Callback URLs, Client ID and secret, Public and confidential clients, Authorization code with PKCE, Authentication and verification policies, Scopes, Consent and privacy, ID tokens and access tokens, Token claims reference, UserInfo, Refresh tokens, Logout and revocation, Discovery, JWKS and validation, Errors, Security best practices, Troubleshooting, Examples, Migration guide, FAQ
 
 #### Scenario: The examples work
 - **WHEN** CI runs each documented example against a test server
-- **THEN** each one ends with the user's `sub` from a checked ID token
+- **THEN** the TypeScript, ASP.NET Core and browser examples end with the user's `sub` from an ID token they checked (signature with the JWKS, `iss`, `aud`, `exp`, `nonce`), and the cURL example with the same `sub` from UserInfo
+
+#### Scenario: No secret in the browser
+- **WHEN** the browser example is read
+- **THEN** it sends only `client_id` and the PKCE verifier, never a secret
 
 ### Requirement: CLI-192 Built with Dalan
-The showcase page SHALL have a "Built with Dalan" part that lists apps using Sign in with Dalan: icon, name, one line, a link to the app (`a.button.out`). An entry SHALL be added by its owner from the app's page and shown only after an admin approves it (as CLI-29). The list SHALL grow without a code change. Levelwise is the first entry, once its real integration is live.
+The showcase page SHALL have a "Built with Dalan" part drawn from one data file (`client/public/built-with-dalan.json`), so a new entry needs no code change. Only entries marked `published` SHALL be shown; with none, the part is not drawn. No made-up entry SHALL be in the file. Levelwise is the first entry, added once its real integration is live; until then the file is empty.
 
-#### Scenario: An approved entry
-- **GIVEN** an approved entry for Levelwise
+#### Scenario: What an entry holds
+- **WHEN** an entry is written
+- **THEN** it has, in both languages, a name, a logo served by Dalan, one line, its address (opens in a new tab, `a.button.out`), its use case, its account and authentication policies, a short note on its use of Sign in with Dalan and a plain button to the docs section it used
+#### Scenario: A published entry
+- **GIVEN** a published entry for an app
 - **WHEN** a visitor opens the showcase
-- **THEN** Built with Dalan shows Levelwise with its link opening in a new tab
+- **THEN** Built with Dalan shows its logo, name, line, use case and policies, its address opening in a new tab and its docs link
+
+#### Scenario: Nothing published
+- **GIVEN** the file has only unpublished entries
+- **WHEN** a visitor opens the showcase
+- **THEN** there is no Built with Dalan part

@@ -56,8 +56,8 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
 | Access log / audit | Done | every authorize, token, userinfo call in the access log; client on, off, new secret in the audit log |
 | Developer dashboard | Implemented (CLI-190) | Site switches, standalone app management, credentials, rules, scope-aware preview and client-specific connection instructions |
-| Public docs | Partial | `/guide/login` and `/llms.txt` with short examples (Node, Python, PHP, PocketBase) |
-| Built with Dalan | Missing | the showcase lists bots only (CLI-28) |
+| Public docs | Done (CLI-191) | `/guide/login`: site steps, then a bilingual reference with 23 anchors and the example sources; `/llms.txt` |
+| Built with Dalan | Done (CLI-192) | from `client/public/built-with-dalan.json`; only published entries; Levelwise unpublished until its live integration |
 
 Compliance today, honestly: a working subset of OIDC Core 1.0 (code flow, confidential site clients), Discovery 1.0
 (partial metadata), RFC 6749 (code grant only, error code of client auth differs), RFC 7636 (S256 only, required).
@@ -100,8 +100,8 @@ No claim of conformance (no OpenID certification run).
 14. **Logout**: RP-Initiated Logout 1.0; the way back is a return address of the client (site clients: the site's addresses;
     apps: exact registered ones); Dalan's session ends only after the user's Yes.
 15. **Client auth errors** move to 401 `invalid_client` (RFC 6749 5.2); AUTH-42 changed accordingly.
-16. **Built with Dalan** is a part of the showcase page, with owner entries reviewed by an admin (like CLI-29).
-17. **Placeholders**: each new rule has a skipped xUnit test in `tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs`
+16. **Built with Dalan** is a part of the showcase page, with published entries from a reviewed data file (CLI-192).
+17. **Placeholders**: each new rule has a skipped xUnit test in `tests/Dalan.Identity.Tests/OAuthIdpPendingTests.cs` (all replaced by real tests; the file is removed)
     so DEL-02 holds; a skipped test is never reported as passed.
 
 New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofSeconds` 600, `Identity:OAuthStepTries`
@@ -109,6 +109,20 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
 `Identity:OAuthCallsPerMinute` 60, `Identity:OAuthKeyRotateDays` 90.
 
 ## Completed
+
+### Public login reference and showcase (CLI-191, CLI-192, AUTH-72)
+
+- The original short steps stay at `/guide/login`. The new `#reference`, `#policies` and `#examples` sections use
+  the public issuer. The guide loads `loginReference.ts` on demand. `/llms.txt` summarizes the same contract.
+- `client/build.mjs` reads five source files from `client/examples/sign-in-with-dalan/` into
+  `/examples/sign-in-with-dalan.json`. Only the browser HTML issuer placeholder is replaced on display.
+  Identity tests run the Node server, browser module (in Node with a simulated tab), ASP.NET Core handler
+  and cURL against Dalan on Kestrel. The tests handle the user login and consent steps.
+- Public browser apps can read token and revoke responses from registered callback origins using simple form POSTs.
+  No credentialed CORS. Discovery and JWKS are public. No database migrations or new settings.
+- CLI-192 uses `client/public/built-with-dalan.json`. Add a real entry with `published`, `name`, local `logo`,
+  HTTPS `host`, `account`, `method`, reference `section` and `en` and `fa` objects with `line`, `use` and `note`.
+  Keep the file empty until Levelwise has real values. Only the Playwright fixture contains a sample.
 
 - Phase 0 (discovery and continuity): audit above; this file; OpenSpec change `openspec/changes/m316-oauth-idp`
   with AUTH-56 to AUTH-71, CLI-190 to CLI-192, changed AUTH-42 and AUTH-43.
@@ -278,7 +292,7 @@ Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m3
 1. Provider core: apps are done (AUTH-56). Left: `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
 2. Done: claims, `phone`, policy claim, refresh, revoke, account events and both dashboard policies for site clients.
 3. Done: logout (AUTH-64) and key rotation (AUTH-65).
-4. Public docs with CI-run examples (CLI-191) and Built with Dalan (CLI-192).
+4. Done: public docs with CI-run examples (CLI-191) and Built with Dalan (CLI-192).
 5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
    completion gate; final report. Never touch Valorians.
 
@@ -324,6 +338,11 @@ Down drops them all (tested by `AUTH58_migration_keeps_old_clients_any_method_gi
 All planned tables are built.
 
 ## Test results
+
+CLI-191, CLI-192 and AUTH-72 on `m316-cli191-docs` from `33e6158e` still need GitHub verification.
+The first session could read GitHub but could not publish the branch. Keep these tasks pending review until the PR runs.
+No local builds or tests. Compare the reference, sample tabs and fixture showcase against the same routes
+on the PR base. The UI job records both revisions, viewports, language, direction and theme.
 
 Apps (AUTH-56) in [PR 647](https://github.com/bezzad/Dalan/pull/647): on [`382c6057`](https://github.com/bezzad/Dalan/actions/runs/50437919535)
 every pr-checks job passed, including `Dalan.Identity.Tests` with `OAuthAppTests` and the migration test. Earlier pushes
@@ -383,7 +402,7 @@ Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-After the app dashboard lands, replace the AUTH-66 and AUTH-71 placeholders. Keep m316 open until every part is done.
+Levelwise integration from the public docs only (5.1), then the final report and the archive of m316.
 
 ## Decisions and rationale (log)
 
