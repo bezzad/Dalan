@@ -9,6 +9,15 @@ const issuer = "https://login.example.test";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 for (const lang of ["fa", "en"] as const) {
+  test(`CLI-191 independent app and safe callback instructions in ${lang}`, () => {
+    const text = (id: string) => docsText(loginDocs(lang, issuer).filter(s => s.id === id));
+    for (const id of ["create-app", "policies"]) assert.ok(text(id).includes("/dashboard/apps"), id);
+    for (const id of ["quick-start", "code-pkce"]) {
+      for (const field of ["state", "iss", "error"]) assert.ok(text(id).includes("`" + field + "`"), id + field);
+    }
+    for (const id of ["quick-start", "security"]) assert.ok(text(id).includes("(iss, sub)"), id);
+  });
+
   test(`CLI-191 every section, policy and endpoint appears in ${lang}`, () => {
     const sections = loginDocs(lang, issuer + "/");
     assert.equal(new Set(docSectionIds).size, 23);

@@ -77,8 +77,8 @@ export function loginDocs(lang: Lang, issuerAddress: string): DocSection[] {
           s("Create an app (see Create an app) and keep its client id, and its secret for a server app.", "یک برنامه بسازید (بخش «ساخت برنامه») و شناسه‌ی کلاینت را نگه دارید. اگر برنامه روی سرور اجرا می‌شود، رمز آن را هم ذخیره کنید."),
           s("Register your callback URL, for example `/callback` on your own address.", "آدرس بازگشت خود را ثبت کنید، مثلاً `/callback` روی آدرس خودتان."),
           s("Send the person to the authorize address with `response_type=code`, `scope=openid profile`, a random `state` and `nonce`, and a PKCE `code_challenge` (S256).", "فرد را با `response_type=code`، `scope=openid profile`، یک `state` و `nonce` تصادفی و `code_challenge` از PKCE (S256) به آدرس authorize بفرستید."),
-          s("At your callback, check `state`, then post the `code` and the `code_verifier` to the token address.", "در آدرس بازگشت، `state` را بررسی کنید و سپس `code` و `code_verifier` را به آدرس token بفرستید."),
-          s("Check the ID token (signature, `iss`, `aud`, `exp`, `nonce`) and start your own session with `sub`.", "توکن شناسه را بررسی کنید (امضا، `iss`، `aud`، `exp`، `nonce`) و نشست خودتان را با `sub` شروع کنید."),
+          s("Check `state` against the pending login and `iss` against the discovery issuer. If either differs or the reply contains `error`, stop. Otherwise send the one-use `code` and `code_verifier` to the token endpoint.", "در بازگشت، `state` را با درخواست ورود و `iss` را با صادرکننده در سند discovery تطبیق دهید. اگر برابر نبودند یا پاسخ `error` داشت، ادامه ندهید. در غیر این صورت `code` یک‌بارمصرف و `code_verifier` را به آدرس token بفرستید."),
+          s("Validate the ID token (signature, `iss`, `aud`, `exp`, `iat`, `nonce`). Find the user by `(iss, sub)` and start a local session.", "امضا و `iss`، `aud`، `exp`، `iat` و `nonce` توکن شناسه را بررسی کنید. کاربر را با زوج `(iss, sub)` پیدا کنید و نشست محلی بسازید."),
         ] },
         code(`issuer          ${issuer}
 discovery       ${issuer}/.well-known/openid-configuration
@@ -97,7 +97,8 @@ logout          ${issuer}/oauth/logout`),
         p("There are two kinds of client. Pick by where your app runs.", "دو نوع کلاینت هست. بر اساس جایی که برنامه‌ی شما اجرا می‌شود انتخاب کنید."),
         list([
           ["A site on Dalan: in My apps open the site and turn on Login with Dalan. The client id is the site's name; the secret is shown once.", "سایتی روی دالان: در «برنامه‌های من» سایت را باز کنید و «ورود با دالان» را روشن کنید. شناسه‌ی کلاینت نام سایت است و رمز فقط یک بار نمایش داده می‌شود."],
-          ["Any other app (your own host, a phone or desktop app, a single-page app): register it with the app API, as an approved builder, with an access key from Dashboard › Access keys.", "هر برنامه‌ی دیگر (روی میزبان خودتان، برنامه‌ی موبایل یا دسکتاپ، برنامه‌ی تک‌صفحه‌ای): آن را به‌عنوان توسعه‌دهنده‌ی تأییدشده، با کلید دسترسی از «داشبورد › کلیدهای دسترسی»، با API برنامه‌ها ثبت کنید."],
+          ["For an independent app, sign in as an approved builder and open My apps (`/dashboard/apps`). Register a login app, choose its type, add the exact callback URLs and allow only the scopes you need. Save the secret for a confidential client in your server’s secret store when it appears.", "برای برنامه‌ی مستقل، با حساب توسعه‌دهنده‌ی تأییدشده به «برنامه‌های من» (`/dashboard/apps`) بروید. برنامه‌ی ورود بسازید، نوع آن را انتخاب کنید، نشانی‌های دقیق بازگشت را وارد کنید و فقط دسترسی‌های لازم را فعال کنید. رمز کلاینت محرمانه را همان بار اول در مخزن امن سرور ذخیره کنید."],
+          ["To automate registration, use the app API below with an access key from Dashboard › Access keys.", "برای ثبت خودکار، کلید دسترسی را از «داشبورد › کلیدهای دسترسی» بگیرید و از API زیر استفاده کنید."],
         ]),
         code(`curl -sS ${issuer}/api/oauth/apps \\
   -H "Authorization: Bearer $DALAN_KEY" -H "Content-Type: application/json" \\
@@ -171,8 +172,10 @@ logout          ${issuer}/oauth/logout`),
         code(`${issuer}/oauth/authorize?response_type=code&client_id=<client id>
   &redirect_uri=<callback URL, encoded>&scope=openid%20profile
   &state=<random>&nonce=<random>&code_challenge=<S256 challenge>&code_challenge_method=S256`),
-        p("Dalan logs the person in, asks any missing step, shows the consent screen, and sends the browser to `redirect_uri?code=…&state=…` (in the query). The code works once and expires after 60 seconds by default. A code used twice also ends every token made from it.",
-          "دالان پس از ورود، فقط مراحل باقی‌مانده را از کاربر می‌خواهد، صفحه‌ی رضایت را نشان می‌دهد و مرورگر را به `redirect_uri?code=…&state=…` (در query) می‌فرستد. کد یک‌بارمصرف است و به‌طور پیش‌فرض پس از ۶۰ ثانیه منقضی می‌شود. کدی که دو بار به کار رود همه‌ی توکن‌های ساخته‌شده از آن را هم پایان می‌دهد."),
+        p("Check `state` and `iss` on success and on `error`. Accept exactly one of `code` or `error`. Reject missing, repeated or mismatched security parameters. End the pending login once and exchange only a successful code.",
+          "در پاسخ موفق و در حالت `error`، هر دو مقدار `state` و `iss` را بررسی کنید. فقط یکی از `code` یا `error` باید باشد. پارامتر امنیتی ناقص، تکراری یا ناسازگار را نپذیرید. درخواست ورود را یک بار مصرف کنید و فقط در صورت موفقیت کد را مبادله کنید."),
+        p("Dalan logs the person in, asks any missing step, shows the consent screen, and sends the browser to `redirect_uri?code=…&state=…&iss=…` (in the query). The code works once and expires after 60 seconds by default. A code used twice also ends every token made from it.",
+          "دالان پس از ورود، فقط مراحل باقی‌مانده را از کاربر می‌خواهد، صفحه‌ی رضایت را نشان می‌دهد و مرورگر را به `redirect_uri?code=…&state=…&iss=…` (در query) می‌فرستد. کد یک‌بارمصرف است و به‌طور پیش‌فرض پس از ۶۰ ثانیه منقضی می‌شود. کدی که دو بار به کار رود همه‌ی توکن‌های ساخته‌شده از آن را هم پایان می‌دهد."),
         code(`curl -sS ${issuer}/oauth/token -u "$CLIENT_ID:$CLIENT_SECRET" \\
   -d grant_type=authorization_code -d "code=$CODE" -d "code_verifier=$VERIFIER" \\
   --data-urlencode "redirect_uri=$CALLBACK_URL"`),
@@ -191,7 +194,7 @@ logout          ${issuer}/oauth/logout`),
           ["Dalan asks only for missing steps (add or prove an email or phone), with your app's name and the reason, then goes on with the same login. Cancel sends `error=access_denied` back. Each Dalan account stays its own: a contact of another account is refused, never merged.", "وقتی چیزی کم است، صفحه‌ی دالان فقط همان مرحله را (افزودن یا اثبات ایمیل یا تلفن) با نام برنامه‌ی شما و دلیل آن از فرد می‌خواهد و سپس همان ورود را ادامه می‌دهد. «لغو» `error=access_denied` را برمی‌گرداند. هر حساب دالان جدا می‌ماند: تماسی که مال حساب دیگری است رد می‌شود و هرگز ادغام نمی‌شود."],
           ["A policy that needs codes the server cannot send (for example SMS on a server with no SMS provider) is refused when you save it (`method_unavailable`), and a login answers `temporarily_unavailable`.", "سیاستی که به کدهایی نیاز دارد که سرور نمی‌تواند بفرستد (مثلاً پیامک روی سروری بدون ارائه‌دهنده‌ی پیامک) هنگام ذخیره رد می‌شود (`method_unavailable`) و ورود پاسخ `temporarily_unavailable` می‌دهد."],
         ]),
-        p("A site on Dalan sets both on its page in My apps (Login rules). For an independent app, set both with the same access key and the returned client ID.", "سایتی روی دالان هر دو را در صفحه‌ی خود در «برنامه‌های من» (قوانین ورود) تعیین می‌کند. برنامه آن‌ها را با یک درخواست تعیین می‌کند:"),
+        p("In My apps (`/dashboard/apps`), open the site or independent app, choose both login rules and check the preview before saving. To automate this step, use your access key and client ID.", "در «برنامه‌های من» (`/dashboard/apps`)، سایت یا برنامه‌ی مستقل را باز کنید، هر دو قانون ورود را انتخاب کنید و پیش از ذخیره، پیش‌نمایش را بررسی کنید. برای خودکارسازی این کار از کلید دسترسی و شناسه‌ی کلاینت استفاده کنید."),
         code(`curl -sS -X PUT ${issuer}/api/oauth/clients/$CLIENT_ID/rules \\
   -H "Authorization: Bearer $DALAN_KEY" -H "Content-Type: application/json" \\
   -d '{"account_policy": "VERIFIED_PHONE", "method_policy": "PHONE_AUTHENTICATION",
@@ -405,7 +408,7 @@ logout          ${issuer}/oauth/logout`),
           ["At the callback, check that `iss` equals the discovery `issuer` before you use the code (RFC 9207), so an answer of another provider is never taken for Dalan's.", "در آدرس بازگشت پیش از به کار بردن کد بررسی کنید `iss` برابر `issuer` سند discovery باشد (RFC 9207) تا پاسخ ارائه‌دهنده‌ی دیگری هرگز پاسخ دالان پنداشته نشود."],
           ["Register exact callback URLs, only on `https` (loopback only on your own computer).", "آدرس‌های بازگشت دقیق را فقط روی `https` ثبت کنید (loopback فقط روی کامپیوتر خودتان)."],
           ["Check every ID token (JWKS and validation). Trust `sub` as the id; an email or phone can change or move.", "هر توکن شناسه را بررسی کنید (JWKS و بررسی توکن). `sub` را شناسه بدانید؛ ایمیل یا تلفن ممکن است تغییر کند یا جابه‌جا شود."],
-          ["Link accounts in your app only by `sub`, never by an email or phone alone.", "حساب‌ها را در برنامه‌ی خود فقط با `sub` به هم وصل کنید، هرگز فقط با ایمیل یا تلفن."],
+          ["Keep a unique `(iss, sub)` pair for each external identity. If an email already belongs to a local account, ask the person to sign in to that account, choose to link and authenticate with Dalan. Bind the request to that local session. Never merge on an email or phone match.", "برای هر هویت خارجی زوج یکتای `(iss, sub)` را نگه دارید. اگر ایمیل از قبل حساب محلی دارد، کاربر باید وارد همان حساب شود، پیوند را انتخاب کند و در دالان احراز هویت کند. درخواست را به همان نشست محلی وابسته کنید. حساب‌ها را به‌خاطر یکسان بودن ایمیل یا تلفن ادغام نکنید."],
           ["Ask only the scopes you use; ask `offline_access` only when you call Dalan without the person.", "فقط scopeهایی را بخواهید که به کار می‌برید؛ `offline_access` را فقط وقتی بخواهید که بدون فرد با دالان کار دارید."],
           ["Put the rule in the client's policy, not in your code alone: Dalan then checks it on every login and refresh.", "قانون را در سیاست کلاینت بگذارید، نه فقط در کد خودتان: آن‌وقت دالان آن را در هر ورود و تازه‌سازی بررسی می‌کند."],
           ["Keep tokens out of logs and addresses. Revoke the refresh token at logout.", "توکن‌ها را از گزارش‌ها و آدرس‌ها دور نگه دارید. هنگام خروج توکن تازه‌سازی را باطل کنید."],
