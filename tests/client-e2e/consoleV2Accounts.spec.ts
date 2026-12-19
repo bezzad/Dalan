@@ -40,13 +40,14 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(work.locator("button.edit-account")).toHaveCount(1);
     const side = grid.locator('.acct-card[data-provider="codex"][data-account="side"]');
     await expect(side.locator(".acct-name small")).toHaveText("Codex · side");
-    // CON-301: a Codex card shows what is left of its own quota, with "left" in words; no data is not 0
+    // CON-301, CON-332: a Codex card shows what is used of its own quota, as Claude; no data is not 0
     await page.evaluate(() => { S.codexUsage = [{ name: "side", five_hour: { used: 4, resets_at: new Date(Date.now() + 3600e3).toISOString() }, seven_day: { used: 100, resets_at: new Date(Date.now() + 86400e3).toISOString() } }, { name: "gm", error: "unsupported" }]; renderAccounts(); });
     await expect(side.locator(".acct-meters .meter")).toHaveCount(2);
-    await expect(side.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "96% left" : "۹۶٪ مانده");
+    await expect(side.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "4% used" : "۴٪ مصرف‌شده");
+    await expect(side.locator(".acct-meters .meter b").nth(1)).toHaveText(lang === "en" ? "100% used" : "۱۰۰٪ مصرف‌شده");
     await expect(side.locator(".acct-meters .meter").first()).toHaveClass(/\bok\b/);
     await expect(side.locator(".acct-meters .meter").nth(1)).toHaveClass(/\bbad\b/);
-    await expect(side.locator('.acct-meters .meter [role="meter"]').nth(1)).toHaveAttribute("aria-valuenow", "0");
+    await expect(side.locator('.acct-meters .meter [role="meter"]').nth(1)).toHaveAttribute("aria-valuenow", "100");
     await expect(side.locator(".acct-limit")).toBeVisible();
     await expect(work.locator(".acct-meters .meter b").first()).toHaveText(lang === "en" ? "30% used" : "۳۰٪ مصرف‌شده");  // Claude: used
     const gm = grid.locator('.acct-card[data-provider="codex"][data-account="gm"]');
