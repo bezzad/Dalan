@@ -113,6 +113,23 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         return changed == 0 ? null : secret;
     }
 
+    /// <summary>CLI-190, AUTH-67: all dashboard rules and the withdrawal of phone access take effect together.</summary>
+    public async Task<bool> SetRulesAsync(string clientId, long ownerUserId, AccountPolicy account, MethodPolicy method,
+        int? maxAuthAge, bool phone, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var changed = await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET account_policy = {AccountPolicies.Name(account)},
+                method_policy = {MethodPolicies.Name(method)}, max_auth_age = {maxAuthAge}, phone_allowed = {phone}
+            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
+            """, cancellationToken);
+        if (changed == 0) return false;
+        if (!phone) await WithdrawPhoneAsync(db, clientId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     /// <summary>AUTH-57: the client's account policy; false when the owner has no such client.</summary>
     public async Task<bool> SetAccountPolicyAsync(string clientId, long ownerUserId, AccountPolicy policy, CancellationToken cancellationToken)
     {
@@ -142,13 +159,13 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             UPDATE identity.oauth_clients SET phone_allowed = {allowed} WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
             """, cancellationToken) > 0;
         // AUTH-63: turned off, the phone stops at once; a refresh checks the switch too.
-        if (changed && !allowed)
-        {
-            await db.Database.ExecuteSqlAsync($"UPDATE identity.oauth_tokens SET phone = false WHERE client_id = {clientId}", cancellationToken);
-        }
+        if (changed && !allowed) await WithdrawPhoneAsync(db, clientId, cancellationToken);
 
         return changed;
     }
+
+    private static Task WithdrawPhoneAsync(IdentityDb db, string clientId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"UPDATE identity.oauth_tokens SET phone = false WHERE client_id = {clientId} AND phone", cancellationToken);
 
     /// <summary>AUTH-63: turning a client off ends every code and token it holds at once.</summary>
     public async Task<bool> TurnOffAsync(string clientId, long ownerUserId, CancellationToken cancellationToken)

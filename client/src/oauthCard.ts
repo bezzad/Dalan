@@ -7,7 +7,7 @@ import { h } from "./dom.ts";
 import { field } from "./field.ts";
 import type { TextKey } from "./i18n.ts";
 import {
-  accountOf, accountPolicies, accountTexts, changed, maxAgeSeconds, methodOf, methodPolicies, methodProblem, methodTexts,
+  accountOf, accountPolicies, accountTexts, changed, forPreview, maxAgeSeconds, methodOf, methodPolicies, methodProblem, methodTexts,
   minutesOf, previewClaims, previewData, previewSteps, summaryKeys, type PolicyValues, type ServerMethods,
 } from "./oauthPolicy.ts";
 import { settingRow } from "./settings/row.ts";
@@ -22,16 +22,19 @@ export interface RulesContext {
   issuer: string;
   client: LoginClient;
   server: ServerMethods;
+  scopes: string[];
   /** The server's proof age in seconds (`Identity:OAuthFreshProofSeconds`). */
   freshSeconds: number;
   failed: (failure: unknown) => void;
 }
 
 /** The saved rules of a client as the form's values. */
-export function valuesOf(client: LoginClient): PolicyValues {
+export function valuesOf(client: LoginClient): PolicyValues | null {
+  const account = accountOf(client.account_policy);
+  const method = methodOf(client.method_policy);
+  if (!account || !method) return null;
   return {
-    account: accountOf(client.account_policy),
-    method: methodOf(client.method_policy),
+    account, method,
     maxAge: client.max_auth_age ?? null,
     phone: client.phone_allowed ?? false,
   };
@@ -40,8 +43,12 @@ export function valuesOf(client: LoginClient): PolicyValues {
 /** A radio card with its name and one plain line; a choice this server cannot do is off, with the reason under it. */
 export function choiceCard(group: string, value: string, chosen: boolean, name: string, note: string, problem: string | null, pick: () => void): HTMLElement {
   const id = `${group}-${value.toLowerCase()}`;
-  const radio = h("input", { id, type: "radio", name: group, value, checked: chosen, disabled: problem !== null && !chosen });
-  radio.addEventListener("change", pick);
+  const radio = h("input", { id, type: "radio", name: group, value, checked: chosen, disabled: problem !== null });
+  radio.addEventListener("change", () => {
+    for (const card of radio.closest(".radio-cards")?.children ?? [])
+      card.classList.toggle("chosen", card.querySelector("input")?.checked === true);
+    pick();
+  });
   return h("label", { class: ["radio-card", "choice", ...(chosen ? ["chosen"] : []), ...(problem ? ["off"] : [])].join(" "), for: id },
     radio,
     h("span", { class: "text" },
@@ -53,23 +60,28 @@ export function choiceCard(group: string, value: string, chosen: boolean, name: 
 /** CLI-190: the rules, the live summary and preview, and Save (primary only while something changed, CLI-77). */
 export function loginRules(context: RulesContext, saved: (client: LoginClient) => void): HTMLElement {
   const { t, n } = context;
-  let stored = valuesOf(context.client);
+  const initial = valuesOf(context.client);
+  if (!initial) return h("p", { class: "error", role: "alert" }, t("unknownRule"));
+  let stored: PolicyValues = initial;
   const now: PolicyValues = { ...stored };
-  const minutes = (seconds: number | null) => n(minutesOf(seconds ?? context.freshSeconds));
-  const fill = (key: TextKey, value: PolicyValues) => t(key).replace("{minutes}", minutes(value.maxAge));
+  const inSeconds = stored.maxAge !== null && stored.maxAge % 60 !== 0;
+  const duration = (seconds: number) => seconds % 60 === 0
+    ? t("proofMinutes").replace("{n}", n(minutesOf(seconds))) : t("proofSeconds").replace("{n}", n(seconds));
 
   const accounts = h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("accountReqTitle") });
   const methods = h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("authReqTitle") });
   const ageId = `max-age-${context.site}`;
   const age = h("input", {
     id: ageId, type: "text", inputmode: "numeric", dir: "ltr", autocomplete: "off",
-    value: stored.maxAge === null ? "" : String(minutesOf(stored.maxAge)), "aria-describedby": `${ageId}-note`,
+    value: stored.maxAge === null ? "" : String(inSeconds ? stored.maxAge : minutesOf(stored.maxAge)),
+    "aria-describedby": `${ageId}-note ${ageId}-error`,
   });
-  const ageNote = h("p", { class: "note", id: `${ageId}-note` });
-  const ageError = h("p", { class: "error", role: "alert", hidden: true }, t("maxAgeBad"));
+  const ageNote = h("p", { class: "note", id: `${ageId}-note` }, t("maxAgeNote").replace("{age}", duration(context.freshSeconds)));
+  const ageError = h("p", { class: "error", role: "alert", id: `${ageId}-error`, hidden: true }, t("maxAgeBad"));
   const phoneId = `phone-allowed-${context.site}`;
   const phone = h("input", { id: phoneId, type: "checkbox", checked: stored.phone });
   const summary = h("p", { class: "policy-summary", role: "status", "aria-live": "polite" });
+  const previewTitle = h("h3", {}, t("previewTitle"));
   const preview = h("dl", { class: "facts policy-preview" });
   const saveButton = h("button", { type: "submit" }, t("saveRules"));
   const warning = h("p", { class: "error", role: "alert", hidden: true }, t("savedRuleUnavailable"));
@@ -93,29 +105,33 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
   }
 
   function update(): void {
-    const seconds = maxAgeSeconds(age.value);
+    const seconds = maxAgeSeconds(age.value, inSeconds);
     ageError.hidden = seconds !== undefined;
     age.setAttribute("aria-invalid", String(seconds === undefined));
     if (seconds !== undefined) now.maxAge = seconds;
     now.phone = phone.checked;
-    ageNote.textContent = t("maxAgeNote").replace("{minutes}", n(minutesOf(context.freshSeconds)));
-    // The cards stay (so the keyboard keeps its place in the group); only the chosen look follows the radios.
-    for (const card of [...accounts.children, ...methods.children])
-      card.classList.toggle("chosen", card.querySelector("input")?.checked === true);
-    const [who, how] = summaryKeys(now);
-    summary.replaceChildren(h("strong", {}, t("rulesSummary")), " ", `${t(who)}: ${fill(how, now)}`);
+    const effective = forPreview(now, context.server);
+    const problem = methodProblem(now.method, context.server);
+    const [who, how] = summaryKeys(effective);
+    const rule = t(how).replace("{age}", duration(now.maxAge ?? context.freshSeconds));
+    summary.replaceChildren(h("strong", {}, t("rulesSummary")), " ",
+      seconds === undefined ? t("maxAgeBad") : problem ? t(problem) : `${t(who)}. ${rule}`);
+    previewTitle.hidden = preview.hidden = problem !== null;
     preview.replaceChildren(
       h("dt", {}, t("previewWho")), h("dd", {}, t(who)),
-      h("dt", {}, t("previewSteps")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewSteps(now).map(step => h("li", {}, t(step))))),
+      h("dt", {}, t("previewSteps")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewSteps(effective).map(step => h("li", {}, t(step))))),
+      h("dt", {}, t("previewScopes")), h("dd", { class: "oauth-scopes", dir: "ltr" },
+        context.scopes.filter(scope => scope !== "phone" || now.phone).join(" ")),
       h("dt", {}, t("previewClaims")), h("dd", {}, h("ul", { class: "claim-list", dir: "ltr" },
         ...previewClaims(now, context.issuer).map(claim => h("li", {}, h("code", {}, claim))))),
       h("dt", {}, t("previewData")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewData(now).map(item => h("li", {}, t(item))))));
     warning.hidden = methodProblem(stored.method, context.server) === null;
-    saveButton.classList.toggle("primary", seconds !== undefined && changed(stored, now));
+    saveButton.classList.toggle("primary", seconds !== undefined && !problem && changed(stored, now));
   }
 
   async function save(): Promise<void> {
-    const seconds = maxAgeSeconds(age.value);
+    if (saveButton.disabled) return;
+    const seconds = maxAgeSeconds(age.value, inSeconds);
     if (seconds === undefined) {
       age.focus();
       toast(t("maxAgeBad"), "error");
@@ -126,22 +142,24 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
       toast(t(problem), "error");
       return;
     }
+    if (!changed(stored, now)) return;
     saveButton.disabled = true;
+    controls.inert = true;
     try {
-      let client = context.client;
-      if (now.account !== stored.account) client = await api.setAccountPolicy(context.site, now.account);
-      if (now.method !== stored.method || now.maxAge !== stored.maxAge) client = await api.setMethodPolicy(context.site, now.method, now.maxAge);
-      if (now.phone !== stored.phone) client = await api.setPhoneAllowed(context.site, now.phone);
-      context.client = client;
-      stored = valuesOf(client);
-      Object.assign(now, stored);
+      const client = await api.setLoginRules(context.site, now);
+      const values = valuesOf(client);
+      if (!values) {
+        toast(t("unknownRule"), "error");
+        return;
+      }
+      stored = values;
       saved(client);
       toast(t("rulesSaved"));
     } catch (failure) {
       context.failed(failure);
     } finally {
       saveButton.disabled = false;
-      drawChoices();
+      controls.inert = false;
       update();
     }
   }
@@ -150,23 +168,24 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
   phone.addEventListener("change", update);
   drawChoices();
   update();
+  const controls = h("div", { class: "rows" },
+    settingRow(t("accountReqTitle"), t("accountReqHelp"), accounts),
+    settingRow(t("authReqTitle"), t("authReqHelp"), methods, field(ageId, t(inSeconds ? "maxAgeSecondsLabel" : "maxAgeLabel"), age), ageNote, ageError),
+    settingRow(t("phoneAllowedLabel"), t("phoneAllowedNote"),
+      h("label", { class: "check", for: phoneId }, phone, h("span", {}, t("phoneAllowedLabel")))));
   return h("form", { class: "oauth-rules", onsubmit: (event: Event) => { event.preventDefault(); void save(); } },
     h("h3", {}, t("oauthRulesTitle")),
     h("p", { class: "note" }, t("oauthRulesNote")),
     warning,
-    h("div", { class: "rows" },
-      settingRow(t("accountReqTitle"), t("accountReqHelp"), accounts),
-      settingRow(t("authReqTitle"), t("authReqHelp"), methods, field(ageId, t("maxAgeLabel"), age), ageNote, ageError),
-      settingRow(t("phoneAllowedLabel"), t("phoneAllowedNote"),
-        h("label", { class: "check", for: phoneId }, phone, h("span", {}, t("phoneAllowedLabel"))))),
+    controls,
     summary,
-    h("h3", {}, t("previewTitle")),
+    previewTitle,
     preview,
     h("div", { class: "row" }, saveButton));
 }
 
 /** CLI-190: how to connect: every endpoint of this server, and the one short line of how. */
-export function connectBlock(t: (key: TextKey) => string, issuer: string): HTMLElement {
+export function connectBlock(t: (key: TextKey) => string, issuer: string, origins: string[]): HTMLElement {
   const base = issuer.replace(/\/+$/, "");
   const rows: [TextKey, string][] = [
     ["endpointAuthorize", `${base}/oauth/authorize`], ["endpointToken", `${base}/oauth/token`],
@@ -176,5 +195,7 @@ export function connectBlock(t: (key: TextKey) => string, issuer: string): HTMLE
   return h("div", { class: "oauth-connect" },
     h("h3", {}, t("connectTitle")),
     h("p", { class: "note" }, t("connectNote")),
-    h("dl", { class: "facts" }, ...rows.flatMap(([name, url]) => [h("dt", {}, t(name)), h("dd", { dir: "ltr" }, url)])));
+    h("dl", { class: "facts" },
+      h("dt", {}, t("returnHosts")), h("dd", { dir: "ltr" }, ...origins.map(url => h("div", {}, url))),
+      ...rows.flatMap(([name, url]) => [h("dt", {}, t(name)), h("dd", { dir: "ltr" }, url)])));
 }

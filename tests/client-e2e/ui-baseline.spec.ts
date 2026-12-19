@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { loginFixture } from "./oauth-fixture";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ const cases: Example[] = [
   { name: "chat-offline", path: "/@mofidbot", ready: ".offline-bar", cookies: { bot: "offline" } },
   { name: "chat", path: "/@mofidbot", ready: ".messages" },
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
+  { name: "dashboard-login", path: "/dashboard/apps/mysite", ready: ".login-site", cookies: { full: "1" } },
   { name: "dashboard-preferences", path: "/dashboard/preferences", ready: ".radio-card" },
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
   { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
@@ -50,7 +52,7 @@ test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
-  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-")) {
+  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") || entry.name === "dashboard-login") {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
   for (const [size, lang, theme] of variants) {
@@ -89,6 +91,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.route("**/console/api/sessions", route => route.fulfill({ json: fixtureSessions(lang as "en" | "fa") }));
       }
       const before = beforeRoot ? entry.before : undefined;
+      if (entry.name === "dashboard-login")
+        await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
@@ -114,6 +118,10 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
       }
       await page.evaluate(async () => { await document.fonts.ready; });
+      if (entry.name === "dashboard-login") {
+        const focus = page.locator(beforeRoot ? ".login-site" : ".oauth-rules");
+        await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
       const layout = await page.evaluate(() => ({
         url: location.pathname, direction: document.documentElement.dir, width: innerWidth, height: innerHeight,
         scrollWidth: document.documentElement.scrollWidth,

@@ -1111,9 +1111,9 @@ nav.side a > .glyph:last-child { display: none; }
 .radio-card input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--brand); }
 /* CLI-190: a choice card: the radio, then its name and one plain line, full width in a column; off when the server cannot do it. */
 .radio-cards.choices { flex-direction: column; flex-wrap: nowrap; gap: var(--space-s); inline-size: 100%; }
-.radio-card.choice { flex-direction: row; align-items: flex-start; gap: 10px; inline-size: 100%; box-sizing: border-box; }
+.radio-card.choice { flex-direction: row; align-items: flex-start; gap: var(--space-s); inline-size: 100%; box-sizing: border-box; }
 .radio-card.choice input { flex: none; margin-block-start: calc((1lh - 16px) / 2); }
-.radio-card.choice .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.radio-card.choice .text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .radio-card.choice .name { font-weight: 600; }
 .radio-card.choice .note { font-size: 14px; color: var(--muted); }
 .radio-card.choice .reason { font-size: 14px; color: var(--danger); }
@@ -1303,10 +1303,13 @@ label.check input { flex: none; width: 18px; height: 18px; margin: 0; margin-blo
 .oauth-rules .setting-row .control .field { inline-size: 100%; max-inline-size: 360px; }
 .policy-summary { margin: 0; padding: 12px var(--space-m); border: 1px solid var(--brand); border-radius: var(--radius-s); background: var(--brand-soft); }
 dl.policy-preview ul { margin: 0; }
-ul.rule-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-inline-start: 20px; }
-ul.claim-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+ul.rule-list { display: flex; flex-direction: column; gap: var(--space-s); margin: 0; padding-inline-start: 20px; }
+ul.claim-list { display: flex; flex-wrap: wrap; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
 ul.claim-list code { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); font: var(--text-small)/1.7 var(--mono); overflow-wrap: anywhere; }
-@media (max-width: 759px) { dl.policy-preview { grid-template-columns: 1fr; gap: 2px; } dl.policy-preview dd + dt { margin-block-start: 10px; } }
+@media (max-width: 759px) {
+  .login-site dl.facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-s); }
+  .login-site dl.facts dd + dt { margin-block-start: var(--space-s); }
+}
 
 /* CLI-100: scrollbars like Telegram on a computer: thin, and seen only while the mouse is over the part that scrolls (or the
    keyboard is in it). A touch screen keeps the system's own overlay scrollbars. The colour is a variable set on every element,

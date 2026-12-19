@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts } from "../src/i18n.ts";
 import {
-  accountOf, accountPolicies, accountTexts, changed, maxAgeSeconds, methodOf, methodPolicies, methodProblem, methodTexts,
+  accountOf, accountPolicies, accountTexts, changed, forPreview, maxAgeSeconds, methodOf, methodPolicies, methodProblem, methodTexts,
   minutesOf, previewClaims, previewData, previewSteps, summaryKeys, type PolicyValues,
 } from "../src/oauthPolicy.ts";
 
@@ -16,12 +16,12 @@ const base: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTE
 test("CLI-190 the five account requirements and five authentication rules use the server's names", () => {
   assert.deepEqual([...accountPolicies], ["ANY_DALAN_ACCOUNT", "VERIFIED_EMAIL", "VERIFIED_PHONE", "VERIFIED_EMAIL_OR_PHONE", "VERIFIED_EMAIL_AND_PHONE"]);
   assert.deepEqual([...methodPolicies], ["ANY_SUPPORTED_METHOD", "EMAIL_AUTHENTICATION", "PHONE_AUTHENTICATION", "EMAIL_OR_PHONE_AUTHENTICATION", "BOTH_EMAIL_AND_PHONE_AUTHENTICATION"]);
-  // An unknown or missing value is read as the safe default (what every old client has).
+  // Only missing legacy fields have defaults. An unknown rule must never appear as "any".
   assert.equal(accountOf(undefined), "ANY_DALAN_ACCOUNT");
-  assert.equal(accountOf("verified_email"), "ANY_DALAN_ACCOUNT");
+  assert.equal(accountOf("verified_email"), null);
   assert.equal(accountOf("VERIFIED_PHONE"), "VERIFIED_PHONE");
   assert.equal(methodOf("PHONE_AUTHENTICATION"), "PHONE_AUTHENTICATION");
-  assert.equal(methodOf("x"), "ANY_SUPPORTED_METHOD");
+  assert.equal(methodOf("x"), null);
 });
 
 test("CLI-190 every choice has a name and one plain line in both languages; names end with no full stop", () => {
@@ -46,6 +46,11 @@ test("AUTH-67 CLI-190 a method this server cannot do is refused with its reason,
   assert.equal(methodProblem("BOTH_EMAIL_AND_PHONE_AUTHENTICATION", { sms: false, email: true }), "methNoSms");
   assert.equal(methodProblem("BOTH_EMAIL_AND_PHONE_AUTHENTICATION", { sms: false, email: false }), "methNoCodes");
   assert.equal(methodProblem("ANY_SUPPORTED_METHOD", { sms: false, email: false }), null);
+  const either: PolicyValues = { ...base, method: "EMAIL_OR_PHONE_AUTHENTICATION" };
+  assert.equal(forPreview(either, { sms: false, email: true }).method, "EMAIL_AUTHENTICATION");
+  assert.equal(forPreview(either, { sms: true, email: false }).method, "PHONE_AUTHENTICATION");
+  assert.equal(forPreview(either, all).method, "EMAIL_OR_PHONE_AUTHENTICATION");
+  assert.equal(either.method, "EMAIL_OR_PHONE_AUTHENTICATION");
   // The card checks before it calls the server and never saves a refused choice.
   const card = source("../src/oauthCard.ts");
   assert.match(card, /const problem = methodProblem\(now\.method, context\.server\);\n\s*if \(problem\) \{\n\s*toast\(t\(problem\), "error"\);\n\s*return;/);
@@ -54,9 +59,11 @@ test("AUTH-67 CLI-190 a method this server cannot do is refused with its reason,
 test("CLI-190 the code age is whole minutes; empty is the server's value; anything else is refused", () => {
   assert.equal(maxAgeSeconds(""), null);
   assert.equal(maxAgeSeconds(" 10 "), 600);
-  for (const wrong of ["0", "-5", "1.5", "abc", "1e3", "999999"]) assert.equal(maxAgeSeconds(wrong), undefined, wrong);
+  assert.equal(maxAgeSeconds("۱۲"), 720);
+  assert.equal(maxAgeSeconds("٧٥", true), 75);
+  for (const wrong of ["0", "-5", "1.5", "abc", "1e3", "9999999999"]) assert.equal(maxAgeSeconds(wrong), undefined, wrong);
   assert.equal(minutesOf(600), 10);
-  assert.equal(minutesOf(30), 1);
+  assert.equal(minutesOf(30), 0.5);
 });
 
 test("CLI-190 the summary and preview follow the choice (the spec's example)", () => {
@@ -81,6 +88,18 @@ test("CLI-190 AUTH-61 the phone is in the claims and the data only when the app 
   assert.ok(previewData({ ...base, phone: true }).includes("dataPhone"));
 });
 
+test("AUTH-67 CLI-190 every account rule can combine with every available authentication method", () => {
+  for (const account of accountPolicies) for (const method of methodPolicies) {
+    const values = { ...base, account, method };
+    const [who, how] = summaryKeys(values);
+    for (const lang of ["en", "fa"] as const) {
+      for (const key of [who, how, ...previewSteps(values), ...previewData(values)]) assert.ok(texts[lang][key]);
+    }
+    assert.equal(methodProblem(method, { sms: true, email: true }), null);
+    assert.ok(!previewClaims(values, "issuer").includes("phone_number"));
+  }
+});
+
 test("CLI-190 Save is primary only while something changed (CLI-77)", () => {
   assert.equal(changed(base, { ...base }), false);
   assert.equal(changed(base, { ...base, maxAge: 300 }), true);
@@ -94,15 +113,12 @@ test("CLI-190 the card: radio cards, the shared helpers, the owner's own client 
   assert.match(card, /class: \["radio-card", "choice"/);
   assert.match(card, /role: "radiogroup"/);
   assert.match(card, /role: "status", "aria-live": "polite"/);
-  // Only the changed parts are sent, each to its own owner door.
-  assert.match(card, /api\.setAccountPolicy\(/);
-  assert.match(card, /api\.setMethodPolicy\(/);
-  assert.match(card, /api\.setPhoneAllowed\(/);
+  assert.match(card, /api\.setLoginRules\(/);
   // The app's page shows it only for a client of this site (the server answers only the owner's clients).
   const page = source("../src/appPage.ts");
   assert.match(page, /clients\.clients\.find\(each => each\.client_id === site\.name\)/);
   assert.match(page, /loginRules\(\{/);
-  assert.match(page, /connectBlock\(t, siteUrl\)/);
+  assert.match(page, /connectBlock\(t, siteUrl,/);
   // New secret still asks first.
   assert.match(page, /ask\(t, t\("newSecretConfirm"\)/);
 });

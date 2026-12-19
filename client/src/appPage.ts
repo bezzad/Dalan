@@ -1,6 +1,6 @@
 // CLI-140: one app's own page (`/dashboard/apps/<name>`): the app with its start command, Login with Dalan for this app
 // only (CLI-97, CLI-139), "My domain" (CLI-157), and Delete; "Run it" opens the site guide (CLI-150). My apps (CLI-39) is only the list of headers; a row opens this page.
-import { backButton, linkButton } from "./buttons.ts";
+import { backButton, linkButton, smallButton } from "./buttons.ts";
 import { api, type LoginClient, type LoginClients, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { httpCommand } from "./appGuide.ts";
@@ -59,8 +59,7 @@ export function appPageScreen(app: App, name: string): Screen {
     return { element };
   }
 
-  const noClients: LoginClients = { clients: [], methods: { sms: false, email: false }, fresh_proof_seconds: 600 };
-  Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => noClients)])
+  Promise.all([api.mySites(), api.publicSettings(), api.loginClients().catch(() => null)])
     .then(([mine, settings, clients]) => {
       const site = mine.sites.find(entry => entry.name === name);
       if (!site) {
@@ -71,7 +70,9 @@ export function appPageScreen(app: App, name: string): Screen {
       // CLI-150: "Run it" opens the site guide with this app chosen.
       body.replaceChildren(headCard(site), requestsCard(site), runItCard(t, mode => app.go(guidePath("site", { name: site.name, mode }))),
         // CLI-157: the app on the builder's own domain.
-        domainCard(t, site, app.go), loginCard(site, settings.site_url, clients), deleteCard(site));
+        domainCard(t, site, app.go), clients?.methods && Array.isArray(clients.scopes) ? loginCard(site, settings.site_url, clients) :
+          h("section", { class: "card column" }, h("h2", {}, t("loginWithDalan")),
+            h("p", { class: "error", role: "alert" }, t("rulesLoadFailed"))), deleteCard(site));
     }, failure => {
       failed(failure);
       body.replaceChildren(h("p", { class: "error" }, t(errorText(failure))));
@@ -124,7 +125,14 @@ export function appPageScreen(app: App, name: string): Screen {
     // CLI-190: the client's rules come with it; a client just turned on has the defaults until the server answers.
     let client: LoginClient | undefined = clients.clients.find(each => each.client_id === site.name);
     let on = client !== undefined;
-    let secret = "";
+    let rules: HTMLElement | undefined;
+    const secretBox = h("div", { class: "column", hidden: true });
+    function showSecret(secret?: string): void {
+      secretBox.replaceChildren();
+      secretBox.hidden = !secret;
+      if (secret) secretBox.append(h("p", { class: "note" }, t("secretOnce")), codeBlock(secret, t),
+        h("div", { class: "row" }, smallButton(t("close"), () => showSecret())));
+    }
     /** The person pressed Cancel: the switch goes back, with no error. */
     const kept = new Error("kept");
     const inner = h("div", { class: "login-site" });
@@ -146,31 +154,36 @@ export function appPageScreen(app: App, name: string): Screen {
     }
 
     function draw(): void {
-      const newSecret = h("button", { type: "button", class: "small", onclick: async () => {
+      const newSecret = smallButton(t("newSecret"), async () => {
         if (!await ask(t, t("newSecretConfirm").replace("{name}", site.name), "newSecret")) return;
+        newSecret.disabled = true;
         try {
           const made = await api.newLoginSecret(site.name);
-          secret = made.secret ?? "";
-          draw();
+          if (!on) return;
+          showSecret(made.secret);
           toast(t("secretMade"));
         } catch (failure) {
           failed(failure);
+        } finally {
+          newSecret.disabled = false;
         }
-      } }, t("newSecret"));
+      });
+      newSecret.classList.add("rotate-secret");
       inner.replaceChildren(
         switchRow(`oidc-${site.id}`, t("loginOidcSwitch"), on, async value => {
           if (value) {
-            const made = await api.turnOnLogin(site.name);
+            const { secret, ...made } = await api.turnOnLogin(site.name);
             on = true;
             client = made;
-            if (made.secret) secret = made.secret;
-            toast(t(made.secret ? "loginOnCopySecret" : "loginOn"));
+            showSecret(secret);
+            toast(t(secret ? "loginOnCopySecret" : "loginOn"));
           } else {
             if (!await ask(t, t("loginOffConfirm").replace("{name}", site.name), "goOn", true)) throw kept;
             await api.turnOffLogin(site.name);
             on = false;
             client = undefined;
-            secret = "";
+            rules = undefined;
+            showSecret();
             toast(t("loginOff"));
           }
           draw();
@@ -178,17 +191,18 @@ export function appPageScreen(app: App, name: string): Screen {
         ...(on ? [
           h("dl", { class: "facts" },
             h("dt", {}, t("clientId")), h("dd", { dir: "ltr" }, site.name),
+            h("dt", {}, t("clientType")), h("dd", {}, t("confidentialSite")),
             h("dt", {}, t("discovery")), h("dd", { dir: "ltr" }, discoveryUrl(siteUrl))),
-          ...(secret ? [h("p", { class: "note" }, t("secretOnce")), codeBlock(secret, t)] : []),
+          secretBox,
           // CLI-190: security: New secret (asks first) and what it and the switch end.
           h("h3", {}, t("securityTitle")),
           h("p", { class: "note" }, t("securityNote")),
           h("div", { class: "row" }, newSecret),
-          ...(client ? [loginRules({
+          ...(client ? [rules ??= loginRules({
             t, n: value => app.language.number(value), site: site.name, issuer: siteUrl, client,
-            server: clients.methods, freshSeconds: clients.fresh_proof_seconds, failed,
+            server: clients.methods, freshSeconds: clients.fresh_proof_seconds, scopes: clients.scopes, failed,
           }, fresh => { client = fresh; })] : []),
-          connectBlock(t, siteUrl),
+          connectBlock(t, siteUrl, client?.return_origins ?? [site.url]),
           h("div", { class: "row" }, linkButton("/guide/login", t("guide"), { go: app.go, glyph: "book" })),
         ] : []),
         switchRow(`proxy-${site.id}`, t("proxyLoginSwitch"), loginSwitches(site.login_mode).dalan, async value => {

@@ -1,6 +1,7 @@
 // Calls to the server. Same origin only; the session is a cookie the browser sends by itself.
 import { adminListQuery } from "./adminTables.ts";
 import type { LoginMode } from "./loginGuide.ts";
+import type { PolicyValues } from "./oauthPolicy.ts";
 import { createCaller } from "./caller.ts";
 import type { Message, Page } from "./messages.ts";
 import type { PublicNumbers, ShowcaseBot } from "./pages.ts";
@@ -392,6 +393,7 @@ export interface LoginClient {
   client_id: string;
   created_at: string;
   secret?: string;
+  return_origins: string[];
   /** AUTH-57, AUTH-58, AUTH-61: the client's rules (CLI-190); `max_auth_age` null is the server's value. */
   account_policy?: string;
   method_policy?: string;
@@ -402,6 +404,7 @@ export interface LoginClient {
 /** AUTH-67: the owner's clients, what this server can send now and its default proof age in seconds. */
 export interface LoginClients {
   clients: LoginClient[];
+  scopes: string[];
   methods: { sms: boolean; email: boolean };
   fresh_proof_seconds: number;
 }
@@ -653,13 +656,11 @@ export const api = {
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),
   newLoginSecret: (site: string) => call<LoginClient>("POST", `/api/oauth/clients/${encodeURIComponent(site)}/secret`),
   turnOffLogin: (site: string) => call<null>("DELETE", `/api/oauth/clients/${encodeURIComponent(site)}`),
-  /** CLI-190: the rules of a client (AUTH-57, AUTH-58, AUTH-61); each answer is the saved client. */
-  setAccountPolicy: (site: string, policy: string) =>
-    call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/account-policy`, { account_policy: policy }),
-  setMethodPolicy: (site: string, policy: string, maxAuthAge: number | null) =>
-    call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/method-policy`, { method_policy: policy, max_auth_age: maxAuthAge }),
-  setPhoneAllowed: (site: string, allowed: boolean) =>
-    call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/phone`, { phone_allowed: allowed }),
+  /** CLI-190: validation precedes the single write of all four fields. */
+  setLoginRules: (site: string, rules: PolicyValues) =>
+    call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/rules`, {
+      account_policy: rules.account, method_policy: rules.method, max_auth_age: rules.maxAge, phone_allowed: rules.phone,
+    }),
   /** AUTH-41: `query` is the query of /oauth/authorize as the site sent it; answer null only asks. */
   authorize: (query: string, answer: "allow" | "deny" | null, email: boolean, phone = false) =>
     call<AuthorizeAnswer>("POST", "/oauth/authorize", { query, answer, email, phone }),

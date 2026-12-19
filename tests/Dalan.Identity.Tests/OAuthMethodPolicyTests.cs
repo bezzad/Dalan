@@ -164,6 +164,54 @@ public class OAuthMethodPolicyTests(PostgresServer postgres)
         Assert.True(list.GetProperty("methods").GetProperty("email").GetBoolean());
         Assert.True(list.GetProperty("fresh_proof_seconds").GetInt32() > 0);
         Assert.Equal(1, list.GetProperty("clients").GetArrayLength());
+        Assert.Equal("https://shop.sites.test", list.GetProperty("clients")[0].GetProperty("return_origins")[0].GetString());
+        Assert.Equal(["openid", "profile", "email", "phone", "offline_access"],
+            list.GetProperty("scopes").EnumerateArray().Select(scope => scope.GetString()!).ToList());
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-67")]
+    public async Task AUTH67_the_dashboard_saves_all_rules_or_none_only_for_the_owner()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, _) = await ClientAsync(app);
+        var (other, _) = await app.LoginAsync("Other");
+        const string path = "/api/oauth/clients/shop/rules";
+        var draft = new
+        {
+            account_policy = "VERIFIED_EMAIL_AND_PHONE", method_policy = "PHONE_AUTHENTICATION",
+            max_auth_age = 75, phone_allowed = true,
+        };
+        async Task<JsonElement> ReadAsync() =>
+            (await JsonAsync(await owner.GetAsync("/api/oauth/clients", Cancel))).GetProperty("clients")[0];
+
+        app.Sms.IsOn = true;
+        var before = await ReadAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync(path, draft, Cancel)).StatusCode);
+        Assert.Equal("invalid_account_policy", await ErrorCodeAsync(await owner.PutAsJsonAsync(path, draft with { account_policy = "UNKNOWN" }, Cancel)));
+        Assert.Equal("invalid_method_policy", await ErrorCodeAsync(await owner.PutAsJsonAsync(path, draft with { method_policy = "UNKNOWN" }, Cancel)));
+        Assert.Equal("invalid_max_auth_age", await ErrorCodeAsync(await owner.PutAsJsonAsync(path, draft with { max_auth_age = 0 }, Cancel)));
+        Assert.Equal("bad_request", await ErrorCodeAsync(await owner.PutAsJsonAsync(path,
+            new { draft.account_policy, draft.method_policy, draft.phone_allowed }, Cancel)));
+        app.Sms.IsOn = false;
+        Assert.Equal("method_unavailable", await ErrorCodeAsync(await owner.PutAsJsonAsync(path, draft, Cancel)));
+        Assert.Equal(before.GetRawText(), (await ReadAsync()).GetRawText());
+
+        app.Sms.IsOn = true;
+        (await owner.PutAsJsonAsync(path, draft, Cancel)).EnsureSuccessStatusCode();
+        var saved = await ReadAsync();
+        Assert.Equal(draft.account_policy, saved.GetProperty("account_policy").GetString());
+        Assert.Equal(draft.method_policy, saved.GetProperty("method_policy").GetString());
+        Assert.Equal(75, saved.GetProperty("max_auth_age").GetInt32());
+        Assert.True(saved.GetProperty("phone_allowed").GetBoolean());
+        Assert.False(saved.TryGetProperty("secret", out _));
+        Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
+            "SELECT count(*) FROM admin.audit_log WHERE action = 'oauth.rules' AND target = 'site shop'"));
+        var defaults = new { draft.account_policy, draft.method_policy, max_auth_age = (int?)null, phone_allowed = false };
+        (await owner.PutAsJsonAsync(path, defaults, Cancel)).EnsureSuccessStatusCode();
+        var reset = await ReadAsync();
+        Assert.Equal(JsonValueKind.Null, reset.GetProperty("max_auth_age").ValueKind);
+        Assert.False(reset.GetProperty("phone_allowed").GetBoolean());
     }
 
     [Theory]

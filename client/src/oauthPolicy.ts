@@ -2,6 +2,7 @@
 // authentication rules (AUTH-58), what this server can do (AUTH-67), and a preview of what a login asks and what the app gets
 // (AUTH-60, AUTH-61, AUTH-70). Pure logic, so tests run without a browser; the card is in `oauthCard.ts`.
 import type { TextKey } from "./i18n.ts";
+import { latinDigits } from "./digits.ts";
 
 export const accountPolicies = [
   "ANY_DALAN_ACCOUNT", "VERIFIED_EMAIL", "VERIFIED_PHONE", "VERIFIED_EMAIL_OR_PHONE", "VERIFIED_EMAIL_AND_PHONE",
@@ -42,13 +43,13 @@ export const methodTexts: Record<MethodPolicy, [TextKey, TextKey]> = {
   BOTH_EMAIL_AND_PHONE_AUTHENTICATION: ["methBoth", "methBothNote"],
 };
 
-/** A known name, or the safe default: the server only ever sends one of the five. */
-export function accountOf(value: string | undefined): AccountPolicy {
-  return (accountPolicies as readonly string[]).includes(value ?? "") ? value as AccountPolicy : "ANY_DALAN_ACCOUNT";
+/** Missing legacy fields have defaults. Never silently downgrade an unfamiliar policy. */
+export function accountOf(value: string | undefined): AccountPolicy | null {
+  return value === undefined ? "ANY_DALAN_ACCOUNT" : accountPolicies.find(name => name === value) ?? null;
 }
 
-export function methodOf(value: string | undefined): MethodPolicy {
-  return (methodPolicies as readonly string[]).includes(value ?? "") ? value as MethodPolicy : "ANY_SUPPORTED_METHOD";
+export function methodOf(value: string | undefined): MethodPolicy | null {
+  return value === undefined ? "ANY_SUPPORTED_METHOD" : methodPolicies.find(name => name === value) ?? null;
 }
 
 /** AUTH-67, the same truth table as the server's `MethodPolicies.IsPossible`: why this server cannot do it, or null. */
@@ -64,22 +65,27 @@ export function methodProblem(policy: MethodPolicy, server: ServerMethods): Text
 }
 
 /**
- * The max age field in whole minutes: "" is the server's value (null); anything else must be a whole number above 0.
+ * Keep exact seconds for clients whose age is not in whole minutes. The API takes a positive Int32 or null.
  * Returns undefined for a wrong value, so nothing is saved.
  */
-export function maxAgeSeconds(text: string): number | null | undefined {
-  const value = text.trim();
+export function maxAgeSeconds(text: string, inSeconds = false): number | null | undefined {
+  const value = latinDigits(text);
   if (value === "") return null;
-  if (!/^\d+$/.test(value) || Number(value) <= 0 || Number(value) > 525_600) return undefined;
-  return Number(value) * 60;
+  const seconds = Number(value) * (inSeconds ? 1 : 60);
+  return /^\d+$/.test(value) && seconds > 0 && seconds <= 2_147_483_647 ? seconds : undefined;
 }
 
-/** Minutes for the field and the texts; a value under a minute rounds up. */
 export function minutesOf(seconds: number): number {
-  return Math.max(1, Math.ceil(seconds / 60));
+  return seconds / 60;
 }
 
-/** The one live line: who can log in, then what each login needs. `{minutes}` is filled by the caller. */
+/** When only one delivery method is enabled, show the actual step without narrowing the stored rule. */
+export function forPreview(values: PolicyValues, server: ServerMethods): PolicyValues {
+  if (values.method !== "EMAIL_OR_PHONE_AUTHENTICATION" || server.sms === server.email) return values;
+  return { ...values, method: server.sms ? "PHONE_AUTHENTICATION" : "EMAIL_AUTHENTICATION" };
+}
+
+/** The live summary shows the account and the proof needed for this login. */
 export function summaryKeys(values: PolicyValues): [TextKey, TextKey] {
   const who: Record<AccountPolicy, TextKey> = {
     ANY_DALAN_ACCOUNT: "whoAny", VERIFIED_EMAIL: "whoEmail", VERIFIED_PHONE: "whoPhone",

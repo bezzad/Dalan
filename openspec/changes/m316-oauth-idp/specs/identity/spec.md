@@ -58,7 +58,11 @@ Every client SHALL have one method policy, apart from the account policy: `ANY_S
 - **THEN** Dalan asks for a new email code
 
 ### Requirement: AUTH-67 Impossible policy settings are refused
-The dashboard and the server SHALL refuse to save an unknown policy value or a method policy that needs a login method this server has turned off (no SMS sender, or email login off), with the reason. An authorize request of a client whose saved policy became impossible SHALL return `temporarily_unavailable` to the app. Any other pair of the two policies is valid: they add up. The owner's client list SHALL say which methods this server can do now.
+The dashboard and server SHALL reject unknown rules and methods unavailable on this server with a reason. Other pairs add up. Authorize SHALL return `temporarily_unavailable` for a saved rule that became impossible. The owner's client list SHALL report available methods, default proof age, scopes and active return hosts. A dashboard save SHALL apply the account rule, method rule, proof age and phone switch together or change nothing.
+
+#### Scenario: A provider stops before Save
+- **WHEN** the owner saves a new account rule and SMS authentication after the SMS provider was disabled
+- **THEN** the server refuses the entire change and keeps the previous rules
 
 #### Scenario: A method the server has turned off
 - **GIVEN** a server with no SMS sender

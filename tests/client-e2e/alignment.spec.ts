@@ -3,6 +3,7 @@
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
 import { expect, test, type Page } from "@playwright/test";
+import { loginFixture } from "./oauth-fixture";
 import { FIXED_NOW, IDS, projects, sessions } from "./session-fixture";
 
 type Lang = "en" | "fa";
@@ -316,6 +317,10 @@ for (const lang of ["en", "fa"] as const) {
       await page.goto("/dashboard/bots");
       await expect(page.locator(".bot-list li").first()).toBeVisible();
       expect(await problems(page, { rows: [".bot-list > li"], groups: [{ sel: "header .tools > *" }] }), "bots").toEqual([]);
+      await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
+      await page.goto("/dashboard/apps/mysite");
+      await expect(page.locator(".oauth-rules .choice")).toHaveCount(10);
+      expect(await problems(page, { rows: [".oauth-rules .setting-row", ".oauth-rules .choice"] }), "login rules").toEqual([]);
     });
   }
 }

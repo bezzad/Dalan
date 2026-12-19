@@ -3,32 +3,47 @@
 // page: radio cards, a choice this server cannot do (marked, never sent), the live summary and preview, Save with a toast,
 // and the cards aligned (one column that shares both edges, no sideways scroll).
 import { expect, test, type Page } from "@playwright/test";
+import { loginFixture } from "./oauth-fixture";
 
 const origin = "http://localhost:4173";
 type Lang = "en" | "fa";
 
 interface Sent { path: string; body: Record<string, unknown> }
 
-async function open(page: Page, lang: Lang, options: { width: number; theme?: "light" | "dark"; sms?: boolean }): Promise<Sent[]> {
+async function open(page: Page, lang: Lang, options: {
+  width: number; theme?: "light" | "dark"; sms?: boolean; off?: boolean; age?: number; method?: string; failSave?: boolean;
+}): Promise<Sent[]> {
   const sent: Sent[] = [];
-  let client = { client_id: "mysite", created_at: "2026-12-01T00:00:00Z", account_policy: "ANY_DALAN_ACCOUNT", method_policy: "ANY_SUPPORTED_METHOD", max_auth_age: null as number | null, phone_allowed: false };
-  await page.setViewportSize({ width: options.width, height: 900 });
+  const fixture = loginFixture();
+  const client = fixture.clients[0]!;
+  let enabled = !options.off;
+  fixture.methods.sms = options.sms ?? true;
+  client.max_auth_age = options.age ?? null;
+  client.method_policy = options.method ?? client.method_policy;
+  await page.setViewportSize({ width: options.width, height: options.width === 740 ? 360 : 900 });
   await page.addInitScript(([l, theme]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", theme); }, [lang, options.theme ?? "light"]);
   await page.context().addCookies([{ name: "full", value: "1", url: origin }]);
   await page.route("**/api/oauth/clients**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === "GET")
-      return route.fulfill({ json: { clients: [client], methods: { sms: options.sms ?? true, email: true }, fresh_proof_seconds: 600 } });
-    const body = request.postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { ...fixture, clients: enabled ? [client] : [] } });
+    const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     sent.push({ path, body });
-    if (path.endsWith("/account-policy")) client = { ...client, account_policy: String(body.account_policy) };
-    if (path.endsWith("/method-policy")) client = { ...client, method_policy: String(body.method_policy), max_auth_age: body.max_auth_age as number | null };
-    if (path.endsWith("/phone")) client = { ...client, phone_allowed: Boolean(body.phone_allowed) };
+    if (request.method() === "DELETE") {
+      enabled = false;
+      return route.fulfill({ status: 204 });
+    }
+    if (request.method() === "POST") {
+      enabled = true;
+      return route.fulfill({ json: { ...client, secret: path.endsWith("/secret") ? "second-sample" : "first-sample" } });
+    }
+    if (options.failSave) return route.fulfill({ status: 400, json: { error: "method_unavailable" } });
+    Object.assign(client, body);
     return route.fulfill({ json: client });
   });
   await page.goto("/dashboard/apps/mysite");
-  await expect(page.locator("form.oauth-rules")).toBeVisible();
+  await expect(page.locator("#oidc-1")).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; });
   return sent;
 }
@@ -47,6 +62,8 @@ async function misaligned(page: Page): Promise<string[]> {
       for (const box of boxes.slice(1))
         if (Math.abs(box.left - boxes[0].left) > 1 || Math.abs(box.right - boxes[0].right) > 1) out.push(`${group.getAttribute("aria-label")}: ${box.left}..${box.right} vs ${boxes[0].left}..${boxes[0].right}`);
     }
+    for (const element of document.querySelectorAll(".login-site, .oauth-rules, .policy-preview, .oauth-connect, .radio-card.choice, .scroller"))
+      if (element.scrollWidth > element.clientWidth + 1) out.push(`${element.className} scrolls sideways`);
     if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push("the page scrolls sideways");
     return out;
   });
@@ -70,14 +87,62 @@ for (const lang of ["en", "fa"] as const) {
     await save.click();
     await expect(page.locator(".toast.ok")).toHaveText(w.saved);
     expect(sent.map(each => [each.path.split("/").pop(), each.body])).toEqual([
-      ["account-policy", { account_policy: "VERIFIED_EMAIL_AND_PHONE" }],
-      ["method-policy", { method_policy: "PHONE_AUTHENTICATION", max_auth_age: null }],
+      ["rules", { account_policy: "VERIFIED_EMAIL_AND_PHONE", method_policy: "PHONE_AUTHENTICATION", max_auth_age: null, phone_allowed: false }],
     ]);
     await expect(save).not.toHaveClass(/primary/);
     // The phone switch adds the phone claims to the preview.
     await expect(form.locator(".claim-list")).not.toContainText("phone_number");
+    await expect(form.locator(".oauth-scopes")).not.toContainText("phone");
     await form.locator("label.check input").check();
     await expect(form.locator(".claim-list")).toContainText("phone_number");
+    await expect(form.locator(".oauth-scopes")).toContainText("phone");
+    await expect(page.locator(".oauth-connect")).toContainText("https://shop.example");
+    await form.locator("input[inputmode=numeric]").fill("۱۲");
+    await save.click();
+    await expect(save).not.toHaveClass(/primary/);
+    expect(sent[1]?.body).toMatchObject({ max_auth_age: 720, phone_allowed: true });
+  });
+
+  test(`CLI-190 creating, rotating and turning off a client requires the owner's choices (${lang})`, async ({ page }) => {
+    const sent = await open(page, lang, { width: 375, off: true });
+    const oidc = page.locator("#oidc-1");
+    const secret = page.locator(".login-site .code pre");
+    await oidc.click();
+    await expect(secret).toHaveText("first-sample");
+    const email = page.locator('input[value="VERIFIED_EMAIL"]');
+    await email.check();
+    await page.locator(".rotate-secret").click();
+    await page.locator('dialog button[value="no"]').click();
+    await expect(secret).toHaveText("first-sample");
+    await page.locator(".rotate-secret").click();
+    await page.locator('dialog button[value="yes"]').click();
+    await expect(secret).toHaveText("second-sample");
+    await expect(email).toBeChecked();
+    await page.reload();
+    await expect(oidc).toBeChecked();
+    await expect(secret).toHaveCount(0);
+    await oidc.click();
+    await page.locator('dialog button[value="no"]').click();
+    await expect(oidc).toBeChecked();
+    await oidc.click();
+    await page.locator('dialog button[value="yes"]').click();
+    await expect(page.locator("form.oauth-rules")).toHaveCount(0);
+    expect(sent.map(call => call.path)).toEqual(["/api/oauth/clients", "/api/oauth/clients/mysite/secret", "/api/oauth/clients/mysite"]);
+  });
+
+  test(`AUTH-67 CLI-190 an unavailable saved method cannot be reselected, and a server refusal keeps the draft (${lang})`, async ({ page }) => {
+    const sent = await open(page, lang, { width: 375, sms: false, method: "PHONE_AUTHENTICATION", age: 75, failSave: true });
+    const form = page.locator("form.oauth-rules");
+    const phone = form.locator('[value="PHONE_AUTHENTICATION"]');
+    await expect(phone).toBeChecked();
+    await expect(phone).toBeDisabled();
+    await form.locator('[value="EMAIL_AUTHENTICATION"]').check();
+    await expect(phone).toBeDisabled();
+    await form.locator("button[type=submit]").click();
+    await expect(page.locator(".toast.error")).toBeVisible();
+    await expect(form.locator('[value="EMAIL_AUTHENTICATION"]')).toBeChecked();
+    await expect(form.locator("button[type=submit]")).toHaveClass(/primary/);
+    expect(sent[0]?.body.max_auth_age).toBe(75);
   });
 
   test(`AUTH-67 CLI-190 a method this server cannot do is marked with its reason and never sent (${lang})`, async ({ page }) => {
@@ -95,9 +160,44 @@ for (const lang of ["en", "fa"] as const) {
     expect(sent).toEqual([]);
   });
 
-  for (const [width, theme] of [[320, "light"], [375, "dark"], [1280, "dark"]] as const) {
+  test(`AUTH-67 CLI-190 an unknown saved policy is never displayed as a weaker rule (${lang})`, async ({ page }) => {
+    const sent = await open(page, lang, { width: 320, method: "UNKNOWN" });
+    await expect(page.locator(".login-site [role=alert]")).toBeVisible();
+    await expect(page.locator(".oauth-rules")).toHaveCount(0);
+    expect(sent).toEqual([]);
+  });
+
+  test(`CLI-190 login settings fail closed on a failed list or a site outside My apps (${lang})`, async ({ page }) => {
+    await open(page, lang, { width: 375 });
+    await page.route("**/api/oauth/clients", route => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+    await page.reload();
+    await expect(page.locator(".card.column > p.error[role=alert]")).toBeVisible();
+    await expect(page.locator("#oidc-1")).toHaveCount(0);
+    await page.goto("/dashboard/apps/notmine");
+    await expect(page.locator(".scroller > .card button.primary")).toBeVisible();
+    await expect(page.locator(".login-site")).toHaveCount(0);
+  });
+
+  test(`CLI-190 a keyboard user can change rules and return to the invalid field (${lang})`, async ({ page }) => {
+    await open(page, lang, { width: 1280 });
+    await page.locator('[value="ANY_DALAN_ACCOUNT"]').press("ArrowDown");
+    const email = page.locator('[value="VERIFIED_EMAIL"]');
+    await expect(email).toBeChecked();
+    await expect(email).toBeFocused();
+    const age = page.locator("#max-age-mysite");
+    await age.fill("-1");
+    await age.press("Enter");
+    await expect(age).toBeFocused();
+    await expect(age).toHaveAttribute("aria-invalid", "true");
+    await expect(age).toHaveAccessibleDescription(/.+/);
+  });
+
+  for (const theme of ["light", "dark"] as const) for (const width of [320, 375, 740, 1280]) {
     test(`CLI-184 CLI-190 the rules are aligned and fit (${lang}, ${width}px, ${theme})`, async ({ page }) => {
       await open(page, lang, { width, theme });
+      await expect(page.locator("html")).toHaveAttribute("dir", lang === "fa" ? "rtl" : "ltr");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("radio", { name: /.+/ })).toHaveCount(10);
       expect(await misaligned(page)).toEqual([]);
       // Every radio has a name a screen reader reads, and the groups are named.
       for (const group of await page.locator(".radio-cards.choices").all()) await expect(group).toHaveAttribute("aria-label", /.+/);

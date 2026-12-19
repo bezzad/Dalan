@@ -17,10 +17,14 @@ internal sealed record TurnOnRequest(string? Site);
 /// AUTH-40: a client in the builder's list. The secret is never here. AUTH-57, AUTH-58: its account policy, method policy and
 /// max_auth_age (null: the server's value).
 /// </summary>
-internal sealed record ClientJson(
+internal record ClientJson(
     string ClientId, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge, bool PhoneAllowed)
 {
     public ClientJson(ClientRow row) : this(row.ClientId, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed) { }
+
+    public ClientJson(ClientRow row, SiteLoginInfo site) : this(row) => ReturnOrigins = [site.Url, .. site.OtherUrls ?? []];
+
+    public string[] ReturnOrigins { get; } = [];
 }
 
 /// <summary>AUTH-61: whether the client may ask for the phone (scope <c>phone</c>; the user still ticks it).</summary>
@@ -32,19 +36,23 @@ internal sealed record MethodPolicyRequest(string? MethodPolicy, int? MaxAuthAge
 /// <summary>AUTH-57: the new account policy of a client, one of the five names.</summary>
 internal sealed record AccountPolicyRequest(string? AccountPolicy);
 
+/// <summary>CLI-190: one Save, including the explicit choice to use the server's age (null).</summary>
+internal sealed record RulesRequest(string? AccountPolicy, string? MethodPolicy,
+    [property: System.Text.Json.Serialization.JsonRequired] int? MaxAuthAge, bool? PhoneAllowed);
+
 /// <summary>AUTH-40: the answer that carries the secret, once.</summary>
-internal sealed record SecretJson(
-    string ClientId, string Secret, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge, bool PhoneAllowed)
+internal sealed record SecretJson : ClientJson
 {
-    public SecretJson(ClientRow row, string secret)
-        : this(row.ClientId, secret, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed) { }
+    public SecretJson(ClientRow row, SiteLoginInfo site, string secret) : base(row, site) => Secret = secret;
+
+    public string Secret { get; }
 }
 
 /// <summary>AUTH-67: which login methods this server can do now, so the dashboard explains a choice before a save.</summary>
 internal sealed record MethodsJson(bool Sms, bool Email);
 
 /// <summary>AUTH-40, AUTH-67: the owner's clients, the methods this server can do and its default proof age (seconds).</summary>
-internal sealed record ClientsJson(IEnumerable<ClientJson> Clients, MethodsJson Methods, int FreshProofSeconds);
+internal sealed record ClientsJson(IEnumerable<ClientJson> Clients, MethodsJson Methods, int FreshProofSeconds, string[] Scopes);
 
 /// <summary>AUTH-43: a site the user allowed. <see cref="Url"/> is null when the site is gone.</summary>
 internal sealed record AllowedSiteJson(string ClientId, string? Url, string[] Scopes, bool Email, DateTimeOffset CreatedAt, bool Phone);
@@ -69,29 +77,30 @@ internal static class ClientEndpoints
             var mine = new List<ClientJson>();
             // A client whose site was deleted or has another owner now is off, so it is not listed.
             foreach (var client in await store.ClientsOfAsync(userId, http.RequestAborted))
-                if ((await sites.FindAsync(client.ClientId, http.RequestAborted))?.OwnerUserId == userId)
-                    mine.Add(new ClientJson(client));
-            return AuthJson.Ok(new ClientsJson(mine, new MethodsJson(sms.IsOn, mail.IsOn), options.CurrentValue.OAuthFreshProofSeconds));
+                if (await sites.FindAsync(client.ClientId, http.RequestAborted) is { } site && site.OwnerUserId == userId)
+                    mine.Add(new ClientJson(client, site));
+            return AuthJson.Ok(new ClientsJson(mine, new MethodsJson(sms.IsOn, mail.IsOn), options.CurrentValue.OAuthFreshProofSeconds, Scopes.All));
         });
         clients.MapPost("", async (HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
             var userId = SessionTokens.UserId(http.User);
             var name = (await AuthJson.ReadAsync<TurnOnRequest>(http))?.Site?.Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(name) || (await sites.FindAsync(name, http.RequestAborted))?.OwnerUserId != userId) return NotYours();
+            if (string.IsNullOrEmpty(name) || await sites.FindAsync(name, http.RequestAborted) is not { } site || site.OwnerUserId != userId)
+                return NotYours();
             if (await store.TurnOnAsync(name, userId, http.RequestAborted) is not { } secret)
             {
                 var client = await store.FindClientAsync(name, http.RequestAborted);
-                return AuthJson.Ok(new ClientJson(client!));
+                return AuthJson.Ok(new ClientJson(client!, site));
             }
 
             await audit.RecordAsync(userId, "oauth.on", $"site {name}", null, http.RequestAborted);
             var made = await store.FindClientAsync(name, http.RequestAborted);
-            return Results.Json(new SecretJson(made!, secret), AuthJson.Options, statusCode: StatusCodes.Status201Created);
+            return Results.Json(new SecretJson(made!, site, secret), AuthJson.Options, statusCode: StatusCodes.Status201Created);
         });
         clients.MapPost("/{clientId}/secret", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
             var userId = SessionTokens.UserId(http.User);
-            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+            if (await sites.FindAsync(clientId, http.RequestAborted) is not { } site || site.OwnerUserId != userId
                 || await store.NewSecretAsync(clientId, userId, http.RequestAborted) is not { } secret)
             {
                 return NotYours();
@@ -99,7 +108,27 @@ internal static class ClientEndpoints
 
             await audit.RecordAsync(userId, "oauth.secret", $"site {clientId}", null, http.RequestAborted);
             var client = await store.FindClientAsync(clientId, http.RequestAborted);
-            return AuthJson.Ok(new SecretJson(client!, secret));
+            return AuthJson.Ok(new SecretJson(client!, site, secret));
+        });
+        clients.MapPut("/{clientId}/rules", async (
+            string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit, ISmsSender sms, IEmailSender mail) =>
+        {
+            var userId = SessionTokens.UserId(http.User);
+            if (await sites.FindAsync(clientId, http.RequestAborted) is not { } site || site.OwnerUserId != userId) return NotYours();
+            var request = await AuthJson.ReadAsync<RulesRequest>(http);
+            if (request?.PhoneAllowed is not { } phone)
+                return AuthJson.BadRequest("bad_request", "Send both policies, max_auth_age and phone_allowed.");
+            if (AccountPolicies.Parse(request.AccountPolicy) is not { } account)
+                return AuthJson.BadRequest("invalid_account_policy", "Unknown account policy.");
+            if (MethodPolicies.Parse(request.MethodPolicy) is not { } method)
+                return AuthJson.BadRequest("invalid_method_policy", "Unknown method policy.");
+            if (ValidateMethod(method, request.MaxAuthAge, sms, mail) is { } error) return error;
+            if (!await store.SetRulesAsync(clientId, userId, account, method, request.MaxAuthAge, phone, http.RequestAborted)) return NotYours();
+
+            await audit.RecordAsync(userId, "oauth.rules", $"site {clientId}",
+                $"{AccountPolicies.Name(account)} {MethodPolicies.Name(method)} age={request.MaxAuthAge} phone={phone}", http.RequestAborted);
+            var client = await store.FindClientAsync(clientId, http.RequestAborted);
+            return client?.OwnerUserId == userId ? AuthJson.Ok(new ClientJson(client, site)) : NotYours();
         });
         clients.MapPut("/{clientId}/account-policy", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
@@ -126,10 +155,7 @@ internal static class ClientEndpoints
             // AUTH-58, AUTH-67: only an exact known name, a method this server can do, a positive age; else nothing changes.
             if (MethodPolicies.Parse(request?.MethodPolicy) is not { } policy)
                 return AuthJson.BadRequest("invalid_method_policy", $"The method policy must be one of {string.Join(", ", MethodPolicies.AllNames)}.");
-            if (request!.MaxAuthAge is <= 0)
-                return AuthJson.BadRequest("invalid_max_auth_age", "max_auth_age must be a number of seconds above 0, or null for the server's value.");
-            if (!MethodPolicies.IsPossible(policy, sms.IsOn, mail.IsOn))
-                return AuthJson.BadRequest("method_unavailable", Unavailable(policy, sms.IsOn, mail.IsOn));
+            if (ValidateMethod(policy, request!.MaxAuthAge, sms, mail) is { } error) return error;
             if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
                 || !await store.SetMethodPolicyAsync(clientId, userId, policy, request.MaxAuthAge, http.RequestAborted))
             {
@@ -157,10 +183,11 @@ internal static class ClientEndpoints
             var client = await store.FindClientAsync(clientId, http.RequestAborted);
             return AuthJson.Ok(new ClientJson(client!));
         });
-        clients.MapDelete("/{clientId}", async (string clientId, HttpContext http, OAuthStore store, IAuditLog audit) =>
+        clients.MapDelete("/{clientId}", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>
         {
             var userId = SessionTokens.UserId(http.User);
-            if (!await store.TurnOffAsync(clientId, userId, http.RequestAborted)) return NotYours();
+            if ((await sites.FindAsync(clientId, http.RequestAborted))?.OwnerUserId != userId
+                || !await store.TurnOffAsync(clientId, userId, http.RequestAborted)) return NotYours();
             await audit.RecordAsync(userId, "oauth.off", $"site {clientId}", null, http.RequestAborted);
             return Results.NoContent();
         });
@@ -181,6 +208,14 @@ internal static class ClientEndpoints
             await store.RemoveConsentAsync(SessionTokens.UserId(http.User), clientId, http.RequestAborted)
                 ? Results.NoContent()
                 : AuthJson.Error(StatusCodes.Status404NotFound, "not_found", "This site is not in your list."));
+    }
+
+    private static IResult? ValidateMethod(MethodPolicy policy, int? age, ISmsSender sms, IEmailSender mail)
+    {
+        if (age is <= 0)
+            return AuthJson.BadRequest("invalid_max_auth_age", "max_auth_age must be a number of seconds above 0, or null for the server's value.");
+        return MethodPolicies.IsPossible(policy, sms.IsOn, mail.IsOn) ? null
+            : AuthJson.BadRequest("method_unavailable", Unavailable(policy, sms.IsOn, mail.IsOn));
     }
 
     /// <summary>AUTH-67: why a method policy cannot be saved on this server.</summary>
