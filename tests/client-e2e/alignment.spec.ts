@@ -749,7 +749,10 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-for (const lang of ["en", "fa"] as const) {
+test.describe("CLI-192 showcase", () => {
+  // The app's service worker answers the JSON itself, past page.route.
+  test.use({ serviceWorkers: "block" });
+  for (const lang of ["en", "fa"] as const) {
   test(`CLI-184 CLI-192 showcase cards and link buttons align (${lang})`, async ({ page }) => {
     await page.addInitScript(value => localStorage.setItem("dalan.lang", value), lang);
     await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [builtFixture, builtFixture] }));
@@ -758,3 +761,4 @@ for (const lang of ["en", "fa"] as const) {
     expect(await problems(page, { rows: [".built article"], groups: [{ sel: ".built article:first-of-type .row a" }] })).toEqual([]);
   });
 }
+});

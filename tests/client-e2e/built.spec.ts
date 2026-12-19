@@ -2,6 +2,9 @@
 import { expect, test } from "@playwright/test";
 import { builtFixture as item } from "./built-fixture";
 
+// The app's service worker answers the JSON itself, past page.route.
+test.use({ serviceWorkers: "block" });
+
 test("CLI-192 a showcase with no published apps only lists bots", async ({ page }) => {
   await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [{ ...item, published: false }] }));
   const response = page.waitForResponse("**/built-with-dalan.json");
