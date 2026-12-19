@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { selectVisualCases } from "./visual-scope.mjs";
 
-test("dashboard changes select only dashboard examples", () => {
+test("login app changes include consent and ordinary dashboard changes stay scoped", () => {
+  for (const screen of ["dashboard-apps", "dashboard-create-login", "dashboard-login-app", "authorize-app"])
+    assert.ok(selectVisualCases(["client/src/loginApps.ts"]).includes(screen));
+  assert.ok(selectVisualCases(["client/src/authorize.ts"]).includes("authorize-app"));
   assert.ok(selectVisualCases(["client/src/oauthCard.ts"]).includes("dashboard-login"));
   assert.deepEqual(selectVisualCases(["client/src/settings/preferences.ts", "client/src/admin.ts"]),
     ["admin-users", "dashboard-apps", "dashboard-preferences"]);

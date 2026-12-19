@@ -6,6 +6,8 @@ import { backButton } from "../buttons.ts";
 import { adminPage, type AdminSection } from "../admin.ts";
 import { appPageScreen } from "../appPage.ts";
 import { appsScreen } from "../apps.ts";
+import { loginAppScreen } from "../loginApps.ts";
+import { isAppId } from "../oauthApps.ts";
 import type { App, Screen } from "../app.ts";
 import { botsScreen } from "../bots.ts";
 import { botPageScreen, myBotsScreen, newBotScreen } from "../builder.ts";
@@ -39,6 +41,8 @@ const admin = new Set<SectionId>(["overview", "requests", "users", "adminBots", 
 /** A workspace page is the screen it always was (its own title row, its live updates), now inside the frame. */
 function workspaceScreen(app: App, section: SectionId, sub: string | undefined): Screen {
   if (section === "chats") return botsScreen(app);
+  // CLI-190 part 2: a Login with Dalan app (`dln_…`, AUTH-56) has its own page; any other name is a site (CLI-140).
+  if (section === "apps" && sub && isAppId(sub)) return loginAppScreen(app, sub);
   if (section === "apps") return sub ? appPageScreen(app, sub) : appsScreen(app);
   if (section === "consoles") return consolesScreen(app);
   if (sub === "new") return newBotScreen(app);

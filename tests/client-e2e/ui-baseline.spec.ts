@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginFixture } from "./oauth-fixture";
+import { appConsent, appFixture, appId, appPath, loginFixture } from "./oauth-fixture";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,9 +20,14 @@ const cases: Example[] = [
   { name: "site-guide", path: "/guide/site", ready: "ol.flow", cookies: { full: "1" } },
   { name: "login", path: "/dashboard/profile", ready: ".login .card", cookies: { guest: "1" } },
   { name: "authorize", path: "/oauth/authorize", ready: ".consent-page h1" },
+  { name: "authorize-app", path: "/oauth/authorize", ready: ".consent-page h1" },
   { name: "chat-offline", path: "/@mofidbot", ready: ".offline-bar", cookies: { bot: "offline" } },
   { name: "chat", path: "/@mofidbot", ready: ".messages" },
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
+  { name: "dashboard-create-login", path: "/dashboard/apps", ready: ".login-app-new", open: ".login-app-new", cookies: { full: "1" },
+    before: { path: "/dashboard/apps", ready: ".workspace .card" } },
+  { name: "dashboard-login-app", path: appPath, ready: ".app-details", cookies: { full: "1" },
+    before: { path: "/dashboard/apps", ready: ".workspace .card" } },
   { name: "dashboard-login", path: "/dashboard/apps/mysite", ready: ".login-site", cookies: { full: "1" } },
   { name: "dashboard-preferences", path: "/dashboard/preferences", ready: ".radio-card" },
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
@@ -52,7 +57,8 @@ test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
-  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") || entry.name === "dashboard-login") {
+  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
+      entry.name.startsWith("dashboard-login") || ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
   for (const [size, lang, theme] of variants) {
@@ -90,13 +96,25 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         });
         await page.route("**/console/api/sessions", route => route.fulfill({ json: fixtureSessions(lang as "en" | "fa") }));
       }
-      const before = beforeRoot ? entry.before : undefined;
+      const appScreen = entry.name === "dashboard-create-login" || entry.name === "dashboard-login-app";
+      const consentAppName = lang === "fa" ? "کلاس زبان" : "Language class";
+      if (entry.name === "authorize-app") await appConsent(page, consentAppName);
+      // Only fall back to the list on revisions that predate standalone clients.
+      const before = beforeRoot && !(appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ? entry.before : undefined;
+      if (["dashboard-apps", "dashboard-create-login", "dashboard-login-app"].includes(entry.name)) {
+        await page.route("**/api/oauth/apps", route => route.fulfill({ json: { apps: [appFixture()] } }));
+        await page.route("**/api/oauth/apps/" + appId, route => route.fulfill({ json: appFixture() }));
+      }
       if (entry.name === "dashboard-login")
         await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
       await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
+      if (entry.name === "authorize-app" && !beforeRoot) {
+        await expect(page.locator(".consent .app-identity")).toContainText(consentAppName);
+        await expect(page.locator(".app-identity img")).toBeVisible();
+      }
       if (entry.activeConsole) {
         await page.locator(entry.ready).first().click();
         await page.locator("#input").fill(lang === "fa" ? "چیدمان موبایل را بررسی کن." : "Review the mobile layout.");
@@ -118,6 +136,9 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
       }
       await page.evaluate(async () => { await document.fonts.ready; });
+      if (!before && entry.name === "dashboard-create-login") {
+        await page.locator(".login-app-form").evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
       if (entry.name === "dashboard-login") {
         const focus = page.locator(beforeRoot ? ".login-site" : ".oauth-rules");
         await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));

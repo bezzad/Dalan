@@ -3,7 +3,7 @@
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
 import { expect, test, type Page } from "@playwright/test";
-import { loginFixture } from "./oauth-fixture";
+import { appFixture, loginFixture } from "./oauth-fixture";
 import { FIXED_NOW, IDS, projects, sessions } from "./session-fixture";
 
 type Lang = "en" | "fa";
@@ -317,6 +317,15 @@ for (const lang of ["en", "fa"] as const) {
       await page.goto("/dashboard/bots");
       await expect(page.locator(".bot-list li").first()).toBeVisible();
       expect(await problems(page, { rows: [".bot-list > li"], groups: [{ sel: "header .tools > *" }] }), "bots").toEqual([]);
+      const first = appFixture();
+      const second = { ...first, client_id: first.client_id.slice(0, -1) + "A", name: "نمونه", client_type: "public" };
+      await page.route("**/api/oauth/apps", route => route.fulfill({ json: { apps: [first, second] } }));
+      await page.goto("/dashboard/apps");
+      await expect(page.locator(".login-app-list .line")).toHaveCount(2);
+      expect(await problems(page, { rows: [".login-app-list .line", ".login-app-list .app-logo"] }), "login apps").toEqual([]);
+      await page.locator(".login-app-new").click();
+      await expect(page.locator(".login-app-form .choice")).toHaveCount(2);
+      expect(await problems(page, { rows: [".login-app-form .choice", ".login-app-form .app-field"] }), "app registration").toEqual([]);
       await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
       await page.goto("/dashboard/apps/mysite");
       await expect(page.locator(".oauth-rules .choice")).toHaveCount(10);

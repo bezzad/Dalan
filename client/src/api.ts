@@ -401,6 +401,34 @@ export interface LoginClient {
   phone_allowed?: boolean;
 }
 
+/** AUTH-56: a Login with Dalan app that is not a Dalan site, with its rules (AUTH-57, AUTH-58, AUTH-61). `secret` only once. */
+export interface OAuthApp {
+  client_id: string;
+  client_type: "confidential" | "public";
+  name: string | null;
+  description: string | null;
+  redirect_uris: string[];
+  post_logout_redirect_uris: string[];
+  scopes: string[];
+  /** Dalan's own address of the logo (`/oauth/apps/<id>/logo`), or null. */
+  logo: string | null;
+  created_at: string;
+  account_policy: string;
+  method_policy: string;
+  max_auth_age: number | null;
+  phone_allowed: boolean;
+  secret?: string;
+}
+
+/** AUTH-56: what the owner writes for an app; the type only at creation. */
+export interface AppDraft {
+  name: string;
+  description: string;
+  redirect_uris: string[];
+  post_logout_redirect_uris: string[];
+  scopes: string[];
+}
+
 /** AUTH-67: the owner's clients, what this server can send now and its default proof age in seconds. */
 export interface LoginClients {
   clients: LoginClient[];
@@ -412,6 +440,9 @@ export interface LoginClients {
 /** AUTH-41: what the consent screen shows. AUTH-61: the phone only when the app may ask for it; its tick starts off. */
 export interface Consent {
   client_id: string;
+  app_name?: string | null;
+  app_description?: string | null;
+  app_logo?: string | null;
   url: string;
   name: string;
   username: string | null;
@@ -661,6 +692,15 @@ export const api = {
     call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/rules`, {
       account_policy: rules.account, method_policy: rules.method, max_auth_age: rules.maxAge, phone_allowed: rules.phone,
     }),
+  /** AUTH-56: the owner's Login with Dalan apps; their rules use setLoginRules with the app's id. */
+  loginApps: async () => (await call<{ apps: OAuthApp[] }>("GET", "/api/oauth/apps")).apps,
+  loginApp: (clientId: string) => call<OAuthApp>("GET", `/api/oauth/apps/${encodeURIComponent(clientId)}`),
+  createLoginApp: (type: OAuthApp["client_type"], draft: AppDraft) => call<OAuthApp>("POST", "/api/oauth/apps", { client_type: type, ...draft }),
+  editLoginApp: (clientId: string, draft: AppDraft) => call<OAuthApp>("PUT", `/api/oauth/apps/${encodeURIComponent(clientId)}`, draft),
+  newLoginAppSecret: (clientId: string) => call<OAuthApp>("POST", `/api/oauth/apps/${encodeURIComponent(clientId)}/secret`),
+  setLoginAppLogo: (clientId: string, image: Blob) => call<OAuthApp>("PUT", `/api/oauth/apps/${encodeURIComponent(clientId)}/logo`, image),
+  removeLoginAppLogo: (clientId: string) => call<OAuthApp>("DELETE", `/api/oauth/apps/${encodeURIComponent(clientId)}/logo`),
+  deleteLoginApp: (clientId: string) => call<null>("DELETE", `/api/oauth/apps/${encodeURIComponent(clientId)}`),
   /** AUTH-41: `query` is the query of /oauth/authorize as the site sent it; answer null only asks. */
   authorize: (query: string, answer: "allow" | "deny" | null, email: boolean, phone = false) =>
     call<AuthorizeAnswer>("POST", "/oauth/authorize", { query, answer, email, phone }),

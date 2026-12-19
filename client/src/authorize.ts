@@ -168,6 +168,10 @@ export function authorizeScreen(app: App): HTMLElement {
     const items = consentItems(consent.scopes).map(key => h("li", {}, glyph(key === "consentName" ? "profile" : key === "consentOffline" ? "lock" : "key"),
       h("span", {}, key === "consentName" ? t(key).replace("{name}", consent.name) : t(key))));
     card.replaceChildren(
+      ...(consent.app_name ? [h("div", { class: "app-identity" },
+        ...(consent.app_logo ? [h("img", { class: "app-logo", src: consent.app_logo, alt: "" })] : []),
+        h("div", { class: "who" }, h("strong", { dir: "auto" }, consent.app_name),
+          ...(consent.app_description ? [h("p", { class: "note", dir: "auto" }, consent.app_description)] : [])))] : []),
       h("h1", {}, t("consentTitle").replace("{site}", "⁨" + host + "⁩")),
       h("p", { class: "note" }, t("consentAs").replace("{name}", consent.name),
         ...(consent.username ? [" ", h("bdi", { dir: "ltr" }, `@${consent.username}`)] : [])),

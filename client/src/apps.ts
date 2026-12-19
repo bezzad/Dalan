@@ -2,7 +2,7 @@
 // open, "New app" and Documentation (CLI-110). A row opens the app's own page (CLI-140, appPage.ts), where it is changed.
 // The setup steps (install, log in, keep it online) are the public guide /guide/site, not here.
 import { backButton } from "./buttons.ts";
-import { api, type MySites, type Site } from "./api.ts";
+import { api, type MySites, type OAuthApp, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { defaultSiteName, httpCommand } from "./appGuide.ts";
 import { appPath, codeBlock } from "./appPage.ts";
@@ -13,6 +13,7 @@ import { consoleGuidePath } from "./consoleGuide.ts";
 import { glyph } from "./icon.ts";
 import { builderView } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
+import { loginAppsPart } from "./loginApps.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-39: how often the list asks again, so "online" follows the agent. */
@@ -33,18 +34,22 @@ export function appsScreen(app: App): Screen {
     return { element };
   }
 
-  api.mySites().then(draw).catch(failed);
+  // Keep the site list usable if the independent app request fails.
+  Promise.all([api.mySites(), api.loginApps().catch(failure => {
+    failed(failure);
+    return [] as OAuthApp[];
+  })]).then(([mine, apps]) => draw(mine, apps)).catch(failed);
   return { element };
 
   /** CLI-110: the sites with "New app" and Documentation, or the empty state. No setup steps: /guide/site has them. */
-  function draw(mine: MySites): void {
+  function draw(mine: MySites, apps: OAuthApp[]): void {
     const list = h("ul", { class: "rows app-list" });
     let open = false;
     const creating = newAppForm(mine, site => {
       const wasEmpty = mine.sites.length === 0;
       mine.sites = [...mine.sites.filter(other => other.id !== site.id), site].sort((a, b) => a.name.localeCompare(b.name));
+      drawList();
       if (wasEmpty) render();
-      else drawList();
     }, () => {
       open = false;
       render();
@@ -57,6 +62,7 @@ export function appsScreen(app: App): Screen {
     // CLI-150: the site guide in its AI mode; the prompt is there, not here.
     const withAi = () => aiButton(t("withAi"), () => app.go(guidePath("site", { mode: "ai" })));
     const docs = () => docsMenu("apps", t, path => app.go(path));
+    const login = loginAppsPart(app, apps, render);
     // CLI-162: the console of this PC, from its guide (one ready command).
     const consoleButton = () => h("button", { type: "button", class: "console-open", onclick: () => app.go(consoleGuidePath) },
       glyph("terminal"), h("span", {}, t("consoleButton")));
@@ -64,14 +70,14 @@ export function appsScreen(app: App): Screen {
     function render(): void {
       const off = mine.domain === "" ? [h("p", { class: "note", role: "status" }, t("sitesOff"))] : [];
       if (!open) creating.reset();
-      if (mine.sites.length === 0 && !open) {
+      if (mine.sites.length === 0 && !open && !login.busy) {
         element.replaceChildren(title(), body);
-        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), withAi(), consoleButton(), docs()));
+        body.replaceChildren(...off, emptyState("apps", t("appsEmptyTitle"), t("appsEmptyText"), create(), withAi(), consoleButton(), login.button(), docs()));
         return;
       }
-      element.replaceChildren(title(create(), withAi(), consoleButton(), docs()), body);
-      body.replaceChildren(...off, ...(open ? [creating.element] : []),
-        ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list)] : []));
+      element.replaceChildren(title(create(), withAi(), consoleButton(), ...(login.form ? [] : [login.button()]), docs()), body);
+      body.replaceChildren(...off, ...(login.form ? [login.form] : []), ...(open ? [creating.element] : []),
+        ...(mine.sites.length > 0 ? [h("section", { class: "card" }, list)] : []), ...login.parts());
     }
     // The list follows the agent while this screen is open; it stops when the screen is gone.
     const timer = setInterval(() => {
@@ -82,8 +88,8 @@ export function appsScreen(app: App): Screen {
       api.mySites().then(fresh => {
         const emptied = (mine.sites.length === 0) !== (fresh.sites.length === 0);
         mine.sites = fresh.sites;
+        drawList();
         if (emptied) render();
-        else drawList();
       }).catch(() => { /* the next round tries again */ });
     }, refreshMs);
     // CLI-39: only the header of each app; the whole row opens its page. The address is text: a link holds no other link.

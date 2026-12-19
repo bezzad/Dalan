@@ -113,18 +113,25 @@ export function previewSteps(values: PolicyValues): TextKey[] {
   return steps;
 }
 
+const siteDataScopes = ["profile", "email", "phone"];
+
 /** AUTH-61, AUTH-68, AUTH-70: the claims an ID token may carry with these rules. `issuer` names the policy claim. */
-export function previewClaims(values: PolicyValues, issuer: string): string[] {
+export function previewClaims(values: PolicyValues, issuer: string, scopes: readonly string[] = siteDataScopes): string[] {
   const claims = ["iss", "sub", "aud", "exp", "iat", "nbf", "nonce", "auth_time", "acr", "amr"];
-  claims.push("name", "preferred_username", "email", "email_verified");
-  if (values.phone) claims.push("phone_number", "phone_number_verified");
+  if (scopes.includes("profile")) claims.push("name", "preferred_username");
+  if (scopes.includes("email")) claims.push("email", "email_verified");
+  if (values.phone && scopes.includes("phone")) claims.push("phone_number", "phone_number_verified");
   claims.push(`${issuer.replace(/\/+$/, "")}/policy`);
   return claims;
 }
 
 /** AUTH-43, AUTH-61: the personal data the app may get, each only with its scope and the person's Allow. */
-export function previewData(values: PolicyValues): TextKey[] {
-  return ["dataId", "dataName", "dataEmail", values.phone ? "dataPhone" : "dataNoPhone", "dataPolicy"];
+export function previewData(values: PolicyValues, scopes: readonly string[] = siteDataScopes): TextKey[] {
+  const data: TextKey[] = ["dataId"];
+  if (scopes.includes("profile")) data.push("dataName");
+  if (scopes.includes("email")) data.push("dataEmail");
+  data.push(values.phone && scopes.includes("phone") ? "dataPhone" : "dataNoPhone", "dataPolicy");
+  return data;
 }
 
 /** Whether the form differs from the saved rules (the Save button is primary only then, CLI-77). */

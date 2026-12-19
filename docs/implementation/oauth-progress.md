@@ -55,7 +55,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
 | Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
 | Access log / audit | Done | every authorize, token, userinfo call in the access log; client on, off, new secret in the audit log |
-| Developer dashboard | Partial | per site (CLI-97, CLI-190 part 1): switch, client id, endpoints, new secret, both policies, code age, phone switch, summary and preview; apps have the owner API (AUTH-56), their screens are CLI-190 part 2 |
+| Developer dashboard | Implemented (CLI-190) | Site switches, standalone app management, credentials, rules, scope-aware preview and client-specific connection instructions |
 | Public docs | Partial | `/guide/login` and `/llms.txt` with short examples (Node, Python, PHP, PocketBase) |
 | Built with Dalan | Missing | the showcase lists bots only (CLI-28) |
 
@@ -225,8 +225,7 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
   - Contradictions (AUTH-67): `GET /api/oauth/clients` now also answers `methods {sms, email}` and `fresh_proof_seconds`; a
     method this server cannot do is a disabled card with its reason and is never sent. The server still refuses it
     (`method_unavailable`, mapped to a text). A saved rule that became impossible shows a warning on the card.
-  - Pending AUTH-56 (no standalone app backend): separate app registration, editable name, logo, description, exact return and
-    logout addresses, per-app scope lists, public clients and app deletion. Site clients use their site name as client id.
+  - Site clients use their site name as client id.
     The active return origins are from the same site directory as authorize. Localhost over HTTP is also accepted for tests.
   - Tests: `client/tests/oauthPolicy.test.ts` (choices, truth table = server, code age, summary/preview, Save state, helpers),
     `tests/client-e2e/oauthRules.spec.ts` (credentials, save, errors, Persian digits, alignment and fit at 320/375/740/1280 px,
@@ -264,14 +263,22 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
     logout, logo, AUTH-57 per app, migration and rollback). The AUTH-56 placeholder is removed; the revoke discovery test now
     lists `none`.
 
+- Independent app dashboard (CLI-190 part 2, task 4.1b). My apps registers public or confidential clients and opens
+  `/dashboard/apps/<client_id>` for each owner. The app API handles details, exact addresses, scopes, logo, secret and
+  deletion. Registration shows a confidential app's one-time secret before uploading the logo. The owner can still
+  copy it if the upload stalls or fails. Field errors from the server keep the draft and focus the affected field.
+  The rules use the existing client endpoint. The preview follows the selected scopes and the phone switch.
+  Consent shows the app identity together with the actual return host.
+  Coverage lives in `client/tests/oauthApps.test.ts` and `tests/client-e2e/oauthApps.spec.ts`. The advisory captures
+  include `dashboard-apps`, `dashboard-create-login`, `dashboard-login-app`, `authorize-app`, the site rules and the gallery.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
 1. Provider core: apps are done (AUTH-56). Left: `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
 2. Done: claims, `phone`, policy claim, refresh, revoke, account events and both dashboard policies for site clients.
 3. Done: logout (AUTH-64) and key rotation (AUTH-65).
-4. Dashboard for apps (CLI-190 part 2, after AUTH-56: name, logo, description, addresses, scopes, type, Delete), public docs with
-   CI-run examples (CLI-191), Built with Dalan (CLI-192). Part 1 (site clients) is done.
+4. Public docs with CI-run examples (CLI-191) and Built with Dalan (CLI-192).
 5. Levelwise integration from the public docs only; doc feedback loop; unpublished showcase example; Dalan
    completion gate; final report. Never touch Valorians.
 
@@ -376,9 +383,7 @@ Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-CLI-190 part 2 (next thread): My apps screens for apps on the owner API above (list, New app with type, name, description,
-logo, return and logout addresses, scopes, Delete; the rules form of part 1 reused). Then AUTH-66 and AUTH-71 in place of
-their placeholders. m316 stays open until every part is done.
+After the app dashboard lands, replace the AUTH-66 and AUTH-71 placeholders. Keep m316 open until every part is done.
 
 ## Decisions and rationale (log)
 
