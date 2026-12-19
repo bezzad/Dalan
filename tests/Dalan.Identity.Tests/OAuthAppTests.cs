@@ -321,7 +321,7 @@ public class OAuthAppTests(PostgresServer postgres)
         var withNew = await AppTokenAsync(app, clientId, await CodeAsync(browser, Query(clientId, Callback)), secret);
 
         Assert.NotEqual(old, secret);
-        Assert.Equal(HttpStatusCode.BadRequest, withOld.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, withOld.StatusCode);
         Assert.Equal(HttpStatusCode.OK, withNew.StatusCode);
         Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
             $"SELECT count(*) FROM admin.audit_log WHERE action = 'oauth.secret' AND target = 'app {clientId}'"));
@@ -348,7 +348,8 @@ public class OAuthAppTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, info.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, code.StatusCode);
+        // AUTH-66: a deleted app is an unknown client.
+        Assert.Equal(HttpStatusCode.Unauthorized, code.StatusCode);
         Assert.Equal("invalid_client", await ErrorCodeAsync(login));
         Assert.Empty(allowed.GetProperty("sites").EnumerateArray());
         foreach (var table in new[] { "oauth_clients", "oauth_consents", "oauth_codes", "oauth_tokens", "oauth_refresh_tokens" })

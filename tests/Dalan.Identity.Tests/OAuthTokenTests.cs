@@ -512,7 +512,8 @@ public class OAuthTokenTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.Unauthorized, info.StatusCode);
         Assert.Equal(0, stored);
-        Assert.Equal("invalid_grant", await ErrorCodeAsync(refreshed));
+        // AUTH-66: a client that is off cannot prove itself any more: invalid_client; the rest is the grant: invalid_grant.
+        Assert.Equal(change == "client_off" ? "invalid_client" : "invalid_grant", await ErrorCodeAsync(refreshed));
     }
 
     [Fact]

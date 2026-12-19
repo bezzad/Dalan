@@ -165,7 +165,7 @@ public class OAuthClientTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
         Assert.Equal("invalid_client", await ErrorCodeAsync(authorize));
-        Assert.Equal(HttpStatusCode.BadRequest, token.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, token.StatusCode);
         Assert.Empty((await JsonAsync(await owner.GetAsync("/api/oauth/clients", Cancel))).GetProperty("clients").EnumerateArray());
         Assert.Equal(1, await PostgresServer.ScalarAsync<long>(app.ConnectionString,
             "SELECT count(*) FROM admin.audit_log WHERE action = 'oauth.off' AND target = 'site shop'"));
@@ -186,7 +186,7 @@ public class OAuthClientTests(PostgresServer postgres)
         var token = await TokenAsync(app, code, secret);
 
         Assert.Equal("invalid_client", await ErrorCodeAsync(authorize));
-        Assert.Equal(HttpStatusCode.BadRequest, token.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, token.StatusCode);
     }
 
     [Fact]
