@@ -404,7 +404,7 @@ async function offCentre(page: Page, tol = 1) {
 
 /* ---- CON-253: the words of every console control sit in its middle, on every page, both languages, a phone and a computer ---- */
 const PAGES = ["#sessions", "#projects", "#settings", "#settings/general", "#settings/accounts", "#settings/models", "#settings/memory",
-  "#settings/plugins", "#settings/devices", "#settings/appearance", "#settings/language", "#settings/console"];
+  "#settings/plugins", "#settings/devices", "#settings/network", "#settings/appearance", "#settings/language", "#settings/console"];
 for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
   test(`CON-253 the words of every control sit in its middle, a select too (${lang}, ${width})`, async ({ page }) => {
     test.setTimeout(90_000);
