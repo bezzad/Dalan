@@ -13,8 +13,18 @@ namespace Dalan.Identity.OAuth;
 /// </summary>
 internal sealed record ClientRow(
     string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy,
-    int? MaxAuthAge, bool PhoneAllowed)
+    int? MaxAuthAge, bool PhoneAllowed, string Kind, string ClientType, string? Name, string? Description, string[] RedirectUris,
+    string[] PostLogoutRedirectUris, string[]? AllowedScopes, bool HasLogo)
 {
+    /// <summary>AUTH-56: an app that is not a Dalan site (its own row is enough; no site is asked).</summary>
+    public bool IsApp => Kind == OAuthApps.App;
+
+    /// <summary>AUTH-56: a public app has no secret; PKCE alone binds its code.</summary>
+    public bool IsPublic => ClientType == OAuthApps.Public;
+
+    /// <summary>AUTH-56: the scopes this client may get (a site client: every scope Dalan knows).</summary>
+    public string[] Allowed => AllowedScopes ?? Scopes.All;
+
     public global::Dalan.Identity.OAuth.AccountPolicy? Policy() => AccountPolicies.Parse(AccountPolicy);
 
     public global::Dalan.Identity.OAuth.MethodPolicy? Methods() => MethodPolicies.Parse(MethodPolicy);
@@ -66,7 +76,9 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed FROM identity.oauth_clients WHERE client_id = {clientId}
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed, kind,
+                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo
+            FROM identity.oauth_clients WHERE client_id = {clientId}
             """).FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -74,8 +86,10 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
-            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed FROM identity.oauth_clients
-            WHERE owner_user_id = {ownerUserId} ORDER BY client_id
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed, kind,
+                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo
+            FROM identity.oauth_clients
+            WHERE owner_user_id = {ownerUserId} AND kind = 'site' ORDER BY client_id
             """).ToListAsync(cancellationToken);
     }
 
@@ -93,7 +107,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             ON CONFLICT (client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, secret_hash = EXCLUDED.secret_hash,
                 created_at = EXCLUDED.created_at, account_policy = DEFAULT,
                 method_policy = DEFAULT, max_auth_age = NULL, phone_allowed = DEFAULT
-            WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id
+            WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id AND identity.oauth_clients.kind = 'site'
             """, cancellationToken);
         if (changed == 0) return null;
         // AUTH-63: a name taken again by a new owner starts with no tokens of the old one.
@@ -108,7 +122,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var changed = await db.Database.ExecuteSqlAsync($"""
             UPDATE identity.oauth_clients SET secret_hash = {Hash(secret)}
-            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
+            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId} AND client_type = 'confidential'
             """, cancellationToken);
         return changed == 0 ? null : secret;
     }
@@ -172,7 +186,8 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var off = await db.Database.ExecuteSqlAsync(
-            $"DELETE FROM identity.oauth_clients WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}", cancellationToken) > 0;
+            $"DELETE FROM identity.oauth_clients WHERE client_id = {clientId} AND owner_user_id = {ownerUserId} AND kind = 'site'",
+            cancellationToken) > 0;
         if (off) await EndClientTokensAsync(db, clientId, cancellationToken);
         return off;
     }
@@ -434,4 +449,88 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     /// <summary>The key of an authorize request.</summary>
     public static byte[] RequestKey(string clientId, string redirectUri, string? state, string challenge) =>
         SHA256.HashData(Encoding.UTF8.GetBytes($"{clientId}\n{redirectUri}\n{state}\n{challenge}"));
+
+    /// <summary>AUTH-56: <c>dln_</c> and 22 base64url characters (128 random bits).</summary>
+    public static string NewAppId() => OAuthApps.IdPrefix + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+
+    /// <summary>
+    /// AUTH-56: a new app of <paramref name="ownerUserId"/>: its id and, for a confidential app, its secret (once). Null when
+    /// the owner has <paramref name="maxApps"/> apps already.
+    /// </summary>
+    public async Task<(string ClientId, string? Secret)?> CreateAppAsync(
+        long ownerUserId, AppFields fields, bool isPublic, int maxApps, CancellationToken cancellationToken)
+    {
+        var clientId = NewAppId();
+        var secret = isPublic ? null : NewSecret();
+        // A public app keeps an empty hash: no secret ever matches it.
+        byte[] hash = secret is null ? [] : Hash(secret);
+        var type = isPublic ? OAuthApps.Public : OAuthApps.Confidential;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var made = await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO identity.oauth_clients (client_id, owner_user_id, secret_hash, created_at, kind, client_type, name, description,
+                redirect_uris, post_logout_redirect_uris, allowed_scopes)
+            SELECT {clientId}, {ownerUserId}, {hash}, {time.GetUtcNow()}, 'app', {type}, {fields.Name}, CAST({fields.Description} AS text),
+                {fields.RedirectUris}, {fields.PostLogoutRedirectUris}, {fields.Scopes}
+            WHERE (SELECT count(*) FROM identity.oauth_clients WHERE owner_user_id = {ownerUserId} AND kind = 'app') < {maxApps}
+            """, cancellationToken);
+        return made == 0 ? null : (clientId, secret);
+    }
+
+    public async Task<List<ClientRow>> AppsOfAsync(long ownerUserId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.SqlQuery<ClientRow>($"""
+            SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed, kind,
+                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo
+            FROM identity.oauth_clients WHERE owner_user_id = {ownerUserId} AND kind = 'app' ORDER BY created_at, client_id
+            """).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>AUTH-56: the owner's app, or null (another owner's app is as if it did not exist).</summary>
+    public async Task<ClientRow?> AppOfAsync(string clientId, long ownerUserId, CancellationToken cancellationToken) =>
+        await FindClientAsync(clientId, cancellationToken) is { IsApp: true } app && app.OwnerUserId == ownerUserId ? app : null;
+
+    /// <summary>AUTH-56: new name, description, addresses and scopes; false when the owner has no such app.</summary>
+    public async Task<bool> EditAppAsync(string clientId, long ownerUserId, AppFields fields, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET name = {fields.Name}, description = {fields.Description}, redirect_uris = {fields.RedirectUris},
+                post_logout_redirect_uris = {fields.PostLogoutRedirectUris}, allowed_scopes = {fields.Scopes}
+            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId} AND kind = 'app'
+            """, cancellationToken) > 0;
+    }
+
+    /// <summary>AUTH-56, AUTH-63: the app goes, and with it every consent, code and token it had, at once.</summary>
+    public async Task<bool> DeleteAppAsync(string clientId, long ownerUserId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var gone = await db.Database.ExecuteSqlAsync(
+            $"DELETE FROM identity.oauth_clients WHERE client_id = {clientId} AND owner_user_id = {ownerUserId} AND kind = 'app'",
+            cancellationToken) > 0;
+        if (!gone) return false;
+        await db.Database.ExecuteSqlAsync($"DELETE FROM identity.oauth_consents WHERE client_id = {clientId}", cancellationToken);
+        await EndClientTokensAsync(db, clientId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>AUTH-56: sets (or with null, removes) the app's logo; false when the owner has no such app.</summary>
+    public async Task<bool> SetLogoAsync(string clientId, long ownerUserId, LogoRow? logo, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET logo = {logo?.Logo}, logo_type = {logo?.LogoType}
+            WHERE client_id = {clientId} AND owner_user_id = {ownerUserId} AND kind = 'app'
+            """, cancellationToken) > 0;
+    }
+
+    public async Task<LogoRow?> LogoAsync(string clientId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Database.SqlQuery<LogoRow>($"""
+            SELECT logo, logo_type FROM identity.oauth_clients WHERE client_id = {clientId} AND kind = 'app' AND logo IS NOT NULL
+            """).FirstOrDefaultAsync(cancellationToken);
+    }
 }

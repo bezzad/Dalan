@@ -25,7 +25,7 @@ internal sealed record AuthorizeRequest(string? Query, string? Answer, bool Emai
 /// </summary>
 internal sealed record ConsentJson(
     string ClientId, string Url, string Name, string? Username, string? Email, string[] Scopes, bool AskEmail, string? Phone = null,
-    bool AskPhone = false);
+    bool AskPhone = false, string? AppName = null, string? AppDescription = null, string? AppLogo = null);
 
 internal sealed record ConsentAnswer(ConsentJson Consent);
 
@@ -63,20 +63,43 @@ internal static partial class AuthorizeEndpoints
         var query = QueryHelpers.ParseQuery(text);
         var clientId = One(query, "client_id");
         var redirect = One(query, "redirect_uri");
-        var site = clientId is null ? null : await sites.FindAsync(clientId, http.RequestAborted);
-        var client = site is null ? null : await store.FindClientAsync(clientId!, http.RequestAborted);
-        var clientOn = client is not null && client.OwnerUserId == site!.OwnerUserId;
-        // SITE-39: a site in mode passkey takes its proxy's return too, only to add a passkey of its owner.
-        var passkeySite = site?.PasskeyAddLoginMinutes is not null;
-        if (site is null || (!clientOn && !site.ProxyLogin && !passkeySite)) return BadClient();
+        var row = clientId is null ? null : await store.FindClientAsync(clientId, http.RequestAborted);
+        SiteLoginInfo? site = null;
+        ClientRow? client;
+        bool clientOn;
+        ReturnKind kind;
+        string siteUrl;
+        long ownerUserId;
+        if (row is { IsApp: true })
+        {
+            // AUTH-56: an app returns only to one of its registered addresses, exactly (a loopback one on any port).
+            if (!OAuthApps.Matches(redirect, row.RedirectUris))
+            {
+                return AuthJson.BadRequest("invalid_redirect_uri",
+                    "This login may return only to an address registered for this app. Its owner adds it in My apps.");
+            }
 
-        // AUTH-55: the site's own host or one of its active own domains.
-        var (kind, siteUrl) = ReturnAddress.Check(redirect, [site.Url, .. site.OtherUrls ?? []]);
-        if (kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin && !passkeySite))
-            return AuthJson.BadRequest("invalid_redirect_uri",
-                $"This login may return only to {site.Url}/... or http://localhost. The site must send another redirect_uri.");
-        if (kind != ReturnKind.Proxy && !clientOn) return BadClient();
-        var addingPasskey = kind == ReturnKind.Proxy && !site.ProxyLogin;
+            (client, clientOn, kind, siteUrl, ownerUserId) = (row, true, ReturnKind.Site, OAuthApps.Origin(redirect!), row.OwnerUserId);
+        }
+        else
+        {
+            site = clientId is null ? null : await sites.FindAsync(clientId, http.RequestAborted);
+            client = site is null ? null : row;
+            clientOn = client is not null && client.OwnerUserId == site!.OwnerUserId;
+            // SITE-39: a site in mode passkey takes its proxy's return too, only to add a passkey of its owner.
+            var passkeySite = site?.PasskeyAddLoginMinutes is not null;
+            if (site is null || (!clientOn && !site.ProxyLogin && !passkeySite)) return BadClient();
+
+            // AUTH-55: the site's own host or one of its active own domains.
+            (kind, siteUrl) = ReturnAddress.Check(redirect, [site.Url, .. site.OtherUrls ?? []]);
+            if (kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin && !passkeySite))
+                return AuthJson.BadRequest("invalid_redirect_uri",
+                    $"This login may return only to {site.Url}/... or http://localhost. The site must send another redirect_uri.");
+            if (kind != ReturnKind.Proxy && !clientOn) return BadClient();
+            ownerUserId = site.OwnerUserId;
+        }
+
+        var addingPasskey = kind == ReturnKind.Proxy && !site!.ProxyLogin;
 
         // From here the return address is the site's own, so errors go back to it (RFC 6749 section 4.1.2.1).
         var state = One(query, "state");
@@ -122,7 +145,8 @@ internal static partial class AuthorizeEndpoints
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, http.RequestAborted);
         if (user is null) return AuthJson.Unauthorized();
 
-        var granted = Scopes.Known(scopes);
+        // AUTH-56: an app gets only the scopes its owner allowed (a site client: all of them).
+        var granted = clientOn ? [.. Scopes.Known(scopes).Where(client!.Allowed.Contains)] : Scopes.Known(scopes);
         var askEmail = granted.Contains(Scopes.Email) && user.Email is not null;
         // AUTH-61: the phone only with its scope, the app's switch and (below) the user's tick.
         var askPhone = granted.Contains(Scopes.Phone) && clientOn && client!.PhoneAllowed && user.Phone is not null;
@@ -132,10 +156,10 @@ internal static partial class AuthorizeEndpoints
         if (addingPasskey)
         {
             // SITE-39: only the owner, with a fresh login in this browser; no consent, the site is the owner's own.
-            if (userId != site.OwnerUserId)
+            if (userId != ownerUserId)
                 return AuthJson.Error(StatusCodes.Status403Forbidden, "owner_only", "Only the owner of this site can add a passkey to it.");
             var loggedIn = await sessions.LoginTimeAsync(http, userId);
-            if (loggedIn is null || loggedIn < time.GetUtcNow().AddMinutes(-site.PasskeyAddLoginMinutes!.Value))
+            if (loggedIn is null || loggedIn < time.GetUtcNow().AddMinutes(-site!.PasskeyAddLoginMinutes!.Value))
                 return AuthJson.Error(StatusCodes.Status401Unauthorized, "fresh_login_required", "Log in to Dalan again to add a passkey.");
             email = false;
         }
@@ -193,12 +217,13 @@ internal static partial class AuthorizeEndpoints
             {
                 case null:
                     var consent = await store.FindConsentAsync(userId, clientId!, http.RequestAborted);
-                    if (consent is null || consent.OwnerUserId != site.OwnerUserId || !Scopes.Covers(consent.Scopes, granted)
+                    if (consent is null || consent.OwnerUserId != ownerUserId || !Scopes.Covers(consent.Scopes, granted)
                         || prompt.Contains("consent"))
                     {
                         if (silent) return await EndAsync(store, key, redirect!, state, "consent_required", http);
                         return AuthJson.Ok(new ConsentAnswer(new ConsentJson(clientId!, siteUrl, user.DisplayName, user.Username,
-                            user.Email, granted, askEmail, askPhone ? user.Phone : null, askPhone)));
+                            user.Email, granted, askEmail, askPhone ? user.Phone : null, askPhone, AppOf(client)?.Name, AppOf(client)?.Description,
+                            AppOf(client) is { HasLogo: true } ? OAuthApps.LogoPath(clientId!) : null)));
                     }
 
                     email = consent.Email && askEmail;
@@ -207,7 +232,7 @@ internal static partial class AuthorizeEndpoints
                 case "allow":
                     email = body.Email && askEmail;
                     phone = body.Phone && askPhone;
-                    await store.SaveConsentAsync(userId, clientId!, site.OwnerUserId, string.Join(' ', granted), email, phone,
+                    await store.SaveConsentAsync(userId, clientId!, ownerUserId, string.Join(' ', granted), email, phone,
                         http.RequestAborted);
                     break;
                 default:
@@ -232,6 +257,9 @@ internal static partial class AuthorizeEndpoints
         await store.EndRequestAsync(key, http.RequestAborted);
         return Back(redirect, state, error);
     }
+
+    /// <summary>AUTH-56: the client when it is an app, so the consent shows its own name, description and logo.</summary>
+    private static ClientRow? AppOf(ClientRow? client) => client is { IsApp: true } ? client : null;
 
     private static IResult BadClient() => AuthJson.BadRequest("invalid_client",
         "This site has not turned on Login with Dalan, or it is not a site of Dalan. Its owner can turn it on in My apps.");

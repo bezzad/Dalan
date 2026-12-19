@@ -198,7 +198,7 @@ public class OAuthTokenTests(PostgresServer postgres)
         }
 
         Assert.Equal($"{Issuer}/oauth/revoke", discovery.GetProperty("revocation_endpoint").GetString());
-        Assert.Equal(["client_secret_basic", "client_secret_post"], List("revocation_endpoint_auth_methods_supported"));
+        Assert.Equal(["client_secret_basic", "client_secret_post", "none"], List("revocation_endpoint_auth_methods_supported"));
     }
 
     // ---- AUTH-62 refresh tokens ----

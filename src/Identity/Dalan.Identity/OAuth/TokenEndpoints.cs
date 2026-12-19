@@ -71,7 +71,8 @@ internal static class TokenEndpoints
     /// <summary>AUTH-70: the name of the policy claim: Dalan's issuer plus <c>/policy</c> (<c>https://dalanet.ir/policy</c>).</summary>
     public static string PolicyClaim(string issuer) => $"{issuer}/policy";
 
-    private static readonly string[] ClientAuthMethods = ["client_secret_basic", "client_secret_post"];
+    /// <summary>AUTH-56: <c>none</c> for a public app (PKCE only).</summary>
+    private static readonly string[] ClientAuthMethods = ["client_secret_basic", "client_secret_post", "none"];
 
     private static DiscoveryJson Discovery(string issuer) => new(
         issuer, $"{issuer}/oauth/authorize", $"{issuer}/oauth/token", $"{issuer}/oauth/userinfo", $"{issuer}/oauth/jwks",
@@ -118,7 +119,7 @@ internal static class TokenEndpoints
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
         // AUTH-57: checked again here, so a policy made stronger, or a contact removed, after the code stops the tokens.
         if (user is null) return BadGrant();
-        if (PolicyRefusal(client, user, row.Acr) is { } refusal) return refusal;
+        if (PolicyRefusal(client, user, row.Acr, row.Scopes) is { } refusal) return refusal;
 
         var family = OAuthStore.Hash(code);
         var phone = row.Phone && client.PhoneAllowed;
@@ -156,7 +157,7 @@ internal static class TokenEndpoints
         var consent = user is null ? null : await store.FindConsentAsync(user.Id, client.ClientId, http.RequestAborted);
         if (user is null || consent is null || consent.OwnerUserId != client.OwnerUserId || !Scopes.Covers(consent.Scopes, row.Scopes.Split(' ')))
             return BadRefresh();
-        if (PolicyRefusal(client, user, row.Acr) is { } refusal) return refusal;
+        if (PolicyRefusal(client, user, row.Acr, row.Scopes) is { } refusal) return refusal;
 
         // AUTH-61, AUTH-63: a tick taken back on the consent, or the app's phone switch turned off, stops that claim.
         var email = row.Email && consent.Email;
@@ -169,8 +170,11 @@ internal static class TokenEndpoints
     }
 
     /// <summary>AUTH-57, AUTH-58: the account must meet the client's account policy now, and the login its method policy now.</summary>
-    private static IResult? PolicyRefusal(ClientRow client, User user, string? acr)
+    private static IResult? PolicyRefusal(ClientRow client, User user, string? acr, string scopes)
     {
+        // AUTH-56: an app whose owner took a scope away gives it no more.
+        if (!Scopes.Covers(string.Join(' ', client.Allowed), scopes.Split(' ')))
+            return Error("invalid_grant", "This app may no longer ask for one of these scopes. Log the person in again.");
         if (client.Policy() is not { } policy || !AccountPolicies.IsMet(policy, user))
             return Error("invalid_grant", "The account no longer meets this client's account policy. Log the person in again.");
         // AUTH-58: a method policy made stronger after the login needs a new login.
@@ -255,16 +259,15 @@ internal static class TokenEndpoints
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var user = row is null ? null
             : await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
-        var site = row is null ? null : await sites.FindAsync(row.ClientId, http.RequestAborted);
-        var client = row is null ? null : await store.FindClientAsync(row.ClientId, http.RequestAborted);
-        if (row is null || user is null || site is null || client is null || client.OwnerUserId != site.OwnerUserId)
+        var client = row is null ? null : await OAuthApps.LiveAsync(store, sites, row.ClientId, http.RequestAborted);
+        if (row is null || user is null || client is null)
         {
             http.Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
             return Results.Json(new OAuthErrorJson("invalid_token", "The access token is wrong or has ended. Log the person in again."),
                 AuthJson.Options, statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        await accessLog.RecordAsync(AccessActor.User, site.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
+        await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
             http.RequestAborted);
         // AUTH-63: the account as it is now: a changed, removed or no longer verified contact shows at once.
         return Results.Json(Claims(key, Issuer(configuration), client, user, row.Scopes, row.Email, row.Phone && client.PhoneAllowed, row.Acr),
@@ -318,17 +321,16 @@ internal static class TokenEndpoints
 
     /// <summary>
     /// AUTH-42: the client of this call (its site still the owner's) when its secret matches; else null. RFC 6749 section
-    /// 2.3.1: Basic auth or the form.
+    /// 2.3.1: Basic auth or the form. AUTH-56: a public app sends only its <c>client_id</c> (PKCE binds its code); a secret
+    /// sent for it is refused, so a wrong setup is seen at once.
     /// </summary>
     private static async Task<ClientRow?> ClientAsync(HttpContext http, IFormCollection form, OAuthStore store, ISiteDirectory sites)
     {
         var (clientId, secret) = ClientOf(http, form);
-        var client = clientId is null ? null : await store.FindClientAsync(clientId, http.RequestAborted);
-        var site = client is null ? null : await sites.FindAsync(client.ClientId, http.RequestAborted);
-        return client is null || site is null || site.OwnerUserId != client.OwnerUserId || secret is null
-            || !CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash)
-            ? null
-            : client;
+        var client = clientId is null ? null : await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
+        if (client is null) return null;
+        if (client.IsPublic) return secret is null ? client : null;
+        return secret is not null && CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash) ? client : null;
     }
 
     /// <summary>RFC 6749 section 2.3.1: Basic auth (each part form-encoded), or client_id and client_secret in the form.</summary>
@@ -341,7 +343,8 @@ internal static class TokenEndpoints
             {
                 var pair = Encoding.UTF8.GetString(Convert.FromBase64String(header[6..].Trim()));
                 var colon = pair.IndexOf(':', StringComparison.Ordinal);
-                return colon < 0 ? (null, null) : (Uri.UnescapeDataString(pair[..colon]), Uri.UnescapeDataString(pair[(colon + 1)..]));
+                return colon < 0 ? (null, null)
+                    : (NullIfEmpty(Uri.UnescapeDataString(pair[..colon])), NullIfEmpty(Uri.UnescapeDataString(pair[(colon + 1)..])));
             }
             catch (FormatException)
             {

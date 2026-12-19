@@ -9,10 +9,6 @@ public sealed class OAuthIdpPendingTests
     private const string Pending = "m316: rule written, not built yet (docs/implementation/oauth-progress.md)";
 
     [Fact(Skip = Pending)]
-    [Trait("Rule", "AUTH-56")]
-    public static void AUTH56_apps_that_are_not_sites() { }
-
-    [Fact(Skip = Pending)]
     [Trait("Rule", "AUTH-66")]
     public static void AUTH66_hardening() { }
 

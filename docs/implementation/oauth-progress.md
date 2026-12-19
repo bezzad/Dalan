@@ -30,10 +30,10 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | PKCE S256 | Done, required | 43-char challenge, verifier 43–128, constant-time compare |
 | Code one use, expiry, replay | Done | 60 s (`Identity:OAuthCodeSeconds`), hashed; second use deletes its tokens |
 | Token endpoint | Partial | `authorization_code` and `refresh_token` (AUTH-62); wrong client auth still answers 400 `invalid_grant`, RFC says 401 `invalid_client` (AUTH-66) |
-| Confidential client auth | Done | `client_secret_basic`, `client_secret_post`; secret SHA-256 |
-| Public clients | Missing | every client must send a secret (only the in-process proxy has none) |
-| Clients outside Dalan sites | Missing | client id = site name; return address only on the site's host, its own domains or `http://localhost` |
-| Return address check | Done for sites | prefix of the site URL + parsed check; not an exact registered-list match |
+| Confidential client auth | Done | `client_secret_basic`, `client_secret_post`; secret SHA-256 (sites and confidential apps) |
+| Public clients | Done (AUTH-56) | apps of type `public`: `client_id` only (`none` in discovery), PKCE binds the code; a sent secret is refused |
+| Clients outside Dalan sites | Done (AUTH-56) | apps: `dln_` id, owner API `/api/oauth/apps`, name, description, logo, allowed scopes; site clients unchanged |
+| Return address check | Done | sites: prefix of the site URL + parsed check; apps: exact registered strings, loopback `http` on any port (`OAuth/OAuthApps.cs`) |
 | ID token | Done (AUTH-61, AUTH-68, AUTH-70) | ES256; `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, `auth_time`, `acr`, `amr`, profile, email, phone, policy claim; no `azp` (one audience) |
 | Access token | Done, opaque | hashed, 10 min (`Identity:OAuthTokenMinutes`); keep opaque |
 | UserInfo | Done | GET/POST, Bearer; current account values within consent; policy claim (AUTH-70) |
@@ -45,17 +45,17 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Scopes | Done (AUTH-61, AUTH-62) | `openid`, `profile`, `email`, `phone` (app switch + tick), `offline_access`; unknown scopes dropped |
 | Refresh tokens | Done (AUTH-62) | opaque, hashed, rotated, family = code, replay ends the family, absolute life |
 | Revocation (RFC 7009) | Done (AUTH-63) | `POST /oauth/revoke`; consent removal, client off, suspension end tokens at once |
-| Logout / end session | Done for site clients (AUTH-64) | `/oauth/logout` page + `POST /oauth/logout`; return address = the site's addresses (apps: exact, with AUTH-56) |
+| Logout / end session | Done (AUTH-64, AUTH-56) | `/oauth/logout` page + `POST /oauth/logout`; return address = the site's addresses, or an app's registered logout addresses (exact) |
 | `prompt` | Done (AUTH-59, AUTH-69) | `none` (no screen; `login_required`, `consent_required`, `interaction_required`), `login`, `consent`; `none` with another value is `invalid_request` |
 | `max_age`, `acr_values` | Done (AUTH-59) | `acr_values` of this issuer only make the method policy stronger; others ignored |
 | `auth_time`, `amr`, `acr` | Done (AUTH-68) | proof log `identity.session_proofs`; kept on the code; ID token only (userinfo does not repeat them) |
-| Account policy | Done for site clients (AUTH-57) | `OAuth/AccountPolicy.cs`; checked at authorize and token; checked again on each refresh (AUTH-62) |
-| Method policy, step-up | Done for site clients (AUTH-58, AUTH-60, AUTH-67) | `OAuth/MethodPolicy.cs`, `OAuth/MissingSteps.cs`, `POST /api/account/proof` |
+| Account policy | Done (AUTH-57, sites and apps) | `OAuth/AccountPolicy.cs`; checked at authorize and token; checked again on each refresh (AUTH-62) |
+| Method policy, step-up | Done (AUTH-58, AUTH-60, AUTH-67, sites and apps) | `OAuth/MethodPolicy.cs`, `OAuth/MissingSteps.cs`, `POST /api/account/proof` |
 | `iss` in the authorization response (RFC 9207) | Missing | — |
 | CSRF on the consent post | Done | Origin check + SameSite=Strict session cookie |
 | Rate limits on OAuth endpoints | Not found | the password and SMS doors have their own limiters; no limiter seen on `/oauth/*` (verify before building AUTH-66) |
 | Access log / audit | Done | every authorize, token, userinfo call in the access log; client on, off, new secret in the audit log |
-| Developer dashboard | Partial | per site (CLI-97, CLI-190 part 1): switch, client id, endpoints, new secret, both policies, code age, phone switch, summary and preview; no apps yet |
+| Developer dashboard | Partial | per site (CLI-97, CLI-190 part 1): switch, client id, endpoints, new secret, both policies, code age, phone switch, summary and preview; apps have the owner API (AUTH-56), their screens are CLI-190 part 2 |
 | Public docs | Partial | `/guide/login` and `/llms.txt` with short examples (Node, Python, PHP, PocketBase) |
 | Built with Dalan | Missing | the showcase lists bots only (CLI-28) |
 
@@ -233,11 +233,41 @@ New settings (rule 4, defaults from these decisions): `Identity:OAuthFreshProofS
     both languages and themes), `alignment.spec.ts`, `OAuthMethodPolicyTests.AUTH67_*`, Development gallery and the
     `dashboard-login` visual fixture. The CLI-190 placeholder is removed.
 
+- Apps that are not Dalan sites (AUTH-56, AUTH-57 for apps), milestone "provider core: apps" (backend only; the screens are
+  CLI-190 part 2):
+  - Same table: `identity.oauth_clients` gets `kind` (`site`/`app`), `client_type` (`confidential`/`public`), `name`,
+    `description`, `redirect_uris`, `post_logout_redirect_uris`, `allowed_scopes` (null = every scope, the site clients),
+    `logo`, `logo_type`. Every code, token, consent, policy and the step flow work for apps with no new path. Reason: one
+    place for every client; the tokens tables already key on `client_id`.
+  - `OAuth/OAuthApps.cs`: kinds, `LiveAsync` (an app by its row; a site client only while its site is its owner's), address
+    rules (`https://`, or `http://` on 127.0.0.1, [::1] or localhost; plain characters, no `#`, no user part), exact match,
+    loopback any port (same host, path and query), the logo type from its first bytes (no SVG).
+  - Owner API (`OAuth/AppEndpoints.cs`, session or access key, access log on every call): `GET/POST /api/oauth/apps`,
+    `GET/PUT/DELETE /api/oauth/apps/{id}`, `POST /api/oauth/apps/{id}/secret` (confidential only; public 400 `public_client`),
+    `PUT/DELETE /api/oauth/apps/{id}/logo` (raw body). Create: approved builder or admin (403 `not_builder`); errors
+    `invalid_name`, `invalid_description`, `invalid_client_type`, `invalid_redirect_uri`, `invalid_post_logout_redirect_uri`,
+    `invalid_scope`, `too_many_addresses`, 409 `too_many_apps`; edit with another type 400 `client_type_fixed`; another
+    person's app 404 `app_not_found`. Audit: `oauth.app.create`, `oauth.app.edit`, `oauth.app.logo`, `oauth.app.delete`,
+    `oauth.secret` (target `app <id>`). Public logo: `GET /oauth/apps/{id}/logo` (`nosniff`, 5 minutes cache).
+  - The rules doors (`/api/oauth/clients/{id}/rules`, `account-policy`, `method-policy`, `phone`) take an app id too and
+    answer the app as in its list; the site list `GET /api/oauth/clients` still lists sites only, so the site card is unchanged.
+  - Authorize: an app returns only to a registered address; the consent has `app_name`, `app_description`, `app_logo` and
+    `url` = the host it returns to; the scopes are cut to the allowed ones. Token: a public app sends only `client_id`; a
+    scope the owner took away refuses the code and the refresh (`invalid_grant`). Userinfo and revoke find apps by their row.
+    Logout: an app's registered logout addresses only; `app_name` in the question. "Sites you allowed" gives an app's `name`
+    and host. Discovery adds `none` to both auth method lists. Deleting an app ends its consents, codes and tokens in one
+    transaction.
+  - Settings (rule 4): `Identity:OAuthAppsPerOwner` 20, `OAuthAppAddresses` 10, `OAuthAppNameLength` 60,
+    `OAuthAppDescriptionLength` 300, `OAuthAppLogoKb` 256.
+  - Tests: `tests/Dalan.Identity.Tests/OAuthAppTests.cs` (registration, owner only, wrong addresses, limits, exact return,
+    confidential and public token, loopback port, allowed scopes, edit and fixed type, new secret, delete, allowed list,
+    logout, logo, AUTH-57 per app, migration and rollback). The AUTH-56 placeholder is removed; the revoke discovery test now
+    lists `none`.
+
 ## Pending
 
 Phases 1–16 of the request. Order of the next milestones (`openspec/changes/m316-oauth-idp/tasks.md`):
-1. Provider core: apps table + migration (AUTH-56; apps get the same policy columns, evaluators and the step flow),
-   `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
+1. Provider core: apps are done (AUTH-56). Left: `invalid_client`, `iss` param (AUTH-66), limits and logs (AUTH-71).
 2. Done: claims, `phone`, policy claim, refresh, revoke, account events and both dashboard policies for site clients.
 3. Done: logout (AUTH-64) and key rotation (AUTH-65).
 4. Dashboard for apps (CLI-190 part 2, after AUTH-56: name, logo, description, addresses, scopes, type, Delete), public docs with
@@ -257,6 +287,11 @@ Account policy: `src/Identity/Dalan.Identity/OAuth/AccountPolicy.cs` (new), `OAu
 `tests/Dalan.Sites.Tests/ProxyLoginTests.cs` (proxy keeps the policy).
 
 ## Migrations
+
+`20261219120000_OAuthApps` (raw SQL): the app columns on `identity.oauth_clients` (see Completed) with CHECKs on `kind`,
+`client_type` and "a site is confidential". Every existing row becomes a confidential site client with no addresses and
+every scope: its behavior before. Down deletes the apps with their consents, codes and tokens, then drops the columns (the
+old binary never read them). Tested by `AUTH56_migration_keeps_site_clients_as_they_are_and_rolls_back`.
 
 `20261218150000_OAuthKeys` (raw SQL): table `identity.oauth_keys`; the root row is written by the server at its first start
 (no private part). Down drops it; the old binary signs with the root key, which never changed.
@@ -279,9 +314,7 @@ gets one proof: its own method at its start, which the row already records, so n
 `identity.oauth_requests`; `oauth_codes.auth_time`, `amr`, `acr` (null for older codes: no `acr` check, no claims).
 Down drops them all (tested by `AUTH58_migration_keeps_old_clients_any_method_gives_sessions_their_proof_and_rolls_back`).
 
-Still planned: `identity.oauth_apps` (or columns on `oauth_clients` with a `kind`), policy columns with default
-`ANY_DALAN_ACCOUNT`/`ANY_SUPPORTED_METHOD`, `identity.session_proofs`, `identity.oauth_refresh_tokens` (hash, family,
-parent, used_at), `identity.oauth_keys`, `identity.oauth_requests` (step counter). Each needs a migration test.
+All planned tables are built.
 
 ## Test results
 
@@ -318,7 +351,7 @@ Method policy: nothing run on the owner's PC (rule 11); the result is the `pr-ch
 3. Wrong client authentication answers 400 `invalid_grant`; RFC 6749 wants 401 `invalid_client`.
 4. Fixed (AUTH-68): the TOTP code (`totp`, `otp`) or a recovery code (`otp`) is a proof of the session; a trusted device adds none.
 5. No limiter seen on `/oauth/*` (to verify).
-6. Return addresses are a prefix match for sites (by design, AUTH-40); apps will use exact match.
+6. Return addresses are a prefix match for sites (by design, AUTH-40); apps use exact match (AUTH-56).
 7. `http://localhost` with any path is allowed for every site client in production (AUTH-40, for builders' tests).
 
 ## Branch / commit
@@ -335,9 +368,9 @@ Method policy: branch `m316-auth-policy` from main `ab6fb56b`, PR to main.
 
 ## Exact next action
 
-Milestone "provider core": re-check rule IDs on fresh main, write real failing tests for AUTH-56 (apps, exact return
-addresses, public client; apps reuse `AccountPolicies`, `MethodPolicies`, `MissingSteps` and the step flow), AUTH-66 and
-AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then build them.
+CLI-190 part 2 (next thread): My apps screens for apps on the owner API above (list, New app with type, name, description,
+logo, return and logout addresses, scopes, Delete; the rules form of part 1 reused). Then AUTH-66 and AUTH-71 in place of
+their placeholders. m316 stays open until every part is done.
 
 ## Decisions and rationale (log)
 
@@ -379,3 +412,7 @@ AUTH-71 (`invalid_client`, `iss`, limits) in place of their placeholders, then b
 | 2026-12-19 | Use seconds when a saved proof age is not a whole minute | editing another field must never extend a proof |
 | 2026-12-19 | Save the whole form in one transaction | a provider going offline must not leave half the rules changed |
 | 2026-12-18 | Wrong client auth on `/oauth/token` stays 400 `invalid_grant` for now | AUTH-66 changes it with its tests in "provider core"; revoke is 401 from the start |
+| 2026-12-19 | Apps in `oauth_clients` with a `kind`, not a new table | codes, tokens, consents and policies already key on `client_id`; no second path |
+| 2026-12-19 | Public app sending a secret is refused | a wrong setup shows at once; RFC 6749 lets the server refuse it |
+| 2026-12-19 | Logo bytes in the database, served by Dalan | rule 7: the consent page loads nothing from another host |
+| 2026-12-19 | `openid` always allowed for an app | an app without it could log nobody in |

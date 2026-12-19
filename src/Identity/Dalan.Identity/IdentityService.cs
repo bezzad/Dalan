@@ -114,6 +114,7 @@ public static class IdentityService
         endpoints.MapTokens();
         endpoints.MapLogout();
         endpoints.MapOAuthClients();
+        endpoints.MapOAuthApps();
         endpoints.MapDevLogin();
         return endpoints;
     }

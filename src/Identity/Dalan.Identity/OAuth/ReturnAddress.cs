@@ -77,5 +77,5 @@ internal static class ReturnAddress
     }
 
     /// <summary>Printable ASCII with none of the characters that browsers read in other ways.</summary>
-    private static bool IsPlain(char c) => c is > ' ' and < '\u007f' and not ('\\' or '#' or '"' or '<' or '>' or '`' or '{' or '}' or '|' or '^');
+    internal static bool IsPlain(char c) => c is > ' ' and < '\u007f' and not ('\\' or '#' or '"' or '<' or '>' or '`' or '{' or '}' or '|' or '^');
 }
