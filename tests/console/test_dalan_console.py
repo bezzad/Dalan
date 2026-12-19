@@ -299,7 +299,11 @@ class Console(unittest.TestCase):
         h, csrf = self.login()
         url = "/api/network"
         def call(action, **data):
-            code, result = self.post(url, {"action": action, **data}, h, csrf)
+            try:
+                code, result = self.post(url, {"action": action, **data}, h, csrf)
+            except TimeoutError:
+                print("NETDIAG", action, (TMP / "server.log").read_text()[-1500:], subprocess.run(["ps", "-eo", "pid,ppid,stat,etime,args", "--forest"], capture_output=True, text=True).stdout[-2500:], flush=True)
+                raise
             deadline = time.time() + 15
             while result.get("pending") and time.time() < deadline:
                 time.sleep(0.1)

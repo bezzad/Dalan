@@ -6,7 +6,7 @@ const networkTone = state => ({ green: "ok", orange: "warn", red: "bad" })[state
 const networkLabel = state => t("net_" + state);
 function networkPill(state) {
   return h("span", { class: "status-pill " + networkTone(state) },
-    state !== "off" && h("span", { class: "dot", "aria-hidden": true }), networkLabel(state));
+    state !== "off" && h("span", { class: "dot", "aria-hidden": true }), h("span", {}, networkLabel(state)));
 }
 
 function networkPaint() {
