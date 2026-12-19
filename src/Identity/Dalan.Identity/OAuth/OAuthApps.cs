@@ -66,7 +66,7 @@ internal static class OAuthApps
         Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri.GetLeftPart(UriPartial.Authority) : address;
 
     /// <summary>A loopback <c>http</c> address without its port: (host, the rest); null when it is not one.</summary>
-    private static (string Host, string Rest)? Loopback(string address)
+    private static (string Host, string Path)? Loopback(string address)
     {
         const string Http = "http://";
         if (!address.StartsWith(Http, StringComparison.Ordinal)) return null;
