@@ -19,7 +19,7 @@
 
 ## 4. Dashboard, docs, showcase
 - [x] 4.1a Login with Dalan rules on a site client's page (CLI-190 part 1)
-- [ ] 4.1b My apps: Login with Dalan apps (CLI-190 part 2, after AUTH-56) with logo, description, fixed type, addresses and allowed scopes
+- [x] 4.1b My apps: Login with Dalan apps (CLI-190 part 2, after AUTH-56) with logo, description, fixed type, addresses and allowed scopes
 - [x] 4.1c Save site rules together, list return hosts and scopes and cover credential changes in browser tests (CLI-190, AUTH-67)
 - [ ] 4.2 Public docs and tested examples (CLI-191)
 - [ ] 4.3 Built with Dalan (CLI-192)

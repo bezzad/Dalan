@@ -78,6 +78,7 @@ const consoleOwner = {
   "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [{ id: 2, name: "console", url: `${appOrigin}/console/`, online: true, login_mode: "passkey" }] },
 };
 answers["/api/showcase"] = full["/api/showcase"];
+answers["/api/oauth/apps"] = { apps: [] };
 answers["/api/oauth/clients"] = full["/api/oauth/clients"];
 
 // CLI-164: `console` is taken by another builder; with the cookie `console=on` or `console=off` the builder already has the

@@ -4,15 +4,19 @@
 // the primary "Get started" on the guide was dark green on dark, and no test looked at colour.
 import { expect, test, type Page } from "@playwright/test";
 
+import { appFixture, appId, appPath } from "./oauth-fixture";
+
 const origin = "http://localhost:4173";
 const paths = ["/", "/guide", "/guide/bot", "/guide/site", "/guide/login", "/guide/console", "/faq", "/showcase", "/about", "/contact", "/changelog", "/privacy"];
-const loggedIn = ["/dashboard/apps", "/dashboard/bots", "/guide/bot", "/guide/console"];
+const loggedIn = [appPath, "/dashboard/apps", "/dashboard/bots", "/guide/bot", "/guide/console"];
 const minRatio = 4.5;
 
 async function open(page: Page, path: string, lang: "en" | "fa", theme: "light" | "dark", full: boolean): Promise<void> {
   await page.addInitScript(([l, t]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", t); }, [lang, theme]);
   if (full) await page.context().addCookies([{ name: "full", value: "1", url: origin }]);
+  if (path === appPath) await page.route("**/api/oauth/apps/" + appId, route => route.fulfill({ json: appFixture() }));
   await page.goto(path);
+  if (path === appPath) await page.locator(".oauth-rules").waitFor();
   // A page that asks the server again and again never goes idle: wait for its buttons, then a moment for the live boxes.
   await page.locator("button, a.button").first().waitFor();
   await page.waitForTimeout(400);

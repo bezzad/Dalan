@@ -2,6 +2,7 @@
 // into it, the login methods and the user menu. Pure, so tests run without a browser.
 import type { GlyphName } from "../icon.ts";
 import type { TextKey } from "../i18n.ts";
+import { isAppId } from "../oauthApps.ts";
 import { builderView, keysShown, type BuilderState } from "../panels.ts";
 
 export type SectionId =
@@ -97,7 +98,7 @@ export interface Target {
   path: string;
   /** CLI-81: an admin address for a user who is not an admin, or an address that does not exist. */
   notFound?: boolean;
-  /** Inside My bots: "new" or a bot's username (CLI-49); inside My apps: a site name (CLI-140); in the admin Users or Bots: the id (CLI-93). */
+  /** Inside My bots: "new" or a bot's username (CLI-49); inside My apps: a site name or an independent client id (CLI-140); in the admin Users or Bots: the id (CLI-93). */
   sub?: string;
 }
 
@@ -123,9 +124,10 @@ export function dashboardTarget(path: string, search: string, user: SettingsUser
   if (detail) return user.admin ? { section: detail[1] === "bots" ? "adminBots" : detail[1] === "messages" ? "messages" : "users", path, sub: detail[2]! } : { section: null, path, notFound: true };
   const bot = /^\/dashboard\/bots\/(new|[A-Za-z][A-Za-z0-9_]*)$/.exec(path)?.[1];
   if (bot) return builderView(user) === "bots" ? { section: "bots", path, sub: bot } : toBots;
-  // CLI-140: an app's page; a site name is a-z, 0-9 and "-", not at either end (SITE-01).
-  const site = /^\/dashboard\/apps\/([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)$/.exec(path)?.[1];
-  if (site) return builderView(user) === "bots" ? { section: "apps", path, sub: site } : { section: "apps", path: sectionPath("apps") };
+  // CLI-140, CLI-190: keep the case of the client id and the existing SITE-01 name restrictions.
+  const app = /^\/dashboard\/apps\/([^/]+)$/.exec(path)?.[1];
+  if (app && (isAppId(app) || /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(app)))
+    return builderView(user) === "bots" ? { section: "apps", path, sub: app } : { section: "apps", path: sectionPath("apps") };
   const query = new URLSearchParams(search);
   if (query.has("merge") || query.has("link_error")) return { section: "security", path: sectionPath("security") };
   if (path === dashboardPath) return wide ? { section: "chats", path: sectionPath("chats") } : { section: null, path };

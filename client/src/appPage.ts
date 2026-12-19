@@ -201,7 +201,7 @@ export function appPageScreen(app: App, name: string): Screen {
           ...(client ? [rules ??= loginRules({
             t, n: value => app.language.number(value), site: site.name, issuer: siteUrl, client,
             server: clients.methods, freshSeconds: clients.fresh_proof_seconds, scopes: clients.scopes, failed,
-          }, fresh => { client = fresh; })] : []),
+          }, fresh => { client = fresh; }).element] : []),
           connectBlock(t, siteUrl, client?.return_origins ?? [site.url]),
           h("div", { class: "row" }, linkButton("/guide/login", t("guide"), { go: app.go, glyph: "book" })),
         ] : []),

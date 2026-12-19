@@ -1296,6 +1296,38 @@ label.check input { flex: none; width: 18px; height: 18px; margin: 0; margin-blo
 .login-site { display: flex; flex-direction: column; gap: var(--space-s); padding-block: var(--space-s); border-block-start: 1px solid var(--line); }
 .login-site:first-of-type { border-block-start: 0; }
 .login-site dl.facts { margin: 0; }
+/* CLI-190: independent clients use the same fields and choices as the site rules. */
+.login-app-new .glyph { inline-size: 18px; block-size: 18px; }
+.app-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--control);
+  block-size: var(--control);
+  object-fit: contain;
+  border-radius: var(--radius-s);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.app-identity { display: flex; align-items: center; gap: var(--space-m); }
+.app-identity .who, .login-app-list .who { display: flex; flex-direction: column; min-inline-size: 0; overflow-wrap: anywhere; }
+.app-identity .note { white-space: pre-line; }
+.login-app-list .who .note { font-family: var(--mono); }
+.login-app-list .badge { flex: none; }
+.login-app-form, .app-form, .app-details { gap: var(--space-m); overflow-wrap: anywhere; }
+.app-form .field :is(input, textarea) { border-color: var(--control-line); min-block-size: var(--control); }
+.app-form .field [aria-invalid="true"] { border-color: var(--danger); }
+.app-form textarea { field-sizing: fixed; resize: vertical; }
+.app-form .app-field { gap: var(--field-gap); }
+.app-group { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.app-group legend { padding: 0; font-size: 14px; font-weight: 500; }
+.app-group > .note { margin-block: var(--field-gap) var(--space-s); }
+.scope-checks { display: grid; gap: var(--space-s); }
+@media (max-width: 759px) {
+  .app-head dl.facts, .login-app-form dl.facts { grid-template-columns: minmax(0, 1fr); gap: var(--field-gap); }
+  .login-app-list a.line { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: var(--space-s); }
+  .login-app-list .badge { grid-column: 2; justify-self: start; }
+}
 /* CLI-190: the rules of a Login with Dalan client, their live summary and preview, and how to connect. */
 .oauth-rules, .oauth-connect { display: flex; flex-direction: column; gap: var(--space-s); min-width: 0; }
 .oauth-rules h3, .oauth-connect h3 { margin: 0; font-size: 16px; font-weight: 600; }

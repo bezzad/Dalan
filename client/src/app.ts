@@ -63,6 +63,19 @@ export function errorText(error: unknown): TextKey {
     case "invalid_account_policy":
     case "invalid_method_policy": return "unknownRule";
     case "invalid_max_auth_age": return "maxAgeBad";
+    // CLI-190 part 2, AUTH-56
+    case "invalid_name": return "appNameBad";
+    case "invalid_description": return "appDescriptionBad";
+    case "invalid_redirect_uri":
+    case "invalid_post_logout_redirect_uri": return "appAddressBad";
+    case "invalid_scope": return "appScopeBad";
+    case "invalid_client_type":
+    case "client_type_fixed": return "appKindHelp";
+    case "too_many_apps": return "tooManyApps";
+    case "logo_too_big": return "logoTooBig";
+    case "invalid_logo": return "logoBad";
+    case "public_client": return "kindPublicNoSecret";
+    case "app_not_found": return "appMissing";
     // REL-69 to REL-72
     case "passkey_required": return "passkeyBadCode";
     case "no_passkey_site": return "passkeyNoSite";

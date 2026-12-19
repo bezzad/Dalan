@@ -58,10 +58,14 @@ export function choiceCard(group: string, value: string, chosen: boolean, name: 
 }
 
 /** CLI-190: the rules, the live summary and preview, and Save (primary only while something changed, CLI-77). */
-export function loginRules(context: RulesContext, saved: (client: LoginClient) => void): HTMLElement {
+export function loginRules(context: RulesContext, saved?: (client: LoginClient) => void): {
+  element: HTMLElement;
+  setScopes?: (scopes: string[]) => void;
+} {
   const { t, n } = context;
+  let scopes = context.scopes;
   const initial = valuesOf(context.client);
-  if (!initial) return h("p", { class: "error", role: "alert" }, t("unknownRule"));
+  if (!initial) return { element: h("p", { class: "error", role: "alert" }, t("unknownRule")) };
   let stored: PolicyValues = initial;
   const now: PolicyValues = { ...stored };
   const inSeconds = stored.maxAge !== null && stored.maxAge % 60 !== 0;
@@ -121,10 +125,10 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
       h("dt", {}, t("previewWho")), h("dd", {}, t(who)),
       h("dt", {}, t("previewSteps")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewSteps(effective).map(step => h("li", {}, t(step))))),
       h("dt", {}, t("previewScopes")), h("dd", { class: "oauth-scopes", dir: "ltr" },
-        context.scopes.filter(scope => scope !== "phone" || now.phone).join(" ")),
+        scopes.filter(scope => scope !== "phone" || now.phone).join(" ")),
       h("dt", {}, t("previewClaims")), h("dd", {}, h("ul", { class: "claim-list", dir: "ltr" },
-        ...previewClaims(now, context.issuer).map(claim => h("li", {}, h("code", {}, claim))))),
-      h("dt", {}, t("previewData")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewData(now).map(item => h("li", {}, t(item))))));
+        ...previewClaims(now, context.issuer, scopes).map(claim => h("li", {}, h("code", {}, claim))))),
+      h("dt", {}, t("previewData")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewData(now, scopes).map(item => h("li", {}, t(item))))));
     warning.hidden = methodProblem(stored.method, context.server) === null;
     saveButton.classList.toggle("primary", seconds !== undefined && !problem && changed(stored, now));
   }
@@ -153,7 +157,7 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
         return;
       }
       stored = values;
-      saved(client);
+      saved?.(client);
       toast(t("rulesSaved"));
     } catch (failure) {
       context.failed(failure);
@@ -173,7 +177,7 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
     settingRow(t("authReqTitle"), t("authReqHelp"), methods, field(ageId, t(inSeconds ? "maxAgeSecondsLabel" : "maxAgeLabel"), age), ageNote, ageError),
     settingRow(t("phoneAllowedLabel"), t("phoneAllowedNote"),
       h("label", { class: "check", for: phoneId }, phone, h("span", {}, t("phoneAllowedLabel")))));
-  return h("form", { class: "oauth-rules", onsubmit: (event: Event) => { event.preventDefault(); void save(); } },
+  const element = h("form", { class: "oauth-rules", onsubmit: (event: Event) => { event.preventDefault(); void save(); } },
     h("h3", {}, t("oauthRulesTitle")),
     h("p", { class: "note" }, t("oauthRulesNote")),
     warning,
@@ -182,10 +186,12 @@ export function loginRules(context: RulesContext, saved: (client: LoginClient) =
     previewTitle,
     preview,
     h("div", { class: "row" }, saveButton));
+  // An app can edit allowed scopes independently. Preserve the draft rules and focused control.
+  return { element, setScopes(next: string[]) { scopes = next; update(); } };
 }
 
 /** CLI-190: how to connect: every endpoint of this server, and the one short line of how. */
-export function connectBlock(t: (key: TextKey) => string, issuer: string, origins: string[]): HTMLElement {
+export function connectBlock(t: (key: TextKey) => string, issuer: string, origins: string[], note: TextKey = "connectNote"): HTMLElement {
   const base = issuer.replace(/\/+$/, "");
   const rows: [TextKey, string][] = [
     ["endpointAuthorize", `${base}/oauth/authorize`], ["endpointToken", `${base}/oauth/token`],
@@ -194,7 +200,7 @@ export function connectBlock(t: (key: TextKey) => string, issuer: string, origin
   ];
   return h("div", { class: "oauth-connect" },
     h("h3", {}, t("connectTitle")),
-    h("p", { class: "note" }, t("connectNote")),
+    h("p", { class: "note" }, t(note)),
     h("dl", { class: "facts" },
       h("dt", {}, t("returnHosts")), h("dd", { dir: "ltr" }, ...origins.map(url => h("div", {}, url))),
       ...rows.flatMap(([name, url]) => [h("dt", {}, t(name)), h("dd", { dir: "ltr" }, url)])));

@@ -189,9 +189,11 @@ After ngrok's login card, its principles only (owner, 2026-11-28).
 - **Footer row** (`.card-foot`, first card only): on `--bg` under a line, "No account yet?" and a small "Sign up with your mobile number" button (opens the SMS login). The development login is a small button in the card; "Home" a small Back button under it.
 - Every icon is drawn in the page (rule 7).
 
-## Login with Dalan (CLI-97, AUTH-41)
-- Consent screen (`/oauth/authorize`): the site header, then one card in the app column: "Log in to shop.dalans.ir with Dalan", who is logged in, what the site gets (an id only for it; the name), an email tick box (off) only when the site asks for email, the line "never your phone", then Allow (primary) and Deny. A visitor logs in first and comes back to the same address. A bad site or return address is an error card with Home, never a redirect.
-- My apps: a "Login with Dalan" card under the sites, one block per site: the OpenID Connect switch, then the client id and discovery address (`dl.facts`), the secret once in a code block with Copy, "New secret" (asks first); and the switch "Visitors log in with Dalan first" with one grey line about the headers. Turning a switch off asks first when it cannot be undone.
+## Login with Dalan (CLI-97, CLI-190, AUTH-41, AUTH-56)
+- Consent (`/oauth/authorize`) shows the actual return host in the title. For independent apps, show the name, optional description and Dalan-hosted logo above it. The user sees the requested data and separate, initially clear boxes for email and phone when available. Allow is primary. Deny is plain.
+- My apps offers a plain “New login app” action with the key glyph alongside the existing actions, including in the empty state. Registration opens above the lists. Independent apps use a separate `.rows` list of `a.line` links with the logo or apps glyph, name, LTR client ID and type badge. On phones the badge sits below the ID.
+- Use `choiceCard` for the fixed type, `field` for name, description and one exact address per line, and `label.check` for allowed scopes. Keep openid checked. Show invalid addresses beside the field and focus it. On the detail page show the type as a fact. Logo changes and detail saves keep pending rules.
+- Site clients keep their switches on the site page. Both kinds share the rules editor, unavailable-method reasons, proof age, phone permission, live summary, scope-aware preview and connection endpoints. For confidential clients, show a new secret once with Copy and Close. Public clients use PKCE without a secret. Confirm rotation, removal of a logo and deletion with `ask`. Deletion uses a danger card.
 - Login and security: a "Sites you allowed" card, one row per site with Remove (asks first).
 
 ## Setup flow (CLI-111)

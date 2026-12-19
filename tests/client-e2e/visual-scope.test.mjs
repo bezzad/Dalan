@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { selectVisualCases } from "./visual-scope.mjs";
 
 test("dashboard changes select only dashboard examples", () => {
+  for (const screen of ["dashboard-apps", "dashboard-create-login", "dashboard-login-app"])
+    assert.ok(selectVisualCases(["client/src/loginApps.ts"]).includes(screen));
   assert.ok(selectVisualCases(["client/src/oauthCard.ts"]).includes("dashboard-login"));
   assert.deepEqual(selectVisualCases(["client/src/settings/preferences.ts", "client/src/admin.ts"]),
     ["admin-users", "dashboard-apps", "dashboard-preferences"]);
