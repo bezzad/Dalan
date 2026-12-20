@@ -378,7 +378,9 @@ public class OAuthFirstTryTests(PostgresServer postgres)
 
         Assert.Contains("client authentication", noAuth, StringComparison.Ordinal);
         Assert.Contains("client_id", unknown, StringComparison.Ordinal);
-        Assert.Contains("secret is wrong", wrongSecret, StringComparison.Ordinal);
+        // AUTH-71: a wrong secret and an unknown client get the same answer, which names both causes.
+        Assert.Contains("client_secret is wrong", wrongSecret, StringComparison.Ordinal);
+        Assert.Equal(unknown, wrongSecret);
         Assert.Contains("code_verifier", verifier, StringComparison.Ordinal);
         Assert.Contains("redirect_uri", redirect, StringComparison.Ordinal);
         Assert.Contains("used", again, StringComparison.Ordinal);

@@ -352,12 +352,12 @@ internal static class TokenEndpoints
         var (clientId, secret) = ClientOf(http, form);
         if (clientId is null) return (null, "Missing client authentication. Send client_id and, for a confidential app, client_secret.");
         var client = await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
-        if (client is null) return (null, "Unknown client_id or login disabled. Check My apps.");
+        if (client is null) return (null, "The client_id is unknown, the client_secret is wrong, or Login with Dalan is off for this app. Check the client_id in My apps and, if needed, make a new secret there and update your server.");
         if (log) SignInFilter.Token(http, client, form);
         if (client.IsPublic) return secret is null ? (client, null) : (null, "Public apps send client_id and no client_secret.");
         if (secret is null) return (null, "Missing client authentication. Send client_secret using Basic or the form.");
         return CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash)
-            ? (client, null) : (null, "The client secret is wrong. Generate a new secret in My apps and update your server.");
+            ? (client, null) : (null, "The client_id is unknown, the client_secret is wrong, or Login with Dalan is off for this app. Check the client_id in My apps and, if needed, make a new secret there and update your server.");
     }
 
     /// <summary>RFC 6749 section 2.3.1: Basic auth (each part form-encoded), or client_id and client_secret in the form.</summary>

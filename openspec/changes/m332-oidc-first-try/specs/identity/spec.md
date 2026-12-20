@@ -77,4 +77,4 @@ An error Dalan cannot send back to the app SHALL be a page that says what to cha
 
 #### Scenario: A wrong secret
 - **WHEN** the token call has the right client id and a wrong secret
-- **THEN** the answer is 401 `invalid_client` and `error_description` says the secret is wrong and where to get a new one
+- **THEN** the answer is 401 `invalid_client` and `error_description` names the possible causes (unknown client id, wrong secret, login off) and where to get a new secret, the same text as for an unknown client (AUTH-71)
