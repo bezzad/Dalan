@@ -131,6 +131,6 @@ public class ConsoleNetworkTests
     public void The_server_check_names_what_is_missing(string line, string? reason)
     {
         if (reason == null) Assert.Equal(line.Split(' ')[1..], SshFailure.Inspected(line));
-        else Assert.Equal(reason, Assert.Throws<NetworkError>(() => SshFailure.Inspected(line)).Code);
+        else Assert.Equal(reason, Assert.Throws<NetworkException>(() => SshFailure.Inspected(line)).Code);
     }
 }

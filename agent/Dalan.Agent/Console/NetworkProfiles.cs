@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Dalan.WebConsole;
 
 /// <summary>CON-345, CON-347: a reason the page can name. Never carries OpenSSH's own text.</summary>
-public sealed class NetworkError(string code) : Exception(code)
+public sealed class NetworkException(string code) : Exception(code)
 {
     public string Code { get; } = code;
 }
@@ -26,7 +26,7 @@ public static class NetworkProfiles
             data["type"] = type;
             data["name"] = name;
             if (type == mode) active = data.Str("id");
-            list.Add(data);
+            list.Add((JsonNode)data);
         }
         if (doc["v2ray"] is JsonObject v2ray && v2ray.Count > 0) Add("v2ray", new JsonObject { ["outbound"] = v2ray.Copy() }, "V2Ray");
         if (doc["ssh"] is JsonObject ssh && ssh.Count > 0) Add("ssh", ssh.DeepClone().AsObject(), ssh.Str("server", "SSH"));
@@ -67,8 +67,8 @@ public static class SshFailure
     public static string[] Inspected(string line)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts is ["fail", var why]) throw new NetworkError(why is "os" or "systemd" or "python" or "sudo" or "exists" ? why : "failed");
-        if (parts is not ["ok", "debian" or "ubuntu", "amd64" or "arm64" or "armhf"]) throw new NetworkError(parts is ["ok", ..] ? "os" : "failed");
+        if (parts is ["fail", var why]) throw new NetworkException(why is "os" or "systemd" or "python" or "sudo" or "exists" ? why : "failed");
+        if (parts is not ["ok", "debian" or "ubuntu", "amd64" or "arm64" or "armhf"]) throw new NetworkException(parts is ["ok", ..] ? "os" : "failed");
         return parts[1..];
     }
 }

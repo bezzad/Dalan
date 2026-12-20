@@ -79,7 +79,7 @@ static class NetworkSsh
                     var session = Connect(request.Target, password, auth);
                     string[] info;
                     try { info = SshFailure.Inspected(Line(session, 12)); }
-                    catch (NetworkError e) when (e.Code != "failed") { session.Dispose(); throw; }
+                    catch (NetworkException e) when (e.Code != "failed") { session.Dispose(); throw; }
                     catch (Exception) { throw Failed(session, auth); }
                     request.Session = session;
                     request.Target["auth"] = auth == SshAuth.OwnKey ? "key" : "password";
@@ -100,7 +100,7 @@ static class NetworkSsh
                 return result;
             }
             // A rejected password or key may try again on the same pinned server until it expires.
-            catch (NetworkError e) when (e.Code is "password" or "key") { throw; }
+            catch (NetworkException e) when (e.Code is "password" or "key") { throw; }
             catch { Close(); throw; }
         }
     }
@@ -135,9 +135,9 @@ static class NetworkSsh
         if (lines.FirstOrDefault(l => l[0] == "port")?[1] is { } p && int.TryParse(p, out var n) && n is > 0 and < 65536) port = n;
         var scan = Proc.Run(["ssh-keyscan", "-T", "5", "-t", "ed25519", "-p", port.ToString(), host], 10000);
         var key = scan?.Split('\n').Select(s => s.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .FirstOrDefault(parts => parts is [_, "ssh-ed25519", _])?[2] ?? throw new NetworkError("unreachable");
+            .FirstOrDefault(parts => parts is [_, "ssh-ed25519", _])?[2] ?? throw new NetworkException("unreachable");
         var decoded = Convert.FromBase64String(key);
-        if (decoded.Length != 51) throw new NetworkError("unreachable");
+        if (decoded.Length != 51) throw new NetworkException("unreachable");
         return new JsonObject
         {
             ["user"] = user, ["server"] = host, ["alias"] = alias, ["ssh_port"] = (long)port, ["host_key"] = key,
@@ -159,12 +159,15 @@ static class NetworkSsh
         catch (Exception) { return 1; }
     }
 
+    static readonly string[] AgentSockets = ["gcr/ssh", "keyring/ssh", "ssh-agent.socket", "openssh_agent"];
+    static readonly string[] AskPassVariables = ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "DISPLAY"];
+
     /// <summary>CON-346: a service may not have the desktop's agent in its environment; try the usual user sockets.</summary>
     static string? AgentSocket()
     {
         if (Environment.GetEnvironmentVariable("SSH_AUTH_SOCK") is { Length: > 0 } set) return set;
         if (Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is not { Length: > 0 } run) return null;
-        return new[] { "gcr/ssh", "keyring/ssh", "ssh-agent.socket", "openssh_agent" }.Select(x => Path.Combine(run, x)).FirstOrDefault(File.Exists);
+        return AgentSockets.Select(x => Path.Combine(run, x)).FirstOrDefault(File.Exists);
     }
 
     // OpenSSH's own words, at most 8 KB, kept in memory only to pick a reason (SshFailure.Reason).
@@ -183,12 +186,12 @@ static class NetworkSsh
         return Encoding.UTF8.GetString(buffer, 0, used);
     }
 
-    static NetworkError Failed(SshSession session, SshAuth auth)
+    static NetworkException Failed(SshSession session, SshAuth auth)
     {
         try { session.Process.WaitForExit(5000); } catch (Exception) { }
         session.Dispose();
         var words = session.Errors.Wait(2000) ? session.Errors.Result : "";
-        return new NetworkError(SshFailure.Reason(words, auth == SshAuth.Password));
+        return new NetworkException(SshFailure.Reason(words, auth == SshAuth.Password));
     }
 
     static SshSession Connect(JsonObject target, string secret, SshAuth auth)
@@ -229,7 +232,7 @@ static class NetworkSsh
             psi.StandardInputEncoding = new UTF8Encoding(false);
             if (auth == SshAuth.OwnKey)
             {
-                foreach (var k in new[] { "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "DISPLAY" }) psi.Environment.Remove(k);
+                foreach (var k in AskPassVariables) psi.Environment.Remove(k);
                 if (AgentSocket() is { } agent) psi.Environment["SSH_AUTH_SOCK"] = agent;
                 p = Process.Start(psi)!;
                 // No prompt to wait for: the pinned host key stays until the session ends (it holds no secret).
@@ -280,7 +283,7 @@ static class NetworkSsh
             string line;
             try { line = Line(session, 10); }
             catch (Exception) { throw Failed(session, SshAuth.ConsoleKey); }
-            if (line != "active" || !session.Process.WaitForExit(5000) || session.Process.ExitCode != 0) throw new NetworkError("failed");
+            if (line != "active" || !session.Process.WaitForExit(5000) || session.Process.ExitCode != 0) throw new NetworkException("failed");
         }
         finally { session.Dispose(); }
     }

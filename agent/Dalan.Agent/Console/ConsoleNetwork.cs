@@ -163,7 +163,7 @@ static class ConsoleNetwork
     /// <summary>CON-345: refuse a new connection once the list is full.</summary>
     public static void Room()
     {
-        if (Saved.A("profiles").Count >= Max) throw new NetworkError("limit");
+        if (Saved.A("profiles").Count >= Max) throw new NetworkException("limit");
     }
 
     // A site has 30 seconds for the first response. A receipt lets the initiating browser
@@ -182,7 +182,7 @@ static class ConsoleNetwork
                 if (job == null || receipt != data.Str("id") || owner != Auth.Csrf(r.Cookie!)) throw new InvalidDataException();
                 if (!job.IsCompleted) return new JsonObject { ["pending"] = receipt };
                 var done = job.GetAwaiter().GetResult() ?? throw new InvalidDataException();
-                if (done["error"] is { } error) throw new NetworkError(error.GetValue<string>());
+                if (done["error"] is { } error) throw new NetworkException(error.GetValue<string>());
                 return done;
             }
             if (job is { IsCompleted: false })
@@ -198,7 +198,7 @@ static class ConsoleNetwork
                 job = Task.Run<JsonObject?>(() =>
                 {
                     try { lock (Gate) return Change(r, input); }
-                    catch (NetworkError e) { return new JsonObject { ["error"] = e.Code }; }
+                    catch (NetworkException e) { return new JsonObject { ["error"] = e.Code }; }
                     catch (Exception) { return null; }
                 });
                 return new JsonObject { ["pending"] = receipt };
@@ -214,7 +214,7 @@ static class ConsoleNetwork
         {
             r.Reply(200, Dispatch(r, data));
         }
-        catch (NetworkError e)
+        catch (NetworkException e)
         {
             r.Error(400, "net_" + e.Code);
         }
@@ -255,11 +255,11 @@ static class ConsoleNetwork
                 break;
             case "use":
                 var id = data.Str("id");
-                if (id.Length > 0 && Find(saved, id) == null) throw new NetworkError("failed");
+                if (id.Length > 0 && Find(saved, id) == null) throw new NetworkException("failed");
                 Save(saved, id);
                 break;
             case "delete":
-                var gone = Find(saved, data.Str("id")) ?? throw new NetworkError("failed");
+                var gone = Find(saved, data.Str("id")) ?? throw new NetworkException("failed");
                 list.Remove(gone);
                 Save(saved, saved.Str("active") == gone.Str("id") ? "" : saved.Str("active"));
                 break;
@@ -278,7 +278,7 @@ static class ConsoleNetwork
     static void Edit(JsonObject saved, JsonArray list, JsonObject data)
     {
         var name = data.Str("name").Trim();
-        if (name.Length is 0 or > 40 || name.Any(char.IsControl)) throw new NetworkError("profile");
+        if (name.Length is 0 or > 40 || name.Any(char.IsControl)) throw new NetworkException("profile");
         var link = data.Str("profile").Trim();
         var found = Find(saved, data.Str("id"));
         var added = found == null;
@@ -286,16 +286,16 @@ static class ConsoleNetwork
         if (added)
         {
             if (profile.Str("type") is not ("v2ray" or "system")) throw new InvalidDataException();
-            if (list.Count >= Max) throw new NetworkError("limit");
-            if (profile.Str("type") == "v2ray" && link.Length == 0) throw new NetworkError("profile");
-            list.Add(profile);
+            if (list.Count >= Max) throw new NetworkException("limit");
+            if (profile.Str("type") == "v2ray" && link.Length == 0) throw new NetworkException("profile");
+            list.Add((JsonNode)profile);
         }
         profile["name"] = name;
         if (link.Length > 0)
         {
             if (profile.Str("type") != "v2ray") throw new InvalidDataException();
             try { profile["outbound"] = TunnelProfile.Parse(link); }
-            catch (Exception) { throw new NetworkError("profile"); }
+            catch (Exception) { throw new NetworkException("profile"); }
         }
         // A new one becomes the route once it passes its check; an edit keeps the route where it is.
         Save(saved, added ? profile.Str("id") : saved.Str("active"));
@@ -306,7 +306,7 @@ static class ConsoleNetwork
         var destination = new Uri(Cfg.Load().Raw.Str("network_probe"));
         var target = HttpClient.DefaultProxy.GetProxy(destination);
         if (target == null || target == destination || target.UserInfo.Length != 0 || target.Port <= 0 ||
-            target.Scheme is not ("http" or "https" or "socks5" or "socks4" or "socks4a")) throw new NetworkError("system");
+            target.Scheme is not ("http" or "https" or "socks5" or "socks4" or "socks4a")) throw new NetworkException("system");
         return target;
     }
 
@@ -325,9 +325,9 @@ static class ConsoleNetwork
         if (restart && type is ("ssh" or "v2ray"))
         {
             var outbound = Outbound(profile!);
-            if (Version().Length == 0 || outbound.Count == 0) throw new NetworkError("profile");
+            if (Version().Length == 0 || outbound.Count == 0) throw new NetworkException("profile");
             try { using var check = SingBox.Run(TunnelProfile.Config(outbound, FreePort()), true); }
-            catch (Exception) { throw new NetworkError("profile"); }
+            catch (Exception) { throw new NetworkException("profile"); }
         }
         else if (restart && type == "system") _ = SystemProxy();
         Store.Update(d => { d["network"] = saved; });
