@@ -197,6 +197,7 @@ After ngrok's login card, its principles only (owner, 2026-11-28).
 - Show a confidential app's one-time secret as soon as registration succeeds. Keep Copy available while the logo uploads and if it fails.
 - Site clients keep their switches on the site page. Both kinds share the rules editor, unavailable-method reasons, proof age, phone permission, live summary, scope-aware preview and connection endpoints. For confidential clients, show a new secret once with Copy and Close. Public clients use PKCE without a secret. Confirm rotation, removal of a logo and deletion with `ask`. Deletion uses a danger card.
 - Login and security: a "Sites you allowed" card, one row per site with Remove (asks first).
+- Rules and Connect your app (CLI-190, AUTH-73, AUTH-74): the ID token signature is one more `settingRow` of radio cards (`choiceCard`: RS256, recommended, then ES256). "Connect your app" (`dl.facts`) shows the issuer, then the accepted callback URLs, each a left-to-right `code` line, with one `.note` of their rule, then the endpoints.
 
 ## Setup flow (CLI-111)
 The bot and site guides (`/guide/bot`, `/guide/site`) are one page of numbered steps, after ngrok's "get started" (its principles only, owner 2026-11-28). The person may set it up on a board with no screen, so the page watches the device for them.

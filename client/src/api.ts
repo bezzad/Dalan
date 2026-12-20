@@ -399,6 +399,8 @@ export interface LoginClient {
   method_policy?: string;
   max_auth_age?: number | null;
   phone_allowed?: boolean;
+  /** AUTH-73: RS256 or ES256. */
+  id_token_alg?: string;
 }
 
 /** AUTH-56: a Login with Dalan app that is not a Dalan site, with its rules (AUTH-57, AUTH-58, AUTH-61). `secret` only once. */
@@ -417,6 +419,7 @@ export interface OAuthApp {
   method_policy: string;
   max_auth_age: number | null;
   phone_allowed: boolean;
+  id_token_alg: string;
   secret?: string;
 }
 
@@ -691,6 +694,7 @@ export const api = {
   setLoginRules: (site: string, rules: PolicyValues) =>
     call<LoginClient>("PUT", `/api/oauth/clients/${encodeURIComponent(site)}/rules`, {
       account_policy: rules.account, method_policy: rules.method, max_auth_age: rules.maxAge, phone_allowed: rules.phone,
+      id_token_alg: rules.alg,
     }),
   /** AUTH-56: the owner's Login with Dalan apps; their rules use setLoginRules with the app's id. */
   loginApps: async () => (await call<{ apps: OAuthApp[] }>("GET", "/api/oauth/apps")).apps,

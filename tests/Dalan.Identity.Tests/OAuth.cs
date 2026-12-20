@@ -48,6 +48,14 @@ internal static class OAuth
         return (owner, await TurnOnAsync(owner, site));
     }
 
+    /// <summary>AUTH-73: a client made before RS256 keeps ES256; the tests of the root EC key use this.</summary>
+    public static Task UseEs256Async(DalanApp app, string client = "shop") =>
+        PostgresServer.ExecuteAsync(app.ConnectionString, $"UPDATE identity.oauth_clients SET id_token_alg = 'ES256' WHERE client_id = '{client}'");
+
+    /// <summary>AUTH-73: only the EC keys of a JWKS (the RSA keys rotate beside them).</summary>
+    public static List<Microsoft.IdentityModel.Tokens.JsonWebKey> EcKeys(Microsoft.IdentityModel.Tokens.JsonWebKeySet keys) =>
+        [.. keys.Keys.Where(key => key.Kty == "EC")];
+
     public static string NewVerifier() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 
     public static string Challenge(string verifier) => Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));

@@ -37,6 +37,11 @@ internal static class OAuthApps
         return (await sites.FindAsync(clientId, cancellationToken))?.OwnerUserId == client.OwnerUserId ? client : null;
     }
 
+    /// <summary>AUTH-74: the rule of a registered address in words, for a refusal.</summary>
+    public const string AddressRule =
+        "write the full URL with its path, starting with https:// (http:// only on 127.0.0.1, [::1] or localhost, for tests), "
+        + "with no #fragment, no user@ part and no spaces. Dalan matches it exactly, so the path and the end slash must be the same as your app sends.";
+
     /// <summary>
     /// AUTH-56: an address an app may register: <c>https://</c>, or <c>http://</c> on a loopback host (127.0.0.1, [::1],
     /// localhost); plain printable characters, no fragment, no user part.

@@ -34,7 +34,7 @@ Code: `src/Identity/Dalan.Identity/OAuth/` (`AuthorizeEndpoints.cs`, `TokenEndpo
 | Public clients | Done (AUTH-56) | apps of type `public`: `client_id` only (`none` in discovery), PKCE binds the code; a sent secret is refused |
 | Clients outside Dalan sites | Done (AUTH-56) | apps: `dln_` id, owner API `/api/oauth/apps`, name, description, logo, allowed scopes; site clients unchanged |
 | Return address check | Done | sites: prefix of the site URL + parsed check; apps: exact registered strings, loopback `http` on any port (`OAuth/OAuthApps.cs`) |
-| ID token | Done (AUTH-61, AUTH-68, AUTH-70) | ES256; `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, `auth_time`, `acr`, `amr`, profile, email, phone, policy claim; no `azp` (one audience) |
+| ID token | Done (AUTH-61, AUTH-68, AUTH-70, AUTH-73) | RS256 (new clients) or ES256; `iss`, `aud`, `sub`, `iat`, `nbf`, `exp`, `nonce`, `auth_time`, `acr`, `amr`, profile, email, phone, policy claim; no `azp` (one audience) |
 | Access token | Done, opaque | hashed, 10 min (`Identity:OAuthTokenMinutes`); keep opaque |
 | UserInfo | Done | GET/POST, Bearer; current account values within consent; policy claim (AUTH-70) |
 | Discovery | Done | `issuer` = `Admin:SiteUrl`; scopes, claims, acr/amr, prompt, revocation and end session endpoints; no `authorization_response_iss_parameter_supported` yet (AUTH-66) |

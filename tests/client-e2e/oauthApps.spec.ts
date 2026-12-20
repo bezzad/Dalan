@@ -166,6 +166,7 @@ for (const lang of ["fa", "en"] as const) {
     await expect(page.locator(".oauth-rules button[type=submit]")).not.toHaveClass(/primary/);
     expect(writes.at(-1)).toEqual({ method: "PUT", path: rules, body: {
       account_policy: "VERIFIED_EMAIL", method_policy: "ANY_SUPPORTED_METHOD", max_auth_age: null, phone_allowed: true,
+      id_token_alg: "RS256",
     } });
     await page.reload();
     await expect(email).toBeChecked();

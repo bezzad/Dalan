@@ -2,14 +2,21 @@ using System.Buffers.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Dalan.Identity.OAuth;
 
-/// <summary>AUTH-42: one public key of the JWKS. Never the private part.</summary>
-internal sealed record JwkJson(string Kty, string Crv, string X, string Y, string Kid, string Use, string Alg);
+/// <summary>AUTH-42, AUTH-73: one public key of the JWKS: EC (crv, x, y) or RSA (n, e). Never the private part.</summary>
+internal sealed record JwkJson(
+    string Kty, string Kid, string Use, string Alg,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Crv = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? X = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Y = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? N = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? E = null);
 
 internal sealed record JwksJson(JwkJson[] Keys);
 
@@ -67,12 +74,28 @@ internal sealed partial class OAuthKey : IDisposable
             string.Create(CultureInfo.InvariantCulture, $$"""{"crv":"P-256","kty":"EC","x":"{{x}}","y":"{{y}}"}"""))));
     }
 
-    /// <summary>The public part of a key as a JWK; never the private part.</summary>
-    public static JwkJson Jwk(ECDsaSecurityKey key)
+    /// <summary>AUTH-73, RFC 7638: the thumbprint of an RSA public key.</summary>
+    public static string Thumbprint(RSAParameters parameters)
     {
-        var q = key.ECDsa.ExportParameters(includePrivateParameters: false).Q;
-        return new JwkJson("EC", "P-256", Base64Url.EncodeToString(q.X), Base64Url.EncodeToString(q.Y), key.KeyId, "sig",
-            SecurityAlgorithms.EcdsaSha256);
+        var e = Base64Url.EncodeToString(parameters.Exponent);
+        var n = Base64Url.EncodeToString(parameters.Modulus);
+        return Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            string.Create(CultureInfo.InvariantCulture, $$"""{"e":"{{e}}","kty":"RSA","n":"{{n}}"}"""))));
+    }
+
+    /// <summary>The public part of a key as a JWK; never the private part.</summary>
+    public static JwkJson Jwk(AsymmetricSecurityKey key)
+    {
+        if (key is RsaSecurityKey rsa)
+        {
+            var p = rsa.Rsa.ExportParameters(includePrivateParameters: false);
+            return new JwkJson("RSA", key.KeyId, "sig", SecurityAlgorithms.RsaSha256,
+                N: Base64Url.EncodeToString(p.Modulus), E: Base64Url.EncodeToString(p.Exponent));
+        }
+
+        var q = ((ECDsaSecurityKey)key).ECDsa.ExportParameters(includePrivateParameters: false).Q;
+        return new JwkJson("EC", key.KeyId, "sig", SecurityAlgorithms.EcdsaSha256, "P-256", Base64Url.EncodeToString(q.X),
+            Base64Url.EncodeToString(q.Y));
     }
 
     /// <summary>AUTH-43: the user's id for one site: stable, and two sites cannot match their users. Never the phone or the real id.</summary>

@@ -89,5 +89,6 @@ export function asLoginClient(app: OAuthApp): LoginClient {
   return {
     client_id: app.client_id, created_at: app.created_at, return_origins: appOrigins(app),
     account_policy: app.account_policy, method_policy: app.method_policy, max_auth_age: app.max_auth_age, phone_allowed: app.phone_allowed,
+    id_token_alg: app.id_token_alg,
   };
 }

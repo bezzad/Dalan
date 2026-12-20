@@ -343,7 +343,7 @@ for (const lang of ["en", "fa"] as const) {
       expect(await problems(page, { rows: [".login-app-form .choice", ".login-app-form .app-field"] }), "app registration").toEqual([]);
       await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
       await page.goto("/dashboard/apps/mysite");
-      await expect(page.locator(".oauth-rules .choice")).toHaveCount(10);
+      await expect(page.locator(".oauth-rules .choice")).toHaveCount(12);
       expect(await problems(page, { rows: [".oauth-rules .setting-row", ".oauth-rules .choice"] }), "login rules").toEqual([]);
     });
   }

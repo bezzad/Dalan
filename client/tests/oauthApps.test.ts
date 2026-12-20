@@ -33,7 +33,7 @@ test("CLI-190 AUTH-56 keep exact return and logout strings and reject non-loopba
 });
 
 test("CLI-190 the preview requires each allowed scope and the separate phone switch", () => {
-  const rules: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTED_METHOD", phone: true, maxAge: null };
+  const rules: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTED_METHOD", phone: true, maxAge: null, alg: "RS256" };
   const scopes = chosenScopes(["offline_access", "email", "email"]);
   assert.deepEqual(scopes, ["openid", "email", "offline_access"]);
   assert.deepEqual(previewData(rules, scopes), ["dataId", "dataEmail", "dataNoPhone", "dataPolicy"]);

@@ -180,7 +180,7 @@ public class OAuthFlowTests(PostgresServer postgres)
             ValidIssuer = Issuer,
             ValidAudience = "shop",
             IssuerSigningKeys = keys.GetSigningKeys(),
-            ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
+            ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
             // The test clock is not the machine's clock.
             ValidateLifetime = false,
         });
@@ -189,7 +189,7 @@ public class OAuthFlowTests(PostgresServer postgres)
 
         Assert.True(check.IsValid, check.Exception?.Message);
         Assert.Equal(Issuer, discovery.GetProperty("issuer").GetString());
-        Assert.Equal("ES256", ((JsonWebToken)check.SecurityToken).Alg);
+        Assert.Equal("RS256", ((JsonWebToken)check.SecurityToken).Alg);
         Assert.Equal("n-42", check.Claims["nonce"]);
         Assert.Equal("Sara", check.Claims["name"]);
         Assert.Equal("Bearer", tokens.GetProperty("token_type").GetString());
@@ -218,11 +218,11 @@ public class OAuthFlowTests(PostgresServer postgres)
         Assert.Equal($"{Issuer}/oauth/jwks", discovery.GetProperty("jwks_uri").GetString());
         Assert.Equal(["code"], discovery.GetProperty("response_types_supported").EnumerateArray().Select(v => v.GetString()));
         Assert.Equal(["pairwise"], discovery.GetProperty("subject_types_supported").EnumerateArray().Select(v => v.GetString()));
-        Assert.Equal(["ES256"], discovery.GetProperty("id_token_signing_alg_values_supported").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(["RS256", "ES256"], discovery.GetProperty("id_token_signing_alg_values_supported").EnumerateArray().Select(v => v.GetString()));
         Assert.Equal(["S256"], discovery.GetProperty("code_challenge_methods_supported").EnumerateArray().Select(v => v.GetString()));
         Assert.Contains("client_secret_basic", discovery.GetProperty("token_endpoint_auth_methods_supported").EnumerateArray().Select(v => v.GetString()));
         Assert.Contains("client_secret_post", discovery.GetProperty("token_endpoint_auth_methods_supported").EnumerateArray().Select(v => v.GetString()));
-        var key = Assert.Single(jwks.GetProperty("keys").EnumerateArray());
+        var key = Assert.Single(jwks.GetProperty("keys").EnumerateArray(), k => k.GetProperty("kty").GetString() == "EC");
         Assert.Equal("EC", key.GetProperty("kty").GetString());
         Assert.Equal("P-256", key.GetProperty("crv").GetString());
         Assert.Equal("ES256", key.GetProperty("alg").GetString());
@@ -237,15 +237,16 @@ public class OAuthFlowTests(PostgresServer postgres)
         using var ec = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
         await using var app = await StartSitesAsync(postgres, ("Identity:OAuthSigningKey", ec.ExportPkcs8PrivateKeyPem()));
         var (_, secret) = await ClientAsync(app);
+        await UseEs256Async(app);
         var (browser, _) = await app.LoginAsync();
 
         var tokens = await TokensAsync(app, await CodeAsync(browser, Query()), secret);
         var token = new JsonWebToken(tokens.GetProperty("id_token").GetString());
-        var jwks = await NoJar(app).GetFromJsonAsync<JsonElement>("/oauth/jwks", Cancel);
+        var ecKey = Assert.Single(EcKeys(new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel))));
         var parameters = ec.ExportParameters(includePrivateParameters: false);
 
-        Assert.Equal(jwks.GetProperty("keys")[0].GetProperty("kid").GetString(), token.Kid);
-        Assert.Equal(Base64UrlEncoder.Encode(parameters.Q.X), jwks.GetProperty("keys")[0].GetProperty("x").GetString());
+        Assert.Equal(ecKey.Kid, token.Kid);
+        Assert.Equal(Base64UrlEncoder.Encode(parameters.Q.X), ecKey.X);
     }
 
     [Fact]

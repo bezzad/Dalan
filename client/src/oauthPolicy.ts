@@ -14,6 +14,26 @@ export const methodPolicies = [
 ] as const;
 export type MethodPolicy = (typeof methodPolicies)[number];
 
+/** AUTH-73: how ID tokens are signed. RS256 first: OpenID Connect's default, which every library checks. */
+export const idTokenAlgs = ["RS256", "ES256"] as const;
+export type IdTokenAlg = (typeof idTokenAlgs)[number];
+
+export const idTokenAlgTexts: Record<IdTokenAlg, [TextKey, TextKey]> = {
+  RS256: ["algRs256", "algRs256Note"],
+  ES256: ["algEs256", "algEs256Note"],
+};
+
+/** A client listed before the field existed signs with ES256, as it did then. Never guess an unknown value. */
+export function algOf(value: string | undefined): IdTokenAlg | null {
+  return value === undefined ? "ES256" : idTokenAlgs.find(name => name === value) ?? null;
+}
+
+/** AUTH-74: the callback URLs a site client really takes: any path on each of its hosts, and localhost for tests. */
+export function siteCallbacks(origins: readonly string[]): string[] {
+  // Joined, so the built client names no host (CLI-03).
+  return [...origins.map(origin => `${origin.replace(/\/+$/, "")}/…`), ["http:", "", "localhost:<port>/…"].join("/")];
+}
+
 /** AUTH-67: what this server can send now (`methods` of the client list). */
 export interface ServerMethods { sms: boolean; email: boolean }
 
@@ -24,6 +44,8 @@ export interface PolicyValues {
   /** Seconds; null is the server's value. */
   maxAge: number | null;
   phone: boolean;
+  /** AUTH-73: the ID token algorithm. */
+  alg: IdTokenAlg;
 }
 
 /** The name and the one plain line of each choice. */
@@ -136,5 +158,6 @@ export function previewData(values: PolicyValues, scopes: readonly string[] = si
 
 /** Whether the form differs from the saved rules (the Save button is primary only then, CLI-77). */
 export function changed(saved: PolicyValues, now: PolicyValues): boolean {
-  return saved.account !== now.account || saved.method !== now.method || saved.maxAge !== now.maxAge || saved.phone !== now.phone;
+  return saved.account !== now.account || saved.method !== now.method || saved.maxAge !== now.maxAge || saved.phone !== now.phone
+    || saved.alg !== now.alg;
 }

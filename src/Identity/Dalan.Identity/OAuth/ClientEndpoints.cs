@@ -18,9 +18,11 @@ internal sealed record TurnOnRequest(string? Site);
 /// max_auth_age (null: the server's value).
 /// </summary>
 internal record ClientJson(
-    string ClientId, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge, bool PhoneAllowed)
+    string ClientId, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge, bool PhoneAllowed,
+    string IdTokenAlg)
 {
-    public ClientJson(ClientRow row) : this(row.ClientId, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed) { }
+    public ClientJson(ClientRow row) : this(row.ClientId, row.CreatedAt, row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed,
+        row.IdTokenAlg) { }
 
     public ClientJson(ClientRow row, SiteLoginInfo site) : this(row) => ReturnOrigins = [site.Url, .. site.OtherUrls ?? []];
 
@@ -36,9 +38,10 @@ internal sealed record MethodPolicyRequest(string? MethodPolicy, int? MaxAuthAge
 /// <summary>AUTH-57: the new account policy of a client, one of the five names.</summary>
 internal sealed record AccountPolicyRequest(string? AccountPolicy);
 
-/// <summary>CLI-190: one Save, including the explicit choice to use the server's age (null).</summary>
+/// <summary>CLI-190: one Save, including the explicit choice to use the server's age (null). AUTH-73: the ID token algorithm,
+/// unchanged when left out.</summary>
 internal sealed record RulesRequest(string? AccountPolicy, string? MethodPolicy,
-    [property: System.Text.Json.Serialization.JsonRequired] int? MaxAuthAge, bool? PhoneAllowed);
+    [property: System.Text.Json.Serialization.JsonRequired] int? MaxAuthAge, bool? PhoneAllowed, string? IdTokenAlg = null);
 
 /// <summary>AUTH-40: the answer that carries the secret, once.</summary>
 internal sealed record SecretJson : ClientJson
@@ -124,10 +127,15 @@ internal static class ClientEndpoints
             if (MethodPolicies.Parse(request.MethodPolicy) is not { } method)
                 return AuthJson.BadRequest("invalid_method_policy", "Unknown method policy.");
             if (ValidateMethod(method, request.MaxAuthAge, sms, mail) is { } error) return error;
-            if (!await store.SetRulesAsync(clientId, userId, account, method, request.MaxAuthAge, phone, http.RequestAborted)) return NotYours();
+            // AUTH-73: RS256 or ES256 exactly; never "none" or another algorithm.
+            var alg = IdTokenAlgs.Parse(request.IdTokenAlg);
+            if (request.IdTokenAlg is not null && alg is null)
+                return AuthJson.BadRequest("invalid_id_token_alg", $"id_token_alg must be one of {string.Join(", ", IdTokenAlgs.All)}.");
+            if (!await store.SetRulesAsync(clientId, userId, account, method, request.MaxAuthAge, phone, alg, http.RequestAborted)) return NotYours();
 
             await audit.RecordAsync(userId, "oauth.rules", Target(clientId),
-                $"{AccountPolicies.Name(account)} {MethodPolicies.Name(method)} age={request.MaxAuthAge} phone={phone}", http.RequestAborted);
+                $"{AccountPolicies.Name(account)} {MethodPolicies.Name(method)} age={request.MaxAuthAge} phone={phone} alg={alg ?? "same"}",
+                http.RequestAborted);
             return await AnswerAsync(clientId, userId, store, sites, http.RequestAborted);
         });
         clients.MapPut("/{clientId}/account-policy", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites, IAuditLog audit) =>

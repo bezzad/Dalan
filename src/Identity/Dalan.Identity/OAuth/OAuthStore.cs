@@ -14,7 +14,7 @@ namespace Dalan.Identity.OAuth;
 internal sealed record ClientRow(
     string ClientId, long OwnerUserId, byte[] SecretHash, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy,
     int? MaxAuthAge, bool PhoneAllowed, string Kind, string ClientType, string? Name, string? Description, string[] RedirectUris,
-    string[] PostLogoutRedirectUris, string[]? AllowedScopes, bool HasLogo)
+    string[] PostLogoutRedirectUris, string[]? AllowedScopes, bool HasLogo, string IdTokenAlg)
 {
     /// <summary>AUTH-56: an app that is not a Dalan site (its own row is enough; no site is asked).</summary>
     public bool IsApp => Kind == OAuthApps.App;
@@ -77,7 +77,8 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
             SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed, kind,
-                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo
+                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo,
+                id_token_alg
             FROM identity.oauth_clients WHERE client_id = {clientId}
             """).FirstOrDefaultAsync(cancellationToken);
     }
@@ -87,7 +88,8 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
             SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed, kind,
-                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo
+                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo,
+                id_token_alg
             FROM identity.oauth_clients
             WHERE owner_user_id = {ownerUserId} AND kind = 'site' ORDER BY client_id
             """).ToListAsync(cancellationToken);
@@ -106,7 +108,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             VALUES ({clientId}, {ownerUserId}, {Hash(secret)}, {time.GetUtcNow()})
             ON CONFLICT (client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, secret_hash = EXCLUDED.secret_hash,
                 created_at = EXCLUDED.created_at, account_policy = DEFAULT,
-                method_policy = DEFAULT, max_auth_age = NULL, phone_allowed = DEFAULT
+                method_policy = DEFAULT, max_auth_age = NULL, phone_allowed = DEFAULT, id_token_alg = DEFAULT
             WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id AND identity.oauth_clients.kind = 'site'
             """, cancellationToken);
         if (changed == 0) return null;
@@ -129,13 +131,14 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
 
     /// <summary>CLI-190, AUTH-67: all dashboard rules and the withdrawal of phone access take effect together.</summary>
     public async Task<bool> SetRulesAsync(string clientId, long ownerUserId, AccountPolicy account, MethodPolicy method,
-        int? maxAuthAge, bool phone, CancellationToken cancellationToken)
+        int? maxAuthAge, bool phone, string? idTokenAlg, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var changed = await db.Database.ExecuteSqlAsync($"""
             UPDATE identity.oauth_clients SET account_policy = {AccountPolicies.Name(account)},
-                method_policy = {MethodPolicies.Name(method)}, max_auth_age = {maxAuthAge}, phone_allowed = {phone}
+                method_policy = {MethodPolicies.Name(method)}, max_auth_age = {maxAuthAge}, phone_allowed = {phone},
+                id_token_alg = COALESCE(CAST({idTokenAlg} AS text), id_token_alg)
             WHERE client_id = {clientId} AND owner_user_id = {ownerUserId}
             """, cancellationToken);
         if (changed == 0) return false;
@@ -481,7 +484,8 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Database.SqlQuery<ClientRow>($"""
             SELECT client_id, owner_user_id, secret_hash, created_at, account_policy, method_policy, max_auth_age, phone_allowed, kind,
-                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo
+                client_type, name, description, redirect_uris, post_logout_redirect_uris, allowed_scopes, logo IS NOT NULL AS has_logo,
+                id_token_alg
             FROM identity.oauth_clients WHERE owner_user_id = {ownerUserId} AND kind = 'app' ORDER BY created_at, client_id
             """).ToListAsync(cancellationToken);
     }

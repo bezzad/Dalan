@@ -317,4 +317,8 @@ public class ProxyLoginTests(PostgresServer postgres)
         Assert.Equal("account", step.GetProperty("reason").GetString());
         Assert.Equal("add_email", step.GetProperty("choices")[0].GetString());
     }
+
+    [Fact(Skip = "m332 part 2")]
+    [Trait("Rule", "SITE-66")]
+    public void SITE66_an_api_call_behind_the_proxy_login_gets_json_401() { }
 }
