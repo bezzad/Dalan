@@ -131,7 +131,7 @@ for (const lang of ["fa", "en"] as const) {
       await expect(quick.locator("pre").first()).toContainText("DALAN_ISSUER=");
       await expect(quick.locator("pre").first()).toHaveAttribute("dir", "ltr");
       await expect(quick.locator("button.copy").first()).toBeVisible();
-      await expect(quick.locator("tbody")).toContainText("invalid_redirect_uri");
+      await expect(quick.locator("tbody").last()).toContainText("invalid_redirect_uri");
       await page.locator('.login-index a[href="#examples"]').click();
       const examples = page.locator("#examples");
       await expect(examples).toBeInViewport();

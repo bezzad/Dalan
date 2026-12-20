@@ -95,7 +95,7 @@ for (const lang of ["en", "fa"] as const) {
     assert.ok(env.code.includes("DALAN_ISSUER=" + issuer + "\n"));
     assert.match(env.code, /^DALAN_CLIENT_SECRET=$/m);
     assert.match(env.code, /^DALAN_CLIENT_ID=$/m);
-    assert.match(env.code, /^DALAN_REDIRECT_URI=https:\/\/shop\.example\//m);
+    assert.match(env.code, /^CALLBACK_URL=https:\/\/shop\.example\//m);
     assert.ok(quick.blocks.some(b => b.kind === "steps" && b.items.length === 6));
     assert.ok(quick.blocks.some(b => b.kind === "table" && b.head.length === 3 && b.rows.length >= 5));
     const llms = source("../../src/Admin/Dalan.Admin/PublicPages/llms.txt");

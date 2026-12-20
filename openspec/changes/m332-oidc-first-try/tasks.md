@@ -12,5 +12,5 @@
 - [x] 3.2 Clear error pages (AUTH-77)
 
 ## 4. Quick start
-- [ ] 4.1 Quick start page, recipes, checklist and symptom table (CLI-194); `/llms.txt`
+- [x] 4.1 Quick start page, recipes, checklist and symptom table (CLI-194); `/llms.txt`
 - [ ] 4.2 Archive

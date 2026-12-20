@@ -3,7 +3,7 @@
 // and preview, how to connect (the endpoints) and the security notes. A choice this server cannot do (AUTH-67) is marked with
 // its reason and never saved; the server refuses it too. The logic is in `oauthPolicy.ts`.
 import { api, type LoginClient } from "./api.ts";
-import { smallButton } from "./buttons.ts";
+import { linkButton, smallButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import { readyView } from "./flow.ts";
 import { field } from "./field.ts";
@@ -235,6 +235,7 @@ export function connectBlock(t: (key: TextKey) => string, issuer: string, callba
   return h("div", { class: "oauth-connect" },
     h("h3", {}, t("connectTitle")),
     h("p", { class: "note" }, t(note)),
+    h("div", { class: "row" }, linkButton("/guide/login#quick-start", t("loginQuickStart"), { small: true })),
     h("dl", { class: "facts" },
       h("dt", {}, t("issuerLabel")), h("dd", { dir: "ltr" }, base),
       h("dt", {}, t("callbackUrls")), h("dd", {},

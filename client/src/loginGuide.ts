@@ -26,24 +26,27 @@ export function loginSamples(a: LoginAddresses): Sample[] {
   return [
     { name: "Node (openid-client)", code: `import * as client from "openid-client";
 
-const config = await client.discovery(new URL("${a.issuer}"), "shop", process.env.DALAN_SECRET);
+const config = await client.discovery(new URL("${a.issuer}"), "shop", process.env.DALAN_CLIENT_SECRET);
 
-// Login: keep verifier and state in the visitor's session, then redirect.
+// Login: save verifier, state and nonce in the visitor's session, then redirect.
 const verifier = client.randomPKCECodeVerifier();
 const state = client.randomState();
+const nonce = client.randomNonce();
 const url = client.buildAuthorizationUrl(config, {
   redirect_uri: "${a.callback}", scope: "openid profile",
-  code_challenge: await client.calculatePKCECodeChallenge(verifier), code_challenge_method: "S256", state,
+  code_challenge: await client.calculatePKCECodeChallenge(verifier), code_challenge_method: "S256", state, nonce,
 });
 
-// Callback: the full address the visitor came back to.
+// Callback: retrieve and delete that session entry. Use the full return URL.
 const tokens = await client.authorizationCodeGrant(config, new URL(req.url, "${a.site}"),
-  { pkceCodeVerifier: verifier, expectedState: state });
+  { pkceCodeVerifier: verifier, expectedState: state, expectedNonce: nonce });
 const user = tokens.claims(); // user.sub, user.name` },
-    { name: "Python (Authlib)", code: `from authlib.integrations.flask_client import OAuth
+    { name: "Python (Authlib)", code: `import os
+from flask import redirect, session
+from authlib.integrations.flask_client import OAuth
 
 oauth = OAuth(app)
-oauth.register("dalan", client_id="shop", client_secret=os.environ["DALAN_SECRET"],
+oauth.register("dalan", client_id="shop", client_secret=os.environ["DALAN_CLIENT_SECRET"],
                server_metadata_url="${a.discovery}",
                client_kwargs={"scope": "openid profile", "code_challenge_method": "S256"})
 
@@ -58,13 +61,13 @@ def callback():
     return redirect("/")` },
     { name: "PHP (jumbojett/openid-connect-php)", code: `use Jumbojett\\OpenIDConnectClient;
 
-$oidc = new OpenIDConnectClient("${a.issuer}", "shop", getenv("DALAN_SECRET"));
+$oidc = new OpenIDConnectClient("${a.issuer}", "shop", getenv("DALAN_CLIENT_SECRET"));
 $oidc->setRedirectURL("${a.callback}");
 $oidc->addScope(["openid", "profile"]);
 $oidc->setCodeChallengeMethod("S256");
 $oidc->authenticate();            // goes to Dalan, and back here with the code
 $_SESSION["user"] = $oidc->requestUserInfo("sub");` },
-    { name: "PocketBase", code: `Settings > Auth providers > OpenID Connect (oidc):
+    { name: "PocketBase", code: `Auth collection > OAuth2 > OpenID Connect (oidc):
   Client ID       shop
   Client secret   <the secret from My apps>
   Display name    Dalan
@@ -76,7 +79,7 @@ Redirect URL to give: ${a.site}/api/oauth2-redirect` },
     { name: "curl (by hand)", code: `# 1. Send the visitor to:
 ${a.issuer}/oauth/authorize?response_type=code&client_id=shop&redirect_uri=${encodeURIComponent(a.callback)}&scope=openid%20profile&state=<random>&code_challenge=<S256 of verifier>&code_challenge_method=S256
 # 2. Back at ${a.callback}?code=...&state=... swap the code:
-curl -u shop:$DALAN_SECRET ${a.issuer}/oauth/token \\
+curl -u shop:$DALAN_CLIENT_SECRET ${a.issuer}/oauth/token \\
   -d grant_type=authorization_code -d code=<code> -d code_verifier=<verifier> \\
   -d redirect_uri=${a.callback}` },
   ];
@@ -117,25 +120,25 @@ PKCE            S256, required`;
   const run = "dalan http 3000 --name shop --login";
   const passkey = passkeyCommands("shop");
   return lang === "fa" ? [
-    { title: "یک سایت در دالان داشته باشید", text: "ابتدا سایت خود را با راهنمای سایت روی دالان آنلاین کنید. «ورود با دالان» برای سایت‌هایی است که در «برنامه‌های من» دارید؛ نمونه‌ی این راهنما سایت shop است." },
+    { title: "روش ورود را انتخاب کنید", text: "برای برنامه‌ی مستقل در «برنامه‌های من» یک برنامه‌ی ورود بسازید و «شروع سریع» را ببینید. برای سایت دالان مثل shop یکی از دو راه زیر را انتخاب کنید. اگر خودتان ورود را انجام می‌دهید، گزینه‌ی راه اول را خاموش بگذارید." },
     { title: "راه ۱: یک گزینه را روشن کنید، بدون کد", text: `ساده‌ترین راه: در «برنامه‌های من» گزینه‌ی «بازدیدکنندگان اول وارد دالان شوند» را برای سایت روشن کنید، یا برنامه‌ی رابط را با --login اجرا کنید. بازدیدکننده‌ای که وارد نشده است، به صفحه‌ی ورود دالان می‌رود و بعد به همان صفحه‌ی ${a.site} برمی‌گردد.`, code: run },
     { title: "کاربر را در برنامه‌ی خود بخوانید", text: "هر درخواست با دو سرآیند به برنامه‌ی شما می‌رسد: X-Dalan-User (شناسه‌ی کاربر، مخصوص همین سایت) و X-Dalan-Name (نام، با کدگذاری درصدی UTF-8). بازدیدکننده نمی‌تواند این سرآیندها را خودش بفرستد. خروج: /.dalan/logout روی همان سایت.", samples: proxySamples() },
     { title: "فقط خودتان، با کلید عبور", text: "برای صفحه‌ی مدیریت، داشبورد خانه یا ابزار خصوصی: در «برنامه‌های من» گزینه‌ی «فقط خودم، با کلید عبور» را روشن کنید یا فرمان زیر را بزنید. دیگر هیچ درخواستی (حتی WebSocket) بدون کلید عبور شما به برنامه نمی‌رسد. اولین کلید عبور: سایت را باز کنید و وقتی خواست وارد دالان شوید (فقط صاحب سایت، با ورودی از چند دقیقه‌ی اخیر)؛ سپس «افزودن کلید عبور برای این دستگاه» می‌آید. یا در ترمینال پیوند یک‌بارمصرف فرمان link (یا متد sendPasskeyLink بات خودتان) که چند دقیقه کار می‌کند. دفعه‌های بعد پنجره‌ی کلید عبور خودش باز می‌شود و نیازی به زدن «ورود» نیست. پنجره‌ی سیستم کلید را نگه می‌دارد (iCloud Keychain در آیفون و مک، Google در اندروید) و برای هر کلید عبور تازه به شما خبر داده می‌شود. وقتی کلید عبور دارید، دستگاه تازه فقط از دستگاهی که کلید عبور دارد اضافه می‌شود: «افزودن دستگاه» در «برنامه‌های من» یک QR نشان می‌دهد؛ یا فرمان link روی کامپیوتر خودتان که رمز sudo را می‌خواهد. ورود با حساب دالان دیگر کلید عبور تازه نمی‌سازد. یک کلید عبور همه‌ی سایت‌های شما را باز می‌کند. با --fresh مسیرهای حساس پس از چند دقیقه دوباره کلید عبور می‌خواهند. گوشی گم شد؟ reset همه‌ی کلیدها را پاک می‌کند، همه را بیرون می‌کند و پیوند تازه می‌دهد.", code: passkey },
     { title: "راه ۲: OpenID Connect را روشن کنید", text: "اگر خودتان ورود را در برنامه می‌سازید، در «برنامه‌های من» گزینه‌ی «ورود با دالان» را برای سایت روشن کنید. شناسه‌ی کلاینت نام سایت است. رمز کلاینت فقط یک بار نمایش داده می‌شود؛ آن را کپی کنید و بیرون از کد نگه دارید. «رمز جدید» رمز قبلی را بلافاصله از کار می‌اندازد." },
-    { title: "این مقدارها را در کتابخانه‌ی خود بگذارید", text: "هر کتابخانه‌ی استاندارد OpenID Connect کار می‌کند. آدرس بازگشت باید روی آدرس خود سایت باشد.", code: facts },
+    { title: "این مقدارها را در کتابخانه‌ی خود بگذارید", text: "برای نمونه‌ی سایت از کتابخانه‌ای با PKCE S256 استفاده کنید. آدرس‌های مجاز در صفحه‌ی برنامه هستند.", code: facts },
     { title: "نمونه‌ی کد", text: "کتابخانه‌ی خود را انتخاب کنید:", samples: loginSamples(a) },
     { title: "حریم خصوصی کاربر", text: "شماره‌ی موبایل فقط وقتی می‌آید که آن را برای سایت روشن کنید (در صفحه‌ی برنامه، «قوانین ورود»؛ یا PUT /api/oauth/clients/<site>/phone با {\"phone_allowed\":true})، phone را بخواهید و کاربر آن را تیک بزند. شناسه‌ی کاربر (sub) برای هر سایت فرق می‌کند. ایمیل فقط وقتی می‌آید که email را بخواهید و کاربر آن را تیک بزند. کاربر سایت‌هایی را که اجازه داده است در «ورود و امنیت» می‌بیند و می‌تواند حذف کند." },
-    { title: "اگر کار نکرد", text: "error=access_denied یعنی کاربر اجازه نداد؛ error=invalid_request یعنی PKCE نیست. آدرس بازگشت نادرست در همان صفحه‌ی دالان رد می‌شود. پاسخ 401 invalid_client از توکن یعنی شناسه یا رمز برنامه نادرست است؛ پاسخ 400 invalid_grant یعنی کد یا verifier نادرست است یا کد قبلاً استفاده شده است. برای توکن تازه‌سازی (refresh)، offline_access را هم بخواهید؛ هر توکن تازه‌سازی یک بار کار می‌کند و پاسخ، توکن جدید را دارد. پاسخ 400 invalid_grant در تازه‌سازی یعنی کاربر باید دوباره وارد شود." },
+    { title: "اگر کار نکرد", text: "error=access_denied یعنی کاربر اجازه نداد؛ برای error=invalid_request توضیح خطا و تنظیم PKCE را بررسی کنید. آدرس بازگشت نادرست در همان صفحه‌ی دالان رد می‌شود. پاسخ 401 invalid_client از توکن یعنی شناسه یا رمز برنامه نادرست است؛ پاسخ 400 invalid_grant یعنی کد یا verifier نادرست است یا کد قبلاً استفاده شده است. برای توکن تازه‌سازی (refresh)، offline_access را هم بخواهید؛ هر توکن تازه‌سازی یک بار کار می‌کند و پاسخ، توکن جدید را دارد. پاسخ 400 invalid_grant در تازه‌سازی یعنی کاربر باید دوباره وارد شود." },
   ] : [
-    { title: "Have a site on Dalan", text: "First put your site online with the site guide. Login with Dalan is for the sites in \"My apps\"; this guide uses the site shop." },
+    { title: "Choose how to sign in", text: "For an independent app, register a login app in My apps and follow Quick start. For a Dalan site like shop, choose one of the two options below. Leave the first switch off if your app handles login." },
     { title: "Way 1: turn on one switch, no code", text: `The easy way: in "My apps" turn on "Visitors log in with Dalan first" for the site, or run the Dalan program with --login. A visitor who is not logged in goes to Dalan's login, then back to the same page of ${a.site}.`, code: run },
     { title: "Read the user in your app", text: "Each request reaches your app with two headers: X-Dalan-User (the user's id, only for this site) and X-Dalan-Name (the name, percent-encoded UTF-8). A visitor cannot send these headers themselves. Log out: /.dalan/logout on the same site.", samples: proxySamples() },
     { title: "Only you, with your passkey", text: "For an admin page, a home dashboard or a private tool: turn on \"Only me, with my passkey\" in \"My apps\", or run the command below. Then no request (WebSocket too) reaches your app without your passkey. The first passkey: open the site and log in to Dalan when it asks (only the owner, with a login of the last few minutes); then \"Add a passkey for this device\" comes up. Or, in a terminal, the one-time link of the link command (or the sendPasskeyLink method of your own bot), which works for a few minutes. Next time the passkey window opens by itself, with no tap on \"Log in\". The system window saves it (iCloud Keychain on iPhone and Mac, Google on Android), and you get a notice for every new passkey. Once you have a passkey, a new device comes only from a device that has it: \"Add a device\" in \"My apps\" shows a QR; or the link command on your own computer, which asks for the sudo password. A Dalan login no longer adds a passkey. One passkey opens all your sites. With --fresh, sensitive paths ask for the passkey again after a few minutes. Lost your phone? reset removes every passkey, logs everyone out and prints a new link.", code: passkey },
     { title: "Way 2: turn on OpenID Connect", text: "If your app does the login itself, turn on \"Login with Dalan\" for the site in \"My apps\". The client id is the site name. The client secret is shown only once: copy it and keep it outside your code. \"New secret\" stops the old one at once." },
-    { title: "Put these values in your library", text: "Any standard OpenID Connect library works. The return address must be on the site's own address.", code: facts },
+    { title: "Put these values in your library", text: "Use an OpenID Connect library with PKCE S256. Check the allowed callback URLs on the app page.", code: facts },
     { title: "Code samples", text: "Pick your library:", samples: loginSamples(a) },
     { title: "The user's privacy", text: "The phone number comes only when you turn it on for the site (on the app's page, \"Login rules\"; or PUT /api/oauth/clients/<site>/phone with {\"phone_allowed\":true}), ask for phone, and the user ticks it. The user id (sub) is different for each site. The email comes only when you ask for email and the user ticks it. The user sees and removes the sites they allowed in \"Login and security\"." },
-    { title: "If it does not work", text: "error=access_denied means the user said no; error=invalid_request means no PKCE. A wrong return address is refused on Dalan's own page. A 401 invalid_client from the token step means the client id or the secret is wrong; a 400 invalid_grant means the code or the verifier is wrong, or the code was used. For a refresh token, ask for offline_access too; each refresh token works once and the answer has the new one. A 400 invalid_grant on a refresh means the user must log in again." },
+    { title: "If it does not work", text: "error=access_denied means the user said no; for error=invalid_request check the description and PKCE settings. A wrong return address is refused on Dalan's own page. A 401 invalid_client from the token step means the client id or the secret is wrong; a 400 invalid_grant means the code or the verifier is wrong, or the code was used. For a refresh token, ask for offline_access too; each refresh token works once and the answer has the new one. A 400 invalid_grant on a refresh means the user must log in again." },
   ];
 }
 

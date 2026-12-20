@@ -390,7 +390,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       break;
     case "guideLogin":
       // CLI-97: both ways of Login with Dalan, for everyone; the server knows none of these steps, so each is done by Next.
-      body.append(h("h2", { class: "title" }, t("guideLoginTitle")), h("p", { class: "note" }, t("guideLoginNote")));
+      body.append(h("h2", { class: "title" }, t("guideLoginTitle")), h("p", { class: "note" }, t("guideLoginNote")),
+        h("div", { class: "row" }, linkButton("#quick-start", t("loginQuickStart"), { small: true })));
       withNumbers(values => {
         body.append(stepper({ steps: loginGuideSteps(lang, values), done: [], t, n }));
         void import("./loginReference.ts").then(({ loginReference }) => {

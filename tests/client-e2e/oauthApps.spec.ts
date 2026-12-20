@@ -234,7 +234,7 @@ for (const lang of ["fa", "en"] as const) {
     await expect(page.locator(".oauth-scopes")).toHaveText("openid");
     await expect(page.locator(".claim-list")).not.toContainText("preferred_username");
     await expect(page.locator(".oauth-connect")).toContainText("code_verifier");
-    await expect(page.locator(".rotate-secret, .code")).toHaveCount(0);
+    await expect(page.locator(".rotate-secret, .app-security .code, .code pre")).toHaveCount(0);
   });
 
   test(`CLI-190 a missing app offers a way back and no credential actions (${lang})`, async ({ page }) => {
