@@ -187,7 +187,7 @@ static class SingBox
 }
 
 /// <summary>A failed sing-box check. Its text is sing-box's own; read it only to name the reason, never log it.</summary>
-public sealed class SingBoxRefused(string text) : InvalidDataException
+public sealed class SingBoxRefused(string text) : IOException
 {
     public string Text { get; } = text;
 }

@@ -17,9 +17,15 @@ that names it (XHTTP, or "this transport"), never only "not valid". The link SHA
 ### Requirement: CON-359 A lost route reconnects by itself
 When the active route is lost (its checks fail `network_failures` times, or sing-box exits), the console SHALL start
 it again by itself after the waits in `network_retry` (2, 5, 10, 30, then 60 seconds each time) until a check passes.
-A miss SHALL be checked again after the first wait. The status SHALL give the attempt number, and the page SHALL show
-"Retrying (attempt N)" in the status pill and the header's signal. Stop, choosing Off or Delete SHALL end the retries;
-Reset SHALL start them again at once.
+The page SHALL show "Retrying (attempt N)" in the status pill and the header's signal.
+
+#### Scenario: A miss
+- **WHEN** one check fails
+- **THEN** the next check runs after the first wait (2 seconds), not after the full interval
+
+#### Scenario: Reset
+- **WHEN** the owner presses Reset while it is retrying
+- **THEN** the route starts again at once and the attempts count from the start
 
 #### Scenario: The server comes back
 - **WHEN** the route drops and the server answers again after 20 seconds
