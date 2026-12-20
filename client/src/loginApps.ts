@@ -12,7 +12,7 @@ import { glyph } from "./icon.ts";
 import type { TextKey } from "./i18n.ts";
 import { docsMenu } from "./listPage.ts";
 import { discoveryUrl } from "./loginGuide.ts";
-import { addressLines, appOrigins, appScopes, asLoginClient, chosenScopes, draftChanged, scopeTexts, wrongAddress } from "./oauthApps.ts";
+import { addressLines, appScopes, asLoginClient, chosenScopes, draftChanged, scopeTexts, wrongAddress } from "./oauthApps.ts";
 import { choiceCard, connectBlock, loginRules } from "./oauthCard.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
@@ -284,7 +284,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
     title.textContent = current.name ?? current.client_id;
     const head = h("section", { class: "card column app-head" });
     const connect = h("div", {});
-    const drawConnect = () => connect.replaceChildren(connectBlock(t, issuer, appOrigins(current),
+    const drawConnect = () => connect.replaceChildren(connectBlock(t, issuer, current.redirect_uris, "callbackAppNote",
       current.client_type === "public" ? "connectPublic" : "connectConfidential"));
     let setScopes: ((scopes: string[]) => void) | undefined;
 

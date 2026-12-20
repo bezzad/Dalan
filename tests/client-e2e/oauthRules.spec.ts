@@ -75,19 +75,20 @@ for (const lang of ["en", "fa"] as const) {
   test(`CLI-190 the owner saves both rules; the summary and preview follow; a toast says it (${lang})`, async ({ page }) => {
     const sent = await open(page, lang, { width: 1280 });
     const form = page.locator("form.oauth-rules");
-    await expect(form.locator(".radio-card.choice")).toHaveCount(10);
+    await expect(form.locator(".radio-card.choice")).toHaveCount(12);
     const save = form.locator("button[type=submit]");
     await expect(save).not.toHaveClass(/primary/);
     await form.locator(".radio-card.choice", { hasText: w.both }).click();
     await form.locator(".radio-card.choice", { has: page.locator('input[value="PHONE_AUTHENTICATION"]') }).click();
-    await expect(form.locator(".radio-card.choice.chosen")).toHaveCount(2);
+    // The account, the authentication and (AUTH-73) the ID token algorithm.
+    await expect(form.locator(".radio-card.choice.chosen")).toHaveCount(3);
     await expect(form.locator(".policy-summary")).toContainText(w.who);
     await expect(form.locator(".policy-preview")).toContainText(w.who);
     await expect(save).toHaveClass(/primary/);
     await save.click();
     await expect(page.locator(".toast.ok")).toHaveText(w.saved);
     expect(sent.map(each => [each.path.split("/").pop(), each.body])).toEqual([
-      ["rules", { account_policy: "VERIFIED_EMAIL_AND_PHONE", method_policy: "PHONE_AUTHENTICATION", max_auth_age: null, phone_allowed: false }],
+      ["rules", { account_policy: "VERIFIED_EMAIL_AND_PHONE", method_policy: "PHONE_AUTHENTICATION", max_auth_age: null, phone_allowed: false, id_token_alg: "RS256" }],
     ]);
     await expect(save).not.toHaveClass(/primary/);
     // The phone switch adds the phone claims to the preview.
@@ -197,7 +198,7 @@ for (const lang of ["en", "fa"] as const) {
       await open(page, lang, { width, theme });
       await expect(page.locator("html")).toHaveAttribute("dir", lang === "fa" ? "rtl" : "ltr");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.getByRole("radio", { name: /.+/ })).toHaveCount(10);
+      await expect(page.getByRole("radio", { name: /.+/ })).toHaveCount(12);
       expect(await misaligned(page)).toEqual([]);
       // Every radio has a name a screen reader reads, and the groups are named.
       for (const group of await page.locator(".radio-cards.choices").all()) await expect(group).toHaveAttribute("aria-label", /.+/);

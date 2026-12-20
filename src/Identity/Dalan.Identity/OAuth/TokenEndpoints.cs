@@ -86,7 +86,7 @@ internal static class TokenEndpoints
 
     private static DiscoveryJson Discovery(string issuer) => new(
         issuer, $"{issuer}/oauth/authorize", $"{issuer}/oauth/token", $"{issuer}/oauth/userinfo", $"{issuer}/oauth/jwks",
-        ["code"], ["query"], [AuthorizationCode, RefreshToken], ["pairwise"], [SecurityAlgorithms.EcdsaSha256],
+        ["code"], ["query"], [AuthorizationCode, RefreshToken], ["pairwise"], IdTokenAlgs.All,
         Scopes.All, ClientAuthMethods,
         ["sub", "iss", "aud", "exp", "iat", "nonce", "auth_time", "acr", "amr", "name", "preferred_username", "email", "email_verified",
             "phone_number", "phone_number_verified", PolicyClaim(issuer)],
@@ -228,8 +228,8 @@ internal static class TokenEndpoints
                 IssuedAt = now.UtcDateTime,
                 NotBefore = now.UtcDateTime,
                 Expires = now.AddMinutes(minutes).UtcDateTime,
-                // AUTH-65: the key that signs now; its kid is in the JWKS.
-                SigningCredentials = new SigningCredentials(await signing.CurrentAsync(http.RequestAborted), SecurityAlgorithms.EcdsaSha256),
+                // AUTH-65: the key that signs now; its kid is in the JWKS. AUTH-73: of the client's algorithm.
+                SigningCredentials = new SigningCredentials(await signing.CurrentAsync(client.IdTokenAlg, http.RequestAborted), client.IdTokenAlg),
             });
         }
 

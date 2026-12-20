@@ -20,11 +20,11 @@ internal sealed record AppRequest(
 internal sealed record AppJson(
     string ClientId, string ClientType, string? Name, string? Description, string[] RedirectUris, string[] PostLogoutRedirectUris,
     string[] Scopes, string? Logo, DateTimeOffset CreatedAt, string AccountPolicy, string MethodPolicy, int? MaxAuthAge,
-    bool PhoneAllowed, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Secret = null)
+    bool PhoneAllowed, string IdTokenAlg, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Secret = null)
 {
     public AppJson(ClientRow row, string? secret = null) : this(row.ClientId, row.ClientType, row.Name, row.Description,
         row.RedirectUris, row.PostLogoutRedirectUris, row.Allowed, row.HasLogo ? OAuthApps.LogoPath(row.ClientId) : null, row.CreatedAt,
-        row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed, secret)
+        row.AccountPolicy, row.MethodPolicy, row.MaxAuthAge, row.PhoneAllowed, row.IdTokenAlg, secret)
     {
     }
 }
@@ -150,17 +150,13 @@ internal static class AppEndpoints
         var max = options.OAuthAppAddresses;
         if ((request.RedirectUris?.Length ?? 0) > max || (request.PostLogoutRedirectUris?.Length ?? 0) > max)
             return AuthJson.BadRequest("too_many_addresses", $"An app may have {max} return addresses and {max} logout addresses.");
-        if (request.RedirectUris is not { Length: > 0 } redirects || !redirects.All(OAuthApps.IsValidAddress))
-        {
-            return AuthJson.BadRequest("invalid_redirect_uri",
-                "Each return address must be https://..., or http:// on 127.0.0.1, [::1] or localhost, with no #part. Give one at least.");
-        }
-
-        if (!(request.PostLogoutRedirectUris ?? []).All(OAuthApps.IsValidAddress))
-        {
-            return AuthJson.BadRequest("invalid_post_logout_redirect_uri",
-                "Each logout address must be https://..., or http:// on 127.0.0.1, [::1] or localhost, with no #part.");
-        }
+        if (request.RedirectUris is not { Length: > 0 } redirects)
+            return AuthJson.BadRequest("invalid_redirect_uri", "Give one callback URL at least, for example https://app.example/auth/callback.");
+        // AUTH-74: the refusal names the address and the rule, so the owner knows what to change.
+        if (redirects.FirstOrDefault(address => !OAuthApps.IsValidAddress(address)) is { } badReturn)
+            return AuthJson.BadRequest("invalid_redirect_uri", $"Callback URL \"{badReturn}\": {OAuthApps.AddressRule}");
+        if ((request.PostLogoutRedirectUris ?? []).FirstOrDefault(address => !OAuthApps.IsValidAddress(address)) is { } badLogout)
+            return AuthJson.BadRequest("invalid_post_logout_redirect_uri", $"Logout URL \"{badLogout}\": {OAuthApps.AddressRule}");
 
         return (request.Scopes ?? []).All(Scopes.All.Contains) ? null
             : AuthJson.BadRequest("invalid_scope", $"The scopes must be some of {string.Join(", ", Scopes.All)}.");

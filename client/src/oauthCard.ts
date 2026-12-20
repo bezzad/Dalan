@@ -7,8 +7,9 @@ import { h } from "./dom.ts";
 import { field } from "./field.ts";
 import type { TextKey } from "./i18n.ts";
 import {
-  accountOf, accountPolicies, accountTexts, changed, forPreview, maxAgeSeconds, methodOf, methodPolicies, methodProblem, methodTexts,
-  minutesOf, previewClaims, previewData, previewSteps, summaryKeys, type PolicyValues, type ServerMethods,
+  accountOf, accountPolicies, accountTexts, algOf, changed, forPreview, idTokenAlgs, idTokenAlgTexts, maxAgeSeconds, methodOf,
+  methodPolicies, methodProblem, methodTexts, minutesOf, previewClaims, previewData, previewSteps, summaryKeys, type PolicyValues,
+  type ServerMethods,
 } from "./oauthPolicy.ts";
 import { settingRow } from "./settings/row.ts";
 import { toast } from "./toast.ts";
@@ -32,11 +33,13 @@ export interface RulesContext {
 export function valuesOf(client: LoginClient): PolicyValues | null {
   const account = accountOf(client.account_policy);
   const method = methodOf(client.method_policy);
-  if (!account || !method) return null;
+  const alg = algOf(client.id_token_alg);
+  if (!account || !method || !alg) return null;
   return {
     account, method,
     maxAge: client.max_auth_age ?? null,
     phone: client.phone_allowed ?? false,
+    alg,
   };
 }
 
@@ -74,6 +77,7 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
 
   const accounts = h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("accountReqTitle") });
   const methods = h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("authReqTitle") });
+  const algs = h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("idTokenAlgTitle") });
   const ageId = `max-age-${context.site}`;
   const age = h("input", {
     id: ageId, type: "text", inputmode: "numeric", dir: "ltr", autocomplete: "off",
@@ -103,6 +107,14 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
       const problem = methodProblem(policy, context.server);
       return choiceCard(`method-${context.site}`, policy, now.method === policy, t(name), t(note), problem ? t(problem) : null, () => {
         now.method = policy;
+        update();
+      });
+    }));
+    // AUTH-73, CLI-193: how the ID token is signed; RS256 works with every library.
+    algs.replaceChildren(...idTokenAlgs.map(alg => {
+      const [name, note] = idTokenAlgTexts[alg];
+      return choiceCard(`alg-${context.site}`, alg, now.alg === alg, t(name), t(note), null, () => {
+        now.alg = alg;
         update();
       });
     }));
@@ -176,7 +188,8 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
     settingRow(t("accountReqTitle"), t("accountReqHelp"), accounts),
     settingRow(t("authReqTitle"), t("authReqHelp"), methods, field(ageId, t(inSeconds ? "maxAgeSecondsLabel" : "maxAgeLabel"), age), ageNote, ageError),
     settingRow(t("phoneAllowedLabel"), t("phoneAllowedNote"),
-      h("label", { class: "check", for: phoneId }, phone, h("span", {}, t("phoneAllowedLabel")))));
+      h("label", { class: "check", for: phoneId }, phone, h("span", {}, t("phoneAllowedLabel")))),
+    settingRow(t("idTokenAlgTitle"), t("idTokenAlgHelp"), algs));
   const element = h("form", { class: "oauth-rules", onsubmit: (event: Event) => { event.preventDefault(); void save(); } },
     h("h3", {}, t("oauthRulesTitle")),
     h("p", { class: "note" }, t("oauthRulesNote")),
@@ -190,8 +203,12 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
   return { element, setScopes(next: string[]) { scopes = next; update(); } };
 }
 
-/** CLI-190: how to connect: every endpoint of this server, and the one short line of how. */
-export function connectBlock(t: (key: TextKey) => string, issuer: string, origins: string[], note: TextKey = "connectNote"): HTMLElement {
+/**
+ * CLI-190: how to connect: every endpoint of this server, and the one short line of how. AUTH-74: the issuer as discovery
+ * gives it, and the callback URLs Dalan really takes, with the rule they follow.
+ */
+export function connectBlock(t: (key: TextKey) => string, issuer: string, callbacks: string[], callbackNote: TextKey,
+  note: TextKey = "connectNote"): HTMLElement {
   const base = issuer.replace(/\/+$/, "");
   const rows: [TextKey, string][] = [
     ["endpointAuthorize", `${base}/oauth/authorize`], ["endpointToken", `${base}/oauth/token`],
@@ -202,6 +219,9 @@ export function connectBlock(t: (key: TextKey) => string, issuer: string, origin
     h("h3", {}, t("connectTitle")),
     h("p", { class: "note" }, t(note)),
     h("dl", { class: "facts" },
-      h("dt", {}, t("returnHosts")), h("dd", { dir: "ltr" }, ...origins.map(url => h("div", {}, url))),
+      h("dt", {}, t("issuerLabel")), h("dd", { dir: "ltr" }, base),
+      h("dt", {}, t("callbackUrls")), h("dd", {},
+        ...callbacks.map(url => h("div", { dir: "ltr" }, h("code", {}, url))),
+        h("p", { class: "note" }, t(callbackNote))),
       ...rows.flatMap(([name, url]) => [h("dt", {}, t(name)), h("dd", { dir: "ltr" }, url)])));
 }

@@ -8,7 +8,7 @@ Draft for the public docs (CLI-191). Only what the server does today (main after
 | Token | Form | Life | Where it works | Ends early when |
 |---|---|---|---|---|
 | Code | opaque, one use | `Identity:OAuthCodeSeconds` (60 s) | `/oauth/token` once | used twice (also ends every token made from it) |
-| ID token | JWT, ES256, `kid` = RFC 7638 thumbprint | `exp` = `iat` + `Identity:OAuthTokenMinutes` (10 min) | checked by the app with the JWKS | — (the app checks `exp`) |
+| ID token | JWT, RS256 (or ES256, per client, AUTH-73), `kid` = RFC 7638 thumbprint | `exp` = `iat` + `Identity:OAuthTokenMinutes` (10 min) | checked by the app with the JWKS | — (the app checks `exp`) |
 | Access token | opaque (43 base64url characters, not a JWT) | `Identity:OAuthTokenMinutes` (10 min) | `GET`/`POST /oauth/userinfo` only | revoked; refresh family ended; consent removed; client off; account suspended or deleted |
 | Refresh token | opaque, one use, rotated | family: `Identity:OAuthRefreshDays` (30 days) from the login, never longer | `/oauth/token` with `grant_type=refresh_token` | used twice (ends the family); revoked; the same events as the access token |
 
@@ -106,7 +106,7 @@ A refresh token ends its family; an access token ends alone. Always 200, also fo
 
 ## Signing keys (AUTH-65)
 
-ID tokens are ES256. `/oauth/jwks` lists the key that signs now, a new key from the moment it is made (it signs only
+ID tokens are RS256 or ES256, per client (AUTH-73; clients made before it keep ES256). `/oauth/jwks` lists, for each algorithm, the key that signs now, a new key from the moment it is made (it signs only
 `Identity:OAuthKeyPublishHours`, 24, later) and an old key for `Identity:OAuthKeyKeepDays` (7) after it stopped. A new key comes
 every `Identity:OAuthKeyRotateDays` (90). Pick the key by the token's `kid`; fetch the JWKS again when a `kid` is unknown. `sub`
 never changes with the key.

@@ -6,7 +6,7 @@ export function loginFixture() {
     clients: [{
       client_id: "mysite", created_at: "2026-12-01T00:00:00Z",
       account_policy: "ANY_DALAN_ACCOUNT", method_policy: "ANY_SUPPORTED_METHOD",
-      max_auth_age: null as number | null, phone_allowed: false,
+      max_auth_age: null as number | null, phone_allowed: false, id_token_alg: "RS256",
       return_origins: ["http://mysite.localhost", "https://shop.example"],
     }],
     methods: { sms: true, email: true }, fresh_proof_seconds: 600,
@@ -35,6 +35,6 @@ export function appFixture() {
     redirect_uris: ["https://levelwise.example/callback", "http://127.0.0.1:8080/callback"],
     post_logout_redirect_uris: ["https://levelwise.example/logout"],
     scopes: ["openid", "profile", "email"], account_policy: "ANY_DALAN_ACCOUNT", method_policy: "ANY_SUPPORTED_METHOD",
-    max_auth_age: null as number | null, phone_allowed: false,
+    max_auth_age: null as number | null, phone_allowed: false, id_token_alg: "RS256",
   };
 }

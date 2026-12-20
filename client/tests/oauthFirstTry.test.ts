@@ -5,9 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts } from "../src/i18n.ts";
-import {
-  algOf, changed, discoveryUrl, idTokenAlgs, idTokenAlgTexts, siteCallbacks, type PolicyValues,
-} from "../src/oauthPolicy.ts";
+import { discoveryUrl } from "../src/loginGuide.ts";
+import { algOf, changed, idTokenAlgs, idTokenAlgTexts, siteCallbacks, type PolicyValues } from "../src/oauthPolicy.ts";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 const base: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTED_METHOD", maxAge: null, phone: false, alg: "RS256" };
@@ -38,7 +37,7 @@ test("AUTH-74 a site client's callback URLs, the issuer and the discovery addres
     ["https://shop.dalans.ir/…", "https://shop.example/…", "http://localhost:<port>/…"]);
   assert.equal(discoveryUrl("https://dalanet.ir/"), "https://dalanet.ir/.well-known/openid-configuration");
   for (const lang of ["fa", "en"] as const) {
-    for (const key of ["callbackUrls", "issuerLabel", "discoveryLabel"] as const) {
+    for (const key of ["callbackUrls", "issuerLabel", "discovery"] as const) {
       assert.ok(texts[lang][key].length > 0, `${lang} ${key}`);
       assert.doesNotMatch(texts[lang][key], /[.。]$/, `${lang} ${key}`);
     }
@@ -47,7 +46,7 @@ test("AUTH-74 a site client's callback URLs, the issuer and the discovery addres
   assert.match(texts.en.callbackAppNote, /exact/i);
   assert.match(texts.en.callbackAppNote, /slash/i);
   const card = source("../src/oauthCard.ts");
-  assert.match(card, /discoveryUrl\(issuer\)/);
+  assert.match(card, /t\("issuerLabel"\)/);
   assert.doesNotMatch(card, /"returnHosts"/);
 });
 

@@ -38,17 +38,25 @@ export async function finish(config) {
   return checkIdToken(tokens.id_token, discovery, config.clientId, login.nonce);
 }
 
-/** The ES256 signature with a key of the JWKS, then iss, aud, exp, iat and nonce. */
+/** The two signatures Dalan uses for ID tokens (Web Crypto names). */
+const algorithms = {
+  RS256: { key: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, verify: { name: "RSASSA-PKCS1-v1_5" } },
+  ES256: { key: { name: "ECDSA", namedCurve: "P-256" }, verify: { name: "ECDSA", hash: "SHA-256" } },
+};
+
+/** The RS256 or ES256 signature with a key of the JWKS, then iss, aud, exp, iat and nonce. */
 async function checkIdToken(token, discovery, clientId, nonce) {
   const [head, body, signature, extra] = token.split(".");
   if (!head || !body || !signature || extra !== undefined) throw new Error("Malformed ID token.");
   const header = JSON.parse(text(head));
-  if (header.alg !== "ES256") throw new Error(`Unexpected alg ${header.alg}`);
+  // RS256 (the default) or ES256, as the app's settings in Dalan say.
+  const algorithm = Object.hasOwn(algorithms, header.alg) ? algorithms[header.alg] : undefined;
+  if (!algorithm) throw new Error(`Unexpected alg ${header.alg}`);
   const { keys } = await getJson(discovery.jwks_uri);
   const jwk = keys.find(key => key.kid === header.kid);
   if (!jwk) throw new Error(`No key ${header.kid} in the JWKS.`);
-  const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-  const valid = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, bytes(signature),
+  const key = await crypto.subtle.importKey("jwk", jwk, algorithm.key, false, ["verify"]);
+  const valid = await crypto.subtle.verify(algorithm.verify, key, bytes(signature),
     new TextEncoder().encode(`${head}.${body}`));
   if (!valid) throw new Error("The signature is wrong.");
   const claims = JSON.parse(text(body));
