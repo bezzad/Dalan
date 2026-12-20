@@ -60,7 +60,8 @@ public class OAuthLibraryTests(PostgresServer postgres)
         Assert.Equal(Issuer, config.Issuer);
         Assert.Equal($"{Issuer}/oauth/token", config.TokenEndpoint);
         Assert.Contains("S256", config.CodeChallengeMethodsSupported);
-        Assert.Equal("ES256", jwt.Header.Alg);
+        // AUTH-73: a new client gets RS256, which every library checks.
+        Assert.Equal("RS256", jwt.Header.Alg);
         Assert.Equal("Sara", principal.FindFirst("name")?.Value);
         Assert.False(string.IsNullOrEmpty(principal.FindFirst("sub")?.Value));
         Assert.Null(principal.FindFirst("phone_number"));
@@ -89,6 +90,6 @@ public class OAuthLibraryTests(PostgresServer postgres)
         }
 
         static async Task<string?> KidAsync(DalanApp app) =>
-            (await NoJar(app).GetFromJsonAsync<System.Text.Json.JsonElement>("/oauth/jwks", Cancel)).GetProperty("keys")[0].GetProperty("kid").GetString();
+            EcKeys(new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel)))[0].Kid;
     }
 }

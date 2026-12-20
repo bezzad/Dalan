@@ -11,7 +11,7 @@ import {
 } from "../src/oauthPolicy.ts";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
-const base: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTED_METHOD", maxAge: null, phone: false };
+const base: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTED_METHOD", maxAge: null, phone: false, alg: "RS256" };
 
 test("CLI-190 the five account requirements and five authentication rules use the server's names", () => {
   assert.deepEqual([...accountPolicies], ["ANY_DALAN_ACCOUNT", "VERIFIED_EMAIL", "VERIFIED_PHONE", "VERIFIED_EMAIL_OR_PHONE", "VERIFIED_EMAIL_AND_PHONE"]);

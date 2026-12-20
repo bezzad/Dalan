@@ -611,6 +611,8 @@ public class OAuthTokenTests(PostgresServer postgres)
         await using var app = await StartSitesAsync(postgres,
             ("Identity:OAuthKeyRotateDays", "10"), ("Identity:OAuthKeyPublishHours", "24"), ("Identity:OAuthKeyKeepDays", "7"));
         var (_, secret) = await ClientAsync(app);
+        // The root EC key's rotation; the RSA keys (AUTH-73) rotate the same way beside it.
+        await UseEs256Async(app);
         var browser = await app.LoginBySmsAsync("09121230065");
         var first = await TokensAsync(app, await CodeAsync(browser, Query(scope: OfflineScope)), secret);
         var firstId = first.GetProperty("id_token").GetString()!;
@@ -641,15 +643,17 @@ public class OAuthTokenTests(PostgresServer postgres)
         var raw = await NoJar(app).GetStringAsync("/oauth/jwks", Cancel);
         var later = new JsonWebKeySet(raw);
 
-        Assert.Equal(2, published.Keys.Count);
+        Assert.Equal(2, EcKeys(published).Count);
+        Assert.Equal(2, published.Keys.Count(k => k.Kty == "RSA"));
         Assert.Equal(rootKid, new JsonWebToken(waitingId).Kid);
         Assert.NotEqual(rootKid, newKid);
-        Assert.Equal(2, both.Keys.Count);
+        Assert.Equal(2, EcKeys(both).Count);
         Assert.True((await CheckAsync(firstId, both.GetSigningKeys(), Issuer, "shop")).IsValid);
         Assert.True((await CheckAsync(rotatedId, both.GetSigningKeys(), Issuer, "shop")).IsValid);
         // The person's id on the site never changes with the key.
         Assert.Equal(Claims(firstId).GetProperty("sub").GetString(), Claims(rotatedId).GetProperty("sub").GetString());
-        Assert.Equal([newKid], later.Keys.Select(k => k.Kid));
+        Assert.Equal([newKid], EcKeys(later).Select(k => k.Kid));
+        Assert.Single(later.Keys, k => k.Kty == "RSA");
         Assert.False((await CheckAsync(firstId, later.GetSigningKeys(), Issuer, "shop")).IsValid);
         Assert.True((await CheckAsync(rotatedId, later.GetSigningKeys(), Issuer, "shop")).IsValid);
         // No private part in the JWKS, and the rotated key is sealed in the database (not a plain PKCS#8 key).
@@ -676,7 +680,9 @@ public class OAuthTokenTests(PostgresServer postgres)
 
         var keys = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
 
-        Assert.Equal([first.Keys[0].Kid], keys.Keys.Select(k => k.Kid));
+        Assert.Equal(EcKeys(first).Select(k => k.Kid), EcKeys(keys).Select(k => k.Kid));
+        // AUTH-73: the RSA key was sealed with a key of the old root, so a new one is made.
+        Assert.Single(keys.Keys, k => k.Kty == "RSA");
         Assert.Equal(0, await PostgresServer.ScalarAsync<long>(app.ConnectionString, "SELECT count(*) FROM identity.oauth_keys WHERE kid = 'old-root'"));
     }
 
@@ -689,7 +695,8 @@ public class OAuthTokenTests(PostgresServer postgres)
 
         var keys = new JsonWebKeySet(await NoJar(app).GetStringAsync("/oauth/jwks", Cancel));
 
-        Assert.Single(keys.Keys);
+        Assert.Single(EcKeys(keys));
+        Assert.Single(keys.Keys, k => k.Kty == "RSA");
     }
 
     // ---- helpers ----
