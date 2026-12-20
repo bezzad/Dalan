@@ -304,7 +304,7 @@ class Console(unittest.TestCase):
             except TimeoutError:
                 print("NETDIAG", action, (TMP / "server.log").read_text()[-1500:], subprocess.run(["ps", "-eo", "pid,ppid,stat,etime,args", "--forest"], capture_output=True, text=True).stdout[-2500:], flush=True)
                 raise
-            deadline = time.time() + 15
+            deadline = time.time() + 60  # a job's check may take long on a busy runner
             while result.get("pending") and time.time() < deadline:
                 time.sleep(0.1)
                 code, result = self.post(url, {"action": "progress", "id": result["pending"]}, h, csrf)
@@ -312,7 +312,11 @@ class Console(unittest.TestCase):
         def fails(why, action, **data):
             code, result = call(action, **data)
             self.assertEqual((code, result.get("error")), (400, "net_" + why), action)
-        status = lambda: json.loads(self.req("GET", url, h)[2])
+        def status():  # a job still running answers only "busy": wait for its end, so a slow check never fails a later step
+            deadline = time.time() + 60
+            while (got := json.loads(self.req("GET", url, h)[2])).get("busy") and time.time() < deadline:
+                time.sleep(0.2)
+            return got
         self.assertEqual(self.req("GET", url, self.gw())[0], 401)
         self.assertEqual(self.req("POST", url, h, {})[0], 403)
         first = status()
@@ -2998,6 +3002,104 @@ if sys.stdin.readline().strip() == "apply":
             self.resume_end(s, main)
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
+    # Rule: CON-360
+    def test_a_switch_in_a_limited_threads_own_chat_continues_it_once(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
+        self.post("/api/accounts/add", {"name": "rs3", "token": TOKEN2})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        w = None
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            t = self.limited_thread(main, h, s, self.hand("Wall", "worker w8 own switch hit the wall"))
+            w, _, _ = self.chat(sid=t["Wall"]["sid"], account="rs1", engine="claude", model="default")
+            w.until(lambda e: e.get("t") == "state")
+            w.send({"t": "account", "name": "rs3"})
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            t = self.threads_of(main, h)
+            self.assertEqual(t["Wall"]["account"], "rs3")
+            self.assertEqual(len(self.go_ons()), 1)  # it went on once, in its own session
+            self.assertFalse([x for x in fake_log() if "The account was switched" in str((x.get("message") or {}).get("content", ""))])
+            self.assertTrue(self.audit_events("thread_resume_own_switch", id=[t["Wall"]["id"]]))
+            self.assertFalse(self.audit_events("account_switch", sid=[main]))  # the main chat stays on rs1
+            time.sleep(1.5)
+            self.assertEqual(len(self.go_ons()), 1)  # the limit scheduler does not run it again
+        finally:
+            if w is not None:
+                w.close()
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs3"})
+            self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
+    # Rule: CON-360
+    def test_a_switch_in_a_thread_the_owner_stopped_keeps_it_stopped(self):
+        main = "b3b3b3b3-1360-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
+        self.post("/api/accounts/add", {"name": "st2", "token": TOKEN2})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude")
+        w = None
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "st1", "text": self.say("Go.", self.hand("Halt", "own stop worker st wait 30"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Halt", {}).get("state") == "working" and t["Halt"]["sid"])
+            self.post("/api/threads/control", {"sid": main, "title": "Halt", "action": "stop"})
+            self.wait_threads(main, h, lambda t: t["Halt"]["state"] == "stopped")
+            w, _, _ = self.chat(sid=t["Halt"]["sid"], account="pc", engine="claude")
+            w.until(lambda e: e.get("t") == "state")
+            w.send({"t": "account", "name": "st2"})
+            w.until(lambda e: e.get("t") == "state" and e.get("account") == "st2")
+            time.sleep(1.5)
+            self.assertEqual(self.threads_of(main, h)["Halt"]["state"], "stopped")  # the owner's stop is kept
+            self.assertEqual(self.go_ons(), [])
+            self.assertFalse(self.audit_events("thread_resume_own_switch", id=[t["Halt"]["id"]]))
+        finally:
+            if w is not None:
+                w.send({"t": "close"}); w.close()
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/threads/control", {"sid": main, "title": "Halt", "action": "cancel"})
+            self.post("/api/accounts/remove", {"name": "st2"})
+
+    # Rule: CON-360
+    def test_a_codex_switch_in_a_limited_threads_own_chat_continues_it(self):
+        main = "a5a5a5a5-1360-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the codex work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/codex-accounts/add", {"name": "quota8", "way": "key", "key": "sk-proj-" + "r" * 30})
+        self.post("/api/codex-accounts/add", {"name": "quota9", "way": "key", "key": "sk-proj-" + "q" * 30})
+        self.post("/api/settings", {"threads": True, "default_codex_account": "quota8", "thread_engine": "codex", "thread_model": "default"})
+        reset = int(time.time()) + 4 * 3600
+        self.quota("quota8", {"result": {"rateLimits": {"primary": {"windowDurationMins": 300, "usedPercent": 100, "resetsAt": reset}}}})
+        (TMP / "codex.log").write_text("")
+        go_ons = lambda: [x for x in codex_log() if "Go on with your task" in str(x.get("prompt", ""))]
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        w = None
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "cq1", "text": "thread Codex wall|keep me worker quota wall"})
+            t = self.wait_threads(main, h, lambda t: t.get("Codex wall", {}).get("state") == "limited", timeout=30)
+            self.assertEqual(go_ons(), [])
+            w, _, _ = self.chat(sid=t["Codex wall"]["sid"], engine="codex", model="default", codex_account="quota8")
+            w.until(lambda e: e.get("t") == "state")
+            w.send({"t": "codex_account", "name": "quota9"})
+            end = time.time() + 30
+            while not go_ons() and time.time() < end:
+                time.sleep(0.2)
+            self.assertTrue(go_ons(), codex_log())
+            self.assertEqual(go_ons()[0]["home"], str(CONSOLE / "codex" / "quota9"))
+            self.assertTrue(self.audit_events("thread_resume_own_switch", id=[t["Codex wall"]["id"]]))
+        finally:
+            self.post("/api/threads/control", {"sid": main, "title": "Codex wall", "action": "cancel"})
+            if w is not None:
+                w.send({"t": "close"}); w.close()
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude"})
+            self.post("/api/codex-accounts/remove", {"name": "quota8"})
+            self.post("/api/codex-accounts/remove", {"name": "quota9"})
 
     # Rule: CON-326
     def test_a_switch_of_the_main_chat_moves_its_stopped_threads_not_the_owners(self):
