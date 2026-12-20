@@ -366,12 +366,12 @@ if sys.argv[1] == "run":
         pid = int(os.path.basename(f))
         try:
             with open(f"/proc/{pid}/stat") as st, open(f"/proc/{pid}/cmdline", "rb") as cl:
-                alive = st.read().rsplit(")", 1)[1].split()[0] != "Z" and b"\0run\0" in cl.read()
+                alive = st.read().rsplit(")", 1)[1].split()[0] != "Z" and b"\\0run\\0" in cl.read()
         except OSError:
             alive = False
         if alive and pid != os.getpid():
             with open(runs + ".overlap", "a") as o:
-                o.write(f"{pid} {os.getpid()}\n")
+                o.write(f"{pid} {os.getpid()}\\n")
     open(f"{runs}/{os.getpid()}", "w").close()
     sock = socket.socket()
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
