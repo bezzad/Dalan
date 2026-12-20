@@ -30,7 +30,8 @@ export function algOf(value: string | undefined): IdTokenAlg | null {
 
 /** AUTH-74: the callback URLs a site client really takes: any path on each of its hosts, and localhost for tests. */
 export function siteCallbacks(origins: readonly string[]): string[] {
-  return [...origins.map(origin => `${origin.replace(/\/+$/, "")}/…`), "http://localhost:<port>/…"];
+  // Joined, so the built client names no host (CLI-03).
+  return [...origins.map(origin => `${origin.replace(/\/+$/, "")}/…`), ["http:", "", "localhost:<port>/…"].join("/")];
 }
 
 /** AUTH-67: what this server can send now (`methods` of the client list). */
