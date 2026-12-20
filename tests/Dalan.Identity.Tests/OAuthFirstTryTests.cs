@@ -19,6 +19,8 @@ namespace Dalan.Identity.Tests;
 public class OAuthFirstTryTests(PostgresServer postgres)
 {
     private const string Callback = "https://levelwise.example/auth/callback";
+    private static readonly string[] Callbacks = [Callback];
+    private static readonly string[] EmailScopes = ["openid", "email", "profile"];
 
     private sealed class TestServerRetriever(HttpClient server) : IDocumentRetriever
     {
@@ -34,7 +36,7 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         var (owner, _) = await OwnerAsync(app);
         var made = await JsonAsync(await owner.PostAsJsonAsync("/api/oauth/apps", new
         {
-            name = "Levelwise", client_type = "confidential", redirect_uris = new[] { Callback }, scopes = new[] { "openid", "email", "profile" },
+            name = "Levelwise", client_type = "confidential", redirect_uris = Callbacks, scopes = EmailScopes,
         }, Cancel));
         var clientId = made.GetProperty("client_id").GetString()!;
         var secret = made.GetProperty("secret").GetString()!;
@@ -70,7 +72,7 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         await using var app = await StartSitesAsync(postgres);
 
         var raw = await NoJar(app).GetStringAsync("/oauth/jwks", Cancel);
-        var keys = JsonDocument.Parse(raw).RootElement.GetProperty("keys").EnumerateArray().ToList();
+        var keys = JsonElement.Parse(raw).GetProperty("keys").EnumerateArray().ToList();
 
         var rsa = Assert.Single(keys, key => key.GetProperty("kty").GetString() == "RSA");
         var ec = Assert.Single(keys, key => key.GetProperty("kty").GetString() == "EC");
