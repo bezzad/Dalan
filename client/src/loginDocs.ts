@@ -168,6 +168,7 @@ logout          ${issuer}/oauth/logout`),
           ["`prompt`", s("`none` (no screen at all), `login` (log in again), `consent` (ask again)", "`none` (هیچ صفحه‌ای)، `login` (ورود دوباره)، `consent` (پرسش دوباره)")],
           ["`max_age`", s("Seconds; an older login logs in again", "ثانیه؛ ورود قدیمی‌تر دوباره وارد می‌شود")],
           ["`acr_values`", s("Dalan acr values only make the method policy stronger, never weaker", "مقدارهای acr دالان فقط سیاست روش را قوی‌تر می‌کنند، هرگز ضعیف‌تر")],
+          ["`dalan_account`", s("One account policy (for example `VERIFIED_EMAIL`): adds to the app's own, never weaker. An account that cannot meet it is asked for the missing step; with `prompt=none` you get `interaction_required`, never a token. An unknown value is `invalid_request`.", "یک سیاست حساب (مثلاً `VERIFIED_EMAIL`): به سیاست خود برنامه اضافه می‌شود، هرگز ضعیف‌تر. از حسابی که آن را ندارد مرحله‌ی کم‌شده پرسیده می‌شود؛ با `prompt=none` خطای `interaction_required` می‌گیرید، هرگز توکن. مقدار ناشناخته `invalid_request` است.")],
         ]),
         code(`${issuer}/oauth/authorize?response_type=code&client_id=<client id>
   &redirect_uri=<callback URL, encoded>&scope=openid%20profile

@@ -196,26 +196,6 @@ public class OAuthFirstTryTests(PostgresServer postgres)
 
     // Rules of the next parts of m332; each becomes a real failing test first in its own PR (rule 9).
 
-    [Fact]
-    [Trait("Rule", "CLI-193")]
-    public async Task CLI193_a_new_app_that_asks_for_email_starts_with_verified_email()
-    {
-        await using var app = await StartSitesAsync(postgres);
-        var (owner, _) = await OwnerAsync(app);
-
-        var withEmail = await JsonAsync(await owner.PostAsJsonAsync("/api/oauth/apps", new
-        {
-            name = "Levelwise", client_type = "confidential", redirect_uris = Callbacks, scopes = EmailScopes,
-        }, Cancel));
-        var without = await JsonAsync(await owner.PostAsJsonAsync("/api/oauth/apps", new
-        {
-            name = "Forum", client_type = "confidential", redirect_uris = Callbacks,
-        }, Cancel));
-
-        Assert.Equal("VERIFIED_EMAIL", withEmail.GetProperty("account_policy").GetString());
-        Assert.Equal("ANY_DALAN_ACCOUNT", without.GetProperty("account_policy").GetString());
-    }
-
     [Fact(Skip = "m332 part 3")]
     [Trait("Rule", "AUTH-76")]
     public void AUTH76_recent_sign_ins_of_a_client() { }

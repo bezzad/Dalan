@@ -134,7 +134,7 @@ internal static class TokenEndpoints
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
         // AUTH-57: checked again here, so a policy made stronger, or a contact removed, after the code stops the tokens.
         if (user is null) return BadGrant();
-        if (PolicyRefusal(client, user, row.Acr, row.Scopes) is { } refusal) return refusal;
+        if (PolicyRefusal(client, user, row.Acr, row.Scopes, row.AskedAccount) is { } refusal) return refusal;
 
         var family = OAuthStore.Hash(code);
         var phone = row.Phone && client.PhoneAllowed;
@@ -143,11 +143,11 @@ internal static class TokenEndpoints
         if (row.Scopes.Split(' ').Contains(Scopes.OfflineAccess))
         {
             refresh = await store.NewRefreshAsync(family, client.ClientId, user.Id, row.Scopes, row.Email, phone, row.AuthTime, row.Amr,
-                row.Acr, store.RefreshEnd(), http.RequestAborted);
+                row.Acr, store.RefreshEnd(), row.AskedAccount, http.RequestAborted);
         }
 
         return await IssueAsync(http, store, key, signing, options, time, issuer, client, user, family, row.Scopes, row.Email, phone, row.Nonce,
-            row.AuthTime, row.Amr, row.Acr, refresh);
+            row.AuthTime, row.Amr, row.Acr, refresh, row.AskedAccount);
     }
 
     /// <summary>
@@ -172,25 +172,26 @@ internal static class TokenEndpoints
         var consent = user is null ? null : await store.FindConsentAsync(user.Id, client.ClientId, http.RequestAborted);
         if (user is null || consent is null || consent.OwnerUserId != client.OwnerUserId || !Scopes.Covers(consent.Scopes, row.Scopes.Split(' ')))
             return BadRefresh();
-        if (PolicyRefusal(client, user, row.Acr, row.Scopes) is { } refusal) return refusal;
+        if (PolicyRefusal(client, user, row.Acr, row.Scopes, row.AskedAccount) is { } refusal) return refusal;
 
         // AUTH-61, AUTH-63: a tick taken back on the consent, or the app's phone switch turned off, stops that claim.
         var email = row.Email && consent.Email;
         var phone = row.Phone && consent.Phone && client.PhoneAllowed;
         var refresh = await store.NewRefreshAsync(row.CodeHash, client.ClientId, user.Id, row.Scopes, email, phone, row.AuthTime, row.Amr,
-            row.Acr, row.ExpiresAt, http.RequestAborted);
+            row.Acr, row.ExpiresAt, row.AskedAccount, http.RequestAborted);
         var scopes = asked is null ? row.Scopes : string.Join(' ', Scopes.All.Where(asked.Contains));
         return await IssueAsync(http, store, key, signing, options, time, issuer, client, user, row.CodeHash, scopes, email, phone, null,
-            row.AuthTime, row.Amr, row.Acr, refresh);
+            row.AuthTime, row.Amr, row.Acr, refresh, row.AskedAccount);
     }
 
     /// <summary>AUTH-57, AUTH-58: the account must meet the client's account policy now, and the login its method policy now.</summary>
-    private static IResult? PolicyRefusal(ClientRow client, User user, string? acr, string scopes)
+    private static IResult? PolicyRefusal(ClientRow client, User user, string? acr, string scopes, string? askedAccount)
     {
         // AUTH-56: an app whose owner took a scope away gives it no more.
         if (!Scopes.Covers(string.Join(' ', client.Allowed), scopes.Split(' ')))
             return Error("invalid_grant", "This app may no longer ask for one of these scopes. Log the person in again.");
-        if (client.Policy() is not { } policy || !AccountPolicies.IsMet(policy, user))
+        // AUTH-75: with what the app asked for at authorize.
+        if (AccountPolicies.Effective(client.AccountPolicy, askedAccount) is not { } policy || !AccountPolicies.IsMet(policy, user))
             return Error("invalid_grant", "The account no longer meets this client's account policy. Log the person in again.");
         // AUTH-58: a method policy made stronger after the login needs a new login.
         if (acr is { } metName && (client.Methods() is not { } methods || MethodPolicies.Parse(metName) is not { } met
@@ -207,14 +208,14 @@ internal static class TokenEndpoints
         HttpContext http, OAuthStore store, OAuthKey key, SigningKeys signing, IOptionsMonitor<IdentityOptions> options, TimeProvider time,
         string issuer,
         ClientRow client, User user, byte[] family, string scopes, bool email, bool phone, string? nonce, DateTimeOffset? authTime,
-        string? amr, string? acr, string? refresh)
+        string? amr, string? acr, string? refresh, string? askedAccount)
     {
         var minutes = options.CurrentValue.OAuthTokenMinutes;
         var now = time.GetUtcNow();
         string? idToken = null;
         if (scopes.Split(' ').Contains(Scopes.OpenId))
         {
-            var claims = Claims(key, issuer, client, user, scopes, email, phone, acr);
+            var claims = Claims(key, issuer, client, user, scopes, email, phone, acr, askedAccount);
             if (nonce is not null) claims["nonce"] = nonce;
             // AUTH-68: what the login really proved, kept with the code and the refresh token.
             if (authTime is { } at) claims["auth_time"] = at.ToUnixTimeSeconds();
@@ -233,7 +234,7 @@ internal static class TokenEndpoints
             });
         }
 
-        var accessToken = await store.NewTokenAsync(family, client.ClientId, user.Id, scopes, email, phone, acr, http.RequestAborted);
+        var accessToken = await store.NewTokenAsync(family, client.ClientId, user.Id, scopes, email, phone, acr, askedAccount, http.RequestAborted);
         return AuthJson.Ok(new TokenJson(accessToken, "Bearer", minutes * 60, idToken, scopes, refresh));
     }
 
@@ -280,7 +281,8 @@ internal static class TokenEndpoints
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
             http.RequestAborted);
         // AUTH-63: the account as it is now: a changed, removed or no longer verified contact shows at once.
-        return Results.Json(Claims(key, Issuer(configuration), client, user, row.Scopes, row.Email, row.Phone && client.PhoneAllowed, row.Acr),
+        return Results.Json(Claims(key, Issuer(configuration), client, user, row.Scopes, row.Email, row.Phone && client.PhoneAllowed, row.Acr,
+            row.AskedAccount),
             AuthJson.Options);
     }
 
@@ -290,7 +292,7 @@ internal static class TokenEndpoints
     /// proof (AUTH-48). AUTH-70: the policy claim, always.
     /// </summary>
     public static Dictionary<string, object> Claims(
-        OAuthKey key, string issuer, ClientRow client, User user, string scopes, bool email, bool phone, string? acr)
+        OAuthKey key, string issuer, ClientRow client, User user, string scopes, bool email, bool phone, string? acr, string? askedAccount = null)
     {
         var given = scopes.Split(' ');
         var claims = new Dictionary<string, object> { ["sub"] = key.Subject(client.ClientId, user.Id) };
@@ -313,7 +315,7 @@ internal static class TokenEndpoints
             claims["phone_number_verified"] = AccountPolicies.PhoneOf(user) == ContactState.Verified;
         }
 
-        claims[PolicyClaim(issuer)] = JsonSerializer.SerializeToElement(Evidence(client, user, acr), AuthJson.Options);
+        claims[PolicyClaim(issuer)] = JsonSerializer.SerializeToElement(Evidence(client, user, acr, askedAccount), AuthJson.Options);
         return claims;
     }
 
@@ -321,9 +323,10 @@ internal static class TokenEndpoints
     /// AUTH-70: the client's current requirements and whether this account and this login meet them. A login with no known
     /// method policy (a code from before AUTH-68) does not meet one: never guessed.
     /// </summary>
-    public static PolicyEvidence Evidence(ClientRow client, User user, string? acr) => new(
-        client.AccountPolicy,
-        client.Policy() is { } account && AccountPolicies.IsMet(account, user),
+    public static PolicyEvidence Evidence(ClientRow client, User user, string? acr, string? askedAccount = null) => new(
+        // AUTH-75: the requirement this login really had: the client's, with what the app asked for.
+        AccountPolicies.Effective(client.AccountPolicy, askedAccount) is { } effective ? AccountPolicies.Name(effective) : client.AccountPolicy,
+        AccountPolicies.Effective(client.AccountPolicy, askedAccount) is { } account && AccountPolicies.IsMet(account, user),
         client.MethodPolicy,
         client.Methods() is { } needed && MethodPolicies.Parse(acr) is { } met && MethodPolicies.Covers(met, needed),
         AccountPolicies.EmailOf(user) == ContactState.Verified,

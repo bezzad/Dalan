@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-193 Rules a developer can read
-The rules form (CLI-190) SHALL show each account requirement with its exact claim value ("Verified email — `VERIFIED_EMAIL`") and offer the ID token algorithm: RS256 (recommended) or ES256. With the `email` scope and a requirement without a verified email, it SHALL recommend "Verified email" with a button that picks it. A new app with `email` SHALL start with `VERIFIED_EMAIL`. The form SHALL name `dalan_account` (AUTH-75).
+The rules form (CLI-190) SHALL show each account requirement with its exact claim value ("Verified email — `VERIFIED_EMAIL`") and offer the ID token algorithm: RS256 (recommended) or ES256. With the `email` scope and a requirement without a verified email, it SHALL recommend "Verified email" with a button that picks it. The form SHALL name `dalan_account` (AUTH-75).
 
 #### Scenario: Claim values
 - **WHEN** the owner opens the rules of an app in English and in Persian

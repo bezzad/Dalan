@@ -154,6 +154,7 @@ internal static partial class AuthorizeEndpoints
         bool email;
         var phone = false;
         LoginProof? proof = null;
+        string? asksAccount = null;
         if (addingPasskey)
         {
             // SITE-39: only the owner, with a fresh login in this browser; no consent, the site is the owner's own.
@@ -179,6 +180,19 @@ internal static partial class AuthorizeEndpoints
                 account = saved;
                 method = savedMethod;
                 maxAuthAge = client.MaxAuthAge ?? maxAuthAge;
+            }
+
+            // AUTH-75: the app may ask for a stronger account requirement; an unknown value is the app's mistake.
+            if (query.ContainsKey("dalan_account"))
+            {
+                if (AccountPolicies.Parse(One(query, "dalan_account")) is not { } askedAccount)
+                {
+                    return Back(iss, redirect!, state, "invalid_request",
+                        $"dalan_account must be one of {string.Join(", ", AccountPolicies.AllNames)}.");
+                }
+
+                account = AccountPolicies.Combine(account, askedAccount);
+                asksAccount = AccountPolicies.Name(account);
             }
 
             var asked = (One(query, "acr_values") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -243,7 +257,7 @@ internal static partial class AuthorizeEndpoints
         }
 
         var code = await store.NewCodeAsync(clientId!, userId, redirect!, challenge, One(query, "nonce"), string.Join(' ', granted), email,
-            phone, kind == ReturnKind.Proxy, proof, http.RequestAborted);
+            phone, kind == ReturnKind.Proxy, proof, asksAccount, http.RequestAborted);
         return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state, ["iss"] = iss }))));
     }
 
@@ -267,9 +281,9 @@ internal static partial class AuthorizeEndpoints
 
     /// <summary>AUTH-66 (RFC 9207): every answer that goes back to the app names Dalan as its issuer, so a client that talks to
     /// several providers can tell which one answered (mix-up attack).</summary>
-    private static IResult Back(string iss, string redirect, string? state, string error) =>
+    private static IResult Back(string iss, string redirect, string? state, string error, string? description = null) =>
         AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect,
-            Without(new() { ["error"] = error, ["state"] = state, ["iss"] = iss }))));
+            Without(new() { ["error"] = error, ["error_description"] = description, ["state"] = state, ["iss"] = iss }))));
 
     private static Dictionary<string, string?> Without(Dictionary<string, string?> values) =>
         values.Where(pair => pair.Value is not null).ToDictionary();
