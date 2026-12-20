@@ -326,7 +326,7 @@ public class ConsoleNetworkTests
               {"id":"e","name":"Ss","type":"v2ray","outbound":{"type":"shadowsocks","server":"example.org","server_port":8388}}]}
             """)!.AsObject();
         var list = NetworkProfiles.Public(doc);
-        Assert.Equal(new[] { "vless", "json", "ssh", "system", "shadowsocks" }, list.Select(p => p!["kind"]!.GetValue<string>()));
+        Assert.Equal("vless,json,ssh,system,shadowsocks", string.Join(",", list.Select(p => p!["kind"]!.GetValue<string>())));
         Assert.DoesNotContain("example.org", list.ToJsonString());
         Assert.DoesNotContain("secret", list.ToJsonString());
     }
@@ -335,7 +335,7 @@ public class ConsoleNetworkTests
     [Trait("Rule", "CON-369")]
     public async Task A_ping_gives_ms_with_its_tone_or_a_short_reason()
     {
-        Assert.Equal(new[] { "good", "fair", "slow" }, new[] { 120.0, 500, 900 }.Select(ms => NetworkPing.Tone(ms, 300, 800)));
+        Assert.Equal(("good", "fair", "slow"), (NetworkPing.Tone(120, 300, 800), NetworkPing.Tone(500, 300, 800), NetworkPing.Tone(900, 300, 800)));
         Assert.Equal("timeout", NetworkPing.Reason(new OperationCanceledException()));
         Assert.Equal("refused", NetworkPing.Reason(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused)));
         Assert.Equal("dns", NetworkPing.Reason(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)));
@@ -353,7 +353,7 @@ public class ConsoleNetworkTests
         var run = NetworkPing.Start([new("ping-open", "vless", "127.0.0.1", port), new("ping-closed", "trojan", "127.0.0.1", closed),
             new("ping-bad", "system", "", 0, "system")], 3, 2, 300, 800);
         Assert.All(ids, id => Assert.NotNull(NetworkPing.Snapshot(ids)[id]));
-        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         var result = NetworkPing.Snapshot(ids);
         Assert.Equal("ok", result["ping-open"]!["state"]!.GetValue<string>());
         Assert.True(result["ping-open"]!["ms"]!.GetValue<int>() >= 1);
