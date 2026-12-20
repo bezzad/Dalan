@@ -55,7 +55,7 @@ async function networkPoll() {
   } catch { if (network.mode !== "off") { network.state = "red"; networkPaint(); } }
 }
 
-// CON-352: the form, a question or the install steps stand inside the page, never in a box over it.
+// CON-356, CON-357: the form, a question or the install steps stand inside the page, never in a box over it.
 let netForm = null;   // the node of the open form or question
 let netRun = null;    // { title, steps: [{ id, state, why }], done } of the install on show
 const NET_TONE = { wait: "idle", run: "warn", done: "ok", error: "bad" };

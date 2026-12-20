@@ -2243,7 +2243,7 @@ button.react-chip.mine:hover, button.react-chip.mine:focus-visible { background:
 #network-status .status-pill.ok { color: var(--text); border-color: var(--ok); }
 #card-network .set-row { flex-wrap: wrap; }
 #card-network .set-row select { max-inline-size: 100%; }
-/* CON-352: the page uses the Devices rows: one .set-box per topic, rows on the box's edges, one padding */
+/* CON-355: the page uses the Devices rows: one .set-box per topic, rows on the box's edges, one padding */
 .net-sec > * + * { border-block-start: var(--console-border) solid var(--line); }
 .set-box > .net-head { min-block-size: 0; padding-block: var(--space-s); }
 .net-row .set-label { flex: 1 1 8rem; }
