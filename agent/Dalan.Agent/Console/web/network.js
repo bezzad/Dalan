@@ -2,11 +2,11 @@
 "use strict";
 
 const network = { mode: "off", state: "off", version: "", active: "", profiles: [], max: 10 };
-const networkTone = state => ({ green: "ok", orange: "warn", red: "bad" })[state] || "";
+const networkTone = state => ({ green: "ok", orange: "warn", red: "bad" })[state] || "idle";
 const networkLabel = state => t("net_" + state);
 function networkPill(state) {
   return h("span", { class: "status-pill " + networkTone(state) },
-    state !== "off" && h("span", { class: "dot", "aria-hidden": true }), h("span", {}, networkLabel(state)));
+    h("span", { class: "dot", "aria-hidden": true }), h("span", {}, networkLabel(state)));
 }
 /** CON-347: the server's reason in words (net_password, net_key, ...), else the general failure. */
 const NET_REASONS = ["password", "nopassword", "key", "unreachable", "hostkey", "os", "systemd", "python", "sudo", "exists", "limit", "profile", "system"];
@@ -194,7 +194,7 @@ function networkRow(p) {
   }, "danger net-delete");
   return h("li", { "data-key": p.id, class: on ? "net-on" : "" },
     h("span", { class: "net-name" }, h("bdi", { dir: "auto" }, p.name), h("small", { class: "note" }, networkLabel(p.type))),
-    on ? networkPill(network.state) : h("span", { class: "status-pill" }, t("netIdle")),
+    on ? networkPill(network.state) : h("span", { class: "status-pill idle" }, h("span", { class: "dot", "aria-hidden": true }), h("span", {}, t("netIdle"))),
     h("span", { class: "net-acts" }, use, edit, remove));
 }
 
