@@ -1,11 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-363 A network log
-The console SHALL write every network step with its time to `network.log` in the console folder: add, the link's
-kind, the config check, sing-box's start, its warnings and errors, its exit code, checks, retries, Stop, route changes,
-the sing-box install and each SSH setup step. A line SHALL never hold a link, UUID, key, password or full host: only the
-kind, a masked host and the port. The file SHALL turn over at `network_log_kb` and keep `network_log_files` files.
-Settings › Network SHALL show its last `network_log_lines` lines in a Log section with Reload and Copy.
+The console SHALL write every network step with its time to `network.log` in the console folder. A line SHALL never
+hold a link, UUID, key, password or full host: only the kind, a masked host and the port. The file SHALL turn over at
+`network_log_kb`, keeping `network_log_files` files. Settings › Network SHALL show its last `network_log_lines` lines
+with Reload and Copy.
 
 #### Scenario: A crash is in the log
 - **WHEN** sing-box ends by itself
@@ -16,11 +15,14 @@ Settings › Network SHALL show its last `network_log_lines` lines in a Log sect
 - **THEN** it moves to `network.log.1` and the oldest file goes, at most `network_log_files` files
 
 ### Requirement: CON-364 The network never locks the console
-No network request SHALL wait for another network action for more than a few seconds. An install, an update or an
-SSH setup SHALL run in the background with live steps and hold no lock; a status read SHALL take none. Stop, Use, New,
-Edit and Delete SHALL work while an install or a retry runs. Stopping sing-box SHALL never wait on a handler that waits
-for the console, and the console's own exit SHALL never wait for sing-box. The page SHALL stop waiting for an answer
-after 20 seconds and say so, and a status read with no answer SHALL say "Console not answering", not Offline.
+No network request SHALL wait for another network action for more than a few seconds. Installs and SSH setups SHALL
+hold no lock and a status read SHALL take none, so Stop, Use and New work during an install or a retry. Stopping
+sing-box and the console's own exit SHALL never wait on each other. The page SHALL give up on an answer after 20
+seconds and say so.
+
+#### Scenario: No answer
+- **WHEN** a status read gets no answer
+- **THEN** the page says "Console not answering", not Offline, and asks again
 
 #### Scenario: Add while a route runs
 - **WHEN** the owner adds a connection while another one runs

@@ -231,7 +231,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await flow.locator("#network-address").fill("root@203.0.113.7");
     await flow.locator("[type=submit]").click();
     await flow.locator("[type=submit]").click();
-    await expect(flow.locator("#network-plan-what")).toContainText("443");
+    await expect(flow.locator("#network-plan-what")).toContainText(lang === "fa" ? "۴۴۳" : "443");
     await expect(flow.locator("#network-plan-time")).toBeVisible();
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 740 });

@@ -11,7 +11,8 @@ public static partial class NetworkLog
 {
     static readonly object Gate = new();
     /// <summary>Set when the console's network starts; until then (a CLI command, a test) nothing is written.</summary>
-    public static volatile bool On;
+    public static bool On { get => on; set => on = value; }
+    static volatile bool on;
     public static string File => Path.Combine(Paths.Home, "network.log");
 
     /// <summary>`example.org` → `ex***.org`, `203.0.113.7` → `203.0.*.*`, an IPv6 address → its first group.</summary>
