@@ -174,7 +174,7 @@ for (const lang of ["en", "fa"] as const) {
         { sel: ".chat-actions > button, #more-anchor > button", same: true },
         { sel: "#threads-pop .pop-head > *" },
         // the message box's tools: one centre line under the text; attach and dictation one size
-        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx" },
+        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-effort" },
         { sel: ".composer-start .icon-btn", same: true },
       ],
     })).toEqual([]);
@@ -453,6 +453,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
 
 test("CON-253 the check names a select whose words sit at the top", async ({ page }) => {
   await openConsole(page, "en", "/console/#settings/devices", 390);
+  await expect(page.locator("#dev-kind")).toBeVisible();
   await page.locator("#dev-kind").evaluate((s) => { (s as HTMLElement).style.paddingBlock = "0"; (s as HTMLElement).style.minHeight = "44px"; });
   expect((await offCentre(page)).join("\n")).toContain("dev-kind");
   await page.locator("#dev-kind").evaluate((s) => { (s as HTMLElement).style.paddingBlock = ""; (s as HTMLElement).style.minHeight = ""; });
@@ -721,8 +722,8 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     expect(await problems(page, {
       rows: [".chat-summary .sum-thread"],
       groups: [
-        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear" },
-        { sel: "#btn-ctx, #btn-clear", same: true },
+        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear, #btn-effort" },
+        { sel: "#btn-ctx, #btn-clear, #btn-effort", same: true },
         { sel: ".chat-summary .sum-threads > li:first-child > .sum-thread > *" },
       ],
     })).toEqual([]);

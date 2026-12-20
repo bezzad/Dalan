@@ -120,6 +120,16 @@ reopens on the model it last ran on or was set to (a thread on the Threads model
 "Default" means Claude's own default (the console passes no `--model`; Claude Code picks it from your plan or
 `~/.claude/settings.json`); once Claude starts, the chip shows the model it really runs, like `Opus 5.5`.
 
+**Reasoning effort (CON-352 to CON-354).** Tap the gauge beside the model to drag the slider or pick a named level.
+Claude goes from Low to Max. Codex goes up to Extra high. Instant and other fixed models have no slider.
+**Model default** leaves the choice to the CLI. The needle uses the model's published or cached default, or Medium
+when unknown. Local CLI settings can change the actual level. An explicit pick sends `--effort` to Claude or
+`model_reasoning_effort` to Codex on the next turn. It stays with this chat, even after a restart.
+
+Settings → Models has a separate starting level for each engine. A new thread takes its main chat's choice once
+(Max becomes Extra high on Codex), unless you set a level under **Child threads**. Change it inside the thread
+without changing the main chat.
+
 ### Threads (CON-122 to CON-126)
 
 Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the

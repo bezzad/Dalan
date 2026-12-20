@@ -2326,6 +2326,7 @@ if sys.stdin.readline().strip() == "apply":
         self.post("/api/settings", {"thread_max": 3})
 
     # Rule: CON-133
+    # Rule: CON-354
     def test_a_session_and_a_thread_reopen_on_their_own_model(self):
         sid = "d1d1d1d1-bbbb-cccc-dddd-eeeeeeeeeeee"
         transcript(sid, WORK, "pick a model")
@@ -2353,10 +2354,12 @@ if sys.stdin.readline().strip() == "apply":
         main, thread = "d2d2d2d2-1222-cccc-dddd-eeeeeeeeeeee", "7b7b7b7b-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan")
         self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
-        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_model": "claude-opus-5-5"})
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "default"})
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "effort": "high"})
+            s.until(lambda e: e.get("t") == "state" and e.get("effort") == "high")
             s.send({"t": "send", "id": "rm2", "text": "thread Model check|stay on my model"})
             s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done" and e.get("title") == "Model check", timeout=20)
             s.until(lambda e: e.get("t") == "done")
@@ -2368,11 +2371,22 @@ if sys.stdin.readline().strip() == "apply":
         transcript(thread, WORK, "[Console thread] You are a thread")
         s, _, _ = self.chat(sid=thread, account="pc", engine="claude", model="default")
         try:
-            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "claude-opus-5-5")
+            st = s.until(lambda e: e.get("t") == "state")[0]
+            self.assertEqual((st["model"], st["effort"]), ("claude-opus-5-5", "high"))
+            s.send({"t": "config", "effort": "low"})
+            s.until(lambda e: e.get("t") == "state" and e.get("effort") == "low")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+        for chat, expected in [(thread, "low"), (main, "high")]:
+            s, _, _ = self.chat(sid=chat, engine="claude", effort="medium")
+            try:
+                self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["effort"], expected)
+            finally:
+                s.send({"t": "close"}); s.close()
+
     # Rule: CON-141
+    # Rule: CON-353
     def test_a_model_picked_while_answering_stays_when_the_chat_closes_first(self):
         sid = "d3d3d3d3-bbbb-cccc-dddd-eeeeeeeeeeee"
         transcript(sid, WORK, "pick while busy")
@@ -2381,7 +2395,7 @@ if sys.stdin.readline().strip() == "apply":
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "send", "id": "mb1", "text": "hi"})
             s.until(lambda e: e.get("t") == "permission")  # Claude is answering
-            s.send({"t": "config", "engine": "claude", "model": "claude-sonnet-5-5", "effort": "default", "mode": "default"})
+            s.send({"t": "config", "engine": "claude", "model": "claude-sonnet-5-5", "effort": "xhigh", "mode": "default"})
             s.until(lambda e: e.get("t") == "state" and e.get("model") == "claude-sonnet-5-5")
             s.send({"t": "send", "id": "mb2", "text": "plain more"})  # read in the same turn, on the old model
             s.until(lambda e: e.get("t") == "ack" and e.get("id") == "mb2")
@@ -2393,9 +2407,28 @@ if sys.stdin.readline().strip() == "apply":
         try:
             self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "claude-sonnet-5-5")
             argv = argv_of(lambda a: sid in a)
+            self.assertEqual(argv[argv.index("--effort") + 1], "xhigh")
             self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-353
+    def test_codex_effort_is_optional_and_never_sent_to_fixed_models(self):
+        s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="gpt-test", effort="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            for model, pick, effective in [("gpt-test", None, "default"), ("gpt-test", "high", "high"),
+                                           ("gpt-instant", "high", "default")]:
+                if pick:
+                    s.send({"t": "config", "model": model, "effort": pick})
+                    s.until(lambda e: e.get("t") == "state" and e.get("model") == model and e.get("effort") == effective)
+                s.send({"t": "send", "text": "keep me on this model"})
+                s.until(lambda e: e.get("t") == "done")
+                argv = [x["argv"] for x in codex_log() if "prompt" in x][-1]
+                self.assertEqual([x for x in argv if x.startswith("model_reasoning_effort=")],
+                                 [] if effective == "default" else ["model_reasoning_effort=high"])
+        finally:
+            s.send({"t": "close"}); s.close()
 
     # Rule: CON-134
     def test_a_working_thread_keeps_the_console_from_restarting(self):
@@ -3789,12 +3822,16 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
     def test_model_list_has_the_gpt_models_of_every_codex_account(self):
         PC_CODEX.mkdir(parents=True, exist_ok=True)
         cache = lambda *ms: json.dumps({"client_version": "9.9.9", "models": [{"slug": s, "visibility": v} for s, v in ms]})
-        (PC_CODEX / "models_cache.json").write_text(cache(("gpt-6.2-sol", "list"), ("gpt-reserve", "hide"), ("bad slug;rm", "list")))
+        catalog = json.loads(cache(("gpt-6.2-sol", "list"), ("gpt-reserve", "hide"), ("bad slug;rm", "list")))
+        catalog["models"][0].update(default_reasoning_level="high", supported_reasoning_levels=[{"effort": "high"}, {"effort": "low"}])
+        (PC_CODEX / "models_cache.json").write_text(json.dumps(catalog))
         self.post("/api/codex-accounts/add", {"name": "gm", "way": "key", "key": "sk-proj-" + "g" * 30})
         (CONSOLE / "codex" / "gm" / "models_cache.json").write_text(cache(("gpt-6.2-sol", "list"), ("gpt-6-luna", "list")))
         try:
             h = self.login()[0]
-            codex = json.loads(self.req("GET", "/api/state", h)[2])["models"]["codex"]
+            models = json.loads(self.req("GET", "/api/state", h)[2])["models"]
+            self.assertEqual(models["codex_efforts"]["gpt-6.2-sol"], {"default": "high", "levels": ["low", "high"]})  # CON-352
+            codex = models["codex"]
             self.assertEqual(codex[:3], ["default", "gpt-6.2-sol", "gpt-6-luna"])  # then the custom ones
             self.assertNotIn("gpt-reserve", codex)
         finally:
