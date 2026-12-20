@@ -341,14 +341,14 @@ internal static class TokenEndpoints
         AccountPolicies.EmailOf(user) == ContactState.Verified,
         AccountPolicies.PhoneOf(user) == ContactState.Verified);
 
+    /// <summary>AUTH-71: an unknown client and a wrong secret get the same words.</summary>
+    private const string BadClient = "Client authentication failed. Check the client_id and client_secret in My apps.";
+
     /// <summary>
     /// AUTH-42: the client of this call (its site still the owner's) when its secret matches; else null. RFC 6749 section
     /// 2.3.1: Basic auth or the form. AUTH-56: a public app sends only its <c>client_id</c> (PKCE binds its code); a secret
     /// sent for it is refused, so a wrong setup is seen at once.
     /// </summary>
-    /// <summary>AUTH-71: an unknown client and a wrong secret get the same words.</summary>
-    private const string BadClient = "Client authentication failed. Check the client_id and client_secret in My apps.";
-
     private static async Task<(ClientRow? Client, string? Problem)> ClientAsync(
         HttpContext http, IFormCollection form, OAuthStore store, ISiteDirectory sites, bool log)
     {
