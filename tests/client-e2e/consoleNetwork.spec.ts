@@ -75,6 +75,8 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
       Object.defineProperty(stream, "getTracks", { value: () => [{ stop() { win.cameraStopped = true; } }] });
       Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => stream } });
       HTMLMediaElement.prototype.play = async () => {};
+      Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { get: () => 640 });
+      Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", { get: () => 480 });
     });
     await flow.locator("#network-scan").click();
     await expect(flow.locator("#network-link")).toHaveValue("trojan://x@example.org:443");
