@@ -259,13 +259,15 @@ After idle time, an account switch or a full account, the whole chat is read aga
   thread's result, and `/compact` is told to leave them out. A thread stopped by the limit says "Usage limit reached ·
   resets 14:30" on its card; its main session is not sent the limit text, only one line that the thread hit the limit
   of its account, with the reset time, once per pause (CON-327).
-- **A thread's account** (CON-325 to CON-327): a thread opens on its main chat's account only when both run the same
+- **A thread's account** (CON-325 to CON-327, CON-360): a thread opens on its main chat's account only when both run the same
   engine (Claude under Claude, Codex under Codex); under a main chat of the other engine it opens on its own engine's
   default account. A thread picked by hand keeps its account. When the owner switches the main chat's account, its
   same-engine threads that a limit paused, or that stopped by a limit, a closed chat or a restart (never by the owner or
   the main session), move to the new account and go on once through the queue; a Claude account whose usage reads full
   keeps them paused. A limited, stopped or failed thread's card has **Switch account and continue**: pick an account of
   its engine, and only that thread moves and goes on (the main chat and the default stay).
+  A pick of the account or Codex account in the thread's own chat does the same (CON-360): its paused task, or one
+  that stopped by itself, goes on once in the same session; an owner's stop, a question or a permission wait stays.
 - **Plugins** (CON-102, CON-184, ⚙︎ Settings › Plugins): pick a project, then a card per built-in plugin with that
   project's switch (the same toggle as below) and its status; codebase-memory, RTK and caveman also show Install, which
   runs the plugin's own installer from its GitHub (`plugins` setting, `plugins set JSON`).

@@ -1255,8 +1255,12 @@ sealed partial class Chat : Hub
     public void SwitchAccount(string name, string by = "owner")
     {
         var (before, sidBefore, tid) = (Account, Sid, ThreadId ?? Threads.OfSid(Sid));
-        if (tid != null && by == "owner" && name != Account) Threads.PickedByHand(tid);  // CON-224: a pick by hand is kept
-        SwitchAccountNow(name, by);
+        var hand = tid != null && by == "owner" && name != Account;
+        if (hand) Threads.PickedByHand(tid!);  // CON-224: a pick by hand is kept
+        // CON-360: a thread's paused or stopped task goes on through its queue, as from its card (CON-327): the switch is plain
+        var goOn = hand && Engine == "claude" && !Busy && Threads.CanGoOn(tid!);
+        SwitchAccountNow(name, goOn ? "thread_owner" : by);
+        if (goOn && Account == name) Threads.OwnerSwitched(tid!, "claude", name);
         // CON-224, CON-326: no thread switches now; a Claude chat's paused or stopped Claude threads go on, on the new account
         if (Account != before && tid == null && sidBefore != null && !Closed && Engine == "claude") Threads.ParentSwitched(sidBefore, "claude", Account);
     }
@@ -1447,6 +1451,7 @@ sealed partial class Chat : Hub
             Emit(State());
         }
         if (moved != null) Threads.ParentSwitched(moved, "codex", name);  // CON-326: a Codex chat's paused or stopped Codex threads
+        if (tid != null && by == "owner" && CodexAccount == name) Threads.OwnerSwitched(tid, "codex", name);  // CON-360
     }
 
     // ---- the other engine --------------------------------------------------------------------------------------------
