@@ -13,4 +13,4 @@
 
 ## 4. Quick start
 - [x] 4.1 Quick start page, recipes, checklist and symptom table (CLI-194); `/llms.txt`
-- [ ] 4.2 Archive
+- [x] 4.2 Archive
