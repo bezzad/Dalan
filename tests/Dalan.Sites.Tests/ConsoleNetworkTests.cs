@@ -8,6 +8,25 @@ namespace Dalan.Sites.Tests;
 public class ConsoleNetworkTests
 {
     [Fact]
+    [Trait("Rule", "CON-357")]
+    public void Install_steps_move_in_order_and_a_failure_names_its_step_and_reason()
+    {
+        NetworkSteps.Start("download", "install", "service", "check");
+        Assert.All(NetworkSteps.Snapshot(), x => Assert.Equal("wait", x!["state"]!.GetValue<string>()));
+        NetworkSteps.Run("install");
+        NetworkSteps.Run("not-a-step");
+        var states = () => string.Join(",", NetworkSteps.Snapshot().Select(x => x!["state"]!.GetValue<string>()));
+        Assert.Equal("done,run,wait,wait", states());
+        NetworkSteps.Fail("systemd");
+        Assert.Equal("done,error,wait,wait", states());
+        Assert.Equal("systemd", NetworkSteps.Snapshot()[1]!["why"]!.GetValue<string>());
+        NetworkSteps.Start("download", "install");
+        NetworkSteps.Run("install");
+        NetworkSteps.Done();
+        Assert.Equal("done,done", states());
+    }
+
+    [Fact]
     [Trait("Rule", "CON-338")]
     public void Only_a_supported_outbound_reaches_the_loopback_listener()
     {

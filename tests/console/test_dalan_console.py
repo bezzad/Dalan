@@ -294,7 +294,7 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
-    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-358, CON-359
+    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
@@ -317,6 +317,7 @@ class Console(unittest.TestCase):
         self.assertEqual(self.req("POST", url, h, {})[0], 403)
         first = status()
         self.assertEqual((first["mode"], first["profiles"], first["active"], first["max"]), ("off", [], "", 10))
+        self.assertEqual(first["steps"], [])
         self.assertNotEqual(cli("network", "interval", "0")[0], 0)
         self.assertNotEqual(cli("network", "probe", "http://example.org")[0], 0)
         self.assertNotEqual(cli("network", "profiles", "0")[0], 0)
