@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts } from "../src/i18n.ts";
+import { docsText, loginDocs } from "../src/loginDocs.ts";
 import { discoveryUrl } from "../src/loginGuide.ts";
 import {
   algOf, changed, emailRecommendation, idTokenAlgs, idTokenAlgTexts, policyClaimSample, siteCallbacks, type PolicyValues,
@@ -84,4 +85,25 @@ test("CLI-193 with the email scope, Verified email is recommended; the button pi
   // The note is one box with its one small button after the text (CLI-174).
   assert.match(card, /readyView\(t\("recommendEmail"\)/);
 });
-test.skip("CLI-194 the quick start (m332 part 4)", () => {});
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-194 a copyable server setup, six checks, recipes and fixes in ${lang}`, () => {
+    const issuer = "https://login.example.test";
+    const quick = loginDocs(lang, issuer + "/").find(section => section.id === "quick-start")!;
+    const text = docsText([quick]);
+    const env = quick.blocks.find(b => b.kind === "code" && b.code.startsWith("DALAN_ISSUER="));
+    assert.ok(env?.kind === "code");
+    assert.ok(env.code.includes("DALAN_ISSUER=" + issuer + "\n"));
+    assert.match(env.code, /^DALAN_CLIENT_SECRET=$/m);
+    assert.match(env.code, /^DALAN_CLIENT_ID=$/m);
+    assert.match(env.code, /^DALAN_REDIRECT_URI=https:\/\/shop\.example\//m);
+    assert.ok(quick.blocks.some(b => b.kind === "steps" && b.items.length === 6));
+    assert.ok(quick.blocks.some(b => b.kind === "table" && b.head.length === 3 && b.rows.length >= 5));
+    const llms = source("../../src/Admin/Dalan.Admin/PublicPages/llms.txt");
+    for (const term of ["PocketBase", "/api/oauth2-redirect", "Auth.js", "openid-client", "Authlib", "S256",
+      "RS256", "VERIFIED_EMAIL", "account_requirement", "dalan_account", "invalid_client", "invalid_redirect_uri",
+      "code_verifier", "login_required", "email_verified", "DALAN_CLIENT_SECRET"]) {
+      assert.ok(text.includes(term), term);
+      assert.ok(llms.includes(term), term);
+    }
+  });
+}
