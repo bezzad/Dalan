@@ -346,6 +346,9 @@ internal static class TokenEndpoints
     /// 2.3.1: Basic auth or the form. AUTH-56: a public app sends only its <c>client_id</c> (PKCE binds its code); a secret
     /// sent for it is refused, so a wrong setup is seen at once.
     /// </summary>
+    /// <summary>AUTH-71: an unknown client and a wrong secret get the same words.</summary>
+    private const string BadClient = "Client authentication failed. Check the client_id and client_secret in My apps.";
+
     private static async Task<(ClientRow? Client, string? Problem)> ClientAsync(
         HttpContext http, IFormCollection form, OAuthStore store, ISiteDirectory sites, bool log)
     {
