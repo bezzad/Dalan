@@ -294,7 +294,7 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
-    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347
+    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-358, CON-359
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
@@ -322,6 +322,9 @@ class Console(unittest.TestCase):
         self.assertNotEqual(cli("network", "profiles", "0")[0], 0)
         self.assertNotEqual(cli("network", "direct", "bad host")[0], 0)
         self.assertEqual(cli("network", "interval", "10")[0], 0)
+        self.assertNotEqual(cli("network", "retry", "2,0")[0], 0)
+        self.assertNotEqual(cli("network", "backoff", "300")[0], 0)
+        self.assertEqual(cli("network", "retry", "2,5,10,30,60")[0], 0)
         self.assertEqual(call("progress", id="other")[0], 400)
         self.assertEqual(call("update")[0], 400)
         self.assertFalse(status()["version"])
@@ -340,6 +343,10 @@ if sys.argv[1] == "version":
 d = json.load(sys.stdin)
 listener, = d["inbounds"]
 assert listener["listen"] == "127.0.0.1" and len(d["outbounds"]) == 1
+kind = d["outbounds"][0].get("transport", {}).get("type")
+if kind == "xhttp":
+    print("FATAL[0000] decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", file=sys.stderr)
+    sys.exit(1)
 if sys.argv[1] == "run":
     sock = socket.socket()
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -360,6 +367,13 @@ if sys.argv[1] == "run":
         office = info["profiles"][0]
         self.assertEqual((office["name"], office["type"], info["active"], info["mode"]), ("Office", "v2ray", office["id"], "v2ray"))
         fails("profile", "save", name="Bad", type="v2ray", profile='{"type":"direct"}')
+        # CON-358: a made-up Reality XHTTP link of the owner's shape: read, then named when sing-box has no XHTTP
+        xhttp = (f"vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality"
+                 f"&type=xhttp&mode=auto&path=%2F&host=&fp=chrome&pbk={marker}&sid=0a1b&sni=www.example.com&spx=%2F0a1b"
+                 "&extra=%7B%22mode%22%3A%22auto%22%7D&x_padding_bytes=100-1000&support-x25519mlkem768=true#%F0%9F%87%A9%F0%9F%87%AA")
+        fails("xhttp", "save", name="X", type="v2ray", profile=xhttp)
+        fails("transport", "save", name="K", type="v2ray", profile=xhttp.replace("type=xhttp", "type=kcp"))
+        self.assertEqual(status()["active"], office["id"])
         fails("profile", "save", name="", type="v2ray", profile=f"trojan://{marker}@example.org:443")
         self.assertEqual(len(status()["profiles"]), 1)
         self.assertEqual(call("reset")[0], 200)
@@ -454,7 +468,13 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(len(status()["profiles"]), 3)
         # Use moves the route; the others stay
         self.assertEqual(call("use", id=office["id"])[1]["mode"], "v2ray")
-        self.assertEqual(call("use", id="")[1]["mode"], "off")
+        # CON-359: the fake route never answers the probe: it retries by itself and counts; Stop ends it
+        deadline = time.time() + 30
+        while not (status()["state"] == "retrying" and status()["attempt"] >= 1) and time.time() < deadline:
+            time.sleep(0.5)
+        self.assertEqual(status()["state"], "retrying")
+        self.assertGreaterEqual(status()["attempt"], 1)
+        self.assertEqual((lambda j: (j["mode"], j["state"], j["attempt"]))(call("use", id="")[1]), ("off", "off", 0))
         self.assertEqual(call("use", id=vps[0]["id"])[1]["mode"], "ssh")
         fails("failed", "use", id="missing")
         # the limit is a setting

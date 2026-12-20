@@ -50,19 +50,102 @@ public class ConsoleNetworkTests
 
     [Fact]
     [Trait("Rule", "CON-341")]
-    public void Recovery_waits_longer_until_a_success()
+    [Trait("Rule", "CON-359")]
+    public void Recovery_tries_again_after_2_5_10_30_then_60_seconds()
     {
-        var failures = new NetworkRecovery();
-        Assert.False(failures.Record(false, 0, 3, 10, 300));
-        Assert.False(failures.Record(false, 10, 3, 10, 300));
-        Assert.True(failures.Record(false, 20, 3, 10, 300));
-        Assert.False(failures.Record(false, 25, 3, 10, 300));
-        Assert.True(failures.Record(false, 30, 3, 10, 300));
-        Assert.False(failures.Record(false, 40, 3, 10, 300));
-        Assert.False(failures.Record(true, 50, 3, 10, 300));
-        Assert.Equal("green", failures.State);
-        Assert.False(failures.Record(false, 60, 3, 10, 300));
-        Assert.Equal("orange", failures.State);
+        int[] waits = [2, 5, 10, 30, 60];
+        var r = new NetworkRecovery();
+        Assert.False(r.Record(false, 0, 3, waits));
+        Assert.Equal("orange", r.State);
+        Assert.Equal(2, r.Wait(0, 10)); // a miss is checked again soon
+        Assert.False(r.Record(false, 2, 3, waits));
+        Assert.False(r.Record(false, 4, 3, waits)); // lost: retrying, first try at 6
+        Assert.Equal("retrying", r.State);
+        Assert.Equal(0, r.Attempt);
+        Assert.False(r.Record(false, 5, 3, waits));
+        var at = 6d;
+        var tries = new List<double>();
+        for (var attempt = 1; attempt <= 7; attempt++)
+        {
+            Assert.True(r.Record(false, at, 3, waits));
+            Assert.Equal(attempt, r.Attempt);
+            tries.Add(at);
+            at += waits[Math.Min(attempt, waits.Length - 1)];
+            Assert.False(r.Record(false, at - 0.5, 3, waits));
+        }
+        Assert.Equal([6d, 11, 21, 51, 111, 171, 231], tries);
+        Assert.False(r.Record(true, at, 3, waits));
+        Assert.Equal("green", r.State);
+        Assert.Equal(0, r.Attempt);
+        Assert.Equal(10, r.Wait(at, 10));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-359")]
+    public void A_sing_box_exit_starts_the_retries_at_once()
+    {
+        int[] waits = [2, 5];
+        var r = new NetworkRecovery();
+        Assert.False(r.Record(true, 0, 3, waits));
+        r.Lost(1, waits);
+        Assert.Equal("retrying", r.State);
+        Assert.Equal(2, r.Wait(1, 10));
+        Assert.True(r.Record(false, 3, 3, waits));
+        Assert.Equal(1, r.Attempt);
+        Assert.Equal([2, 5, 10, 30, 60], NetworkRecovery.Waits("2,5,10,30,60"));
+        Assert.Throws<ArgumentException>(() => NetworkRecovery.Waits("2,0"));
+        Assert.Throws<ArgumentException>(() => NetworkRecovery.Waits(""));
+    }
+
+    static string S(JsonNode? n, string key) => n?[key]?.GetValue<string>() ?? "";
+    static JsonObject Ob(JsonNode? n, string key) => n?[key] as JsonObject ?? new JsonObject();
+
+    // CON-358: made-up values in the shape of a real Reality XHTTP link; never a real one.
+    const string Xhttp = "vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality" +
+        "&type=xhttp&mode=auto&path=%2F&host=&flow=&fp=chrome&pbk=AAAAbbbbCCCCddddEEEEffffGGGGhhhhIIIIjjjjKKK&sid=0a1b2c3d" +
+        "&sni=www.example.com&spx=%2F0a1b2c3d4e5f&extra=%7B%22mode%22%3A%22auto%22%2C%22xPaddingBytes%22%3A%22100-1000%22%7D" +
+        "&x_padding_bytes=100-1000&support-x25519mlkem768=true#%F0%9F%87%A9%F0%9F%87%AA%20Test";
+
+    [Fact]
+    [Trait("Rule", "CON-358")]
+    public void A_reality_xhttp_link_with_extra_parameters_is_read()
+    {
+        var o = TunnelProfile.Parse(Xhttp);
+        Assert.Equal("vless", S(o, "type"));
+        Assert.Equal("xn--mnchen-3ya.example", S(o, "server"));
+        Assert.Equal(2, o["server_port"]!.GetValue<int>());
+        Assert.False(o.ContainsKey("flow"));
+        var tls = Ob(o, "tls");
+        Assert.Equal("www.example.com", S(tls, "server_name"));
+        Assert.Equal("0a1b2c3d", S(Ob(tls, "reality"), "short_id"));
+        Assert.Equal("chrome", S(Ob(tls, "utls"), "fingerprint"));
+        var tr = Ob(o, "transport");
+        Assert.Equal("xhttp", S(tr, "type"));
+        Assert.Equal("/", S(tr, "path"));
+        Assert.Equal("auto", S(tr, "mode"));
+        Assert.False(tr.ContainsKey("host"));
+        foreach (var word in new[] { "extra", "padding", "spx", "mlkem", "encryption" })
+            Assert.DoesNotContain(word, o.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+
+        foreach (var (net, type) in new[] { ("ws", "ws"), ("grpc", "grpc"), ("httpupgrade", "httpupgrade"), ("http", "http"), ("quic", "quic"), ("splithttp", "xhttp") })
+            Assert.Equal(type, S(Ob(TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=" + net)), "transport"), "type"));
+        Assert.False(TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=tcp")).ContainsKey("transport"));
+        Assert.Equal("transport", Assert.Throws<NetworkException>(() => TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=kcp"))).Message);
+        var json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","flow":""}]}]},"streamSettings":{"network":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","publicKey":"k","shortId":"1"},"xhttpSettings":{"path":"/x","host":"cdn.example.com","mode":"packet-up"}}}]}""";
+        var tj = Ob(TunnelProfile.Parse(json), "transport");
+        Assert.Equal(("xhttp", "/x", "cdn.example.com", "packet-up"), (S(tj, "type"), S(tj, "path"), S(tj, "host"), S(tj, "mode")));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-358")]
+    public void A_refused_transport_is_named_without_the_link()
+    {
+        var xhttp = TunnelProfile.Parse(Xhttp);
+        Assert.Equal("xhttp", TunnelProfile.CheckError("FATAL decode config: outbounds[0].transport: unknown transport type: xhttp", xhttp));
+        var ws = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
+        Assert.Equal("transport", TunnelProfile.CheckError("unknown transport type: ws", ws));
+        Assert.Equal("profile", TunnelProfile.CheckError("invalid public_key", xhttp));
+        Assert.Equal("profile", TunnelProfile.CheckError("", xhttp));
     }
 
     [Fact]
