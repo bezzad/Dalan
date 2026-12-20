@@ -453,6 +453,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
 
 test("CON-253 the check names a select whose words sit at the top", async ({ page }) => {
   await openConsole(page, "en", "/console/#settings/devices", 390);
+  await expect(page.locator("#dev-kind")).toBeVisible();
   await page.locator("#dev-kind").evaluate((s) => { (s as HTMLElement).style.paddingBlock = "0"; (s as HTMLElement).style.minHeight = "44px"; });
   expect((await offCentre(page)).join("\n")).toContain("dev-kind");
   await page.locator("#dev-kind").evaluate((s) => { (s as HTMLElement).style.paddingBlock = ""; (s as HTMLElement).style.minHeight = ""; });
