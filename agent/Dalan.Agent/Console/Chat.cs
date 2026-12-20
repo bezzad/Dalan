@@ -1435,7 +1435,8 @@ sealed partial class Chat : Hub
     public void SwitchCodexAccount(string name, string by = "owner")
     {
         var tid = ThreadId ?? Threads.OfSid(Sid);
-        if (tid != null && by == "owner" && name != CodexAccount) Threads.PickedByHand(tid);  // CON-224: a pick by hand is kept
+        var hand = tid != null && by == "owner" && name != CodexAccount;
+        if (hand) Threads.PickedByHand(tid!);  // CON-224: a pick by hand is kept
         string? moved = null;
         lock (Gate)
         {
@@ -1451,7 +1452,7 @@ sealed partial class Chat : Hub
             Emit(State());
         }
         if (moved != null) Threads.ParentSwitched(moved, "codex", name);  // CON-326: a Codex chat's paused or stopped Codex threads
-        if (tid != null && by == "owner" && CodexAccount == name) Threads.OwnerSwitched(tid, "codex", name);  // CON-360
+        if (hand && CodexAccount == name) Threads.OwnerSwitched(tid!, "codex", name);  // CON-360: only a real switch
     }
 
     // ---- the other engine --------------------------------------------------------------------------------------------

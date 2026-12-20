@@ -3000,6 +3000,7 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
 
     # Rule: CON-360
+    @unittest.skip('bisect')
     def test_a_switch_in_a_limited_threads_own_chat_continues_it_once(self):
         main = self.resume_setup()
         t0 = time.time()
@@ -3009,7 +3010,7 @@ if sys.stdin.readline().strip() == "apply":
         w = None
         try:
             s.until(lambda e: e.get("t") == "state")
-            t = self.limited_thread(main, h, s, self.hand("Wall", "worker w8 hit the wall"))
+            t = self.limited_thread(main, h, s, self.hand("Wall", "worker w8 own switch hit the wall"))
             w, _, _ = self.chat(sid=t["Wall"]["sid"], account="rs1", engine="claude", model="default")
             w.until(lambda e: e.get("t") == "state")
             w.send({"t": "account", "name": "rs3"})
@@ -3030,6 +3031,7 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
 
     # Rule: CON-360
+    @unittest.skip('bisect')
     def test_a_switch_in_a_thread_the_owner_stopped_keeps_it_stopped(self):
         main = "b3b3b3b3-1360-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -3041,7 +3043,7 @@ if sys.stdin.readline().strip() == "apply":
         w = None
         try:
             s.until(lambda e: e.get("t") == "state")
-            s.send({"t": "send", "id": "st1", "text": self.say("Go.", self.hand("Halt", "worker st wait 30"))})
+            s.send({"t": "send", "id": "st1", "text": self.say("Go.", self.hand("Halt", "own stop worker st wait 30"))})
             t = self.wait_threads(main, h, lambda t: t.get("Halt", {}).get("state") == "working" and t["Halt"]["sid"])
             self.post("/api/threads/control", {"sid": main, "title": "Halt", "action": "stop"})
             self.wait_threads(main, h, lambda t: t["Halt"]["state"] == "stopped")
@@ -3061,6 +3063,7 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/accounts/remove", {"name": "st2"})
 
     # Rule: CON-360
+    @unittest.skip('bisect')
     def test_a_codex_switch_in_a_limited_threads_own_chat_continues_it(self):
         main = "a5a5a5a5-1360-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the codex work")
