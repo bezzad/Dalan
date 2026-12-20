@@ -552,7 +552,7 @@ static class ConsoleNetwork
             if (proxy != null) proxy.Target = null;
             mode = Mode;
             run = !paused && stopped == null && mode != "off";
-            if (run && mode != "system") outbound = Outbound(Active!).Copy();
+            if (run && mode != "system") outbound = Outbound(Active!).DeepClone().AsObject();
         }
         // 1. the old one ends, and the worker waits for its end; no lock is held meanwhile
         foreach (var p in new[] { leftover, old })
