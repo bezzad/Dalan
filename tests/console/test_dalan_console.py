@@ -608,7 +608,7 @@ if sys.stdin.readline().strip() == "apply":
         while any(x["state"] == "run" for x in status()["pings"].values()) and time.time() < deadline:
             time.sleep(0.2)
         pings = status()["pings"]
-        self.assertEqual(pings[near]["state"], "ok")
+        self.assertEqual(pings[near]["state"], "ok", (pings, [x for x in call("log")[1]["lines"] if " ping " in x][-6:]))
         self.assertGreaterEqual(pings[near]["ms"], 1)
         self.assertIn(pings[near]["tone"], ("good", "fair", "slow"))
         self.assertEqual((pings[far]["state"], pings[far]["why"]), ("fail", "refused"))
