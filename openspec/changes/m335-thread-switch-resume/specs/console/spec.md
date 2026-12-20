@@ -1,17 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: CON-360 A thread's own account switch continues its task
-When the owner switches a thread's Claude account or Codex account from the thread's own chat, the console SHALL treat
-it like "Switch account and continue" on its card (CON-327): the pick SHALL be kept as the thread's own, and the task a
-usage limit paused, or the task that stopped by itself (a limit, a closed chat or a restart), SHALL be queued once to go on
-in the same session, with its context. The switch itself SHALL send nothing (no compact, carry or "continue" message), so
-the task never runs twice. A task the owner or the main session stopped, a question and a permission wait SHALL stay as
-they are. The main session SHALL get one line that the thread moved and goes on.
+When the owner switches a thread's Claude or Codex account in the thread's own chat, the console SHALL act as "Switch
+account and continue" (CON-327): a task a usage limit paused, or that stopped by itself, SHALL go on once in the same
+session, and the switch itself SHALL send nothing. An owner's or main session's stop, a question and a permission wait
+SHALL stay as they are.
 
 #### Scenario: A limited Claude thread
 - **GIVEN** the thread "Wall" limited on `rs1`
 - **WHEN** the owner opens its chat and picks the account `rs2` there
-- **THEN** "Wall" goes on once on `rs2` in the same session, the "account was switched" message is not sent, and the main chat stays on `rs1`
+- **THEN** "Wall" goes on once on `rs2` in the same session, the "account was switched" message is not sent, the main chat stays on `rs1` and gets one line
 
 #### Scenario: A limited Codex thread
 - **GIVEN** a Codex thread limited by the quota of `quota8`

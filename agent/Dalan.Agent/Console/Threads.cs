@@ -941,10 +941,8 @@ static partial class Threads
     }
 
     /// <summary>CON-360: the thread has a task an account switch from its own chat continues (as CON-326).</summary>
-    public static bool CanGoOn(string id)
-    {
-        lock (Gate) return Get(id) is { } t && Movable(t) != null;
-    }
+    /// A read without the lock: the caller holds its chat's lock; OwnerSwitched checks again under it.
+    public static bool CanGoOn(string id) => Get(id) is { } t && Movable(t) != null;
 
     /// <summary>CON-360: the owner switched a thread's account from its own chat. Like "Switch account and continue" on its
     /// card (CON-327): its task a limit paused, or that stopped by itself, is queued once to go on in the same session; an
