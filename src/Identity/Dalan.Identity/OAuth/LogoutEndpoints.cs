@@ -58,7 +58,7 @@ internal static class LogoutEndpoints
                 ValidateAudience = false,
                 ValidateLifetime = false,
                 IssuerSigningKeys = await signing.ValidationKeysAsync(http.RequestAborted),
-                ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
+                ValidAlgorithms = IdTokenAlgs.All,
             });
             var audience = checkedHint.IsValid ? (checkedHint.SecurityToken as JsonWebToken)?.Audiences.SingleOrDefault() : null;
             if (audience is null || (clientId is not null && clientId != audience))

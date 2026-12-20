@@ -709,7 +709,7 @@ public class OAuthTokenTests(PostgresServer postgres)
             ValidIssuer = issuer,
             ValidAudience = audience,
             IssuerSigningKeys = keys,
-            ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
+            ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
             // The test clock is not the machine's clock; exp and iat are checked as numbers.
             ValidateLifetime = false,
         });
