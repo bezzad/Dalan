@@ -312,4 +312,55 @@ public class ConsoleNetworkTests
         if (reason == null) Assert.Equal(line.Split(' ')[1..], SshFailure.Inspected(line));
         else Assert.Equal(reason, Assert.Throws<NetworkException>(() => SshFailure.Inspected(line)).Code);
     }
+
+    [Fact]
+    [Trait("Rule", "CON-368")]
+    public void The_public_list_names_each_kind_and_never_the_server()
+    {
+        var doc = JsonNode.Parse("""
+            {"profiles":[
+              {"id":"a","name":"Office","type":"v2ray","outbound":{"type":"vless","server":"example.org","server_port":443,"uuid":"12345678-1234-1234-8234-123456789abc"}},
+              {"id":"b","name":"Json","type":"v2ray","source":"json","outbound":{"type":"trojan","server":"example.org","server_port":443,"password":"secret"}},
+              {"id":"c","name":"Home","type":"ssh","outbound":{"type":"vless","server":"example.org","server_port":443}},
+              {"id":"d","name":"Sys","type":"system"},
+              {"id":"e","name":"Ss","type":"v2ray","outbound":{"type":"shadowsocks","server":"example.org","server_port":8388}}]}
+            """)!.AsObject();
+        var list = NetworkProfiles.Public(doc);
+        Assert.Equal("vless,json,ssh,system,shadowsocks", string.Join(",", list.Select(p => p!["kind"]!.GetValue<string>())));
+        Assert.DoesNotContain("example.org", list.ToJsonString());
+        Assert.DoesNotContain("secret", list.ToJsonString());
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-369")]
+    public async Task A_ping_gives_ms_with_its_tone_or_a_short_reason()
+    {
+        Assert.Equal(("good", "fair", "slow"), (NetworkPing.Tone(120, 300, 800), NetworkPing.Tone(500, 300, 800), NetworkPing.Tone(900, 300, 800)));
+        Assert.Equal("timeout", NetworkPing.Reason(new OperationCanceledException()));
+        Assert.Equal("refused", NetworkPing.Reason(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused)));
+        Assert.Equal("dns", NetworkPing.Reason(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)));
+        Assert.Equal("unreachable", NetworkPing.Reason(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.NetworkUnreachable)));
+        using var open = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        open.Start();
+        var port = ((System.Net.IPEndPoint)open.LocalEndpoint).Port;
+        int closed;
+        using (var spare = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0))
+        {
+            spare.Start();
+            closed = ((System.Net.IPEndPoint)spare.LocalEndpoint).Port;
+        }
+        var ids = new[] { "ping-open", "ping-closed", "ping-bad" };
+        var run = NetworkPing.Start([new("ping-open", "vless", "127.0.0.1", port), new("ping-closed", "trojan", "127.0.0.1", closed),
+            new("ping-bad", "system", "", 0, "system")], 3, 2, 300, 800);
+        Assert.All(ids, id => Assert.NotNull(NetworkPing.Snapshot(ids)[id]));
+        await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var result = NetworkPing.Snapshot(ids);
+        Assert.Equal("ok", result["ping-open"]!["state"]!.GetValue<string>());
+        Assert.True(result["ping-open"]!["ms"]!.GetValue<int>() >= 1);
+        Assert.Equal("good", result["ping-open"]!["tone"]!.GetValue<string>());
+        Assert.Equal(("fail", "refused"), (result["ping-closed"]!["state"]!.GetValue<string>(), result["ping-closed"]!["why"]!.GetValue<string>()));
+        Assert.Equal(("fail", "system"), (result["ping-bad"]!["state"]!.GetValue<string>(), result["ping-bad"]!["why"]!.GetValue<string>()));
+        Assert.DoesNotContain("127.0.0.1", result.ToJsonString());
+        Assert.Empty(NetworkPing.Snapshot(["other"]));
+    }
 }
