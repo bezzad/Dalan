@@ -2251,6 +2251,11 @@ button.react-chip.mine:hover, button.react-chip.mine:focus-visible { background:
 .net-row .dev-name bdi { font-weight: 600; }
 .net-on .dev-name bdi { color: var(--brand); }
 .net-acts { display: flex; align-items: center; gap: var(--console-space-xs); margin-inline-start: auto; }
+/* On a phone every row has one shape: icon, name and state pill on the first line, the actions under them at the end */
+@media (max-width: 40em) {
+  #card-network .net-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .net-row .net-acts { grid-column: 1 / -1; justify-self: end; margin-inline-start: 0; }
+}
 .net-acts .icon-btn { flex: none; width: var(--console-size-32); height: var(--console-size-32); min-height: var(--console-size-32); }
 .net-scope { margin: 0; }
 .net-stage { max-inline-size: none; }

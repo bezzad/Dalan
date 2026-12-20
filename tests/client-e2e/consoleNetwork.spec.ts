@@ -1,4 +1,4 @@
-// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357
+// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -6,7 +6,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     const calls: string[] = [];
     const sent: any[] = [];
     let profiles = [{ id: "a", name: "Office", type: "v2ray" }, { id: "b", name: "Home VPS", type: "ssh" }];
-    let active = "a", version = "", tries = 0;
+    let active = "a", version = "", tries = 0, state = "green";
     await page.setViewportSize({ width: 320, height: 740 });
     await page.addInitScript(([l, th]) => {
       localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
@@ -15,7 +15,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
       const body = route.request().postDataJSON();
       const action = body?.action;
       if (action) { calls.push(action); sent.push(body); }
-      const status = () => ({ state: active ? "green" : "off", mode: profiles.find(p => p.id === active)?.type || "off",
+      const status = () => ({ state: active ? state : "off", attempt: 3, mode: profiles.find(p => p.id === active)?.type || "off",
         version, active, profiles, max: 10 });
       if (action === "install") return route.fulfill({ json: { pending: "job" } });
       if (action === "progress") { version = "1.14.10"; return route.fulfill({ json: status() }); }
@@ -38,6 +38,20 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await expect(rows.first()).toContainText("Office");
     await expect(rows.first().locator(".status-pill")).toHaveClass(/ok/);
     await expect(page.locator("#network-indicator")).toBeVisible();
+    // CON-355, CON-359: on a phone every row has one shape, even with the long "Retrying (attempt 3)" pill
+    state = "retrying";
+    await page.evaluate(() => (window as any).networkPoll());
+    await expect(rows.first().locator(".status-pill")).toContainText(lang === "fa" ? "۳" : "3");
+    const shapes = await rows.evaluateAll(list => list.map(row => {
+      const box = (s: string) => row.querySelector(s)!.getBoundingClientRect();
+      const name = box(".set-label"), pill = box(".status-pill"), acts = box(".net-acts");
+      return { pillOnName: pill.top < name.bottom && pill.bottom > name.top, actsBelow: acts.top >= name.bottom - 1,
+        end: document.dir === "rtl" ? acts.left : acts.right, wide: row.scrollWidth <= row.clientWidth + 1 };
+    }));
+    for (const s of shapes) expect(s).toMatchObject({ pillOnName: true, actsBelow: true, wide: true });
+    expect(Math.abs(shapes[0].end - shapes[1].end)).toBeLessThanOrEqual(1);
+    state = "green";
+    await page.evaluate(() => (window as any).networkPoll());
     // Use moves the route; every action ends in a toast
     await rows.nth(1).locator("[data-act=use]").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "b" });
