@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using System.Text;
 using Dalan.WebConsole;
 
@@ -62,5 +63,74 @@ public class ConsoleNetworkTests
         Assert.Equal("green", failures.State);
         Assert.False(failures.Record(false, 60, 3, 10, 300));
         Assert.Equal("orange", failures.State);
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-345")]
+    public void An_earlier_single_connection_becomes_one_profile_of_the_list()
+    {
+        var old = JsonNode.Parse("""{"mode":"ssh","v2ray":{"type":"trojan","server":"a.example","server_port":443,"password":"p"},"ssh":{"server":"b.example","user":"root","pem":"secret","outbound":{"type":"vless"}}}""")!.AsObject();
+        var moved = NetworkProfiles.Migrate(old);
+        var list = moved["profiles"]!.AsArray().Select(p => p!.AsObject()).ToList();
+        Assert.Equal(["v2ray", "ssh"], list.Select(p => p["type"]!.GetValue<string>()));
+        Assert.Equal(list[1]["id"]!.GetValue<string>(), moved["active"]!.GetValue<string>());
+        Assert.Equal("secret", list[1]["pem"]!.GetValue<string>());
+        Assert.False(moved.ContainsKey("mode") || moved.ContainsKey("ssh") || moved.ContainsKey("v2ray"));
+        Assert.Equal("b.example", list[1]["name"]!.GetValue<string>());
+        // the browser sees names and types only
+        var shown = NetworkProfiles.Public(moved).ToJsonString();
+        Assert.DoesNotContain("secret", shown);
+        Assert.DoesNotContain("a.example", shown);
+        // a system proxy, and off
+        var system = NetworkProfiles.Migrate(JsonNode.Parse("""{"mode":"system"}""")!.AsObject());
+        Assert.Equal("system", system["profiles"]![0]!["type"]!.GetValue<string>());
+        Assert.Equal("", NetworkProfiles.Migrate(JsonNode.Parse("""{"mode":"off","v2ray":{"type":"trojan"}}""")!.AsObject())["active"]!.GetValue<string>());
+        // a list is kept as it is
+        Assert.Same(moved, NetworkProfiles.Migrate(moved));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-345")]
+    public void Dalan_hosts_never_take_the_route()
+    {
+        var direct = NetworkProfiles.NoProxy("dalanet.ir, dalans.ir,bad host");
+        Assert.Equal("localhost,127.0.0.1,::1,dalanet.ir,.dalanet.ir,dalans.ir,.dalans.ir", direct);
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-347")]
+    [InlineData("root@h: Permission denied (publickey,password).", true, "password")]
+    [InlineData("Permission denied, please try again.\r\nroot@h: Permission denied (password).", true, "password")]
+    [InlineData("root@h: Permission denied (publickey).", false, "key")]
+    [InlineData("root@h: Permission denied (publickey).", true, "nopassword")]
+    [InlineData("Received disconnect from 1.2.3.4 port 22:2: Too many authentication failures", false, "key")]
+    [InlineData("ssh: connect to host h port 22: Connection refused", true, "unreachable")]
+    [InlineData("ssh: connect to host h port 22: Connection timed out", false, "unreachable")]
+    [InlineData("ssh: Could not resolve hostname h: Name or service not known", true, "unreachable")]
+    [InlineData("ssh: connect to host h port 22: No route to host", true, "unreachable")]
+    [InlineData("@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@", true, "hostkey")]
+    [InlineData("Host key verification failed.", false, "hostkey")]
+    [InlineData("something else", true, "failed")]
+    public void Ssh_failures_have_one_clear_reason(string stderr, bool password, string reason)
+    {
+        Assert.Equal(reason, SshFailure.Reason(stderr.Replace("\\r\\n", "\r\n"), password));
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-347")]
+    [InlineData("ok debian amd64", null)]
+    [InlineData("ok ubuntu arm64", null)]
+    [InlineData("fail sudo", "sudo")]
+    [InlineData("fail os", "os")]
+    [InlineData("fail systemd", "systemd")]
+    [InlineData("fail python", "python")]
+    [InlineData("fail exists", "exists")]
+    [InlineData("fail other", "failed")]
+    [InlineData("ok centos amd64", "os")]
+    [InlineData("ok debian mips", "os")]
+    public void The_server_check_names_what_is_missing(string line, string? reason)
+    {
+        if (reason == null) Assert.Equal(line.Split(' ')[1..], SshFailure.Inspected(line));
+        else Assert.Equal(reason, Assert.Throws<NetworkError>(() => SshFailure.Inspected(line)).Code);
     }
 }

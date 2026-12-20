@@ -294,7 +294,7 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
-    # Rules: CON-338, CON-339, CON-340, CON-341
+    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
@@ -309,17 +309,23 @@ class Console(unittest.TestCase):
                 time.sleep(0.1)
                 code, result = self.post(url, {"action": "progress", "id": result["pending"]}, h, csrf)
             return code, result
+        def fails(why, action, **data):
+            code, result = call(action, **data)
+            self.assertEqual((code, result.get("error")), (400, "net_" + why), action)
         status = lambda: json.loads(self.req("GET", url, h)[2])
         self.assertEqual(self.req("GET", url, self.gw())[0], 401)
         self.assertEqual(self.req("POST", url, h, {})[0], 403)
-        self.assertEqual(status()["mode"], "off")
+        first = status()
+        self.assertEqual((first["mode"], first["profiles"], first["active"], first["max"]), ("off", [], "", 10))
         self.assertNotEqual(cli("network", "interval", "0")[0], 0)
         self.assertNotEqual(cli("network", "probe", "http://example.org")[0], 0)
+        self.assertNotEqual(cli("network", "profiles", "0")[0], 0)
+        self.assertNotEqual(cli("network", "direct", "bad host")[0], 0)
         self.assertEqual(cli("network", "interval", "10")[0], 0)
         self.assertEqual(call("progress", id="other")[0], 400)
         self.assertEqual(call("update")[0], 400)
         self.assertFalse(status()["version"])
-        self.assertEqual(call("save", mode="v2ray", profile="bad")[0], 400)
+        self.assertEqual(call("save", name="Office", type="v2ray", profile="bad")[0], 400)
         self.assertFalse((CONSOLE / "network" / "sing-box").exists())
         bin_dir = TMP / "bin"
         def fake(name, code):
@@ -343,60 +349,129 @@ if sys.argv[1] == "run":
         client, _ = sock.accept()
         client.close()
 """)
-        self.addCleanup(call, "save", mode="off")
+        self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
+        self.addCleanup(cli, "network", "profiles", "10")
         self.assertEqual(status()["version"], "1.14.10")
         self.assertEqual(call("install")[0], 400)
         marker = os.urandom(18).hex()
-        self.assertEqual(call("save", mode="v2ray", profile=f"trojan://{marker}@example.org:443")[0], 200)
-        self.assertEqual(call("save", mode="v2ray", profile='{"type":"direct"}')[0], 400)
-        self.assertEqual(status()["mode"], "v2ray")
+        # CON-345: a new connection passes its check, then becomes the active route
+        code, info = call("save", name="Office", type="v2ray", profile=f"trojan://{marker}@example.org:443")
+        self.assertEqual(code, 200)
+        office = info["profiles"][0]
+        self.assertEqual((office["name"], office["type"], info["active"], info["mode"]), ("Office", "v2ray", office["id"], "v2ray"))
+        fails("profile", "save", name="Bad", type="v2ray", profile='{"type":"direct"}')
+        fails("profile", "save", name="", type="v2ray", profile=f"trojan://{marker}@example.org:443")
+        self.assertEqual(len(status()["profiles"]), 1)
         self.assertEqual(call("reset")[0], 200)
         s, _, _ = self.chat(cwd=str(WORK), account="pc", engine="claude")
         try:
             self.run_turn(s)
-            self.assertTrue(any(row.get("routed") for row in fake_log()))
+            row = [row for row in fake_log() if row.get("routed")][-1]
+            self.assertIn(".dalanet.ir", row["no_proxy"].split(","))
+            self.assertIn("dalans.ir", row["no_proxy"].split(","))
         finally:
             s.close()
         self.req("GET", "/api/codex-usage?fresh=1", h)
         self.assertTrue(any(row.get("routed") for row in codex_log()))
+        # Edit renames; a blank link keeps the saved one
+        self.assertEqual(call("save", id=office["id"], name="Home", type="v2ray", profile="")[1]["profiles"][0]["name"], "Home")
         self.assertEqual(call("host", address="-oProxyCommand=x")[0], 400)
         self.assertEqual(call("host", address="root:pw@example.org")[0], 400)
         self.assertEqual(call("confirm", id="missing")[0], 400)
-        fake("ssh-keyscan", 'print("example.org ssh-ed25519 " + "AAAA" * 17)')
+        fake("ssh-keyscan", """import sys
+if "down.example.org" not in sys.argv:
+    print(sys.argv[-1] + " ssh-ed25519 " + "AAAA" * 17)""")
         fake("ssh", """import os, subprocess, sys
-if "-i" in sys.argv:
+a = sys.argv
+if "-G" in a:
+    print("hostname " + {"myvps": "example.org"}.get(a[-1], a[-1]))
+    print("port " + (a[a.index("-p") + 1] if "-p" in a else "22"))
+    sys.exit()
+dest, joined = a[-2], " ".join(a)
+if "-i" in a:
     assert subprocess.check_output([os.environ["SSH_ASKPASS"], "Passphrase:"]).strip()
     print("active")
     sys.exit()
-answer = subprocess.check_output([os.environ["SSH_ASKPASS"], "Password:"]).strip()
-assert len(answer) == 36 and answer not in str(sys.argv).encode() and answer not in str(os.environ).encode()
-assert sys.argv[sys.argv.index("-p")+1] == "22"
-print("other amd64" if "other.example.org" in sys.argv else "debian amd64", flush=True)
+if "changed.example.org" in joined:
+    sys.stderr.write("Host key verification failed.\\n")
+    sys.exit(255)
+if "BatchMode=yes" in a:
+    # CON-346: the PC's own key, no prompt: accepted only by the server behind the alias
+    assert "SSH_ASKPASS" not in os.environ and "-F" not in a and "IdentityAgent=none" not in a
+    if dest != "myvps":
+        sys.stderr.write(dest + ": Permission denied (publickey).\\n")
+        sys.exit(255)
+else:
+    answer = subprocess.check_output([os.environ["SSH_ASKPASS"], "Password:"]).strip()
+    if answer == b"wrong":
+        sys.stderr.write("Permission denied, please try again.\\r\\n" + dest + ": Permission denied (password).\\n")
+        sys.exit(255)
+    assert len(answer) == 36 and answer not in str(a).encode() and answer not in str(os.environ).encode()
+    assert a[a.index("-p")+1] == "22"
+if "sudo.example.org" in joined:
+    print("fail sudo", flush=True)
+    sys.exit(1)
+print("fail os" if "other.example.org" in joined else "ok debian amd64", flush=True)
 if sys.stdin.readline().strip() == "apply":
     open(os.path.join(os.environ["HOME"], "confirmed"), "w").close()
     sys.stdin.read()
     print("A" * 43)
 """)
-        rejected = call("host", address="root@other.example.org")[1]
-        self.assertEqual(call("login", id=rejected["id"], password=marker)[0], 400)
-        self.assertFalse((HOME / "confirmed").exists())
+        # CON-347: one clear reason, before any change, and the active route stays
+        fails("unreachable", "host", address="root@down.example.org")
+        changed = call("host", address="root@changed.example.org")[1]
+        fails("hostkey", "login", id=changed["id"])
+        other = call("host", address="root@other.example.org")[1]
+        fails("key", "login", id=other["id"])
+        fails("os", "login", id=other["id"], password=marker)
+        sudo = call("host", address="root@sudo.example.org")[1]
+        fails("key", "login", id=sudo["id"])
+        fails("sudo", "login", id=sudo["id"], password=marker)
         for action in ("cancel", "confirm"):
-            host = call("host", address="root@example.org")[1]
+            host = call("host", address="root@example.org", name="VPS")[1]
             self.assertTrue(host["fingerprint"].startswith("SHA256:"))
+            fails("key", "login", id=host["id"])
+            fails("password", "login", id=host["id"], password="wrong")
+            self.assertFalse((HOME / "confirmed").exists())
             code, plan = call("login", id=host["id"], password=marker)
             self.assertEqual(code, 200)
             self.assertFalse((HOME / "confirmed").exists())
             self.assertFalse(marker in str(plan))
+            self.assertEqual(status()["mode"], "v2ray")
             self.assertEqual(call(action, id=plan["id"])[0], 200)
             self.assertEqual(call(action, id=plan["id"])[0], 400)
         self.assertTrue((HOME / "confirmed").exists())
-        self.assertEqual(status()["mode"], "ssh")
+        (HOME / "confirmed").unlink()
+        info = status()
+        vps = [p for p in info["profiles"] if p["type"] == "ssh"]
+        self.assertEqual([p["name"] for p in vps], ["VPS"])
+        self.assertEqual((info["mode"], info["active"]), ("ssh", vps[0]["id"]))
+        # CON-346: a key of this PC for an alias of ~/.ssh/config: no password at all
+        alias = call("host", address="myvps")[1]
+        code, plan = call("login", id=alias["id"])
+        self.assertEqual(code, 200, plan)
+        self.assertEqual(call("confirm", id=plan["id"])[0], 200)
+        self.assertEqual(len(status()["profiles"]), 3)
+        # Use moves the route; the others stay
+        self.assertEqual(call("use", id=office["id"])[1]["mode"], "v2ray")
+        self.assertEqual(call("use", id="")[1]["mode"], "off")
+        self.assertEqual(call("use", id=vps[0]["id"])[1]["mode"], "ssh")
+        fails("failed", "use", id="missing")
+        # the limit is a setting
+        self.assertEqual(cli("network", "profiles", "3")[0], 0)
+        fails("limit", "save", name="Fourth", type="system")
+        fails("limit", "host", address="root@example.org")
+        self.assertEqual(len(status()["profiles"]), 3)
         for data in [str(status()), self.req("GET", "/api/state", h)[2].decode(), cli("audit")[1]]:
             self.assertFalse(marker in data)
+            self.assertNotIn("example.org", str(status()))
         for file in [CONSOLE / "store", TMP / "server.log"]:
             self.assertFalse(marker.encode() in file.read_bytes())
-        self.assertEqual(call("save", mode="off")[0], 200)
-        self.assertEqual(status()["state"], "off")
+            self.assertFalse(b"Permission denied" in file.read_bytes())
+        # Delete: the active one turns the route off, the rest stay
+        self.assertEqual(call("delete", id=vps[0]["id"])[1]["mode"], "off")
+        info = status()
+        self.assertEqual((len(info["profiles"]), info["state"]), (2, "off"))
 
     # -- auth and page ---------------------------------------------------------------------------------------------
     # Rule: CON-25

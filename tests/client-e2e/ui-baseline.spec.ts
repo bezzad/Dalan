@@ -46,7 +46,7 @@ const cases: Example[] = [
   { name: "console-account", path: "/console/", ready: "#home h1", activeConsole: true, open: "#btn-usage" },
   { name: "console-active", path: "/console/", ready: "#home h1", activeConsole: true },
   { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", sessions: true, open: "#btn-archived" },
-  { name: "console-network", path: "/console/#settings/network", ready: "#network-scan",
+  { name: "console-network", path: "/console/#settings/network", ready: "#network-list li",
     before: { path: "/console/#settings", ready: "#set-home" } },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
@@ -87,7 +87,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       await context.addCookies(Object.entries(entry.cookies ?? {}).map(([name, value]) => ({ name, value, url: "http://localhost:4173" })));
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       if (entry.name === "console-network") await page.route("**/console/api/network", route =>
-        route.fulfill({ json: { mode: "v2ray", state: "green", version: "1.14.10", saved: true } }));
+        route.fulfill({ json: { mode: "v2ray", state: "green", version: "1.14.10", active: "a", max: 10,
+          profiles: [{ id: "a", name: "Office", type: "v2ray" }, { id: "b", name: "Home VPS", type: "ssh" }] } }));
       if (entry.activeConsole) await page.route("**/console/api/state", async route => {
         const response = await route.fetch();
         const state = await response.json();
