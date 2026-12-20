@@ -284,7 +284,7 @@ function networkRow(p) {
     if (!await ask(t("netDeleteAsk", { name: p.name }), t("delete"), true)) return;
     if (await networkAction(remove, () => api("/api/network", { action: "delete", id: p.id }), "netDeleted")) renderNetwork();
   }, "danger net-delete");
-  return h("div", { "data-key": p.id, class: "set-row set-control dev-row net-row" + (on ? " net-on" : "") },
+  return h("div", { "data-key": p.id, class: "set-row dev-row net-row" + (on ? " net-on" : "") },
     icon("globe"),
     h("span", { class: "set-label" }, h("span", { class: "dev-name" }, h("bdi", { dir: "auto" }, p.name)), h("small", { class: "note" }, networkLabel(p.type))),
     on ? networkPill(network.state) : h("span", { class: "status-pill idle" }, h("span", { class: "dot", "aria-hidden": true }), h("span", {}, t("netIdle"))),
@@ -294,12 +294,12 @@ function networkRow(p) {
 function renderNetwork() {
   const reset = button({ id: "network-reset", class: "small", onclick: () =>
     networkAction(reset, () => api("/api/network", { action: "reset" })) }, icon("refresh", 16), t("netReset"));
-  const status = h("div", { class: "set-row set-control" }, icon("globe"),
+  const status = h("div", { class: "set-row" }, icon("globe"),
     h("span", { class: "set-label" }, h("span", { class: "dev-name", id: "network-active" }, networkValue())),
     h("span", { id: "network-status", role: "status" }), reset);
   const full = network.profiles.length >= network.max;
   const add = button({ id: "network-new", class: "small primary", disabled: full, onclick: () => networkEdit(add) }, icon("plus", 16), t("netNew"));
-  const head = h("div", { class: "set-row set-control net-head" },
+  const head = h("div", { class: "set-row net-head" },
     h("span", { class: "set-label" }, h("small", { class: "note" }, full ? t("netFull", { n: L.num(network.max) }) : t("netCount", { n: L.num(network.profiles.length), max: L.num(network.max) }))), add);
   const list = network.profiles.length
     ? h("div", { class: "net-list", id: "network-list" }, ...network.profiles.map(networkRow))
