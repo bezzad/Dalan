@@ -1,4 +1,4 @@
-// Rules: CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -134,6 +134,20 @@ for (const lang of ["en", "fa"] as const) {
       groups: [{ sel: ".top > .anchor:not([hidden]) > button, .top > button" }],
     })).toEqual([]);
   });
+}
+
+for (const lang of ["en", "fa"] as const) {
+  for (const width of [320, 375, 1280]) {
+    test(`CON-342 the app header's logo, name, version and usage pill share one centre line (${lang}, ${width}px)`, async ({ page }) => {
+      await openConsole(page, lang, "/console/", width);
+      await expect(page.locator(".top .brand strong")).toBeVisible();
+      const line = { sel: ".top .brand-mark, .top .brand strong, .top .brand .brand-product, .top .brand .build, .top > .anchor:not([hidden]) > button" };
+      expect(await problems(page, { groups: [line] })).toEqual([]);
+      // the installed app (display-mode: standalone) has a larger top padding; the logo follows it
+      await page.locator(".top").evaluate((el) => (el as HTMLElement).style.setProperty("--top-pad", "calc(env(safe-area-inset-top) + var(--console-size-22))"));
+      expect(await problems(page, { groups: [line] })).toEqual([]);
+    });
+  }
 }
 
 for (const lang of ["en", "fa"] as const) {
