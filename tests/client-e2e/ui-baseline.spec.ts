@@ -46,7 +46,7 @@ const cases: Example[] = [
   { name: "console-account", path: "/console/", ready: "#home h1", activeConsole: true, open: "#btn-usage" },
   { name: "console-active", path: "/console/", ready: "#home h1", activeConsole: true },
   { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", sessions: true, open: "#btn-archived" },
-  { name: "console-network", path: "/console/#settings/network", ready: "#network-list li, #network-scan",  // the second: the single connection of main before m329
+  { name: "console-network", path: "/console/#settings/network", ready: "#network-list .net-row, #network-list, #network-scan",  // the second: the single connection of main before m329
     before: { path: "/console/#settings", ready: "#set-home" } },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
