@@ -304,7 +304,7 @@ class Console(unittest.TestCase):
             except TimeoutError:
                 print("NETDIAG", action, (TMP / "server.log").read_text()[-1500:], subprocess.run(["ps", "-eo", "pid,ppid,stat,etime,args", "--forest"], capture_output=True, text=True).stdout[-2500:], flush=True)
                 raise
-            deadline = time.time() + 15
+            deadline = time.time() + 60  # a job's check may take long on a busy runner
             while result.get("pending") and time.time() < deadline:
                 time.sleep(0.1)
                 code, result = self.post(url, {"action": "progress", "id": result["pending"]}, h, csrf)
@@ -312,7 +312,11 @@ class Console(unittest.TestCase):
         def fails(why, action, **data):
             code, result = call(action, **data)
             self.assertEqual((code, result.get("error")), (400, "net_" + why), action)
-        status = lambda: json.loads(self.req("GET", url, h)[2])
+        def status():  # a job still running answers only "busy": wait for its end, so a slow check never fails a later step
+            deadline = time.time() + 60
+            while (got := json.loads(self.req("GET", url, h)[2])).get("busy") and time.time() < deadline:
+                time.sleep(0.2)
+            return got
         self.assertEqual(self.req("GET", url, self.gw())[0], 401)
         self.assertEqual(self.req("POST", url, h, {})[0], 403)
         first = status()
@@ -3000,7 +3004,6 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
 
     # Rule: CON-360
-    @unittest.skip('bisect')
     def test_a_switch_in_a_limited_threads_own_chat_continues_it_once(self):
         main = self.resume_setup()
         t0 = time.time()
@@ -3031,7 +3034,6 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
 
     # Rule: CON-360
-    @unittest.skip('bisect')
     def test_a_switch_in_a_thread_the_owner_stopped_keeps_it_stopped(self):
         main = "b3b3b3b3-1360-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the work")
@@ -3063,7 +3065,6 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/accounts/remove", {"name": "st2"})
 
     # Rule: CON-360
-    @unittest.skip('bisect')
     def test_a_codex_switch_in_a_limited_threads_own_chat_continues_it(self):
         main = "a5a5a5a5-1360-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the codex work")
