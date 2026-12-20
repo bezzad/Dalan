@@ -205,7 +205,7 @@ static partial class Accounts
             ["custom"] = new JsonObject { ["claude"] = J.Arr(cfg.Raw.Strings("claude_models")), ["codex"] = J.Arr(cfg.Raw.Strings("codex_models")) },
             ["off"] = new JsonObject { ["claude"] = J.Arr(Off("claude")), ["codex"] = J.Arr(Off("codex")) },
             ["engines_off"] = J.Arr(enginesOff),
-            ["free"] = J.Arr(cfg.Raw.Strings("free_models")),  // CON-346
+            ["free"] = J.Arr(cfg.Raw.Strings("free_models")),  // CON-351
             ["efforts"] = new JsonObject { ["claude"] = J.Arr(ClaudeEfforts), ["codex"] = J.Arr(CodexEfforts) },
             ["codex_installed"] = Proc.Which(cfg.Codex) != null,
         };
@@ -223,9 +223,12 @@ static partial class Accounts
         return engine;
     }
 
-    /// <summary>CON-346: a model in `free_models` (an exact name, or a pattern where * matches any text) never waits for a
+    /// <summary>CON-351: a model in `free_models` (an exact name, or a pattern where * matches any text) never waits for a
     /// usage limit.</summary>
-    public static bool IsFree(Cfg cfg, string model) => model.Length > 0 && cfg.Raw.Strings("free_models").Any(p => Glob(p, model));
+    public static bool IsFree(string model) => model.Length > 0 && Free.Any(p => Glob(p, model));
+
+    /// <summary>CON-351: `free_models` as the last <see cref="Cfg.Load"/> read it (a chat asks under its own lock).</summary>
+    public static volatile IReadOnlyList<string> Free = ["*instant*"];
 
     static bool Glob(string pattern, string text)
     {

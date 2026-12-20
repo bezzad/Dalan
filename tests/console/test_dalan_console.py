@@ -1520,8 +1520,8 @@ if sys.stdin.readline().strip() == "apply":
         self.assertNotIn("held one never runs", said)
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
-    # Rule: CON-343
-    # Rule: CON-344
+    # Rule: CON-348
+    # Rule: CON-349
     def test_a_limit_holds_only_its_model_and_another_model_sends_the_held_message(self):
         s, _, _ = self.chat(cwd=str(WORK), account="pc")
         s.until(lambda e: e.get("t") == "state")
@@ -1532,7 +1532,7 @@ if sys.stdin.readline().strip() == "apply":
         s.send({"t": "send", "id": "pm1", "text": "held then sent on sonnet"})
         _, seen = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "pm1")
         self.assertTrue([e for e in seen if e.get("t") == "user" and e.get("qid") == "pm1" and e.get("queued")], seen)
-        # another model: the held message goes now (CON-344), and the chat is not shown as limited there
+        # another model: the held message goes now (CON-349), and the chat is not shown as limited there
         s.send({"t": "config", "engine": "claude", "model": "sonnet", "effort": "default", "mode": "default"})
         st, _ = s.until(lambda e: e.get("t") == "state" and e.get("model") == "sonnet")
         self.assertFalse(st["limited"])
@@ -1540,7 +1540,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertTrue(sent["sent"])
         s.until(lambda e: e.get("t") == "done")
         self.assertIn("held then sent on sonnet", json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"]))
-        # back on the limited model before its reset: it is limited again and a new message waits (CON-343)
+        # back on the limited model before its reset: it is limited again and a new message waits (CON-348)
         s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})
         st, _ = s.until(lambda e: e.get("t") == "state" and e.get("model") == "default")
         self.assertTrue(st["limited"])
@@ -1551,7 +1551,7 @@ if sys.stdin.readline().strip() == "apply":
         s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "pm2")
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
-    # Rule: CON-346
+    # Rule: CON-351
     def test_a_free_model_never_waits_for_a_limit(self):
         h, csrf = self.login()
         self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["models"]["free"], ["*instant*"])
@@ -2843,7 +2843,7 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/settings", {"main_engine": "claude"})
             self.post("/api/codex-accounts/remove", {"name": "quota7"})
 
-    # Rule: CON-345
+    # Rule: CON-350
     def test_a_codex_thread_paused_by_its_quota_goes_on_after_the_reset(self):
         main = "a5a5a5a5-1345-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the codex work")

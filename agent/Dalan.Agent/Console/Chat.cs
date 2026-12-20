@@ -184,7 +184,7 @@ sealed partial class Chat : Hub
     readonly Dictionary<string, string> remembers = new();  // CON-34: rules an engine proposed, waiting for the owner
     bool limited;
     string? limitedUntil;  // CON-98: when the account's full limit resets (ISO), when known
-    string? limitedModel;  // CON-343: "<engine>/<model>" that hit it: only that model waits for the reset
+    string? limitedModel;  // CON-348: "<engine>/<model>" that hit it: only that model waits for the reset
     double lastTurn;       // CON-100: when this visit's last turn ended (0: none yet, so the cache is not known warm)
     bool compacted;        // CON-100: compacted (or tried) since the last turn: not again until a new one
     string? compactWhy;    // CON-100: why the console compacts now (limit, idle, switch, carry); null: the owner or Claude
@@ -223,15 +223,15 @@ sealed partial class Chat : Hub
 
     JsonObject SetupJson() => new() { ["engine"] = Engine, ["model"] = Model, ["effort"] = Effort, ["mode"] = Mode, ["project"] = Project };
 
-    /// <summary>CON-98: the account hit its limit on this chat's last answer, and its reset time has not come yet. CON-343: only
-    /// on the model that hit it (the one the next message uses); CON-346: never on a free model.</summary>
+    /// <summary>CON-98: the account hit its limit on this chat's last answer, and its reset time has not come yet. CON-348: only
+    /// on the model that hit it (the one the next message uses); CON-351: never on a free model.</summary>
     public bool IsLimited => LimitHere && !(DateTimeOffset.TryParse(limitedUntil, out var at) && at <= DateTimeOffset.Now)
-        && !Accounts.IsFree(Cfg.Load(), Chosen);
+        && !Accounts.IsFree(Chosen);  // the last loaded setting: never a store read under this chat's lock
 
-    /// <summary>CON-343: a limit was kept for the model the next message uses (its reset time not looked at).</summary>
+    /// <summary>CON-348: a limit was kept for the model the next message uses (its reset time not looked at).</summary>
     bool LimitHere => limited && limitedModel == (nextSetup?.Str("engine") is { Length: > 0 } e ? e : Engine) + "/" + Chosen;
 
-    /// <summary>CON-98, CON-343: the account hit its limit on the model that runs now.</summary>
+    /// <summary>CON-98, CON-348: the account hit its limit on the model that runs now.</summary>
     void Limit(string? until) => (limited, limitedUntil, limitedModel) = (true, until, Engine + "/" + Model);
     public string? LimitedUntil => IsLimited ? limitedUntil : null;
 
@@ -312,7 +312,7 @@ sealed partial class Chat : Hub
     void MainTurnEnded()
     {
         if (ThreadId != null || Project is not { } project || Sid is not { } sid) return;
-        var (limit, until, account) = (IsLimited && orchestrator, limitedUntil, Engine == "codex" ? "codex:" + CodexAccount : Account);  // CON-345: a Codex quota is read on its Codex account
+        var (limit, until, account) = (IsLimited && orchestrator, limitedUntil, Engine == "codex" ? "codex:" + CodexAccount : Account);  // CON-350: a Codex quota is read on its Codex account
         ThreadPool.QueueUserWorkItem(_ => { if (limit) Resume.Pause(sid, project, account, until); else Resume.Clear(sid); });
     }
 
@@ -998,7 +998,7 @@ sealed partial class Chat : Hub
                 }
                 case "config":
                     Configure(msg);
-                    if (!Busy && HasHeld && !IsLimited) ReleaseHeld();  // CON-344: a model that is not limited takes the held messages now
+                    if (!Busy && HasHeld && !IsLimited) ReleaseHeld();  // CON-349: a model that is not limited takes the held messages now
                     break;
                 case "perm": Answer(msg.Str("id"), msg.Bool("allow")); break;
                 case "answer": AnswerQuestion(msg.Str("id"), msg["answers"] as JsonObject, msg.Bool("cancel")); break;  // CON-132
@@ -1072,7 +1072,7 @@ sealed partial class Chat : Hub
         }
         Audit.Write("prompt", ("sid", Sid), ("account", Account), ("engine", Engine), ("model", Model), ("text", head), ("photos", pics.Count), ("from", from));
         (Busy, compacted) = (true, false);
-        if (limitedModel == Engine + "/" + Model) (limited, limitedUntil) = (false, null);  // CON-343: another model's limit is kept for it
+        if (limitedModel == Engine + "/" + Model) (limited, limitedUntil) = (false, null);  // CON-348: another model's limit is kept for it
         if (ThreadId != null)  // CON-123
         {
             (threadTurn, asked, lastReply) = (true, false, "");
@@ -1438,7 +1438,7 @@ sealed partial class Chat : Hub
             {
                 Audit.Write("codex_account_switch", ("sid", Sid), ("old", CodexAccount), ("new", name), ("by", by));
                 CodexAccount = name;
-                if (limitedModel?.StartsWith("codex/", StringComparison.Ordinal) == true) (limited, limitedUntil) = (false, null);  // CON-343: a Codex model's limit
+                if (limitedModel?.StartsWith("codex/", StringComparison.Ordinal) == true) (limited, limitedUntil) = (false, null);  // CON-348: a Codex model's limit
                 CodexAccounts.SetOf(Sid, name);
                 if (tid == null && Engine == "codex") moved = Sid;
             }

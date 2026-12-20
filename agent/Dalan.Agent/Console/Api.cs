@@ -514,7 +514,7 @@ static partial class Api
             { r.Error(400, $"{key}: model names are letters, digits and . _ - : / [ ], up to 80"); return false; }
             changed[key] = J.Arr(ids);
         }
-        if (data.ContainsKey("free_models"))  // CON-346: names or patterns with *
+        if (data.ContainsKey("free_models"))  // CON-351: names or patterns with *
         {
             if (data["free_models"] is not JsonArray fa || fa.Count > 100) { r.Error(400, "free_models: a list of model names"); return false; }
             var pats = fa.Select(x => x is JsonValue v && v.TryGetValue(out string? one) ? one : "").ToList();
