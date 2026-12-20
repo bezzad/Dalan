@@ -11,7 +11,7 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; activeConsole?: boolean; sessions?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; fill?: [string, string]; scroll?: string; activeConsole?: boolean; sessions?: boolean };
 
 const cases: Example[] = [
   { name: "built", path: "/showcase", ready: ".built article", cookies: { guest: "1" },
@@ -49,7 +49,8 @@ const cases: Example[] = [
   { name: "console-network", path: "/console/#settings/network", ready: "#network-list .net-row, #network-list, #network-scan",  // the second: the single connection of main before m329
     before: { path: "/console/#settings", ready: "#set-home" } },
   // CON-361, CON-362: the New connection form with its sample, help, Scan and Choose QR photo
-  { name: "console-network-new", path: "/console/#settings/network", ready: "#network-new", open: "#network-new" },
+  { name: "console-network-new", path: "/console/#settings/network", ready: "#network-new", open: "#network-new",
+    fill: ["#network-link", "hysteria2://x@example.com:443"], scroll: "#network-scan" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
     baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
@@ -147,6 +148,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }
       if (entry.activeConsole) await page.waitForFunction("S.usage.some(a => a.name === 'work')");
       if (!before && entry.open) await page.locator(entry.open).click();
+      if (!before && entry.fill) await page.locator(entry.fill[0]).fill(entry.fill[1]);
+      if (!before && entry.scroll) await page.locator(entry.scroll).scrollIntoViewIfNeeded();
       if (!entry.gate) await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       // The old standalone gates defaulted to Persian when presenting bilingual content.
       if (!entry.gate || !beforeRoot || existsSync(join(beforeRoot, "ui/tokens.css")) || entry.name === "site-missing") {
