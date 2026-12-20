@@ -14,6 +14,12 @@ Draft for the public docs (CLI-191). Only what the server does today (main after
 
 Dalan keeps only SHA-256 hashes of codes, access tokens, refresh tokens and secrets. None is written to a log.
 
+With an owner session, `GET /api/oauth/clients/{clientId}/sign-ins` returns the most recent authorize and token outcomes.
+`Identity:OAuthSignInLog` defaults to 50 per client. Only known requirements and scopes are kept. Callback queries are omitted.
+`POST /api/oauth/clients/{clientId}/test` checks the saved policies against that session. A missing step returns the reason,
+choices and policy evidence. Success returns the signing algorithm and decoded claims. Optional `email=true` and `phone=true`
+query flags request the owner's contacts within the saved permissions. There is no redirect or change to consent.
+
 ## Scopes
 
 | Scope | Gives |
@@ -63,7 +69,7 @@ policy claim always.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `account_requirement` | string | the client's account policy now (`ANY_DALAN_ACCOUNT` … `VERIFIED_EMAIL_AND_PHONE`) |
+| `account_requirement` | string | the current client policy combined with the requirement bound at authorize when `dalan_account` was sent (AUTH-75) |
 | `account_satisfied` | boolean | the account meets it now |
 | `authentication_requirement` | string | the client's method policy now (`ANY_SUPPORTED_METHOD` … `BOTH_EMAIL_AND_PHONE_AUTHENTICATION`) |
 | `authentication_satisfied` | boolean | the login (its `acr`) covers it |

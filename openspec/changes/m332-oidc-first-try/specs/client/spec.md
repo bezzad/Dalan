@@ -10,7 +10,7 @@ The rules form (CLI-190) SHALL show each account requirement with its exact clai
 #### Scenario: The recommendation
 - **GIVEN** an app with the `email` scope and `VERIFIED_PHONE`
 - **WHEN** the owner opens its rules
-- **THEN** a note recommends "Verified email", and its button picks it without saving
+- **THEN** a note recommends a verified email, and the button adds it without dropping the verified phone or saving
 
 ### Requirement: CLI-194 Quick start for Sign in with Dalan
 `/guide/login` SHALL start its reference with a quick start in both languages: register, an env block to copy, the exact callback rules, recommended rules for email login, a six-step test checklist, a symptom → cause → fix table, and setups for PocketBase, Auth.js, a Node.js server (openid-client) and Python (Authlib). It SHALL say the secret is only for server-to-server calls, never in a browser or a static build. `/llms.txt` SHALL hold the same.

@@ -480,7 +480,6 @@ internal sealed class SiteProxy(
         }
     }
 
-    /// <summary>SITE-09 to SITE-12: Dalan's own short page. The code is also in the header "Dalan-Error".</summary>
     /// <summary>
     /// SITE-66: a browser that opens a page (GET or HEAD whose Accept names text/html, or has no Accept). A script's call
     /// (Accept: application/json or */*, or any other method) cannot follow a login page.
@@ -488,15 +487,17 @@ internal sealed class SiteProxy(
     internal static bool AsksForPage(HttpRequest request)
     {
         if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)) return false;
-        var accept = request.Headers.Accept.ToString();
-        return accept.Length == 0 || accept.Contains("text/html", StringComparison.OrdinalIgnoreCase);
+        if (request.Headers["Sec-Fetch-Dest"] == "empty") return false;
+        if (request.Headers.Accept.Count == 0) return true;
+        return request.GetTypedHeaders().Accept?.Any(type => type.Quality != 0
+            && string.Equals(type.MediaType.Value, "text/html", StringComparison.OrdinalIgnoreCase)) == true;
     }
 
     /// <summary>SITE-66: 401 as JSON, with the address that starts the login and comes back to this path.</summary>
     private Task LoginRequiredAsync(HttpContext http)
     {
         var host = (http.Request.Host.Value ?? "").ToLowerInvariant();
-        var back = Uri.EscapeDataString((http.Request.Path.Value ?? "/") + http.Request.QueryString);
+        var back = Uri.EscapeDataString(http.Request.Path.ToUriComponent() + http.Request.QueryString.ToUriComponent());
         var loginUrl = $"{options.CurrentValue.Scheme}://{host}{LoginGate.Prefix}/login?r={back}";
         http.Response.StatusCode = StatusCodes.Status401Unauthorized;
         http.Response.Headers["Dalan-Error"] = "login_required";
@@ -506,6 +507,7 @@ internal sealed class SiteProxy(
             "Log in with Dalan first: open login_url in a browser, then call again with its cookie.", loginUrl), http.RequestAborted);
     }
 
+    /// <summary>SITE-09 to SITE-12: Dalan's own short page. The code is also in the header "Dalan-Error".</summary>
     private static Task PageAsync(HttpContext http, int status, string code)
     {
         http.Response.StatusCode = status;

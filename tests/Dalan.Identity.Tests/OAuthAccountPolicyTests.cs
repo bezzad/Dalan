@@ -344,13 +344,21 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
         var (_, secret) = await ClientAsync(app);
         var (browser, userId) = await app.LoginAsync();
         await ContactsAsync(app, userId, Ok, Ok);
+        var first = await CodeAsync(browser, Query(scope: "openid offline_access", state: "st-refresh") + "&dalan_account=VERIFIED_EMAIL");
+        var tokens = await TokensAsync(app, first, secret);
         var code = await CodeAsync(browser, Query(state: "st-x") + "&dalan_account=VERIFIED_EMAIL");
 
         await ContactsAsync(app, userId, No, Ok);
         var refused = await TokenAsync(app, code, secret);
+        var refresh = await NoJar(app).PostAsync("/oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token", ["client_id"] = "shop", ["client_secret"] = secret,
+            ["refresh_token"] = tokens.GetProperty("refresh_token").GetString()!,
+        }), Cancel);
 
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal("invalid_grant", await ErrorCodeAsync(refused));
+        Assert.Equal("invalid_grant", await ErrorCodeAsync(refresh));
     }
 
     private static Task<HttpResponseMessage> SetAsync(HttpClient owner, string? policy, string site = "shop") =>

@@ -86,11 +86,10 @@ public static class AccountPolicies
     /// </summary>
     public static AccountPolicy Combine(AccountPolicy saved, AccountPolicy asked)
     {
-        ContactState[] states = [ContactState.None, ContactState.Unverified, ContactState.Verified];
-        var pairs = (from e in states from p in states select (e, p)).ToArray();
-        foreach (var candidate in Names.Select(pair => pair.Policy))
-            if (pairs.All(pair => IsMet(candidate, pair.e, pair.p) == (IsMet(saved, pair.e, pair.p) && IsMet(asked, pair.e, pair.p))))
-                return candidate;
+        if (saved == asked || asked == AccountPolicy.AnyDalanAccount) return saved;
+        if (saved == AccountPolicy.AnyDalanAccount) return asked;
+        if (saved == AccountPolicy.VerifiedEmailOrPhone) return asked;
+        if (asked == AccountPolicy.VerifiedEmailOrPhone) return saved;
         return AccountPolicy.VerifiedEmailAndPhone;
     }
 

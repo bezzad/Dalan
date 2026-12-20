@@ -14,6 +14,7 @@ import { docsMenu } from "./listPage.ts";
 import { discoveryUrl } from "./loginGuide.ts";
 import { addressLines, appScopes, asLoginClient, chosenScopes, draftChanged, scopeTexts, wrongAddress } from "./oauthApps.ts";
 import { choiceCard, connectBlock, loginRules } from "./oauthCard.ts";
+import { loginDebug } from "./oauthDebug.ts";
 import { builderView } from "./panels.ts";
 import { toast } from "./toast.ts";
 
@@ -423,6 +424,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
       });
       setScopes = rules.setScopes;
       content.prepend(rules.element);
+      content.append(loginDebug(app, current.client_id));
       return card;
     }
 

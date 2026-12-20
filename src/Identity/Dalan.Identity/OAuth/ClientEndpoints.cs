@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Text.Json;
 using Dalan.Admin.Contracts;
 using Dalan.Identity.Contracts;
 using Dalan.Identity.Sessions;
@@ -6,6 +8,8 @@ using Dalan.Sites.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -72,6 +76,16 @@ internal static class ClientEndpoints
 {
     public static void MapOAuthClients(this IEndpointRouteBuilder endpoints)
     {
+        // AUTH-76: only an owner's interactive session, never a builder access key.
+        var diagnostics = endpoints.MapGroup("/api/oauth/clients/{clientId}").RequireAuthorization().AddEndpointFilter(RecordAccess);
+        diagnostics.MapGet("/sign-ins", async (string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var client = await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
+            if (client is null || client.OwnerUserId != SessionTokens.UserId(http.User)) return NotYours();
+            return AuthJson.Ok(new { signIns = await store.SignInsAsync(client, http.RequestAborted) });
+        });
+        diagnostics.MapPost("/test", TestLoginAsync);
         var clients = endpoints.MapGroup("/api/oauth/clients").RequireAuthorization(AccessKeys.SessionOrKeyPolicy).AddEndpointFilter(RecordAccess);
         clients.MapGet("", async (
             HttpContext http, OAuthStore store, ISiteDirectory sites, ISmsSender sms, IEmailSender mail,
@@ -217,6 +231,41 @@ internal static class ClientEndpoints
             await store.RemoveConsentAsync(SessionTokens.UserId(http.User), clientId, http.RequestAborted)
                 ? Results.NoContent()
                 : AuthJson.Error(StatusCodes.Status404NotFound, "not_found", "This site is not in your list."));
+    }
+
+    // Sign for the owner's current session, with the saved policies and the contacts explicitly requested.
+    // Only the decoded payload leaves this method. This never grants consent or issues an access or refresh token.
+    private static async Task<IResult> TestLoginAsync(string clientId, HttpContext http, OAuthStore store, ISiteDirectory sites,
+        SessionTokens sessions, IDbContextFactory<Data.IdentityDb> dbFactory, ISmsSender sms, IEmailSender mail,
+        IOptionsMonitor<IdentityOptions> options, IConfiguration configuration, OAuthKey key, SigningKeys signing, TimeProvider time)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var userId = SessionTokens.UserId(http.User);
+        var client = await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
+        if (client is null || client.OwnerUserId != userId) return NotYours();
+        if (client.Policy() is not { } account || client.Methods() is not { } method)
+            return AuthJson.BadRequest("invalid_policy", "Check the saved login rules in My apps.");
+
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId && u.SuspendedAt == null, http.RequestAborted);
+        var proofs = await sessions.ProofsAsync(http, userId);
+        if (user is null || proofs is null || AuthenticationMethods.AuthTime(proofs) is not { } authTime)
+            return AuthJson.Unauthorized();
+
+        var issuer = TokenEndpoints.Issuer(configuration);
+        var now = time.GetUtcNow();
+        var step = MissingSteps.Next(account, method, user, proofs, now,
+            client.MaxAuthAge ?? options.CurrentValue.OAuthFreshProofSeconds, sms.IsOn, mail.IsOn);
+        var acr = step is null ? MethodPolicies.Name(method) : null;
+        var claims = TokenEndpoints.Claims(key, issuer, client, user, string.Join(' ', client.Allowed),
+            http.Request.Query["email"] == "true", client.PhoneAllowed && http.Request.Query["phone"] == "true", acr);
+        if (step is not null)
+            return AuthJson.Ok(new { result = "step", step = new { step.Reason, step.Choices }, claims });
+
+        var token = await TokenEndpoints.SignAsync(signing, client, issuer, claims, now, options.CurrentValue.OAuthTokenMinutes,
+            authTime, string.Join(' ', AuthenticationMethods.Amr(proofs)), acr, http.RequestAborted);
+        var payload = JsonElement.Parse(Base64Url.DecodeFromChars(token.Split('.')[1]));
+        return AuthJson.Ok(new { result = "ok", alg = client.IdTokenAlg, claims = payload });
     }
 
     /// <summary>AUTH-40, AUTH-56: the caller owns this client: an app by its row, a site client by its site (asked of Sites).</summary>

@@ -322,6 +322,7 @@ public class ProxyLoginTests(PostgresServer postgres)
     [Trait("Rule", "SITE-66")]
     [InlineData("GET", "application/json")]
     [InlineData("GET", "*/*")]
+    [InlineData("GET", "application/json,text/html;q=0")]
     [InlineData("POST", null)]
     [InlineData("DELETE", "text/html")]
     public async Task SITE66_an_api_call_behind_the_proxy_login_gets_json_401(string method, string? accept)

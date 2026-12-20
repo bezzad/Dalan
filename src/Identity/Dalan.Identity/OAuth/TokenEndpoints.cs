@@ -60,7 +60,7 @@ internal static class TokenEndpoints
     {
         // AUTH-71: a limit per address on each door. AUTH-72: the discovery and the keys are public, so a browser app on any
         // origin reads them.
-        endpoints.MapPost("/oauth/token", TokenAsync).AddEndpointFilter<OAuthLimitFilter>();
+        endpoints.MapPost("/oauth/token", TokenAsync).AddEndpointFilter<OAuthLimitFilter>().AddEndpointFilter<SignInFilter>();
         endpoints.MapPost("/oauth/revoke", RevokeAsync).AddEndpointFilter<OAuthLimitFilter>();
         endpoints.MapMethods("/oauth/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfoAsync).AddEndpointFilter<OAuthLimitFilter>();
         endpoints.MapGet("/.well-known/openid-configuration", (IConfiguration configuration, HttpContext http) =>
@@ -108,14 +108,14 @@ internal static class TokenEndpoints
         // AUTH-71: a limit per client too, counted before its secret is checked, so many addresses cannot guess at it.
         if (ClientOf(http, form).ClientId is { } asked && limits.Check("client:" + asked) is { } wait) return OAuthLimits.TooMany(http, wait);
         // AUTH-72: even a grant error should be readable from a registered browser origin.
-        var client = await ClientAsync(http, form, store, sites);
+        var (client, problem) = await ClientAsync(http, form, store, sites, log: true);
         if (client is not null) BrowserApps.Allow(http, client);
         var grant = form["grant_type"].ToString();
         if (grant is not (AuthorizationCode or RefreshToken))
             return Error("unsupported_grant_type", "Only grant_type=authorization_code and grant_type=refresh_token are supported.");
 
         // AUTH-66 (RFC 6749 section 5.2): wrong or missing client authentication is 401 invalid_client.
-        if (client is null) return BadClient(http);
+        if (client is null) return BadClient(http, problem);
 
         // ADM-01: the site's server is the owner's; its address is recorded.
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
@@ -127,9 +127,13 @@ internal static class TokenEndpoints
         var code = form["code"].ToString();
         var row = code.Length == 0 ? null : await store.FindCodeAsync(code, http.RequestAborted);
         if (row is null || row.Proxy || row.ClientId != client.ClientId) return BadGrant();
+        SignInFilter.Token(http, client, form, row);
         // Spent before the other checks, so a stolen code cannot be tried again with other values.
         if (!await store.SpendCodeAsync(code, http.RequestAborted)) return BadGrant();
-        if (form["redirect_uri"] != row.RedirectUri || !Pkce.Matches(form["code_verifier"].ToString(), row.Challenge)) return BadGrant();
+        if (form["redirect_uri"] != row.RedirectUri)
+            return Error("invalid_grant", "Send exactly the same redirect_uri as at authorize, including the final slash. Start a new login.");
+        if (!Pkce.Matches(form["code_verifier"].ToString(), row.Challenge))
+            return Error("invalid_grant", "The PKCE code_verifier is missing or does not match the challenge. Start a new login.");
 
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == row.UserId && u.SuspendedAt == null, http.RequestAborted);
         // AUTH-57: checked again here, so a policy made stronger, or a contact removed, after the code stops the tokens.
@@ -211,31 +215,35 @@ internal static class TokenEndpoints
         string? amr, string? acr, string? refresh, string? askedAccount)
     {
         var minutes = options.CurrentValue.OAuthTokenMinutes;
-        var now = time.GetUtcNow();
         string? idToken = null;
         if (scopes.Split(' ').Contains(Scopes.OpenId))
         {
             var claims = Claims(key, issuer, client, user, scopes, email, phone, acr, askedAccount);
             if (nonce is not null) claims["nonce"] = nonce;
-            // AUTH-68: what the login really proved, kept with the code and the refresh token.
-            if (authTime is { } at) claims["auth_time"] = at.ToUnixTimeSeconds();
-            if (acr is { } met && MethodPolicies.Parse(met) is { } metPolicy) claims["acr"] = MethodPolicies.Acr(issuer, metPolicy);
-            if (amr is { } methods) claims["amr"] = methods.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-            {
-                Issuer = issuer,
-                Audience = client.ClientId,
-                Claims = claims,
-                IssuedAt = now.UtcDateTime,
-                NotBefore = now.UtcDateTime,
-                Expires = now.AddMinutes(minutes).UtcDateTime,
-                // AUTH-65: the key that signs now; its kid is in the JWKS. AUTH-73: of the client's algorithm.
-                SigningCredentials = new SigningCredentials(await signing.CurrentAsync(client.IdTokenAlg, http.RequestAborted), client.IdTokenAlg),
-            });
+            idToken = await SignAsync(signing, client, issuer, claims, time.GetUtcNow(), minutes, authTime, amr, acr, http.RequestAborted);
         }
 
         var accessToken = await store.NewTokenAsync(family, client.ClientId, user.Id, scopes, email, phone, acr, askedAccount, http.RequestAborted);
         return AuthJson.Ok(new TokenJson(accessToken, "Bearer", minutes * 60, idToken, scopes, refresh));
+    }
+
+    /// <summary>AUTH-68, AUTH-76: the same proof claims and signature for a code, refresh and owner test.</summary>
+    internal static async Task<string> SignAsync(SigningKeys signing, ClientRow client, string issuer, Dictionary<string, object> claims,
+        DateTimeOffset now, int minutes, DateTimeOffset? authTime, string? amr, string? acr, CancellationToken cancellationToken)
+    {
+        if (authTime is { } at) claims["auth_time"] = at.ToUnixTimeSeconds();
+        if (acr is { } met && MethodPolicies.Parse(met) is { } metPolicy) claims["acr"] = MethodPolicies.Acr(issuer, metPolicy);
+        if (amr is { } methods) claims["amr"] = methods.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = issuer,
+            Audience = client.ClientId,
+            Claims = claims,
+            IssuedAt = now.UtcDateTime,
+            NotBefore = now.UtcDateTime,
+            Expires = now.AddMinutes(minutes).UtcDateTime,
+            SigningCredentials = new SigningCredentials(await signing.CurrentAsync(client.IdTokenAlg, cancellationToken), client.IdTokenAlg),
+        });
     }
 
     /// <summary>
@@ -248,7 +256,8 @@ internal static class TokenEndpoints
         NoStore(http);
         if (!http.Request.HasFormContentType) return Error("invalid_request", "Send the form as application/x-www-form-urlencoded.");
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
-        if (await ClientAsync(http, form, store, sites) is not { } client) return BadClient(http);
+        var (client, _) = await ClientAsync(http, form, store, sites, log: false);
+        if (client is null) return BadClient(http);
 
         BrowserApps.Allow(http, client);
         await accessLog.RecordAsync(AccessActor.User, client.OwnerUserId, http.Connection.RemoteIpAddress, http.Connection.RemotePort,
@@ -337,13 +346,18 @@ internal static class TokenEndpoints
     /// 2.3.1: Basic auth or the form. AUTH-56: a public app sends only its <c>client_id</c> (PKCE binds its code); a secret
     /// sent for it is refused, so a wrong setup is seen at once.
     /// </summary>
-    private static async Task<ClientRow?> ClientAsync(HttpContext http, IFormCollection form, OAuthStore store, ISiteDirectory sites)
+    private static async Task<(ClientRow? Client, string? Problem)> ClientAsync(
+        HttpContext http, IFormCollection form, OAuthStore store, ISiteDirectory sites, bool log)
     {
         var (clientId, secret) = ClientOf(http, form);
-        var client = clientId is null ? null : await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
-        if (client is null) return null;
-        if (client.IsPublic) return secret is null ? client : null;
-        return secret is not null && CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash) ? client : null;
+        if (clientId is null) return (null, "Missing client authentication. Send client_id and, for a confidential app, client_secret.");
+        var client = await OAuthApps.LiveAsync(store, sites, clientId, http.RequestAborted);
+        if (client is null) return (null, "Unknown client_id or login disabled. Check My apps.");
+        if (log) SignInFilter.Token(http, client, form);
+        if (client.IsPublic) return secret is null ? (client, null) : (null, "Public apps send client_id and no client_secret.");
+        if (secret is null) return (null, "Missing client authentication. Send client_secret using Basic or the form.");
+        return CryptographicOperations.FixedTimeEquals(OAuthStore.Hash(secret), client.SecretHash)
+            ? (client, null) : (null, "The client secret is wrong. Generate a new secret in My apps and update your server.");
     }
 
     /// <summary>RFC 6749 section 2.3.1: Basic auth (each part form-encoded), or client_id and client_secret in the form.</summary>
@@ -372,13 +386,13 @@ internal static class TokenEndpoints
 
     /// <summary>
     /// AUTH-66 (RFC 6749 section 5.2): 401 <c>invalid_client</c>, with <c>WWW-Authenticate</c> when the client used Basic auth.
-    /// The same answer for an unknown client, a wrong secret and a client that is off, so it tells nothing more.
+    /// AUTH-77: the token response names the error. Revocation keeps its generic response.
     /// </summary>
-    private static IResult BadClient(HttpContext http)
+    private static IResult BadClient(HttpContext http, string? problem = null)
     {
         if (http.Request.Headers.Authorization.ToString().StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
             http.Response.Headers.WWWAuthenticate = "Basic realm=\"dalan\"";
-        return Results.Json(new OAuthErrorJson("invalid_client", "The client id or the secret is wrong, or Login with Dalan is off for this site."),
+        return Results.Json(new OAuthErrorJson("invalid_client", problem ?? "The client id or the secret is wrong, or Login with Dalan is off for this site."),
             AuthJson.Options, statusCode: StatusCodes.Status401Unauthorized);
     }
 
@@ -386,7 +400,7 @@ internal static class TokenEndpoints
         Error("invalid_grant", "The refresh token is wrong, used, revoked or old, or it is another client's. Log the person in again.");
 
     private static IResult BadGrant() =>
-        Error("invalid_grant", "The code is wrong, used or old, or redirect_uri or code_verifier does not match. Log the person in again.");
+        Error("invalid_grant", "The code is missing, expired, already used or for another client. Start a new login.");
 
     private static IResult Error(string code, string message) =>
         Results.Json(new OAuthErrorJson(code, message), AuthJson.Options, statusCode: StatusCodes.Status400BadRequest);

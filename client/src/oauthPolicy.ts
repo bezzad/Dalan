@@ -167,8 +167,11 @@ export function emailRecommendation(account: AccountPolicy, scopes: readonly str
 
 /** AUTH-70, CLI-193: a sample of the policy claim of a login that meets these rules, as the decoded ID token shows it. */
 export function policyClaimSample(values: PolicyValues, issuer: string): string {
-  const email = values.account === "VERIFIED_EMAIL" || values.account === "VERIFIED_EMAIL_OR_PHONE" || values.account === "VERIFIED_EMAIL_AND_PHONE";
-  const phone = values.account === "VERIFIED_PHONE" || values.account === "VERIFIED_EMAIL_AND_PHONE";
+  let email = values.account === "VERIFIED_EMAIL" || values.account === "VERIFIED_EMAIL_AND_PHONE"
+    || values.method === "EMAIL_AUTHENTICATION" || values.method === "BOTH_EMAIL_AND_PHONE_AUTHENTICATION";
+  const phone = values.account === "VERIFIED_PHONE" || values.account === "VERIFIED_EMAIL_AND_PHONE"
+    || values.method === "PHONE_AUTHENTICATION" || values.method === "BOTH_EMAIL_AND_PHONE_AUTHENTICATION";
+  if (!phone && (values.account === "VERIFIED_EMAIL_OR_PHONE" || values.method === "EMAIL_OR_PHONE_AUTHENTICATION")) email = true;
   return JSON.stringify({
     [`${issuer.replace(/\/+$/, "")}/policy`]: {
       account_requirement: values.account, account_satisfied: true, authentication_requirement: values.method,

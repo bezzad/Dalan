@@ -143,7 +143,7 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
       seconds === undefined ? t("maxAgeBad") : problem ? t(problem) : `${t(who)}. ${rule}`);
     const better = emailRecommendation(now.account, scopes);
     recommend.hidden = better === null;
-    recommend.replaceChildren(...(better === null ? [] : [readyView([t("recommendEmail")], smallButton(t("recommendEmailButton"), () => {
+    recommend.replaceChildren(...(better === null ? [] : [readyView([t("recommendEmail")], smallButton(t(better === "VERIFIED_EMAIL_AND_PHONE" ? "recommendBothButton" : "recommendEmailButton"), () => {
       now.account = better;
       drawChoices();
       update();

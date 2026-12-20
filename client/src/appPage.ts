@@ -17,6 +17,7 @@ import { devicePageUrl } from "./consoleGuide.ts";
 import { builderView } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { connectBlock, loginRules } from "./oauthCard.ts";
+import { loginDebug } from "./oauthDebug.ts";
 import { siteCallbacks } from "./oauthPolicy.ts";
 import { toast } from "./toast.ts";
 
@@ -204,6 +205,7 @@ export function appPageScreen(app: App, name: string): Screen {
             server: clients.methods, freshSeconds: clients.fresh_proof_seconds, scopes: clients.scopes, failed,
           }, fresh => { client = fresh; }).element] : []),
           connectBlock(t, siteUrl, siteCallbacks(client?.return_origins ?? [site.url]), "callbackSiteNote"),
+          loginDebug(app, site.name),
           h("div", { class: "row" }, linkButton("/guide/login", t("guide"), { go: app.go, glyph: "book" })),
         ] : []),
         switchRow(`proxy-${site.id}`, t("proxyLoginSwitch"), loginSwitches(site.login_mode).dalan, async value => {

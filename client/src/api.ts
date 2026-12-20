@@ -432,6 +432,20 @@ export interface AppDraft {
   scopes: string[];
 }
 
+/** AUTH-76: one sanitized result for the client owner. */
+export interface LoginAttempt {
+  at: string;
+  step: "authorize" | "token";
+  result: string;
+  redirect_uri: string | null;
+  scopes: string;
+  asked: string;
+}
+
+export type LoginTest = { claims: Record<string, unknown> } & (
+  { result: "ok"; alg: string } | { result: "step"; step: Pick<AuthorizeStep, "reason" | "choices"> }
+);
+
 /** AUTH-67: the owner's clients, what this server can send now and its default proof age in seconds. */
 export interface LoginClients {
   clients: LoginClient[];
@@ -687,6 +701,10 @@ export const api = {
   /** SITE-31, CLI-142: a one-time link to add a passkey on the site; `url` holds the secret after "#". */
   /** AUTH-40 */
   loginClients: () => call<LoginClients>("GET", "/api/oauth/clients"),
+  recentSignIns: async (id: string) =>
+    (await call<{ sign_ins: LoginAttempt[] }>("GET", `/api/oauth/clients/${encodeURIComponent(id)}/sign-ins`)).sign_ins,
+  testLogin: (id: string, email: boolean, phone: boolean) =>
+    call<LoginTest>("POST", `/api/oauth/clients/${encodeURIComponent(id)}/test?email=${email}&phone=${phone}`),
   turnOnLogin: (site: string) => call<LoginClient>("POST", "/api/oauth/clients", { site }),
   newLoginSecret: (site: string) => call<LoginClient>("POST", `/api/oauth/clients/${encodeURIComponent(site)}/secret`),
   turnOffLogin: (site: string) => call<null>("DELETE", `/api/oauth/clients/${encodeURIComponent(site)}`),

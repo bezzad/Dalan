@@ -8,9 +8,12 @@ export class ApiError extends Error {
   /** Seconds to wait, from the Retry-After header (0 when there is none). */
   readonly retryAfter: number;
 
-  constructor(status: number, code: string, retryAfter = 0) {
+  readonly login?: { client_id?: string; redirect_uri?: string; accepted?: string[]; site?: boolean };
+
+  constructor(status: number, code: string, retryAfter = 0, login?: ApiError["login"]) {
     super(`${status} ${code}`);
     this.status = status;
+    this.login = login;
     this.code = code;
     this.retryAfter = retryAfter;
   }
@@ -51,7 +54,8 @@ export function createCaller(send: Send): <T>(method: Method, path: string, body
     const json: unknown = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) {
       throw new ApiError(
-        response.status, (json as { error?: string } | null)?.error ?? "", Number(response.headers.get("Retry-After")) || 0);
+        response.status, (json as { error?: string } | null)?.error ?? "", Number(response.headers.get("Retry-After")) || 0,
+        path === "/oauth/authorize" ? json as ApiError["login"] : undefined);
     }
     return json as T;
   };

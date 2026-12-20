@@ -194,8 +194,6 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         Assert.Equal(Issuer, discovery.GetProperty("issuer").GetString());
     }
 
-    // Rules of the next parts of m332; each becomes a real failing test first in its own PR (rule 9).
-
     // ---- AUTH-76 recent sign-ins and Test login ----
 
     [Fact]
@@ -232,6 +230,13 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         Assert.DoesNotContain("n-1", raw, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, forOther.StatusCode);
         Assert.Equal(4, capped.GetArrayLength());
+        var unsafeAddress = Callback + "?code=private-code&state=private-state";
+        var bad = await AuthorizeAsync(browser, Query(clientId, unsafeAddress, scope: "openid private-scope") + "&prompt=private-prompt");
+        var problem = await bad.Content.ReadAsStringAsync(Cancel);
+        var after = await owner.GetStringAsync($"/api/oauth/clients/{clientId}/sign-ins", Cancel);
+        Assert.DoesNotContain("private-", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-", after, StringComparison.Ordinal);
+        Assert.Contains("invalid_redirect_uri", after, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -265,6 +270,9 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         Assert.Equal("Builder", claims.GetProperty("name").GetString());
         Assert.Equal("RS256", passed.GetProperty("alg").GetString());
         Assert.DoesNotContain("eyJ", raw, StringComparison.Ordinal);
+        Assert.False(passed.TryGetProperty("access_token", out _));
+        Assert.False(claims.TryGetProperty("phone_number", out _));
+        Assert.Empty((await JsonAsync(await owner.GetAsync("/api/account/allowed-sites", Cancel))).GetProperty("sites").EnumerateArray());
         Assert.False(passed.TryGetProperty("id_token", out _));
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/oauth/clients/{clientId}/test", null, Cancel)).StatusCode);
     }
@@ -331,7 +339,7 @@ public class OAuthFirstTryTests(PostgresServer postgres)
     public async Task AUTH77_the_token_step_names_the_part_that_failed()
     {
         await using var app = await StartSitesAsync(postgres);
-        var (owner, clientId, secret) = await AppAsync(app);
+        var (_, clientId, secret) = await AppAsync(app);
         var (browser, _) = await app.LoginAsync("Sara");
         async Task<string> DescriptionAsync(HttpResponseMessage response) =>
             (await JsonAsync(response)).GetProperty("error_description").GetString()!;
@@ -355,7 +363,6 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         Assert.Contains("used", again, StringComparison.Ordinal);
         foreach (var text in new[] { noAuth, unknown, wrongSecret, verifier, redirect, again })
             Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
-        _ = owner;
     }
 
     /// <summary>A confidential app of a new builder: the builder's browser, its id and its secret.</summary>
@@ -364,7 +371,7 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         var (owner, _) = await OwnerAsync(app);
         var made = await JsonAsync(await owner.PostAsJsonAsync("/api/oauth/apps", new
         {
-            name = "Levelwise", client_type = "confidential", redirect_uris = Callbacks, scopes = ProfileScopes,
+            name = "Levelwise", client_type = "confidential", redirect_uris = Callbacks, scopes = EmailScopes,
         }, Cancel));
         return (owner, made.GetProperty("client_id").GetString()!, made.GetProperty("secret").GetString()!);
     }

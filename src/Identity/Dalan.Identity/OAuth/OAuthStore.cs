@@ -72,6 +72,30 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
 
     public static byte[] Hash(string secret) => SHA256.HashData(Encoding.UTF8.GetBytes(secret));
 
+    // AUTH-76: prepend and trim under the same row lock, even for simultaneous calls. Never carry a site's
+    // history across a change of owner. The row's normal projections never read the array.
+    public async Task RecordSignInAsync(ClientRow client, SignInJson entry, CancellationToken cancellationToken)
+    {
+        var keep = options.CurrentValue.OAuthSignInLog;
+        if (keep <= 0) return;
+        var item = System.Text.Json.JsonSerializer.Serialize(entry, AuthJson.Options);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity.oauth_clients SET sign_ins = array_prepend({item}, sign_ins[1:{keep - 1}])
+            WHERE client_id = {client.ClientId} AND owner_user_id = {client.OwnerUserId} AND created_at = {client.CreatedAt}
+            """, cancellationToken);
+    }
+
+    public async Task<SignInJson[]> SignInsAsync(ClientRow client, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var entries = await db.Database.SqlQuery<string>($"""
+            SELECT unnest(sign_ins[1:{options.CurrentValue.OAuthSignInLog}]) AS "Value"
+            FROM identity.oauth_clients WHERE client_id = {client.ClientId} AND owner_user_id = {client.OwnerUserId}
+            """).ToListAsync(cancellationToken);
+        return [.. entries.Select(item => System.Text.Json.JsonSerializer.Deserialize<SignInJson>(item, AuthJson.Options)!)];
+    }
+
     public async Task<ClientRow?> FindClientAsync(string clientId, CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -108,7 +132,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
             VALUES ({clientId}, {ownerUserId}, {Hash(secret)}, {time.GetUtcNow()})
             ON CONFLICT (client_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id, secret_hash = EXCLUDED.secret_hash,
                 created_at = EXCLUDED.created_at, account_policy = DEFAULT,
-                method_policy = DEFAULT, max_auth_age = NULL, phone_allowed = DEFAULT, id_token_alg = DEFAULT
+                method_policy = DEFAULT, max_auth_age = NULL, phone_allowed = DEFAULT, id_token_alg = DEFAULT, sign_ins = DEFAULT
             WHERE identity.oauth_clients.owner_user_id <> EXCLUDED.owner_user_id AND identity.oauth_clients.kind = 'site'
             """, cancellationToken);
         if (changed == 0) return null;

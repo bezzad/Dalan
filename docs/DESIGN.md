@@ -539,6 +539,7 @@ None of these is planned work. They are recorded so the design does not block th
 | Login with Dalan: root key (`Identity:OAuthSigningKey`) | ES256, made once by `deploy/setup.sh`; never changed (the sites' user ids come from it) | Assumed (milestone 39) |
 | Login with Dalan: ID token key rotation (`Identity:OAuthKeyRotateDays`, `OAuthKeyPublishHours`, `OAuthKeyKeepDays`) | every 90 days; published 24 hours before it signs; kept 7 days after | Assumed (m316) |
 | Login with Dalan apps (AUTH-56): apps per person, return and logout addresses per app, name and description length, logo size (`Identity:OAuthAppsPerOwner`, `OAuthAppAddresses`, `OAuthAppNameLength`, `OAuthAppDescriptionLength`, `OAuthAppLogoKb`) | 20; 10 each; 60 and 300 characters; 256 KB (PNG, JPEG, WebP) | Assumed (m316) |
+| Login with Dalan recent authorize and token results per client (`Identity:OAuthSignInLog`, AUTH-76) | 50 | Assumed (m332) |
 | Login with Dalan limits (AUTH-71): calls per minute of one address on authorize, token, userinfo, revoke and logout; token calls per minute of one client (`Identity:OAuthCallsPerMinute`, `OAuthTokenCallsPerClient`) | 60; 600 | Assumed (m316) |
 | Proxy login on a site: cookie life, time to log in (`Sites:LoginCookieHours`, `Sites:LoginStateMinutes`) | 24 hours, 10 minutes | Assumed (milestone 39) |
 | Passkey sites: one-time link life (`Sites:PasskeyLinkMinutes`) | 15 minutes, one use | Assumed (milestone 78) |
