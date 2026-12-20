@@ -196,11 +196,176 @@ public class OAuthFirstTryTests(PostgresServer postgres)
 
     // Rules of the next parts of m332; each becomes a real failing test first in its own PR (rule 9).
 
-    [Fact(Skip = "m332 part 3")]
-    [Trait("Rule", "AUTH-76")]
-    public void AUTH76_recent_sign_ins_of_a_client() { }
+    // ---- AUTH-76 recent sign-ins and Test login ----
 
-    [Fact(Skip = "m332 part 3")]
+    [Fact]
+    [Trait("Rule", "AUTH-76")]
+    public async Task AUTH76_recent_sign_ins_show_what_failed_and_never_a_secret_or_a_code()
+    {
+        await using var app = await StartSitesAsync(postgres, ("Identity:OAuthSignInLog", "4"));
+        var (owner, clientId, secret) = await AppAsync(app);
+        var (other, _) = await app.LoginAsync("Other");
+        var (browser, _) = await app.LoginAsync("Sara");
+
+        var code = await CodeAsync(browser, Query(clientId, Callback, state: "st-a") + "&dalan_account=ANY_DALAN_ACCOUNT&prompt=consent");
+        var wrong = await TokenAsync(app, code, "not-the-secret", clientId, Callback);
+        var raw = await (await owner.GetAsync($"/api/oauth/clients/{clientId}/sign-ins", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var rows = JsonElement.Parse(raw).GetProperty("sign_ins").EnumerateArray().ToList();
+        var forOther = await other.GetAsync($"/api/oauth/clients/{clientId}/sign-ins", Cancel);
+        for (var i = 0; i < 5; i++) await TokenAsync(app, "x", "y", clientId, Callback);
+        var capped = (await JsonAsync(await owner.GetAsync($"/api/oauth/clients/{clientId}/sign-ins", Cancel))).GetProperty("sign_ins");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        var newest = rows[0];
+        Assert.Equal("token", newest.GetProperty("step").GetString());
+        Assert.Equal("invalid_client", newest.GetProperty("result").GetString());
+        Assert.Equal(Callback, newest.GetProperty("redirect_uri").GetString());
+        var ok = Assert.Single(rows, row => row.GetProperty("step").GetString() == "authorize" && row.GetProperty("result").GetString() == "ok");
+        Assert.Equal("openid profile", ok.GetProperty("scopes").GetString());
+        Assert.Contains("dalan_account=ANY_DALAN_ACCOUNT", ok.GetProperty("asked").GetString(), StringComparison.Ordinal);
+        Assert.Contains("prompt=consent", ok.GetProperty("asked").GetString(), StringComparison.Ordinal);
+        Assert.Contains(rows, row => row.GetProperty("result").GetString() == "consent");
+        Assert.DoesNotContain(code, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-the-secret", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("st-a", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("n-1", raw, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, forOther.StatusCode);
+        Assert.Equal(4, capped.GetArrayLength());
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-76")]
+    public async Task AUTH76_test_login_shows_the_decoded_claims_or_the_missing_step_and_never_a_token()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, clientId, _) = await AppAsync(app);
+        object Rules(string account) => new
+        {
+            account_policy = account, method_policy = "ANY_SUPPORTED_METHOD", max_auth_age = (int?)null, phone_allowed = false,
+        };
+
+        (await owner.PutAsJsonAsync($"/api/oauth/clients/{clientId}/rules", Rules("VERIFIED_EMAIL"), Cancel)).EnsureSuccessStatusCode();
+        var missing = await JsonAsync(await owner.PostAsync($"/api/oauth/clients/{clientId}/test", null, Cancel));
+        (await owner.PutAsJsonAsync($"/api/oauth/clients/{clientId}/rules", Rules("ANY_DALAN_ACCOUNT"), Cancel)).EnsureSuccessStatusCode();
+        var response = await owner.PostAsync($"/api/oauth/clients/{clientId}/test", null, Cancel);
+        var raw = await response.Content.ReadAsStringAsync(Cancel);
+        var passed = JsonElement.Parse(raw);
+        var (other, _) = await app.LoginAsync("Other");
+
+        Assert.Equal("step", missing.GetProperty("result").GetString());
+        Assert.Equal("account", missing.GetProperty("step").GetProperty("reason").GetString());
+        Assert.Equal("VERIFIED_EMAIL", missing.GetProperty("claims").GetProperty($"{Issuer}/policy").GetProperty("account_requirement").GetString());
+        Assert.False(missing.GetProperty("claims").GetProperty($"{Issuer}/policy").GetProperty("account_satisfied").GetBoolean());
+        Assert.Equal("ok", passed.GetProperty("result").GetString());
+        var claims = passed.GetProperty("claims");
+        Assert.Equal(Issuer, claims.GetProperty("iss").GetString());
+        Assert.Equal(clientId, claims.GetProperty("aud").GetString());
+        Assert.Matches("^[A-Za-z0-9_-]{43}$", claims.GetProperty("sub").GetString());
+        Assert.Equal("Builder", claims.GetProperty("name").GetString());
+        Assert.Equal("RS256", passed.GetProperty("alg").GetString());
+        Assert.DoesNotContain("eyJ", raw, StringComparison.Ordinal);
+        Assert.False(passed.TryGetProperty("id_token", out _));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/oauth/clients/{clientId}/test", null, Cancel)).StatusCode);
+    }
+
+    // ---- AUTH-77 clear errors ----
+
+    [Fact]
     [Trait("Rule", "AUTH-77")]
-    public void AUTH77_clear_errors_for_a_wrong_setup() { }
+    public async Task AUTH77_an_unregistered_callback_url_shows_what_was_sent_and_what_is_registered()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (_, clientId, _) = await AppAsync(app);
+        var (browser, _) = await app.LoginAsync("Sara");
+
+        var response = await AuthorizeAsync(browser, Query(clientId, Callback + "/"));
+        var body = await JsonAsync(response);
+        var unknown = await JsonAsync(await AuthorizeAsync(browser, Query("dln_AAAAAAAAAAAAAAAAAAAAAA", Callback)));
+        var siteOff = await JsonAsync(await AuthorizeAsync(browser, Query("nosuchsite")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_redirect_uri", body.GetProperty("error").GetString());
+        Assert.Equal(Callback + "/", body.GetProperty("redirect_uri").GetString());
+        Assert.Equal([Callback], body.GetProperty("accepted").EnumerateArray().Select(v => v.GetString()));
+        Assert.Contains("slash", body.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal("invalid_client", unknown.GetProperty("error").GetString());
+        Assert.Equal("dln_AAAAAAAAAAAAAAAAAAAAAA", unknown.GetProperty("client_id").GetString());
+        Assert.Contains("client_id", unknown.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal("invalid_client", siteOff.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-77")]
+    public async Task AUTH77_a_site_client_refusal_names_the_accepted_forms()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        await ClientAsync(app);
+        var (browser, _) = await app.LoginAsync("Sara");
+
+        var body = await JsonAsync(await AuthorizeAsync(browser, Query(redirect: "https://evil.example/cb")));
+
+        Assert.Equal("invalid_redirect_uri", body.GetProperty("error").GetString());
+        Assert.Equal(["https://shop." + Domain + "/…", "http://localhost:<port>/…"],
+            body.GetProperty("accepted").EnumerateArray().Select(v => v.GetString()));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-77")]
+    public async Task AUTH77_no_pkce_goes_back_with_what_to_add()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (_, clientId, _) = await AppAsync(app);
+        var (browser, _) = await app.LoginAsync("Sara");
+
+        var back = Params(await RedirectAsync(await AuthorizeAsync(browser, Query(clientId, Callback, challenge: null, method: null))));
+        var plain = Params(await RedirectAsync(await AuthorizeAsync(browser, Query(clientId, Callback, method: "plain"))));
+
+        Assert.Equal("invalid_request", back["error"]);
+        Assert.Contains("code_challenge", back["error_description"], StringComparison.Ordinal);
+        Assert.Contains("S256", plain["error_description"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-77")]
+    public async Task AUTH77_the_token_step_names_the_part_that_failed()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, clientId, secret) = await AppAsync(app);
+        var (browser, _) = await app.LoginAsync("Sara");
+        async Task<string> DescriptionAsync(HttpResponseMessage response) =>
+            (await JsonAsync(response)).GetProperty("error_description").GetString()!;
+        Task<string> CodeNowAsync(string state) => CodeAsync(browser, Query(clientId, Callback, state: state));
+
+        var noAuth = await DescriptionAsync(await DalanApp.From(NoJar(app), "80.1.2.3:44000").PostAsync("/oauth/token",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "authorization_code", ["code"] = "x" }), Cancel));
+        var unknown = await DescriptionAsync(await TokenAsync(app, "x", secret, "dln_AAAAAAAAAAAAAAAAAAAAAA", Callback));
+        var wrongSecret = await DescriptionAsync(await TokenAsync(app, "x", "wrong", clientId, Callback));
+        var verifier = await DescriptionAsync(await TokenAsync(app, await CodeNowAsync("s1"), secret, clientId, Callback, verifier: NewVerifier()));
+        var redirect = await DescriptionAsync(await TokenAsync(app, await CodeNowAsync("s2"), secret, clientId, Callback + "/"));
+        var used = await CodeNowAsync("s3");
+        await TokenAsync(app, used, secret, clientId, Callback);
+        var again = await DescriptionAsync(await TokenAsync(app, used, secret, clientId, Callback));
+
+        Assert.Contains("client authentication", noAuth, StringComparison.Ordinal);
+        Assert.Contains("client_id", unknown, StringComparison.Ordinal);
+        Assert.Contains("secret is wrong", wrongSecret, StringComparison.Ordinal);
+        Assert.Contains("code_verifier", verifier, StringComparison.Ordinal);
+        Assert.Contains("redirect_uri", redirect, StringComparison.Ordinal);
+        Assert.Contains("used", again, StringComparison.Ordinal);
+        foreach (var text in new[] { noAuth, unknown, wrongSecret, verifier, redirect, again })
+            Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
+        _ = owner;
+    }
+
+    /// <summary>A confidential app of a new builder: the builder's browser, its id and its secret.</summary>
+    private static async Task<(HttpClient Owner, string ClientId, string Secret)> AppAsync(DalanApp app)
+    {
+        var (owner, _) = await OwnerAsync(app);
+        var made = await JsonAsync(await owner.PostAsJsonAsync("/api/oauth/apps", new
+        {
+            name = "Levelwise", client_type = "confidential", redirect_uris = Callbacks, scopes = ProfileScopes,
+        }, Cancel));
+        return (owner, made.GetProperty("client_id").GetString()!, made.GetProperty("secret").GetString()!);
+    }
 }
