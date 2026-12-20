@@ -39,7 +39,12 @@ internal sealed record StepJson(string ClientId, string Url, string Reason, stri
 internal sealed record StepAnswer(StepJson Step);
 
 /// <summary>The page goes to this address: back to the site, with a code or an error.</summary>
-internal sealed record RedirectAnswer(string Redirect);
+internal sealed record RedirectAnswer(string Redirect)
+{
+    internal string Outcome { get; init; } = "ok";
+}
+
+internal sealed record CallbackError(string Error, string Message, string? RedirectUri, string?[] Accepted, bool Site);
 
 /// <summary>
 /// AUTH-41: the authorize step. <c>GET /oauth/authorize</c> is Dalan's own page (the client draws the login and the consent);
@@ -48,7 +53,8 @@ internal sealed record RedirectAnswer(string Redirect);
 /// </summary>
 internal static partial class AuthorizeEndpoints
 {
-    public static void MapAuthorize(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/authorize", AuthorizeAsync).AddEndpointFilter<OAuthLimitFilter>();
+    public static void MapAuthorize(this IEndpointRouteBuilder endpoints) => endpoints.MapPost("/oauth/authorize", AuthorizeAsync)
+        .AddEndpointFilter<OAuthLimitFilter>().AddEndpointFilter<SignInFilter>();
 
     private static async Task<IResult> AuthorizeAsync(
         HttpContext http, ISiteDirectory sites, OAuthStore store, IAccessLog accessLog, IDbContextFactory<IdentityDb> dbFactory,
@@ -64,6 +70,7 @@ internal static partial class AuthorizeEndpoints
         var clientId = One(query, "client_id");
         var redirect = One(query, "redirect_uri");
         var row = clientId is null ? null : await store.FindClientAsync(clientId, http.RequestAborted);
+        var iss = TokenEndpoints.Issuer(configuration);
         SiteLoginInfo? site = null;
         ClientRow? client;
         bool clientOn;
@@ -73,11 +80,9 @@ internal static partial class AuthorizeEndpoints
         if (row is { IsApp: true })
         {
             // AUTH-56: an app returns only to one of its registered addresses, exactly (a loopback one on any port).
-            if (!OAuthApps.Matches(redirect, row.RedirectUris))
-            {
-                return AuthJson.BadRequest("invalid_redirect_uri",
-                    "This login may return only to an address registered for this app. Its owner adds it in My apps.");
-            }
+            var matches = OAuthApps.Matches(redirect, row.RedirectUris);
+            SignInFilter.Authorize(http, row, matches ? redirect : null, query, iss);
+            if (!matches) return BadCallback(redirect, row.RedirectUris, site: false);
 
             (client, clientOn, kind, siteUrl, ownerUserId) = (row, true, ReturnKind.Site, OAuthApps.Origin(redirect!), row.OwnerUserId);
         }
@@ -88,14 +93,16 @@ internal static partial class AuthorizeEndpoints
             clientOn = client is not null && client.OwnerUserId == site!.OwnerUserId;
             // SITE-39: a site in mode passkey takes its proxy's return too, only to add a passkey of its owner.
             var passkeySite = site?.PasskeyAddLoginMinutes is not null;
-            if (site is null || (!clientOn && !site.ProxyLogin && !passkeySite)) return BadClient();
+            if (site is null || (!clientOn && !site.ProxyLogin && !passkeySite)) return BadClient(clientId);
 
             // AUTH-55: the site's own host or one of its active own domains.
             (kind, siteUrl) = ReturnAddress.Check(redirect, [site.Url, .. site.OtherUrls ?? []]);
-            if (kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin && !passkeySite))
-                return AuthJson.BadRequest("invalid_redirect_uri",
-                    $"This login may return only to {site.Url}/... or http://localhost. The site must send another redirect_uri.");
-            if (kind != ReturnKind.Proxy && !clientOn) return BadClient();
+            var rejected = kind == ReturnKind.Bad || (kind == ReturnKind.Proxy && !site.ProxyLogin && !passkeySite);
+            if (clientOn) SignInFilter.Authorize(http, client!, rejected ? null : redirect, query, iss);
+            if (rejected)
+                return BadCallback(redirect, [site.Url + "/…", .. (site.OtherUrls ?? []).Select(url => url + "/…"),
+                    "http://localhost:<port>/…"], site: true);
+            if (kind != ReturnKind.Proxy && !clientOn) return BadClient(clientId);
             ownerUserId = site.OwnerUserId;
         }
 
@@ -103,13 +110,13 @@ internal static partial class AuthorizeEndpoints
 
         // From here the return address is the site's own, so errors go back to it (RFC 6749 section 4.1.2.1).
         var state = One(query, "state");
-        var iss = TokenEndpoints.Issuer(configuration);
         var scopes = (One(query, "scope") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var challenge = One(query, "code_challenge");
         if (One(query, "response_type") != "code") return Back(iss, redirect!, state, "unsupported_response_type");
         if (!scopes.Contains(Scopes.OpenId)) return Back(iss, redirect!, state, "invalid_scope");
         if (One(query, "code_challenge_method") != "S256" || challenge is null || !ChallengePattern().IsMatch(challenge))
-            return Back(iss, redirect!, state, "invalid_request");
+            return Back(iss, redirect!, state, "invalid_request",
+                "Use PKCE. Send code_challenge_method=S256 and code_challenge as the base64url SHA-256 of your code_verifier.");
 
         // AUTH-59: prompt (none alone), max_age (seconds, 0 or more).
         var prompt = (One(query, "prompt") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
@@ -154,6 +161,7 @@ internal static partial class AuthorizeEndpoints
         bool email;
         var phone = false;
         LoginProof? proof = null;
+        string? asksAccount = null;
         if (addingPasskey)
         {
             // SITE-39: only the owner, with a fresh login in this browser; no consent, the site is the owner's own.
@@ -179,6 +187,19 @@ internal static partial class AuthorizeEndpoints
                 account = saved;
                 method = savedMethod;
                 maxAuthAge = client.MaxAuthAge ?? maxAuthAge;
+            }
+
+            // AUTH-75: the app may ask for a stronger account requirement; an unknown value is the app's mistake.
+            if (query.ContainsKey("dalan_account"))
+            {
+                if (AccountPolicies.Parse(One(query, "dalan_account")) is not { } askedAccount)
+                {
+                    return Back(iss, redirect!, state, "invalid_request",
+                        $"dalan_account must be one of {string.Join(", ", AccountPolicies.AllNames)}.");
+                }
+
+                account = AccountPolicies.Combine(account, askedAccount);
+                asksAccount = AccountPolicies.Name(account);
             }
 
             var asked = (One(query, "acr_values") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -243,7 +264,7 @@ internal static partial class AuthorizeEndpoints
         }
 
         var code = await store.NewCodeAsync(clientId!, userId, redirect!, challenge, One(query, "nonce"), string.Join(' ', granted), email,
-            phone, kind == ReturnKind.Proxy, proof, http.RequestAborted);
+            phone, kind == ReturnKind.Proxy, proof, asksAccount, http.RequestAborted);
         return AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect!, Without(new() { ["code"] = code, ["state"] = state, ["iss"] = iss }))));
     }
 
@@ -262,14 +283,26 @@ internal static partial class AuthorizeEndpoints
     /// <summary>AUTH-56: the client when it is an app, so the consent shows its own name, description and logo.</summary>
     private static ClientRow? AppOf(ClientRow? client) => client is { IsApp: true } ? client : null;
 
-    private static IResult BadClient() => AuthJson.BadRequest("invalid_client",
-        "This site has not turned on Login with Dalan, or it is not a site of Dalan. Its owner can turn it on in My apps.");
+    private static IResult BadClient(string? clientId) => Results.Json(new
+    {
+        error = "invalid_client",
+        message = "Check client_id in My apps. For a site, turn on Login with Dalan first.",
+        clientId = clientId is { Length: 26 } && clientId.StartsWith(OAuthApps.IdPrefix, StringComparison.Ordinal)
+            && clientId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') ? clientId : null,
+    }, AuthJson.Options, statusCode: StatusCodes.Status400BadRequest);
+
+    private static IResult BadCallback(string? sent, string[] accepted, bool site) =>
+        Results.Json(new CallbackError("invalid_redirect_uri",
+            site ? "Use a path on a listed host, outside /.dalan/, or localhost for development."
+                : "Match redirect_uri exactly, including the path, query and trailing slash. Check the registered URLs in My apps.",
+            SignInFilter.DisplayUrl(sent), site ? accepted : accepted.Select(SignInFilter.DisplayUrl).OfType<string>().ToArray(), site),
+            AuthJson.Options, statusCode: StatusCodes.Status400BadRequest);
 
     /// <summary>AUTH-66 (RFC 9207): every answer that goes back to the app names Dalan as its issuer, so a client that talks to
     /// several providers can tell which one answered (mix-up attack).</summary>
-    private static IResult Back(string iss, string redirect, string? state, string error) =>
+    private static IResult Back(string iss, string redirect, string? state, string error, string? description = null) =>
         AuthJson.Ok(new RedirectAnswer(QueryHelpers.AddQueryString(redirect,
-            Without(new() { ["error"] = error, ["state"] = state, ["iss"] = iss }))));
+            Without(new() { ["error"] = error, ["error_description"] = description, ["state"] = state, ["iss"] = iss }))) { Outcome = error });
 
     private static Dictionary<string, string?> Without(Dictionary<string, string?> values) =>
         values.Where(pair => pair.Value is not null).ToDictionary();

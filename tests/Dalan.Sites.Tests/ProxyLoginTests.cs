@@ -318,7 +318,51 @@ public class ProxyLoginTests(PostgresServer postgres)
         Assert.Equal("add_email", step.GetProperty("choices")[0].GetString());
     }
 
-    [Fact(Skip = "m332 part 2")]
+    [Theory]
     [Trait("Rule", "SITE-66")]
-    public void SITE66_an_api_call_behind_the_proxy_login_gets_json_401() { }
+    [InlineData("GET", "application/json")]
+    [InlineData("GET", "*/*")]
+    [InlineData("GET", "application/json,text/html;q=0")]
+    [InlineData("POST", null)]
+    [InlineData("DELETE", "text/html")]
+    public async Task SITE66_an_api_call_behind_the_proxy_login_gets_json_401(string method, string? accept)
+    {
+        await using var app = await StartLoginAsync(postgres);
+        var (_, agent, session) = await ShopAsync(app);
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/api/items?x=1");
+        if (accept is not null) request.Headers.TryAddWithoutValidation("Accept", accept);
+
+        var response = await app.Visitor("shop").SendAsync(request, Cancel);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("login_required", body.GetProperty("error").GetString());
+        Assert.Equal($"https://shop.{Domain}/.dalan/login?r=%2Fapi%2Fitems%3Fx%3D1", body.GetProperty("login_url").GetString());
+        Assert.Contains("Dalan", response.Headers.WwwAuthenticate.ToString(), StringComparison.Ordinal);
+        Assert.Empty(await agent.PollAsync(session, timeout: 0));
+    }
+
+    [Fact]
+    [Trait("Rule", "SITE-66")]
+    public async Task SITE66_a_page_still_goes_to_the_login_and_the_login_url_starts_it()
+    {
+        await using var app = await StartLoginAsync(postgres);
+        await ShopAsync(app);
+        var visitor = app.Visitor("shop");
+        using var page = new HttpRequestMessage(HttpMethod.Get, "/cart");
+        page.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,*/*;q=0.8");
+
+        var opened = await visitor.SendAsync(page, Cancel);
+        var start = await visitor.GetAsync("/.dalan/login?r=%2Fapi%2Fitems", Cancel);
+        var away = await visitor.GetAsync("/.dalan/login?r=%2F%2Fevil.example", Cancel);
+
+        Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+        Assert.StartsWith(Issuer + "/oauth/authorize?", opened.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        Assert.StartsWith(Issuer + "/oauth/authorize?", start.Headers.Location!.ToString(), StringComparison.Ordinal);
+        // The way back is only a path of this host.
+        Assert.Equal(HttpStatusCode.Redirect, away.StatusCode);
+        Assert.StartsWith(Issuer + "/oauth/authorize?", away.Headers.Location!.ToString(), StringComparison.Ordinal);
+    }
 }

@@ -72,6 +72,30 @@ async function misaligned(page: Page): Promise<string[]> {
 for (const lang of ["en", "fa"] as const) {
   const w = words[lang];
 
+  for (const theme of ["light", "dark"] as const) {
+    test(`AUTH-76 CLI-193 test login and recent results use saved rules (${lang}, ${theme})`, async ({ page }) => {
+      await open(page, lang, { width: 320, theme });
+      await page.route("**/api/oauth/clients/mysite/sign-ins", route => route.fulfill({ json: { sign_ins: [{
+        at: "2026-12-01T12:00:00Z", step: "token", result: "invalid_client", redirect_uri: "https://shop.example/cb",
+        scopes: "openid profile", asked: "prompt=consent",
+      }] } }));
+      await page.route("**/api/oauth/clients/mysite/test*", route => route.fulfill({ json: {
+        result: "ok", alg: "RS256", claims: { sub: "example-sub", aud: "mysite" },
+      } }));
+      await page.locator(".recommend button").click();
+      await expect(page.locator('[value="VERIFIED_EMAIL"]')).toBeChecked();
+      await expect(page.locator(".policy-preview pre")).toContainText("VERIFIED_EMAIL");
+      await page.locator(".test-login").click();
+      await page.locator('dialog button[value="yes"]').click();
+      const debug = page.locator(".oauth-debug");
+      await expect(debug.locator("pre")).toContainText("example-sub");
+      await debug.locator(".recent-logins").click();
+      await expect(debug.locator("tbody")).toContainText("invalid_client");
+      await expect(debug.locator("tbody")).toContainText("prompt=consent");
+      expect(await misaligned(page)).toEqual([]);
+    });
+  }
+
   test(`CLI-190 the owner saves both rules; the summary and preview follow; a toast says it (${lang})`, async ({ page }) => {
     const sent = await open(page, lang, { width: 1280 });
     const form = page.locator("form.oauth-rules");

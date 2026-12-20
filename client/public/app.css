@@ -1336,6 +1336,11 @@ label.check input { flex: none; width: 18px; height: 18px; margin: 0; margin-blo
 .oauth-rules .setting-row .control .field { inline-size: 100%; max-inline-size: 360px; }
 .policy-summary { margin: 0; padding: 12px var(--space-m); border: 1px solid var(--brand); border-radius: var(--radius-s); background: var(--brand-soft); }
 dl.policy-preview ul { margin: 0; }
+.login-site pre.code { margin: 0; padding: var(--space-s); font: var(--text-small)/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.oauth-debug, .oauth-debug > div { min-inline-size: 0; }
+.oauth-debug h3 { margin: 0; font-size: 16px; }
+.oauth-debug .admin-table td { max-inline-size: 32ch; white-space: normal; overflow-wrap: anywhere; }
+.consent dl.facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-s); }
 ul.rule-list { display: flex; flex-direction: column; gap: var(--space-s); margin: 0; padding-inline-start: 20px; }
 ul.claim-list { display: flex; flex-wrap: wrap; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
 ul.claim-list code { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); font: var(--text-small)/1.7 var(--mono); overflow-wrap: anywhere; }

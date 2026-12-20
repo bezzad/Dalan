@@ -73,13 +73,52 @@ export function loginDocs(lang: Lang, issuerAddress: string): DocSection[] {
     },
     {
       id: "quick-start", title: s("Quick start", "شروع سریع"), blocks: [
+        p("Open My apps (`/dashboard/apps`), create a confidential login app for your server and register the exact callback your library displays. Pick `RS256`, including for older apps that still use `ES256`. Leave “Visitors log in with Dalan first” off when the app handles login.",
+          "در «برنامه‌های من» (`/dashboard/apps`) برای سرور خود یک برنامه‌ی ورود محرمانه بسازید. آدرس بازگشت را دقیقاً از کتابخانه کپی کنید. `RS256` را انتخاب کنید، به‌ویژه اگر برنامه‌ی قدیمی هنوز از `ES256` استفاده می‌کند. وقتی خود برنامه ورود را انجام می‌دهد، «بازدیدکنندگان اول وارد دالان شوند» را خاموش بگذارید."),
+        p("Copy these settings to the server. Fill in the ID and one-time secret and replace the sample address. Use the secret only for server-to-server calls. Never include it in browser code, a static build or a public environment variable. A browser-only app uses a public client and PKCE without a secret.",
+          "این تنظیمات را روی سرور بگذارید. شناسه و رمزی را که فقط یک بار نمایش داده می‌شود وارد کنید و آدرس نمونه را عوض کنید. رمز فقط برای ارتباط سرورهاست. آن را در کد مرورگر، خروجی استاتیک یا متغیر عمومی نگذارید. برای برنامه‌ای که فقط در مرورگر اجرا می‌شود کلاینت عمومی و PKCE بدون رمز را انتخاب کنید."),
+        code(`DALAN_ISSUER=${issuer}
+DALAN_CLIENT_ID=
+DALAN_CLIENT_SECRET=
+CALLBACK_URL=${app}/callback`),
+        p(`Discovery is at \`${issuer}/.well-known/openid-configuration\`. Use the same \`redirect_uri\` at both steps. Independent apps match HTTPS addresses exactly, including path, case, query and final slash. No fragment or user info. Only HTTP loopback (\`localhost\`, \`127.0.0.1\`, \`[::1]\`) permits a different port. A site client accepts paths on its own or active custom hosts outside \`/.dalan/\`, or HTTP on localhost for development.`,
+          `سند تنظیمات در \`${issuer}/.well-known/openid-configuration\` است. در هر دو مرحله همان \`redirect_uri\` را بفرستید. در برنامه‌ی مستقل، آدرس HTTPS باید دقیقاً یکسان باشد، حتی مسیر، بزرگی حروف، پارامترها و اسلش آخر. بخش بعد از # و اطلاعات کاربر مجاز نیست. فقط در HTTP محلی (\`localhost\`، \`127.0.0.1\` و \`[::1]\`) درگاه می‌تواند تغییر کند. برای کلاینت سایت از میزبان خود سایت یا دامنه‌ی فعالش، خارج از \`/.dalan/\`، یا در توسعه از HTTP روی localhost استفاده کنید.`),
+        p(`Need an email? Allow and request \`openid profile email\`, choose Verified email (\`VERIFIED_EMAIL\`) and keep \`ANY_SUPPORTED_METHOD\` for normal login. The person must also allow sharing. Check \`email\` and \`email_verified\`. The \`account_requirement\` field of \`${policy}\` describes the rule. Asking for \`dalan_account=VERIFIED_EMAIL\` on top of a phone requirement gives \`VERIFIED_EMAIL_AND_PHONE\`.`,
+          `اگر ایمیل لازم دارید، \`openid profile email\` را فعال و درخواست کنید. «ایمیل تأییدشده» (\`VERIFIED_EMAIL\`) و برای ورود معمولی \`ANY_SUPPORTED_METHOD\` را انتخاب کنید. کاربر باید اجازه‌ی ارسال ایمیل را هم بدهد. \`email\` و \`email_verified\` را بررسی کنید. فیلد \`account_requirement\` در \`${policy}\` قانون ورود را نشان می‌دهد. اگر موبایل الزامی باشد، با افزودن \`dalan_account=VERIFIED_EMAIL\` نتیجه \`VERIFIED_EMAIL_AND_PHONE\` است.`),
+        t(s("Provider settings", "تنظیمات اتصال"), [s("Client", "کلاینت"), s("Setup", "تنظیم")], [
+          ["PocketBase", s(`On the auth collection enable OAuth2 and choose OIDC (\`oidc\`). Copy the ID and secret, keep PKCE on and register \`/api/oauth2-redirect\` on the public PocketBase host for the all-in-one flow. If it asks for URLs, use \`${issuer}/oauth/authorize\`, \`${issuer}/oauth/token\` and \`${issuer}/oauth/userinfo\`. For manual exchange register the actual app callback instead.`,
+            `برای مجموعه‌ی کاربران، OAuth2 و سپس OIDC (\`oidc\`) را فعال کنید. شناسه و رمز را وارد کنید و PKCE را روشن بگذارید. برای ورود خودکار، مسیر \`/api/oauth2-redirect\` را روی میزبان عمومی PocketBase ثبت کنید. اگر آدرس‌ها را جدا می‌خواهد، \`${issuer}/oauth/authorize\`، \`${issuer}/oauth/token\` و \`${issuer}/oauth/userinfo\` را بدهید. برای تبادل دستی، آدرس بازگشت خود برنامه را ثبت کنید.`)],
+          ["Auth.js / NextAuth", s("In `providers` use `id: \"dalan\"`, `name: \"Dalan\"`, `type: \"oidc\"`, `issuer`, `clientId`, `clientSecret` and `checks: [\"pkce\", \"state\", \"nonce\"]`. The default Next.js callback is `/api/auth/callback/dalan`.",
+            "در `providers` از `id: \"dalan\"`، `name: \"Dalan\"`، `type: \"oidc\"`، `issuer`، `clientId`، `clientSecret` و `checks: [\"pkce\", \"state\", \"nonce\"]` استفاده کنید. مسیر پیش‌فرض در Next.js برابر `/api/auth/callback/dalan` است.")],
+          ["Node.js · openid-client", s("Call `discovery(new URL(issuer), clientId, clientSecret)`. For each `buildAuthorizationUrl` save the verifier, state and nonce in the login session. Pass them as `pkceCodeVerifier`, `expectedState` and `expectedNonce` to `authorizationCodeGrant`. See the Node tab above.",
+            "از `discovery(new URL(issuer), clientId, clientSecret)` استفاده کنید. برای هر `buildAuthorizationUrl` مقادیر verifier، state و nonce را در نشست ورود نگه دارید و با نام‌های `pkceCodeVerifier`، `expectedState` و `expectedNonce` به `authorizationCodeGrant` بدهید. نمونه در زبانه‌ی Node بالاست.")],
+          ["Python · Authlib", s("Register a Flask client with `client_id`, `client_secret`, the discovery URL as `server_metadata_url` and `client_kwargs={\"scope\": \"openid profile email\", \"code_challenge_method\": \"S256\"}`. Use `authorize_redirect` at login and `authorize_access_token` at the callback.",
+            "در Flask، کلاینت را با `client_id`، `client_secret`، آدرس سند تنظیمات در `server_metadata_url` و `client_kwargs={\"scope\": \"openid profile email\", \"code_challenge_method\": \"S256\"}` ثبت کنید. برای ورود `authorize_redirect` و برای بازگشت `authorize_access_token` را فراخوانی کنید.")],
+          ["Keycloak", s("Add an OpenID Connect identity provider, import discovery, set the ID and secret, select PKCE S256 and register the redirect URI shown by Keycloak.",
+            "ارائه‌دهنده‌ی OpenID Connect را اضافه و سند تنظیمات را وارد کنید. شناسه و رمز را بدهید، PKCE S256 را انتخاب و آدرس بازگشت نمایش‌داده‌شده را ثبت کنید.")],
+          ["Spring Security", s("Use `issuer-uri`, `client-id`, `client-secret` and `authorization_code`. Enable PKCE (`requireProofKey`). Register `/login/oauth2/code/dalan` for registration ID `dalan`.",
+            "از `issuer-uri`، `client-id`، `client-secret` و `authorization_code` استفاده کنید. PKCE (`requireProofKey`) را فعال کنید. برای شناسه‌ی `dalan` مسیر `/login/oauth2/code/dalan` را ثبت کنید.")],
+          ["ASP.NET Core", s("Use `AddOpenIdConnect` with `Authority` set to the issuer, `ClientId`, `ClientSecret`, `ResponseType = \"code\"` and `UsePkce = true`. Register `/signin-oidc` unless you changed the callback.",
+            "در `AddOpenIdConnect` آدرس صادرکننده را در `Authority` بگذارید و `ClientId`، `ClientSecret`، `ResponseType = \"code\"` و `UsePkce = true` را تنظیم کنید. مسیر پیش‌فرض `/signin-oidc` را ثبت کنید.")],
+        ]),
+        p("Check one complete login in six steps.", "یک ورود کامل را در شش مرحله بررسی کنید."),
         { kind: "steps", items: [
-          s("Create an app (see Create an app) and keep its client id, and its secret for a server app.", "یک برنامه بسازید (بخش «ساخت برنامه») و شناسه‌ی کلاینت را نگه دارید. اگر برنامه روی سرور اجرا می‌شود، رمز آن را هم ذخیره کنید."),
-          s("Register your callback URL, for example `/callback` on your own address.", "آدرس بازگشت خود را ثبت کنید، مثلاً `/callback` روی آدرس خودتان."),
-          s("Send the person to the authorize address with `response_type=code`, `scope=openid profile`, a random `state` and `nonce`, and a PKCE `code_challenge` (S256).", "فرد را با `response_type=code`، `scope=openid profile`، یک `state` و `nonce` تصادفی و `code_challenge` از PKCE (S256) به آدرس authorize بفرستید."),
-          s("Check `state` against the pending login and `iss` against the discovery issuer. If either differs or the reply contains `error`, stop. Otherwise send the one-use `code` and `code_verifier` to the token endpoint.", "در بازگشت، `state` را با درخواست ورود و `iss` را با صادرکننده در سند discovery تطبیق دهید. اگر برابر نبودند یا پاسخ `error` داشت، ادامه ندهید. در غیر این صورت `code` یک‌بارمصرف و `code_verifier` را به آدرس token بفرستید."),
-          s("Validate the ID token (signature, `iss`, `aud`, `exp`, `iat`, `nonce`). Find the user by `(iss, sub)` and start a local session.", "امضا و `iss`، `aud`، `exp`، `iat` و `nonce` توکن شناسه را بررسی کنید. کاربر را با زوج `(iss, sub)` پیدا کنید و نشست محلی بسازید."),
+          s("Save the rules. Run Test login in My apps and check the algorithm and claims for your account.", "قوانین را ذخیره کنید. در «برنامه‌های من» ورود را آزمایش و امضا و اطلاعات حساب خود را بررسی کنید."),
+          s("Open a private window. Start a code login with PKCE `S256`, fresh `state` and `nonce`.", "در پنجره‌ی خصوصی، ورود با کد را با PKCE `S256` و `state` و `nonce` تصادفی جدید شروع کنید."),
+          s("Check the return host, approve the requested fields and allow login.", "میزبان بازگشت را بررسی کنید، اطلاعات درخواستی را انتخاب کنید و اجازه‌ی ورود بدهید."),
+          s("Check `state` and `iss`. Stop on a mismatch or `error`. Exchange the code once with the original `code_verifier`.", "`state` و `iss` را بررسی کنید. اگر مطابقت نداشتند یا `error` برگشت ادامه ندهید. کد را یک بار با `code_verifier` اصلی مبادله کنید."),
+          s("Validate the ID token signature, `iss`, `aud`, `exp`, `iat` and `nonce`. Start a session keyed by `(iss, sub)`.", "امضا و `iss`، `aud`، `exp`، `iat` و `nonce` توکن شناسه را بررسی کنید. نشست را با `(iss, sub)` بسازید."),
+          s("Check Recent sign-ins for successful authorize and token steps. Repeat after logout and confirm the same `sub`.", "در «ورودهای اخیر» موفقیت هر دو مرحله را ببینید. خارج شوید، دوباره وارد شوید و یکسان بودن `sub` را بررسی کنید."),
         ] },
+        t(s("Troubleshooting", "عیب‌یابی"), [s("Symptom", "نشانه"), s("Cause", "علت"), s("Fix", "راه‌حل")], [
+          ["`invalid_redirect_uri`", s("Different callback", "آدرس متفاوت"), s("Copy the exact URL, including its last slash.", "آدرس را با همان اسلش آخر کپی کنید.")],
+          ["`401 invalid_client`", s("ID or secret mismatch", "شناسه یا رمز نادرست"), s("Check the ID and replace the secret on the server.", "شناسه را بررسی و رمز سرور را به‌روز کنید.")],
+          ["`invalid_request`", s("Missing PKCE", "نبود PKCE"), s("Send `code_challenge` and `code_challenge_method=S256`.", "`code_challenge` و `code_challenge_method=S256` را بفرستید.")],
+          ["`invalid_grant`", s("Used code or wrong verifier", "کد مصرف‌شده یا verifier اشتباه"), s("Start again and keep the original verifier and callback.", "دوباره شروع کنید و verifier و آدرس اصلی را نگه دارید.")],
+          [s("Missing email", "نبود ایمیل"), s("Scope or consent missing", "دسترسی یا اجازه‌ی ناقص"), s("Enable `email` and request `prompt=consent`.", "`email` را فعال و `prompt=consent` را درخواست کنید.")],
+          [s("App rejects a valid token", "برنامه توکن معتبر را نمی‌پذیرد"), s("Unexpected account rule", "قانون متفاوت حساب"), s("Compare `account_requirement` with the saved rules. If you accept stronger rules, check the verified fields.", "`account_requirement` را با قانون ذخیره‌شده مقایسه کنید. اگر قانون سخت‌گیرانه‌تر هم پذیرفتنی است، فیلدهای تأیید را بررسی کنید.")],
+          ["`401 login_required` / HTML", s("Site login is on", "ورود اجباری سایت روشن است"), s("Turn it off for OIDC or open `login_url` in a browser.", "برای OIDC آن را خاموش کنید یا `login_url` را در مرورگر باز کنید.")],
+        ]),
         code(`issuer          ${issuer}
 discovery       ${issuer}/.well-known/openid-configuration
 authorize       ${issuer}/oauth/authorize
@@ -168,6 +207,7 @@ logout          ${issuer}/oauth/logout`),
           ["`prompt`", s("`none` (no screen at all), `login` (log in again), `consent` (ask again)", "`none` (هیچ صفحه‌ای)، `login` (ورود دوباره)، `consent` (پرسش دوباره)")],
           ["`max_age`", s("Seconds; an older login logs in again", "ثانیه؛ ورود قدیمی‌تر دوباره وارد می‌شود")],
           ["`acr_values`", s("Dalan acr values only make the method policy stronger, never weaker", "مقدارهای acr دالان فقط سیاست روش را قوی‌تر می‌کنند، هرگز ضعیف‌تر")],
+          ["`dalan_account`", s("One account policy (for example `VERIFIED_EMAIL`): adds to the app's own, never weaker. An account that cannot meet it is asked for the missing step; with `prompt=none` you get `interaction_required`, never a token. An unknown value is `invalid_request`.", "یک سیاست حساب (مثلاً `VERIFIED_EMAIL`): به سیاست خود برنامه اضافه می‌شود، هرگز ضعیف‌تر. از حسابی که آن را ندارد مرحله‌ی کم‌شده پرسیده می‌شود؛ با `prompt=none` خطای `interaction_required` می‌گیرید، هرگز توکن. مقدار ناشناخته `invalid_request` است.")],
         ]),
         code(`${issuer}/oauth/authorize?response_type=code&client_id=<client id>
   &redirect_uri=<callback URL, encoded>&scope=openid%20profile

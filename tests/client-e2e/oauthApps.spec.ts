@@ -63,6 +63,18 @@ async function fits(page: Page) {
 
 for (const lang of ["fa", "en"] as const) {
   const name = lang === "fa" ? "کلاس زبان" : "Language class";
+  for (const theme of ["dark", "light"] as const) {
+    test(`AUTH-77 rejected callbacks stay on Dalan with both paths (${lang}, ${theme})`, async ({ page }) => {
+      await owner(page, lang, 320, theme);
+      await page.route("**/oauth/authorize", route => route.request().method() !== "POST" ? route.continue() :
+        route.fulfill({ status: 400, json: { error: "invalid_redirect_uri", redirect_uri: "https://shop.example/cb/",
+          accepted: ["https://shop.example/cb"], site: false } }));
+      await page.goto("/oauth/authorize?client_id=mysite");
+      await expect(page.locator(".consent .facts dd")).toHaveText(["https://shop.example/cb/", "https://shop.example/cb"]);
+      await expect(page.locator(".consent a")).toHaveCount(0);
+      await fits(page);
+    });
+  }
   const title = lang === "fa" ? "ثبت برنامهٔ ورود" : "New login app";
   test(`CLI-39 CLI-190 the first site appears beside an existing login app immediately (${lang})`, async ({ page }) => {
     await owner(page, lang, 375);
@@ -128,7 +140,9 @@ for (const lang of ["fa", "en"] as const) {
     await form.locator("a.primary").click();
     await expect(page).toHaveURL(appPath);
     await expect(page.locator(".app-head")).toContainText(name);
-    await expect(page.locator(".code")).toHaveCount(0);
+    // The rules now have a sample policy. The one-time secret is gone.
+    await expect(page.locator(".code pre")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText("first-example");
     const fields = page.locator(".app-details");
     await expect(fields.getByRole("radio")).toHaveCount(0);
     await fields.locator('input[type=text]').fill("Edited");
@@ -220,7 +234,7 @@ for (const lang of ["fa", "en"] as const) {
     await expect(page.locator(".oauth-scopes")).toHaveText("openid");
     await expect(page.locator(".claim-list")).not.toContainText("preferred_username");
     await expect(page.locator(".oauth-connect")).toContainText("code_verifier");
-    await expect(page.locator(".rotate-secret, .code")).toHaveCount(0);
+    await expect(page.locator(".rotate-secret, .app-security .code, .code pre")).toHaveCount(0);
   });
 
   test(`CLI-190 a missing app offers a way back and no credential actions (${lang})`, async ({ page }) => {

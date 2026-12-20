@@ -3,12 +3,15 @@
 // and preview, how to connect (the endpoints) and the security notes. A choice this server cannot do (AUTH-67) is marked with
 // its reason and never saved; the server refuses it too. The logic is in `oauthPolicy.ts`.
 import { api, type LoginClient } from "./api.ts";
+import { linkButton, smallButton } from "./buttons.ts";
 import { h } from "./dom.ts";
+import { readyView } from "./flow.ts";
 import { field } from "./field.ts";
 import type { TextKey } from "./i18n.ts";
 import {
-  accountOf, accountPolicies, accountTexts, algOf, changed, forPreview, idTokenAlgs, idTokenAlgTexts, maxAgeSeconds, methodOf,
-  methodPolicies, methodProblem, methodTexts, minutesOf, previewClaims, previewData, previewSteps, summaryKeys, type PolicyValues,
+  accountOf, accountPolicies, accountTexts, algOf, changed, emailRecommendation, forPreview, idTokenAlgs, idTokenAlgTexts, maxAgeSeconds, methodOf,
+  methodPolicies, methodProblem, methodTexts, minutesOf, policyClaimSample, previewClaims, previewData, previewSteps, summaryKeys,
+  type PolicyValues,
   type ServerMethods,
 } from "./oauthPolicy.ts";
 import { settingRow } from "./settings/row.ts";
@@ -43,8 +46,12 @@ export function valuesOf(client: LoginClient): PolicyValues | null {
   };
 }
 
-/** A radio card with its name and one plain line; a choice this server cannot do is off, with the reason under it. */
-export function choiceCard(group: string, value: string, chosen: boolean, name: string, note: string, problem: string | null, pick: () => void): HTMLElement {
+/**
+ * A radio card with its name and one plain line; a choice this server cannot do is off, with the reason under it. CLI-193:
+ * `code` is the exact value the app sees (for example `VERIFIED_EMAIL`), shown after the name.
+ */
+export function choiceCard(group: string, value: string, chosen: boolean, name: string, note: string, problem: string | null, pick: () => void,
+  code?: string): HTMLElement {
   const id = `${group}-${value.toLowerCase()}`;
   const radio = h("input", { id, type: "radio", name: group, value, checked: chosen, disabled: problem !== null });
   radio.addEventListener("change", () => {
@@ -55,7 +62,7 @@ export function choiceCard(group: string, value: string, chosen: boolean, name: 
   return h("label", { class: ["radio-card", "choice", ...(chosen ? ["chosen"] : []), ...(problem ? ["off"] : [])].join(" "), for: id },
     radio,
     h("span", { class: "text" },
-      h("span", { class: "name" }, name),
+      h("span", { class: "name" }, name, ...(code ? [" — ", h("code", { dir: "ltr" }, code)] : [])),
       h("span", { class: "note" }, note),
       ...(problem ? [h("span", { class: "reason" }, problem)] : [])));
 }
@@ -89,6 +96,8 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
   const phoneId = `phone-allowed-${context.site}`;
   const phone = h("input", { id: phoneId, type: "checkbox", checked: stored.phone });
   const summary = h("p", { class: "policy-summary", role: "status", "aria-live": "polite" });
+  // CLI-193: with the email scope, "Verified email" is recommended; its button picks it (Save stays the owner's step).
+  const recommend = h("div", { class: "waiting recommend", role: "note" });
   const previewTitle = h("h3", {}, t("previewTitle"));
   const preview = h("dl", { class: "facts policy-preview" });
   const saveButton = h("button", { type: "submit" }, t("saveRules"));
@@ -100,7 +109,7 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
       return choiceCard(`account-${context.site}`, policy, now.account === policy, t(name), t(note), null, () => {
         now.account = policy;
         update();
-      });
+      }, policy);
     }));
     methods.replaceChildren(...methodPolicies.map(policy => {
       const [name, note] = methodTexts[policy];
@@ -132,6 +141,13 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
     const rule = t(how).replace("{age}", duration(now.maxAge ?? context.freshSeconds));
     summary.replaceChildren(h("strong", {}, t("rulesSummary")), " ",
       seconds === undefined ? t("maxAgeBad") : problem ? t(problem) : `${t(who)}. ${rule}`);
+    const better = emailRecommendation(now.account, scopes);
+    recommend.hidden = better === null;
+    recommend.replaceChildren(...(better === null ? [] : [readyView([t("recommendEmail")], smallButton(t(better === "VERIFIED_EMAIL_AND_PHONE" ? "recommendBothButton" : "recommendEmailButton"), () => {
+      now.account = better;
+      drawChoices();
+      update();
+    }))]));
     previewTitle.hidden = preview.hidden = problem !== null;
     preview.replaceChildren(
       h("dt", {}, t("previewWho")), h("dd", {}, t(who)),
@@ -140,7 +156,8 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
         scopes.filter(scope => scope !== "phone" || now.phone).join(" ")),
       h("dt", {}, t("previewClaims")), h("dd", {}, h("ul", { class: "claim-list", dir: "ltr" },
         ...previewClaims(now, context.issuer, scopes).map(claim => h("li", {}, h("code", {}, claim))))),
-      h("dt", {}, t("previewData")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewData(now, scopes).map(item => h("li", {}, t(item))))));
+      h("dt", {}, t("previewData")), h("dd", {}, h("ul", { class: "rule-list" }, ...previewData(now, scopes).map(item => h("li", {}, t(item))))),
+      h("dt", {}, t("previewPolicySample")), h("dd", {}, h("pre", { class: "code", dir: "ltr" }, policyClaimSample(now, context.issuer))));
     warning.hidden = methodProblem(stored.method, context.server) === null;
     saveButton.classList.toggle("primary", seconds !== undefined && !problem && changed(stored, now));
   }
@@ -185,7 +202,7 @@ export function loginRules(context: RulesContext, saved?: (client: LoginClient) 
   drawChoices();
   update();
   const controls = h("div", { class: "rows" },
-    settingRow(t("accountReqTitle"), t("accountReqHelp"), accounts),
+    settingRow(t("accountReqTitle"), t("accountReqHelp"), accounts, recommend, h("p", { class: "note" }, t("dalanAccountNote"))),
     settingRow(t("authReqTitle"), t("authReqHelp"), methods, field(ageId, t(inSeconds ? "maxAgeSecondsLabel" : "maxAgeLabel"), age), ageNote, ageError),
     settingRow(t("phoneAllowedLabel"), t("phoneAllowedNote"),
       h("label", { class: "check", for: phoneId }, phone, h("span", {}, t("phoneAllowedLabel")))),
@@ -218,6 +235,7 @@ export function connectBlock(t: (key: TextKey) => string, issuer: string, callba
   return h("div", { class: "oauth-connect" },
     h("h3", {}, t("connectTitle")),
     h("p", { class: "note" }, t(note)),
+    h("div", { class: "row" }, linkButton("/guide/login#quick-start", t("loginQuickStart"), { small: true })),
     h("dl", { class: "facts" },
       h("dt", {}, t("issuerLabel")), h("dd", { dir: "ltr" }, base),
       h("dt", {}, t("callbackUrls")), h("dd", {},

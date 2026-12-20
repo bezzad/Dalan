@@ -84,9 +84,9 @@ internal sealed class SiteProxy(
         }
         else if (site.Length > 0 && logins.IsOn(site) && (login = gate.Read(http, site)) is null)
         {
-            // A page load goes to Dalan's login; any other call cannot follow a login page, so it gets 401.
-            if (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)) gate.Challenge(http, site);
-            else await PageAsync(http, StatusCodes.Status401Unauthorized, "login_required");
+            // A page load goes to Dalan's login; any other call cannot follow a login page, so it gets a JSON 401 (SITE-66).
+            if (AsksForPage(http.Request)) gate.Challenge(http, site);
+            else await LoginRequiredAsync(http);
             return;
         }
 
@@ -132,6 +132,13 @@ internal sealed class SiteProxy(
 
             http.Response.Headers.CacheControl = "no-store";
             http.Response.Redirect(back!);
+            return;
+        }
+
+        // SITE-66: the address a JSON 401 names: it starts the login and comes back to the path in "r" (a path of this host only).
+        if (own == "/login" && logins.IsOn(site) && (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)))
+        {
+            gate.Challenge(http, site, back: LoginGate.LocalPath(http.Request.Query["r"].ToString()));
             return;
         }
 
@@ -473,6 +480,33 @@ internal sealed class SiteProxy(
         }
     }
 
+    /// <summary>
+    /// SITE-66: a browser that opens a page (GET or HEAD whose Accept names text/html, or has no Accept). A script's call
+    /// (Accept: application/json or */*, or any other method) cannot follow a login page.
+    /// </summary>
+    internal static bool AsksForPage(HttpRequest request)
+    {
+        if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)) return false;
+        if (request.Headers["Sec-Fetch-Dest"] == "empty") return false;
+        if (request.Headers.Accept.Count == 0) return true;
+        return request.GetTypedHeaders().Accept?.Any(type => type.Quality != 0
+            && string.Equals(type.MediaType.Value, "text/html", StringComparison.OrdinalIgnoreCase)) == true;
+    }
+
+    /// <summary>SITE-66: 401 as JSON, with the address that starts the login and comes back to this path.</summary>
+    private Task LoginRequiredAsync(HttpContext http)
+    {
+        var host = (http.Request.Host.Value ?? "").ToLowerInvariant();
+        var back = Uri.EscapeDataString(http.Request.Path.ToUriComponent() + http.Request.QueryString.ToUriComponent());
+        var loginUrl = $"{options.CurrentValue.Scheme}://{host}{LoginGate.Prefix}/login?r={back}";
+        http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        http.Response.Headers["Dalan-Error"] = "login_required";
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.WWWAuthenticate = "Dalan realm=\"site\"";
+        return http.Response.WriteAsJsonAsync(new LoginRequiredJson("login_required",
+            "Log in with Dalan first: open login_url in a browser, then call again with its cookie.", loginUrl), http.RequestAborted);
+    }
+
     /// <summary>SITE-09 to SITE-12: Dalan's own short page. The code is also in the header "Dalan-Error".</summary>
     private static Task PageAsync(HttpContext http, int status, string code)
     {
@@ -483,3 +517,9 @@ internal sealed class SiteProxy(
         return http.Response.WriteAsync(SitePages.Render(code, http.Request.Headers.AcceptLanguage.ToString()), http.RequestAborted);
     }
 }
+
+/// <summary>SITE-66: the body of a JSON 401 behind the proxy login.</summary>
+internal sealed record LoginRequiredJson(
+    [property: System.Text.Json.Serialization.JsonPropertyName("error")] string Error,
+    [property: System.Text.Json.Serialization.JsonPropertyName("message")] string Message,
+    [property: System.Text.Json.Serialization.JsonPropertyName("login_url")] string LoginUrl);

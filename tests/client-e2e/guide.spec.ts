@@ -124,6 +124,14 @@ for (const lang of ["fa", "en"] as const) {
       await expect(links).toHaveCount(23);
       expect(await links.evaluateAll(items => items.every(a =>
         document.getElementById((a as HTMLAnchorElement).hash.slice(1))?.querySelector("h3")?.textContent === a.textContent))).toBe(true);
+      await page.locator('.login-index a[href="#quick-start"]').click();
+      const quick = page.locator("#quick-start");
+      await expect(quick).toBeInViewport();
+      await expect(quick.locator("ol > li")).toHaveCount(6);
+      await expect(quick.locator("pre").first()).toContainText("DALAN_ISSUER=");
+      await expect(quick.locator("pre").first()).toHaveAttribute("dir", "ltr");
+      await expect(quick.locator("button.copy").first()).toBeVisible();
+      await expect(quick.locator("tbody").last()).toContainText("invalid_redirect_uri");
       await page.locator('.login-index a[href="#examples"]').click();
       const examples = page.locator("#examples");
       await expect(examples).toBeInViewport();

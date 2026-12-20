@@ -156,6 +156,30 @@ export function previewData(values: PolicyValues, scopes: readonly string[] = si
   return data;
 }
 
+/**
+ * CLI-193: with the `email` scope, a requirement that does not need a verified email gets "Verified email" recommended: the
+ * choice the button picks (the phone the owner asked for stays), or null when there is nothing to recommend.
+ */
+export function emailRecommendation(account: AccountPolicy, scopes: readonly string[]): AccountPolicy | null {
+  if (!scopes.includes("email") || account === "VERIFIED_EMAIL" || account === "VERIFIED_EMAIL_AND_PHONE") return null;
+  return account === "VERIFIED_PHONE" ? "VERIFIED_EMAIL_AND_PHONE" : "VERIFIED_EMAIL";
+}
+
+/** AUTH-70, CLI-193: a sample of the policy claim of a login that meets these rules, as the decoded ID token shows it. */
+export function policyClaimSample(values: PolicyValues, issuer: string): string {
+  let email = values.account === "VERIFIED_EMAIL" || values.account === "VERIFIED_EMAIL_AND_PHONE"
+    || values.method === "EMAIL_AUTHENTICATION" || values.method === "BOTH_EMAIL_AND_PHONE_AUTHENTICATION";
+  const phone = values.account === "VERIFIED_PHONE" || values.account === "VERIFIED_EMAIL_AND_PHONE"
+    || values.method === "PHONE_AUTHENTICATION" || values.method === "BOTH_EMAIL_AND_PHONE_AUTHENTICATION";
+  if (!phone && (values.account === "VERIFIED_EMAIL_OR_PHONE" || values.method === "EMAIL_OR_PHONE_AUTHENTICATION")) email = true;
+  return JSON.stringify({
+    [`${issuer.replace(/\/+$/, "")}/policy`]: {
+      account_requirement: values.account, account_satisfied: true, authentication_requirement: values.method,
+      authentication_satisfied: true, email_verified: email, phone_verified: phone,
+    },
+  }, null, 2);
+}
+
 /** Whether the form differs from the saved rules (the Save button is primary only then, CLI-77). */
 export function changed(saved: PolicyValues, now: PolicyValues): boolean {
   return saved.account !== now.account || saved.method !== now.method || saved.maxAge !== now.maxAge || saved.phone !== now.phone

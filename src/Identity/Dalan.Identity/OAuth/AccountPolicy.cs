@@ -80,6 +80,25 @@ public static class AccountPolicies
 
     public static bool IsMet(AccountPolicy policy, User user) => IsMet(policy, EmailOf(user), PhoneOf(user));
 
+    /// <summary>
+    /// AUTH-75: the weakest policy that is met exactly when both are: the client's own and the one the app asked for. A request
+    /// can only add to the client's policy, never take from it.
+    /// </summary>
+    public static AccountPolicy Combine(AccountPolicy saved, AccountPolicy asked)
+    {
+        if (saved == asked || asked == AccountPolicy.AnyDalanAccount) return saved;
+        if (saved == AccountPolicy.AnyDalanAccount) return asked;
+        if (saved == AccountPolicy.VerifiedEmailOrPhone) return asked;
+        if (asked == AccountPolicy.VerifiedEmailOrPhone) return saved;
+        return AccountPolicy.VerifiedEmailAndPhone;
+    }
+
+    /// <summary>AUTH-75: the client's policy with what the app asked for at authorize (null: nothing more).</summary>
+    public static AccountPolicy? Effective(string savedName, string? askedName) =>
+        Parse(savedName) is not { } saved ? null
+        : askedName is null ? saved
+        : Parse(askedName) is { } asked ? Combine(saved, asked) : null;
+
     /// <summary>The error code the authorize page shows when the account misses the policy.</summary>
     public static string Missing(AccountPolicy policy) => Name(policy).ToLowerInvariant() + "_required";
 }

@@ -28,6 +28,24 @@ function stepError(failure: unknown): TextKey {
   return errorText(failure);
 }
 
+/** AUTH-77: on a refused address, show the safe values on Dalan, even for an unsigned guest. */
+export function authorizationError(failure: unknown, t: (key: TextKey) => string, go: App["go"]): HTMLElement {
+  const info = failure instanceof ApiError ? failure.login : undefined;
+  const facts = h("dl", { class: "facts" });
+  if (info?.client_id) facts.append(h("dt", {}, t("clientId")), h("dd", { dir: "ltr" }, info.client_id));
+  if (info?.accepted) {
+    facts.append(h("dt", {}, t("sentCallback")), h("dd", { dir: "ltr" }, info.redirect_uri || "—"),
+      h("dt", {}, t("callbackUrls")), h("dd", { dir: "ltr" }, ...info.accepted.map(url => h("div", {}, url))));
+  }
+  return h("section", { class: "card column consent" },
+    h("h1", {}, t("consentFailedTitle")),
+    h("p", { role: "alert" }, t(refusal(failure))),
+    ...(facts.childElementCount ? [facts] : []),
+    ...(info?.accepted ? [h("p", { class: "note" }, t(info.site ? "callbackSiteNote" : "callbackAppNote")),
+      h("p", { class: "note" }, t("callbackHiddenQuery"))] : []),
+    h("div", { class: "row" }, h("button", { type: "button", onclick: () => go("/") }, t("home"))));
+}
+
 export function authorizeScreen(app: App): HTMLElement {
   const t = app.language.t.bind(app.language);
   const query = authorizeQuery(location.search);
@@ -41,10 +59,7 @@ export function authorizeScreen(app: App): HTMLElement {
     if (failure instanceof ApiError && failure.status === 401) return app.logout();
     // AUTH-59: prompt=login or max_age: the app wants a new login first.
     if (failure instanceof ApiError && failure.code === "login_again") return loginAgain();
-    card.replaceChildren(
-      h("h1", {}, t("consentFailedTitle")),
-      h("p", { role: "alert" }, t(refusal(failure))),
-      h("div", { class: "row" }, h("button", { type: "button", onclick: () => app.go("/") }, t("home"))));
+    card.replaceWith(authorizationError(failure, t, app.go));
   };
   const again = () => api.authorize(query, null, false).then(show).catch(failed);
 

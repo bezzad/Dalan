@@ -193,6 +193,9 @@ public sealed class IdentityOptions
     /// <summary>AUTH-71: token calls per minute of one client, from every address together.</summary>
     public int OAuthTokenCallsPerClient { get; set; }
 
+    /// <summary>AUTH-76: recent authorize and token results kept for each client.</summary>
+    public int OAuthSignInLog { get; set; }
+
     /// <summary>AUTH-56: Login with Dalan apps (not sites) one owner may register.</summary>
     public int OAuthAppsPerOwner { get; set; }
 

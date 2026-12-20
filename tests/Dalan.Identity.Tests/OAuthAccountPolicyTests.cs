@@ -229,6 +229,7 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-57")]
+    [Trait("Rule", "AUTH-73")]
     public async Task AUTH57_migration_keeps_old_clients_any_account_and_rolls_back()
     {
         const string Before = "20261202110000_SecurityAlerts";
@@ -250,6 +251,8 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
 
         Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database,
             "SELECT count(*) FROM identity.oauth_clients WHERE account_policy = 'ANY_DALAN_ACCOUNT'"));
+        Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database,
+            "SELECT count(*) FROM identity.oauth_clients WHERE id_token_alg = 'ES256' AND cardinality(sign_ins) = 0"));
         var bad = await Assert.ThrowsAsync<PostgresException>(() => PostgresServer.ExecuteAsync(database,
             "UPDATE identity.oauth_clients SET account_policy = 'VERIFIED_ANYTHING' WHERE client_id = 'shop'"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, bad.SqlState);
@@ -259,8 +262,106 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
         await using (var db = new IdentityDb(options)) await db.GetService<IMigrator>().MigrateAsync(Before, Cancel);
 
         Assert.Equal(0, await PostgresServer.ScalarAsync<long>(database,
-            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'oauth_clients' AND column_name = 'account_policy'"));
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'oauth_clients' AND column_name IN ('account_policy', 'id_token_alg', 'sign_ins')"));
         Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database, "SELECT count(*) FROM identity.oauth_clients"));
+    }
+
+    // ---- AUTH-75: the app asks for an account requirement at authorize ----
+
+    [Fact]
+    [Trait("Rule", "AUTH-75")]
+    public void AUTH75_the_combined_policy_is_met_exactly_when_both_are()
+    {
+        ContactState[] states = [No, Un, Ok];
+        foreach (var a in Enum.GetValues<AccountPolicy>())
+        foreach (var b in Enum.GetValues<AccountPolicy>())
+        foreach (var e in states)
+        foreach (var p in states)
+        {
+            Assert.Equal(AccountPolicies.IsMet(a, e, p) && AccountPolicies.IsMet(b, e, p),
+                AccountPolicies.IsMet(AccountPolicies.Combine(a, b), e, p));
+        }
+
+        Assert.Equal(AccountPolicy.VerifiedEmailAndPhone, AccountPolicies.Combine(AccountPolicy.VerifiedPhone, AccountPolicy.VerifiedEmail));
+        Assert.Equal(AccountPolicy.VerifiedEmail, AccountPolicies.Combine(AccountPolicy.VerifiedEmailOrPhone, AccountPolicy.VerifiedEmail));
+        Assert.Equal(AccountPolicy.VerifiedPhone, AccountPolicies.Combine(AccountPolicy.AnyDalanAccount, AccountPolicy.VerifiedPhone));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-75")]
+    [Trait("Rule", "AUTH-70")]
+    public async Task AUTH75_the_app_asks_for_a_verified_email_and_gets_an_error_or_the_step_never_a_token_to_refuse()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, secret) = await ClientAsync(app);
+        await SetAsync(owner, "VERIFIED_PHONE");
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, No, Ok);
+        string Asked(string state) => Query(state: state) + "&dalan_account=VERIFIED_EMAIL";
+
+        var silent = Params(await RedirectAsync(await AuthorizeAsync(browser, Asked("st-silent") + "&prompt=none")));
+        var step = await JsonAsync(await AuthorizeAsync(browser, Asked("st-step")));
+        await ContactsAsync(app, userId, Ok, Ok);
+        var tokens = await TokensAsync(app, await CodeAsync(browser, Asked("st-done")), secret);
+        var policy = Claims(tokens.GetProperty("id_token").GetString()!).GetProperty($"{Issuer}/policy");
+        // userinfo says the same as the ID token.
+        var info = await JsonAsync(await UserInfoAsync(app, tokens.GetProperty("access_token").GetString()!));
+        // A later login that does not ask is the client's own policy again.
+        var plain = Claims((await TokensAsync(app, await CodeAsync(browser, Query(state: "st-plain")), secret)).GetProperty("id_token").GetString()!);
+
+        Assert.Equal("interaction_required", silent["error"]);
+        Assert.False(silent.ContainsKey("code"));
+        Assert.Equal("account", step.GetProperty("step").GetProperty("reason").GetString());
+        Assert.Equal(["add_email"], step.GetProperty("step").GetProperty("choices").EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal("VERIFIED_EMAIL_AND_PHONE", policy.GetProperty("account_requirement").GetString());
+        Assert.True(policy.GetProperty("account_satisfied").GetBoolean());
+        Assert.Equal("VERIFIED_EMAIL_AND_PHONE", info.GetProperty($"{Issuer}/policy").GetProperty("account_requirement").GetString());
+        Assert.Equal("VERIFIED_PHONE", plain.GetProperty($"{Issuer}/policy").GetProperty("account_requirement").GetString());
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-75")]
+    public async Task AUTH75_a_request_cannot_weaken_and_an_unknown_value_is_invalid_request()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, _) = await ClientAsync(app);
+        await SetAsync(owner, "VERIFIED_EMAIL_AND_PHONE");
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, No, Ok);
+
+        var weaker = await JsonAsync(await AuthorizeAsync(browser, Query(state: "st-weak") + "&dalan_account=ANY_DALAN_ACCOUNT", "allow"));
+        var unknown = Params(await RedirectAsync(await AuthorizeAsync(browser, Query(state: "st-bad") + "&dalan_account=verified_email")));
+
+        Assert.Equal("account", weaker.GetProperty("step").GetProperty("reason").GetString());
+        Assert.Equal("invalid_request", unknown["error"]);
+        Assert.Contains("VERIFIED_EMAIL", unknown["error_description"], StringComparison.Ordinal);
+        Assert.Equal("st-bad", unknown["state"]);
+        Assert.Equal(0, await CodesAsync(app));
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-75")]
+    public async Task AUTH75_token_and_refresh_check_the_asked_requirement_again()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (_, secret) = await ClientAsync(app);
+        var (browser, userId) = await app.LoginAsync();
+        await ContactsAsync(app, userId, Ok, Ok);
+        var first = await CodeAsync(browser, Query(scope: "openid profile offline_access", state: "st-refresh") + "&dalan_account=VERIFIED_EMAIL");
+        var tokens = await TokensAsync(app, first, secret);
+        var code = await CodeAsync(browser, Query(state: "st-x") + "&dalan_account=VERIFIED_EMAIL");
+
+        await ContactsAsync(app, userId, No, Ok);
+        var refused = await TokenAsync(app, code, secret);
+        var refresh = await NoJar(app).PostAsync("/oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token", ["client_id"] = "shop", ["client_secret"] = secret,
+            ["refresh_token"] = tokens.GetProperty("refresh_token").GetString()!,
+        }), Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("invalid_grant", await ErrorCodeAsync(refused));
+        Assert.Equal("invalid_grant", await ErrorCodeAsync(refresh));
     }
 
     private static Task<HttpResponseMessage> SetAsync(HttpClient owner, string? policy, string site = "shop") =>

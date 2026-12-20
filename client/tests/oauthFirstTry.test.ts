@@ -5,8 +5,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { texts } from "../src/i18n.ts";
+import { docsText, loginDocs } from "../src/loginDocs.ts";
 import { discoveryUrl } from "../src/loginGuide.ts";
-import { algOf, changed, idTokenAlgs, idTokenAlgTexts, siteCallbacks, type PolicyValues } from "../src/oauthPolicy.ts";
+import {
+  algOf, changed, emailRecommendation, idTokenAlgs, idTokenAlgTexts, policyClaimSample, siteCallbacks, type PolicyValues,
+} from "../src/oauthPolicy.ts";
 
 const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 const base: PolicyValues = { account: "ANY_DALAN_ACCOUNT", method: "ANY_SUPPORTED_METHOD", maxAge: null, phone: false, alg: "RS256" };
@@ -50,5 +53,57 @@ test("AUTH-74 a site client's callback URLs, the issuer and the discovery addres
   assert.doesNotMatch(card, /"returnHosts"/);
 });
 
-test.skip("CLI-193 claim values and the Verified email recommendation (m332 part 2)", () => {});
-test.skip("CLI-194 the quick start (m332 part 4)", () => {});
+test("CLI-193 each account choice shows its claim value, and the preview a sample policy claim", () => {
+  const card = source("../src/oauthCard.ts");
+  // The exact value next to the name, left to right.
+  assert.match(card, /choiceCard\(`account-\$\{context\.site\}`, policy,[\s\S]*?\}, policy\);/);
+  assert.match(card, /h\("code", \{ dir: "ltr" \}, code\)/);
+  const sample = JSON.parse(policyClaimSample({ ...base, account: "VERIFIED_EMAIL", method: "EMAIL_AUTHENTICATION" }, "https://dalanet.ir/"));
+  assert.deepEqual(Object.keys(sample), ["https://dalanet.ir/policy"]);
+  assert.deepEqual(sample["https://dalanet.ir/policy"], {
+    account_requirement: "VERIFIED_EMAIL", account_satisfied: true, authentication_requirement: "EMAIL_AUTHENTICATION",
+    authentication_satisfied: true, email_verified: true, phone_verified: false,
+  });
+  const both = JSON.parse(policyClaimSample({ ...base, account: "VERIFIED_EMAIL_AND_PHONE" }, "https://dalanet.ir"))["https://dalanet.ir/policy"];
+  assert.equal(both.email_verified && both.phone_verified, true);
+});
+
+test("CLI-193 with the email scope, Verified email is recommended; the button picks it", () => {
+  assert.equal(emailRecommendation("ANY_DALAN_ACCOUNT", ["openid", "email"]), "VERIFIED_EMAIL");
+  assert.equal(emailRecommendation("VERIFIED_EMAIL_OR_PHONE", ["openid", "email"]), "VERIFIED_EMAIL");
+  // Keep the phone the owner asked for.
+  assert.equal(emailRecommendation("VERIFIED_PHONE", ["openid", "email"]), "VERIFIED_EMAIL_AND_PHONE");
+  assert.equal(emailRecommendation("VERIFIED_EMAIL", ["openid", "email"]), null);
+  assert.equal(emailRecommendation("VERIFIED_EMAIL_AND_PHONE", ["openid", "email"]), null);
+  assert.equal(emailRecommendation("ANY_DALAN_ACCOUNT", ["openid", "profile"]), null);
+  for (const lang of ["fa", "en"] as const) {
+    for (const key of ["recommendEmail", "recommendEmailButton", "dalanAccountNote"] as const) assert.ok(texts[lang][key].length > 0, `${lang} ${key}`);
+    assert.doesNotMatch(texts[lang].recommendEmailButton, /[.。]$/);
+    assert.match(texts[lang].dalanAccountNote, /dalan_account/);
+  }
+  const card = source("../src/oauthCard.ts");
+  // The note is one box with its one small button after the text (CLI-174).
+  assert.match(card, /readyView\(\[t\("recommendEmail"\)\]/);
+});
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-194 a copyable server setup, six checks, recipes and fixes in ${lang}`, () => {
+    const issuer = "https://login.example.test";
+    const quick = loginDocs(lang, issuer + "/").find(section => section.id === "quick-start")!;
+    const text = docsText([quick]);
+    const env = quick.blocks.find(b => b.kind === "code" && b.code.startsWith("DALAN_ISSUER="));
+    assert.ok(env?.kind === "code");
+    assert.ok(env.code.includes("DALAN_ISSUER=" + issuer + "\n"));
+    assert.match(env.code, /^DALAN_CLIENT_SECRET=$/m);
+    assert.match(env.code, /^DALAN_CLIENT_ID=$/m);
+    assert.match(env.code, /^CALLBACK_URL=https:\/\/shop\.example\//m);
+    assert.ok(quick.blocks.some(b => b.kind === "steps" && b.items.length === 6));
+    assert.ok(quick.blocks.some(b => b.kind === "table" && b.head.length === 3 && b.rows.length >= 5));
+    const llms = source("../../src/Admin/Dalan.Admin/PublicPages/llms.txt");
+    for (const term of ["PocketBase", "/api/oauth2-redirect", "Auth.js", "openid-client", "Authlib", "S256",
+      "RS256", "VERIFIED_EMAIL", "account_requirement", "dalan_account", "invalid_client", "invalid_redirect_uri",
+      "code_verifier", "login_required", "email_verified", "DALAN_CLIENT_SECRET"]) {
+      assert.ok(text.includes(term), term);
+      assert.ok(llms.includes(term), term);
+    }
+  });
+}

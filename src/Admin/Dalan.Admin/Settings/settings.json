@@ -1077,6 +1077,22 @@
     "risky": true,
     "restart": false
   },
+  "Identity:OAuthSignInLog": {
+    "group": "Identity",
+    "name": {
+      "fa": "تعداد گزارش‌های ورود هر برنامه",
+      "en": "Recent sign-ins per app"
+    },
+    "help": {
+      "fa": "چند نتیجه‌ی آخر درخواست اجازه و توکن را برای صاحب هر برنامه نگه داریم. رمز و توکن ذخیره نمی‌شوند.",
+      "en": "How many recent authorize and token results the owner can see for each app. Secrets and tokens are excluded."
+    },
+    "unit": "",
+    "min": 1,
+    "max": 500,
+    "risky": false,
+    "restart": false
+  },
   "Identity:OAuthTokenCallsPerClient": {
     "group": "Identity",
     "name": {

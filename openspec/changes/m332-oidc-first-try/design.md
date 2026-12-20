@@ -10,3 +10,7 @@
 - **Account requirement at authorize** (part 2): `dalan_account=<one of the five names>`; combined with the client's
   policy into the weakest policy that meets both; kept with the code and the refresh token, so the policy claim says what
   was really asked. Not `acr_values`: `acr` is about how the person logged in (AUTH-58), not about the account.
+- **Diagnostics.** Atomically prepend a sanitized result and trim the per-client `sign_ins` array. Reset it on a change
+  of owner. Do not persist arbitrary error details or callback queries. Test login uses the owner's current session,
+  the same policy and signing code, and returns the decoded payload only. It creates no lasting grant. Down drops the
+  diagnostic column. The preceding migration adds nullable `asked_account` to codes, access and refresh tokens.

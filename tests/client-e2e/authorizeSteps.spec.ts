@@ -96,6 +96,16 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
+test("AUTH-77 an unknown client never sends a guest to the login form or the callback", async ({ page, context }) => {
+  await context.addCookies([{ name: "guest", value: "1", url: "http://localhost:4173" }]);
+  await page.route("**/oauth/authorize", route => route.request().method() === "POST"
+    ? route.fulfill({ status: 400, json: { error: "invalid_client", client_id: "dln_AAAAAAAAAAAAAAAAAAAAAA" } })
+    : route.continue());
+  await page.goto(`/oauth/authorize?${query}&prompt=none`);
+  await expect(page.locator(".consent .facts dd")).toHaveText("dln_AAAAAAAAAAAAAAAAAAAAAA");
+  await expect(page.locator("form")).toHaveCount(0);
+});
+
 test("AUTH-69 F prompt=none shows no screen with no session", async ({ page, context }) => {
   await context.addCookies([{ name: "guest", value: "1", url: "http://localhost:4173" }]);
   await server(page, [{ redirect: `${back}?error=login_required&state=st-1` }]);
