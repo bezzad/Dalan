@@ -295,7 +295,7 @@ internal static partial class AuthorizeEndpoints
         Results.Json(new CallbackError("invalid_redirect_uri",
             site ? "Use a path on a listed host, outside /.dalan/, or localhost for development."
                 : "Match redirect_uri exactly, including the path, query and trailing slash. Check the registered URLs in My apps.",
-            SignInFilter.DisplayUrl(sent), site ? accepted : [.. accepted.Select(SignInFilter.DisplayUrl)], site),
+            SignInFilter.DisplayUrl(sent), site ? accepted : accepted.Select(SignInFilter.DisplayUrl).OfType<string>().ToArray(), site),
             AuthJson.Options, statusCode: StatusCodes.Status400BadRequest);
 
     /// <summary>AUTH-66 (RFC 9207): every answer that goes back to the app names Dalan as its issuer, so a client that talks to
