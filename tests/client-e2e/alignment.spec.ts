@@ -174,7 +174,7 @@ for (const lang of ["en", "fa"] as const) {
         { sel: ".chat-actions > button, #more-anchor > button", same: true },
         { sel: "#threads-pop .pop-head > *" },
         // the message box's tools: one centre line under the text; attach and dictation one size
-        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx" },
+        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-effort" },
         { sel: ".composer-start .icon-btn", same: true },
       ],
     })).toEqual([]);
@@ -721,8 +721,8 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     expect(await problems(page, {
       rows: [".chat-summary .sum-thread"],
       groups: [
-        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear" },
-        { sel: "#btn-ctx, #btn-clear", same: true },
+        { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear, #btn-effort" },
+        { sel: "#btn-ctx, #btn-clear, #btn-effort", same: true },
         { sel: ".chat-summary .sum-threads > li:first-child > .sum-thread > *" },
       ],
     })).toEqual([]);
