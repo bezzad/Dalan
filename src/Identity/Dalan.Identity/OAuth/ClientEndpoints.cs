@@ -254,8 +254,10 @@ internal static class ClientEndpoints
 
         var issuer = TokenEndpoints.Issuer(configuration);
         var now = time.GetUtcNow();
-        var step = MissingSteps.Next(account, method, user, proofs, now,
-            client.MaxAuthAge ?? options.CurrentValue.OAuthFreshProofSeconds, sms.IsOn, mail.IsOn);
+        var step = MethodPolicies.IsPossible(method, sms.IsOn, mail.IsOn)
+            ? MissingSteps.Next(account, method, user, proofs, now,
+                client.MaxAuthAge ?? options.CurrentValue.OAuthFreshProofSeconds, sms.IsOn, mail.IsOn)
+            : new MissingStep("method", []);
         var acr = step is null ? MethodPolicies.Name(method) : null;
         var claims = TokenEndpoints.Claims(key, issuer, client, user, string.Join(' ', client.Allowed),
             http.Request.Query["email"] == "true", client.PhoneAllowed && http.Request.Query["phone"] == "true", acr);

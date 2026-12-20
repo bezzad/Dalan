@@ -20,7 +20,7 @@ import { headerTools, homeMark, publicPages, publicScreen, siteBrand, type Publi
 import { turnOff } from "./push.ts";
 import { totpTicketIn } from "./totp.ts";
 import { appLinksFor, Chats, loadsAnew } from "./messages.ts";
-import { authorizeScreen } from "./authorize.ts";
+import { authorizationError, authorizeScreen } from "./authorize.ts";
 import { authorizeQuery, isSilent } from "./loginGuide.ts";
 import { dashboardScreen } from "./settings/index.ts";
 import { menuSecondLine, userMenuGroups } from "./settings/model.ts";
@@ -159,7 +159,11 @@ function guest(): void {
   // AUTH-69: prompt=none shows no screen; the server sends the app login_required at once.
   if (location.pathname === "/oauth/authorize" && isSilent(location.search)) {
     void api.authorize(authorizeQuery(location.search), null, false)
-      .then(result => "redirect" in result ? location.assign(result.redirect) : showLogin(), () => showLogin());
+      .then(result => "redirect" in result ? location.assign(result.redirect) : showLogin(), failure => {
+        if (failure instanceof ApiError && (failure.code === "invalid_redirect_uri" || failure.code === "invalid_client"))
+          show(h("main", { class: "consent-page" }, authorizationError(failure, language.t.bind(language), navigate)));
+        else showLogin();
+      });
     return;
   }
   if (page === "login") return showLogin();

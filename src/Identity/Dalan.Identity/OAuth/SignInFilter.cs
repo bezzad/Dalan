@@ -1,5 +1,7 @@
+using System.Data.Common;
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 
 namespace Dalan.Identity.OAuth;
@@ -7,7 +9,7 @@ namespace Dalan.Identity.OAuth;
 internal sealed record SignInJson(DateTimeOffset At, string Step, string Result, string? RedirectUri, string Scopes, string Asked);
 
 /// <summary>AUTH-76: only known fields and server-defined outcomes. Never serialize a request, response or redirect query.</summary>
-internal sealed class SignInFilter(OAuthStore store, TimeProvider time) : IEndpointFilter
+internal sealed partial class SignInFilter(OAuthStore store, TimeProvider time, ILogger<SignInFilter> logger) : IEndpointFilter
 {
     private sealed record Attempt(ClientRow Client, string Step, string? Callback, string Scopes, string Asked);
 
@@ -72,7 +74,19 @@ internal sealed class SignInFilter(OAuthStore store, TimeProvider time) : IEndpo
         };
         var entry = new SignInJson(time.GetUtcNow(), attempt.Step, result, DisplayUrl(attempt.Callback),
             (value as TokenJson)?.Scope ?? attempt.Scopes, attempt.Asked);
-        await store.RecordSignInAsync(attempt.Client, entry, http.RequestAborted);
+        // An exchange may already have spent the one-use code. A diagnostics failure must not lose its reply.
+        try
+        {
+            await store.RecordSignInAsync(attempt.Client, entry, http.RequestAborted);
+        }
+        catch (DbException)
+        {
+            RecordFailed(logger);
+        }
+
         return answer;
     }
+
+    [LoggerMessage(LogLevel.Warning, "Could not store a Login with Dalan result.")]
+    private static partial void RecordFailed(ILogger logger);
 }

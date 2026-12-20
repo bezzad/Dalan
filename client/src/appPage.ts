@@ -128,6 +128,8 @@ export function appPageScreen(app: App, name: string): Screen {
     let client: LoginClient | undefined = clients.clients.find(each => each.client_id === site.name);
     let on = client !== undefined;
     let rules: HTMLElement | undefined;
+    const diagnostics = h("div");
+    const drawDiagnostics = () => diagnostics.replaceChildren(loginDebug(app, site.name, clients.scopes, !!client?.phone_allowed));
     const secretBox = h("div", { class: "column", hidden: true });
     function showSecret(secret?: string): void {
       secretBox.replaceChildren();
@@ -171,6 +173,7 @@ export function appPageScreen(app: App, name: string): Screen {
         }
       });
       newSecret.classList.add("rotate-secret");
+      if (on) drawDiagnostics(); else diagnostics.replaceChildren();
       inner.replaceChildren(
         switchRow(`oidc-${site.id}`, t("loginOidcSwitch"), on, async value => {
           if (value) {
@@ -203,9 +206,9 @@ export function appPageScreen(app: App, name: string): Screen {
           ...(client ? [rules ??= loginRules({
             t, n: value => app.language.number(value), site: site.name, issuer: siteUrl, client,
             server: clients.methods, freshSeconds: clients.fresh_proof_seconds, scopes: clients.scopes, failed,
-          }, fresh => { client = fresh; }).element] : []),
+          }, fresh => { client = fresh; drawDiagnostics(); }).element] : []),
           connectBlock(t, siteUrl, siteCallbacks(client?.return_origins ?? [site.url]), "callbackSiteNote"),
-          loginDebug(app, site.name),
+          diagnostics,
           h("div", { class: "row" }, linkButton("/guide/login", t("guide"), { go: app.go, glyph: "book" })),
         ] : []),
         switchRow(`proxy-${site.id}`, t("proxyLoginSwitch"), loginSwitches(site.login_mode).dalan, async value => {

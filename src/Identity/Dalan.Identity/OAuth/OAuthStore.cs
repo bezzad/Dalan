@@ -81,7 +81,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
         var item = System.Text.Json.JsonSerializer.Serialize(entry, AuthJson.Options);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
-            UPDATE identity.oauth_clients SET sign_ins = array_prepend({item}, sign_ins[1:{keep - 1}])
+            UPDATE identity.oauth_clients SET sign_ins = array_prepend({item}, sign_ins[1:({keep - 1})])
             WHERE client_id = {client.ClientId} AND owner_user_id = {client.OwnerUserId} AND created_at = {client.CreatedAt}
             """, cancellationToken);
     }
@@ -90,7 +90,7 @@ internal sealed class OAuthStore(IDbContextFactory<IdentityDb> dbFactory, IOptio
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var entries = await db.Database.SqlQuery<string>($"""
-            SELECT unnest(sign_ins[1:{options.CurrentValue.OAuthSignInLog}]) AS "Value"
+            SELECT unnest(sign_ins[1:({options.CurrentValue.OAuthSignInLog})]) AS "Value"
             FROM identity.oauth_clients WHERE client_id = {client.ClientId} AND owner_user_id = {client.OwnerUserId}
             """).ToListAsync(cancellationToken);
         return [.. entries.Select(item => System.Text.Json.JsonSerializer.Deserialize<SignInJson>(item, AuthJson.Options)!)];

@@ -285,6 +285,8 @@ export function loginAppScreen(app: App, clientId: string): Screen {
     title.textContent = current.name ?? current.client_id;
     const head = h("section", { class: "card column app-head" });
     const connect = h("div", {});
+    const diagnostics = h("div");
+    const drawDiagnostics = () => diagnostics.replaceChildren(loginDebug(app, current.client_id, current.scopes, current.phone_allowed));
     const drawConnect = () => connect.replaceChildren(connectBlock(t, issuer, current.redirect_uris, "callbackAppNote",
       current.client_type === "public" ? "connectPublic" : "connectConfidential"));
     let setScopes: ((scopes: string[]) => void) | undefined;
@@ -357,6 +359,7 @@ export function loginAppScreen(app: App, clientId: string): Screen {
             const fresh = await api.editLoginApp(current.client_id, draft);
             current = { ...fresh, logo: current.logo };
             setScopes?.(chosenScopes(fresh.scopes));
+            drawDiagnostics();
             title.textContent = current.name ?? current.client_id;
             save.classList.remove("primary");
             toast(t("loginAppSaved"));
@@ -421,10 +424,14 @@ export function loginAppScreen(app: App, clientId: string): Screen {
       const rules = loginRules({
         t, n: value => app.language.number(value), site: current.client_id, issuer, client: asLoginClient(current),
         server: clients.methods, freshSeconds: clients.fresh_proof_seconds, scopes: chosenScopes(current.scopes), failed,
+      }, fresh => {
+        current.phone_allowed = !!fresh.phone_allowed;
+        drawDiagnostics();
       });
       setScopes = rules.setScopes;
       content.prepend(rules.element);
-      content.append(loginDebug(app, current.client_id));
+      drawDiagnostics();
+      content.append(diagnostics);
       return card;
     }
 

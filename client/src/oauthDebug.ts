@@ -8,12 +8,17 @@ import { stepReason } from "./loginGuide.ts";
 import { dataTable } from "./table.ts";
 import { toast } from "./toast.ts";
 
-export function loginDebug(app: App, client: string): HTMLElement {
+export function loginDebug(app: App, client: string, scopes: string[], phoneAllowed: boolean): HTMLElement {
   const t = app.language.t.bind(app.language);
   const output = h("div", { class: "column", hidden: true, "aria-live": "polite" });
   const history = h("div", { hidden: true, "aria-live": "polite" });
   const email = h("input", { type: "checkbox", id: "test-email" });
   const phone = h("input", { type: "checkbox", id: "test-phone" });
+  const fields: HTMLElement[] = [];
+  if (scopes.includes("email") && app.user.email)
+    fields.push(h("label", { class: "check", for: email.id }, email, h("span", {}, t("testEmail"))));
+  if (scopes.includes("phone") && phoneAllowed && app.user.has_phone)
+    fields.push(h("label", { class: "check", for: phone.id }, phone, h("span", {}, t("testPhone"))));
   const test = smallButton(t("testLogin"), async () => {
     if (!await ask(t, t("testLoginConfirm"), "consentAllow")) return;
     test.disabled = true;
@@ -62,8 +67,6 @@ export function loginDebug(app: App, client: string): HTMLElement {
   recent.classList.add("recent-logins");
   return h("section", { class: "column oauth-debug" },
     h("h3", {}, t("debugLogin")), h("p", { class: "note" }, t("testLoginNote")),
-    h("div", { class: "row wrap" },
-      h("label", { class: "check", for: email.id }, email, h("span", {}, t("testEmail"))),
-      h("label", { class: "check", for: phone.id }, phone, h("span", {}, t("testPhone")))),
+    ...(fields.length ? [h("div", { class: "row wrap" }, ...fields)] : []),
     h("div", { class: "row wrap" }, test, recent), output, history);
 }

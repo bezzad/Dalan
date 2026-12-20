@@ -229,6 +229,7 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "AUTH-57")]
+    [Trait("Rule", "AUTH-73")]
     public async Task AUTH57_migration_keeps_old_clients_any_account_and_rolls_back()
     {
         const string Before = "20261202110000_SecurityAlerts";
@@ -250,6 +251,8 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
 
         Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database,
             "SELECT count(*) FROM identity.oauth_clients WHERE account_policy = 'ANY_DALAN_ACCOUNT'"));
+        Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database,
+            "SELECT count(*) FROM identity.oauth_clients WHERE id_token_alg = 'ES256' AND cardinality(sign_ins) = 0"));
         var bad = await Assert.ThrowsAsync<PostgresException>(() => PostgresServer.ExecuteAsync(database,
             "UPDATE identity.oauth_clients SET account_policy = 'VERIFIED_ANYTHING' WHERE client_id = 'shop'"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, bad.SqlState);
@@ -259,7 +262,7 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
         await using (var db = new IdentityDb(options)) await db.GetService<IMigrator>().MigrateAsync(Before, Cancel);
 
         Assert.Equal(0, await PostgresServer.ScalarAsync<long>(database,
-            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'oauth_clients' AND column_name = 'account_policy'"));
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'oauth_clients' AND column_name IN ('account_policy', 'id_token_alg', 'sign_ins')"));
         Assert.Equal(2, await PostgresServer.ScalarAsync<long>(database, "SELECT count(*) FROM identity.oauth_clients"));
     }
 
@@ -344,7 +347,7 @@ public class OAuthAccountPolicyTests(PostgresServer postgres)
         var (_, secret) = await ClientAsync(app);
         var (browser, userId) = await app.LoginAsync();
         await ContactsAsync(app, userId, Ok, Ok);
-        var first = await CodeAsync(browser, Query(scope: "openid offline_access", state: "st-refresh") + "&dalan_account=VERIFIED_EMAIL");
+        var first = await CodeAsync(browser, Query(scope: "openid profile offline_access", state: "st-refresh") + "&dalan_account=VERIFIED_EMAIL");
         var tokens = await TokensAsync(app, first, secret);
         var code = await CodeAsync(browser, Query(state: "st-x") + "&dalan_account=VERIFIED_EMAIL");
 

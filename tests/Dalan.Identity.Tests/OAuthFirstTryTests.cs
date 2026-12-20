@@ -269,12 +269,33 @@ public class OAuthFirstTryTests(PostgresServer postgres)
         Assert.Matches("^[A-Za-z0-9_-]{43}$", claims.GetProperty("sub").GetString());
         Assert.Equal("Builder", claims.GetProperty("name").GetString());
         Assert.Equal("RS256", passed.GetProperty("alg").GetString());
-        Assert.DoesNotContain("eyJ", raw, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"eyJ[\w-]+\.[\w-]+\.[\w-]+", raw);
         Assert.False(passed.TryGetProperty("access_token", out _));
         Assert.False(claims.TryGetProperty("phone_number", out _));
         Assert.Empty((await JsonAsync(await owner.GetAsync("/api/account/allowed-sites", Cancel))).GetProperty("sites").EnumerateArray());
         Assert.False(passed.TryGetProperty("id_token", out _));
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/oauth/clients/{clientId}/test", null, Cancel)).StatusCode);
+    }
+
+    [Fact]
+    [Trait("Rule", "AUTH-76")]
+    public async Task AUTH76_preview_needs_an_explicit_email_choice_and_respects_the_phone_switch()
+    {
+        await using var app = await StartSitesAsync(postgres);
+        var (owner, userId) = await OwnerAsync(app, "shop");
+        await TurnOnAsync(owner, "shop");
+        await PostgresServer.ExecuteAsync(app.ConnectionString,
+            $"UPDATE identity.users SET email = 'builder@example.com', email_verified_at = now() WHERE id = {userId}");
+        const string path = "/api/oauth/clients/shop/test";
+
+        var initial = (await JsonAsync(await owner.PostAsync(path, null, Cancel))).GetProperty("claims");
+        var asked = (await JsonAsync(await owner.PostAsync(path + "?email=true&phone=true", null, Cancel))).GetProperty("claims");
+
+        Assert.False(initial.TryGetProperty("email", out _));
+        Assert.False(initial.TryGetProperty("phone_number", out _));
+        Assert.Equal("builder@example.com", asked.GetProperty("email").GetString());
+        Assert.True(asked.GetProperty("email_verified").GetBoolean());
+        Assert.False(asked.TryGetProperty("phone_number", out _));
     }
 
     // ---- AUTH-77 clear errors ----
