@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-// A made-up link (no real server, id or key), drawn as a QR by the `qrcode` npm tool.
+// A made-up link (no real server, id or key), drawn as a QR shown to a fake camera by the `qrcode` npm tool.
 const QR_TEXT = "trojan://secret@example.org:443#Office";
 const qrPng = readFileSync(new URL("./fixtures/qr-trojan.png", import.meta.url));
 
@@ -72,21 +72,6 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
   });
 }
 
-test("CON-361 a QR photo is read in the page with no BarcodeDetector", async ({ page }) => {
-  await openForm(page, "en", "light", 390);
-  await expect(page.locator("#network-photo")).toBeVisible();
-  await page.locator("#network-photo-file").setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: qrPng });
-  await expect(page.locator("#network-link")).toHaveValue(QR_TEXT);
-  await expect(page.locator("#network-detect .status-pill.ok")).toContainText("Trojan");
-  await expect(page.locator("#network-qr-note")).toBeHidden();
-  expect(await page.evaluate(() => typeof (window as any).jsQR)).toBe("function");
-  // a photo with no QR says so, and what to do
-  const blank = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.locator("#network-photo-file").setInputFiles({ name: "blank.png", mimeType: "image/png", buffer: blank });
-  await expect(page.locator("#network-qr-note")).toBeVisible();
-  await expect(page.locator("#network-qr-note")).toContainText("No QR code");
-});
-
 test("CON-361 the camera is read with the local decoder when the browser has no BarcodeDetector", async ({ page }) => {
   await openForm(page, "fa", "dark", 390);
   const url = "data:image/png;base64," + qrPng.toString("base64");
@@ -108,7 +93,7 @@ test("CON-361 the camera is read with the local decoder when the browser has no 
   await expect(page.locator(".toast.ok").last()).toBeVisible();
 });
 
-test("CON-361 a refused camera says why and offers the photo", async ({ page }) => {
+test("CON-361 a refused camera says why and offers the link; there is no photo button", async ({ page }) => {
   await openForm(page, "en", "dark", 320);
   await page.evaluate(() => {
     const no = (name: string) => async () => { throw new DOMException("no", name); };
@@ -116,7 +101,8 @@ test("CON-361 a refused camera says why and offers the photo", async ({ page }) 
   });
   await page.locator("#network-scan").click();
   await expect(page.locator("#network-qr-note")).toContainText("denied");
-  await expect(page.locator("#network-qr-note")).toContainText("QR photo");
+  await expect(page.locator("#network-qr-note")).toContainText("paste the link");
+  await expect(page.locator("#network-photo, #network-photo-file, #network-flow input[type=file]")).toHaveCount(0);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => { throw new DOMException("no", "NotFoundError"); } } });
   });
