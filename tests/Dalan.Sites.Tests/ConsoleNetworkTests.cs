@@ -163,8 +163,85 @@ public class ConsoleNetworkTests
         Assert.Equal("xhttp", TunnelProfile.CheckError("FATAL decode config: outbounds[0].transport: unknown transport type: xhttp", xhttp));
         var ws = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
         Assert.Equal("transport", TunnelProfile.CheckError("unknown transport type: ws", ws));
-        Assert.Equal("profile", TunnelProfile.CheckError("invalid public_key", xhttp));
+        Assert.Equal("refused", TunnelProfile.CheckError("invalid public_key", xhttp));
         Assert.Equal("profile", TunnelProfile.CheckError("", xhttp));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-365")]
+    public void A_refusal_names_sing_boxs_reason_without_the_server_id_or_key()
+    {
+        var o = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
+        var uuid = S(o, "uuid");
+        var text = $"INFO[0000] loading\nFATAL[0000] decode config at stdin: outbounds[0]: parse {uuid} on xn--mnchen-3ya.example:2 key {S(Ob(Ob(o, "tls"), "reality"), "public_key")}";
+        var why = TunnelProfile.Refusal(text, o);
+        Assert.StartsWith("decode config at stdin: outbounds[0]: parse", why);
+        Assert.DoesNotContain(uuid, why);
+        Assert.DoesNotContain("xn--mnchen-3ya.example", why);
+        Assert.Contains("xn***.example", why);
+        Assert.DoesNotContain(S(Ob(Ob(o, "tls"), "reality"), "public_key"), why);
+        Assert.DoesNotContain("FATAL", why);
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-365")]
+    public void Tcp_with_a_fake_http_header_is_named_as_a_transport_sing_box_cannot_run()
+    {
+        const string id = "12345678-1234-1234-8234-123456789abc";
+        string Vm(string extra) => "vmess://" + Convert.ToBase64String(Encoding.UTF8.GetBytes(
+            $$"""{"v":"2","add":"example.org","port":"8080","id":"{{id}}","aid":"0","net":"tcp"{{extra}}}"""));
+        var plain = TunnelProfile.Parse(Vm(""","type":"none","tls":"" """.TrimEnd()));
+        Assert.Equal(("vmess", "example.org", 8080), (S(plain, "type"), S(plain, "server"), plain["server_port"]!.GetValue<int>()));
+        Assert.False(plain.ContainsKey("transport"));
+        Assert.Equal("transport", Assert.Throws<NetworkException>(() => TunnelProfile.Parse(Vm(""","type":"http" """.TrimEnd()))).Code);
+        Assert.Equal("transport", Assert.Throws<NetworkException>(() => TunnelProfile.Parse($"vless://{id}@example.org:443?type=tcp&headerType=http")).Code);
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-363")]
+    public void The_network_log_masks_hosts_and_secrets_and_turns_over()
+    {
+        Assert.Equal("ex***.org", NetworkLog.Host("example.org"));
+        Assert.Equal("203.0.*.*", NetworkLog.Host("203.0.113.7"));
+        var line = NetworkLog.Clean("dial vless://12345678-1234-1234-8234-123456789abc@a.example:443 to 198.51.100.20:443 " +
+            "id 12345678-1234-1234-8234-123456789abc key AAAABBBBCCCCDDDDEEEEFFFFGGGG secret-pass shop.example at 14:30:01",
+            ["shop.example"], ["secret-pass"]);
+        foreach (var gone in new[] { "12345678-1234", "a.example", "198.51.100.20", "AAAABBBBCCCCDDDDEEEEFFFFGGGG", "secret-pass", "shop.example" })
+            Assert.DoesNotContain(gone, line);
+        Assert.Contains("vless://…", line);
+        Assert.Contains("198.51.*.*:443", line);
+        Assert.Contains("sh***.example", line);
+        Assert.Contains("14:30:01", line);
+
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = Path.Combine(dir.FullName, "network.log");
+            for (var i = 0; i < 200; i++) NetworkLog.Append(file, $"line {i:000} " + new string('x', 40), 1024, 3);
+            Assert.True(new FileInfo(file).Length <= 1024);
+            Assert.True(File.Exists(file + ".1") && File.Exists(file + ".2"));
+            Assert.False(File.Exists(file + ".3"));
+            var tail = NetworkLog.Tail(file, 5);
+            Assert.Equal(5, tail.Length);
+            Assert.StartsWith("line 199", tail[^1]);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-367")]
+    public void A_server_install_failure_names_its_step_and_error()
+    {
+        var e = SshFailure.Remote("fail download HTTPError 403");
+        Assert.Equal(("remote_download", "HTTPError 403"), (e.Code, e.Detail));
+        Assert.Equal("remote_port", SshFailure.Remote("fail port OSError").Code);
+        Assert.Equal("remote_failed", SshFailure.Remote("fail other $(rm -rf /)").Code);
+        Assert.DoesNotContain("$", SshFailure.Remote("fail other $(rm -rf /)").Detail);
+        NetworkSteps.Start("download", "install");
+        NetworkSteps.Say("server", "downloaded 12000 KB from github.com, server 203.0.113.7", ["vps.example.org"]);
+        NetworkSteps.Fail(e.Code, e.Detail);
+        Assert.Equal("downloaded 12000 KB from github.com, server 203.0.*.*", Assert.Single(NetworkSteps.Lines())!.GetValue<string>());
+        Assert.Equal("HTTPError 403", NetworkSteps.Snapshot()[0]!["detail"]!.GetValue<string>());
     }
 
     [Fact]

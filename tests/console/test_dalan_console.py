@@ -352,6 +352,10 @@ kind = d["outbounds"][0].get("transport", {}).get("type")
 if kind == "xhttp":
     print("FATAL[0000] decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", file=sys.stderr)
     sys.exit(1)
+if sys.argv[1] == "run" and d["outbounds"][0]["server"] == "crash.example.org":
+    # CON-366: a sing-box that ends at once; its words name the server and the password (the console masks both)
+    print("FATAL[0000] start outbound: dial tcp crash.example.org:443: auth " + d["outbounds"][0].get("password", ""), file=sys.stderr)
+    sys.exit(3)
 if sys.argv[1] == "run":
     sock = socket.socket()
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -400,7 +404,7 @@ if sys.argv[1] == "run":
         fake("ssh-keyscan", """import sys
 if "down.example.org" not in sys.argv:
     print(sys.argv[-1] + " ssh-ed25519 " + "AAAA" * 17)""")
-        fake("ssh", """import os, subprocess, sys
+        fake("ssh", """import os, subprocess, sys, time
 a = sys.argv
 if "-G" in a:
     print("hostname " + {"myvps": "example.org"}.get(a[-1], a[-1]))
@@ -434,6 +438,14 @@ print("fail os" if "other.example.org" in joined else "ok debian amd64", flush=T
 if sys.stdin.readline().strip() == "apply":
     open(os.path.join(os.environ["HOME"], "confirmed"), "w").close()
     sys.stdin.read()
+    print("step download", flush=True)
+    print("log port 443 is free on " + dest, flush=True)
+    if "fail.example.org" in joined:
+        print("fail download HTTPError 403", flush=True)
+        sys.exit(1)
+    if "slow.example.org" in joined:
+        time.sleep(4)
+    print("step install", flush=True)
     print("A" * 43)
 """)
         # CON-347: one clear reason, before any change, and the active route stays
@@ -482,6 +494,61 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual((lambda j: (j["mode"], j["state"], j["attempt"]))(call("use", id="")[1]), ("off", "off", 0))
         self.assertEqual(call("use", id=vps[0]["id"])[1]["mode"], "ssh")
         fails("failed", "use", id="missing")
+        # CON-364: a regression of the lock: Use and Stop in a row always answer at once
+        for _ in range(12):
+            started = time.time()
+            self.assertEqual(call("use", id=office["id"])[0], 200)
+            self.assertEqual(json.loads(self.req("GET", url, h)[2])["active"], office["id"])
+            self.assertEqual(call("use", id="")[1]["mode"], "off")
+            self.assertLess(time.time() - started, 10)
+        # CON-366: a sing-box that ends at once stops the route after `network_crashes` starts, with its reason
+        self.assertEqual(cli("network", "crashes", "2")[0], 0)
+        self.addCleanup(cli, "network", "crashes", "5")
+        code, info = call("save", name="Crash", type="v2ray", profile=f"trojan://{marker}@crash.example.org:443")
+        self.assertEqual(code, 200)
+        crash = info["active"]
+        deadline = time.time() + 30
+        while status()["state"] != "failed" and time.time() < deadline:
+            time.sleep(0.3)
+        info = status()
+        self.assertEqual((info["state"], info["reason"]["count"], info["reason"]["code"]), ("failed", 2, 3))
+        self.assertIn("cr***.org", info["reason"]["line"])
+        self.assertNotIn("crash.example.org", str(info))
+        time.sleep(3)
+        self.assertEqual(status()["state"], "failed")  # no more tries until Reset
+        self.assertNotEqual(call("reset")[1]["state"], "failed")
+        self.assertEqual(call("delete", id=crash)[1]["mode"], "off")
+        # CON-364: Stop answers while a server install runs; another setup waits its turn
+        slow = call("host", address="root@slow.example.org", name="Slow")[1]
+        plan = call("login", id=slow["id"], password=marker)[1]
+        code, pending = self.post(url, {"action": "confirm", "id": plan["id"]}, h, csrf)
+        self.assertIn("pending", pending)
+        started = time.time()
+        self.assertEqual(self.post(url, {"action": "use", "id": office["id"]}, h, csrf)[1]["mode"], "v2ray")
+        self.assertEqual(self.post(url, {"action": "use", "id": ""}, h, csrf)[1]["mode"], "off")
+        self.assertLess(time.time() - started, 3)
+        fails("busy", "host", address="root@example.org")
+        # CON-367: the install's own lines come back with the steps, the server's name masked
+        self.assertIn("port 443 is free on sl***.org", status()["lines"])
+        info = status()
+        slow_id = [p["id"] for p in info["profiles"] if p["name"] == "Slow"][0]
+        self.assertEqual(info["active"], slow_id)
+        self.assertEqual(call("delete", id=slow_id)[1]["mode"], "off")
+        # CON-367: a failed server step names its step and error
+        failing = call("host", address="root@fail.example.org", name="Fail")[1]
+        plan = call("login", id=failing["id"], password=marker)[1]
+        code, result = call("confirm", id=plan["id"])
+        self.assertEqual((code, result.get("error"), result.get("detail")), (400, "net_remote_download", "HTTPError 403"))
+        # CON-363: the report has each step with its time, and no link, password or full server name
+        code, log = call("log")
+        self.assertEqual(code, 200)
+        text = "\n".join(log["lines"])
+        for step in ("action use", "sing-box start type=trojan host=ex***.org port=443", "sing-box exited with code 3",
+                     "route stopped after 2 failed starts", "steps failed remote_download HTTPError 403", "check "):
+            self.assertIn(step, text)
+        self.assertRegex(log["lines"][-1], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} ")
+        for secret in (marker, "example.org", "trojan://"):
+            self.assertNotIn(secret, text)
         # the limit is a setting
         self.assertEqual(cli("network", "profiles", "3")[0], 0)
         fails("limit", "save", name="Fourth", type="system")
@@ -490,7 +557,7 @@ if sys.stdin.readline().strip() == "apply":
         for data in [str(status()), self.req("GET", "/api/state", h)[2].decode(), cli("audit")[1]]:
             self.assertFalse(marker in data)
             self.assertNotIn("example.org", str(status()))
-        for file in [CONSOLE / "store", TMP / "server.log"]:
+        for file in [CONSOLE / "store", TMP / "server.log", CONSOLE / "network.log"]:
             self.assertFalse(marker.encode() in file.read_bytes())
             self.assertFalse(b"Permission denied" in file.read_bytes())
         # Delete: the active one turns the route off, the rest stay
