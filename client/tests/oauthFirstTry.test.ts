@@ -83,7 +83,7 @@ test("CLI-193 with the email scope, Verified email is recommended; the button pi
   }
   const card = source("../src/oauthCard.ts");
   // The note is one box with its one small button after the text (CLI-174).
-  assert.match(card, /readyView\(t\("recommendEmail"\)/);
+  assert.match(card, /readyView\(\[t\("recommendEmail"\)\]/);
 });
 for (const lang of ["en", "fa"] as const) {
   test(`CLI-194 a copyable server setup, six checks, recipes and fixes in ${lang}`, () => {
