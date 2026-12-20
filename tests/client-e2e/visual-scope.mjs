@@ -7,7 +7,7 @@ const casesByArea = {
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide", "login-guide", "login-examples"],
   chat: ["chat", "chat-offline"],
-  console: ["console-account", "console-active", "console-chat", "console-network", "console-sessions", "console-settings", "gallery-console"],
+  console: ["console-account", "console-active", "console-chat", "console-network", "console-network-new", "console-sessions", "console-settings", "gallery-console"],
   gates: ["passkey-login", "passkey-register", "site-offline", "site-missing"],
   gallery: ["gallery"],
   support: ["support-widget", "support-admin"],
