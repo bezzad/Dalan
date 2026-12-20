@@ -97,6 +97,9 @@ public class ConsoleNetworkTests
         Assert.Throws<ArgumentException>(() => NetworkRecovery.Waits(""));
     }
 
+    static string S(JsonNode? n, string key) => n?[key]?.GetValue<string>() ?? "";
+    static JsonObject Ob(JsonNode? n, string key) => n?[key] as JsonObject ?? new JsonObject();
+
     // CON-358: made-up values in the shape of a real Reality XHTTP link; never a real one.
     const string Xhttp = "vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality" +
         "&type=xhttp&mode=auto&path=%2F&host=&flow=&fp=chrome&pbk=AAAAbbbbCCCCddddEEEEffffGGGGhhhhIIIIjjjjKKK&sid=0a1b2c3d" +
@@ -108,29 +111,29 @@ public class ConsoleNetworkTests
     public void A_reality_xhttp_link_with_extra_parameters_is_read()
     {
         var o = TunnelProfile.Parse(Xhttp);
-        Assert.Equal("vless", o.Str("type"));
-        Assert.Equal("xn--mnchen-3ya.example", o.Str("server"));
+        Assert.Equal("vless", S(o, "type"));
+        Assert.Equal("xn--mnchen-3ya.example", S(o, "server"));
         Assert.Equal(2, o["server_port"]!.GetValue<int>());
         Assert.False(o.ContainsKey("flow"));
-        var tls = o.O("tls");
-        Assert.Equal("www.example.com", tls.Str("server_name"));
-        Assert.Equal("0a1b2c3d", tls.O("reality").Str("short_id"));
-        Assert.Equal("chrome", tls.O("utls").Str("fingerprint"));
-        var tr = o.O("transport");
-        Assert.Equal("xhttp", tr.Str("type"));
-        Assert.Equal("/", tr.Str("path"));
-        Assert.Equal("auto", tr.Str("mode"));
+        var tls = Ob(o, "tls");
+        Assert.Equal("www.example.com", S(tls, "server_name"));
+        Assert.Equal("0a1b2c3d", S(Ob(tls, "reality"), "short_id"));
+        Assert.Equal("chrome", S(Ob(tls, "utls"), "fingerprint"));
+        var tr = Ob(o, "transport");
+        Assert.Equal("xhttp", S(tr, "type"));
+        Assert.Equal("/", S(tr, "path"));
+        Assert.Equal("auto", S(tr, "mode"));
         Assert.False(tr.ContainsKey("host"));
         foreach (var word in new[] { "extra", "padding", "spx", "mlkem", "encryption" })
             Assert.DoesNotContain(word, o.ToJsonString(), StringComparison.OrdinalIgnoreCase);
 
         foreach (var (net, type) in new[] { ("ws", "ws"), ("grpc", "grpc"), ("httpupgrade", "httpupgrade"), ("http", "http"), ("quic", "quic"), ("splithttp", "xhttp") })
-            Assert.Equal(type, TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=" + net)).O("transport").Str("type"));
+            Assert.Equal(type, S(Ob(TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=" + net)), "transport"), "type"));
         Assert.False(TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=tcp")).ContainsKey("transport"));
         Assert.Equal("transport", Assert.Throws<NetworkException>(() => TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=kcp"))).Message);
         var json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","flow":""}]}]},"streamSettings":{"network":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","publicKey":"k","shortId":"1"},"xhttpSettings":{"path":"/x","host":"cdn.example.com","mode":"packet-up"}}}]}""";
-        var tj = TunnelProfile.Parse(json).O("transport");
-        Assert.Equal(("xhttp", "/x", "cdn.example.com", "packet-up"), (tj.Str("type"), tj.Str("path"), tj.Str("host"), tj.Str("mode")));
+        var tj = Ob(TunnelProfile.Parse(json), "transport");
+        Assert.Equal(("xhttp", "/x", "cdn.example.com", "packet-up"), (S(tj, "type"), S(tj, "path"), S(tj, "host"), S(tj, "mode")));
     }
 
     [Fact]
