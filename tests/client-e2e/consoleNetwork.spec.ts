@@ -1,4 +1,4 @@
-// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359
+// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -14,7 +14,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await page.route("**/api/network", route => {
       const body = route.request().postDataJSON();
       const action = body?.action;
-      if (action) { calls.push(action); sent.push(body); }
+      if (action && action !== "log") { calls.push(action); sent.push(body); }  // the report reads itself (CON-363)
       const status = () => ({ state: active ? state : "off", attempt: 3, mode: profiles.find(p => p.id === active)?.type || "off",
         version, active, profiles, max: 10 });
       if (action === "install") return route.fulfill({ json: { pending: "job" } });
@@ -164,3 +164,86 @@ test("CON-357 an SSH install shows its steps and the reason of a failure", async
   await expect(page.locator("#network-steps")).toHaveCount(0);
 });
 
+
+for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
+  test(`CON-363 CON-364 CON-365 CON-366 CON-367 the report, a stopped route, clear reasons and a free page ${lang} ${theme}`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    const sent: any[] = [];
+    let down = false, hold = false;
+    const profiles = [{ id: "a", name: "Vm-no-ws", type: "v2ray" }, { id: "b", name: "SSH-London", type: "ssh" }];
+    const status = { mode: "v2ray", state: "failed", attempt: 0, version: "1.14.10", active: "a", profiles, max: 10,
+      reason: { count: 5, code: 1, line: "start outbound: dial tcp ex***.org:443: i/o timeout" } };
+    const lines = ["2026-12-20 14:30:01.120 +03:30 action save", "2026-12-20 14:30:01.300 +03:30 sing-box exited with code 1 after 0.2 s"];
+    await page.route("**/api/network", route => {
+      const body = route.request().postDataJSON();
+      const a = body?.action;
+      if (a) sent.push(body);
+      if (!a && down) return route.fulfill({ status: 502, json: { error: "HTTP 502" } });
+      if (a === "log") return route.fulfill({ json: { lines } });
+      if (a === "use" && hold) return;  // CON-364: an answer that never comes
+      if (a === "save") return route.fulfill({ status: 400, json: { error: "net_refused", detail: "outbounds[0].security: unknown cipher" } });
+      if (a === "host") return route.fulfill({ json: { id: "h", fingerprint: "SHA256:" + "a".repeat(43) } });
+      if (a === "login") return route.fulfill({ json: { id: "p", os: "debian", port: 443, sni: "www.microsoft.com", auth: "key" } });
+      if (a === "confirm") return route.fulfill({ json: { pending: "job", steps: [{ id: "download", state: "run" }], lines: ["port 443 is free", "latest sing-box v1.14.10 for linux-amd64"] } });
+      if (a === "progress") return route.fulfill({ status: 400, json: { error: "net_remote_download", detail: "HTTPError 403" } });
+      return route.fulfill({ json: status });
+    });
+    await page.goto("/console/#settings/network");
+    // CON-366: a stopped route says why, in red, under the status row
+    const reason = page.locator("#network-reason");
+    await expect(reason).toBeVisible();
+    await expect(reason).toContainText(lang === "fa" ? "۵" : "5");
+    await expect(reason).toContainText("ex***.org");
+    await expect(page.locator("#network-status .status-pill")).toHaveClass(/bad/);
+    // CON-363: the report with its lines, and Copy
+    const log = page.locator("#network-log");
+    await expect(log).toContainText("sing-box exited with code 1");
+    await page.locator("#network-log-copy").click();
+    await expect(page.locator(".toast").last()).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("action save");
+    // CON-364: no answer from the console is not "Offline"
+    down = true;
+    await page.evaluate(() => (window as any).networkPoll());
+    await expect(page.locator("#network-status")).toContainText(lang === "fa" ? "کنسول پاسخ نمی‌دهد" : "Console not answering");
+    down = false;
+    // CON-364: while a Use has no answer, New and Stop still work
+    hold = true;
+    await page.locator("#network-list .net-row").nth(1).locator("[data-act=use]").click();
+    await expect.poll(() => sent.some(b => b.action === "use" && b.id === "b")).toBe(true);
+    await page.locator("#network-list .net-row").nth(0).locator("[data-act=use]").click();
+    await expect.poll(() => sent.some(b => b.action === "use" && b.id === "")).toBe(true);
+    await expect(page.locator("#network-new")).toBeEnabled();
+    await page.locator("#network-new").click();
+    const flow = page.locator("#network-flow");
+    await expect(flow.locator("#network-name")).toBeVisible();
+    // CON-365: sing-box's own reason, not "installation"
+    await flow.locator("#network-name").fill("Phone");
+    await flow.locator("#network-link").fill("trojan://x@example.org:443");
+    await flow.locator("[type=submit]").click();
+    await expect(page.locator(".toast.error").last()).toContainText("unknown cipher");
+    // CON-367: the plan says what, where and how long; the steps show their lines and the failed step's reason
+    await page.locator("#network-new").click();
+    await flow.locator("#network-type").selectOption("ssh");
+    await flow.locator("#network-address").fill("root@203.0.113.7");
+    await flow.locator("[type=submit]").click();
+    await flow.locator("[type=submit]").click();
+    await expect(flow.locator("#network-plan-what")).toContainText("443");
+    await expect(flow.locator("#network-plan-time")).toBeVisible();
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await flow.locator("[type=submit]").click();
+    await expect(page.locator("#network-lines")).toContainText("latest sing-box v1.14.10");
+    await expect(page.locator("#network-steps [data-step=download]")).toHaveAttribute("data-state", "error");
+    await expect(page.locator("#network-steps [data-step=download]")).toContainText("HTTPError 403");
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    }
+  });
+}
