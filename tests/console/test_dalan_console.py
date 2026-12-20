@@ -294,7 +294,7 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
-    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359
+    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359, CON-368, CON-369, CON-370
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
@@ -341,6 +341,7 @@ class Console(unittest.TestCase):
             p.write_text("#!/usr/bin/env python3\n" + code)
             p.chmod(0o755)
             self.addCleanup(p.unlink, missing_ok=True)
+        runs = TMP / "sing-box-runs"
         fake("sing-box", """import json, socket, sys
 if sys.argv[1] == "version":
     print("sing-box version 1.14.10")
@@ -357,6 +358,21 @@ if sys.argv[1] == "run" and d["outbounds"][0]["server"] == "crash.example.org":
     print("FATAL[0000] start outbound: dial tcp crash.example.org:443: auth " + d["outbounds"][0].get("password", ""), file=sys.stderr)
     sys.exit(3)
 if sys.argv[1] == "run":
+    # CON-370: a run that starts while another fake sing-box still runs is written down
+    import glob, os
+    runs = "RUNS"
+    os.makedirs(runs, exist_ok=True)
+    for f in glob.glob(runs + "/*"):
+        pid = int(os.path.basename(f))
+        try:
+            with open(f"/proc/{pid}/stat") as st, open(f"/proc/{pid}/cmdline", "rb") as cl:
+                alive = st.read().rsplit(")", 1)[1].split()[0] != "Z" and b"\0run\0" in cl.read()
+        except OSError:
+            alive = False
+        if alive and pid != os.getpid():
+            with open(runs + ".overlap", "a") as o:
+                o.write(f"{pid} {os.getpid()}\n")
+    open(f"{runs}/{os.getpid()}", "w").close()
     sock = socket.socket()
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("127.0.0.1", listener["listen_port"]))
@@ -364,7 +380,7 @@ if sys.argv[1] == "run":
     while True:
         client, _ = sock.accept()
         client.close()
-""")
+""".replace("RUNS", str(runs)))
         self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
         self.addCleanup(cli, "network", "profiles", "10")
         self.assertEqual(status()["version"], "1.14.10")
@@ -375,6 +391,7 @@ if sys.argv[1] == "run":
         self.assertEqual(code, 200)
         office = info["profiles"][0]
         self.assertEqual((office["name"], office["type"], info["active"], info["mode"]), ("Office", "v2ray", office["id"], "v2ray"))
+        self.assertEqual(office["kind"], "trojan")  # CON-368
         fails("profile", "save", name="Bad", type="v2ray", profile='{"type":"direct"}')
         # CON-358: a made-up Reality XHTTP link of the owner's shape: read, then named when sing-box has no XHTTP
         xhttp = (f"vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality"
@@ -501,6 +518,23 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual(json.loads(self.req("GET", url, h)[2])["active"], office["id"])
             self.assertEqual(call("use", id="")[1]["mode"], "off")
             self.assertLess(time.time() - started, 10)
+        # CON-370: Use on another connection while one runs: the old sing-box ends before the new one starts, never two
+        self.assertEqual(cli("network", "log_lines", "2000")[0], 0)
+        self.addCleanup(cli, "network", "log_lines", "200")
+        for _ in range(6):
+            self.assertEqual(call("use", id=office["id"])[0], 200)
+            self.assertEqual(call("use", id=vps[0]["id"])[0], 200)
+        time.sleep(3)  # the worker finishes the last switch
+        self.assertEqual(call("use", id="")[1]["mode"], "off")
+        time.sleep(1)
+        self.assertFalse((TMP / "sing-box-runs.overlap").exists(), (TMP / "sing-box-runs.overlap").read_text() if (TMP / "sing-box-runs.overlap").exists() else "")
+        running = 0
+        for line in call("log")[1]["lines"]:
+            if " sing-box start " in line:
+                running += 1
+                self.assertLessEqual(running, 1, line)
+            elif any(w in line for w in (" stopped by the console", " exited with code", " start that is no longer wanted", " did not start")):
+                running = max(0, running - 1)
         # CON-366: a sing-box that ends at once stops the route after `network_crashes` starts, with its reason
         self.assertEqual(cli("network", "crashes", "2")[0], 0)
         self.addCleanup(cli, "network", "crashes", "5")
@@ -549,6 +583,45 @@ if sys.stdin.readline().strip() == "apply":
         self.assertRegex(log["lines"][-1], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} ")
         for secret in (marker, "example.org", "trojan://"):
             self.assertNotIn(secret, text)
+        # CON-369: Ping answers at once, then each row has its ms or a short reason; nothing private
+        self.assertNotEqual(cli("network", "ping_timeout", "0")[0], 0)
+        self.assertEqual(cli("network", "ping_timeout", "2")[0], 0)
+        self.addCleanup(cli, "network", "ping_timeout", "3")
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        self.addCleanup(listener.close)
+        spare = socket.socket()
+        spare.bind(("127.0.0.1", 0))
+        closed = spare.getsockname()[1]
+        spare.close()
+        near = call("save", name="Near", type="v2ray", profile=f"trojan://{marker}@127.0.0.1:{listener.getsockname()[1]}")[1]["active"]
+        far = json.dumps({"type": "trojan", "server": "127.0.0.1", "server_port": closed, "password": marker})
+        far = call("save", name="Far", type="v2ray", profile=far)[1]["active"]
+        self.assertEqual({p["id"]: p["kind"] for p in status()["profiles"]}[far], "json")
+        started = time.time()
+        code, info = call("ping")
+        self.assertEqual(code, 200)
+        self.assertLess(time.time() - started, 3)
+        self.assertEqual(set(info["pings"]), {p["id"] for p in info["profiles"]})
+        deadline = time.time() + 30
+        while any(x["state"] == "run" for x in status()["pings"].values()) and time.time() < deadline:
+            time.sleep(0.2)
+        pings = status()["pings"]
+        self.assertEqual(pings[near]["state"], "ok")
+        self.assertGreaterEqual(pings[near]["ms"], 1)
+        self.assertIn(pings[near]["tone"], ("good", "fair", "slow"))
+        self.assertEqual((pings[far]["state"], pings[far]["why"]), ("fail", "refused"))
+        self.assertEqual(set(call("ping", id=near)[1]["pings"]), {p["id"] for p in status()["profiles"]})
+        fails("failed", "ping", id="missing")
+        text = "\n".join(call("log")[1]["lines"])
+        self.assertIn("ping type=trojan host=127.0.*.* port=", text)
+        self.assertIn("failed (refused)", text)
+        for secret in (marker, "127.0.0.1"):
+            self.assertNotIn(secret, text)
+            self.assertNotIn(secret, json.dumps(status()["pings"]))
+        call("delete", id=near)
+        call("delete", id=far)
         # the limit is a setting
         self.assertEqual(cli("network", "profiles", "3")[0], 0)
         fails("limit", "save", name="Fourth", type="system")

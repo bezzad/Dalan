@@ -1,4 +1,4 @@
-// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367
+// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -244,6 +244,63 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 740 });
       expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    }
+  });
+}
+
+for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
+  test(`CON-368 CON-369 each connection shows its kind and a ping ${lang} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    const kinds = ["vless", "vmess", "trojan", "shadowsocks", "json", "ssh", "system"];
+    const profiles = kinds.map((kind, i) => ({ id: "p" + i, name: "Connection with a long name " + i, type: kind === "ssh" || kind === "system" ? kind : "v2ray", kind }));
+    let pings: Record<string, any> = {};
+    const sent: any[] = [];
+    await page.route("**/api/network", route => {
+      const body = route.request().postDataJSON();
+      if (body?.action && body.action !== "log") sent.push(body);
+      if (body?.action === "log") return route.fulfill({ json: { lines: [] } });
+      if (body?.action === "ping") {
+        const ids = body.id ? [body.id] : profiles.map(p => p.id);
+        for (const id of ids) pings[id] = { state: "run" };
+        setTimeout(() => {
+          pings = { p0: { state: "ok", ms: 120, tone: "good" }, p1: { state: "ok", ms: 450, tone: "fair" }, p2: { state: "ok", ms: 1300, tone: "slow" },
+            p3: { state: "fail", why: "timeout" }, p4: { state: "fail", why: "refused" }, p5: { state: "ok", ms: 80, tone: "good" }, p6: { state: "fail", why: "system" } };
+        }, 300);
+      }
+      return route.fulfill({ json: { mode: "v2ray", state: "green", attempt: 0, version: "1.14.10", active: "p0", profiles, max: 10, pings } });
+    });
+    await page.goto("/console/#settings/network");
+    const rows = page.locator("#network-list .net-row");
+    await expect(rows).toHaveCount(kinds.length);
+    // CON-368: an icon tile and a label of the kind beside each name
+    for (const [i, kind] of kinds.entries()) {
+      await expect(rows.nth(i).locator(".net-kind-icon")).toHaveAttribute("data-kind", kind);
+      await expect(rows.nth(i).locator(".net-kind-icon svg")).toHaveCount(1);
+    }
+    await expect(rows.nth(0).locator(".net-kind")).toHaveText("VLESS");
+    await expect(rows.nth(4).locator(".net-kind")).toHaveText("JSON");
+    await expect(rows.nth(5).locator(".net-kind")).toHaveText("SSH");
+    // CON-369: Ping for all, then each row shows its time with a word, or a short reason
+    await page.locator("#network-ping").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "ping" });
+    await expect(page.locator(".toast.ok").last()).toBeVisible();
+    await expect(rows.nth(0).locator(".net-ping")).toContainText(lang === "fa" ? "۱۲۰ ms" : "120 ms", { timeout: 5000 });
+    await expect(rows.nth(0).locator(".net-ping")).toHaveClass(/good/);
+    await expect(rows.nth(0).locator(".net-ping")).toContainText(lang === "fa" ? "خوب" : "good");
+    await expect(rows.nth(1).locator(".net-ping")).toHaveClass(/fair/);
+    await expect(rows.nth(2).locator(".net-ping")).toHaveClass(/slow/);
+    await expect(rows.nth(3).locator(".net-ping")).toContainText(lang === "fa" ? "بدون پاسخ" : "No answer");
+    // one row's own button
+    await rows.nth(3).locator(".net-ping-one").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "ping", id: "p3" });
+    for (const [width, height] of [[320, 740], [390, 844], [740, 360]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await rows.evaluateAll(list => list.every(r => r.scrollWidth <= r.clientWidth + 1))).toBe(true);
     }
   });
 }
