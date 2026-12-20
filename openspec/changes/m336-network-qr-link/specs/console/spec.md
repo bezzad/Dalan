@@ -1,16 +1,18 @@
 ## ADDED Requirements
 
 ### Requirement: CON-361 A QR scan that works on every browser
-Settings › Network SHALL read a V2Ray QR code in the page: with the browser's own QR detector when it has one, else with
-a decoder kept in the console (no other host). Next to **Scan QR with camera** it SHALL offer **Choose QR photo**, which
-reads a photo or screenshot of the QR. A failure SHALL say its reason (not a secure address, camera denied, no camera,
-camera in use, no QR in the photo, photo not opened) and what to do instead. The read text SHALL go into the field, and
-the camera SHALL stop when the scan ends.
+Settings › Network SHALL read a V2Ray QR code in the page, with the browser's QR detector or else a decoder kept in the
+console (no other host), from the camera or from a chosen photo. A failure SHALL say its reason and what to do instead.
+The read text SHALL go into the field, and the camera SHALL stop when the scan ends.
 
 #### Scenario: iPhone with no QR detector
 - **GIVEN** a browser with no `BarcodeDetector`, as Safari and the iPhone app
 - **WHEN** the owner scans the QR with the camera, or chooses its screenshot
 - **THEN** the link is in the field and recognized
+
+#### Scenario: Camera not allowed
+- **WHEN** the owner presses **Choose QR photo** and picks a screenshot of the QR
+- **THEN** the link is read from the photo with no camera
 
 #### Scenario: Camera refused
 - **WHEN** the owner did not allow the camera
@@ -21,12 +23,13 @@ the camera SHALL stop when the scan ends.
 - **THEN** the page says no QR was found and to choose a sharper photo or paste the link
 
 ### Requirement: CON-362 A clear link field
-The V2Ray "Link or JSON" field SHALL show made-up samples of each kind (vless, vmess, trojan, ss and a JSON with
-`outbounds`), never a real address, id or key, and a help line that says what to paste and where to copy it. While the
-owner types or pastes, it SHALL say what the text is (the link's kind, or a JSON's supported outbound) or why it is not
-recognized (no link, an unsupported kind, an incomplete link, more than one line, invalid JSON, no supported outbound),
-showing only the kind and the reason. Continue SHALL keep the form and say what is missing when the name or the link is
-not ready; the console still checks the link in full (CON-338).
+The V2Ray "Link or JSON" field SHALL show made-up samples of each kind and a help line on what to paste. While the
+owner types, it SHALL say the text's kind or why it is not recognized, showing only the kind and the reason. Continue SHALL
+keep the form and say what is missing; the console still checks the link in full (CON-338).
+
+#### Scenario: Samples
+- **WHEN** the owner opens New connection
+- **THEN** the field shows vless, vmess, trojan, ss and JSON `outbounds` samples with no real address, id or key
 
 #### Scenario: A pasted link
 - **WHEN** the owner pastes a complete vless link
@@ -35,3 +38,7 @@ not ready; the console still checks the link in full (CON-338).
 #### Scenario: Something else
 - **WHEN** the owner pastes a hysteria2 link and presses Continue
 - **THEN** the field says hysteria2 is not supported and which links are, the form stays and nothing is sent
+
+#### Scenario: Reasons
+- **WHEN** the text is an incomplete link, more than one line, invalid JSON or JSON with no supported outbound
+- **THEN** the field names that reason
