@@ -578,6 +578,7 @@ sealed partial class Chat : Hub
                         foreach (Match m in ReactMark().Matches(text)) react = Reactions.Of(m.Groups[1].Value) ?? react;
                         text = ReactMark().Replace(text, "").Trim();
                         (text, var proposed) = Memory.Take(text);
+                        (text, var attached, var note) = TakeAttachments(text);  // CON-381
                         Threads.Orders orders = new([], []);
                         if (orchestrator && Threads.MayLead(cfg, Project, Sid ?? parent))  // CON-122, CON-145, CON-152
                         {
@@ -590,10 +591,10 @@ sealed partial class Chat : Hub
                             (text, var q) = Threads.TakeAsk(text);
                             asked |= q;
                         }
-                        if (text.Length > 0) lastReply = text;
+                        if (text.Length > 0 || note.Length > 0) lastReply = (text + note).Trim();
                         PrWatch.Scan(cfg, Sid, text);  // CON-92
-                        if (text.Length > 0 || orders.Hands.Count > 0 || react != null)
-                            Emit(new JsonObject { ["t"] = "assistant", ["text"] = text, ["react"] = react,
+                        if (text.Length > 0 || orders.Hands.Count > 0 || react != null || attached != null)
+                            Emit(new JsonObject { ["t"] = "assistant", ["text"] = text, ["react"] = react, ["files"] = attached,
                                 ["threads"] = orders.Hands.Count > 0 ? new JsonArray(orders.Hands.Select(h => (JsonNode?)h.Title).ToArray()) : null });  // CON-143: the cards under it
                         foreach (var rule in proposed) Propose(rule, "claude");  // the card after the reply
                         if (orders.Any) ThreadPool.QueueUserWorkItem(_ => Threads.Hand(cfg, this, orders));  // never under this chat's lock
@@ -800,6 +801,7 @@ sealed partial class Chat : Hub
     void Adopt(string sid)
     {
         Sid = sid;
+        BindPending();  // CON-383
         lock (All) All[sid] = this;
         Sessions.Adopt(sid, "chat");
         Sessions.SetOrigin(sid);  // CON-110: made here, by Dalan
@@ -1042,26 +1044,50 @@ sealed partial class Chat : Hub
     bool Send(string text, List<string> links, string? from = null, bool quiet = false, bool show = true)
     {
         // CON-54: the page's photos, from memory; one that expired is said, not sent silently without it
-        var photos = links.Select(l => (Link: l, Photo: Images.Get(l))).ToList();
+        // CON-383: and its files (links into the store); each is bound to this chat and its path told to the agent
+        var photoLinks = links.Where(l => !Files.IsLink(l)).ToList();
+        var photos = photoLinks.Select(l => (Link: l, Photo: Images.Get(l))).ToList();
         if (photos.Any(p => p.Photo == null))
         {
             Emit(new JsonObject { ["t"] = "error", ["text"] = "a photo has expired: attach it again" });
             return false;
         }
+        if (links.Count > cfg.UploadMaxFiles)
+        {
+            Emit(new JsonObject { ["t"] = "error", ["text"] = $"at most {cfg.UploadMaxFiles} files in one message (upload_max_files)" });
+            return false;
+        }
+        var stored = new List<JsonObject>();
+        foreach (var l in links)
+        {
+            var fid = Files.IsLink(l) ? Files.IdOf(l) : Images.FileOf(l);
+            if (fid == null && !Files.IsLink(l)) continue;
+            if (Files.Get(fid) is not { } fm)
+            {
+                Emit(new JsonObject { ["t"] = "error", ["text"] = "a file is gone: attach it again" });
+                return false;
+            }
+            stored.Add(fm);
+        }
         var pics = photos.Select(p => p.Photo!.Value).ToList();
-        if (text.Length == 0 && pics.Count == 0) return false;
+        if (text.Length == 0 && pics.Count == 0 && stored.Count == 0) return false;
+        var agentText = stored.Count == 0 ? text : (text.Length > 0 ? text + "\n\n" : "") + string.Join("\n", stored.Select(Files.AttachedLine));
         if (!Busy && nextSetup is { } next) Configure(next);  // CON-104: the setup picked while it was answering
         var head = text.Length > 500 ? text[..500] : text;
         var shown = new JsonObject { ["t"] = "user", ["text"] = text, ["from"] = from };
-        if (pics.Count > 0) shown["images"] = J.Arr(links);
+        var (shownImages, shownFiles) = ShowLinks(links);
+        if (shownImages.Count > 0) shown["images"] = shownImages;
+        if (shownFiles.Count > 0) shown["files"] = shownFiles;
         var said = quiet ? "[the chat so far, carried from another account]"
-            : pics.Count == 0 ? text : $"{text}\n[{pics.Count} photo(s)]".TrimStart();  // for the other engine's context
-        if (Busy && Engine == "claude" && Write(UserMessage(text, pics)))
+            : pics.Count == 0 ? agentText : $"{agentText}\n[{pics.Count} photo(s)]".TrimStart();  // for the other engine's context
+        BindFiles(stored.Select(m => m.Str("id")));
+        var recorded = new JsonObject { ["t"] = "user", ["text"] = agentText, ["images"] = shown["images"]?.DeepClone() };  // what Claude Code writes to its transcript
+        if (Busy && Engine == "claude" && Write(UserMessage(agentText, pics)))
         {
             // like the CLI: Claude reads a message sent mid-answer at its next step, in the same turn
             Audit.Write("prompt", ("sid", Sid), ("account", Account), ("engine", Engine), ("model", Model), ("text", head), ("queued", true), ("photos", pics.Count));
             if (turns.Count > 0) turns[^1] = turns[^1] with { User = turns[^1].User + "\n\n" + said };
-            if (show) { Emit(shown); Unrecorded(shown); }
+            if (show) { Emit(shown); Unrecorded(recorded, shown); }
             Sessions.SetModel(Sid, Chosen, ChosenEffort);  // CON-141: never back over a pick that waits for the next message
             return true;
         }
@@ -1078,10 +1104,10 @@ sealed partial class Chat : Hub
             (threadTurn, asked, lastReply) = (true, false, "");
             Progress();
         }
-        if (!quiet && show) { Emit(shown); Unrecorded(shown); }
+        if (!quiet && show) { Emit(shown); Unrecorded(recorded, shown); }
         Emit(State(true));
         if (Engine == "claude" && !Running && Sessions.NeedsClaudeCarry(Sid)) LeaveCodex();  // CON-296, CON-315
-        var prompt = Engine == "claude" && text.Trim() == "/compact" ? CompactText() : Missed(Engine) + text;  // CON-135
+        var prompt = Engine == "claude" && text.Trim() == "/compact" ? CompactText() : Missed(Engine) + agentText;  // CON-135
         if (Engine == "codex") codexLead = ThreadId == null && Threads.MayLead(cfg, Project, Sid ?? parent);  // CON-311: a Codex main session leads too
         if (Engine == "codex" && (codexLead ? Threads.Rule + "\n\n" : "") + Memory.Prompt(Project) is var m && m != codexMemo)  // CON-33, CON-311: Codex hears it once, and again after a change
         {
@@ -1128,7 +1154,9 @@ sealed partial class Chat : Hub
     static JsonObject HeldEvent(string id, string text, List<string> links)
     {
         var o = new JsonObject { ["t"] = "user", ["text"] = text, ["qid"] = id, ["queued"] = true };
-        if (links.Count > 0) o["images"] = J.Arr(links);
+        var (images, files) = ShowLinks(links);
+        if (images.Count > 0) o["images"] = images;
+        if (files.Count > 0) o["files"] = files;
         return o;
     }
 
@@ -1163,9 +1191,10 @@ sealed partial class Chat : Hub
     // ---- CON-317: the owner's message is in the history before Claude Code writes it to the transcript ---------------
     readonly List<JsonObject> unrecorded = new();  // shown messages the transcript may not have yet (Claude writes a queued one late)
 
-    void Unrecorded(JsonObject shown)
+    void Unrecorded(JsonObject shown, JsonObject? sent = null)
     {
         if (Engine != "claude" || shown.Str("text").StartsWith('/')) return;  // a command is never a message in the transcript
+        if (sent != null) shown["at"] = sent["at"]?.DeepClone();
         unrecorded.Add(shown);
         if (unrecorded.Count > 20) unrecorded.RemoveAt(0);
     }
@@ -1528,7 +1557,7 @@ sealed partial class Chat : Hub
         };
         var argv = new List<string> { "exec", "--json", "--skip-git-repo-check", "-C", Cwd, "-s", summarize ? "read-only" : cfg.CodexSandbox };
         if (summarize) argv.Add("--ephemeral");
-        else foreach (var r in cfg.ProjectRoots(Cwd, Project).Where(r => !Policy.Inside(Cwd, [r]))) argv.AddRange(["--add-dir", r]);
+        else foreach (var r in cfg.ProjectRoots(Cwd, Project).Where(r => !Policy.Inside(Cwd, [r])).Append(Files.Root)) argv.AddRange(["--add-dir", r]);  // CON-383
         if (Model is { Length: > 0 } and not "default") argv.AddRange(["-m", Model]);
         if (Accounts.CodexEfforts.Contains(Effort)) argv.AddRange(["-c", $"model_reasoning_effort={Effort}"]);
         if (!summarize && CodexThread() is { } th) argv.AddRange(["resume", th]);
@@ -1667,6 +1696,7 @@ sealed partial class Chat : Hub
             else if (t == "item.completed" && kind is "agent_message" or "assistant_message")
             {
                 (reply, var proposed) = Memory.Take(item.Str("text"));
+                (reply, var attached, var note) = TakeAttachments(reply);  // CON-381
                 Threads.Orders orders = new([], []);
                 if (codexLead && Threads.MayLead(cfg, Project, Sid ?? parent))  // CON-311: as Claude's main session (CON-122, CON-145, CON-152)
                 {
@@ -1679,10 +1709,10 @@ sealed partial class Chat : Hub
                     (reply, var q) = Threads.TakeAsk(reply);
                     asked |= q;
                 }
-                if (reply.Length > 0) lastReply = reply;
+                if (reply.Length > 0 || note.Length > 0) lastReply = (reply + note).Trim();
                 PrWatch.Scan(cfg, Sid, reply);  // CON-92
-                if (reply.Length > 0 || orders.Hands.Count > 0)
-                    Emit(new JsonObject { ["t"] = "assistant", ["text"] = reply,
+                if (reply.Length > 0 || orders.Hands.Count > 0 || attached != null)
+                    Emit(new JsonObject { ["t"] = "assistant", ["text"] = reply, ["files"] = attached,
                         ["threads"] = orders.Hands.Count > 0 ? new JsonArray(orders.Hands.Select(h => (JsonNode?)h.Title).ToArray()) : null });  // CON-143: the cards under it
                 foreach (var rule in proposed) Propose(rule, "codex");
                 if (orders.Any) ThreadPool.QueueUserWorkItem(_ => Threads.Hand(cfg, this, orders));  // never under this chat's lock
