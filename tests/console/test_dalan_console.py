@@ -545,7 +545,7 @@ if sys.stdin.readline().strip() == "apply":
             self.run_turn(s)
         finally:
             s.close()
-        self.assertFalse(fake_log()[-1]["routed"])
+        self.assertFalse([row for row in fake_log() if "routed" in row][-1]["routed"])
         self.assertEqual(call("use", id=vps[0]["id"])[1]["mode"], "ssh")
         fails("failed", "use", id="missing")
         # CON-364: a regression of the lock: Use and Stop in a row always answer at once
