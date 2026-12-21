@@ -228,3 +228,5 @@
   }
 }
 @media (max-width: 23.125em) { :root { --head-pad: 12px 13px; --head-gap: 7px; --head-btn: 30px; --model-max: 84px; } }
+/* CON-380: on a narrow phone the buttons get smaller and the model name shorter before a gap does */
+@media (max-width: 25em) { :root:root { --composer-tool: 32px; --composer-send: 36px; } }
