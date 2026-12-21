@@ -64,17 +64,18 @@ export function consolesScreen(app: App): Screen {
     glyph("terminal"), h("span", {}, t("installConsole")));
 
   const row = (site: Site) => h("li", { class: "console-row" },
-    h("div", { class: "row wrap" },
+    h("div", { class: "line" },
       h("div", { class: "who" },
         h("strong", { dir: "ltr" }, site.name),
         h("span", { class: "note", dir: "ltr" }, site.url)),
-      h("span", { class: site.online ? "site-state on" : "site-state note" }, t(site.online ? "siteOnline" : "siteOffline"))),
+      // CLI-195: the state is the documented status badge (docs/UI.md "Settings").
+      h("span", { class: site.online ? "badge ok" : "badge off" }, t(site.online ? "siteOnline" : "siteOffline"))),
     h("div", { class: "row wrap" },
       openButton(t("consoleOpen"), site.url, true, "terminal"),
       openButton(t("addDevice"), devicePageUrl(site.url), false, "plus")),
-    h("p", { class: "note" }, t("addDeviceNote")),
     // SITE-62: a console set up before the lock: one more setup on its computer locks it.
-    ...(site.locked === false ? [h("div", { class: "waiting", role: "status" },
+    // CLI-195: the sentence, then the command on its own full-width line (docs/UI.md "Note and status boxes").
+    ...(site.locked === false ? [h("div", { class: "note-box console-lock", role: "status" },
       h("p", {}, t("consoleNotLocked")), command(consoleSetupCommand(site.name), t))] : []));
 
   function draw(mine: MySites): void {
@@ -84,7 +85,10 @@ export function consolesScreen(app: App): Screen {
       body.replaceChildren(emptyState("terminal", t("consolesEmptyTitle"), t("guideConsoleIntro"), install()));
       return;
     }
-    body.replaceChildren(h("section", { class: "card" }, h("ul", { class: "rows console-list" }, ...consoles.map(row))));
+    // CLI-195: the "Add a device" help is said once for the page, not under every console.
+    body.replaceChildren(h("section", { class: "card console-card-list" },
+      h("p", { class: "note" }, t("addDeviceNote")),
+      h("ul", { class: "rows console-list" }, ...consoles.map(row))));
   }
 
   api.mySites().then(draw).catch(failure => toast(t(errorText(failure)), "error"));

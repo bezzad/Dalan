@@ -73,3 +73,16 @@ test("CLI-183 My bots shows a builder with no console the console card and Insta
   assert.match(builderPage, /t\("installConsole"\)/);
   for (const lang of ["fa", "en"] as const) assert.match(texts[lang].consoleCardText, /passkey/);
 });
+
+test("CLI-195 CLI-196 My consoles: the lock command is under its sentence in a note box, the state is a badge, the help is said once", () => {
+  const page = source("../src/consoles.ts");
+  assert.match(page, /class: "note-box console-lock"/);
+  assert.doesNotMatch(page, /class: "waiting"/);
+  assert.match(page, /h\("p", \{\}, t\("consoleNotLocked"\)\), command\(consoleSetupCommand\(site\.name\), t\)/);
+  assert.match(page, /"badge ok" : "badge off"/);
+  assert.doesNotMatch(page, /site-state/);
+  assert.equal(page.match(/t\("addDeviceNote"\)/g)?.length, 1, "the help is said once, not in each row");
+  const css = source("../public/app.css");
+  assert.match(css, /\.note-box \{[^}]*flex-direction: column/);
+  assert.match(css, /\.note-box \.command-line \{ width: 100%; \}/);
+});

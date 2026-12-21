@@ -1,4 +1,4 @@
-// Rules: CLI-174
+// Rules: CLI-174, CLI-195
 // In a real browser (a computer and an iPhone), both languages: every box that warns, explains or shows a live status keeps at
 // least 5px from everything around it (never touching a step number or another box), and its button is small and outside
 // the sentence (docs/UI.md "Note and status boxes").
@@ -6,10 +6,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 const origin = "http://localhost:4173";
 /** The note and status boxes of docs/UI.md. A new kind of box goes here. */
-const boxes = ".waiting, .console-have, .card.problems";
+const boxes = ".waiting, .console-have, .card.problems, .note-box";
 const minGap = 5;
 
-const pages: { name: string; path: string; cookies: Record<string, string>; ready: string }[] = [
+/** CLI-195: My consoles with an unlocked console. */
+const consoleSites = { domain: "localhost", scheme: "http", tunnel_url: "", sites: [
+  { id: 3, name: "terminal", url: "http://terminal.localhost", online: true, login_mode: "passkey", locked: false },
+  { id: 4, name: "laptop", url: "http://laptop.localhost", online: false, login_mode: "passkey", locked: true }] };
+
+const pages: { name: string; path: string; cookies: Record<string, string>; ready: string; sites?: boolean }[] = [
+  { name: "my consoles, an unlocked console", path: "/dashboard/consoles", cookies: { full: "1" }, ready: ".note-box .command-line", sites: true },
   { name: "console guide, a console that is on", path: "/guide/console", cookies: { full: "1", console: "on" }, ready: ".console-have button.primary" },
   { name: "console guide, a console that is off", path: "/guide/console", cookies: { full: "1", console: "off" }, ready: ".console-have" },
   { name: "console guide, no console", path: "/guide/console", cookies: { full: "1" }, ready: "ol.flow .waiting" },
@@ -38,7 +44,7 @@ const tooClose = (page: Page) => page.evaluate(([selector, gap]) => {
     if (!seen(box) || floating.some(each => each.contains(box))) continue;
     const b = box.getBoundingClientRect();
     for (const other of all) {
-      if (other.contains(box) || box.contains(other) || !seen(other) || floating.some(each => each.contains(other))) continue;
+      if (other.contains(box) || box.contains(other) || !seen(other) || other.closest("details:not([open]) > :not(summary)") || floating.some(each => each.contains(other))) continue;
       const o = other.getBoundingClientRect();
       const dx = Math.max(o.left - b.right, b.left - o.right), dy = Math.max(o.top - b.bottom, b.top - o.bottom);
       if (dx < gap && dy < gap) found.push(`${label(box)} is ${Math.round(Math.max(dx, dy))}px from ${label(other)}`);
@@ -50,6 +56,7 @@ const tooClose = (page: Page) => page.evaluate(([selector, gap]) => {
 for (const lang of ["en", "fa"] as const) {
   for (const each of pages) {
     test(`CLI-174 note and status boxes keep ${minGap}px around them: ${each.name} (${lang})`, async ({ page }) => {
+      if (each.sites) await page.route("**/api/sites", route => route.fulfill({ json: consoleSites }));
       await open(page, each.path, lang, each.cookies);
       await expect(page.locator(each.ready).first()).toBeVisible();
       await page.waitForTimeout(300); // the live boxes ask once

@@ -1,4 +1,4 @@
-// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -347,6 +347,26 @@ for (const lang of ["en", "fa"] as const) {
       expect(await problems(page, { rows: [".oauth-rules .setting-row", ".oauth-rules .choice"] }), "login rules").toEqual([]);
     });
   }
+}
+
+/* ---- CLI-196: My consoles: the rows share both edges; the name block and the state badge sit on one centre line ---- */
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-196 the My consoles rows are aligned (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.context().addCookies([{ name: "full", value: "1", url: "http://localhost:4173" }]);
+    await page.route("**/api/sites", route => route.fulfill({ json: { domain: "localhost", scheme: "http", tunnel_url: "", sites: [
+      { id: 3, name: "terminal", url: "http://terminal.localhost", online: true, login_mode: "passkey", locked: false },
+      { id: 4, name: "laptop", url: "http://laptop.localhost", online: false, login_mode: "passkey", locked: true }] } }));
+    await page.goto("/dashboard/consoles");
+    await expect(page.locator(".console-list > li")).toHaveCount(2);
+    expect(await problems(page, { rows: [".console-list > li"] }), "consoles").toEqual([]);
+    // In each row the name block and the state badge sit on one centre line.
+    expect(await page.locator(".console-list > li > .line").evaluateAll(lines => lines.flatMap(line => {
+      const mid = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      return Math.abs(mid(line.querySelector(".who")!) - mid(line.querySelector(".badge")!)) > 1 ? [line.textContent] : [];
+    })), "consoles badge line").toEqual([]);
+  });
 }
 
 /* ---- CON-191: one list under one label (out of access last); the app filter beside Search picks an app ---- */
