@@ -2,8 +2,8 @@
 
 ### Requirement: CON-400 A hand carries a task spec
 A hand MAY carry a task spec: `id`, `category`, `needs` and `preferred` (capabilities), `complexity`, `risk`, `scope`,
-`workload`, `accept`, `deliverables`, `tdd`, `touches`, `why`, `engine`, `preferred_model` and `preferred_effort`. The
-console SHALL check each field and refuse a hand with a bad value, naming each bad field once. A hand with no
+`workload`, `accept`, `deliverables`, `tdd`, `touches`, `why`, `engine`, `preferred_model`, `preferred_effort`. The
+console SHALL refuse a hand with a bad value and name each bad field once. A hand with no
 `category`, `complexity` or `risk` SHALL run on the fixed policy `route_missing`. The spec SHALL be kept with the task;
 an old task without one SHALL keep working.
 
@@ -27,7 +27,7 @@ starts (CON-404).
 
 ### Requirement: CON-402 The model catalog
 The router SHALL know only models that are on, on an engine that is on and installed (Claude's names, custom and
-local ones, Codex's own list). Each model SHALL have its engine, its own efforts (none for a free or local model), a
+local ones, Codex's own list). Each model SHALL have its engine, its own efforts (none when free or local), a
 tier from `model_tiers` and capabilities from `model_caps`. Only known coding families SHALL default to `code`,
 `reasoning`, `frontend`, `docs` and `tests`; `image` or `persian` SHALL come only from `model_caps`. A model with no
 tier SHALL be used only when a hand or a rule names it.
