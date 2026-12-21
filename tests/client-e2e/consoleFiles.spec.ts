@@ -36,7 +36,8 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     const cards = page.locator("#messages .msg.assistant .file-card");
     await expect(cards).toHaveCount(3);
     await expect(page.locator("#messages")).not.toContainText("console:attachment");
-    // the picture
+    // the picture (lazy: it loads once it is in view)
+    await cards.nth(0).scrollIntoViewIfNeeded();
     await expect(cards.nth(0).locator("button.photo img")).toBeVisible();
     // the PDF has its preview, Open and Download
     await expect(cards.nth(1).locator("iframe.pdf-preview")).toBeVisible();
