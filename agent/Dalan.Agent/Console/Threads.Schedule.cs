@@ -4,6 +4,8 @@ namespace Dalan.WebConsole;
 
 static partial class Threads
 {
+    static readonly string[] DispatchClears = ["reason", "wait", "reset", "retry_at", "confirm_room"];
+
     static RoutePlan Plan(Cfg cfg, string? project, TaskSpec spec, List<ModelInfo> models, Pick pin, int steps)
     {
         var history = RouteStats.Estimates(cfg).Where(h => h.Category == (spec.Category == "" ? "legacy" : spec.Category)
@@ -175,7 +177,7 @@ static partial class Threads
                     task["dispatch"] = task.Long("dispatch") + 1;
                     task["lease"] = Guid.NewGuid().ToString("N");
                     task["started"] = Sessions.Now;
-                    foreach (var field in new[] { "reason", "wait", "reset", "retry_at", "confirm_room" }) task.Remove(field);
+                    foreach (var field in DispatchClears) task.Remove(field);
                     x["state"] = "starting";
                     x.Remove("quiet");
                     if (!task.Bool("resume")) x.Remove("steps");

@@ -13,7 +13,7 @@ public static class RouteStats
         task["recorded"] = task.Long("dispatch");
         if (store["route_stats"] is not JsonArray history) store["route_stats"] = history = [];
         var spec = task.O("spec");
-        history.Add(new JsonObject
+        history.Add((JsonNode)new JsonObject
         {
             ["category"] = spec.Str("category", "legacy"), ["complexity"] = spec.Str("complexity", "medium"),
             ["model"] = task.Str("model"), ["tier"] = task.Long("tier"), ["effort"] = task.Str("effort"),
