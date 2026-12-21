@@ -1378,12 +1378,12 @@ test("CON-304 an upload that drops in the middle goes on from the console's offs
     expect(route.request().postDataBuffer()!.length).toBe(Math.min(256 * 1024, total - off));
     if (n === 2) { await route.abort("failed"); return; }  // the line drops during the second piece
     if (n === 4) { await route.fulfill({ status: 409, json: { error: "another offset", offset: 262144 } }); return; }  // the console has less
-    if (off + 256 * 1024 >= total) { await route.fulfill({ json: { path: "/up/doc.bin", name: "doc.bin", size: total } }); return; }
+    if (off + 256 * 1024 >= total) { await route.fulfill({ json: { id: "eeeeeeeeeeeeeeee", link: "api/file?id=eeeeeeeeeeeeeeee", name: "doc.bin", size: total, kind: "file" } }); return; }
     await route.fulfill({ json: { offset: off + 256 * 1024 } });
   });
   await openNewSession(page, "en", "light");
   await page.locator("#file").setInputFiles({ name: "doc.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(600 * 1024, 7) });
-  await expect(page.locator("#attach .chip")).toHaveText(/📎 doc\.bin/, { timeout: 10000 });
+  await expect(page.locator("#attach .chip")).toHaveText("doc.bin", { timeout: 10000 });  // CON-384: its name once it is up (no percent)
   expect(seen).toEqual([0, 262144, 262144, 524288, 262144, 524288]);
   await expect(page.locator("#attach .note.bad")).toHaveCount(0);
   await expect(page.locator(".toast.error")).toHaveCount(0);

@@ -384,6 +384,13 @@ used the page or a terminal (nor did a Claude or Codex terminal print) for `auto
 the button says "installs when idle"; press it to install now. GET /api/state says in `working` what works now. The server's own offer (AGT-26) waits the same way, and
 not at all while the switch is off.
 
+### Files (CON-381 to CON-387)
+Files go both ways, so a phone is enough. **From the owner**: 📎, drop, paste or the phone's camera, several at once (at most `upload_max_files`), each with a preview and a remove button in the box. The console keeps a protected original for download. An editable copy goes in `~/.local/share/dalan/console-files/<id>/` and its path goes to the agent as `Attached file: <path>` (a photo also as an image block, as before). The copy stays when the original, a worktree or a thread goes, and the chat's history shows it. A name that lies about its content (`x.png` holding a ZIP) is refused by the first bytes; `upload_deny_ext` (programs) is refused by name.
+
+**From the agent**: a line `[[console:attachment]] {"path": "/abs/report.pdf", "name": "report.pdf"}` in an answer of Claude or Codex, in a chat, a thread or a main session; several lines, several files (at most `attach_max`). Every engine is told so in its rules: a file the owner asks for is given with the line, never only as a path. The console takes the line out, checks the file, copies it and tells the agent the result of each in its next message ("Delivered: …" or "NOT delivered: … reason"); the agent says it gave a file only after that. A thread gets its receipts before it reports completion, and its summary tells the main session what was delivered. A thread's file also shows in its main chat with the thread's name. Allowed: a regular, non-empty file up to `attach_mb`, inside the session's project folders, its own folder, the chat's working copies or `attach_dirs`; symlinks are resolved first. Never: the console's folder, `~/.claude`, `~/.codex`, `.ssh`, `.gnupg`, `.aws`, `.kube`, `.config/dalan`, `.env*`, `auth.json`, `credentials*`, `id_rsa*`, `id_ed25519*`, `*.pem`, `*.key`, `.netrc`, `.npmrc`, `.pypirc`, `*.kdbx`.
+
+**Download**: `GET /api/file?id=` needs the console login and a chat the owner may open. Only a PNG, JPEG, GIF, WebP or PDF (by its first bytes) can be `inline=1`; anything else, SVG and HTML included, is an attachment (`application/octet-stream`, `nosniff`, `Content-Security-Policy: sandbox`). The page never sees a real path. The chat shows a picture (tap: large, zoom, full screen), a PDF (preview, Open, Download) or a card (icon, kind, size, Download); Share uses the device's share sheet. Open **Files** from 📎 in the main chat or ⋯ in other chats. It lists every file of the chat, received and sent. The store is capped by `files_total_mb` (the oldest go first) and `files_keep_days` (0 = forever).
+
 ### Memory (CON-33, CON-34, CON-105, CON-106, CON-164)
 
 The console keeps one memory for every account and engine: rules and facts, each for all projects or one project.
@@ -452,7 +459,10 @@ Defaults:
 | `shell_enabled` | true | The 🐚 Shell |
 | `shell_reauth` | 600 s | A new shell needs a passkey login newer than this |
 | `shell_idle` | 900 s | When no page has watched any shell this long, all shells are closed |
-| `upload_mb` | 20 | Largest upload; uploads are kept 7 days |
+| `upload_mb` | 20 | Largest upload |
+| `upload_max_files`, `upload_deny_ext` | 10, exe dll msi scr com apk dmg sys vbs | Files in one message; extensions that are never taken (CON-384) |
+| `attach_mb`, `attach_max`, `attach_dirs` | 50, 10, [] | The biggest file an agent may attach, files in one answer, more folders it may attach from (CON-382, CON-383) |
+| `files_keep_days`, `files_total_mb` | 0 (forever), 5000 | How long the file store keeps a file; its cap including editable copies, the oldest go first (CON-381) |
 | `upload_chunk_kb`, `upload_tries`, `upload_backoff`, `upload_wait`, `upload_keep` | 256, 5, 1 s, 90 s, 600 s | An upload goes in pieces; a failed piece is tried again from the console's offset after the backoff (doubled each time), this many times in a row; one piece's time; an unfinished upload stays in memory this long (CON-304) |
 | `upload_read_timeout` | 30 s | The console waits this long for the next bytes of an upload; then the piece is dropped and the page goes on from the console's offset (CON-306) |
 | `account_order` | `{claude: [], codex: [], local: []}` | The owner's order of each engine's accounts in AI accounts and every account menu; new accounts come last (CON-303); `local`: the local models (`ollama:` ids), always after the online accounts (CON-310) |
@@ -588,7 +598,9 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/audit` | The last audit lines |
 | GET `/sse/chat`, `/sse/term` | Event streams of a chat and of a terminal |
 | POST `/api/stream` | The page's messages to its open stream (send, answer a permission, interrupt) |
-| POST `/api/upload` | Upload a file for Claude to read. A photo up to `image_mb` stays in memory and answers `{image}`; any other file is saved and answers `{path}` (CON-54). With `id`, `offset` and `total` the body is one piece: `{offset}` until the last piece, HTTP 409 `{offset}` when the console has another offset (CON-304) |
+| POST `/api/upload` | Upload a file for Claude or Codex to read. Every file is copied into the file store and answers `{id, link, name, size}` (a photo up to `image_mb` also `{image}` for Claude's image block), never a path (CON-54, CON-381). With `id`, `offset` and `total` the body is one piece: `{offset}` until the last piece, HTTP 409 `{offset}` when the console has another offset (CON-304) |
+| GET `/api/file` | A stored file: `?id=`, with `&inline=1` only for a picture or PDF (CON-385) |
+| GET `/api/files` | `?sid=`: a chat's files, newest first (CON-387) |
 | GET `/api/image` | A photo: `?id=` from memory (an hour), or `?sid=&ref=line.block` from an allowed session's transcript (CON-54) |
 | POST `/api/settings` | Projects, the default account (`default_account` or `default_codex_account`, which also sets the default engine, CON-321), thread defaults (CON-121) |
 | POST `/api/logout` | Sign out (CON-80): ends the `ac_session` cookie, audited; answers `next`, `/.dalan/logout` behind Dalan, else `./` |

@@ -44,6 +44,7 @@ TMP = Path(tempfile.mkdtemp())
 HOME = TMP / "home"
 CONSOLE = HOME / ".config/dalan/console"
 WORK, OUTSIDE = TMP / "work", TMP / "outside"
+FILES = HOME / ".local/share/dalan/console-files"  # CON-381
 SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 SID_OUT = "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee"
 SID_PR = "99999999-bbbb-cccc-dddd-eeeeeeeeeeee"  # CON-92..94: its own session, so a chat the console opens disturbs no other test
@@ -1158,14 +1159,218 @@ if sys.stdin.readline().strip() == "apply":
         self.assertTrue(list((TMP / "projects").rglob(f"{ids[2]}.jsonl")))
         self.assertEqual(self.post("/api/sessions/bulk", {"sids": ids, "action": "nope"}, h, csrf)[0], 400)
 
-    def test_upload_goes_to_the_uploads_folder(self):
+    # Rule: CON-381
+    def test_upload_goes_to_the_file_store(self):
         h, csrf = self.login()
-        status, _, data = self.req("POST", "/api/upload?name=../x%20y.png", {**h, "X-CSRF": csrf}, b"PNGDATA")
+        status, _, data = self.req("POST", "/api/upload?name=../x%20y.txt", {**h, "X-CSRF": csrf}, b"hello")
         self.assertEqual(status, 200)
-        p = Path(json.loads(data)["path"])
-        self.assertEqual(p.parent, HOME / ".cache/dalan/console-uploads")
-        self.assertTrue(p.name.endswith("-x_y.png"))
-        self.assertEqual((p.read_bytes(), stat.S_IMODE(p.stat().st_mode)), (b"PNGDATA", 0o600))
+        up = json.loads(data)
+        self.assertNotIn("path", up)  # the page never learns the real path
+        self.assertEqual((up["name"], up["link"]), ("x_y.txt", "api/file?id=" + up["id"]))
+        p = FILES / up["id"] / "x_y.txt"
+        self.assertEqual((p.read_bytes(), stat.S_IMODE(p.stat().st_mode)), (b"hello", 0o600))
+        p.write_bytes(b"edited by the agent")
+        self.assertEqual(self.req("GET", "/" + up["link"], h)[2], b"hello")
+
+    # Rules: CON-381, CON-384, CON-385
+    def test_files_come_back_only_as_downloads_unless_they_are_safe_pictures_or_pdfs(self):
+        h, csrf = self.login()
+        H = {**h, "X-CSRF": csrf}
+        png = b"\x89PNG\r\n\x1a\n" + os.urandom(80)
+        pdf = b"%PDF-1.4\n" + os.urandom(80)
+        put = lambda name, data: self.req("POST", f"/api/upload?name={name}", H, data)
+        # a text file: a download, never shown, nothing guessed from its content
+        st, _, d = put("notes.txt", b"hello")
+        up = json.loads(d)
+        st, r, body = self.req("GET", "/" + up["link"], h)
+        self.assertEqual((st, body, r.getheader("Content-Type")), (200, b"hello", "application/octet-stream"))
+        self.assertTrue(r.getheader("Content-Disposition").startswith("attachment;"))
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertIn("sandbox", r.getheader("Content-Security-Policy"))
+        self.assertNotEqual(self.req("GET", "/" + up["link"], self.gw())[0], 200)  # only a signed-in page
+        self.assertEqual(self.req("GET", "/api/file?id=0123456789abcdef", h)[0], 404)
+        self.assertEqual(self.req("GET", "/api/file?id=../../etc/passwd", h)[0], 404)
+        # HTML (and SVG) never run: inline is ignored for them
+        st, _, d = put("page.html", b"<script>alert(1)</script>")
+        st, r, _ = self.req("GET", "/" + json.loads(d)["link"] + "&inline=1", h)
+        self.assertEqual((st, r.getheader("Content-Type")), (200, "application/octet-stream"))
+        self.assertTrue(r.getheader("Content-Disposition").startswith("attachment;"))
+        # a picture and a PDF may show inline, with their own type
+        st, _, d = put("pic.png", png)
+        st, r, body = self.req("GET", "/" + json.loads(d)["link"] + "&inline=1", h)
+        self.assertEqual((st, body, r.getheader("Content-Type")), (200, png, "image/png"))
+        self.assertTrue(r.getheader("Content-Disposition").startswith("inline;"))
+        st, _, d = put("doc.pdf", pdf)
+        self.assertEqual(st, 200)
+        st, r, body = self.req("GET", "/" + json.loads(d)["link"] + "&inline=1", h)
+        self.assertEqual((st, body, r.getheader("Content-Type")), (200, pdf, "application/pdf"))
+        # the name must not lie about the content; programs are not taken
+        for name, data in (("x.png", b"PK\x03\x04zip"), ("x.pdf", b"hello"), ("x.zip", b"hello"), ("x.json", b"{\x00}"), ("setup.exe", b"MZ")):
+            st, _, d = put(name, data)
+            self.assertEqual(st, 400, name)
+            self.assertTrue("not match" in json.loads(d)["error"] or "not accepted" in json.loads(d)["error"], name)
+        # the limits are settings
+        self.assertEqual(self.post("/api/settings", {"attach_mb": 0}, h, csrf)[0], 400)
+        self.assertEqual(self.post("/api/settings", {"attach_mb": 50, "attach_max": 10, "upload_max_files": 10, "files_keep_days": 0, "files_total_mb": 5000}, h, csrf)[0], 200)
+
+    # Rules: CON-381, CON-382, CON-383
+    def test_an_agent_gives_files_with_the_attachment_line_and_hears_the_result(self):
+        FSID = "facefacf-1111-cccc-dddd-eeeeeeeeeeee"
+        transcript(FSID, WORK, "give me files")
+        out = WORK / "out"
+        out.mkdir(exist_ok=True)
+        pdf, png = b"%PDF-1.4\n" + os.urandom(60), b"\x89PNG\r\n\x1a\n" + os.urandom(60)
+        (out / "report.pdf").write_bytes(pdf)
+        (out / "chart.png").write_bytes(png)
+        (out / ".env").write_text("SECRET=1")
+        (out / "lie.png").write_bytes(b"PK\x03\x04zip")
+        (OUTSIDE / "x.txt").write_text("outside")
+        link = out / "link.txt"
+        link.unlink(missing_ok=True)
+        link.symlink_to(OUTSIDE / "x.txt")
+        line = lambda path, name="": "\\n[[console:attachment]] " + json.dumps({"path": str(path), "name": name} if name else {"path": str(path)})
+        h, csrf = self.login()
+        s, _, _ = self.chat(sid=FSID, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "f1", "text": "say Here you go" + line(out / "report.pdf", "report.pdf") + line(out / "chart.png")})
+            said, events = s.until(lambda e: e.get("t") == "assistant" and e.get("files"))
+            streamed = "".join(e["text"] for e in events if e.get("t") == "delta")
+            self.assertIn("Here you go", streamed)
+            self.assertNotIn(str(WORK), streamed)
+            self.assertNotIn("[[console:", streamed)
+            self.assertEqual(said["text"], "Here you go")  # the lines are taken out
+            self.assertEqual([(f["name"], f["kind"], f["dir"]) for f in said["files"]], [("report.pdf", "pdf", "out"), ("chart.png", "image", "out")])
+            self.assertNotIn(str(WORK), json.dumps(said))  # the real path never reaches the page
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")  # the agent hears the result of each
+            self.assertIn("Delivered: report.pdf", told["text"])
+            self.assertIn("Delivered: chart.png", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+            # the copy outlives the original
+            (out / "report.pdf").unlink()
+            st, r, body = self.req("GET", "/" + said["files"][0]["link"] + "&inline=1", h)
+            self.assertEqual((st, body, r.getheader("Content-Type")), (200, pdf, "application/pdf"))
+            # the chat's list: both, newest first, with no path
+            _, _, raw = self.req("GET", f"/api/files?sid={FSID}", h)
+            names = [f["name"] for f in json.loads(raw)["files"]]
+            self.assertEqual(names, ["chart.png", "report.pdf"])
+            self.assertNotIn(str(WORK), raw.decode())
+            # refused, each with its reason; nothing is attached
+            bad = [(out / ".env", "secret"), (link, "allowed folders"), (OUTSIDE / "x.txt", "allowed folders"), (out / "lie.png", "not match"),
+                   (out / "missing.pdf", "no such file"), (Path("rel.pdf"), "absolute")]
+            s.send({"t": "send", "id": "f2", "text": "say Nope" + "".join(line(p) for p, _ in bad)})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "Nope")
+            self.assertFalse(said.get("files"))
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "NOT delivered" in e.get("text", ""))
+            self.assertEqual(told["text"].count("NOT delivered"), len(bad))
+            for _, why in bad:
+                self.assertIn(why, told["text"])
+            s.until(lambda e: e.get("t") == "done")
+            # the history shows the files again, with no raw line (the transcript has the line the agent wrote)
+            d = TMP / "projects" / str(WORK).replace("/", "-")
+            row = {"type": "assistant", "cwd": str(WORK), "message": {"content": [{"type": "text", "text": "Here you go" + line(out / "report.pdf", "report.pdf").replace("\\n", "\n")}]}}
+            with (d / f"{FSID}.jsonl").open("a") as w:
+                w.write(json.dumps(row) + "\n")
+            items = json.loads(self.req("GET", f"/api/history?sid={FSID}", h)[2])["items"]
+            got = next(i for i in items if i.get("kind") == "assistant" and i["text"] == "Here you go" and i.get("files"))
+            self.assertEqual([f["name"] for f in got["files"]], ["report.pdf"])
+            self.assertNotIn("[[console:attachment]]", json.dumps([i for i in items if i.get("kind") == "assistant"]))  # (the owner's own "say" messages hold it)
+            # the owner's file: its line becomes a card
+            up = json.loads(self.req("POST", "/api/upload?name=data.csv", {**h, "X-CSRF": csrf}, b"a,b\n1,2\n")[2])
+            urow = {"type": "user", "cwd": str(WORK), "sessionId": FSID, "message": {"role": "user", "content": "see this\n\nAttached file: " + str(FILES / up["id"] / "data.csv")}}
+            with (d / f"{FSID}.jsonl").open("a") as w:
+                w.write(json.dumps(urow) + "\n")
+            items = json.loads(self.req("GET", f"/api/history?sid={FSID}", h)[2])["items"]
+            got = next(i for i in items if i.get("kind") == "user" and i["text"] == "see this")
+            self.assertEqual([f["name"] for f in got["files"]], ["data.csv"])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rules: CON-382, CON-383
+    def test_a_file_a_thread_makes_shows_in_its_main_chat_and_the_limits_are_settings(self):
+        main = "fa11fa11-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the files")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_mode": "acceptEdits"})
+        out = WORK / "out"
+        out.mkdir(exist_ok=True)
+        zipped = b"PK\x03\x04" + os.urandom(40)
+        (out / "bundle.zip").write_bytes(zipped)
+        h, _ = self.login()
+        s, _, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "tf1", "text": f"thread Files|worker filez attach {out / 'bundle.zip'}"})
+            got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"), timeout=30)  # the thread's file, in the main chat
+            self.assertEqual([(f["name"], f["from"]) for f in got["files"]], [("bundle.zip", "Files")])
+            self.assertEqual(got["text"], "")
+            done, _ = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=30)
+            self.assertIn("bundle.zip", done["summary"])  # the main session hears what was delivered
+            audit = json.loads(self.req("GET", "/api/audit?n=300", h)[2])
+            registration = next(e for e in audit if e.get("event") == "attachment" and e.get("id") == got["files"][0]["id"])
+            self.assertTrue(any(e.get("event") == "prompt" and e.get("sid") == registration["sid"] and
+                                "Delivered: bundle.zip" in e.get("text", "") for e in audit))
+            self.assertEqual(self.req("GET", "/" + got["files"][0]["link"], h)[2], zipped)
+            names = [f["name"] for f in json.loads(self.req("GET", f"/api/files?sid={main}", h)[2])["files"]]
+            self.assertEqual(names, ["bundle.zip"])
+            # the history of the main chat has it as its own item
+            items = json.loads(self.req("GET", f"/api/history?sid={main}", h)[2])["items"]
+            self.assertTrue(any(i.get("kind") == "files" and i["files"][0]["name"] == "bundle.zip" for i in items))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-382
+    def test_every_engine_is_told_to_give_files_with_the_attachment_line(self):
+        s, _, _ = self.chat(sid=SID, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            argv = argv_of(lambda a: SID in a and "--append-system-prompt" in a)
+            self.assertIn("[[console:attachment]]", argv[argv.index("--append-system-prompt") + 1])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        (TMP / "codex.log").write_text("")
+        s, _, _ = self.chat(sid=SID, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+            s.send({"t": "send", "text": "make a report"})
+            s.until(lambda e: e.get("t") == "done")
+            prompt = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["prompt"]
+            self.assertIn("[[console:attachment]]", prompt)
+            self.back_to_claude(s)
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rules: CON-382, CON-384
+    def test_codex_gets_an_upload_and_receives_the_result_of_its_attachment(self):
+        sid = "fa11fa12-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "read my upload")
+        (TMP / "codex.log").write_text("")
+        h, csrf = self.login()
+        data = b"%PDF-1.4\n" + os.urandom(40)
+        status, _, raw = self.req("POST", "/api/upload?name=codex.pdf", {**h, "X-CSRF": csrf}, data)
+        self.assertEqual(status, 200)
+        up = json.loads(raw)
+        path = FILES / up["id"] / up["name"]
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+            marker = "[[console:attachment]] " + json.dumps({"path": str(path), "name": "copy.pdf"})
+            s.send({"t": "send", "id": "codex-files", "text": "say Here is the PDF\\n" + marker, "images": [up["link"]]})
+            got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"))
+            self.assertEqual(got["text"], "Here is the PDF")
+            self.assertEqual(self.req("GET", "/" + got["files"][0]["link"], h)[2], data)
+            receipt, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            self.assertIn("Delivered: copy.pdf", receipt["text"])
+            s.until(lambda e: e.get("t") == "done")
+            prompts = [json.loads(row).get("prompt", "") for row in (TMP / "codex.log").read_text().splitlines()]
+            self.assertTrue(any(f"Attached file: {path}" in prompt for prompt in prompts))
+            self.assertTrue(any("Delivered: copy.pdf" in prompt for prompt in prompts))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-304
     def test_an_upload_in_pieces_goes_on_from_the_console_offset(self):
@@ -1199,11 +1404,11 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # pieces never on disk
         self.assertEqual(piece(2000, png[2000:])[0], 409)  # finished: a new upload must start at 0
         # a file in pieces lands in the uploads folder whole
-        fid, doc = os.urandom(12).hex(), b"%PDF" + os.urandom(1500)
+        fid, doc = os.urandom(12).hex(), b"%PDF-" + os.urandom(1500)
         total = len(doc)
         self.assertEqual(piece(0, doc[:800], fid, "a.pdf")[0], 200)
         st, _, d = piece(800, doc[800:], fid, "a.pdf")
-        self.assertEqual((st, Path(json.loads(d)["path"]).read_bytes()), (200, doc))
+        self.assertEqual((st, self.req("GET", "/" + json.loads(d)["link"], h)[2]), (200, doc))
         # a bad id or a piece past the end
         self.assertEqual(piece(0, b"x", "nope")[0], 400)
         self.assertEqual(self.req("POST", f"/api/upload?id={os.urandom(12).hex()}&offset=10&total=5", H, b"xx")[0], 400)
@@ -1215,7 +1420,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(self.post("/api/settings", {"upload_read_timeout": 2}, h, csrf)[0], 200)
         self.assertEqual(self.post("/api/settings", {"upload_read_timeout": 0}, h, csrf)[0], 400)
         try:
-            doc = b"%PDF" + os.urandom(4000)
+            doc = b"%PDF-" + os.urandom(4000)
             uid, total = os.urandom(12).hex(), len(doc)
             piece = lambda off, data: self.req("POST", f"/api/upload?name=q.pdf&id={uid}&offset={off}&total={total}", H, data)
             self.assertEqual(piece(0, doc[:1500])[0], 200)
@@ -1239,7 +1444,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual((st, json.loads(d)["offset"]), (409, 1500))
             self.assertEqual(piece(1500, doc[1500:3000])[0], 200)
             st, _, d = piece(3000, doc[3000:])
-            self.assertEqual((st, Path(json.loads(d)["path"]).read_bytes()), (200, doc))  # whole, from the last byte the console had
+            self.assertEqual((st, self.req("GET", "/" + json.loads(d)["link"], h)[2]), (200, doc))  # whole, from the last byte the console had
         finally:
             self.post("/api/settings", {"upload_read_timeout": 30}, h, csrf)
 
@@ -1248,7 +1453,7 @@ if sys.stdin.readline().strip() == "apply":
         h, csrf = self.login()
         _, _, data = self.req("GET", "/api/state", h)
         st = json.loads(data)
-        self.assertEqual(st["upload"], {"chunk_kb": 256, "tries": 5, "backoff": 1, "wait": 90})
+        self.assertEqual(st["upload"], {"chunk_kb": 256, "tries": 5, "backoff": 1, "wait": 90, "max_files": 10})
         self.assertEqual(st["account_order"], {"claude": [], "codex": [], "local": []})
         status, r = self.post("/api/settings", {"account_order": {"claude": ["work", "gone", "work"]}}, h, csrf)
         self.assertEqual((status, r["account_order"]), (200, {"claude": ["work", "gone"], "codex": [], "local": []}))
@@ -1263,6 +1468,8 @@ if sys.stdin.readline().strip() == "apply":
 
     # Rule: CON-54
     def test_a_photo_stays_in_memory_and_goes_as_an_image_block(self):
+        fsid = "fa11fa13-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(fsid, WORK, "photo history")
         h, csrf = self.login()
         png = b"\x89PNG\r\n\x1a\n" + os.urandom(200)
         uploads = HOME / ".cache/dalan/console-uploads"
@@ -1272,24 +1479,31 @@ if sys.stdin.readline().strip() == "apply":
         up = json.loads(data)
         self.assertNotIn("path", up)
         self.assertTrue(up["image"].startswith("api/image?id="))
-        self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # nothing on disk
+        self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # the legacy cache stays empty
         status, r, body = self.req("GET", "/" + up["image"], h)
         self.assertEqual((status, r.getheader("Content-Type"), body), (200, "image/png", png))
         self.assertNotEqual(self.req("GET", "/" + up["image"], self.gw())[0], 200)  # only a signed-in page
         self.assertEqual(self.req("GET", "/api/image?id=nope", h)[0], 404)
         # Claude gets the text and an image block; the bubble gets the photo, the text no path
         (TMP / "fake.log").write_text("")
-        s, _, _ = self.chat(sid=SID, account="pc")
+        s, _, _ = self.chat(sid=fsid, account="pc")
         s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "look", "images": [up["image"]]})
         ev, _ = s.until(lambda e: e.get("t") == "user")
-        self.assertEqual((ev["text"], ev["images"]), ("look", [up["image"]]))
+        self.assertEqual((ev["text"], ev["images"]), ("look", [f"api/file?id={up['id']}&inline=1"]))  # CON-381: the picture stays, from the store
         ev, _ = s.until(lambda e: e.get("t") == "assistant")
-        self.assertEqual(ev["text"], f"got look image/png:{len(base64.b64encode(png))}")
+        self.assertEqual(ev["text"], f"got look\n\nAttached file: paste.png image/png:{len(base64.b64encode(png))}")
         sent = next(x for x in fake_log() if isinstance((x.get("message") or {}).get("content"), list))["message"]["content"]
         self.assertEqual(sent[1], {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png).decode()}})
         self.assertNotIn("console-uploads", json.dumps(sent))
         s.until(lambda e: e.get("t") == "done")
+        # CON-54, CON-381: history shows one photo, even with a transcript image and a stored file.
+        folder = TMP / "projects" / str(WORK).replace("/", "-")
+        with (folder / f"{fsid}.jsonl").open("a") as w:
+            w.write(json.dumps({"type": "user", "cwd": str(WORK), "sessionId": fsid, "message": {"role": "user", "content": sent}}) + "\n")
+        history = json.loads(self.req("GET", f"/api/history?sid={fsid}", h)[2])["items"]
+        photo = next(i for i in history if i.get("text") == "look")
+        self.assertEqual(len(photo.get("images", [])) + len(photo.get("files", [])), 1)
         # Codex: a 0600 temp file for the turn, gone after it
         (TMP / "codex.log").write_text("")
         s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
@@ -1299,7 +1513,7 @@ if sys.stdin.readline().strip() == "apply":
         got = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["images"]
         self.assertEqual([(g["mode"], g["bytes"]) for g in got], [("0o600", png.hex())])
         self.assertFalse(Path(got[0]["path"]).exists())
-        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
+        self.back_to_claude(s)
         s.send({"t": "close"})
         s.close()
 
