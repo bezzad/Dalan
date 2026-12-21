@@ -731,7 +731,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
 }
 
 // CON-374: the reasoning gauge sits between Summarize and clear and the model, never on Send, on a phone, a narrow phone and landscape.
-for (const lang of ["en", "fa"] as const) for (const [width, height] of [[320, 640], [390, 844], [740, 360]]) {
+for (const lang of ["en", "fa"] as const) for (const [width, height] of [[320, 640], [360, 740], [390, 844], [740, 360]]) {
   test(`CON-374 the reasoning gauge sits before the model (${lang}, ${width}x${height})`, async ({ page }) => {
     await openConsole(page, lang, "/console/", width);
     await page.setViewportSize({ width, height });
@@ -767,6 +767,20 @@ for (const lang of ["en", "fa"] as const) for (const [width, height] of [[320, 6
         return out;
       });
       expect(order).toEqual([]);
+      // CON-380: no two buttons of the bar touch; Send stays further from the model chip
+      const gaps = await page.evaluate(() => {
+        const vis = [...document.querySelectorAll(".composer-tools button")].filter((el) => {
+          const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0;
+        }).map((el) => ({ id: el.id || el.className, r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
+        const out: string[] = [];
+        for (let i = 1; i < vis.length; i++) {
+          const gap = vis[i].r.left - vis[i - 1].r.right;
+          const need = /send|stop/.test(vis[i].id) && /model/.test(vis[i - 1].id) ? 15 : 7;
+          if (gap < need) out.push(`${vis[i - 1].id} and ${vis[i].id} are ${gap}px apart`);
+        }
+        return out;
+      });
+      expect(gaps).toEqual([]);
       expect(await problems(page, {
         groups: [
           { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear, #btn-effort" },
