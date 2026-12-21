@@ -362,7 +362,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator(".console-list > li")).toHaveCount(2);
     expect(await problems(page, { rows: [".console-list > li"] }), "consoles").toEqual([]);
     // In each row the name block and the state badge sit on one centre line.
-    expect(await page.locator(".console-row .line").evaluateAll(lines => lines.flatMap(line => {
+    expect(await page.locator(".console-list > li > .line").evaluateAll(lines => lines.flatMap(line => {
       const mid = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
       return Math.abs(mid(line.querySelector(".who")!) - mid(line.querySelector(".badge")!)) > 1 ? [line.textContent] : [];
     })), "consoles badge line").toEqual([]);
