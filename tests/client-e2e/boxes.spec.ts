@@ -44,7 +44,7 @@ const tooClose = (page: Page) => page.evaluate(([selector, gap]) => {
     if (!seen(box) || floating.some(each => each.contains(box))) continue;
     const b = box.getBoundingClientRect();
     for (const other of all) {
-      if (other.contains(box) || box.contains(other) || !seen(other) || floating.some(each => each.contains(other))) continue;
+      if (other.contains(box) || box.contains(other) || !seen(other) || other.closest("details:not([open]) > :not(summary)") || floating.some(each => each.contains(other))) continue;
       const o = other.getBoundingClientRect();
       const dx = Math.max(o.left - b.right, b.left - o.right), dy = Math.max(o.top - b.bottom, b.top - o.bottom);
       if (dx < gap && dy < gap) found.push(`${label(box)} is ${Math.round(Math.max(dx, dy))}px from ${label(other)}`);

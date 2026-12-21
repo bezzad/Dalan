@@ -74,7 +74,7 @@ test("CLI-183 My bots shows a builder with no console the console card and Insta
   for (const lang of ["fa", "en"] as const) assert.match(texts[lang].consoleCardText, /passkey/);
 });
 
-test("CLI-195 My consoles: the lock command is under its sentence in a note box, the state is a badge, the help is said once", () => {
+test("CLI-195 CLI-196 My consoles: the lock command is under its sentence in a note box, the state is a badge, the help is said once", () => {
   const page = source("../src/consoles.ts");
   assert.match(page, /class: "note-box console-lock"/);
   assert.doesNotMatch(page, /class: "waiting"/);

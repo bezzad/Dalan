@@ -1,4 +1,4 @@
-// Rules: CLI-195
+// Rules: CLI-195, CLI-196
 // My consoles in a real browser, both languages, both themes, at 320px, 360x740, 740x360 and a computer: the lock command is
 // on its own line under its sentence, as wide as its box, and readable; the state is a badge; the help is said once; the card
 // has no empty gap on top.
@@ -50,7 +50,7 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
 }
 
 for (const lang of ["en", "fa"] as const) {
-  test(`CLI-195 the state is a badge, the help is said once, and the card has no empty top (${lang})`, async ({ page }) => {
+  test(`CLI-196 the state is a badge, the help is said once, and the card has no empty top (${lang})`, async ({ page }) => {
     await open(page, lang, "dark", 360, 740);
     const rows = page.locator(".console-list > li");
     await expect(rows).toHaveCount(3);
