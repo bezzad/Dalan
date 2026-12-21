@@ -27,16 +27,21 @@ never a button and never a glyph that looks like one.
 ## MODIFIED Requirements
 
 ### Requirement: CON-121 Defaults for the main session and for threads
-⚙︎ Settings → Models SHALL have two parts, Main chat defaults (the default model, effort and permissions) and Child threads
-(engine, model, effort and permissions). The parent part SHALL be the default of the sessions the owner starts; the
-threads part SHALL be the setup of every new thread (`thread_engine`, `thread_model`, `thread_effort`, `thread_mode`, and
-the `threads` switch, on). Both SHALL be kept on the PC (CON-142). A chat or thread changes its own model from its bar
+⚙︎ Settings → Models SHALL have two parts, Main chat defaults (the permissions of new sessions) and Child threads (the
+`threads` switch, engine and permissions: `thread_engine`, `thread_mode`). There SHALL be no default model or effort for
+sessions or threads: the owner picks a session's model in its chat, and a thread's model and effort come from its main
+session (CON-375). Both parts SHALL be kept on the PC (CON-142). A chat or thread changes its own model from its bar
 (CON-120).
 
 #### Scenario: Sonnet talks, Opus works
-- **GIVEN** the main part's model is `claude-sonnet-5-5` and the threads part's is `claude-opus-5-5`
-- **WHEN** the owner starts a session and it hands a task to a thread
+- **GIVEN** the owner picks `claude-sonnet-5-5` in the main chat
+- **WHEN** it hands a task with `"model": "claude-opus-5-5"`
 - **THEN** the session runs with `--model claude-sonnet-5-5` and the thread with `--model claude-opus-5-5`
+
+#### Scenario: The thread takes the main chat's model
+- **GIVEN** the owner picks `claude-sonnet-5-5` in a project's main chat
+- **WHEN** it hands a task to a thread without a model
+- **THEN** the thread runs with `--model claude-sonnet-5-5`
 
 ### Requirement: CON-181 The Chat tab holds general chats
 As in the approved design, the Chat tab SHALL list general chats, never a project's main session or a thread. New chat
@@ -57,8 +62,8 @@ anything…" in its box. In Persian the tab is «گفت‌وگو».
 ### Requirement: CON-183 General and Models as the approved design
 Settings → General's Workspace SHALL hold "Project details" with a small Manage project button, which opens that project
 in Projects (the new project form when there is none), then "Terminal access". There SHALL be no Chat page: its parts
-SHALL be in Models as "Main chat defaults" and "Child threads", and `#settings/chat` SHALL open Models. The menu SHALL use
-the design's icons.
+SHALL be in Models as "Main chat defaults" (permissions) and "Child threads", and `#settings/chat` SHALL open Models. The
+menu SHALL use the design's icons.
 
 #### Scenario: Manage project
 - **WHEN** the owner presses Manage project in General
