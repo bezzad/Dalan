@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Dalan.WebConsole;
 
 /// <summary>CON-380..CON-386: the console's own copy of every file of a chat (uploaded from the page, or attached by an agent
-/// with <see cref="Marker"/>), kept under <see cref="Paths.Files"/>/&lt;id&gt;/ with a `meta.json`. The page only ever sees an id and
+/// with <see cref="Marker"/>), kept under <see cref="Paths.Files"/>/&lt;id&gt;/, its index in the console folder. The page only ever sees an id and
 /// a link (`api/file?id=…`), never the real path.</summary>
 static partial class Files
 {
@@ -34,13 +34,18 @@ static partial class Files
     static Dictionary<string, JsonObject>? index;
     public static string Root => Policy.Real(Paths.Dir(Paths.Files));
 
+    /// <summary>The index lives in the console's own folder, which no agent may read or write: an agent can reach the copies
+    /// (they are its inputs) but never change what the page serves for them.</summary>
+    static string MetaDir => Paths.Dir(Path.Combine(Paths.Home, "files"));
+    static string MetaOf(string id) => Path.Combine(MetaDir, id + ".json");
+
     // ---- the index -------------------------------------------------------------------------------------------------
     static Dictionary<string, JsonObject> Index()
     {
         if (index != null) return index;
         index = new();
-        foreach (var d in Directory.EnumerateDirectories(Root))
-            if (Id().IsMatch(Path.GetFileName(d)) && J.Obj(SafeRead(Path.Combine(d, "meta.json"))) is { } m) index[m.Str("id")] = m;
+        foreach (var f in Directory.EnumerateFiles(MetaDir, "*.json"))
+            if (Id().IsMatch(Path.GetFileNameWithoutExtension(f)) && J.Obj(SafeRead(f)) is { } m && m.Str("id") == Path.GetFileNameWithoutExtension(f)) index[m.Str("id")] = m;
         return index;
     }
 
@@ -48,7 +53,7 @@ static partial class Files
 
     public static void Forget() { lock (Gate) index = null; }  // a test or a restart reads the folder again
 
-    static void Write(JsonObject m) => Paths.WriteAtomic(Path.Combine(Root, m.Str("id"), "meta.json"), Encoding.UTF8.GetBytes(J.Dump(m)));
+    static void Write(JsonObject m) => Paths.WriteAtomic(MetaOf(m.Str("id")), Encoding.UTF8.GetBytes(J.Dump(m)));
 
     public static JsonObject? Get(string? id)
     {
@@ -57,7 +62,7 @@ static partial class Files
     }
 
     /// <summary>The copy's real path (only the console uses it).</summary>
-    public static string PathOf(JsonObject m) => Path.Combine(Root, m.Str("id"), m.Str("file"));
+    public static string PathOf(JsonObject m) => Path.Combine(Root, m.Str("id"), Path.GetFileName(m.Str("file")));
 
     public static bool IsLink(string? l) => l != null && l.StartsWith(Link, StringComparison.Ordinal);
     public static string IdOf(string l) => l[Link.Length..].Split('&')[0];
@@ -153,7 +158,7 @@ static partial class Files
     static void Drop(string id)
     {
         lock (Gate) Index().Remove(id);
-        try { Directory.Delete(Path.Combine(Root, id), true); } catch (IOException) { }
+        try { Directory.Delete(Path.Combine(Root, id), true); File.Delete(MetaOf(id)); } catch (IOException) { }
     }
 
     /// <summary>CON-380: files older than files_keep_days go, then the oldest while the store is over files_total_mb. `keep` stays.</summary>
@@ -362,7 +367,8 @@ static partial class Files
     public static void Serve(Request r)
     {
         var m = Get(r.Q1("id"));
-        if (m == null || !File.Exists(PathOf(m))) { r.Error(404, "no such file"); return; }
+        if (m == null || !File.Exists(PathOf(m)) || !Programs.Under(Policy.Real(PathOf(m)), Path.Combine(Root, m.Str("id")), OperatingSystem.IsWindows()) || new FileInfo(PathOf(m)).LinkTarget != null)
+        { r.Error(404, "no such file"); return; }  // a copy that is not a plain file of its own folder is never served
         if (!MayOpen(r.Cfg, m)) { r.Error(403, "this file is of a chat outside the allowed workspace folders"); return; }
         var mime = m.Str("mime");
         var inline = r.Q1("inline") == "1" && InlineType(mime);

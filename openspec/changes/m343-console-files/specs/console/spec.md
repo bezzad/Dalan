@@ -1,12 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CON-380 The console keeps its own copy of every file of a chat
-Every file uploaded from the page and every file an agent attaches SHALL be copied into the console's file store
-(`console-files`, outside the console's own folder), under an id, with its name, type (from its first bytes), size, time,
-direction (received from the owner, or sent by the agent) and the chats it belongs to. The copy SHALL not depend on the
-original: deleting the original, a worktree, a thread, a model switch or a restart SHALL not remove it. A chat SHALL list
-its files (`GET /api/files?sid=`), newest first. `files_total_mb` (5000) SHALL cap the store, the oldest going first,
-and `files_keep_days` (0 = forever) SHALL remove files older than that; a message whose file is gone shows it as gone.
+Every uploaded file and every file an agent attaches SHALL be copied into the console's file store, outside the console's own folder, with its name, type (from its first bytes), size, time, direction and chats. The copy SHALL not depend on the original, a worktree, a thread, the model or a restart. A chat SHALL list its files, newest first. `files_total_mb` (5000) caps the store, the oldest going first; `files_keep_days` (0 = forever) removes older files.
 
 #### Scenario: Original deleted
 - **GIVEN** an agent attached `report.pdf` from a worktree
@@ -18,14 +13,7 @@ and `files_keep_days` (0 = forever) SHALL remove files older than that; a messag
 - **THEN** the oldest files go first and the newest stays
 
 ### Requirement: CON-381 An agent gives a file with the attachment line
-A line `[[console:attachment]] {"path": "/absolute/path/report.pdf", "name": "report.pdf"}` in an answer of Claude or Codex, in a
-chat, a thread or a main session, SHALL be taken out of the shown text and its file attached under that answer; several
-lines attach several files (at most `attach_max`, 10 per answer). The console SHALL tell the agent the result of each
-file in its next message (done with the id, or refused with the reason); an agent SHALL say a file was given only after that
-confirmation. A file a thread attaches SHALL also show in the chat of its main session, with the thread's name, and
-in that chat's file list. The rule SHALL be in the prompt of every engine, thread and main session: a file, image, report,
-document or archive the owner asks for is given with this line, never only a local path. The history SHALL show the
-files again, with no raw line.
+A line `[[console:attachment]] {"path", "name"}` in an answer SHALL be taken out of the shown text and its file shown under the answer, at most `attach_max` per answer. The console SHALL tell the agent each result. Every engine's prompt SHALL say a file the owner asks for is given with this line, never only a path. A thread's file SHALL also show in its main chat.
 
 #### Scenario: Two files
 - **WHEN** an answer has two attachment lines for `report.pdf` and `chart.png`
@@ -40,12 +28,7 @@ files again, with no raw line.
 - **THEN** its main chat shows the file under the thread's name
 
 ### Requirement: CON-382 What an agent may attach
-The path SHALL be resolved (symlinks followed) and SHALL be a regular, non-empty file of at most `attach_mb` (50) MB inside
-the session's project folders, its own working folder, the console's file store, or a folder in `attach_dirs`. The
-console's own folder, the agents' own folders (`~/.claude`, `~/.codex`), `.ssh`, `.gnupg`, `.aws`, `.kube`, `.config/dalan`, and files
-named like secrets (`.env*`, `auth.json`, `credentials*`, `id_rsa*`, `id_ed25519*`, `*.pem`, `*.key`, `.netrc`, `.npmrc`,
-`.pypirc`, `*.kdbx`) SHALL never be attached, in any folder. A type its name claims (png, jpg, gif, webp, pdf, zip, docx, xlsx,
-pptx, or text) SHALL match its first bytes. The path SHALL never reach the page: it shows the name.
+The path SHALL resolve (symlinks followed) to a regular, non-empty file of at most `attach_mb` (50) MB inside the session's project folders, its own folder, the file store or `attach_dirs`. Secrets, the console's folder and the agents' own folders SHALL never be attached, in any folder. The type its name claims SHALL match its first bytes. The path SHALL never reach the page.
 
 #### Scenario: Symlink escape
 - **GIVEN** `out/link.txt` in the project is a symlink to `/etc/passwd`
@@ -57,11 +40,7 @@ pptx, or text) SHALL match its first bytes. The path SHALL never reach the page:
 - **THEN** it is refused: the content does not match its type
 
 ### Requirement: CON-383 Uploads of many files for both engines
-The message box SHALL take several files (📎, drop, paste, the phone's camera), at most `upload_max_files` (10) per
-message, of any type but `upload_deny_ext` (programs and installers by default), up to `upload_mb`. Each goes into the file
-store, checked as CON-382's type rule, and sits in the box as a preview with a remove button until sent. The agent SHALL
-get each file's path in the message (`Attached file: <path>`), a photo also as an image block for Claude, so Claude and Codex both
-can read, analyse and, when asked, edit it; the file's folder is readable by them. A file of the message SHALL belong to its chat.
+The box SHALL take several files (📎, drop, paste, camera), at most `upload_max_files` (10), any type but `upload_deny_ext`, up to `upload_mb`, each checked by its first bytes and shown with a remove button until sent. The agent SHALL get each file's path in the message (`Attached file: <path>`), so Claude and Codex can read, analyse and edit it. A sent file SHALL belong to its chat.
 
 #### Scenario: A PDF and a photo
 - **WHEN** the owner sends a PDF and a photo with a question
@@ -72,10 +51,7 @@ can read, analyse and, when asked, edit it; the file's folder is readable by the
 - **THEN** it is refused with a short reason
 
 ### Requirement: CON-384 Downloads are safe
-`GET /api/file?id=` SHALL need the console login and a chat the owner may open; an unknown or removed file SHALL be 404. It
-SHALL send `X-Content-Type-Options: nosniff` and the name as `Content-Disposition`. Only a PNG, JPEG, GIF, WebP or PDF (by its
-first bytes) MAY be shown inline (`inline=1`), with its real type; any other file, SVG and HTML included, SHALL be an attachment as
-`application/octet-stream` with `Content-Security-Policy: sandbox`. No answer SHALL hold the real path. No file SHALL go to another host (Rule 7).
+`GET /api/file?id=` SHALL need the console login and a chat the owner may open, and send `nosniff` and a `Content-Disposition`. Only a PNG, JPEG, GIF, WebP or PDF (by first bytes) MAY be shown inline; anything else, SVG and HTML included, SHALL download as `application/octet-stream` with `Content-Security-Policy: sandbox`. Nothing SHALL go to another host (Rule 7).
 
 #### Scenario: HTML never runs
 - **WHEN** a file `page.html` is opened with `inline=1`
