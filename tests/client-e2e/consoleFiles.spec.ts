@@ -63,7 +63,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
   test(`CON-386 the chat's Files list (${lang}, ${width})`, async ({ page }) => {
     await openChat(page, lang, width);
     await page.route("**/console/api/files**", (route) => route.fulfill({ json: { files: [{ ...FILES[1] }, { ...FILES[0], dir: "in" }] } }));
-    await page.evaluate(`openFiles('aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee')`);
+    await page.evaluate(`void openFiles('aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee')`);  // its promise ends only when the sheet closes
     const sheet = page.locator("dialog.files-sheet");
     await expect(sheet.locator(".file-row")).toHaveCount(2);
     await expect(sheet.locator(".file-row").nth(0)).toContainText("report.pdf");

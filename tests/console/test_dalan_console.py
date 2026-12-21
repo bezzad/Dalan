@@ -1245,7 +1245,7 @@ if sys.stdin.readline().strip() == "apply":
             # the chat's list: both, newest first, with no path
             _, _, raw = self.req("GET", f"/api/files?sid={SID}", h)
             names = [f["name"] for f in json.loads(raw)["files"]]
-            self.assertEqual(sorted(names), ["chart.png", "report.pdf"])
+            self.assertTrue({"chart.png", "report.pdf"} <= set(names))  # (the same session also holds the photo of another test)
             self.assertNotIn(str(WORK), raw.decode())
             # refused, each with its reason; nothing is attached
             bad = [(out / ".env", "secret"), (link, "allowed folders"), (OUTSIDE / "x.txt", "allowed folders"), (out / "lie.png", "not match"),
@@ -1280,7 +1280,7 @@ if sys.stdin.readline().strip() == "apply":
 
     # Rules: CON-381, CON-382
     def test_a_file_a_thread_makes_shows_in_its_main_chat_and_the_limits_are_settings(self):
-        main = "f1f1f1f1-1222-cccc-dddd-eeeeeeeeeeee"
+        main = "f3f3f3f3-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the files")
         self.post("/api/projects/main", {"sid": main})
         self.post("/api/settings", {"threads": True, "thread_mode": "acceptEdits"})
@@ -1402,7 +1402,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual((st, json.loads(d)["offset"]), (409, 1500))
             self.assertEqual(piece(1500, doc[1500:3000])[0], 200)
             st, _, d = piece(3000, doc[3000:])
-            self.assertEqual((st, Path(json.loads(d)["path"]).read_bytes()), (200, doc))  # whole, from the last byte the console had
+            self.assertEqual((st, self.req("GET", "/" + json.loads(d)["link"], h)[2]), (200, doc))  # whole, from the last byte the console had
         finally:
             self.post("/api/settings", {"upload_read_timeout": 30}, h, csrf)
 
