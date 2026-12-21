@@ -1227,7 +1227,7 @@ if sys.stdin.readline().strip() == "apply":
         link.unlink(missing_ok=True)
         link.symlink_to(OUTSIDE / "x.txt")
         line = lambda path, name="": "\\n[[console:attachment]] " + json.dumps({"path": str(path), "name": name} if name else {"path": str(path)})
-        h, _ = self.login()
+        h, csrf = self.login()
         s, _, _ = self.chat(sid=FSID, account="pc")
         try:
             s.until(lambda e: e.get("t") == "state")
@@ -1270,7 +1270,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual([f["name"] for f in got["files"]], ["report.pdf"])
             self.assertNotIn("[[console:attachment]]", json.dumps([i for i in items if i.get("kind") == "assistant"]))  # (the owner's own "say" messages hold it)
             # the owner's file: its line becomes a card
-            up = json.loads(self.req("POST", "/api/upload?name=data.csv", {**h, "X-CSRF": self.login()[1]}, b"a,b\n1,2\n")[2])
+            up = json.loads(self.req("POST", "/api/upload?name=data.csv", {**h, "X-CSRF": csrf}, b"a,b\n1,2\n")[2])
             urow = {"type": "user", "cwd": str(WORK), "sessionId": FSID, "message": {"role": "user", "content": "see this\n\nAttached file: " + str(FILES / up["id"] / "data.csv")}}
             with (d / f"{FSID}.jsonl").open("a") as w:
                 w.write(json.dumps(urow) + "\n")
