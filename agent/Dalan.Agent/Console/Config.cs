@@ -70,7 +70,7 @@ sealed class Cfg(JsonObject raw)
         ["attach_max"] = 10,               // CON-381: files in one answer
         ["attach_dirs"] = new JsonArray(), // CON-382: more folders an agent may attach from (the project folders are always allowed)
         ["upload_max_files"] = 10,         // CON-383: files in one message from the page
-        ["upload_deny_ext"] = new JsonArray("exe", "dll", "msi", "scr", "com", "apk", "dmg", "sys", "vbs"),  // CON-383
+        ["upload_deny_ext"] = J.Arr(["exe", "dll", "msi", "scr", "com", "apk", "dmg", "sys", "vbs"]),  // CON-383
         ["files_keep_days"] = 0,           // CON-380: files older than this go (0 = forever)
         ["files_total_mb"] = 5000,         // CON-380: the store's cap; the oldest go first
         ["upload_read_timeout"] = 30,      // CON-306: seconds the console waits for more bytes of an upload before it drops the line

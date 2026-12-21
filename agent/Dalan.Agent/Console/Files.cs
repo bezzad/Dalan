@@ -293,8 +293,8 @@ static partial class Files
             var p = m.Groups[1].Value.Trim();
             if (!p.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return m.Value;
             var id = p[(root.Length + 1)..].Split(Path.DirectorySeparatorChar)[0];
-            if (Get(id) is not { } e) { found.Add(new JsonObject { ["gone"] = true, ["name"] = CleanName(Path.GetFileName(p)), ["dir"] = "in" }); return ""; }
-            found.Add(View(e));
+            if (Get(id) is not { } e) { found.Add((JsonNode)new JsonObject { ["gone"] = true, ["name"] = CleanName(Path.GetFileName(p)), ["dir"] = "in" }); return ""; }
+            found.Add((JsonNode)View(e));
             return "";
         }).Trim();
         return (rest, found.Count > 0 ? found : null);
@@ -314,7 +314,7 @@ static partial class Files
                     .OrderBy(m => m.Long("at")).FirstOrDefault();
                 if (e == null) continue;
                 used.Add(e.Str("id"));
-                found.Add(View(e));
+                found.Add((JsonNode)View(e));
             }
         return (rest, found.Count > 0 ? found : null);
     }
@@ -363,13 +363,32 @@ static partial class Files
         return sids.Any(s => Sessions.Find(cfg, s) is not { } se || se.Bool("allowed"));
     }
 
+    /// <summary>A copy's bytes, only when it is a plain file of its own folder: neither the folder nor the file is a link, and after it
+    /// is opened the real path is still inside that folder (an agent may write there, so a swapped link is never followed).</summary>
+    static byte[]? ReadPlain(JsonObject m)
+    {
+        var dir = Path.Combine(Root, m.Str("id"));
+        var path = PathOf(m);
+        try
+        {
+            if (new DirectoryInfo(dir).LinkTarget != null || new FileInfo(path).LinkTarget != null) return null;
+            using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (new FileInfo(path).LinkTarget != null || !Programs.Under(Policy.Real(path), dir, OperatingSystem.IsWindows())) return null;
+            var data = new byte[f.Length];
+            f.ReadExactly(data);
+            return data;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>GET /api/file?id=…[&amp;inline=1] (CON-384).</summary>
     public static void Serve(Request r)
     {
         var m = Get(r.Q1("id"));
-        if (m == null || !File.Exists(PathOf(m)) || !Programs.Under(Policy.Real(PathOf(m)), Path.Combine(Root, m.Str("id")), OperatingSystem.IsWindows()) || new FileInfo(PathOf(m)).LinkTarget != null)
-        { r.Error(404, "no such file"); return; }  // a copy that is not a plain file of its own folder is never served
+        if (m == null) { r.Error(404, "no such file"); return; }
         if (!MayOpen(r.Cfg, m)) { r.Error(403, "this file is of a chat outside the allowed workspace folders"); return; }
+        var data = ReadPlain(m);
+        if (data == null) { r.Error(404, "no such file"); return; }
         var mime = m.Str("mime");
         var inline = r.Q1("inline") == "1" && InlineType(mime);
         var name = m.Str("name");
@@ -377,7 +396,7 @@ static partial class Files
         var disp = $"{(inline ? "inline" : "attachment")}; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
         var headers = new List<(string, string)> { ("Content-Disposition", disp), ("Cache-Control", "private, max-age=3600") };
         if (!inline) headers.Add(("Content-Security-Policy", "sandbox; default-src 'none'"));
-        r.Reply(200, File.ReadAllBytes(PathOf(m)), inline ? mime : "application/octet-stream", headers.ToArray());
+        r.Reply(200, data, inline ? mime : "application/octet-stream", headers.ToArray());
     }
 
     /// <summary>GET /api/files?sid=… (CON-386).</summary>
