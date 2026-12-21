@@ -1383,7 +1383,7 @@ test("CON-304 an upload that drops in the middle goes on from the console's offs
   });
   await openNewSession(page, "en", "light");
   await page.locator("#file").setInputFiles({ name: "doc.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(600 * 1024, 7) });
-  await expect(page.locator("#attach .chip")).toHaveText("doc.bin", { timeout: 10000 });  // CON-383: its name once it is up (no percent)
+  await expect(page.locator("#attach .chip")).toHaveText("doc.bin", { timeout: 10000 });  // CON-384: its name once it is up (no percent)
   expect(seen).toEqual([0, 262144, 262144, 524288, 262144, 524288]);
   await expect(page.locator("#attach .note.bad")).toHaveCount(0);
   await expect(page.locator(".toast.error")).toHaveCount(0);

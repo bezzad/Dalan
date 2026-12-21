@@ -149,7 +149,7 @@ for line in sys.stdin:
         continue
     if isinstance(text, str) and text.startswith("[Console thread]"):  # CON-123, CON-125: a thread works, or the main session hears it
         reply = "noted" if "The thread" in text else "Which colour?\n[[console:question]]" if "ask me" in text else "did it"
-        give = re.search(r"attach (/\S+)", text)  # CON-381: a thread gives a file
+        give = re.search(r"attach (/\S+)", text)  # CON-382: a thread gives a file
         if give and "The thread" not in text and "Attachments" not in text:
             reply += "\n[[console:attachment]] " + json.dumps({"path": give.group(1)})
         if "slow work" in text and "The thread" not in text:  # CON-134: a thread that works a while

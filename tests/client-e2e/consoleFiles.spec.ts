@@ -1,4 +1,4 @@
-// Rules: CON-383, CON-385, CON-386
+// Rules: CON-384, CON-386, CON-387
 // m343: files in the console chat. A picture shows inline and opens large (zoom, full screen, Download, Share); a PDF shows a
 // preview with Open and Download; any other file is a card with its icon, kind, size and Download. The agent's attachment line
 // never shows. A chat's Files list names every file with its direction. The box shows each file to send with a remove button.
@@ -14,10 +14,10 @@ const FILES = [
   { id: "cccccccccccccccc", name: "bundle-of-the-whole-project-with-a-very-long-name.zip", mime: "application/zip", kind: "file", size: 5242880, dir: "out", at: FIXED_NOW, link: "api/file?id=cccccccccccccccc", from: "Files" },
 ];
 
-async function openChat(page: Page, lang: string, width: number) {
+async function openChat(page: Page, lang: string, width: number, theme = "light") {
   await page.setViewportSize({ width, height: 800 });
   await page.clock.setFixedTime(new Date(FIXED_NOW * 1000));
-  await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", "light"); }, lang);
+  await page.addInitScript(({ lang, theme }) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", theme); }, { lang, theme });
   await page.route("**/console/api/state", async (route) => { const st = await (await route.fetch()).json(); st.projects = projects; await route.fulfill({ json: st }); });
   await page.route("**/console/api/sessions", (route) => route.fulfill({ json: sessions(lang as "en" | "fa") }));
   await page.route("**/console/api/file**", (route) => route.fulfill(route.request().url().includes("bbbb") ? { body: PDF, contentType: "application/pdf" } : { body: PNG, contentType: "image/png" }));
@@ -27,9 +27,9 @@ async function openChat(page: Page, lang: string, width: number) {
   await expect(page.locator("#input")).toBeVisible();
 }
 
-for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
-  test(`CON-385 files in the chat: a picture, a PDF and a card (${lang}, ${width})`, async ({ page }) => {
-    await openChat(page, lang, width);
+for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) for (const theme of ["light", "dark"]) {
+  test(`CON-386 files in the chat: a picture, a PDF and a card (${lang}, ${width}, ${theme})`, async ({ page }) => {
+    await openChat(page, lang, width, theme);
     await page.evaluate(`onEvent({ t: 'delta', text: 'Here you go\\n[[console:attachment]] {"path": "/x/report.pdf"}' })`);
     await expect(page.locator("#messages .msg.assistant")).toHaveText("Here you go");  // the line never shows, also while it streams
     await page.evaluate(`onEvent({ t: 'assistant', text: 'Here you go', files: ${JSON.stringify(FILES)}, at: ${FIXED_NOW} })`);
@@ -61,8 +61,8 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     await page.locator("dialog.file-view button.primary").click();
   });
 
-  test(`CON-386 the chat's Files list (${lang}, ${width})`, async ({ page }) => {
-    await openChat(page, lang, width);
+  test(`CON-387 the chat's Files list (${lang}, ${width}, ${theme})`, async ({ page }) => {
+    await openChat(page, lang, width, theme);
     await page.route("**/console/api/files**", (route) => route.fulfill({ json: { files: [{ ...FILES[1] }, { ...FILES[0], dir: "in" }] } }));
     await page.evaluate(`void openFiles('aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee')`);  // its promise ends only when the sheet closes
     const sheet = page.locator("dialog.files-sheet");
@@ -76,7 +76,7 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
   });
 }
 
-test("CON-383 the box shows each file to send, with a remove button, and sends its link", async ({ page }) => {
+test("CON-384 the box shows each file to send, with a remove button, and sends its link", async ({ page }) => {
   await openChat(page, "en", 390);
   await page.route("**/console/api/upload**", (route) => route.fulfill({ json: { id: "dddddddddddddddd", link: "api/file?id=dddddddddddddddd", name: "notes.txt", size: 5, kind: "file" } }));
   const sent: any[] = [];
@@ -96,4 +96,22 @@ test("CON-383 the box shows each file to send, with a remove button, and sends i
   await expect(page.locator("#attach .file-chip")).toHaveCount(1);
   await page.locator("#attach .file-chip button").click();
   await expect(page.locator("#attach")).toBeHidden();
+});
+
+test("CON-386 sharing sends the actual PDF and PNG to the native share API", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "canShare", { value: (data: ShareData) => !!data.files?.length });
+    Object.defineProperty(navigator, "share", { value: async (data: ShareData) => {
+      window.dispatchEvent(new CustomEvent("shared-file", { detail: data.files?.map(f => [f.name, f.type, f.size]) }));
+    } });
+  });
+  await openChat(page, "en", 390, "dark");
+  await page.evaluate(`window.addEventListener("shared-file", e => {
+    document.body.dataset.shared = JSON.stringify(e.detail);
+  }); onEvent({ t: "assistant", text: "", files: ${JSON.stringify(FILES.slice(0, 2))}, at: ${FIXED_NOW} });`);
+  const shares = page.locator("#messages").getByRole("button", { name: "Share", exact: true });
+  await shares.nth(0).click();
+  await expect(page.locator("body")).toHaveAttribute("data-shared", JSON.stringify([["chart.png", "image/png", PNG.length]]));
+  await shares.nth(1).click();
+  await expect(page.locator("body")).toHaveAttribute("data-shared", JSON.stringify([["report.pdf", "application/pdf", PDF.length]]));
 });

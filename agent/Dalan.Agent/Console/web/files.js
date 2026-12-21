@@ -1,4 +1,4 @@
-/* Files in a chat (CON-380..CON-386): the cards of an agent's files and of the owner's, the viewers, Share, and the chat's list.
+/* Files in a chat (CON-381..CON-387): the cards of an agent's files and of the owner's, the viewers, Share, and the chat's list.
    The page only knows an id and a link (`api/file?id=…`); the real path never reaches it. */
 "use strict";
 
@@ -22,20 +22,39 @@ function fileSize(n) {
 }
 const fileUrl = (f, inline) => f.link + (inline ? "&inline=1" : "");
 
-/** Share with the device's share sheet (Web Share API): the file itself when the device takes files, else its link. */
-async function shareFile(f) {
-  try {
-    const blob = await (await fetch(f.link, { credentials: "same-origin" })).blob();
-    const file = new File([blob], f.name, { type: f.mime || "application/octet-stream" });
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: f.name });
-    else await navigator.share({ title: f.name, url: new URL(f.link, location.href).href });
-  } catch (e) { if (e?.name !== "AbortError") toast(t("shareFailed"), "error"); }
+/** Keep a prepared file on its Share button if the fetch outlasts the browser's user activation. */
+function fileShareButton(f) {
+  let file;
+  const label = h("span", {}, t("share"));
+  const share = button({ type: "button", class: "small", onclick: async () => {
+    share.disabled = true;
+    try {
+      if (navigator.canShare && !file) {
+        const response = await fetch(f.link, { credentials: "same-origin" });
+        if (!response.ok) throw new Error("File unavailable");
+        file = new File([await response.blob()], f.name, { type: f.mime || "application/octet-stream" });
+      }
+      const data = file && navigator.canShare({ files: [file] })
+        ? { files: [file], title: f.name } : { title: f.name, url: new URL(f.link, location.href).href };
+      if (navigator.userActivation?.isActive === false) {
+        label.textContent = t("shareReady");
+        return;
+      }
+      await navigator.share(data);
+      file = null;
+      label.textContent = t("share");
+    } catch (e) {
+      if (e?.name === "NotAllowedError" && file && label.textContent === t("share")) label.textContent = t("shareReady");
+      else if (e?.name !== "AbortError") toast(t("shareFailed"), "error");
+    } finally { share.disabled = false; }
+  } }, icon("share", 16), label);
+  return share;
 }
 /** Download, and Share where the device has it: small buttons of one row. */
 function fileActions(f, extra = []) {
   return h("div", { class: "file-actions" }, ...extra,
     h("a", { class: "button small", href: f.link, download: f.name, title: t("download") }, icon("download", 16), h("span", {}, t("download"))),
-    navigator.share ? button({ type: "button", class: "small", onclick: () => shareFile(f) }, icon("share", 16), h("span", {}, t("share"))) : null);
+    navigator.share ? fileShareButton(f) : null);
 }
 
 /** A picture large: zoom by a tap, full screen, Download, Share, Close. */
@@ -67,7 +86,7 @@ function fileMeta(f) {
   return h("span", { class: "note file-meta" }, bits.join(" · "));
 }
 
-/** One file as the chat shows it (CON-385): a picture inline, a PDF with a preview, any other file as a card. */
+/** One file as the chat shows it (CON-386): a picture inline, a PDF with a preview, any other file as a card. */
 function fileCard(f) {
   if (f.gone) return h("div", { class: "file-card gone" }, h("span", { class: "file-ico" }, icon("file", 20)), h("div", { class: "file-body" }, h("span", { class: "file-name", dir: "auto" }, f.name), h("span", { class: "note" }, t("fileGone"))));
   const k = fileKind(f);
@@ -85,7 +104,7 @@ function fileCard(f) {
 /** A message's files, one under another. */
 const fileBlock = (files) => files?.length ? h("div", { class: "files" }, ...files.map(fileCard)) : null;
 
-/** The chat's Files (CON-386): everything sent and received, newest first. */
+/** The chat's Files (CON-387): everything sent and received, newest first. */
 async function openFiles(sid) {
   if (!sid) return;
   let list = [];

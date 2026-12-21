@@ -42,7 +42,7 @@ static class Images
         lock (Kept) return Kept.TryGetValue(id, out var p) && DateTime.UtcNow - p.At <= Life ? (p.Mime, p.Data) : null;
     }
 
-    /// <summary>CON-380: the store copy of a kept photo (its file id), or null.</summary>
+    /// <summary>CON-381: the store copy of a kept photo (its file id), or null.</summary>
     public static string? FileOf(string link)
     {
         var id = link.StartsWith("api/image?id=") ? link[13..] : link;

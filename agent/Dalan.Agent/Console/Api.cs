@@ -225,7 +225,7 @@ static partial class Api
                 var mark = open?.Mark();
                 var items = Sessions.History(s.Str("id"));
                 open?.WithUnrecorded(items);  // CON-317: a message Claude Code has not written yet
-                Files.Annotate(s.Str("id"), items);  // CON-381
+                Files.Annotate(s.Str("id"), items);  // CON-382
                 var reply = new JsonObject { ["session"] = s, ["items"] = items, ["reactions"] = Reactions.ForSession(s.Str("id")) };
                 if (mark is (long seq, string run))
                 {
@@ -243,8 +243,8 @@ static partial class Api
                 return;
             }
             case "/api/image": Images.Serve(r); return;  // CON-54
-            case "/api/file": Files.Serve(r); return;  // CON-384
-            case "/api/files": Files.ServeList(r); return;  // CON-386
+            case "/api/file": Files.Serve(r); return;  // CON-385
+            case "/api/files": Files.ServeList(r); return;  // CON-387
             case "/api/health": r.Reply(200, Health.Check(cfg, r.Q1("live") == "1")); return;
             case "/api/audit":
                 r.Reply(200, new JsonArray(Audit.Tail(int.TryParse(r.Q1("n"), out var n) ? Math.Clamp(n, 1, 1000) : 100).ToArray<JsonNode?>()));
@@ -601,6 +601,14 @@ static partial class Api
             if (data[k] is not JsonValue nv || !nv.TryGetValue(out long v) || v < lo || v > hi) { r.Error(400, $"{k}: a whole number from {lo} to {hi}"); return; }
             changed[k] = v;
         }
+        foreach (var k in new[] { "attach_dirs", "upload_deny_ext" })  // CON-383, CON-384
+        {
+            if (!data.ContainsKey(k)) continue;
+            if (data[k] is not JsonArray values || values.Any(v => v is not JsonValue item || !item.TryGetValue(out string? val) ||
+                string.IsNullOrWhiteSpace(val) || (k == "attach_dirs" && !Path.IsPathFullyQualified(val))))
+            { r.Error(400, k + ": a list of " + (k == "attach_dirs" ? "absolute folders" : "file extensions")); return; }
+            changed[k] = values.DeepClone();
+        }
         if (data["threads"] is JsonValue tv && tv.TryGetValue(out bool threads)) changed["threads"] = threads;  // CON-122
         if (data.ContainsKey("thread_engine"))  // CON-121
         {
@@ -641,7 +649,7 @@ static partial class Api
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,32}$")]
     private static partial Regex ShellName();
 
-    /// <summary>📎 a file, photo or pasted image as the raw body: kept 7 days in the uploads folder for Claude to read.
+    /// <summary>📎 a file, photo or pasted image as the raw body, saved with a working copy for the agent.
     /// CON-304: with `id`, `offset` and `total` the body is one piece of it (see <see cref="Piece"/>).</summary>
     static void Upload(Request r)
     {
@@ -650,7 +658,7 @@ static partial class Api
         var name = Unsafe().Replace(Path.GetFileName(r.Q1("name") is { Length: > 0 } q ? q : "file"), "_");
         name = (name.Length > 80 ? name[^80..] : name).TrimStart('.');
         if (name.Length == 0) name = "file";
-        if (Files.UploadProblem(r.Cfg, name) is { Length: > 0 } denied) { if (n > 0 && n <= mb * 1024 * 1024) r.CopyBody(System.IO.Stream.Null, n); r.Error(400, denied); return; }  // CON-383
+        if (Files.UploadProblem(r.Cfg, name) is { Length: > 0 } denied) { if (n > 0 && n <= mb * 1024 * 1024) r.CopyBody(System.IO.Stream.Null, n); r.Error(400, denied); return; }  // CON-384
         if (r.Q1("id").Length > 0) { Piece(r, name); return; }
         if (n <= 0 || n > mb * 1024 * 1024) { r.Error(413, $"empty, or bigger than {mb} MB"); return; }
         byte[]? small = null;
@@ -672,7 +680,7 @@ static partial class Api
         Saved(r, id, path, name);
     }
 
-    /// <summary>CON-54: a small photo is kept in memory for Claude's image block and answered with its link; CON-380: and a copy goes
+    /// <summary>CON-54: a small photo is kept in memory for Claude's image block and answered with its link; CON-381: and a copy goes
     /// into the file store. False when it is not a photo.</summary>
     static bool Photo(Request r, string name, byte[] data)
     {
@@ -686,7 +694,7 @@ static partial class Api
         return true;
     }
 
-    /// <summary>CON-380: the written upload becomes a file of the store; the page gets its link, never the path.</summary>
+    /// <summary>CON-381: the written upload becomes a file of the store; the page gets its link, never the path.</summary>
     static void Saved(Request r, string id, string path, string name)
     {
         JsonObject m;

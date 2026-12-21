@@ -2274,7 +2274,7 @@ button.react-chip.mine:hover, button.react-chip.mine:focus-visible { background:
 .net-report .con-log-lines { max-block-size: 20rem; overflow: auto; }
 .net-report > .note { margin: var(--space-s) 0 0; }
 
-/* ---- CON-380..CON-386: files in a chat: cards, a picture, a PDF preview, the viewers and the chat's list ---- */
+/* ---- CON-381..CON-387: files in a chat: cards, a picture, a PDF preview, the viewers and the chat's list ---- */
 .files { display: grid; gap: var(--space-s); margin-block-start: var(--space-s); min-width: 0; }
 .file-card { display: grid; gap: var(--space-s); min-width: 0; padding: var(--space-s); border: var(--console-border) solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
 .file-head, .file-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); min-width: 0; }

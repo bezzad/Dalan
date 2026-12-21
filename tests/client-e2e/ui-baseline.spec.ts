@@ -52,6 +52,8 @@ const cases: Example[] = [
   { name: "console-network-new", path: "/console/#settings/network", ready: "#network-new", open: "#network-new",
     fill: ["#network-link", "hysteria2://x@example.com:443"], scroll: "#network-scan" },
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
+  { name: "console-files", path: "/console/#gallery", ready: "#gallery-files .file-card",
+    baselineFile: "agent/Dalan.Agent/Console/web/files.js", scroll: "#gallery-files" },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
     baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
   ...["passkey-login", "passkey-register", "site-offline", "site-missing"].map(name => ({

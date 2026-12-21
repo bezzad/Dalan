@@ -44,7 +44,7 @@ TMP = Path(tempfile.mkdtemp())
 HOME = TMP / "home"
 CONSOLE = HOME / ".config/dalan/console"
 WORK, OUTSIDE = TMP / "work", TMP / "outside"
-FILES = HOME / ".local/share/dalan/console-files"  # CON-380
+FILES = HOME / ".local/share/dalan/console-files"  # CON-381
 SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 SID_OUT = "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee"
 SID_PR = "99999999-bbbb-cccc-dddd-eeeeeeeeeeee"  # CON-92..94: its own session, so a chat the console opens disturbs no other test
@@ -1159,7 +1159,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertTrue(list((TMP / "projects").rglob(f"{ids[2]}.jsonl")))
         self.assertEqual(self.post("/api/sessions/bulk", {"sids": ids, "action": "nope"}, h, csrf)[0], 400)
 
-    # Rule: CON-380
+    # Rule: CON-381
     def test_upload_goes_to_the_file_store(self):
         h, csrf = self.login()
         status, _, data = self.req("POST", "/api/upload?name=../x%20y.txt", {**h, "X-CSRF": csrf}, b"hello")
@@ -1169,8 +1169,10 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual((up["name"], up["link"]), ("x_y.txt", "api/file?id=" + up["id"]))
         p = FILES / up["id"] / "x_y.txt"
         self.assertEqual((p.read_bytes(), stat.S_IMODE(p.stat().st_mode)), (b"hello", 0o600))
+        p.write_bytes(b"edited by the agent")
+        self.assertEqual(self.req("GET", "/" + up["link"], h)[2], b"hello")
 
-    # Rules: CON-380, CON-383, CON-384
+    # Rules: CON-381, CON-384, CON-385
     def test_files_come_back_only_as_downloads_unless_they_are_safe_pictures_or_pdfs(self):
         h, csrf = self.login()
         H = {**h, "X-CSRF": csrf}
@@ -1211,7 +1213,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(self.post("/api/settings", {"attach_mb": 0}, h, csrf)[0], 400)
         self.assertEqual(self.post("/api/settings", {"attach_mb": 50, "attach_max": 10, "upload_max_files": 10, "files_keep_days": 0, "files_total_mb": 5000}, h, csrf)[0], 200)
 
-    # Rules: CON-380, CON-381, CON-382
+    # Rules: CON-381, CON-382, CON-383
     def test_an_agent_gives_files_with_the_attachment_line_and_hears_the_result(self):
         FSID = "facefacf-1111-cccc-dddd-eeeeeeeeeeee"
         transcript(FSID, WORK, "give me files")
@@ -1280,7 +1282,7 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
-    # Rules: CON-381, CON-382
+    # Rules: CON-382, CON-383
     def test_a_file_a_thread_makes_shows_in_its_main_chat_and_the_limits_are_settings(self):
         main = "fa11fa11-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the files")
@@ -1300,6 +1302,10 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual(got["text"], "")
             done, _ = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=30)
             self.assertIn("bundle.zip", done["summary"])  # the main session hears what was delivered
+            audit = json.loads(self.req("GET", "/api/audit?n=300", h)[2])
+            registration = next(e for e in audit if e.get("event") == "attachment" and e.get("id") == got["files"][0]["id"])
+            self.assertTrue(any(e.get("event") == "prompt" and e.get("sid") == registration["sid"] and
+                                "Delivered: bundle.zip" in e.get("text", "") for e in audit))
             self.assertEqual(self.req("GET", "/" + got["files"][0]["link"], h)[2], zipped)
             names = [f["name"] for f in json.loads(self.req("GET", f"/api/files?sid={main}", h)[2])["files"]]
             self.assertEqual(names, ["bundle.zip"])
@@ -1309,7 +1315,7 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
-    # Rule: CON-381
+    # Rule: CON-382
     def test_every_engine_is_told_to_give_files_with_the_attachment_line(self):
         s, _, _ = self.chat(sid=SID, account="pc")
         try:
@@ -1329,6 +1335,36 @@ if sys.stdin.readline().strip() == "apply":
             prompt = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["prompt"]
             self.assertIn("[[console:attachment]]", prompt)
             self.back_to_claude(s)
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rules: CON-382, CON-384
+    def test_codex_gets_an_upload_and_receives_the_result_of_its_attachment(self):
+        sid = "fa11fa12-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "read my upload")
+        (TMP / "codex.log").write_text("")
+        h, csrf = self.login()
+        data = b"%PDF-1.4\n" + os.urandom(40)
+        status, _, raw = self.req("POST", "/api/upload?name=codex.pdf", {**h, "X-CSRF": csrf}, data)
+        self.assertEqual(status, 200)
+        up = json.loads(raw)
+        path = FILES / up["id"] / up["name"]
+        s, _, _ = self.chat(sid=sid, account="pc")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
+            s.until(lambda e: e.get("t") == "state" and e.get("engine") == "codex")
+            marker = "[[console:attachment]] " + json.dumps({"path": str(path), "name": "copy.pdf"})
+            s.send({"t": "send", "id": "codex-files", "text": "say Here is the PDF\\n" + marker, "images": [up["link"]]})
+            got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"))
+            self.assertEqual(got["text"], "Here is the PDF")
+            self.assertEqual(self.req("GET", "/" + got["files"][0]["link"], h)[2], data)
+            receipt, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console")
+            self.assertIn("Delivered: copy.pdf", receipt["text"])
+            s.until(lambda e: e.get("t") == "done")
+            prompts = [json.loads(row).get("prompt", "") for row in (TMP / "codex.log").read_text().splitlines()]
+            self.assertTrue(any(f"Attached file: {path}" in prompt for prompt in prompts))
+            self.assertTrue(any("Delivered: copy.pdf" in prompt for prompt in prompts))
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
@@ -1448,9 +1484,9 @@ if sys.stdin.readline().strip() == "apply":
         s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "look", "images": [up["image"]]})
         ev, _ = s.until(lambda e: e.get("t") == "user")
-        self.assertEqual((ev["text"], ev["images"]), ("look", [f"api/file?id={up['id']}&inline=1"]))  # CON-380: the picture stays, from the store
+        self.assertEqual((ev["text"], ev["images"]), ("look", [f"api/file?id={up['id']}&inline=1"]))  # CON-381: the picture stays, from the store
         ev, _ = s.until(lambda e: e.get("t") == "assistant")
-        self.assertEqual(ev["text"], f"got look\n\nAttached file: {FILES / up['id'] / 'paste.png'} image/png:{len(base64.b64encode(png))}")
+        self.assertEqual(ev["text"], f"got look\n\nAttached file: paste.png image/png:{len(base64.b64encode(png))}")
         sent = next(x for x in fake_log() if isinstance((x.get("message") or {}).get("content"), list))["message"]["content"]
         self.assertEqual(sent[1], {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png).decode()}})
         self.assertNotIn("console-uploads", json.dumps(sent))

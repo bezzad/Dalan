@@ -5,8 +5,7 @@ Goal: files both ways, like ChatGPT: the agent gives a file with one line, the p
 downloads and shares it; uploads go into a store the console owns.
 
 ## What changes
-- A file store the console owns (`console-files`, outside the console folder, so agents may read it): every upload and every
-  attachment is a copy, kept per chat, with a list of a chat's files.
+- A file store the console owns: protected originals kept per chat, with a list of the chat's files and editable copies of uploads for the agent.
 - `[[console:attachment]] {"path","name"}` in an answer of Claude, Codex, a thread or a main session: the console checks the
   path, copies the file, shows it and tells the agent the result. A thread's file also shows in its main chat.
 - One rule for every engine: a file the owner asks for is given with the attachment line, never as a path.

@@ -66,13 +66,13 @@ sealed class Cfg(JsonObject raw)
         ["upload_backoff"] = 1,            // CON-304: seconds before the first new try, doubled each time
         ["upload_wait"] = 90,              // CON-304: seconds one piece may take
         ["upload_keep"] = 600,             // CON-304: seconds an unfinished upload is kept in memory
-        ["attach_mb"] = 50,                // CON-382: the biggest file an agent may attach
-        ["attach_max"] = 10,               // CON-381: files in one answer
-        ["attach_dirs"] = new JsonArray(), // CON-382: more folders an agent may attach from (the project folders are always allowed)
-        ["upload_max_files"] = 10,         // CON-383: files in one message from the page
-        ["upload_deny_ext"] = J.Arr(["exe", "dll", "msi", "scr", "com", "apk", "dmg", "sys", "vbs"]),  // CON-383
-        ["files_keep_days"] = 0,           // CON-380: files older than this go (0 = forever)
-        ["files_total_mb"] = 5000,         // CON-380: the store's cap; the oldest go first
+        ["attach_mb"] = 50,                // CON-383: the biggest file an agent may attach
+        ["attach_max"] = 10,               // CON-382: files in one answer
+        ["attach_dirs"] = new JsonArray(), // CON-383: more folders an agent may attach from (the project folders are always allowed)
+        ["upload_max_files"] = 10,         // CON-384: files in one message from the page
+        ["upload_deny_ext"] = J.Arr(["exe", "dll", "msi", "scr", "com", "apk", "dmg", "sys", "vbs"]),  // CON-384
+        ["files_keep_days"] = 0,           // CON-381: files older than this go (0 = forever)
+        ["files_total_mb"] = 5000,         // CON-381: the store's cap; the oldest go first
         ["upload_read_timeout"] = 30,      // CON-306: seconds the console waits for more bytes of an upload before it drops the line
         ["account_order"] = new JsonObject { ["claude"] = new JsonArray(), ["codex"] = new JsonArray(), ["local"] = new JsonArray() },  // CON-303, CON-310
         ["deny_rules"] = J.Arr(["Read(~/.ssh/**)", "Edit(~/.ssh/**)", "Read(~/.gnupg/**)", "Edit(~/.gnupg/**)",

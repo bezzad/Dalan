@@ -1,12 +1,14 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Dalan.WebConsole;
 
-/// <summary>CON-380..CON-386: the console's own copy of every file of a chat (uploaded from the page, or attached by an agent
-/// with <see cref="Marker"/>), kept under <see cref="Paths.Files"/>/&lt;id&gt;/, its index in the console folder. The page only ever sees an id and
+/// <summary>CON-381..CON-387: the console's own copy of every file of a chat (uploaded from the page, or attached by an agent
+/// with <see cref="Marker"/>), kept in the console folder. Agents receive a separate editable copy of each upload. The page only ever sees an id and
 /// a link (`api/file?id=…`), never the real path.</summary>
 static partial class Files
 {
@@ -22,7 +24,7 @@ static partial class Files
     [GeneratedRegex(@"^[a-f0-9]{16}$")]
     private static partial Regex Id();
 
-    /// <summary>What every engine is told (CON-381): a file the owner asks for is given with the attachment line.</summary>
+    /// <summary>What every engine is told (CON-382): a file the owner asks for is given with the attachment line.</summary>
     public const string Rule = "The owner reads this chat on a phone, with no access to this computer. When the owner asks for a file, image, " +
         "report, document or archive, give the file itself: make it, then put a line " + Marker + " {\"path\": \"/absolute/path/report.pdf\", " +
         "\"name\": \"report.pdf\"} on its own line in your answer (one line per file). A local path alone is not enough. The console " +
@@ -32,12 +34,14 @@ static partial class Files
 
     static readonly object Gate = new();
     static Dictionary<string, JsonObject>? index;
-    public static string Root => Policy.Real(Paths.Dir(Paths.Files));
+    public static string Root => ResolveFile(Paths.Dir(Paths.Files));
 
     /// <summary>The index lives in the console's own folder, which no agent may read or write: an agent can reach the copies
     /// (they are its inputs) but never change what the page serves for them.</summary>
     static string MetaDir => Paths.Dir(Path.Combine(Paths.Home, "files"));
     static string MetaOf(string id) => Path.Combine(MetaDir, id + ".json");
+    static string PrivateDir(string id) => Path.Combine(MetaDir, id);
+    static string OriginalOf(JsonObject m) => Path.Combine(PrivateDir(m.Str("id")), Path.GetFileName(m.Str("file")));
 
     // ---- the index -------------------------------------------------------------------------------------------------
     static Dictionary<string, JsonObject> Index()
@@ -86,7 +90,7 @@ static partial class Files
         "java", "go", "rs", "c", "h", "cpp", "sh", "sql", "ini", "toml", "svg",
     };
 
-    /// <summary>"" when the name's type matches the first bytes, else why not (CON-382, CON-383).</summary>
+    /// <summary>"" when the name's type matches the first bytes, else why not (CON-383, CON-384).</summary>
     public static string TypeProblem(string name, ReadOnlySpan<byte> head)
     {
         var ext = Path.GetExtension(name).TrimStart('.');
@@ -114,7 +118,7 @@ static partial class Files
         var id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
         var stored = Unsafe().Replace(CleanName(name), "_").TrimStart('.');
         if (stored.Length == 0) stored = "file";
-        var dir = Paths.Dir(Path.Combine(Root, id));
+        var dir = Paths.Dir(PrivateDir(id));
         var path = Path.Combine(dir, stored);
         var opts = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows()) opts.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -136,7 +140,23 @@ static partial class Files
             ["at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["sids"] = new JsonArray(), ["src"] = src ?? "", ["origin"] = sid ?? "", ["from"] = from ?? "",
         };
         if (sid != null) ((JsonArray)m["sids"]!).Add((JsonNode)sid);
-        lock (Gate) { Index()[id] = m; Write(m); }
+        try
+        {
+            if (StoredSize(m) > cfg.FilesTotalMb * 1024 * 1024)
+                throw new ArgumentException($"the file will not fit in the store (files_total_mb: {cfg.FilesTotalMb})");
+            if (dir == "in")
+            {
+                Paths.Dir(Path.Combine(Root, id));
+                File.Copy(path, PathOf(m));
+            }
+            lock (Gate) { Write(m); Index()[id] = m; }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Drop(id);
+            if (e is ArgumentException) throw;
+            throw new IOException("could not store the file", e);
+        }
         Prune(cfg, id);
         return m;
     }
@@ -158,10 +178,16 @@ static partial class Files
     static void Drop(string id)
     {
         lock (Gate) Index().Remove(id);
-        try { Directory.Delete(Path.Combine(Root, id), true); File.Delete(MetaOf(id)); } catch (IOException) { }
+        foreach (var dir in new[] { Path.Combine(Root, id), PrivateDir(id) })
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { File.Delete(MetaOf(id)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>CON-380: files older than files_keep_days go, then the oldest while the store is over files_total_mb. `keep` stays.</summary>
+    static long StoredSize(JsonObject m) => m.Long("size") * (m.Str("dir") == "in" ? 2 : 1);
+
+    /// <summary>CON-381: files older than files_keep_days go, then the oldest while the store is over files_total_mb. `keep` stays.</summary>
     public static void Prune(Cfg cfg, string? keep = null)
     {
         List<string> gone;
@@ -170,12 +196,12 @@ static partial class Files
             var all = Index().Values.OrderBy(m => m.Long("at")).ToList();
             var cutoff = cfg.FilesKeepDays > 0 ? DateTimeOffset.UtcNow.AddDays(-cfg.FilesKeepDays).ToUnixTimeSeconds() : 0;
             gone = all.Where(m => cutoff > 0 && m.Long("at") < cutoff && m.Str("id") != keep).Select(m => m.Str("id")).ToList();
-            var total = all.Where(m => !gone.Contains(m.Str("id"))).Sum(m => m.Long("size"));
+            var total = all.Where(m => !gone.Contains(m.Str("id"))).Sum(StoredSize);
             foreach (var m in all.Where(m => !gone.Contains(m.Str("id")) && m.Str("id") != keep))
             {
                 if (total <= cfg.FilesTotalMb * 1024 * 1024) break;
                 gone.Add(m.Str("id"));
-                total -= m.Long("size");
+                total -= StoredSize(m);
             }
         }
         foreach (var id in gone) Drop(id);
@@ -194,7 +220,7 @@ static partial class Files
     public static JsonArray List(string sid)
     {
         lock (Gate)
-            return new JsonArray(Index().Values.Where(m => m["sids"] is JsonArray a && a.Any(s => s?.ToString() == sid))
+            return new JsonArray(Index().Values.Where(m => m["sids"] is JsonArray a && a.Any(s => Sessions.Latest(s?.ToString() ?? "") == sid))
                 .OrderByDescending(m => m.Long("at")).Select(m => (JsonNode?)View(m)).ToArray());
     }
 
@@ -232,17 +258,43 @@ static partial class Files
         return false;
     }
 
-    /// <summary>CON-382: a file an agent asked for: its real path, or why not.</summary>
-    public static (string? Real, string Why) Allow(Cfg cfg, string cwd, string? project, string? path)
+    static string ResolveFile(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return Policy.Real(path);
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        var current = root;
+        foreach (var part in full[root.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, part);
+            FileSystemInfo entry = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            current = entry.ResolveLinkTarget(true)?.FullName ?? current;
+        }
+        return current;
+    }
+
+    /// <summary>CON-383: a file an agent asked for: its real path, or why not.</summary>
+    public static (string? Real, string Why) Allow(Cfg cfg, string cwd, string? project, string sid, string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path.Trim())) return (null, "the path must be absolute");
         string real;
-        try { real = Policy.Real(path.Trim()); } catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { return (null, "bad path"); }
+        try { real = ResolveFile(path.Trim()); } catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException) { return (null, "bad path"); }
         var win = OperatingSystem.IsWindows();
-        var inStore = Programs.Under(real, Root, win);
-        if (!inStore && Secret(real)) return (null, "not allowed: a secret or a program's own file");
-        var allowed = cfg.ProjectRoots(cwd, project).Append(Policy.Real(cwd)).Append(Root).Concat(cfg.AttachDirs.Select(Policy.Real)).ToList();
-        if (!allowed.Any(a => Programs.Under(real, a, win))) return (null, "outside the allowed folders (the project folders and attach_dirs)");
+        if (Secret(real) || Secret(Path.GetFullPath(path.Trim())))
+            return (null, "not allowed: a secret or a program's own file");
+        if (Programs.Under(real, Root, win))
+        {
+            var id = Path.GetFileName(Path.GetDirectoryName(real));
+            if (Get(id) is not { } upload || !IsChatUpload(upload, sid, false) ||
+                !real.Equals(PathOf(upload), win ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                return (null, "not allowed: the upload belongs to a different chat");
+        }
+        else
+        {
+            var allowed = cfg.ProjectRoots(cwd, project).Append(cwd).Concat(cfg.AttachDirs).Select(ResolveFile);
+            if (!allowed.Any(a => Programs.Under(real, a, win)))
+                return (null, "outside the allowed folders (the project folders and attach_dirs)");
+        }
         FileInfo info;
         try { info = new FileInfo(real); } catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { return (null, "cannot read it"); }
         if (!info.Exists) return (null, "no such file");
@@ -251,16 +303,72 @@ static partial class Files
         return (real, "");
     }
 
+    [LibraryImport("libc", EntryPoint = "fcntl", SetLastError = true)]
+    private static unsafe partial int GetMacFilePath(int fd, int command, byte* path);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
+    private static unsafe partial uint GetWindowsFilePath(SafeFileHandle file, char* path, uint length, uint flags);
+
+    static unsafe string OpenedPath(SafeFileHandle handle)
+    {
+        var fd = handle.DangerousGetHandle().ToInt64();
+        if (OperatingSystem.IsLinux()) return Policy.Real("/proc/self/fd/" + fd);
+        if (OperatingSystem.IsMacOS())
+        {
+            const int getPath = 50; // F_GETPATH, with a MAXPATHLEN buffer
+            byte* path = stackalloc byte[1024];
+            return GetMacFilePath((int)fd, getPath, path) == 0 ? Marshal.PtrToStringUTF8((nint)path) ?? "" : "";
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            const int capacity = 32768; // full Win32 extended path, including its prefix
+            char* path = stackalloc char[capacity];
+            var length = GetWindowsFilePath(handle, path, capacity, 0);
+            if (length == 0 || length >= capacity) return "";
+            var full = new string(path, 0, (int)length);
+            if (full.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return @"\\" + full[8..];
+            return full.StartsWith(@"\\?\", StringComparison.Ordinal) ? full[4..] : full;
+        }
+        return "";
+    }
+
+    static FileStream OpenSource(string path)
+    {
+        if (OperatingSystem.IsWindows()) return File.OpenRead(path);
+        // Avoid waiting on a pipe, and refuse a last component that changed to a symlink before open.
+        var flags = Libc.O_CLOEXEC | (Libc.Mac ? 0x104 : 0x20800);  // O_NOFOLLOW | O_NONBLOCK
+        var fd = Libc.Open(path, flags, 0);
+        if (fd < 0) throw new IOException("cannot open the file");
+        var handle = new SafeFileHandle((nint)fd, ownsHandle: true);
+        try { return new FileStream(handle, FileAccess.Read); }
+        catch { handle.Dispose(); throw; }
+    }
+
     /// <summary>Copy an allowed file into the store for a chat; (its entry, "") or (null, why).</summary>
     public static (JsonObject? Entry, string Why) Attach(Cfg cfg, string cwd, string? project, string sid, string? path, string? name, string? from)
     {
-        var (real, why) = Allow(cfg, cwd, project, path);
+        var (real, why) = Allow(cfg, cwd, project, sid, path);
         if (real == null) return (null, why);
         var shown = CleanName(name is { Length: > 0 } ? name : Path.GetFileName(real));
         var (id, copy, f) = Create(shown);
         try
         {
-            using (f) { using var src = new FileStream(real, FileMode.Open, FileAccess.Read, FileShare.ReadWrite); src.CopyTo(f); }
+            using (f)
+            {
+                using var src = OpenSource(real);
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (!OpenedPath(src.SafeFileHandle).Equals(real, comparison))
+                    throw new IOException("the source changed");
+                var maxBytes = cfg.AttachMb * 1024L * 1024;
+                var buffer = new byte[81920];
+                int read;
+                while ((read = src.Read(buffer)) > 0)
+                {
+                    if (f.Length + read > maxBytes) throw new ArgumentException($"bigger than {cfg.AttachMb} MB (attach_mb)");
+                    f.Write(buffer, 0, read);
+                }
+                if (f.Length == 0) throw new ArgumentException("the file is empty");
+            }
             return (Commit(cfg, id, copy, shown, "out", sid, path!.Trim(), from), "");
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
@@ -271,13 +379,21 @@ static partial class Files
     }
 
     // ---- upload checks ---------------------------------------------------------------------------------------------------
-    /// <summary>"" when the page may upload this name (CON-383), else why not.</summary>
+    /// <summary>"" when the page may upload this name (CON-384), else why not.</summary>
     public static string UploadProblem(Cfg cfg, string name) =>
         cfg.UploadDenyExt.Any(e => Path.GetExtension(name).TrimStart('.').Equals(e.TrimStart('.'), StringComparison.OrdinalIgnoreCase))
             ? $"{Path.GetExtension(name)} files are not accepted (upload_deny_ext)" : "";
 
     // ---- the agent reads the owner's file ----------------------------------------------------------------------------------
     public static string AttachedLine(JsonObject m) => "Attached file: " + PathOf(m);
+
+    public static string HideWorkingPaths(string text)
+    {
+        var root = Root + Path.DirectorySeparatorChar;
+        if (!text.Contains(root, StringComparison.Ordinal)) return text;
+        var copy = Regex.Escape(root) + "[a-f0-9]{16}" + Regex.Escape(Path.DirectorySeparatorChar.ToString()) + @"(?<name>[\w.\-]+)";
+        return Regex.Replace(text, copy, "${name}");
+    }
 
     [GeneratedRegex(@"^Attached file: (.+)$", RegexOptions.Multiline)]
     private static partial Regex AttachedRe();
@@ -327,7 +443,7 @@ static partial class Files
                 .OrderBy(m => m.Long("at")).Select(m => new JsonObject { ["kind"] = "files", ["files"] = new JsonArray((JsonNode)View(m)), ["at"] = m.Long("at") }).ToList();
     }
 
-    /// <summary>CON-381: the history of a chat shows its files and no raw line: the owner's "Attached file:" lines and the agent's
+    /// <summary>CON-382: the history of a chat shows its files and no raw line: the owner's "Attached file:" lines and the agent's
     /// attachment lines become `files` of their message, and the files a thread gave this chat are items of their own.</summary>
     public static void Annotate(string sid, JsonArray items)
     {
@@ -340,10 +456,10 @@ static partial class Files
                 var (rest, files) = TakeAttached(text);
                 if (files != null) { it["text"] = rest; it["files"] = files; }
             }
-            else if (it.Str("kind") == "assistant" && text.Contains(Marker))
+            else if (it.Str("kind") == "assistant")
             {
                 var (rest, files) = TakeSent(sid, text, used);
-                it["text"] = rest;
+                it["text"] = HideWorkingPaths(rest);
                 if (files != null) it["files"] = files;
             }
         }
@@ -356,24 +472,34 @@ static partial class Files
     }
 
     // ---- serving -------------------------------------------------------------------------------------------------------
+    public static bool IsChatUpload(JsonObject m, string? sid, bool allowDraft)
+    {
+        if (m.Str("dir") != "in") return false;
+        lock (Gate)
+        {
+            var chats = m.A("sids");
+            if (chats.Count == 0) return allowDraft;
+            return sid != null && chats.Any(s => Sessions.Latest(s?.ToString() ?? "") == sid);
+        }
+    }
+
     static bool MayOpen(Cfg cfg, JsonObject m)
     {
         var sids = (m["sids"] as JsonArray)?.Select(s => s?.ToString() ?? "").Where(s => s.Length > 0).ToList() ?? [];
         if (sids.Count == 0) return true;  // not sent yet: only the one who uploaded it knows the id
-        return sids.Any(s => Sessions.Find(cfg, s) is not { } se || se.Bool("allowed"));
+        return sids.Any(s => Sessions.Find(cfg, Sessions.Latest(s))?.Bool("allowed") == true);
     }
 
-    /// <summary>A copy's bytes, only when it is a plain file of its own folder: neither the folder nor the file is a link, and after it
-    /// is opened the real path is still inside that folder (an agent may write there, so a swapped link is never followed).</summary>
+    /// <summary>Read the protected original, independent of changes to the agent's working copy.</summary>
     static byte[]? ReadPlain(JsonObject m)
     {
-        var dir = Path.Combine(Root, m.Str("id"));
-        var path = PathOf(m);
+        var dir = PrivateDir(m.Str("id"));
+        var path = OriginalOf(m);
         try
         {
             if (new DirectoryInfo(dir).LinkTarget != null || new FileInfo(path).LinkTarget != null) return null;
             using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (new FileInfo(path).LinkTarget != null || !Programs.Under(Policy.Real(path), dir, OperatingSystem.IsWindows())) return null;
+            if (new FileInfo(path).LinkTarget != null || !Programs.Under(ResolveFile(path), ResolveFile(dir), OperatingSystem.IsWindows())) return null;
             var data = new byte[f.Length];
             f.ReadExactly(data);
             return data;
@@ -381,7 +507,7 @@ static partial class Files
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>GET /api/file?id=…[&amp;inline=1] (CON-384).</summary>
+    /// <summary>GET /api/file?id=…[&amp;inline=1] (CON-385).</summary>
     public static void Serve(Request r)
     {
         var m = Get(r.Q1("id"));
@@ -394,12 +520,12 @@ static partial class Files
         var name = m.Str("name");
         var ascii = Regex.Replace(name, @"[^\x20-\x7E]|[""\\;]", "_");
         var disp = $"{(inline ? "inline" : "attachment")}; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
-        var headers = new List<(string, string)> { ("Content-Disposition", disp), ("Cache-Control", "private, max-age=3600") };
+        var headers = new List<(string, string)> { ("Content-Disposition", disp), ("Cache-Control", "private, no-store") };
         if (!inline) headers.Add(("Content-Security-Policy", "sandbox; default-src 'none'"));
         r.Reply(200, data, inline ? mime : "application/octet-stream", headers.ToArray());
     }
 
-    /// <summary>GET /api/files?sid=… (CON-386).</summary>
+    /// <summary>GET /api/files?sid=… (CON-387).</summary>
     public static void ServeList(Request r)
     {
         var s = Sessions.Find(r.Cfg, r.Q1("sid"));
