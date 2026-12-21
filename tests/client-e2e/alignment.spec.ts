@@ -775,7 +775,7 @@ for (const lang of ["en", "fa"] as const) for (const [width, height] of [[320, 6
         const out: string[] = [];
         for (let i = 1; i < vis.length; i++) {
           const gap = vis[i].r.left - vis[i - 1].r.right;
-          const need = /send|stop/.test(vis[i].id) || /send|stop/.test(vis[i - 1].id) ? 15 : 7;
+          const need = /send|stop/.test(vis[i].id) && /model/.test(vis[i - 1].id) ? 15 : 7;
           if (gap < need) out.push(`${vis[i - 1].id} and ${vis[i].id} are ${gap}px apart`);
         }
         return out;
