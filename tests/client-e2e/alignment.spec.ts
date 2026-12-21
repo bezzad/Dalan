@@ -1,4 +1,4 @@
-// Rules: CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
+// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -727,6 +727,53 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
         { sel: ".chat-summary .sum-threads > li:first-child > .sum-thread > *" },
       ],
     })).toEqual([]);
+  });
+}
+
+// CON-374: the reasoning gauge sits between Summarize and clear and the model, never on Send, on a phone, a narrow phone and landscape.
+for (const lang of ["en", "fa"] as const) for (const [width, height] of [[320, 640], [390, 844], [740, 360]]) {
+  test(`CON-374 the reasoning gauge sits before the model (${lang}, ${width}x${height})`, async ({ page }) => {
+    await openConsole(page, lang, "/console/", width);
+    await page.setViewportSize({ width, height });
+    await page.locator('.tabs [data-view="projects"]').click();
+    await page.locator("#projects .project-row").first().click();
+    await page.locator("#input").fill("hello");
+    await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator("#chat-title")).toBeVisible();
+    await page.evaluate(`S.sid = 'align-effort'; onEvent({ t: 'ctx', used: 50000, max: 200000 })`);
+    await expect(page.locator("#btn-clear")).toBeVisible();
+    await expect(page.locator("#btn-effort")).toBeVisible();
+    for (const busy of [false, true]) {
+      await page.evaluate((b) => { (document.querySelector("#btn-stop") as HTMLElement).hidden = !b; }, busy);
+      const order = await page.evaluate(() => {
+        const ids = ["#btn-clear", "#btn-effort", "#chat-model", "#btn-send"];
+        const boxes = ids.map((id) => document.querySelector(id)!.getBoundingClientRect());
+        const rtl = document.documentElement.dir === "rtl", out: string[] = [];
+        for (let i = 1; i < boxes.length; i++) {
+          const [a, b] = [boxes[i - 1], boxes[i]];
+          if (rtl ? b.right > a.left + 1 : b.left < a.right - 1) out.push(`${ids[i]} is not after ${ids[i - 1]}`);
+        }
+        const tools = [...document.querySelectorAll(".composer-tools button")].filter((el) => {
+          const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0;
+        });
+        tools.forEach((x, i) => {
+          const a = x.getBoundingClientRect();
+          if (a.left < -1 || a.right > innerWidth + 1) out.push(`${x.id || x.className} leaves the screen`);
+          for (const y of tools.slice(i + 1)) {
+            const b = y.getBoundingClientRect();
+            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${x.id || x.className} overlaps ${y.id || y.className}`);
+          }
+        });
+        return out;
+      });
+      expect(order).toEqual([]);
+      expect(await problems(page, {
+        groups: [
+          { sel: ".composer-tools .icon-btn, .composer-tools .send-btn, #chat-model, #btn-ctx, #btn-clear, #btn-effort" },
+          { sel: "#btn-ctx, #btn-clear, #btn-effort", same: true },
+        ],
+      })).toEqual([]);
+    }
   });
 }
 
