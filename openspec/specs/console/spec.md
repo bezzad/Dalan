@@ -1183,16 +1183,21 @@ the app's defaults SHALL NOT change.
 - **AND** a new session still starts on the default model
 
 ### Requirement: CON-121 Defaults for the main session and for threads
-⚙︎ Settings → Models SHALL have two parts, Parent defaults (the default model, effort and permissions) and Child threads
-(engine, model, effort and permissions). The parent part SHALL be the default of the sessions the owner starts; the
-threads part SHALL be the setup of every new thread (`thread_engine`, `thread_model`, `thread_effort`, `thread_mode`, and
-the `threads` switch, on). Both SHALL be kept on the PC (CON-142). A chat or thread changes its own model from its bar
+⚙︎ Settings → Models SHALL have two parts, Parent defaults (the permissions of new sessions) and Child threads (the
+`threads` switch, engine and permissions: `thread_engine`, `thread_mode`). There SHALL be no default model or effort for
+sessions or threads: the owner picks a session's model in its chat, and a thread's model and effort come from its main
+session (CON-375). Both parts SHALL be kept on the PC (CON-142). A chat or thread changes its own model from its bar
 (CON-120).
 
 #### Scenario: Sonnet talks, Opus works
-- **GIVEN** the main part's model is `claude-sonnet-5-5` and the threads part's is `claude-opus-5-5`
-- **WHEN** the owner starts a session and it hands a task to a thread
+- **GIVEN** the owner picks `claude-sonnet-5-5` in the main chat
+- **WHEN** it hands a task with `"model": "claude-opus-5-5"`
 - **THEN** the session runs with `--model claude-sonnet-5-5` and the thread with `--model claude-opus-5-5`
+
+#### Scenario: The thread takes the main chat's model
+- **GIVEN** the owner picks `claude-sonnet-5-5` in a project's main chat
+- **WHEN** it hands a task to a thread without a model
+- **THEN** the thread runs with `--model claude-sonnet-5-5`
 
 ### Requirement: CON-122 The main session hands tasks to threads
 A Claude chat of a project that is not a thread SHALL be told it is the orchestrator (a general chat never is, CON-181): it talks, and hands each
@@ -1520,20 +1525,26 @@ while it answers, SHALL NOT bring the session back to its old model or to the pa
 - **THEN** it reopens with `--model claude-sonnet-5-5`, while the page shows the app's default
 
 ### Requirement: CON-142 Every default model is kept on the PC
-The main session's defaults (engine, permissions, each engine's model and effort) SHALL be console settings on the
-PC (`main_*`), returned by GET /api/state as `main_defaults`. The page SHALL show and save these, never a value kept
-only in the browser; a browser's older values SHALL move there once. A save of other settings SHALL NOT change them.
+The main session's defaults (`main_engine`, `main_mode`) SHALL be console settings on the PC, returned by GET /api/state
+as `main_defaults`, with a local default model (`main_model_claude`, `main_model_cloud`). A model or effort picked for a
+new chat SHALL be its own. Old model and effort defaults (`main_model_codex`, `main_effort_*`, `thread_model`,
+`thread_effort`, a project's `main_model`, `thread_model`) SHALL be dropped from the store. A save of other settings
+SHALL NOT change the defaults.
 
 #### Scenario: Reload and restart
-- **GIVEN** the owner sets the main model to `sonnet` and the thread model to `opus`
+- **GIVEN** the owner sets the main permissions to plan
 - **WHEN** the page reloads on another device, or the console restarts
-- **THEN** Settings → Models shows `sonnet` for the main session and `opus` for threads, and a new session runs with
-  `--model sonnet`
+- **THEN** the permissions are still plan, and `main_defaults` holds no effort and no cloud model but `default`
 
 #### Scenario: Other settings
-- **GIVEN** the main model `sonnet`
+- **GIVEN** the main permissions plan
 - **WHEN** the owner turns a model off in ⚙︎ Models or changes a thread setting
-- **THEN** the main model is still `sonnet`
+- **THEN** the main permissions are still plan
+
+#### Scenario: Old values
+- **GIVEN** a store with `thread_model` `opus` and `main_effort_claude` `high`
+- **WHEN** the console starts
+- **THEN** a new thread and a new session do not use them, and they are gone from the store after the next save
 
 ### Requirement: CON-143 The parent's task queue
 Each task the main session hands (`[[console:thread]]` with `priority` and `after`) SHALL be kept in the sealed
@@ -1913,8 +1924,8 @@ project's goal and instructions SHALL go to every session and thread of the proj
 #### Scenario: The tabs
 - **WHEN** the owner opens a project's settings
 - **THEN** General holds the name, icon and colour, the folders' count, the instructions (at most 16,000 characters),
-  the models of its main sessions and of its threads ("Use default" = the app's), "Automatically resume work after usage
-  limits reset" (on by default, CON-225), Archive or Restore, and Delete (asks first)
+  "Automatically resume work after usage limits reset" (on by default, CON-225), Archive or Restore, and Delete (asks
+  first); there is no model of the project (CON-121)
 - **AND** Memory holds the initial goal (at most 8,000 characters), the rules of this project and of all projects, and a
   field to add a rule; Folders lists the folders with Add and Remove; Usage shows the tokens of the project's sessions
   and threads in the last 90 days, read from their own transcripts, with no sample or price
@@ -2007,15 +2018,16 @@ The Settings page `#settings/accounts` SHALL show each AI account as a card in a
 - **THEN** the cards mirror and the numbers are in page digits
 
 ### Requirement: CON-173 Models list like the approved prototype
-The Settings page `#settings/models` SHALL start with the default model as one radio list grouped by engine, and then list the available engines and models as a card per engine with switches. Choosing a model in the radio list SHALL save the same default of new sessions that the Chat page saves, and SHALL NOT change an open session.
+The Settings page `#settings/models` SHALL list the available engines and models as a card per engine with switches.
+It SHALL have no default model list (CON-121).
 
 #### Scenario: Pick the default model
-- **WHEN** the owner picks a model in the radio list
-- **THEN** that model is marked and the engine and model are saved as the default of new sessions
+- **WHEN** the owner wants another model for a session
+- **THEN** they pick it in that chat's bar; this page has no default model list and saves no default model
 
 #### Scenario: Engines and models
 - **WHEN** the page shows the available models
-- **THEN** each engine is a card with its count, Turn all on or off, a switch for the engine and one switch per model, and a model that is off is not in the radio list
+- **THEN** each engine is a card with its count, Turn all on or off, a switch for the engine and one switch per model
 
 #### Scenario: Both languages
 - **WHEN** the page is Persian
@@ -2156,8 +2168,8 @@ It SHALL list no other account; a local model SHALL show its name and no invente
 ### Requirement: CON-183 General and Models as the approved design
 Settings → General's Workspace SHALL hold "Project details" with a small Manage project button, which opens that project
 in Projects (the new project form when there is none), then "Terminal access". There SHALL be no Chat page: its parts
-SHALL be in Models as "Parent defaults" and "Child threads", and `#settings/chat` SHALL open Models. The menu SHALL use
-the design's icons.
+SHALL be in Models as "Parent defaults" (permissions) and "Child threads", and `#settings/chat` SHALL open Models. The
+menu SHALL use the design's icons.
 
 #### Scenario: Manage project
 - **WHEN** the owner presses Manage project in General
@@ -2624,16 +2636,6 @@ own account.
 #### Scenario: The note
 - **WHEN** the owner opens AI accounts
 - **THEN** the note stands under the grid and the forms
-
-### Requirement: CON-243 Model rows
-A row of the default model list SHALL show its engine's icon in a tile, the model's readable name ("Sonnet", "Opus 5.5",
-"Default model"), one grey line (for the Claude families what they are for, for the default "The engine's own default model",
-for a local model "No usage limit", else the id) and a round check at the end. It SHALL never show a raw id as its name.
-
-#### Scenario: Three Claude models
-- **GIVEN** the models default, sonnet and claude-opus-5-5
-- **WHEN** the owner opens Settings → Models
-- **THEN** the rows are named Default model, Sonnet and Opus 5.5, each with an icon, one line and a check
 
 ### Requirement: CON-244 Token history filters are labelled chip rows
 The Token history page SHALL show its filters as chip rows, one per filter (range, engine, and the app when there is more
@@ -4010,8 +4012,8 @@ or Codex's `model_reasoning_effort`. It SHALL omit the override for the model de
 - **THEN** only the High turn gets `model_reasoning_effort=high`
 
 ### Requirement: CON-354 Threads inherit effort once
-With the default thread effort setting, a new thread SHALL inherit the main chat's choice at creation. A configured
-thread effort SHALL still take precedence. A thread SHALL keep subsequent changes independently of the main chat.
+A new thread SHALL take the main chat's effort at creation unless its hand names one (CON-375). A thread SHALL keep
+later changes independently of the main chat.
 
 #### Scenario: A thread chooses its own effort
 - **WHEN** a main chat on High creates a thread and the owner changes the thread to Low
@@ -4304,3 +4306,65 @@ with no sideways scroll. The gauge's behaviour SHALL stay as CON-352 to CON-354 
 #### Scenario: An iPhone
 - **WHEN** the owner opens a Claude chat on a 390 px phone, in English or Persian, idle or busy
 - **THEN** the order is Summarize and clear, the gauge, the model, then Send, on one centre line, with no overlap
+
+### Requirement: CON-375 The main session picks a thread's account, model and effort
+A hand MAY name `account`, `model` and `effort`; the model decides the engine (CON-291). With no model the thread SHALL run the main chat's model on the main chat's
+engine (else that engine's default); with no effort, the main chat's; with no account, CON-224 and CON-325's. A named
+account SHALL count as picked by hand. An account not added for that engine, a model that is off or an unknown effort
+SHALL be refused with the reason.
+
+#### Scenario: Photo work on its own model
+- **GIVEN** the main chat runs `claude-opus-5-5` on High
+- **WHEN** it hands `{"title": "Photos", "task": "...", "model": "claude-sonnet-5-5", "effort": "low", "account": "astra"}`
+- **THEN** the thread starts with `--model claude-sonnet-5-5`, effort low, on the account `astra`
+- **AND** a hand with none of them starts with `--model claude-opus-5-5` and effort high on the main chat's account
+
+#### Scenario: Refused
+- **WHEN** a hand names the account `nope` or a model that is off
+- **THEN** no task is queued and the main session is told the reason
+
+### Requirement: CON-376 The main session changes a thread's setup
+`[[console:control]] {"title", "action": "setup", "account", "model", "effort"}` (at least one) SHALL change a
+thread's setup, checked as CON-375. A new account SHALL move the thread, and its task a limit paused, or that stopped by
+itself or failed, SHALL go on once where it stopped (CON-327); a stop by the owner or the main session waits for
+`continue`. A model or effort SHALL apply from the next turn. `account` SHALL be an action of the main session too.
+
+#### Scenario: Switch and continue
+- **GIVEN** the thread `Wall` is limited on `rs1`
+- **WHEN** the main session writes `[[console:control]] {"title": "Wall", "action": "setup", "account": "rs2"}`
+- **THEN** `Wall` goes on once on `rs2` in the same session and the main session is told
+
+#### Scenario: A new model for the next turn
+- **WHEN** the main session sets `{"model": "claude-sonnet-5-5", "effort": "low"}` on a thread
+- **THEN** the thread's next turn runs on them
+
+### Requirement: CON-377 The main session reads accounts, usage and models
+A line `[[console:usage]]` in a project main session's answer SHALL be taken out, and the console's next message SHALL
+list each Claude and Codex account (name, label, default or not, 5-hour and 7-day use with reset, or why unknown), the
+models that are on, the efforts of each engine and Codex model, and `thread_limit_warn`, from the numbers the console
+keeps (CON-319). It SHALL never hold a token, key or path.
+
+#### Scenario: Ask
+- **WHEN** the main session answers `Checking.` and `[[console:usage]]`
+- **THEN** the chat shows `Checking.` and the next console message lists the accounts with their usage, the models and
+  the efforts
+
+### Requirement: CON-378 A thread's account near its limit
+When a working thread's account passes `thread_limit_warn` percent (default 90; 0 turns it off) of its 5-hour or 7-day
+window, read from the numbers the console already keeps, its main session SHALL be told once per account, window and
+reset, with the percent, the reset and the `setup` line to move it. A usage limit SHALL stay the one report of CON-327,
+never a second line.
+
+#### Scenario: 92 percent
+- **GIVEN** `thread_limit_warn` is 90 and the thread `Big` works on `rs1`
+- **WHEN** `rs1`'s 5-hour window reads 92%
+- **THEN** the main session is told once that `Big`'s account `rs1` is at 92% with its reset, and it may move it
+
+### Requirement: CON-379 The orchestrator knows the setup lines
+The main session's rule SHALL name the hand's `account`, `model` and `effort`, the `setup` control, the
+`[[console:usage]]` line and the near-limit report, with an example (photo work handed to a thread on another model with
+high effort).
+
+#### Scenario: The rule
+- **WHEN** a main session starts, on Claude or Codex
+- **THEN** its rule holds `"account"`, `"model"`, `"effort"`, `setup` and `[[console:usage]]`
