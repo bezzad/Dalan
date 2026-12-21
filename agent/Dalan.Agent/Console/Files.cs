@@ -34,7 +34,8 @@ static partial class Files
 
     static readonly object Gate = new();
     static Dictionary<string, JsonObject>? index;
-    public static string Root => ResolveFile(Paths.Dir(Paths.Files));
+    static readonly Lazy<string> WorkingDir = new(() => ResolveFile(Paths.Dir(Paths.Files)));
+    public static string Root => WorkingDir.Value;
 
     /// <summary>The index lives in the console's own folder, which no agent may read or write: an agent can reach the copies
     /// (they are its inputs) but never change what the page serves for them.</summary>
@@ -137,7 +138,7 @@ static partial class Files
         var m = new JsonObject
         {
             ["id"] = id, ["file"] = Path.GetFileName(path), ["name"] = CleanName(name), ["mime"] = mime, ["size"] = info.Length, ["dir"] = dir,
-            ["at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["sids"] = new JsonArray(), ["src"] = src ?? "", ["origin"] = sid ?? "", ["from"] = from ?? "",
+            ["at"] = Sessions.Now, ["sids"] = new JsonArray(), ["src"] = src ?? "", ["origin"] = sid ?? "", ["from"] = from ?? "",
         };
         if (sid != null) ((JsonArray)m["sids"]!).Add((JsonNode)sid);
         try
@@ -149,7 +150,14 @@ static partial class Files
                 Paths.Dir(Path.Combine(Root, id));
                 File.Copy(path, PathOf(m));
             }
-            lock (Gate) { Write(m); Index()[id] = m; }
+            lock (Gate)
+            {
+                var files = Index();
+                // Keep a strict order for a batch delivered in the same millisecond, even after a restart.
+                if (files.Count > 0) m["at"] = Math.Max(Sessions.Now, files.Values.Max(x => x.Num("at")) + 0.000001);
+                Write(m);
+                files[id] = m;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -193,9 +201,9 @@ static partial class Files
         List<string> gone;
         lock (Gate)
         {
-            var all = Index().Values.OrderBy(m => m.Long("at")).ToList();
+            var all = Index().Values.OrderBy(m => m.Num("at")).ToList();
             var cutoff = cfg.FilesKeepDays > 0 ? DateTimeOffset.UtcNow.AddDays(-cfg.FilesKeepDays).ToUnixTimeSeconds() : 0;
-            gone = all.Where(m => cutoff > 0 && m.Long("at") < cutoff && m.Str("id") != keep).Select(m => m.Str("id")).ToList();
+            gone = all.Where(m => cutoff > 0 && m.Num("at") < cutoff && m.Str("id") != keep).Select(m => m.Str("id")).ToList();
             var total = all.Where(m => !gone.Contains(m.Str("id"))).Sum(StoredSize);
             foreach (var m in all.Where(m => !gone.Contains(m.Str("id")) && m.Str("id") != keep))
             {
@@ -213,7 +221,7 @@ static partial class Files
     public static JsonObject View(JsonObject m, string? from = null) => new()
     {
         ["id"] = m.Str("id"), ["name"] = m.Str("name"), ["mime"] = m.Str("mime"), ["kind"] = Kind(m.Str("mime")), ["size"] = m.Long("size"),
-        ["dir"] = m.Str("dir"), ["at"] = m.Long("at"), ["from"] = from ?? (m.Str("from").Length > 0 ? m.Str("from") : null), ["link"] = Link + m.Str("id"),
+        ["dir"] = m.Str("dir"), ["at"] = m.Num("at"), ["from"] = from ?? (m.Str("from").Length > 0 ? m.Str("from") : null), ["link"] = Link + m.Str("id"),
     };
 
     /// <summary>A chat's files, newest first.</summary>
@@ -221,7 +229,7 @@ static partial class Files
     {
         lock (Gate)
             return new JsonArray(Index().Values.Where(m => m["sids"] is JsonArray a && a.Any(s => Sessions.Latest(s?.ToString() ?? "") == sid))
-                .OrderByDescending(m => m.Long("at")).Select(m => (JsonNode?)View(m)).ToArray());
+                .OrderByDescending(m => m.Num("at")).Select(m => (JsonNode?)View(m)).ToArray());
     }
 
     // ---- the agent's attachment line ----------------------------------------------------------------------------------
@@ -389,6 +397,7 @@ static partial class Files
 
     public static string HideWorkingPaths(string text)
     {
+        if (!text.Contains(Path.DirectorySeparatorChar)) return text;
         var root = Root + Path.DirectorySeparatorChar;
         if (!text.Contains(root, StringComparison.Ordinal)) return text;
         var copy = Regex.Escape(root) + "[a-f0-9]{16}" + Regex.Escape(Path.DirectorySeparatorChar.ToString()) + @"(?<name>[\w.\-]+)";
@@ -426,8 +435,8 @@ static partial class Files
         lock (Gate)
             foreach (var (path, _) in asked)
             {
-                var e = Index().Values.Where(m => m.Str("dir") == "out" && m.Str("origin") == sid && m.Str("src") == path.Trim() && !used.Contains(m.Str("id")))
-                    .OrderBy(m => m.Long("at")).FirstOrDefault();
+                var e = Index().Values.Where(m => m.Str("dir") == "out" && Sessions.Latest(m.Str("origin")) == sid && m.Str("src") == path.Trim() && !used.Contains(m.Str("id")))
+                    .OrderBy(m => m.Num("at")).FirstOrDefault();
                 if (e == null) continue;
                 used.Add(e.Str("id"));
                 found.Add((JsonNode)View(e));
@@ -439,8 +448,8 @@ static partial class Files
     public static List<JsonObject> Forwarded(string sid)
     {
         lock (Gate)
-            return Index().Values.Where(m => m.Str("dir") == "out" && m.Str("origin") != sid && m.Str("origin").Length > 0 && m["sids"] is JsonArray a && a.Any(s => s?.ToString() == sid))
-                .OrderBy(m => m.Long("at")).Select(m => new JsonObject { ["kind"] = "files", ["files"] = new JsonArray((JsonNode)View(m)), ["at"] = m.Long("at") }).ToList();
+            return Index().Values.Where(m => m.Str("dir") == "out" && m.Str("origin").Length > 0 && Sessions.Latest(m.Str("origin")) != sid && m["sids"] is JsonArray a && a.Any(s => Sessions.Latest(s?.ToString() ?? "") == sid))
+                .OrderBy(m => m.Num("at")).Select(m => new JsonObject { ["kind"] = "files", ["files"] = new JsonArray((JsonNode)View(m)), ["at"] = m.Num("at") }).ToList();
     }
 
     /// <summary>CON-382: the history of a chat shows its files and no raw line: the owner's "Attached file:" lines and the agent's
@@ -454,7 +463,13 @@ static partial class Files
             if (it.Str("kind") == "user" && !text.StartsWith("[Console thread]"))
             {
                 var (rest, files) = TakeAttached(text);
-                if (files != null) { it["text"] = rest; it["files"] = files; }
+                if (files != null)
+                {
+                    it["text"] = rest;
+                    it["files"] = files;
+                    // Claude recorded both an image block and its working path. Prefer the stored card.
+                    if (files.Any(x => x.Str("kind") == "image")) it.Remove("images");
+                }
             }
             else if (it.Str("kind") == "assistant")
             {
@@ -465,8 +480,8 @@ static partial class Files
         }
         foreach (var f in Forwarded(sid))
         {
-            var at = f.Long("at");
-            var i = items.ToList().FindIndex(x => x is JsonObject o && o.Long("at") > at);
+            var at = f.Num("at");
+            var i = items.ToList().FindIndex(x => x is JsonObject o && o.Num("at") > at);
             if (i < 0) items.Add((JsonNode)f); else items.Insert(i, (JsonNode)f);
         }
     }

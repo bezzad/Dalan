@@ -111,6 +111,10 @@ for line in sys.stdin:
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     if isinstance(text, str) and text.startswith("say "):  # CON-143..CON-145: the orchestrator says these words ("\\n" is a new line)
+        if "[[console:attachment]]" in text:
+            before, after = text[4:].replace("\\n", "\n").split("[[console:attachment]]", 1)
+            for part in [before, "[[con", "sole:attachment]]", after]:
+                out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": part}}})
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": text[4:].replace("\\n", "\n")}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue

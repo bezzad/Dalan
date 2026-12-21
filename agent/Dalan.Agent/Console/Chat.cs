@@ -538,7 +538,8 @@ sealed partial class Chat : Hub
                 var ev = o.O("event");
                 var d = ev.O("delta");
                 if (ev.Str("type") != "content_block_delta") return;
-                if (d.Str("type") == "text_delta") Emit(new JsonObject { ["t"] = "delta", ["i"] = ev["index"]?.DeepClone(), ["text"] = d.Str("text") });
+                if (d.Str("type") == "text_delta" && VisibleDelta(d.Str("text")) is { Length: > 0 } delta)
+                    Emit(new JsonObject { ["t"] = "delta", ["i"] = ev["index"]?.DeepClone(), ["text"] = delta });
                 else if (d.Str("type") == "thinking_delta" && Sessions.Now - thinking > 1)  // a sign of life while it thinks, once a second
                 {
                     thinking = Sessions.Now;
@@ -560,6 +561,7 @@ sealed partial class Chat : Hub
             case "assistant":
             {
                 if (o.Str("parent_tool_use_id").Length > 0) return;
+                (pendingDelta, privateDelta) = ("", false);
                 var msg = o.O("message");
                 if (msg["usage"] is JsonObject u && Sessions.UsageTokens(u) is var n && n > 0 && n != ctx[0])  // the prompt of the last call
                 {
@@ -1073,7 +1075,7 @@ sealed partial class Chat : Hub
         var pics = photos.Select(p => p.Photo!.Value).ToList();
         if (text.Length == 0 && pics.Count == 0 && stored.Count == 0) return false;
         var agentText = stored.Count == 0 ? text : (text.Length > 0 ? text + "\n\n" : "") + string.Join("\n", stored.Select(Files.AttachedLine));
-        if (!Busy && nextSetup is { } next) Configure(next);  // CON-104: the setup picked while it was answering
+        if (!Busy && !receipt && nextSetup is { } next) Configure(next);  // CON-104: the setup picked while it was answering
         var head = text.Length > 500 ? text[..500] : text;
         var shown = new JsonObject { ["t"] = "user", ["text"] = text, ["from"] = from };
         var (shownImages, shownFiles) = ShowLinks(links);
@@ -1099,6 +1101,7 @@ sealed partial class Chat : Hub
         Audit.Write("prompt", ("sid", Sid), ("account", Account), ("engine", Engine), ("model", Model), ("text", head), ("photos", pics.Count), ("from", from));
         (Busy, compacted) = (true, false);
         if (limitedModel == Engine + "/" + Model) (limited, limitedUntil) = (false, null);  // CON-348: another model's limit is kept for it
+        (pendingDelta, privateDelta) = ("", false);
         attachmentReceipt = receipt;
         attachmentCount = 0;
         if (ThreadId != null && !receipt)  // CON-123

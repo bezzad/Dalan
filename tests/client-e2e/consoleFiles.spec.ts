@@ -1,5 +1,5 @@
 // Rules: CON-384, CON-386, CON-387
-// m343: files in the console chat. A picture shows inline and opens large (zoom, full screen, Download, Share); a PDF shows a
+// m344: files in the console chat. A picture shows inline and opens large (zoom, full screen, Download, Share); a PDF shows a
 // preview with Open and Download; any other file is a card with its icon, kind, size and Download. The agent's attachment line
 // never shows. A chat's Files list names every file with its direction. The box shows each file to send with a remove button.
 // Both languages, a phone and a computer; nothing scrolls sideways.
@@ -64,7 +64,10 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) for (
   test(`CON-387 the chat's Files list (${lang}, ${width}, ${theme})`, async ({ page }) => {
     await openChat(page, lang, width, theme);
     await page.route("**/console/api/files**", (route) => route.fulfill({ json: { files: [{ ...FILES[1] }, { ...FILES[0], dir: "in" }] } }));
-    await page.evaluate(`void openFiles('aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee')`);  // its promise ends only when the sheet closes
+    await page.evaluate(`S.sid = 'aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee'; S.st.project_mains = { [S.project]: S.sid }; chatBar();`);
+    await expect(page.locator("#more-anchor")).toBeHidden();
+    await page.locator("#btn-attach").click();
+    await page.getByRole("dialog").getByRole("button", { name: lang === "fa" ? "فایل‌ها" : "Files", exact: true }).click();
     const sheet = page.locator("dialog.files-sheet");
     await expect(sheet.locator(".file-row")).toHaveCount(2);
     await expect(sheet.locator(".file-row").nth(0)).toContainText("report.pdf");

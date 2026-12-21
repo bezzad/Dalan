@@ -36,7 +36,7 @@ static class Paths
         : OperatingSystem.IsLinux() ? Path.Combine(Environment.GetEnvironmentVariable("XDG_CACHE_HOME") is { Length: > 0 } c ? c : Path.Combine(User, ".cache"), "dalan", "console-uploads")
         : Path.Combine(Path.GetTempPath(), "dalan-console-uploads");
 
-    /// <summary>CON-381: the console's own copy of every file of a chat. Outside the console folder, so an agent may read it;
+    /// <summary>CON-381: editable working copies of the owner's uploads. Outside the console folder, so an agent may read it;
     /// Linux ~/.local/share/dalan/console-files like <see cref="Chats"/>; DALAN_CONSOLE_FILES moves it.</summary>
     public static string Files => Environment.GetEnvironmentVariable("DALAN_CONSOLE_FILES") is { Length: > 0 } env ? Path.GetFullPath(env)
         : Path.Combine(Path.GetDirectoryName(Chats)!, "console-files");

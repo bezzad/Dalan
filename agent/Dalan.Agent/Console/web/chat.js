@@ -2035,12 +2035,15 @@ async function upload(file) {
 }
 const uploadAll = (files) => [...files].forEach((x) => upload(x));
 $("#btn-attach").onclick = async () => {
-  if (!matchMedia("(any-pointer: coarse)").matches) { $("#file").click(); return; }
-  const choice = await dialog([h("h2", { class: "card-title" }, t("attach"))], [
-    { value: "file", label: t("chooseFiles"), cls: "primary" },
-    { value: "file-camera", label: t("takePhoto") },
-    { value: "", label: t("cancel") },
-  ]);
+  const camera = matchMedia("(any-pointer: coarse)").matches;
+  const main = S.sid && $("#more-anchor").hidden;  // CON-216: no header menu in a main chat
+  if (!camera && !main) { $("#file").click(); return; }
+  const actions = [{ value: "file", label: t("chooseFiles"), cls: "primary" }];
+  if (camera) actions.push({ value: "file-camera", label: t("takePhoto") });
+  if (main) actions.push({ value: "files", label: t("filesTitle") });
+  actions.push({ value: "", label: t("cancel") });
+  const choice = await dialog([h("h2", { class: "card-title" }, t("attach"))], actions);
+  if (choice === "files") return openFiles(S.sid);
   if (choice) document.getElementById(choice).click();
 };
 for (const id of ["file", "file-camera"]) {

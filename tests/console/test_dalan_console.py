@@ -1234,7 +1234,11 @@ if sys.stdin.readline().strip() == "apply":
         try:
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "send", "id": "f1", "text": "say Here you go" + line(out / "report.pdf", "report.pdf") + line(out / "chart.png")})
-            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"))
+            said, events = s.until(lambda e: e.get("t") == "assistant" and e.get("files"))
+            streamed = "".join(e["text"] for e in events if e.get("t") == "delta")
+            self.assertIn("Here you go", streamed)
+            self.assertNotIn(str(WORK), streamed)
+            self.assertNotIn("[[console:", streamed)
             self.assertEqual(said["text"], "Here you go")  # the lines are taken out
             self.assertEqual([(f["name"], f["kind"], f["dir"]) for f in said["files"]], [("report.pdf", "pdf", "out"), ("chart.png", "image", "out")])
             self.assertNotIn(str(WORK), json.dumps(said))  # the real path never reaches the page
@@ -1249,7 +1253,7 @@ if sys.stdin.readline().strip() == "apply":
             # the chat's list: both, newest first, with no path
             _, _, raw = self.req("GET", f"/api/files?sid={FSID}", h)
             names = [f["name"] for f in json.loads(raw)["files"]]
-            self.assertEqual(sorted(names), ["chart.png", "report.pdf"])
+            self.assertEqual(names, ["chart.png", "report.pdf"])
             self.assertNotIn(str(WORK), raw.decode())
             # refused, each with its reason; nothing is attached
             bad = [(out / ".env", "secret"), (link, "allowed folders"), (OUTSIDE / "x.txt", "allowed folders"), (out / "lie.png", "not match"),
@@ -1464,6 +1468,8 @@ if sys.stdin.readline().strip() == "apply":
 
     # Rule: CON-54
     def test_a_photo_stays_in_memory_and_goes_as_an_image_block(self):
+        fsid = "fa11fa13-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(fsid, WORK, "photo history")
         h, csrf = self.login()
         png = b"\x89PNG\r\n\x1a\n" + os.urandom(200)
         uploads = HOME / ".cache/dalan/console-uploads"
@@ -1473,14 +1479,14 @@ if sys.stdin.readline().strip() == "apply":
         up = json.loads(data)
         self.assertNotIn("path", up)
         self.assertTrue(up["image"].startswith("api/image?id="))
-        self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # nothing on disk
+        self.assertEqual(set(uploads.iterdir()) if uploads.exists() else set(), before)  # the legacy cache stays empty
         status, r, body = self.req("GET", "/" + up["image"], h)
         self.assertEqual((status, r.getheader("Content-Type"), body), (200, "image/png", png))
         self.assertNotEqual(self.req("GET", "/" + up["image"], self.gw())[0], 200)  # only a signed-in page
         self.assertEqual(self.req("GET", "/api/image?id=nope", h)[0], 404)
         # Claude gets the text and an image block; the bubble gets the photo, the text no path
         (TMP / "fake.log").write_text("")
-        s, _, _ = self.chat(sid=SID, account="pc")
+        s, _, _ = self.chat(sid=fsid, account="pc")
         s.until(lambda e: e.get("t") == "state")
         s.send({"t": "send", "text": "look", "images": [up["image"]]})
         ev, _ = s.until(lambda e: e.get("t") == "user")
@@ -1491,6 +1497,13 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(sent[1], {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png).decode()}})
         self.assertNotIn("console-uploads", json.dumps(sent))
         s.until(lambda e: e.get("t") == "done")
+        # CON-54, CON-381: history shows one photo, even with a transcript image and a stored file.
+        folder = TMP / "projects" / str(WORK).replace("/", "-")
+        with (folder / f"{fsid}.jsonl").open("a") as w:
+            w.write(json.dumps({"type": "user", "cwd": str(WORK), "sessionId": fsid, "message": {"role": "user", "content": sent}}) + "\n")
+        history = json.loads(self.req("GET", f"/api/history?sid={fsid}", h)[2])["items"]
+        photo = next(i for i in history if i.get("text") == "look")
+        self.assertEqual(len(photo.get("images", [])) + len(photo.get("files", [])), 1)
         # Codex: a 0600 temp file for the turn, gone after it
         (TMP / "codex.log").write_text("")
         s.send({"t": "config", "engine": "codex", "model": "default", "effort": "default", "mode": "default"})
@@ -1500,7 +1513,7 @@ if sys.stdin.readline().strip() == "apply":
         got = json.loads((TMP / "codex.log").read_text().splitlines()[-1])["images"]
         self.assertEqual([(g["mode"], g["bytes"]) for g in got], [("0o600", png.hex())])
         self.assertFalse(Path(got[0]["path"]).exists())
-        self.back_to_claude(s)  # CON-97: the shared session keeps its engine
+        self.back_to_claude(s)
         s.send({"t": "close"})
         s.close()
 

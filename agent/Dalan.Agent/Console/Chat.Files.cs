@@ -9,6 +9,37 @@ sealed partial class Chat
     int attachmentCount;
     bool attachmentReceipt;  // a receipt is part of the same thread task as the answer with files
 
+    // A Claude delta can end in the middle of a marker or a working path. Hold that suffix.
+    // Once matched, wait for the processed assistant message to replace the streamed text.
+    string pendingDelta = "";
+    bool privateDelta;
+
+    string VisibleDelta(string text)
+    {
+        if (privateDelta) return "";
+        text = pendingDelta + text;
+        pendingDelta = "";
+        var cut = text.Length;
+        foreach (var prefix in new[] { Files.Marker, Files.Root + Path.DirectorySeparatorChar })
+        {
+            var start = text.IndexOf(prefix, StringComparison.Ordinal);
+            if (start >= 0)
+            {
+                privateDelta = true;
+                cut = Math.Min(cut, start);
+                continue;
+            }
+            for (var count = Math.Min(text.Length, prefix.Length - 1); count > 0; count--)
+                if (text.AsSpan().EndsWith(prefix.AsSpan(0, count), StringComparison.Ordinal))
+                {
+                    cut = Math.Min(cut, text.Length - count);
+                    break;
+                }
+        }
+        if (!privateDelta) pendingDelta = text[cut..];
+        return text[..cut];
+    }
+
     bool FlushAttachmentResults()
     {
         if (Closed || IsLimited || attachmentResults.Count == 0) return false;

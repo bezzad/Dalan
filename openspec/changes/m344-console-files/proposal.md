@@ -8,6 +8,7 @@ downloads and shares it; uploads go into a store the console owns.
 - A file store the console owns: protected originals kept per chat, with a list of the chat's files and editable copies of uploads for the agent.
 - `[[console:attachment]] {"path","name"}` in an answer of Claude, Codex, a thread or a main session: the console checks the
   path, copies the file, shows it and tells the agent the result. A thread's file also shows in its main chat.
+- Update CON-54 so the photo in the transcript and the protected copy appear as one photo. Main chats reach Files through the attachment menu (CON-216).
 - One rule for every engine: a file the owner asks for is given with the attachment line, never as a path.
 - The page: images inline with a viewer, PDF with a preview, other files as cards; download and Share; a Files list per
   chat; many files, drop, paste and camera in the box, with a preview and remove.
