@@ -2366,9 +2366,10 @@ if sys.stdin.readline().strip() == "apply":
             done, seen = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
             self.assertEqual((done["title"], done["sid"], done["summary"]), ("Fix login", thread, "did it"))
             self.assertIn("working", [e.get("state") for e in seen if e.get("t") == "thread"])
-            # the thread: a new session in the same folder, on its main chat's model (CON-121, CON-375), told its task, no orchestrator rule
+            # the thread: a new session in the same folder, on the fixed standard route (CON-121, CON-375), told its task, no orchestrator rule
             argv = argv_of(lambda a: "--resume" not in a)
-            self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
+            self.assertEqual(argv[argv.index("--model") + 1], "sonnet")
+            self.assertEqual(argv[argv.index("--effort") + 1], "medium")
             self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
             self.assertNotIn("[[console:thread]]", prompt(argv))
             task = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread"))
@@ -2567,12 +2568,15 @@ if sys.stdin.readline().strip() == "apply":
             s.send({"t": "send", "id": "q3", "text": self.say("Both.", self.hand("Task D", "worker qd wait 3"), self.hand("Task E", "worker qe wait 3"))})
             self.wait_threads(main, h, lambda t: "Task E" in t and t["Task D"]["state"] == "working" and t["Task E"]["state"] == "working")
             self.wait_threads(main, h, lambda t: t["Task D"]["state"] == "done" and t["Task E"]["state"] == "done", timeout=20)
-            # CON-337: a cancelled prerequisite no longer holds its task: G starts once F is cancelled
+            # CON-407 supersedes CON-337. Cancellation needs explicit replanning.
             s.send({"t": "send", "id": "q5", "text": self.say("Chain.", self.hand("Task F", "worker qf wait 30"), self.hand("Task G", "worker qg", after=["Task F"]))})
             t = self.wait_threads(main, h, lambda t: "Task G" in t and t["Task F"]["state"] == "working")
             self.assertEqual(t["Task G"]["state"], "blocked")
             s.send({"t": "send", "id": "q6", "text": self.say("Drop F.", self.control("Task F", "cancel"))})
-            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "no longer wait" in e.get("text", ""), timeout=20)
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "cancelled" in e.get("text", ""), timeout=20)
+            self.assertEqual(self.threads_of(main, h)["Task G"]["state"], "blocked")
+            self.assertFalse(any("worker qg" in msg for msg in self.thread_starts()))
+            s.send({"t": "send", "id": "q7", "text": self.say("Replan.", self.control("Task G", "unblock"))})
             self.wait_threads(main, h, lambda t: t["Task G"]["state"] == "done", timeout=30)
             # CON-144: a cycle and an unknown prerequisite are refused, and the main session is told
             s.send({"t": "send", "id": "q4", "text": self.say("Loop.", self.hand("Task X", "worker qx", after=["Task Y"]),
@@ -2781,7 +2785,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-        # a thread of one turn reopens on the model it took from its main chat (CON-375), not on the page's default
+        # a thread of one turn reopens on its routed model (CON-375), not on the page's default
         main, thread = "d2d2d2d2-1222-cccc-dddd-eeeeeeeeeeee", "7b7b7b7b-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan")
         self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
@@ -2802,7 +2806,7 @@ if sys.stdin.readline().strip() == "apply":
         s, _, _ = self.chat(sid=thread, account="pc", engine="claude", model="default")
         try:
             st = s.until(lambda e: e.get("t") == "state")[0]
-            self.assertEqual((st["model"], st["effort"]), ("claude-opus-5-5", "high"))
+            self.assertEqual((st["model"], st["effort"]), ("sonnet", "medium"))
             s.send({"t": "config", "effort": "low"})
             s.until(lambda e: e.get("t") == "state" and e.get("effort") == "low")
         finally:
@@ -3421,6 +3425,39 @@ if sys.stdin.readline().strip() == "apply":
             time.sleep(0.1)
         raise AssertionError(f"never told: {part}")
 
+    # Rule: CON-400 CON-401 CON-402 CON-403 CON-408 CON-413 CON-414 CON-415
+    def test_routed_specialists_and_their_join(self):
+        main = "c3c3c3c3-1400-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan")
+        self.post("/api/projects/main", {"sid": main})
+        self.assertEqual(self.post("/api/settings", {"quota_low": 60, "quota_high": 40})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"route_rules": [{"category": "edit", "mode": "ignore"}]})[0], 400)
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_max": 2})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="opus")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            prompt = argv_of(lambda a: main in a)
+            for key in ("category", "complexity", "needs", "after", "tdd", "[[console:tdd]]"):
+                self.assertIn(key, prompt[prompt.index("--append-system-prompt") + 1])
+            s.send({"t": "send", "id": "specialists", "text": self.say("Plan.",
+                self.hand("Title", "worker rtitle wait 2", category="edit", complexity="low", touches=["web/index.html"]),
+                self.hand("API", "worker rapi", category="architecture", complexity="high", touches=["web/"]),
+                self.hand("Join", "worker rjoin", after=["Title", "API"], category="tests", needs=["tests"]),
+                self.hand("Impossible", "worker rbad", needs=["missing_tool"]),
+                self.hand("Logo", "worker rlogo", category="image"),
+                self.hand("Broken", "worker rbroken", after="Title"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Join", {}).get("state") == "done")
+            self.assertEqual(set(t), {"Title", "API", "Join"})
+            self.assertEqual((t["Title"]["route"]["model"], t["Title"]["route"]["effort"]), ("haiku", "low"))
+            self.assertEqual(t["API"]["route"]["model"], "opus")
+            self.assertEqual(t["Join"]["route"]["category"], "tests")
+            self.assertEqual(len(t["Join"]["route"]["after"]), 2)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["rtitle", "rapi", "rjoin"])
+            self.assertIn("did it", self.thread_starts()[-1])
+        finally:
+            s.send({"t": "close"}); s.close()
+
     # Rule: CON-375
     # Rule: CON-376
     # Rule: CON-377
@@ -3441,7 +3478,7 @@ if sys.stdin.readline().strip() == "apply":
                 self.assertIn(word, rule)
             s.send({"t": "config", "effort": "high"})  # a reopened chat runs its own kept effort (CON-353): pick High here
             s.until(lambda e: e.get("t") == "state" and e.get("effort") == "high")
-            # CON-375: a hand names its account, model and effort; one with none takes the main chat's; bad ones are refused
+            # CON-375: a hand names its account, model and effort; one with none uses the standard policy; bad ones are refused
             s.send({"t": "send", "id": "su1", "text": self.say("Go.",
                 self.hand("Photos", "worker ph1", model="claude-sonnet-5-5", effort="low", account="astra"),
                 self.hand("Plain", "worker pl1"),
@@ -3453,7 +3490,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual((t["Photos"]["account"], t["Plain"]["account"]), ("astra", "pc"))
             fresh = [x["argv"] for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]
             got = {(a[a.index("--model") + 1], a[a.index("--effort") + 1] if "--effort" in a else "default") for a in fresh}
-            self.assertEqual(got, {("claude-sonnet-5-5", "low"), ("claude-opus-5-5", "high")})
+            self.assertEqual(got, {("claude-sonnet-5-5", "low"), ("sonnet", "medium")})
             told = "\n".join(self.wait_told('"Bad" was not queued'))
             self.assertIn('there is no Claude account "nope"', told)
             self.assertIn('"Off" was not queued: the model "no-such-model" is not known', told)

@@ -205,9 +205,9 @@ static partial class Accounts
 
     /// <summary>What the page's pickers offer: each engine's models that are on (Claude's with the local ones) and efforts;
     /// for ⚙︎ Models (CON-74) also the full lists, the custom ones and what is off.</summary>
-    public static JsonObject Models(Cfg cfg)
+    public static JsonObject Models(Cfg cfg, bool localModels = true)
     {
-        var local = LocalModels(cfg);
+        List<string> local = localModels ? LocalModels(cfg) : [];
         var claude = ClaudeModels.Concat(cfg.Raw.Strings("claude_models")).Distinct().Concat(local).ToList();
         var efforts = new JsonObject();
         var codex = DefaultCodex.Concat(CodexAccounts.Offered(efforts)).Concat(cfg.Raw.Strings("codex_models")).Distinct().ToList();  // CON-290

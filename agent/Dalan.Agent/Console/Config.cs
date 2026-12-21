@@ -38,7 +38,7 @@ sealed class Cfg(JsonObject raw)
 {
     public const int DefaultPort = 8792;  // not 8791 or 8790, so it runs beside an older console on the same PC
 
-    static JsonObject Defaults() => new()
+    static JsonObject Defaults() => J.Merge(RouteSettings.Defaults(), new JsonObject
     {
         ["enabled"] = false,               // off: every request gets 503 until `dalan console enable`
         ["bind"] = "127.0.0.1",            // loopback only: the Dalan agent is the only way in
@@ -144,7 +144,7 @@ sealed class Cfg(JsonObject raw)
         ["main_mode"] = "auto",
         ["main_model_claude"] = "default", // CON-142: only a local model ("ollama:…") picked as the default in the account menu
         ["main_model_cloud"] = "default",  // the Claude model to go back to when the default is a local model
-    };
+    });
 
     /// <summary>CON-142, CON-121: the settings of a default model or effort that are gone; the store drops them.</summary>
     public static readonly string[] Gone = ["thread_model", "thread_effort", "main_model_codex", "main_effort_claude", "main_effort_codex"];
