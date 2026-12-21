@@ -252,15 +252,13 @@ public static class Routing
     };
 
     /// <summary>CON-403: the owner's example preferences as rules (by engine, tier and capability, never a fixed model).</summary>
-    public static JsonArray DefaultRules() =>
-    [
-        new JsonObject { ["category"] = "copy", ["engine"] = "codex", ["mode"] = "preferred" },
-        new JsonObject { ["category"] = "image", ["need"] = "image", ["mode"] = "required" },
-        new JsonObject { ["category"] = "architecture", ["tier"] = "strong", ["mode"] = "preferred" },
-        new JsonObject { ["category"] = "frontend", ["tier"] = "standard", ["mode"] = "preferred" },
-        new JsonObject { ["category"] = "edit", ["tier"] = "cheap", ["mode"] = "preferred" },
-        new JsonObject { ["category"] = "docs", ["tier"] = "cheap", ["mode"] = "preferred" },
-    ];
+    public static JsonArray DefaultRules() => new(
+        (JsonNode)new JsonObject { ["category"] = "copy", ["engine"] = "codex", ["mode"] = "preferred" },
+        (JsonNode)new JsonObject { ["category"] = "image", ["need"] = "image", ["mode"] = "required" },
+        (JsonNode)new JsonObject { ["category"] = "architecture", ["tier"] = "strong", ["mode"] = "preferred" },
+        (JsonNode)new JsonObject { ["category"] = "frontend", ["tier"] = "standard", ["mode"] = "preferred" },
+        (JsonNode)new JsonObject { ["category"] = "edit", ["tier"] = "cheap", ["mode"] = "preferred" },
+        (JsonNode)new JsonObject { ["category"] = "docs", ["tier"] = "cheap", ["mode"] = "preferred" });
 
     /// <summary>CON-414: why a rule list is refused, or "" (the settings check it before they are kept).</summary>
     public static string CheckRules(JsonNode? rules)
