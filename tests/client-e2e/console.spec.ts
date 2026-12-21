@@ -1835,12 +1835,8 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
     await page.goto("/console/#settings/models");
     const card = page.locator("#card-models");
-    // CON-173: the default model is one radio list per engine; a pick saves the engine and its model, like the Chat page
-    await expect(card.locator(".model-defaults .model-group")).toHaveCount(3);  // Claude, local, Codex
-    await expect(card.locator('.model-defaults [aria-checked="true"]')).toHaveCount(1);
-    await card.locator('.model-defaults [data-model="sonnet"]').click();
-    await expect(card.locator('.model-defaults [data-model="sonnet"]')).toHaveAttribute("aria-checked", "true");
-    await expect.poll(() => posted.some(b => b.main_model_claude === "sonnet" && b.main_engine === "claude")).toBe(true);
+    // CON-173, CON-142: no default model list: a session's model is picked in its chat
+    await expect(card.locator(".model-defaults, .model-option")).toHaveCount(0);
     await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="default"] input')).toBeDisabled();
     // filter
@@ -1850,8 +1846,6 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // a model off: gone from the Chat card's picker
     await card.locator('.model-row[data-model="haiku"] input').uncheck();
     await expect.poll(() => posted.at(-1)?.models_off?.claude).toEqual(["haiku"]);
-    const picker = card.locator('[data-part="parent"]');  // CON-183: the default model list of Parent defaults
-    await expect(picker.locator('.model-option[data-model="haiku"]')).toHaveCount(0);
     // CON-294: the local part's "All off" keeps Claude's own offs (both share one list)
     await card.locator('[data-engine="ollama"] .model-head button.small').click();
     await expect.poll(() => [...(posted.at(-1)?.models_off?.claude || [])].sort()).toEqual(["haiku", "ollama:qwen3"]);
@@ -1859,11 +1853,9 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await card.locator('[data-engine="ollama"] input[data-key="engine:ollama"]').uncheck();
     await expect.poll(() => posted.at(-1)?.engines_off).toEqual(["ollama"]);  // saved and drawn again before the next field
     await expect(card.locator('[data-engine="ollama"] .model-head button.small')).toBeDisabled();  // drawn again
-    await expect(picker.locator('.model-option[data-model="ollama:qwen3"]')).toHaveCount(0);
     // a custom model
     await card.locator('input[name="model-claude"]').fill("claude-custom-1");
     await card.locator('[data-engine="claude"] form button[type="submit"]').click();
-    await expect(picker.locator('.model-option[data-model="claude-custom-1"]')).toHaveCount(1);
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="claude-custom-1"] .icon-btn')).toBeVisible();
     await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
     // CON-295: a removed custom model stays off, so the engine offering it later never turns it on again
@@ -2145,8 +2137,7 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
     await page.locator('#model-pop [data-model="gpt-instant"]').click();
     await expect(gauge).toBeHidden();
     await page.goto("/console/#settings/models");
-    await expect(page.locator("#main-effort")).toHaveValue("default");
-    await expect(page.locator("#main-effort-codex")).toHaveValue("default");
+    await expect(page.locator("#main-effort, #main-effort-codex")).toHaveCount(0);  // CON-142: no default effort
   });
 }
 
@@ -2201,7 +2192,7 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-// CON-121, CON-183: Settings → Models has Parent defaults (model, effort, permissions) and Child threads (engine, model, effort, permissions)
+// CON-121, CON-183, CON-378: Settings → Models has Parent defaults (permissions) and Child threads (engine, permissions, near-limit report)
 for (const lang of ["en", "fa"] as const) {
   test(`CON-121 Settings has a main session part and a threads part (${lang})`, async ({ page }) => {
     const posts: string[] = [];
@@ -2209,7 +2200,7 @@ for (const lang of ["en", "fa"] as const) {
     const state = await (await page.request.get("/console/api/state")).json();
     await page.route("**/console/api/settings", async route => {
       posts.push(route.request().postData() ?? "");
-      await route.fulfill({ json: { ...state, thread_defaults: { parallel: true, engine: "claude", model: "default", effort: "default", mode: "plan" } } });
+      await route.fulfill({ json: { ...state, thread_defaults: { parallel: true, engine: "claude", mode: "plan", limit_warn: 85 } } });
     });
     await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
     await page.goto("/console/#settings/chat");  // the old address opens Models
@@ -2219,11 +2210,14 @@ for (const lang of ["en", "fa"] as const) {
     await expect(threads).toBeVisible();
     await expect(main.locator("h3").first()).toHaveText(lang === "fa" ? "پیش‌فرض‌های گفت‌وگوی اصلی" : "Main chat defaults");  // CON-220
     await expect(threads.locator("h3")).toHaveText(lang === "fa" ? "تردهای فرزند" : "Child threads");
-    await expect(main.locator(".model-option").first()).toBeVisible();
-    await expect(main.locator("select")).toHaveCount(2);  // effort and permissions
-    await expect(threads.locator("select")).toHaveCount(4);
-    await main.locator("#main-effort").selectOption({ index: 1 });
-    await expect.poll(() => posts.some(p => p.includes("effort"))).toBe(true);  // kept on the PC like the other defaults
+    await expect(main.locator(".model-option")).toHaveCount(0);  // CON-142: no default model or effort
+    await expect(main.locator("select")).toHaveCount(1);  // permissions
+    await expect(threads.locator("select")).toHaveCount(2);  // engine and permissions
+    await expect(page.locator("#thread-model, #thread-effort")).toHaveCount(0);
+    const warn = threads.locator('input[name="thread_limit_warn"]');
+    await warn.fill("85");
+    await warn.dispatchEvent("change");
+    await expect.poll(() => posts.some(p => p.includes('"thread_limit_warn":85'))).toBe(true);  // CON-378
     await expect(threads.locator('input[name="threads"]')).toBeChecked();
     await threads.locator("#thread-mode").selectOption("plan");
     await expect.poll(() => posts.some(p => p.includes('"thread_mode":"plan"'))).toBe(true);
@@ -4062,13 +4056,12 @@ for (const lang of ["en", "fa"] as const) {
     await expect(dlg).toBeVisible();
     await expect(dlg.locator('[role="tab"]')).toHaveCount(4);
     await expect(dlg.locator('#ps-tab-general')).toHaveAttribute("aria-selected", "true");
-    // General: instructions with a counter, the two models with Use default, auto-continue on by default
+    // General: instructions with a counter, auto-continue on by default
     await expect(async () => {  // the dialog may draw its General tab again once its data comes: fill until the text holds
       await dlg.locator("#ps-instructions").fill("Write tests first.");
       await expect(dlg.locator(".ps-counter").first()).toContainText(lang === "en" ? "18 / 16,000" : "۱۸", { timeout: 1000 });
     }).toPass();
-    await expect(dlg.locator("#ps-main_model")).toBeVisible();
-    await expect(dlg.locator("#ps-thread_model")).toBeVisible();
+    await expect(dlg.locator("#ps-main_model, #ps-thread_model")).toHaveCount(0);  // CON-121: no model of the project
     await expect(dlg.locator("#ps-auto")).toBeChecked();
     await expect(dlg.locator(".ps-status")).toHaveText(lang === "en" ? "Unsaved changes" : "تغییرات ذخیره‌نشده");
     // closing with unsaved changes asks first; Keep editing stays
@@ -4096,7 +4089,7 @@ for (const lang of ["en", "fa"] as const) {
     await dlg.locator(".ps-save").click();
     await expect.poll(() => posts.find(p => p.path === "rename")?.body).toEqual({ from: "ArcaneBot", to: "Shop" });
     await expect.poll(() => posts.find(p => p.path === "settings")?.body.projects[0]).toMatchObject({
-      name: "Shop", folders: ["/work/arcane"], goal: "Ship the shop", instructions: "Write tests first.", main_model: "", thread_model: "", auto_resume: true });
+      name: "Shop", folders: ["/work/arcane"], goal: "Ship the shop", instructions: "Write tests first.", auto_resume: true });
     await expect(dlg.locator(".ps-status")).toHaveText(lang === "en" ? "Changes saved." : "تغییرات ذخیره شد.");
     // every approved size: nothing scrolls sideways and the dialog stays on the screen
     for (const [w, hgt] of [[320, 740], [390, 844], [768, 1024], [1024, 768], [1920, 1080], [740, 360]] as const) {

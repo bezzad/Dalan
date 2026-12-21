@@ -93,7 +93,7 @@ On the Sessions page press **Select** (or long-press a card): every card gets a 
 
 Under Search, the chat list has the filters **All** (every chat not archived), **Active** (working, waiting or with an open PR), **Pinned** and **Archived**; the Projects list has **All**, **Pinned** and **Archived**, and the threads column **All**, **Active** (with its count) and **Waiting** (CON-165). A chat or project list keeps its pick in this browser. A project's Pin is in its row; Archive is in its settings and only hides it from the list (folders, chats and memory stay); an archived project has Restore in its row.
 
-A project's gear (its row and the chat header) opens **Project settings** (CON-168): General (name, icon and colour, instructions, the models of its main sessions and threads, "Automatically resume work after usage limits reset" (CON-225), Archive, Delete), Memory (the initial goal, the rules, add a rule), Folders and Usage (its tokens of the last 90 days). The goal and instructions go to every session and thread of the project. The chat's own account is the chip on the grey line under the title (CON-119).
+A project's gear (its row and the chat header) opens **Project settings** (CON-168): General (name, icon and colour, instructions, "Automatically resume work after usage limits reset" (CON-225), Archive, Delete), Memory (the initial goal, the rules, add a rule), Folders and Usage (its tokens of the last 90 days). The goal and instructions go to every session and thread of the project. The chat's own account is the chip on the grey line under the title (CON-119).
 
 **Automatic resume after a usage limit (CON-225 to CON-228).** The setting is per project (Project settings, General; `auto_resume`, on by default, kept as saved). A background scheduler in the console process (never a browser tab or a model) looks once a minute at what a limit paused: a thread (state limited, its task kept) and the project's main session (a record in the store). When an item's time has come (its reset time plus `resume_delay`), the console reads the account's usage again and goes on only when every known window (5 hours, weekly) has room; a full window sets a new reset time to wait for, an unreadable usage is "unknown", not available: it is asked again after `resume_backoff` (doubled each time, at most 15 minutes) and after `resume_tries` tries the work waits for the owner (audit: `resume_gave_up`). The main session is told first to go on, with the queue; its threads return to the queue (priority, prerequisites and `thread_max` as always). Each resume sets the next earliest look, so a turn that hits the limit again waits longer. A task the owner or the main session stopped, cancelled or closed, a question, and a session the owner ended are never resumed; paused work survives a restart and is resumed once. Provider limits: a Claude account's usage windows (`five_hour`, `seven_day`) and a Codex account's quota windows (CON-350) drive the resume; local models have none, so their work is not resumed by usage.
 
@@ -112,11 +112,12 @@ same conversation. The app's default account does not change. In ⚙︎ Settings
 
 The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
-is not cut. ⚙︎ Settings → Models has two parts (CON-121, CON-183): **Parent defaults** (the model, effort and permissions
-of the sessions you start) and **Child threads** (engine, model, effort and permissions of every new thread). Both are kept on the PC (CON-142), so a reload,
-another device, a cleared browser or a restart keeps them; a browser's older choice moves there once. For
-example Sonnet for the main session and Opus for the threads. A session or thread keeps its own model (CON-133): it
-reopens on the model it last ran on or was set to (a thread on the Threads model), whatever the page's default is.
+is not cut. There is no default model or effort (CON-121, CON-142): you pick a session's in its chat, and a thread's
+comes from its main session (CON-375). ⚙︎ Settings → Models has two parts (CON-183): **Parent defaults** (the permissions
+of the sessions you start) and **Child threads** (the switch, the engine of a thread whose main session names no model,
+its permissions and the near-limit report). Both are kept on the PC, so a reload, another device or a restart keeps them.
+Old saved default models and efforts (and a project's models) are ignored and dropped. A session or thread keeps its own
+model (CON-133): it reopens on the model it last ran on or was set to.
 "Default" means Claude's own default (the console passes no `--model`; Claude Code picks it from your plan or
 `~/.claude/settings.json`); once Claude starts, the chip shows the model it really runs, like `Opus 5.5`.
 
@@ -126,15 +127,14 @@ Claude goes from Low to Max. Codex goes up to Extra high. Instant and other fixe
 when unknown. Local CLI settings can change the actual level. An explicit pick sends `--effort` to Claude or
 `model_reasoning_effort` to Codex on the next turn. It stays with this chat, even after a restart.
 
-Settings → Models has a separate starting level for each engine. A new thread takes its main chat's choice once
-(Max becomes Extra high on Codex), unless you set a level under **Child threads**. Change it inside the thread
-without changing the main chat.
+A new thread takes its main chat's level once (Max becomes Extra high on Codex), unless its main session names one
+(CON-375). Change it inside the thread without changing the main chat.
 
 ### Threads (CON-122 to CON-126)
 
 Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
 orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
-writes its task; the console starts it on the chat's account and the Threads defaults. The main chat shows a card per
+writes its task; the console starts it on the chat's account, model and effort unless it names others (CON-375). The main chat shows a card per
 thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed, Stopped, or the usage limit with its reset); tap
 it to open the thread, and **‹ Main session** in the thread's bar goes back. On a wide screen (1100px or more) the
 thread opens in a second pane beside the main session, both live, and its ✕ closes only the pane (CON-153). When a thread ends a turn, the main session
@@ -170,6 +170,16 @@ console really does it. **Stop** interrupts the turn and keeps the history; **Co
 a running thread. There is no pause: no engine can hold a turn half way. The main session hears every result with the
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.
+
+**The main session sets each thread's setup (CON-375 to CON-379).** A hand may name the thread's `account`, `model` and
+`effort`: `[[console:thread]] {"title": "Photos", "task": "…", "model": "sol", "effort": "high"}`. With none, the thread runs
+the main chat's model and effort (when it runs the main chat's engine, `thread_engine`) and its account. Later,
+`[[console:control]] {"title": "Photos", "action": "setup", "account": "astra"}` (or `model`, `effort`) changes it: a new
+account moves a paused, stopped or failed task and it goes on where it stopped; a model or effort applies from the next turn.
+Only accounts you added and models that are on are accepted; anything else is refused with its reason. A line
+`[[console:usage]]` makes the console answer with each Claude and Codex account, its 5-hour and 7-day use and reset, the
+models that are on and the efforts (never a token). When a working thread's account passes `thread_limit_warn` percent of
+a window the main session hears it once per window, with the setup line to move it; a limit itself stays one report.
 The threads button and the "N threads" chip above the box open the task checklist, with Stop, Continue, a priority
 step and Cancel on each thread's current task (CON-150, CON-151). The line before the chip names the thread at work now; a tap on it opens that thread (CON-289).
 
@@ -488,8 +498,9 @@ Defaults:
 | `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
-| `thread_engine`, `thread_model`, `thread_effort`, `thread_mode` | claude, default, default, acceptEdits | The setup of a new thread (CON-121) |
-| `main_engine`, `main_mode`, `main_model_claude`, `main_model_codex`, `main_model_cloud`, `main_effort_claude`, `main_effort_codex` | claude, auto, default (the rest) | The setup of a new main session, set in Settings → Models (CON-142) |
+| `thread_engine`, `thread_mode` | claude, acceptEdits | The engine of a thread whose hand names no model, and the threads' permissions (CON-121) |
+| `thread_limit_warn` | 90 | Percent of a window at which the main session hears of a working thread's account; 0 turns it off (CON-378) |
+| `main_engine`, `main_mode`, `main_model_claude`, `main_model_cloud` | claude, auto, default, default | The engine and permissions of a new main session; `main_model_claude` only a local default model (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
 
 ## 4. Who gets in
