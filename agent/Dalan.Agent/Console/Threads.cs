@@ -94,7 +94,7 @@ static partial class Threads
         public static Pick Of(JsonNode? o) => new(o.Str("account").Trim(), o.Str("model").Trim(), o.Str("effort").Trim());
     }
     /// <summary>CON-375: a new thread's setup when it is made; Hand: its account was named (kept as picked by hand, CON-224).</summary>
-    public sealed record Launch(string Engine, string Model, string Effort, string Account, string CodexAccount, bool Hand);
+    public sealed record NewSetup(string Engine, string Model, string Effort, string Account, string CodexAccount, bool Hand);
     /// <summary>Everything one answer of the main session asked of its threads; Usage: it asked for the accounts' usage (CON-377).</summary>
     public sealed record Orders(List<HandOrder> Hands, List<ControlOrder> Controls, List<string>? Said = null, bool Usage = false)
     {
@@ -198,7 +198,7 @@ static partial class Threads
         orders = Route(parent, orders);  // CON-324: again, in case a thread ended since the answer was shown
         var said = new List<string>(orders.Said ?? []);
         // CON-375: each hand's setup: named, else the main chat's (its model and account only on its own engine, CON-325)
-        var hands = new List<(HandOrder Hand, Launch? Setup)>();
+        var hands = new List<(HandOrder Hand, NewSetup? Setup)>();
         var later = new List<HandOrder>();  // a hand to a thread that exists: its setup changes as CON-376
         foreach (var h in orders.Hands)
         {
@@ -210,7 +210,7 @@ static partial class Threads
             var model = h.Setup.Model is { Length: > 0 } m ? m : same ? main.ChosenModel : "default";
             var effort = h.Setup.Effort is { Length: > 0 } e ? e : main.ChosenEffort;
             var named = h.Setup.Account is { Length: > 0 } a ? a : null;
-            hands.Add((h, new Launch(engine, model, effort,
+            hands.Add((h, new NewSetup(engine, model, effort,
                 engine == "claude" ? named ?? (same ? main.Account : Accounts.Default(cfg)) : Accounts.Default(cfg),
                 engine == "codex" ? named ?? (same ? main.CodexAccount : CodexAccounts.Default(cfg)) : CodexAccounts.Default(cfg),
                 named != null)));
@@ -257,7 +257,7 @@ static partial class Threads
 
     /// <summary>CON-143, CON-144: put the hands in the store as queued tasks; a hand that names an unknown thread or makes a
     /// cycle is refused. Returns the refusals, for the main session.</summary>
-    static List<string> Queue(string parent, string? cwd, string? project, List<(HandOrder Hand, Launch? Setup)> hands)
+    static List<string> Queue(string parent, string? cwd, string? project, List<(HandOrder Hand, NewSetup? Setup)> hands)
     {
         var said = new List<string>();
         var made = new List<string>();
@@ -318,7 +318,7 @@ static partial class Threads
                     if (fresh)
                     {
                         // CON-354, CON-375: a new thread's setup, once, when created: named by the hand, else its main chat's
-                        var su = p.Setup ?? new Launch(Cfg.Load().ThreadEngine, "default", "default", Accounts.PC, CodexAccounts.PC, false);
+                        var su = p.Setup ?? new NewSetup(Cfg.Load().ThreadEngine, "default", "default", Accounts.PC, CodexAccounts.PC, false);
                         t["engine"] = su.Engine; t["model"] = su.Model; t["effort"] = su.Effort;
                         if (su.Hand) t["account_hand"] = true;
                         t["parent"] = parent; t["title"] = p.Hand.Title; t["state"] = "queued"; t["created"] = Sessions.Now;
