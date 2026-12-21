@@ -26,8 +26,7 @@ starts (CON-404).
 - **THEN** the thread starts on a cheap-tier model with low effort, not on `opus` max
 
 ### Requirement: CON-402 The model catalog
-The router SHALL know only models that are on, on an engine that is on and installed (Claude's names, custom and
-local ones, Codex's own list). Each model SHALL have its engine, its own efforts (none when free or local), a
+The router SHALL know only models that are on, on an engine that is on and installed. Each model SHALL have its engine, its own efforts (none when free or local), a
 tier from `model_tiers` and capabilities from `model_caps`. Only known coding families SHALL default to `code`,
 `reasoning`, `frontend`, `docs` and `tests`; `image` or `persian` SHALL come only from `model_caps`. A model with no
 tier SHALL be used only when a hand or a rule names it.
