@@ -1,14 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: CON-400 A hand carries a task spec
-A hand MAY carry a task spec including id, deliverables, preferred capabilities, preferred_model, preferred_effort, workload (small, medium, large), a required engine and `category` (`edit`, `bug`, `feature`, `frontend`, `backend`, `architecture`, `tests`,
-`docs`, `copy`, `image`, `review`, `research`), `needs` (required capabilities: `code`, `reasoning`, `frontend`,
-`image`, `docs`, `persian`, `tests`), `complexity`, `risk` (`low`, `medium`, `high`), `scope` (`small`, `medium`,
-`large`), `accept` (acceptance criteria), `tdd` (true or false), `touches` (path prefixes the task changes) and `why`
-(a short reason). The console SHALL check each field; a bad hard constraint, size, path or edge SHALL refuse the hand, other bad values SHALL be dropped and named once in the console's
-answer, never asked again in a loop. A hand with no `category`, `complexity` or `risk` SHALL run on the fixed policy
-`route_missing` (`standard`: the standard tier, medium effort), and the main session SHALL be told it had no spec. The
-spec SHALL be kept with the task and old tasks without one SHALL keep working.
+A hand MAY carry a task spec: `id`, `category`, `needs` and `preferred` (capabilities), `complexity`, `risk`, `scope`,
+`workload`, `accept`, `deliverables`, `tdd`, `touches`, `why`, `engine`, `preferred_model` and `preferred_effort`. The
+console SHALL check each field and refuse a hand with a bad value, naming each bad field once. A hand with no
+`category`, `complexity` or `risk` SHALL run on the fixed policy `route_missing`. The spec SHALL be kept with the task;
+an old task without one SHALL keep working.
 
 #### Scenario: A hand with no spec
 - **WHEN** the main session hands `{"title": "Fix", "task": "…"}`
@@ -29,14 +26,11 @@ starts (CON-404).
 - **THEN** the thread starts on a cheap-tier model with low effort, not on `opus` max
 
 ### Requirement: CON-402 The model catalog
-The router SHALL know only models that are on (CON-297) on an engine that is on and installed: Claude's own names, the
-custom ones, the local ones and Codex's own list for its signed-in accounts. Each model SHALL have its engine, its
-efforts (Codex: its own levels; a free or local model: none), a tier (`cheap`, `standard`, `strong`) from
-`model_tiers` (name pattern → tier) and capabilities from `model_caps` (name pattern → list). Only the built-in coding families SHALL default to
-`code`, `reasoning`, `frontend`, `docs` and `tests`; any other capability (such as `image` or `persian`) SHALL come only
-from `model_caps`. The defaults SHALL rate only names whose own list says what they are (`*opus*`, `*astra*` strong;
-`*sonnet*`, `*sol*`, `*terra*` standard; `*haiku*`, `*luna*` cheap). A model with no tier SHALL be used only when a
-hand or a rule names it.
+The router SHALL know only models that are on, on an engine that is on and installed (Claude's names, custom and
+local ones, Codex's own list). Each model SHALL have its engine, its own efforts (none for a free or local model), a
+tier from `model_tiers` and capabilities from `model_caps`. Only known coding families SHALL default to `code`,
+`reasoning`, `frontend`, `docs` and `tests`; `image` or `persian` SHALL come only from `model_caps`. A model with no
+tier SHALL be used only when a hand or a rule names it.
 
 #### Scenario: No model makes pictures
 - **GIVEN** `model_caps` gives no model `image`
@@ -44,15 +38,11 @@ hand or a rule names it.
 - **THEN** it is refused with the reason that no model that is on has the capability `image`
 
 ### Requirement: CON-403 Routing by capability and size
-The router SHALL pick an ordered list of fitting models and an effort for each task, by deterministic code: the larger
-of `complexity` and `risk` sets the lowest tier (low cheap, medium standard, high strong; a `large` scope one step more)
-and the effort (low, medium, high; high complexity with high risk `xhigh`). The owner's rules (`project_route_rules` of
-the task's project first, then `route_rules`), each `{category, engine?, tier?, model?, need?, mode}`, SHALL apply:
-`required` keeps only fitting models, `preferred` orders them first. The cheapest tier that is enough SHALL come first.
-A model below the lowest tier SHALL never be picked, also when accounts are short. The effort SHALL be one the model
-supports (the nearest higher one, else its highest). Every pick SHALL have a short reason. A hand that names `model`
-or `effort` SHALL be kept (checked as CON-375) and a required capability it lacks SHALL refuse it. With `route_auto`
-off a hand with no model SHALL take the standard tier.
+The router SHALL pick, by deterministic code, an ordered list of fitting models and an effort per task: the larger of
+`complexity` and `risk` sets the lowest tier and the effort. The owner's rules (`project_route_rules`, then
+`route_rules`) SHALL apply: `required` keeps only fitting models, `preferred` orders them first. The cheapest enough
+tier SHALL come first, never one below the lowest tier. The effort SHALL be one the model supports. Every pick SHALL
+have a short reason.
 
 #### Scenario: A small edit
 - **WHEN** a hand has `"category": "edit", "complexity": "low", "risk": "low"`
@@ -69,14 +59,11 @@ off a hand with no model SHALL take the standard tier.
 - **AND** with `"mode": "required"` it waits for Codex instead
 
 ### Requirement: CON-404 One resource manager for every project
-Before a task starts, the console SHALL read each account's room from the numbers it keeps (never a network read under
-its lock): the lower of the 5-hour and 7-day room. Numbers older than `quota_fresh` seconds, stale, failed or with a
-passed reset SHALL be unknown, never room. Each account SHALL be in a band: full (no room), low (under `quota_low`),
-mid (up to `quota_high`), high (above it) or unknown; a band SHALL move up only `quota_hysteresis` points past its
-line. The account SHALL be chosen when the task starts, under the queue's one lock, for all projects together: the
-hand's or the owner's pinned account (CON-224) when it has room, else the main chat's account when it has room, else
-the account with the most known room. A running task SHALL count against its account until it ends, so two starts
-never take the same place.
+The console SHALL read each account's room from the numbers it keeps, never with a network call under its lock: the
+lower of the 5-hour and 7-day room. Old (`quota_fresh`), stale or failed numbers SHALL be unknown, never room. Each
+account SHALL be in a band (full, low, mid, high, unknown) with `quota_hysteresis`. The account SHALL be chosen when
+the task starts, under the queue's lock, for all projects; a running task SHALL count against its account until it
+ends.
 
 #### Scenario: Two tasks, one place
 - **GIVEN** one account in the mid band and two queued tasks from two projects
@@ -88,11 +75,10 @@ never take the same place.
 - **THEN** it is unknown: at most `quota_unknown_slots` tasks run on it and it never counts as having room
 
 ### Requirement: CON-405 The number of threads follows the room
-The places for threads SHALL be the lower of `thread_max` (one when threads run one after another) and: `slots_many`
-(4) with three or more accounts in the mid or high band, `slots_two` (2) with two, `slots_one_high` (2) with one high,
-1 with one mid or only low accounts, `quota_unknown_slots` per unknown account when no account is known, and 0 when
-every account is full. A task on a free or local model SHALL not need an account's room. A lower number SHALL only
-hold new starts back: a running task is never stopped for it.
+The places for threads SHALL be the lower of `thread_max` and a number from the bands: `slots_many` with three or
+more accounts in mid or high, `slots_two` with two, `slots_one_high` with one high, 1 with one mid or only low,
+`quota_unknown_slots` when none is known, and 0 when every account is full. A free or local model SHALL need no room.
+A lower number SHALL only hold new starts back.
 
 #### Scenario: Three full, one at 20 percent
 - **GIVEN** four accounts, three full and one with 20 percent room
@@ -114,11 +100,10 @@ stay queued with the reason and the earliest reset, and start by itself when a r
 - **THEN** only the task that goes on starts
 
 ### Requirement: CON-407 A strict task graph
-A task SHALL start only when every prerequisite is done. A prerequisite that failed or was cancelled, or that is not
-in the store, SHALL block the task, show it blocked with the reason, and tell the main session once, with the line that
-frees it. `[[console:control]] {"title", "action": "unblock"}` SHALL drop the failed, cancelled and unknown
-prerequisites of the thread's waiting task. A prerequisite that is continued SHALL make the task wait again. A cycle or
-an unknown title SHALL still be refused when handed (CON-144).
+A task SHALL start only when every prerequisite is done. A failed, cancelled or unknown prerequisite SHALL block it,
+show the reason and tell the main session once, with the line that frees it. The `unblock` control SHALL drop those
+prerequisites of the thread's waiting task. A prerequisite that goes on again SHALL make the task wait again. A cycle
+or an unknown title SHALL be refused when handed (CON-144).
 
 #### Scenario: A cancelled prerequisite
 - **GIVEN** `B` waits for `A`
@@ -153,11 +138,10 @@ it waits for the main session.
 - **THEN** the task records no valid red and the thread is told to make the test fail on the missing behaviour
 
 ### Requirement: CON-410 Failover on a limit
-When a thread's turn stops on a usage limit, the console SHALL move it, when nothing pins its account, to an account of
-its engine with room (it goes on in the same session), else, when nothing pins its model and its needs allow, to the
-first fitting model of the other engine with room, with a handoff brief (task, acceptance, checklist done and open,
-last summary, and to check the repository before it repeats a step); else it SHALL wait for the reset (CON-226). The
-thread keeps its id, history and audit; a session id is never reused across engines.
+When a thread stops on a usage limit and nothing pins its account, the console SHALL move it to an account of its
+engine with room; else, when nothing pins its model and its needs allow, to a fitting model of the other engine with a
+handoff brief; else it SHALL wait for the reset (CON-226). The thread SHALL keep its id, history and audit; a session
+id SHALL never be reused across engines.
 
 #### Scenario: Claude full, Codex free
 - **GIVEN** a thread on Claude with no pin hits the limit, every Claude account is full and a Codex account has room
