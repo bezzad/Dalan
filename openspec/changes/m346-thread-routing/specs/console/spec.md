@@ -291,10 +291,10 @@ sessions or threads: the owner picks a session's model in its chat, and a thread
 - **WHEN** it hands a task with `"model": "claude-opus-5-5"`
 - **THEN** the session runs with `--model claude-sonnet-5-5` and the thread with `--model claude-opus-5-5`
 
-#### Scenario: A task without metadata
+#### Scenario: The thread takes the main chat's model
 - **GIVEN** the owner picks `claude-sonnet-5-5` in a project's main chat
-- **WHEN** it hands a task to a thread without a model
-- **THEN** the router applies the standard policy
+- **WHEN** it hands a task to a thread without a model and without a task spec
+- **THEN** the thread does not take `claude-sonnet-5-5` by itself: the router applies the `route_missing` policy (CON-401)
 
 ### Requirement: CON-143 The parent's task queue
 Each task the main session hands (`[[console:thread]]` with `priority` and `after`) SHALL be kept in the sealed
