@@ -889,11 +889,11 @@ if sys.stdin.readline().strip() == "apply":
     def test_project_settings(self):
         work = {"name": "work", "folders": [str(WORK)]}
         status, st = self.post("/api/settings", {"projects": [{**work, "goal": "Ship the shop", "instructions": "Write tests first.",
-                                                               "main_model": "claude-opus-5-5", "thread_model": "default", "auto_resume": False}]})
+                                                               "main_model": "claude-opus-5-5", "thread_model": "opus", "auto_resume": False}]})
         self.assertEqual(status, 200)
         p = st["projects"][0]
-        self.assertEqual((p["goal"], p["instructions"], p["main_model"], p.get("thread_model"), p["auto_resume"]),
-                         ("Ship the shop", "Write tests first.", "claude-opus-5-5", None, False))  # "default" is no own model
+        self.assertEqual((p["goal"], p["instructions"], p.get("main_model"), p.get("thread_model"), p["auto_resume"]),
+                         ("Ship the shop", "Write tests first.", None, None, False))  # CON-121: a project has no model of its own
         self.assertEqual(self.post("/api/settings", {"projects": [{**work, "instructions": "x" * 16001}]})[0], 400)
         self.assertEqual(self.post("/api/settings", {"projects": [{**work, "goal": "x" * 8001}]})[0], 400)
         # every Claude of the project hears its goal and instructions
@@ -2082,32 +2082,34 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/accounts/remove", {"name": "after"})
 
     # Rule: CON-121
+    # Rule: CON-378
     def test_thread_defaults_are_checked_and_kept_on_the_pc(self):
         self.assertEqual(self.post("/api/settings", {"thread_engine": "gpt"})[0], 400)
         self.assertEqual(self.post("/api/settings", {"thread_mode": "yolo"})[0], 400)
-        self.assertEqual(self.post("/api/settings", {"thread_model": "two words"})[0], 400)
-        code, st = self.post("/api/settings", {"thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "high", "thread_mode": "plan"})
+        self.assertEqual(self.post("/api/settings", {"thread_limit_warn": 101})[0], 400)
+        # CON-121: no thread model or effort is kept any more: an old page's values are ignored
+        code, st = self.post("/api/settings", {"thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "high", "thread_mode": "plan", "thread_limit_warn": 85})
         self.assertEqual(code, 200)
-        self.assertEqual(st["thread_defaults"], {"parallel": True, "idle": 900, "engine": "claude", "model": "claude-opus-5-5", "effort": "high", "mode": "plan"})
-        self.post("/api/settings", {"thread_effort": "default", "thread_mode": "acceptEdits", "thread_model": "default"})
+        self.assertEqual(st["thread_defaults"], {"parallel": True, "idle": 900, "engine": "claude", "mode": "plan", "limit_warn": 85})
+        self.post("/api/settings", {"thread_mode": "acceptEdits", "thread_limit_warn": 90})
 
     # Rule: CON-142
     def test_main_and_thread_defaults_stay_on_the_pc_after_a_reload_and_a_restart(self):
         self.assertEqual(self.post("/api/settings", {"main_engine": "gpt"})[0], 400)
         self.assertEqual(self.post("/api/settings", {"main_mode": "yolo"})[0], 400)
         self.assertEqual(self.post("/api/settings", {"main_model_claude": "two words"})[0], 400)
-        code, st = self.post("/api/settings", {"main_engine": "claude", "main_model_claude": "sonnet", "main_effort_claude": "high", "main_mode": "plan", "thread_model": "opus"})
+        self.assertEqual(self.post("/api/settings", {"main_model_claude": "sonnet"})[0], 400)  # CON-142: only a local default model
+        code, st = self.post("/api/settings", {"main_engine": "claude", "main_model_claude": "ollama:qwen3", "main_effort_claude": "high", "main_mode": "plan", "thread_model": "opus"})
         self.assertEqual(code, 200)
         self.assertTrue(st["main_saved"])
         # another page's save (models, a thread setting) changes nothing of it
-        self.post("/api/settings", {"thread_effort": "medium"})
+        self.post("/api/settings", {"thread_mode": "plan"})
         self.post("/api/settings", {"models_off": {"claude": ["haiku"], "codex": []}})
-        want = {"engine": "claude", "mode": "plan", "model.claude": "sonnet", "model.codex": "default", "model.cloud": "default",
-                "effort.claude": "high", "effort.codex": "default"}
+        want = {"engine": "claude", "mode": "plan", "model.claude": "ollama:qwen3", "model.cloud": "default"}  # no effort, no other default model
         h, _ = self.login()
         state = lambda: json.loads(self.req("GET", "/api/state", h)[2])
         self.assertEqual(state()["main_defaults"], want)  # a reload reads them from the PC
-        self.assertEqual(state()["thread_defaults"]["model"], "opus")
+        self.assertNotIn("model", state()["thread_defaults"])
         # a restart keeps them
         self.srv.terminate(); self.srv.wait(10)
         type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
@@ -2120,9 +2122,7 @@ if sys.stdin.readline().strip() == "apply":
         h, _ = self.login()
         st = json.loads(self.req("GET", "/api/state", h)[2])
         self.assertEqual(st["main_defaults"], want)
-        self.assertEqual(st["thread_defaults"]["model"], "opus")
-        self.post("/api/settings", {"main_model_claude": "default", "main_effort_claude": "default", "main_mode": "auto",
-                                    "thread_model": "default", "thread_effort": "default", "models_off": {"claude": [], "codex": []}})
+        self.post("/api/settings", {"main_model_claude": "default", "main_mode": "auto", "thread_mode": "acceptEdits", "models_off": {"claude": [], "codex": []}})
 
     # Rule: CON-122
     # Rule: CON-123
@@ -2134,7 +2134,7 @@ if sys.stdin.readline().strip() == "apply":
         main, thread, asks = "a1a1a1a1-1222-cccc-dddd-eeeeeeeeeeee", "77777777-2222-3333-4444-555555555555", "78787878-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan the work")
         self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
-        _, st = self.post("/api/settings", {"threads": True, "thread_model": "claude-opus-5-5", "thread_mode": "acceptEdits"})
+        _, st = self.post("/api/settings", {"threads": True, "thread_mode": "acceptEdits"})
         self.assertTrue(st["thread_defaults"]["parallel"])
         (TMP / "fake.log").write_text("")
         s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
@@ -2152,9 +2152,9 @@ if sys.stdin.readline().strip() == "apply":
             done, seen = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
             self.assertEqual((done["title"], done["sid"], done["summary"]), ("Fix login", thread, "did it"))
             self.assertIn("working", [e.get("state") for e in seen if e.get("t") == "thread"])
-            # the thread: a new session in the same folder, on the thread defaults, told its task, no orchestrator rule
+            # the thread: a new session in the same folder, on its main chat's model (CON-121, CON-375), told its task, no orchestrator rule
             argv = argv_of(lambda a: "--resume" not in a)
-            self.assertEqual(argv[argv.index("--model") + 1], "claude-opus-5-5")
+            self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
             self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
             self.assertNotIn("[[console:thread]]", prompt(argv))
             task = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread"))
@@ -2567,12 +2567,12 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-        # a thread of one turn reopens on the thread model, not on the page's default
+        # a thread of one turn reopens on the model it took from its main chat (CON-375), not on the page's default
         main, thread = "d2d2d2d2-1222-cccc-dddd-eeeeeeeeeeee", "7b7b7b7b-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan")
         self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
-        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_model": "claude-opus-5-5", "thread_effort": "default"})
-        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude"})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-opus-5-5")
         try:
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "config", "effort": "high"})
@@ -2582,7 +2582,6 @@ if sys.stdin.readline().strip() == "apply":
             s.until(lambda e: e.get("t") == "done")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-            self.post("/api/settings", {"thread_model": "default"})
         self.post("/api/close", {"sid": thread})
         time.sleep(0.3)
         transcript(thread, WORK, "[Console thread] You are a thread")
@@ -3194,6 +3193,124 @@ if sys.stdin.readline().strip() == "apply":
             self.resume_end(s, main)
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
+    @staticmethod
+    def console_told(part):
+        return [str(x["message"]["content"]) for x in fake_log()
+                if str((x.get("message") or {}).get("content", "")).startswith("[Console thread]") and part in str(x["message"]["content"])]
+
+    def wait_told(self, part, timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.console_told(part):
+                return self.console_told(part)
+            time.sleep(0.1)
+        raise AssertionError(f"never told: {part}")
+
+    # Rule: CON-375
+    # Rule: CON-376
+    # Rule: CON-377
+    # Rule: CON-379
+    def test_the_main_session_sets_each_threads_setup_and_reads_the_usage(self):
+        main = "c3c3c3c3-1375-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the setup")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_max": 3})
+        self.post("/api/accounts/add", {"name": "astra", "token": TOKEN2})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-opus-5-5", effort="high")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            first = argv_of(lambda a: main in a)
+            rule = first[first.index("--append-system-prompt") + 1]
+            for word in ('"account"', '"model": "sol"', '"effort": "high"', "|setup", "[[console:usage]]", "near its limit"):  # CON-379
+                self.assertIn(word, rule)
+            s.send({"t": "config", "effort": "high"})  # a reopened chat runs its own kept effort (CON-353): pick High here
+            s.until(lambda e: e.get("t") == "state" and e.get("effort") == "high")
+            # CON-375: a hand names its account, model and effort; one with none takes the main chat's; bad ones are refused
+            s.send({"t": "send", "id": "su1", "text": self.say("Go.",
+                self.hand("Photos", "worker ph1", model="claude-sonnet-5-5", effort="low", account="astra"),
+                self.hand("Plain", "worker pl1"),
+                self.hand("Bad", "worker bd1", account="nope"),
+                self.hand("Off", "worker of1", model="no-such-model"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Photos", {}).get("state") == "done" and t.get("Plain", {}).get("state") == "done")
+            self.assertNotIn("Bad", t)
+            self.assertNotIn("Off", t)
+            self.assertEqual((t["Photos"]["account"], t["Plain"]["account"]), ("astra", "pc"))
+            fresh = [x["argv"] for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]
+            got = {(a[a.index("--model") + 1], a[a.index("--effort") + 1] if "--effort" in a else "default") for a in fresh}
+            self.assertEqual(got, {("claude-sonnet-5-5", "low"), ("claude-opus-5-5", "high")})
+            told = "\n".join(self.wait_told('"Bad" was not queued'))
+            self.assertIn('there is no Claude account "nope"', told)
+            self.assertIn('"Off" was not queued: the model "no-such-model" is not known', told)
+            # CON-377: the usage line: taken out of the reply; the next console message lists accounts, usage, models, efforts
+            s.send({"t": "send", "id": "su2", "text": self.say("Checking.", "[[console:usage]]")})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "Checking.")
+            usage = self.wait_told("Accounts and usage")[0]
+            for word in ('"astra"', '"pc"', "5-hour", "Models that are on", "sonnet", "Efforts: Claude: low, medium, high, xhigh, max", "90%"):
+                self.assertIn(word, usage)
+            self.assertNotIn("sk-ant", usage)  # never a token
+            self.assertNotIn("[[console:usage]]", said["text"])
+            # CON-376: a stopped thread gets another model and effort; it goes on with them after continue
+            s.send({"t": "send", "id": "su3", "text": self.say("Slow.", self.hand("Slow", "worker sl1 wait 30"))})
+            self.wait_threads(main, h, lambda t: t.get("Slow", {}).get("state") == "working" and t["Slow"]["sid"])
+            s.send({"t": "send", "id": "su4", "text": self.say("Stop.", self.control("Slow", "stop"))})
+            self.wait_threads(main, h, lambda t: t["Slow"]["state"] == "stopped")
+            s.send({"t": "send", "id": "su5", "text": self.say("New model.", self.control("Slow", "setup", model="haiku", effort="medium"))})
+            self.assertIn('"Slow" now runs on the model haiku, the effort medium', self.wait_told('"Slow" now runs on')[0])
+            s.send({"t": "send", "id": "su6", "text": self.say("Go on.", self.control("Slow", "continue"))})
+            again = argv_of(lambda a: "--resume" in a and "haiku" in a, timeout=20)
+            self.assertEqual(again[again.index("--effort") + 1], "medium")
+            s.send({"t": "send", "id": "su7", "text": self.say("Bad.", self.control("Slow", "setup", account="nope"))})
+            self.assertIn('there is no Claude account "nope"; nothing changed', self.wait_told('"Slow": there is no')[0])
+        finally:
+            for x in ("Slow", "Photos", "Plain"):
+                self.post("/api/threads/control", {"sid": main, "title": x, "action": "close"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/accounts/remove", {"name": "astra"})
+
+    # Rule: CON-376
+    def test_a_setup_line_moves_a_limited_thread_and_it_goes_on_once(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
+        self.post("/api/accounts/add", {"name": "rs4", "token": TOKEN2})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w9 hit the wall"))
+            s.send({"t": "send", "id": "mv1", "text": self.say("Moving it.", self.control("Wall", "setup", account="rs4"))})
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
+            self.assertEqual(self.threads_of(main, h)["Wall"]["account"], "rs4")
+            self.assertEqual(len(self.go_ons()), 1)  # it went on once, where it stopped
+            self.assertIn("goes on where it stopped", self.wait_told('"Wall" now runs on the account "rs4"')[0])
+            self.assertFalse(self.audit_events("account_switch", sid=[main]))  # the main chat stays on rs1
+        finally:
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs4"})
+            self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
+    # Rule: CON-378
+    def test_the_main_session_hears_once_when_a_threads_account_is_near_its_limit(self):
+        main = self.resume_setup()
+        self.post("/api/settings", {"thread_limit_warn": 90})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "nl1", "text": self.say("Go.", self.hand("Big", "worker bg1 wait 30"))})
+            self.wait_threads(main, h, lambda t: t.get("Big", {}).get("state") == "working")
+            USAGE["5h"] = (92, time.time() + 3600)
+            self.post("/api/usage/refresh", {})  # the console reads its accounts' numbers (the page does it too)
+            told = self.wait_told('The Claude account "rs1" of the thread "Big" is at 92%')
+            self.assertIn("5-hour window", told[0])
+            self.assertIn('"action": "setup"', told[0])
+            time.sleep(2.5)  # several looks later (resume_tick is 1 s): still once
+            self.assertEqual(len(self.console_told('of the thread "Big" is at')), 1)
+            self.assertTrue(self.audit_events("thread_near_limit", account=["rs1"]))
+        finally:
+            self.post("/api/threads/control", {"sid": main, "title": "Big", "action": "cancel"})
+            self.resume_end(s, main)
+            self.post("/api/restart", {})
 
     # Rule: CON-360
     def test_a_switch_in_a_limited_threads_own_chat_continues_it_once(self):
