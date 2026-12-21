@@ -494,6 +494,9 @@ dialog.ask-sheet .actions { display: flex; flex-wrap: wrap; justify-content: fle
 .model-chip .acct-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* CON-352: leave room for the model name even with dictation, Stop and both context buttons. */
 @media (max-width: 25em) {
+  /* CON-380: no room left? the row breaks, a gap never shrinks */
+  .composer-tools, .composer-end { flex-wrap: wrap; row-gap: var(--space-s); }
+  .model-chip { min-inline-size: var(--console-size-56); }
   .model-chip { gap: var(--console-size-3); padding-inline: 0; }
   .model-chip > .icon:last-child { display: none; }
   .composer-end:has(#btn-stop:not([hidden])) .model-chip > .icon:first-child { display: none; }
