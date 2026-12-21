@@ -1213,6 +1213,8 @@ if sys.stdin.readline().strip() == "apply":
 
     # Rules: CON-380, CON-381, CON-382
     def test_an_agent_gives_files_with_the_attachment_line_and_hears_the_result(self):
+        FSID = "facefacf-1111-cccc-dddd-eeeeeeeeeeee"
+        transcript(FSID, WORK, "give me files")
         out = WORK / "out"
         out.mkdir(exist_ok=True)
         pdf, png = b"%PDF-1.4\n" + os.urandom(60), b"\x89PNG\r\n\x1a\n" + os.urandom(60)
@@ -1226,7 +1228,7 @@ if sys.stdin.readline().strip() == "apply":
         link.symlink_to(OUTSIDE / "x.txt")
         line = lambda path, name="": "\\n[[console:attachment]] " + json.dumps({"path": str(path), "name": name} if name else {"path": str(path)})
         h, _ = self.login()
-        s, _, _ = self.chat(sid=SID, account="pc")
+        s, _, _ = self.chat(sid=FSID, account="pc")
         try:
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "send", "id": "f1", "text": "say Here you go" + line(out / "report.pdf", "report.pdf") + line(out / "chart.png")})
@@ -1243,9 +1245,9 @@ if sys.stdin.readline().strip() == "apply":
             st, r, body = self.req("GET", "/" + said["files"][0]["link"] + "&inline=1", h)
             self.assertEqual((st, body, r.getheader("Content-Type")), (200, pdf, "application/pdf"))
             # the chat's list: both, newest first, with no path
-            _, _, raw = self.req("GET", f"/api/files?sid={SID}", h)
+            _, _, raw = self.req("GET", f"/api/files?sid={FSID}", h)
             names = [f["name"] for f in json.loads(raw)["files"]]
-            self.assertTrue({"chart.png", "report.pdf"} <= set(names))  # (the same session also holds the photo of another test)
+            self.assertEqual(sorted(names), ["chart.png", "report.pdf"])
             self.assertNotIn(str(WORK), raw.decode())
             # refused, each with its reason; nothing is attached
             bad = [(out / ".env", "secret"), (link, "allowed folders"), (OUTSIDE / "x.txt", "allowed folders"), (out / "lie.png", "not match"),
@@ -1261,18 +1263,18 @@ if sys.stdin.readline().strip() == "apply":
             # the history shows the files again, with no raw line (the transcript has the line the agent wrote)
             d = TMP / "projects" / str(WORK).replace("/", "-")
             row = {"type": "assistant", "cwd": str(WORK), "message": {"content": [{"type": "text", "text": "Here you go" + line(out / "report.pdf", "report.pdf").replace("\\n", "\n")}]}}
-            with (d / f"{SID}.jsonl").open("a") as w:
+            with (d / f"{FSID}.jsonl").open("a") as w:
                 w.write(json.dumps(row) + "\n")
-            items = json.loads(self.req("GET", f"/api/history?sid={SID}", h)[2])["items"]
+            items = json.loads(self.req("GET", f"/api/history?sid={FSID}", h)[2])["items"]
             got = next(i for i in items if i.get("kind") == "assistant" and i["text"] == "Here you go" and i.get("files"))
             self.assertEqual([f["name"] for f in got["files"]], ["report.pdf"])
-            self.assertNotIn("[[console:attachment]]", json.dumps(items))
+            self.assertNotIn("[[console:attachment]]", json.dumps([i for i in items if i.get("kind") == "assistant"]))  # (the owner's own "say" messages hold it)
             # the owner's file: its line becomes a card
             up = json.loads(self.req("POST", "/api/upload?name=data.csv", {**h, "X-CSRF": self.login()[1]}, b"a,b\n1,2\n")[2])
-            urow = {"type": "user", "cwd": str(WORK), "sessionId": SID, "message": {"role": "user", "content": "see this\n\nAttached file: " + str(FILES / up["id"] / "data.csv")}}
-            with (d / f"{SID}.jsonl").open("a") as w:
+            urow = {"type": "user", "cwd": str(WORK), "sessionId": FSID, "message": {"role": "user", "content": "see this\n\nAttached file: " + str(FILES / up["id"] / "data.csv")}}
+            with (d / f"{FSID}.jsonl").open("a") as w:
                 w.write(json.dumps(urow) + "\n")
-            items = json.loads(self.req("GET", f"/api/history?sid={SID}", h)[2])["items"]
+            items = json.loads(self.req("GET", f"/api/history?sid={FSID}", h)[2])["items"]
             got = next(i for i in items if i.get("kind") == "user" and i["text"] == "see this")
             self.assertEqual([f["name"] for f in got["files"]], ["data.csv"])
         finally:
@@ -1280,7 +1282,7 @@ if sys.stdin.readline().strip() == "apply":
 
     # Rules: CON-381, CON-382
     def test_a_file_a_thread_makes_shows_in_its_main_chat_and_the_limits_are_settings(self):
-        main = "f3f3f3f3-1222-cccc-dddd-eeeeeeeeeeee"
+        main = "fa11fa11-1222-cccc-dddd-eeeeeeeeeeee"
         transcript(main, WORK, "plan the files")
         self.post("/api/projects/main", {"sid": main})
         self.post("/api/settings", {"threads": True, "thread_mode": "acceptEdits"})
@@ -1378,7 +1380,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(self.post("/api/settings", {"upload_read_timeout": 2}, h, csrf)[0], 200)
         self.assertEqual(self.post("/api/settings", {"upload_read_timeout": 0}, h, csrf)[0], 400)
         try:
-            doc = b"%PDF" + os.urandom(4000)
+            doc = b"%PDF-" + os.urandom(4000)
             uid, total = os.urandom(12).hex(), len(doc)
             piece = lambda off, data: self.req("POST", f"/api/upload?name=q.pdf&id={uid}&offset={off}&total={total}", H, data)
             self.assertEqual(piece(0, doc[:1500])[0], 200)
