@@ -3247,7 +3247,7 @@ if sys.stdin.readline().strip() == "apply":
             s.send({"t": "send", "id": "su2", "text": self.say("Checking.", "[[console:usage]]")})
             said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "Checking.")
             usage = self.wait_told("Accounts and usage")[0]
-            for word in ('"astra"', '"pc"', "5-hour", "Models that are on", "claude-opus-5-5", "Efforts: Claude: low, medium, high, xhigh, max", "90%"):
+            for word in ('"astra"', '"pc"', "5-hour", "Models that are on", "sonnet", "Efforts: Claude: low, medium, high, xhigh, max", "90%"):
                 self.assertIn(word, usage)
             self.assertNotIn("sk-ant", usage)  # never a token
             self.assertNotIn("[[console:usage]]", said["text"])

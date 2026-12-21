@@ -174,3 +174,9 @@ later changes independently of the main chat.
 #### Scenario: A thread chooses its own effort
 - **WHEN** a main chat on High creates a thread and the owner changes the thread to Low
 - **THEN** the thread starts on High, reopens on Low and the main chat stays on High
+
+## REMOVED Requirements
+
+### Requirement: CON-243 Model rows
+**Reason**: Settings → Models has no default model list any more (CON-121, CON-142); its rows are gone.
+**Migration**: A session's model is picked in its chat's model menu, a thread's by its main session (CON-375).

@@ -1835,7 +1835,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await page.addInitScript(([lang, th]) => { localStorage.setItem("dalan.lang", lang); localStorage.setItem("dalan.theme", th); }, [language, theme]);
     await page.goto("/console/#settings/models");
     const card = page.locator("#card-models");
-    // CON-173, CON-142: no default model list: a session's model is picked in its chat
+    // CON-173, CON-142, CON-243 (removed): no default model list or its rows: a session's model is picked in its chat
     await expect(card.locator(".model-defaults, .model-option")).toHaveCount(0);
     await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="default"] input')).toBeDisabled();

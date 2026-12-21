@@ -302,8 +302,7 @@ const TEXTS = {
     codexWhyUnsupported: "این حساب سهمیه‌ی اشتراک ندارد (کلید API) یا این نسخه‌ی Codex آن را نمی‌دهد.", codexWhyNoLimits: "Codex سهمیه‌ای برای این حساب نداد.",
     codexWhyTimeout: "Codex به‌موقع جواب نداد.", codexWhyNoCodex: "Codex روی این PC پیدا نشد.", codexWhyFailed: "خواندن سهمیه از Codex نشد.",
     accountsFoot: "سهمیهٔ حساب‌ها دو بازه دارد: پنج‌ساعته و هفتگی. Claude و Codex هر دو مصرف‌شده را نشان می‌دهند. جدا از حلقهٔ زمینهٔ گفت‌وگو و تاریخچهٔ توکن‌هاست. گفت‌وگوهای باز حساب خودشان را نگه می‌دارند.",
-    modelNoteDefault: "مدل پیش‌فرضِ خود موتور", modelNoteLocal: "بدون محدودیت مصرف", modelNote_opus: "تواناترین؛ برای کارهای سخت", modelNote_sonnet: "متعادل؛ برای کار روزانه", modelNote_haiku: "سریع و سبک", modelNoteCodex: "مدل Codex",
-    accountsDefaultsTag: "پیش‌فرض برای گفت‌وگوهای جدید", limitReachedNote: "سقف مصرف پر شده است · حساب دیگری انتخاب کنید یا تا بازنشانی صبر کنید.", accounts: "اکانت‌های AI", defaultAccount: "اکانت پیش‌فرض",
+        accountsDefaultsTag: "پیش‌فرض برای گفت‌وگوهای جدید", limitReachedNote: "سقف مصرف پر شده است · حساب دیگری انتخاب کنید یا تا بازنشانی صبر کنید.", accounts: "اکانت‌های AI", defaultAccount: "اکانت پیش‌فرض",
     accountsNote: "سشن‌های جدید با اکانت پیش‌فرض شروع می‌شوند؛ سشن‌های باز اکانت خودشان را نگه می‌دارند. برای عوض کردن یک سشن، کنار وضعیتش (آماده) انتخاب کنید.",
     // CON-119..CON-125: the chat's model, threads
     defaultModel: "مدل پیش‌فرض", chatModel: "مدل این سشن", newModel: "مدل سشن جدید", modelPopNote: "فقط همین سشن؛ از پیام بعدی اعمال می‌شود.",
@@ -667,8 +666,7 @@ const TEXTS = {
     codexWhyUnsupported: "This account has no plan quota (API key), or this Codex version does not report it.", codexWhyNoLimits: "Codex reported no quota for this account.",
     codexWhyTimeout: "Codex did not answer in time.", codexWhyNoCodex: "Codex was not found on this PC.", codexWhyFailed: "Could not read the quota from Codex.",
     accountsFoot: "Account quotas use 5-hour and weekly windows: both Claude and Codex show what is used. They are separate from the conversation context ring and token history. Existing conversations keep their own account.",
-    modelNoteDefault: "The engine's own default model", modelNoteLocal: "No usage limit", modelNote_opus: "Most capable, for hard problems", modelNote_sonnet: "Balanced for everyday work", modelNote_haiku: "Fast and light", modelNoteCodex: "Codex model",
-    accountsDefaultsTag: "Default for new conversations", limitReachedNote: "Limit reached · choose another account or wait for the reset.", accounts: "AI accounts", defaultAccount: "Default account",
+        accountsDefaultsTag: "Default for new conversations", limitReachedNote: "Limit reached · choose another account or wait for the reset.", accounts: "AI accounts", defaultAccount: "Default account",
     accountsNote: "New sessions start on the default account; open sessions keep their own. To change one session, use the button beside its state (Ready).",
     // CON-119..CON-125: the chat's model, threads
     defaultModel: "Default model", chatModel: "This session's model", newModel: "The new session's model", modelPopNote: "This session only; from its next message.",

@@ -1,6 +1,6 @@
-// Rules: CON-321, CON-303, CON-302, CON-301, CON-239, CON-240, CON-241, CON-242, CON-243
+// Rules: CON-321, CON-303, CON-302, CON-301, CON-239, CON-240, CON-241, CON-242
 // m235 sections J and K: AI accounts (one grid of Claude and Codex cards, never the machine's own sign-in (CON-302), in the owner's order (CON-303), a grey tag and Add AI account, the add form a
-// card under the grid, a footer note on quotas) and the Models rows (icon, readable name, one line, round check), both languages.
+// card under the grid, a footer note on quotas), both languages.
 import { expect, test, type Page } from "@playwright/test";
 
 async function accounts(page: Page, lang: "en" | "fa", theme: "light" | "dark") {
@@ -168,29 +168,5 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(note).toContainText(lang === "en" ? "5-hour and weekly" : "پنج‌ساعته و هفتگی");
     const after = await page.evaluate(() => document.querySelector("#card-accounts .acct-grid")!.getBoundingClientRect().bottom <= document.querySelector("#card-accounts .set-foot-note")!.getBoundingClientRect().top + 1);
     expect(after).toBe(true);
-  });
-
-  test(`CON-243 model rows have an icon, a readable name, one line and a round check (${lang}, ${theme})`, async ({ page }) => {
-    await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
-    await page.route("**/console/api/state", async route => {
-      const body = await (await route.fetch()).json();
-      body.models = { ...body.models, claude: ["default", "sonnet", "claude-opus-5-5"], all: undefined };
-      await route.fulfill({ json: body });
-    });
-    await page.goto("/console/#settings/models");
-    const rows = page.locator('#card-models [data-part="parent"] .model-option');
-    await expect(rows).toHaveCount(3);  // the three Claude models (Codex is not installed)
-    const names = await rows.evaluateAll((els) => els.map((e) => e.querySelector(".model-text b")!.textContent));
-    expect(names.slice(0, 3)).toEqual([lang === "en" ? "Default model" : "مدل پیش‌فرض", "Sonnet", "Opus 5.5"]);
-    for (const r of await rows.all()) {
-      await expect(r.locator(".model-symbol svg")).toHaveCount(1);
-      await expect(r.locator(".model-check svg")).toHaveCount(1);
-      await expect(r.locator(".model-text small")).not.toBeEmpty();
-      const one = await r.locator(".model-text small").evaluate((e) => { const c = getComputedStyle(e); return c.whiteSpace === "nowrap"; });
-      expect(one).toBe(true);
-    }
-    const text = await rows.first().innerText();
-    expect(text).not.toMatch(/Default\s+default/i);
-    expect(await page.locator('#card-models [data-part="parent"]').innerText()).not.toContain("claude-opus-5-5");
   });
 }

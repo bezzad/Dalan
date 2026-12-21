@@ -1115,7 +1115,7 @@ static partial class Threads
         static string Window(JsonObject a, string key, string name)
         {
             if (a.O(key) is not { } w || w["used"] is not JsonValue) return "";
-            var at = DateTimeOffset.TryParse(w.Str("resets_at"), out var r) ? $" (resets {r.ToLocalTime():yyyy-MM-dd HH:mm})" : "";
+            var at = DateTimeOffset.TryParse(w.Str("resets_at"), out var r) && r > DateTimeOffset.Now ? $" (resets {r.ToLocalTime():yyyy-MM-dd HH:mm})" : "";
             return $"{name} {w.Num("used")}%{at}";
         }
         static string Line(JsonObject a, string label, bool isDefault)

@@ -81,17 +81,6 @@ async function saveModels(body, focusKey) {
   } catch (e) { toast(e.message, "error"); renderModelsCard(); }
   if (focusKey) $(`#card-models [data-key="${CSS.escape(focusKey)}"]`)?.focus();
 }
-/** CON-243: a model's name as people say it ("Sonnet 4.5", "Opus"), never the raw id; and one line on what it is for. */
-function readableModel(x) {
-  const n = shortModel(x);
-  return n === x && /^[a-z]+$/.test(n) ? n[0].toUpperCase() + n.slice(1) : n;
-}
-function modelNote(x) {
-  if (x === "default") return t("modelNoteDefault");
-  if (x.startsWith("ollama:")) return t("modelNoteLocal");
-  const fam = x.match(/opus|sonnet|haiku/)?.[0];
-  return fam ? t("modelNote_" + fam) : /^(gpt|o\d|codex)/.test(x) ? t("modelNoteCodex") : x;
-}
 function renderModelsCard() {
   const el = $("#card-models"); if (!el) return;
   const m = S.st.models, all = m.all || { claude: m.claude, codex: m.codex }, custom = m.custom || { claude: [], codex: [] };
