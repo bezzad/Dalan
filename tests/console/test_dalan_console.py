@@ -294,7 +294,7 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
-    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359, CON-368, CON-369, CON-370
+    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359, CON-368, CON-369, CON-370, CON-371, CON-372, CON-373
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
@@ -326,6 +326,8 @@ class Console(unittest.TestCase):
         self.assertNotEqual(cli("network", "probe", "http://example.org")[0], 0)
         self.assertNotEqual(cli("network", "profiles", "0")[0], 0)
         self.assertNotEqual(cli("network", "direct", "bad host")[0], 0)
+        self.assertNotEqual(cli("network", "probe_ai", "http://api.anthropic.com/")[0], 0)
+        self.assertNotEqual(cli("network", "dead", "0")[0], 0)
         self.assertEqual(cli("network", "interval", "10")[0], 0)
         self.assertNotEqual(cli("network", "retry", "2,0")[0], 0)
         self.assertNotEqual(cli("network", "backoff", "300")[0], 0)
@@ -348,7 +350,9 @@ if sys.argv[1] == "version":
     sys.exit()
 d = json.load(sys.stdin)
 listener, = d["inbounds"]
-assert listener["listen"] == "127.0.0.1" and len(d["outbounds"]) == 1
+assert listener["listen"] == "127.0.0.1" and d["outbounds"][0]["tag"] == "proxy"
+# CON-372: Dalan's own hosts go direct inside sing-box too
+assert d["route"]["rules"][0] == {"domain_suffix": ["dalanet.ir", "dalans.ir"], "outbound": "direct"}, d.get("route")
 kind = d["outbounds"][0].get("transport", {}).get("type")
 if kind == "xhttp":
     print("FATAL[0000] decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", file=sys.stderr)
@@ -413,6 +417,30 @@ if sys.argv[1] == "run":
             s.close()
         self.req("GET", "/api/codex-usage?fresh=1", h)
         self.assertTrue(any(row.get("routed") for row in codex_log()))
+        # CON-372: a Codex turn takes the route too, Dalan's hosts never
+        def codex_turn(text):
+            c, _, _ = self.chat(cwd=str(WORK), account="pc", engine="codex", model="default", codex_account="pc")
+            try:
+                c.until(lambda e: e.get("t") == "state")
+                c.send({"t": "send", "text": text})
+                c.until(lambda e: e.get("t") == "done")
+            finally:
+                c.close()
+            return [x for x in codex_log() if x.get("prompt") and text in x["prompt"]][-1]
+        turn = codex_turn("routed turn")
+        self.assertTrue(turn["routed"])
+        self.assertIn(".dalans.ir", turn["no_proxy"].split(","))
+        # CON-371: sing-box listens but closes every connection: never Connected, and the reason names the probe's host
+        deadline = time.time() + 30
+        while not (st := status())["why"] and time.time() < deadline:
+            self.assertNotEqual(st["state"], "green")
+            time.sleep(0.3)
+        self.assertIn(st["state"], ("blocked", "retrying"))
+        self.assertIsNone(st["ms"])
+        self.assertRegex(st["why"], r"^(www\.gstatic\.com|api\.anthropic\.com|chatgpt\.com): ")
+        self.assertNotIn(marker, str(st))
+        # CON-372: the loopback address keeps its port while the network is on
+        before = turn["proxy"]
         # Edit renames; a blank link keeps the saved one
         self.assertEqual(call("save", id=office["id"], name="Home", type="v2ray", profile="")[1]["profiles"][0]["name"], "Home")
         self.assertEqual(call("host", address="-oProxyCommand=x")[0], 400)
@@ -502,6 +530,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(len(status()["profiles"]), 3)
         # Use moves the route; the others stay
         self.assertEqual(call("use", id=office["id"])[1]["mode"], "v2ray")
+        self.assertEqual(codex_turn("same port")["proxy"], before)
         # CON-359: the fake route never answers the probe: it retries by itself and counts; Stop ends it
         deadline = time.time() + 30
         while not (status()["state"] == "retrying" and status()["attempt"] >= 1) and time.time() < deadline:
@@ -509,6 +538,14 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(status()["state"], "retrying")
         self.assertGreaterEqual(status()["attempt"], 1)
         self.assertEqual((lambda j: (j["mode"], j["state"], j["attempt"]))(call("use", id="")[1]), ("off", "off", 0))
+        # CON-372: after Stop the next Claude and Codex turns have no proxy variables
+        self.assertFalse(codex_turn("after stop")["routed"])
+        s, _, _ = self.chat(cwd=str(WORK), account="pc", engine="claude")
+        try:
+            self.run_turn(s)
+        finally:
+            s.close()
+        self.assertFalse([row for row in fake_log() if "routed" in row][-1]["routed"])
         self.assertEqual(call("use", id=vps[0]["id"])[1]["mode"], "ssh")
         fails("failed", "use", id="missing")
         # CON-364: a regression of the lock: Use and Stop in a row always answer at once
@@ -552,6 +589,21 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(status()["state"], "failed")  # no more tries until Reset
         self.assertNotEqual(call("reset")[1]["state"], "failed")
         self.assertEqual(call("delete", id=crash)[1]["mode"], "off")
+        # CON-373: a sing-box that runs but never carries traffic stops after `network_dead` tries, with the reason
+        for key, value in (("dead", "1"), ("retry", "1"), ("failures", "1"), ("interval", "1"), ("timeout", "1")):
+            self.assertEqual(cli("network", key, value)[0], 0)
+        self.addCleanup(lambda: [cli("network", k, v) for k, v in (("dead", "5"), ("retry", "2,5,10,30,60"), ("failures", "3"), ("interval", "10"), ("timeout", "5"))])
+        self.assertEqual(call("use", id=office["id"])[0], 200)
+        deadline = time.time() + 40
+        while status()["state"] != "failed" and time.time() < deadline:
+            self.assertNotEqual(status()["state"], "green")
+            time.sleep(0.3)
+        info = status()
+        self.assertEqual((info["state"], info["reason"]["dead"], info["reason"]["count"]), ("failed", True, 1))
+        self.assertRegex(info["reason"]["line"], r"^(www\.gstatic\.com|api\.anthropic\.com|chatgpt\.com): ")
+        self.assertTrue(any("no traffic passed the tunnel after 1 tries" in line for line in call("log")[1]["lines"]))
+        self.assertNotIn(marker, "\n".join(call("log")[1]["lines"]))
+        self.assertEqual(call("use", id="")[1]["mode"], "off")
         # CON-364: Stop answers while a server install runs; another setup waits its turn
         slow = call("host", address="root@slow.example.org", name="Slow")[1]
         plan = call("login", id=slow["id"], password=marker)[1]

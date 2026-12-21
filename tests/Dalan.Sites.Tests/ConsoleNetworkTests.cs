@@ -40,7 +40,7 @@ public class ConsoleNetworkTests
         {
             var config = TunnelProfile.Config(TunnelProfile.Parse(link), 20000);
             Assert.Equal("127.0.0.1", Assert.Single(config["inbounds"]!.AsArray())!["listen"]!.GetValue<string>());
-            var outbound = Assert.Single(config["outbounds"]!.AsArray())!;
+            var outbound = config["outbounds"]!.AsArray()[0]!;
             Assert.Equal("example.org", outbound["server"]!.GetValue<string>());
             Assert.Equal(443, outbound["server_port"]!.GetValue<int>());
             Assert.DoesNotContain("detour", config.ToJsonString());
@@ -74,8 +74,9 @@ public class ConsoleNetworkTests
     {
         int[] waits = [2, 5, 10, 30, 60];
         var r = new NetworkRecovery();
+        Assert.Equal("orange", r.State);  // CON-371: Connecting, no result yet
         Assert.False(r.Record(false, 0, 3, waits));
-        Assert.Equal("orange", r.State);
+        Assert.Equal("blocked", r.State); // CON-371: a failed check is never Connected
         Assert.Equal(2, r.Wait(0, 10)); // a miss is checked again soon
         Assert.False(r.Record(false, 2, 3, waits));
         Assert.False(r.Record(false, 4, 3, waits)); // lost: retrying, first try at 6
@@ -362,5 +363,94 @@ public class ConsoleNetworkTests
         Assert.Equal(("fail", "system"), (result["ping-bad"]!["state"]!.GetValue<string>(), result["ping-bad"]!["why"]!.GetValue<string>()));
         Assert.DoesNotContain("127.0.0.1", result.ToJsonString());
         Assert.Empty(NetworkPing.Snapshot(["other"]));
+    }
+
+    /// <summary>A fake local proxy: `answer` gives the reply for a request line, or null to close at once.</summary>
+    static (string Address, TcpListenerStop Stop) FakeProxy(Func<string, string?> answer)
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var stop = new CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                System.Net.Sockets.TcpClient client;
+                try { client = await listener.AcceptTcpClientAsync(stop.Token); } catch { return; }
+                _ = Task.Run(async () =>
+                {
+                    using (client)
+                    {
+                        var stream = client.GetStream();
+                        var buffer = new byte[4096];
+                        var n = await stream.ReadAsync(buffer);
+                        var line = Encoding.ASCII.GetString(buffer, 0, n).Split("\r\n")[0];
+                        if (answer(line) is { } reply) await stream.WriteAsync(Encoding.ASCII.GetBytes(reply));
+                    }
+                });
+            }
+        });
+        return ($"http://{listener.LocalEndpoint}", new TcpListenerStop(listener, stop));
+    }
+
+    sealed class TcpListenerStop(System.Net.Sockets.TcpListener l, CancellationTokenSource s) : IDisposable
+    {
+        public void Dispose() { s.Cancel(); l.Stop(); }
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-371")]
+    public void A_sing_box_that_listens_but_carries_nothing_is_never_connected()
+    {
+        // sing-box is up (the port answers) but the tunnel is dead: every connection closes at once
+        var (route, stop) = FakeProxy(_ => null);
+        using (stop)
+        {
+            var r = NetworkCheck.Run(route, "https://www.gstatic.com/generate_204", ["https://api.anthropic.com/"], 3);
+            Assert.False(r.Ok);
+            Assert.StartsWith("www.gstatic.com: ", r.Why);
+            Assert.DoesNotContain("127.0.0.1", r.Why);
+        }
+        // a CONNECT that is accepted, then nothing passes: TLS cannot start
+        var (tunnel, stop2) = FakeProxy(_ => "HTTP/1.1 200 Connection established\r\n\r\n");
+        using (stop2) Assert.False(NetworkCheck.Run(tunnel, "https://www.gstatic.com/generate_204", [], 3).Ok);
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-371")]
+    public void The_light_address_alone_is_not_enough_and_any_ai_answer_is()
+    {
+        var (route, stop) = FakeProxy(line =>
+            line.Contains("probe.test") ? "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n" :
+            line.Contains("ai-ok.test") ? "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n" : null);
+        using (stop)
+        {
+            var dead = NetworkCheck.Run(route, "http://probe.test/generate_204", ["http://ai-ok.test/", "http://ai-dead.test/"], 3);
+            Assert.False(dead.Ok);
+            Assert.StartsWith("ai-dead.test: ", dead.Why);
+            var ok = NetworkCheck.Run(route, "http://probe.test/generate_204", ["http://ai-ok.test/"], 3);
+            Assert.True(ok.Ok, ok.Why);
+            Assert.InRange(ok.Ms, 0, 3000);
+            Assert.False(NetworkCheck.Run(route, "http://ai-ok.test/", [], 3).Ok); // the light probe needs a 2xx
+        }
+        Assert.Equal(["https://api.anthropic.com/", "https://chatgpt.com/"], NetworkCheck.Addresses("https://api.anthropic.com/, https://chatgpt.com/"));
+        Assert.Empty(NetworkCheck.Addresses(""));
+        Assert.Throws<ArgumentException>(() => NetworkCheck.Addresses("http://api.anthropic.com/"));
+        Assert.Throws<ArgumentException>(() => NetworkCheck.Addresses("https://user:pw@api.anthropic.com/"));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-372")]
+    public void Dalan_hosts_go_direct_inside_sing_box_too()
+    {
+        var config = TunnelProfile.Config(TunnelProfile.Parse("trojan://example@example.org:443"), 20000, ["dalanet.ir", "dalans.ir"]);
+        var outbounds = config["outbounds"]!.AsArray();
+        Assert.Equal("proxy", outbounds[0]!["tag"]!.GetValue<string>());
+        Assert.Equal("direct", outbounds[1]!["type"]!.GetValue<string>());
+        var rule = Assert.Single(config["route"]!["rules"]!.AsArray())!;
+        Assert.Equal(["dalanet.ir", "dalans.ir"], rule["domain_suffix"]!.AsArray().Select(x => x!.GetValue<string>()));
+        Assert.Equal("direct", rule["outbound"]!.GetValue<string>());
+        Assert.Equal("proxy", config["route"]!["final"]!.GetValue<string>());
+        Assert.Contains(".dalans.ir", NetworkProfiles.NoProxy("dalanet.ir,dalans.ir").Split(','));
     }
 }
