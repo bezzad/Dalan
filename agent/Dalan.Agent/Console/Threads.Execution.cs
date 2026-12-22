@@ -158,15 +158,15 @@ static partial class Threads
         if (stuck && !canEscalate)
             return missing ? "the test-first steps were not reported after the nudges" : failure != null ? "the worker could not solve it"
                 : $"its checklist still has {open} of {total} steps not done after {max} nudges";
-        escalated = stuck;
+        var up = escalated = stuck;  // a lambda cannot use the out parameter
         Save(id, t =>
         {
             var task = TasksOf(t).First(x => x.Str("id") == key);
             task["checkpoint"] = Cut(reply, 2000);
             task["completed"] = total - open;
-            task["nudges"] = escalated ? 0 : nudges + 1;
-            task["assertions"] = failure == "assertion" && !escalated ? task.Long("assertions") + 1 : 0;
-            if (escalated)
+            task["nudges"] = up ? 0 : nudges + 1;
+            task["assertions"] = failure == "assertion" && !up ? task.Long("assertions") + 1 : 0;
+            if (up)
             {
                 task["escalations"] = task.Long("escalations") + 1;
                 task["retry_at"] = Iso(DateTimeOffset.Now.AddSeconds(cfg.Raw.Long("route_cooldown")));
