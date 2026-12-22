@@ -26,6 +26,43 @@ public class ConsoleNetworkTests
         Assert.Equal("done,done", states());
     }
 
+    /// <summary>Gives its bytes once, then nothing, like a server that went silent.</summary>
+    sealed class SilentStream(byte[] first) : MemoryStream
+    {
+        bool given;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (given) await Task.Delay(Timeout.Infinite, cancellationToken);
+            given = true;
+            first.CopyTo(buffer);
+            return first.Length;
+        }
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-426")]
+    public void A_silent_download_ends_with_its_own_reason_and_the_running_step_says_its_percent()
+    {
+        var seen = new List<long>();
+        var e = Assert.Throws<NetworkException>(() => SingBoxRelease.Read(new SilentStream([1, 2, 3]), 100,
+            TimeSpan.FromMilliseconds(200), CancellationToken.None, seen.Add));
+        Assert.Equal("stalled", e.Code);
+        Assert.Contains("network_stall_timeout", e.Detail);
+        Assert.Equal([3L], seen);
+
+        using var whole = new CancellationTokenSource(200);
+        e = Assert.Throws<NetworkException>(() => SingBoxRelease.Read(new SilentStream([1]), 100, TimeSpan.FromMinutes(5), whole.Token));
+        Assert.Equal("timeout", e.Code);
+
+        NetworkSteps.Start("download", "install");
+        NetworkSteps.Run("download");
+        Assert.Null(NetworkSteps.Snapshot()[0]!["percent"]);
+        NetworkSteps.Percent(42);
+        Assert.Equal(42, NetworkSteps.Snapshot()[0]!["percent"]!.GetValue<int>());
+        NetworkSteps.Run("install");
+        Assert.All(NetworkSteps.Snapshot(), x => Assert.Null(x!["percent"]));
+    }
+
     [Fact]
     [Trait("Rule", "CON-338")]
     public void Only_a_supported_outbound_reaches_the_loopback_listener()

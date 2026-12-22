@@ -861,3 +861,36 @@ test.describe("CLI-192 showcase", () => {
   });
 }
 });
+
+for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
+  test(`CON-127 CON-424 Network badges and actions align in ${lang} ${theme}`, async ({ page }) => {
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l);
+      localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    const profiles = [{ id: "a", name: "Home", type: "ssh" }, { id: "b", name: "Office".repeat(6), type: "v2ray", kind: "shadowsocks" }];
+    await page.route("**/api/network", route => route.fulfill({ json: {
+      mode: "ssh", state: "green", active: "a", profiles, version: "1", max: 0, pings: { a: { state: "ok", ms: 120, tone: "good" } }
+    } }));
+    await page.goto("/console/#settings/network");
+    const rows = page.locator("#network-list .net-row");
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator("#card-network .net-head .note")).toHaveCount(0);
+    await expect(page.locator("#network-new")).toBeEnabled();
+    for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      const edges = await rows.evaluateAll(items => items.map(row => {
+        const box = (s: string) => row.querySelector(s)!.getBoundingClientRect();
+        const meta = box(".net-meta"), actions = box(".net-acts");
+        const rtl = document.dir === "rtl";
+        return { start: rtl ? meta.right : meta.left, end: rtl ? actions.left : actions.right,
+          below: meta.top >= box(".dev-name").bottom - 1 && !!row.querySelector(".net-meta .status-pill") };
+      }));
+      expect(edges.every(e => e.below)).toBe(true);
+      for (const k of ["start", "end"] as const) expect(Math.abs(edges[0][k] - edges[1][k])).toBeLessThanOrEqual(1);
+      const [ping, add] = await page.locator("#card-network .net-head button").evaluateAll(items => items.map(b => b.getBoundingClientRect().toJSON()));
+      if (width > 320 || ping.bottom > add.top) expect(Math.abs(ping.y + ping.height / 2 - add.y - add.height / 2)).toBeLessThanOrEqual(1);
+      expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    }
+  });
+}

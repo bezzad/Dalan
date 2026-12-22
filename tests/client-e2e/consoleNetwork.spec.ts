@@ -1,4 +1,4 @@
-// Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
+// Rules: CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -44,11 +44,11 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await expect(rows.first().locator(".status-pill")).toContainText(lang === "fa" ? "۳" : "3");
     const shapes = await rows.evaluateAll(list => list.map(row => {
       const box = (s: string) => row.querySelector(s)!.getBoundingClientRect();
-      const name = box(".set-label"), pill = box(".status-pill"), acts = box(".net-acts");
-      return { pillOnName: pill.top < name.bottom && pill.bottom > name.top, actsBelow: acts.top >= name.bottom - 1,
+      const name = box(".dev-name"), pill = box(".status-pill"), acts = box(".net-acts");
+      return { pillBelow: pill.top >= name.bottom - 1, actsBelow: acts.top >= pill.bottom - 1,
         end: document.dir === "rtl" ? acts.left : acts.right, wide: row.scrollWidth <= row.clientWidth + 1 };
     }));
-    for (const s of shapes) expect(s).toMatchObject({ pillOnName: true, actsBelow: true, wide: true });
+    for (const s of shapes) expect(s).toMatchObject({ pillBelow: true, actsBelow: true, wide: true });
     expect(Math.abs(shapes[0].end - shapes[1].end)).toBeLessThanOrEqual(1);
     state = "green";
     await page.evaluate(() => (window as any).networkPoll());
@@ -304,3 +304,64 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     }
   });
 }
+
+test("CON-425 CON-426 update progress stays on the button and the log clears only after approval", async ({ page }) => {
+  let lines = ["previous"], polls = 0;
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/api/network", route => {
+    const action = route.request().postDataJSON()?.action;
+    if (action === "clearLog") lines = ["12:30 log cleared"];
+    if (action === "log" || action === "clearLog") return route.fulfill({ json: { lines } });
+    if (action === "update") return route.fulfill({ json: { pending: "job" } });
+    if (action === "progress") {
+      if (++polls === 1) return route.fulfill({ json: { pending: "job", steps: [{ id: "download", state: "run", percent: 42 }, { id: "install", state: "wait" }] } });
+      if (polls === 2) return route.fulfill({ json: { pending: "job", steps: [{ id: "download", state: "done" }, { id: "install", state: "run" }] } });
+      lines.push("sing-box update done");
+    }
+    return route.fulfill({ json: { state: "off", mode: "off", active: "", version: "1.14", profiles: [], max: 0 } });
+  });
+  await page.goto("/console/#settings/network");
+  const update = page.locator("#network-install"), log = page.locator("#network-log");
+  await expect(update).toContainText("Update");
+  await update.click();
+  await expect(update).toBeDisabled();
+  await expect(update).toHaveText("Downloading…");
+  await expect(update).toHaveText("Downloading… 42%");
+  await expect(update).toContainText("Install");
+  await expect(page.locator("#network-steps")).toHaveCount(0);
+  await expect(log).toContainText("update done");
+  await page.locator("#network-log-clear").click();
+  await page.locator("dialog[open] button").filter({ hasText: "Cancel" }).click();
+  await expect(log).toContainText("previous");
+  await page.locator("#network-log-clear").click();
+  await page.locator("dialog[open] .danger").click();
+  await expect(log).toHaveText("12:30 log cleared");
+});
+
+test("CON-426 a stalled update names its reason, and a page opened during a run shows its progress", async ({ page }) => {
+  let busy = true, lines = ["sing-box update started"];
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/api/network", route => {
+    const action = route.request().postDataJSON()?.action;
+    if (action === "log") return route.fulfill({ json: { lines } });
+    if (action === "update") return route.fulfill({ json: { pending: "job" } });
+    if (action === "progress") {
+      lines = [...lines, "sing-box update failed: stalled no data from GitHub for 30 s"];
+      return route.fulfill({ status: 400, json: { error: "net_stalled", detail: "no data from GitHub for 30 s" } });
+    }
+    return route.fulfill({ json: { state: "off", mode: "off", active: "", version: "1.14", profiles: [], max: 0, busy,
+      steps: busy ? [{ id: "download", state: "run", percent: 7 }, { id: "install", state: "wait" }] : [] } });
+  });
+  await page.goto("/console/#settings/network");
+  const update = page.locator("#network-install");
+  await expect(update).toHaveText("Downloading… 7%");
+  await expect(update).toBeDisabled();
+  busy = false;
+  await expect(update).toHaveText("Update sing-box");
+  await expect(update).toBeEnabled();
+  await update.click();
+  await expect(page.locator(".toast").filter({ hasText: "GitHub sent no more data" })).toBeVisible();
+  await expect(page.locator("#network-log")).toContainText("update failed: stalled");
+  await expect(update).toBeEnabled();
+  await expect(page.locator("#network-steps")).toHaveCount(0);
+});
