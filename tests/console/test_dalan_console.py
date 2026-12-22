@@ -3276,6 +3276,26 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache: the next test reads it again
 
+    # Rule: CON-410
+    def test_a_limited_thread_moves_to_an_account_with_known_room_once(self):
+        main = self.resume_setup()
+        self.post("/api/settings", {"quota_fresh": 600})
+        self.post("/api/accounts/add", {"name": "rs5", "token": TOKEN2})
+        USAGE["hang"] = TOKEN  # rs1 never answers (unknown: it may start there); rs5's room is read and known
+        self.post("/api/usage/refresh", {})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "fo1", "text": self.say("Go.", self.hand("Wall", "worker wf hit the wall", category="bug", complexity="medium", risk="low"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Wall", {}).get("state") == "done", timeout=40)
+            self.assertEqual(t["Wall"]["account"], "rs5")
+            self.assertTrue(self.audit_events("thread_failover", id=self.thread_ids(main, h)))
+            self.assertEqual(len(self.go_ons()), 1)  # it went on once, where it stopped
+        finally:
+            USAGE["hang"] = None
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs5"})
+
     # Rule: CON-139
     # Rule: CON-333
     # Rule: CON-334
