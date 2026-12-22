@@ -4538,6 +4538,15 @@ for (const lang of ["en", "fa"] as const) {
       await expect(dialog).toHaveCount(0);
     }
     expect(sent.some(p => p.includes('"t":"clear"'))).toBe(false);
+    // typed /compact in a Claude chat asks too: Cancel sends nothing and keeps the text
+    await page.locator("#input").fill("/compact");
+    await page.locator("#composer").evaluate(form => (form as HTMLFormElement).requestSubmit());
+    for (const w of words) await expect(dialog).toContainText(w);
+    await dialog.locator("button:not(.danger)").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#input")).toHaveValue("/compact");
+    expect(sent.some(p => p.includes("/compact"))).toBe(false);
+    await page.locator("#input").fill("");
     // no size known: it says so, never a number
     await page.evaluate(`S.ctx = null`);
     await btn.click();

@@ -2101,6 +2101,8 @@ $("#composer").onsubmit = async (e) => {
     if (await confirmClear() && input.value.trim() === text) { input.value = ""; input.oninput(); }
     return;
   }
+  // CON-417: Claude's own /compact costs the same, so it asks too; Cancel keeps the text in the box
+  if (S.sid && !S.reply && !images.length && text === "/compact" && !await clearQuestion(S.ctx?.used)) return;
   sendMessage(withReply(text), images);
   S.reply = null; drawReply();  // CON-155: the reply goes with this message only
 };

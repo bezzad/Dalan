@@ -279,7 +279,7 @@ After idle time, an account switch or a full account, the whole chat is read aga
 - **Summarize and clear** (CON-272..CON-274, CON-315) asks first, and the question says what it costs (CON-417):
   the text is replaced by a summary, the earlier messages cannot come back into the model's memory, the whole context
   is read once more (the account's limit) and its size in tokens, or "unknown" (Codex). No price is guessed. Cancel is
-  focused; the summary button is red. `/compact` typed in a Claude chat goes to Claude without a question.
+  focused; the summary button is red. Typing `/compact` in a Claude or Codex chat asks the same question.
   Claude uses its own `/compact`. On Codex, the
   button and typing `/compact` both ask the selected GPT model to summarize the chat. It receives the recent text
   from both engines (up to `carry_max_chars`) and the thread list in a read-only, temporary request.

@@ -1,10 +1,9 @@
 ## ADDED Requirements
 
 ### Requirement: CON-417 The summary question says its cost
-Before a manual summary (CON-272, or `/compact` in a Codex chat) the console SHALL ask in its own box: what happens,
+Before a manual summary (CON-272, or `/compact` typed in a Claude or Codex chat) the console SHALL ask in its own box: what happens,
 that earlier messages cannot return to the model's memory, that the account's limit pays for reading the context again,
-and its size in tokens or "unknown", with no price. Cancel SHALL be focused and nothing sent until the red button. A
-Claude chat's typed `/compact` asks nothing.
+and its size in tokens or "unknown", with no price. Cancel SHALL be focused and nothing sent until the red button.
 
 #### Scenario: A tap by mistake
 - **GIVEN** an open Claude chat with 50,000 tokens of context
