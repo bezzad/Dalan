@@ -98,9 +98,11 @@ const chatScroll = (() => {
   }, true);
   // a card the reader opens at the end is something to read: the view stays; closed again at the end, it follows
   box.addEventListener("click", (e) => {
-    if (!e.target.closest?.("summary")) return;
-    if (!held) hold();
-    setTimeout(() => { if (held && max() - box.scrollTop <= HOLD_PX) follow(); });
+    const head = e.target.closest?.("summary"), card = head?.parentElement; if (!card) return;
+    // decided before the browser opens or closes it: new text may come before any later moment
+    const end = max() - (card.open ? card.offsetHeight - head.offsetHeight : 0);
+    if (card.open && end - box.scrollTop <= HOLD_PX) { follow(); known = Math.min(box.scrollTop, Math.max(0, end)); }
+    else if (!held) hold();
   });
 
   // every change of a message (text, an image, a card) and of the list's own room (the message box, the keyboard)
@@ -115,6 +117,8 @@ const chatScroll = (() => {
   }).observe(box, { childList: true });
 
   const sign = (el) => msgRole(el) && msgRole(el) + ":" + hash36(el._raw ?? el.textContent);
+  /** The same words can be said twice ("Done."): which one of them it is, counted from the start of the chat. */
+  const same = (key) => [...box.children].filter((x) => sign(x) === key);
   return {
     toEnd,
     /** An answer starts (said again during it: nothing) and ends. */
@@ -128,11 +132,12 @@ const chatScroll = (() => {
     save() {
       if (!held) return null;
       let el = firstRead(); while (el && !sign(el)) el = el.previousElementSibling;
-      return { top: box.scrollTop, sign: el && sign(el), dy: el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top : 0 };
+      const key = el && sign(el);
+      return { top: box.scrollTop, sign: key, nth: key ? same(key).indexOf(el) : 0, dy: el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top : 0 };
     },
     /** What is not there yet (the running text comes after the transcript) is waited for. */
     restore(at) {
-      const el = at.sign && [...box.children].findLast((x) => sign(x) === at.sign);
+      const all = at.sign ? same(at.sign) : [], el = all[at.nth] || all.at(-1);
       held = true; anchor = null;
       want = Math.max(0, el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - at.dy : at.top);
       settle();
