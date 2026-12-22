@@ -13,5 +13,5 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Green pr-checks, ui-test read, whole diff reviewed
-- [ ] 3.2 Merge with the project script, archive in its own PR, agent release checked
+- [x] 3.1 Green pr-checks, ui-test read, whole diff reviewed
+- [x] 3.2 Merge with the project script, archive in its own PR, agent release checked

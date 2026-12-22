@@ -121,11 +121,10 @@ no `--model`).
 - **THEN** the chip shows `Opus 5.5`
 
 ### Requirement: CON-142 Every default model is kept on the PC
-The main session's defaults (`main_engine`, `main_mode`) SHALL be console settings on the PC, returned by GET /api/state
-as `main_defaults`, with a local default model (`main_model_claude`, `main_model_cloud`; `default` there means none is
-set). A model or effort picked for a new chat SHALL be its own. Old model and effort defaults (`main_model_codex`,
-`main_effort_*`, `thread_model`, `thread_effort`, a project's `main_model`, `thread_model`) SHALL be dropped from the
-store. A save of other settings SHALL NOT change the defaults.
+The main session's defaults (`main_engine`, `main_mode`, a local model in `main_model_claude` and `main_model_cloud`, where
+`default` means none) SHALL be settings on the PC, returned as `main_defaults`. A model or effort picked for a new chat
+SHALL be its own. Old defaults (`main_model_codex`, `main_effort_*`, `thread_model`, `thread_effort`, a project's
+`main_model`, `thread_model`) SHALL be dropped. A save of other settings SHALL NOT change the defaults.
 
 #### Scenario: Reload and restart
 - **GIVEN** the owner sets the main permissions to plan
@@ -184,11 +183,10 @@ omit the override for single-level models and for a chat with no level.
 - **THEN** the first turn gets `model_reasoning_effort=medium`, the next one `high`, and Instant none
 
 ### Requirement: CON-403 Routing by capability and size
-The router SHALL pick, in code, an ordered list of fitting models and an effort per task: the larger of
-`complexity` and `risk` sets the lowest tier and the effort (CON-421). The owner's rules (`project_route_rules`, then
-`route_rules`) SHALL apply: `required` keeps only fitting models, `preferred` orders them first. The cheapest enough
-tier SHALL come first, never one below the lowest tier unless the hand pins the model. The effort SHALL be one the model
-supports. Every pick SHALL have a short reason.
+The router SHALL pick, in code, ordered models and an effort per task: the larger of `complexity` and `risk` sets the
+lowest tier and the effort (CON-421). The owner's `project_route_rules`, then `route_rules`, SHALL apply: `required`
+filters, `preferred` orders. The cheapest enough tier SHALL come first, never one below the lowest unless the hand pins
+the model. The effort SHALL be one the model supports. Every pick SHALL have a short reason.
 
 #### Scenario: A small edit
 - **WHEN** a hand has `"category": "edit", "complexity": "low", "risk": "low"`
@@ -206,10 +204,9 @@ supports. Every pick SHALL have a short reason.
 
 ### Requirement: CON-411 Escalation
 `[[console:control]] {"title", "action": "escalate"}` SHALL move a thread one step up from its next turn: effort up to
-high, else the next tier, and only then xhigh or max. The console SHALL escalate by itself, once per step, when a task
-ends unfinished after the checklist nudges with no new done step, or the checks of CON-409 fail. A start that fails is
-tried again after `route_cooldown`, at most `route_start_tries` times. One step per dispatch; never more than
-`route_escalate_max` per task; never a pinned effort.
+high, else the next tier, and only then xhigh or max. The console SHALL do so itself when a task ends unfinished after the
+nudges with no new done step, or the checks of CON-409 fail. A failed start is tried again after `route_cooldown`, at
+most `route_start_tries` times. One step per dispatch, at most `route_escalate_max` per task; never a pinned effort.
 
 #### Scenario: No progress
 - **GIVEN** a thread on a standard model at medium effort
