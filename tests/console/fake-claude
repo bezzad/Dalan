@@ -128,7 +128,9 @@ for line in sys.stdin:
         sid = f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
     elif isinstance(text, str) and text.startswith("[Console thread] You are a thread") and "--resume" not in args:
         sid = THREAD8 if "own switch" in text else THREAD9 if "own stop" in text else THREAD7 if "run again" in text else THREAD2 if "ask me" in text else THREAD3 if "slow work" in text else THREAD4 if "keep me" in text else THREAD5 if "my model" in text else THREAD6 if "hit the wall" in text else THREAD  # CON-122: a thread's own new session
-    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": "fake", "permissionMode": "default"})
+    # CON-442: "real name": Claude reports the full name of the alias it was started with, as the real one does
+    named = f'claude-{args[args.index("--model") + 1]}-9-1' if isinstance(text, str) and "real name" in text and "--model" in args else "fake"
+    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": os.getcwd(), "model": named, "permissionMode": "default"})
     if isinstance(text, list) and any(b.get("type") == "image" for b in text):  # CON-54: a photo: say what came, no tools
         said = " ".join(b.get("text", "") if b["type"] == "text" else f'{b["source"]["media_type"]}:{len(b["source"]["data"])}' for b in text)
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "got " + said}]}})

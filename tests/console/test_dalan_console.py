@@ -114,11 +114,11 @@ def cli(*args, stdin=""):
     return r.returncode, r.stdout + r.stderr
 
 
-def transcript(sid, cwd, text):
+def transcript(sid, cwd, text, model=None):
     d = TMP / "projects" / str(cwd).replace("/", "-")
     d.mkdir(parents=True, exist_ok=True)
     rows = [{"type": "user", "cwd": str(cwd), "sessionId": sid, "message": {"role": "user", "content": text}},
-            {"type": "assistant", "cwd": str(cwd), "message": {"content": [
+            {"type": "assistant", "cwd": str(cwd), "message": {**({"model": model} if model else {}), "content": [
                 {"type": "text", "text": "باشه"}, {"type": "tool_use", "id": "x1", "name": "Bash", "input": {"command": "ls"}}]}},
             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "x1", "content": "a.txt"}]}},
             {"type": "last-prompt", "lastPrompt": text}]
@@ -4383,6 +4383,49 @@ serve(d["inbounds"][0]["port"])
                 self.post("/api/threads/control", {"sid": main, "title": x, "action": "close"})
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
             self.post("/api/accounts/remove", {"name": "astra"})
+
+    # Rule: CON-442
+    def test_a_thread_names_its_exact_model_in_every_state(self):
+        main = "c3c3c3c3-1442-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the names")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_max": 1})
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="opus")
+        told = lambda n, *lines: s.send({"t": "send", "id": n, "text": self.say("Go.", *lines)})
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            told("mn1", self.hand("Runs", "worker mn1 wait 60 real name", category="edit", complexity="low", engine="claude"),
+                 self.hand("Waits", "worker mn2", category="architecture", engine="claude"),
+                 self.hand("Codex waits", "worker mn3", model="gpt-6.2-sol"))
+            t = self.wait_threads(main, h, lambda t: len(t) == 3 and t["Runs"]["state"] == "working" and t["Runs"]["model"] == "claude-haiku-9-1")
+            # queued: the router's choice, on the card as in the routing details
+            self.assertEqual({k: (x["state"], x["model"], x["route"]["model"]) for k, x in t.items() if k != "Runs"},
+                             {"Waits": ("queued", "opus", "opus"), "Codex waits": ("queued", "gpt-6.2-sol", "gpt-6.2-sol")})
+            # the model list learned the alias from Claude's own report, and nothing it did not say
+            self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["models"]["names"], {"haiku": "claude-haiku-9-1"})
+            # the router's choice goes away with its model, and comes back with it
+            self.post("/api/settings", {"models_off": {"claude": ["opus"]}})
+            t = self.wait_threads(main, h, lambda t: t["Waits"]["model"] is None)
+            self.assertEqual((t["Waits"]["state"], t["Waits"]["route"]["model"]), ("queued", ""))
+            self.post("/api/settings", {"models_off": {"claude": []}})
+            self.wait_threads(main, h, lambda t: t["Waits"]["model"] == "opus")
+            # a setup command changes a queued thread's model at once; its alias has its full name now
+            told("mn2", self.control("Waits", "setup", model="haiku"))
+            t = self.wait_threads(main, h, lambda t: t["Waits"]["model"] == "claude-haiku-9-1")
+            self.assertEqual((t["Waits"]["state"], t["Waits"]["route"]["model"]), ("queued", "haiku"))
+            told("mn3", self.control("Waits", "cancel"), self.control("Codex waits", "cancel"), self.control("Runs", "stop"))
+            t = self.wait_threads(main, h, lambda t: [x["state"] for x in t.values()] == ["stopped", "cancelled", "cancelled"])
+            self.assertEqual([x["model"] for x in t.values()], ["claude-haiku-9-1", "claude-haiku-9-1", "gpt-6.2-sol"])
+            # ended with no open chat: the model of its last answer
+            sid = t["Runs"]["sid"]
+            self.post("/api/threads/control", {"sid": main, "title": "Runs", "action": "close"})
+            transcript(sid, WORK, "[Console thread] You are a thread", model="claude-haiku-9-2")
+            self.wait_threads(main, h, lambda t: t["Runs"]["model"] == "claude-haiku-9-2")
+        finally:
+            self.post("/api/settings", {"models_off": {"claude": []}, "thread_max": 3})
+            for x in ("Waits", "Codex waits", "Runs"):
+                self.post("/api/threads/control", {"sid": main, "title": x, "action": "close"})
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
     # Rule: CON-376
     def test_a_setup_line_moves_a_limited_thread_and_it_goes_on_once(self):
