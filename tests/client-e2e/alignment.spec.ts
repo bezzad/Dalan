@@ -879,17 +879,18 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
     await expect(page.locator("#network-new")).toBeEnabled();
     for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 900]]) {
       await page.setViewportSize({ width, height });
+      // across 900 px the console draws Settings again (app.js, WS): measure the new rows, not the ones just taken off the page
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
       const edges = await rows.evaluateAll(items => items.map(row => {
         const box = (s: string) => row.querySelector(s)!.getBoundingClientRect();
         const meta = box(".net-meta"), actions = box(".net-acts");
         const rtl = document.dir === "rtl";
         return { start: rtl ? meta.right : meta.left, end: rtl ? actions.left : actions.right,
           beside: rtl ? box(".net-kind-icon").left - box(".dev-name bdi").right : box(".dev-name bdi").left - box(".net-kind-icon").right,
-          below: meta.top >= box(".dev-name").bottom - 1 && !!row.querySelector(".net-meta .status-pill"),
-          columns: getComputedStyle(row).gridTemplateColumns, icon: box(".net-kind-icon").width, ping: box(".net-ping-one").width };
+          below: meta.top >= box(".dev-name").bottom - 1 && !!row.querySelector(".net-meta .status-pill") };
       }));
       expect(edges.every(e => e.below)).toBe(true);
-      for (const e of edges) expect(Math.abs(e.beside - 8), `the name beside its icon, ${width}px: ${JSON.stringify(e)}`).toBeLessThanOrEqual(1);   // a Latin name stays beside its icon in RTL too
+      for (const e of edges) expect(Math.abs(e.beside - 8), `the name beside its icon, ${width}px`).toBeLessThanOrEqual(1);   // a Latin name stays beside its icon in RTL too
       for (const k of ["start", "end"] as const) expect(Math.abs(edges[0][k] - edges[1][k])).toBeLessThanOrEqual(1);
       const [ping, add] = await page.locator("#card-network .net-head button").evaluateAll(items => items.map(b => b.getBoundingClientRect().toJSON()));
       if (width > 320 || ping.bottom > add.top) expect(Math.abs(ping.y + ping.height / 2 - add.y - add.height / 2)).toBeLessThanOrEqual(1);
