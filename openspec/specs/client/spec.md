@@ -562,11 +562,20 @@ The login screen SHALL be one card that opens with the password form (CLI-62). U
 - **THEN** it has its own text, in Persian and in English
 
 ### Requirement: CLI-37 What you get
-The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. The first three SHALL list only built things. In the fourth, the first item (a local site at a fixed Dalan subdomain, CLI-39) is built; every other item SHALL be marked "soon". No text SHALL say what Dalan does not offer, or "tunnel".
+The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. An item with no mark SHALL be built. An item that is not built SHALL be marked "soon", only in the fourth group, and SHALL name the open change in `openspec/changes` that will build it. No text SHALL say what Dalan does not offer, or "tunnel".
 
 #### Scenario: Ready and soon
 - **WHEN** the groups are read in Persian or English
-- **THEN** there are four, no thing in the first three is marked soon, the first thing of the fourth is not marked soon, and every other thing in the fourth is marked soon
+- **THEN** there are four, no thing in the first three is marked soon, and in the fourth the local site, the own domain, the preview links and the local MCP server are not marked soon
+
+#### Scenario: A soon item has an open change
+- **WHEN** the soon items are read in Persian and English
+- **THEN** each names a folder in `openspec/changes` with a proposal, and the item at the same place in the other language names the same one
+
+#### Scenario: The change is archived
+- **GIVEN** a soon item names a change
+- **WHEN** a pull request moves that change to `openspec/changes/archive`, or removes it, and leaves the item soon
+- **THEN** the client tests fail and name the item and the change
 
 #### Scenario: No not-offered line, no tunnel
 - **WHEN** the section is read in Persian or English
