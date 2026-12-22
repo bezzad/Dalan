@@ -42,8 +42,8 @@ public class ThreadPolicyTests
     {
         var (spec, bad) = TaskSpec.Of(JsonNode.Parse("""{"category":"edit","complexity":"huge","tdd":"yes"}"""));
         Assert.Equal("", spec.Complexity);
-        Assert.Contains(bad, b => b.StartsWith("complexity:"));
-        Assert.Contains(bad, b => b.StartsWith("tdd:"));
+        Assert.Contains(bad, b => b.StartsWith("complexity:", StringComparison.Ordinal));
+        Assert.Contains(bad, b => b.StartsWith("tdd:", StringComparison.Ordinal));
         Assert.False(TaskSpec.Hard(bad));
         foreach (var json in new[] { """{"needs":["telepathy"]}""", """{"touches":["../etc"]}""", """{"after":"Title"}""", """{"engine":"gemini"}""" })
             Assert.True(TaskSpec.Hard(TaskSpec.Of(JsonNode.Parse(json)).Bad), json);
