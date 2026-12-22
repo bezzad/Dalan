@@ -77,6 +77,8 @@ static partial class Threads
                 if (Get(id) is { } now) MoveTo(id, now, engine, task.Str("account"), "thread_start");
                 t = Get(id) ?? t;
                 var sid = t.Str("sid");
+                if (sid.Length > 0 && Live(id, sid) == null && Sessions.Find(cfg, Sessions.Latest(sid)) == null)
+                    sid = "";  // its session never got a file (a restart cut its first turn): it goes on in a new one
                 var first = sid.Length == 0 && Live(id, "") == null;
                 var text = (first ? $"{Tag} You are a thread (a worker) of the main session of this project. Your task:\n"
                     : task.Bool("resume") ? $"{Tag} Go on with your task where you stopped; check what was already done before you repeat a step:\n"
