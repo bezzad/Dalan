@@ -53,7 +53,7 @@ public class LocalMcpTests(PostgresServer postgres)
             release.SetResult();
             var result = await call;
 
-            Assert.Equal("home-mcp", client.ServerInfo.Name);
+            Assert.Equal("home-mcp", client.ServerInfo?.Name);
             Assert.Equal("count", Assert.Single(tools).Name);
             Assert.Equal("half way", first.Message);
             Assert.False(finishedEarly);
