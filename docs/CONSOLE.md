@@ -117,11 +117,6 @@ of the sessions you start) and **Child threads** (the switch, the preferred engi
 its permissions and the near-limit report). Both are kept on the PC, so a reload, another device or a restart keeps them.
 Old saved default models and efforts (and a project's models) are ignored and dropped. A session or thread keeps its own
 model (CON-133): it reopens on the model it last ran on or was set to.
-A thread's card and page, and a session's card, name the exact model, like `Opus 5.6` or `GPT-6.2-sol` (CON-442): the one
-the engine reported, else the one set for the thread, else the router's choice for a queued task, which follows the
-router and a setup command. For an alias like `sonnet` the console keeps the full name Claude last reported
-(CON-443, `model_names` in the store); until then only "Sonnet" shows. With no model yet a card says "Model not chosen yet", and an ended thread
-with no record "Model not recorded".
 The model menu and the gauge list only real models and levels, never "Default". A main session kept on the old "Default"
 goes to the strong model and medium effort when it opens; if no strong model is on, the CLI picks and the chip shows the
 model it really runs.
