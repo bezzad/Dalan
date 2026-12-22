@@ -1,4 +1,4 @@
-// Rule: CON-442
+// Rules: CON-442, CON-443
 // m363: a thread and a session name their exact model in every state; a model that is not known says so in plain words, and
 // "Default model" is nowhere in the console. Both languages, a phone and a computer.
 import { expect, test } from "@playwright/test";
@@ -67,6 +67,15 @@ for (const lang of ["fa", "en"] as const) {
     await expect(label).toHaveText(lang === "fa" ? "مدل ثبت نشده" : "Model not recorded");
     await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', real_model: 'claude-fable-5-2', busy: true, cwd: S.cwd })");
     await expect(label).toHaveText("Fable 5.2");  // what Claude says it runs
+  });
+}
+
+for (const lang of ["fa", "en"] as const) {
+  test(`CON-442 the gallery shows a card of each case (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/console/#gallery");
+    await expect(page.locator("#gallery-models .thread-card-meta > bdi")).toHaveText(["Opus 5.5", "Sonnet 5.5", "GPT-6.2-sol",
+      ...(lang === "fa" ? ["مدل هنوز انتخاب نشده", "مدل ثبت نشده"] : ["Model not chosen yet", "Model not recorded"])]);
   });
 }
 
