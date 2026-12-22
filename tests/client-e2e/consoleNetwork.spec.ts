@@ -1,4 +1,4 @@
-// Rules: CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
+// Rules: CON-431, CON-432, CON-433, CON-434, CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -351,7 +351,7 @@ test("CON-426 a stalled update names its reason, and a page opened during a run 
       lines = [...lines, "sing-box update failed: stalled no data from GitHub for 30 s"];
       return route.fulfill({ status: 400, json: { error: "net_stalled", detail: "no data from GitHub for 30 s" } });
     }
-    return route.fulfill({ json: { state: "off", mode: "off", active: "", version: "1.14", profiles: [], max: 0, busy,
+    return route.fulfill({ json: { state: "off", mode: "off", active: "", version: "1.14", profiles: [], max: 0, busy, program: busy ? "sing-box" : "",
       steps: busy ? [{ id: "download", state: "run", percent: 7 }, { id: "install", state: "wait" }] : [] } });
   });
   await page.goto("/console/#settings/network");
@@ -386,7 +386,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
       const body = route.request().postDataJSON();
       if (body?.action === "log") return route.fulfill({ json: { lines: ["2026-12-22 16:46:01.120 +03:30 action save"] } });
       if (body?.action) sent.push(body);
-      if (body?.action === "save") return route.fulfill({ status: 400, json: { error: "net_xhttp", detail: "" } });
+      if (body?.action === "save") return route.fulfill({ status: 400, json: { error: "net_transport", detail: "" } });
       return route.fulfill({ json: { mode: state === "off" ? "off" : "v2ray", state, attempt: 3, ms: state === "green" ? 120 : null, version: "1.14.10",
         active: state === "off" ? "" : "a", profiles, max: 0, why: state === "blocked" ? "api.anthropic.com: timeout" : "",
         reason: state === "failed" ? { count: 5, code: 1, line: "FATAL[0000] start outbound: dial tcp ex***.org:443: i/o timeout" } : null } });
@@ -431,11 +431,11 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     // CON-358: one plain sentence, in the page's direction
     await page.locator("#network-new").click();
     await page.locator("#network-name").fill("Phone");
-    await page.locator("#network-link").fill("vless://12345678-1234-1234-8234-123456789abc@example.org:443?type=xhttp");
+    await page.locator("#network-link").fill("vless://12345678-1234-1234-8234-123456789abc@example.org:443?type=kcp");
     await page.locator("#network-flow [type=submit]").click();
     const error = page.locator(".toast.error").last();
-    await expect(error).toHaveText(lang === "fa" ? "لینک XHTTP با sing-box کار نمی‌کند؛ لینک ws، grpc، httpupgrade یا tcp همین سرور را بگیرید."
-      : "XHTTP links do not work with sing-box; use a ws, grpc, httpupgrade or tcp link of the same server.");
+    await expect(error).toHaveText(lang === "fa" ? "ترابری این لینک اینجا کار نمی‌کند؛ لینک xhttp، ws، grpc، httpupgrade یا tcp همین سرور را بگیرید."
+      : "This link's transport does not work here; use an xhttp, ws, grpc, httpupgrade or tcp link of the same server.");
     expect(await error.evaluate(e => getComputedStyle(e).direction)).toBe(lang === "fa" ? "rtl" : "ltr");
     const box = (await error.boundingBox())!;
     expect(box.x >= 0 && box.x + box.width <= 320).toBe(true);
@@ -444,5 +444,112 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     await page.evaluate(() => { location.hash = "#settings/devices"; });
     await expect(page.locator("#card-devices")).toBeVisible();
     await expect(page.locator("#network-status")).toBeHidden();
+  });
+}
+
+for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"]) {
+  test(`CON-431 CON-433 CON-434 Xray beside sing-box: a saved XHTTP link offers it, Remove asks and is refused in use ${lang} ${theme}`, async ({ page }) => {
+    const fa = lang === "fa";
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    const sent: any[] = [];
+    let xray = "", active = "a", polls = 0, own = ["sing-box"], done = false;
+    let profiles = [{ id: "a", name: "Office", type: "v2ray", kind: "trojan", program: "sing-box" }];
+    await page.route("**/api/network", route => {
+      const body = route.request().postDataJSON(), action = body?.action;
+      const status = () => ({ mode: active ? "v2ray" : "off", state: active ? "green" : "off", ms: 90, attempt: 0, version: "1.14.10", xray, own, active, profiles, max: 0 });
+      if (action === "log") return route.fulfill({ json: { lines: ["2026-12-22 16:46:01.120 +03:30 xray install started"] } });
+      if (action && action !== "progress") sent.push(body);
+      if (action === "save") profiles = [...profiles, { id: "x", name: body.name, type: "v2ray", kind: "vless", program: "xray" }];
+      if (action === "use") active = body.id;
+      if (action === "remove") { xray = ""; own = ["sing-box"]; }
+      if (action === "install") return route.fulfill({ json: { pending: "job" } });
+      if (action === "progress") {
+        polls++;
+        if (!done) return route.fulfill({ json: { pending: "job", steps: [{ id: "download", state: "run", percent: 42 }, { id: "install", state: "wait" }] } });
+        xray = "26.11.9"; own = ["sing-box", "xray"];
+      }
+      return route.fulfill({ json: status() });
+    });
+    const shot = (name: string) => page.screenshot({ path: `test-results/session-card/network-xray-${name}-${lang}-${theme}.png`, fullPage: true, animations: "disabled" });
+    const fits = async () => {
+      expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    };
+    await page.goto("/console/#settings/network");
+    // two program rows of one shape: the same edges, the version or that it is missing, Remove only for the console's own copy
+    const program = (id: string) => page.locator(`.net-programs [data-program-row="${id}"]`);
+    const install = program("xray").locator(".net-program"), remove = (id: string) => program(id).locator(".net-remove");
+    await expect(program("sing-box")).toContainText("sing-box 1.14.10");
+    await expect(program("xray")).toContainText(fa ? "Xray نصب نیست" : "Xray is not installed");
+    await expect(install).toHaveText(fa ? "نصب Xray" : "Install Xray");
+    await expect(remove("sing-box")).toBeVisible();
+    await expect(remove("xray")).toHaveCount(0);
+    const edges = await page.evaluate(() => ["sing-box", "xray"].map(id => {
+      const row = document.querySelector(`[data-program-row="${id}"]`)!, box = (s: string) => row.querySelector(s)!.getBoundingClientRect(), rtl = document.dir === "rtl";
+      return [row.getBoundingClientRect().left, rtl ? box(".set-label").right : box(".set-label").left, rtl ? box(".net-program").right : box(".net-program").left];
+    }));
+    for (const i of [0, 1, 2]) expect(Math.abs(edges[0][i] - edges[1][i])).toBeLessThanOrEqual(1);
+    expect(sent).toEqual([]);   // opening the page installs nothing
+
+    // the form says what this link needs; it is saved with no error and the route in use stays
+    await page.locator("#network-new").click();
+    await page.locator("#network-name").fill(fa ? "برلین" : "Berlin");
+    await page.locator("#network-link").fill("vless://12345678-1234-1234-8234-123456789abc@example.org:443?type=xhttp&path=%2F");
+    await expect(page.locator("#network-need")).toContainText("Xray");
+    await page.locator("#network-flow [type=submit]").click();
+    await expect(page.locator(".toast.ok").last()).toContainText("Xray");
+    await expect(page.locator(".toast.error")).toHaveCount(0);
+    const row = page.locator("#network-list [data-key=x]");
+    await expect(row.locator(".net-need")).toContainText(fa ? "به Xray نیاز دارد" : "needs Xray");
+    await expect(row.locator("[data-act=use]")).toHaveCount(0);
+    await expect(page.locator("#network-list .net-on")).toHaveAttribute("data-key", "a");
+    await fits();
+    await shot("missing");
+
+    // Install from the connection's row: both Xray buttons show the same step, sing-box's waits
+    await row.locator(".net-program").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "install", program: "xray" });
+    for (const b of [row.locator(".net-program"), install]) {
+      await expect(b).toContainText(fa ? "۴۲" : "42");
+      await expect(b).toBeDisabled();
+    }
+    await expect(program("sing-box").locator(".net-program")).toBeDisabled();
+    await expect(program("sing-box").locator(".net-program")).not.toHaveClass(/busy/);
+    await expect(remove("sing-box")).toBeDisabled();
+    await fits();
+    done = true;
+    await expect(program("xray")).toContainText("Xray 26.11.9");
+    await expect(install).toHaveText(fa ? "به‌روزرسانی Xray" : "Update Xray");
+    await expect(row.locator(".net-need")).toHaveCount(0);
+    await row.locator("[data-act=use]").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "x" });
+    await expect(row).toHaveClass(/net-on/);
+
+    // CON-434: in use: the dialog names the connection and nothing is sent
+    const dialog = page.locator("dialog[open]");
+    await remove("xray").click();
+    await expect(dialog).toContainText(fa ? "برلین" : "Berlin");
+    await expect(dialog.locator("button")).toHaveCount(1);
+    await shot("in-use");
+    await dialog.locator("button").click();
+    expect(sent.some(b => b.action === "remove")).toBe(false);
+    // idle: it asks, names the connections that need it, and they stay
+    await row.locator("[data-act=use]").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "" });
+    await remove("xray").click();
+    await expect(dialog).toContainText(fa ? "برلین" : "Berlin");
+    await expect(dialog).not.toContainText("Office");
+    await dialog.locator(".actions .danger").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "remove", program: "xray" });
+    await expect(row.locator(".net-need")).toBeVisible();
+    await expect(page.locator("#network-list .net-row")).toHaveCount(2);
+    for (const [width, height] of [[320, 740], [740, 360], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await fits();
+    }
+    await shot("wide");
   });
 }

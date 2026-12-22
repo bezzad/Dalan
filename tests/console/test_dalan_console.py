@@ -2,9 +2,11 @@
 temp folders, a temp HOME; nothing real is touched. Run: tests/run (it builds the binary first)."""
 import base64
 import faulthandler
+import hashlib
 import http.client
 import http.server
 import html
+import io
 import json
 from datetime import datetime, timezone
 import os
@@ -19,6 +21,8 @@ import threading
 import time
 import unittest
 import urllib.parse
+import urllib.request
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -58,6 +62,10 @@ ENV.pop("DALAN_CONSOLE_HOME", None)
 ENV.pop("CODEX_HOME", None)
 PC_CODEX = HOME / ".codex"
 ENV.pop("DALAN_CONSOLE_UPLOADS", None)
+ENV["XRAY_LOCATION_CONFDIR"] = str(TMP / "other-xray-config")  # CON-431: Xray would merge the files of this folder; the console drops it
+XRAY = CONSOLE / "network/xray"  # CON-433: the console's own copy
+# CON-431: the real program of the round trip, pinned: the console itself always takes the latest stable release
+XRAY_TAG, XRAY_SHA = "v26.11.9", "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82"
 
 
 def cli(*args, stdin=""):
@@ -363,8 +371,8 @@ assert listener["listen"] == "127.0.0.1" and d["outbounds"][0]["tag"] == "proxy"
 # CON-372: Dalan's own hosts go direct inside sing-box too
 assert d["route"]["rules"][0] == {"domain_suffix": ["dalanet.ir", "dalans.ir"], "outbound": "direct"}, d.get("route")
 kind = d["outbounds"][0].get("transport", {}).get("type")
-if kind == "xhttp":
-    print("\\x1b[31mFATAL\\x1b[0m[0000] decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", file=sys.stderr)  # CON-428: coloured, as the real one
+if kind == "quic":
+    print("\\x1b[31mFATAL\\x1b[0m[0000] decode config at stdin: outbounds[0].transport: unknown transport type: quic", file=sys.stderr)  # CON-428: coloured, as the real one
     sys.exit(1)
 if sys.argv[1] == "run" and d["outbounds"][0]["server"] == "crash.example.org":
     # CON-366: a sing-box that ends at once; its words name the server and the password (the console masks both)
@@ -406,15 +414,14 @@ if sys.argv[1] == "run":
         self.assertEqual((office["name"], office["type"], info["active"], info["mode"]), ("Office", "v2ray", office["id"], "v2ray"))
         self.assertEqual(office["kind"], "trojan")  # CON-368
         fails("profile", "save", name="Bad", type="v2ray", profile='{"type":"direct"}')
-        # CON-358: a made-up Reality XHTTP link of the owner's shape: read, then named when sing-box has no XHTTP
-        xhttp = (f"vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality"
-                 f"&type=xhttp&mode=auto&path=%2F&host=&fp=chrome&pbk={marker}&sid=0a1b&sni=www.example.com&spx=%2F0a1b"
-                 "&extra=%7B%22mode%22%3A%22auto%22%7D&x_padding_bytes=100-1000&support-x25519mlkem768=true#%F0%9F%87%A9%F0%9F%87%AA")
-        code, refused = call("save", name="X", type="v2ray", profile=xhttp)
-        self.assertEqual((code, refused), (400, {"error": "net_xhttp", "detail": ""}))  # CON-358: sing-box's words only in the log
+        # CON-358: a transport no program has is named, with nothing of the link
+        kcp = (f"vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality"
+               f"&type=kcp&host=&fp=chrome&pbk={marker}&sid=0a1b&sni=www.example.com#%F0%9F%87%A9%F0%9F%87%AA")
+        self.assertEqual(call("save", name="K", type="v2ray", profile=kcp), (400, {"error": "net_transport", "detail": ""}))
+        code, refused = call("save", name="Q", type="v2ray", profile=kcp.replace("type=kcp", "type=quic"))
+        self.assertEqual((code, refused["error"], refused["detail"]), (400, "net_transport", ""))  # sing-box's words only in the log
         lines = "\n".join(call("log")[1]["lines"])
-        self.assertIn("sing-box refused the config: decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", lines)
-        fails("transport", "save", name="K", type="v2ray", profile=xhttp.replace("type=xhttp", "type=kcp"))
+        self.assertIn("sing-box refused the config: decode config at stdin: outbounds[0].transport: unknown transport type: quic", lines)
         self.assertEqual(status()["active"], office["id"])
         fails("profile", "save", name="", type="v2ray", profile=f"trojan://{marker}@example.org:443")
         self.assertEqual(len(status()["profiles"]), 1)
@@ -716,6 +723,253 @@ if sys.stdin.readline().strip() == "apply":
         self.assertFalse((CONSOLE / "network.log.1").exists())
         lines = call("log")[1]["lines"]
         self.assertRegex(lines[0], r"^\d{4}-\d{2}-\d{2} .* log cleared$")
+
+    # -- Xray beside sing-box --------------------------------------------------------------------------------------
+    def network(self):
+        """(call, fails, status) of the network page; `call` waits for a job's end."""
+        h, csrf = self.login()
+        def call(action, **data):
+            return self.post("/api/network", {"action": action, **data}, h, csrf)
+        def fails(why, action, **data):
+            code, result = call(action, **data)
+            self.assertEqual((code, result.get("error")), (400, "net_" + why), (action, result))
+            return result
+        def status():
+            return json.loads(self.req("GET", "/api/network", h)[2])
+        return call, fails, status
+
+    def codex_proxy(self, text):
+        """The proxy address a new Codex turn gets, or None."""
+        c, _, _ = self.chat(cwd=str(WORK), account="pc", engine="codex", model="default", codex_account="pc")
+        try:
+            c.until(lambda e: e.get("t") == "state")
+            c.send({"t": "send", "text": text})
+            c.until(lambda e: e.get("t") == "done")
+        finally:
+            c.close()
+        return [x for x in codex_log() if x.get("prompt") and text in x["prompt"]][-1]["proxy"]
+
+    # Rules: CON-358, CON-431, CON-432, CON-433, CON-434
+    def test_xray_runs_xhttp_links_and_sing_box_the_others(self):
+        call, fails, status = self.network()
+        runs, seen = TMP / "engine-runs", TMP / "xray-seen"
+        track = """
+def track():  # CON-431: a run that starts while another program still runs is written down
+    import glob
+    runs = "RUNS"
+    os.makedirs(runs, exist_ok=True)
+    for f in glob.glob(runs + "/*"):
+        try:
+            with open(f"/proc/{os.path.basename(f)}/stat") as st, open(f"/proc/{os.path.basename(f)}/cmdline", "rb") as cl:
+                alive = st.read().rsplit(")", 1)[1].split()[0] != "Z" and b"\\0run\\0" in cl.read()
+        except OSError:
+            alive = False
+        if alive and os.path.basename(f) != str(os.getpid()):
+            with open(runs + ".overlap", "a") as o:
+                o.write(f"{f} {sys.argv[0]}\\n")
+    open(f"{runs}/{os.getpid()}", "w").close()
+def serve(port):
+    sock = socket.socket()
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", port))
+    sock.listen()
+    while True:
+        sock.accept()[0].close()
+""".replace("RUNS", str(runs))
+        def fake(path, code):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("#!/usr/bin/env python3\nimport json, os, socket, sys\n" + track + code)
+            path.chmod(0o755)
+            self.addCleanup(path.unlink, missing_ok=True)
+        fake(TMP / "bin/sing-box", """
+if sys.argv[1] == "version":
+    print("sing-box version 1.14.10")
+    sys.exit()
+d = json.load(sys.stdin)
+assert d["outbounds"][0].get("transport", {}).get("type") != "xhttp"
+if sys.argv[1] == "run":
+    track()
+    serve(d["inbounds"][0]["listen_port"])
+""")
+        self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
+        self.assertEqual((status()["version"], status()["xray"], status()["own"]), ("1.14.10", "", []))
+        marker = "k" + os.urandom(16).hex()
+        code, info = call("save", name="Office", type="v2ray", profile=f"trojan://{marker}@example.org:443")
+        self.assertEqual(code, 200)
+        office = info["active"]
+        self.assertEqual(info["profiles"][0]["program"], "sing-box")
+
+        # CON-433: an XHTTP link without Xray is saved, not in use, with no error; the route stays
+        extra = json.dumps({"xPaddingBytes": "100-1000", "xmux": {"maxConcurrency": "16-32"}, "headers": {"X-Test": marker}, "sockopt": {"interface": "eth9"}})
+        link = (f"vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality&type=xhttp&mode=auto"
+                f"&path=%2F{marker}&host=&fp=chrome&pbk={marker}&sid=0a1b&sni=www.example.com&spx=%2F{marker}"
+                f"&extra={urllib.parse.quote(urllib.parse.quote(extra))}&x_padding_bytes=100-1000#%F0%9F%87%A9%F0%9F%87%AA")
+        code, info = call("save", name="Berlin", type="v2ray", profile=link)
+        self.assertEqual(code, 200, info)
+        berlin = info["profiles"][-1]
+        self.assertEqual((berlin["name"], berlin["kind"], berlin["program"], info["active"]), ("Berlin", "vless", "xray", office))
+        # CON-432: a broken or too large `extra` is named, nothing is saved and none of it is shown
+        for bad in ("%7Bbroken" + marker, "%5B1%5D", urllib.parse.quote(json.dumps({"xPaddingKey": marker * 1000}))):
+            refused = fails("extra", "save", name="Bad", type="v2ray", profile=re.sub("&extra=[^&]*", "&extra=" + bad, link))
+            self.assertNotIn(marker, str(refused))
+        self.assertEqual(len(status()["profiles"]), 2)
+        # Use, or an edit of the connection in use, never leaves the owner without a tunnel
+        self.assertEqual(fails("need", "use", id=berlin["id"])["program"], "xray")
+        self.assertEqual(fails("need", "save", id=office, name="Office", type="v2ray", profile=link)["program"], "xray")
+        info = status()
+        self.assertEqual((info["active"], info["profiles"][0]["kind"]), (office, "trojan"))
+        self.assertFalse(XRAY.exists())  # never installed by itself
+        self.assertEqual(call("remove", program="sing-box")[0], 400)  # CON-434: the copy on PATH is not the console's
+        self.assertEqual(call("install", program="other")[0], 400)
+
+        # CON-431: Xray takes sing-box's place, on the same loopback address
+        proxy = self.codex_proxy("before xray")
+        self.assertTrue(proxy)
+        fake(XRAY, """
+if sys.argv[1:] == ["version"]:
+    print("Xray 26.11.9 (Xray, Penetrates Everything.) fake (go1.27 linux/amd64)")
+    sys.exit()
+assert sys.argv[1:] in (["run", "-c", "stdin:"], ["run", "-test", "-c", "stdin:"]), sys.argv
+env = [k for k in os.environ if k.lower().startswith(("xray_", "xray.")) or k.lower().endswith("_proxy")]
+d = json.load(sys.stdin)
+print("Xray 26.11.9 (Xray, Penetrates Everything.) fake (go1.27 linux/amd64)")
+if d["outbounds"][0]["settings"]["vnext"][0]["address"] == "refused.example.org":
+    print("Failed to start: main: failed to load config files: [stdin:] > infra/conf: Failed to build REALITY config. > infra/conf: invalid \\"password\\": "
+          + d["outbounds"][0]["streamSettings"]["realitySettings"]["publicKey"])
+    sys.exit(23)
+if "-test" in sys.argv:
+    print("Configuration OK.")
+    sys.exit()
+track()
+with open("SEEN", "a") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "env": env, "config": d}) + "\\n")
+serve(d["inbounds"][0]["port"])
+""".replace("SEEN", str(seen)))
+        self.assertEqual((status()["xray"], status()["own"]), ("26.11.9", ["xray"]))
+        for _ in range(3):
+            self.assertEqual(call("use", id=office)[0], 200)
+            code, info = call("use", id=berlin["id"])
+            self.assertEqual((code, info["active"]), (200, berlin["id"]))
+        deadline = time.time() + 30
+        while not seen.exists() and time.time() < deadline:
+            time.sleep(0.2)
+        time.sleep(1)
+        row = json.loads(seen.read_text().splitlines()[-1])
+        self.assertEqual((row["argv"], row["env"]), (["run", "-c", "stdin:"], []))
+        config = row["config"]
+        self.assertEqual([x["listen"] for x in config["inbounds"]], ["127.0.0.1"])
+        self.assertEqual(config["log"]["access"], "none")
+        self.assertEqual(config["routing"]["rules"][0]["domain"], ["domain:dalanet.ir", "domain:dalans.ir"])
+        self.assertEqual(config["routing"]["rules"][0]["outboundTag"], "direct")
+        stream = config["outbounds"][0]["streamSettings"]
+        self.assertEqual((stream["network"], stream["security"], stream["realitySettings"]["spiderX"]), ("xhttp", "reality", "/" + marker))
+        self.assertEqual(stream["xhttpSettings"], {"path": "/" + marker, "mode": "auto",
+            "extra": {"xPaddingBytes": "100-1000", "xmux": {"maxConcurrency": "16-32"}, "headers": {"X-Test": marker}}})
+        self.assertEqual(self.codex_proxy("on xray"), proxy)
+        overlap = TMP / "engine-runs.overlap"
+        self.assertFalse(overlap.exists(), overlap.read_text() if overlap.exists() else "")
+        # its own cleaned words when it refuses a link
+        refused = fails("refused", "save", name="No", type="v2ray", profile=link.replace("xn--mnchen-3ya.example", "refused.example.org"))
+        self.assertEqual(refused["program"], "xray")
+        self.assertIn('invalid "password"', refused["detail"])
+        self.assertNotIn(marker, str(refused))
+        self.assertEqual(status()["active"], berlin["id"])
+
+        # CON-434: Remove is refused in use, then keeps the connection; Use asks for the program again
+        self.assertEqual(fails("inuse", "remove", program="xray")["program"], "xray")
+        self.assertTrue(XRAY.exists())
+        self.assertEqual(status()["active"], berlin["id"])
+        self.assertEqual(call("use", id="")[1]["mode"], "off")
+        code, info = call("remove", program="xray")
+        self.assertEqual((code, info["xray"], info["own"], len(info["profiles"])), (200, "", [], 2))
+        self.assertFalse(XRAY.exists())
+        fails("need", "use", id=berlin["id"])
+        self.assertEqual(call("remove", program="xray")[0], 400)
+        # CON-363: every step is in the log, and nothing private
+        text = "\n".join(call("log")[1]["lines"])
+        for step in ("xray start type=vless host=xn***.example port=2 tls=reality transport=xhttp", "xray stopped by the console",
+                     "left out 1 option", "xray removed", "sing-box start type=trojan"):
+            self.assertIn(step, text)
+        for place in (text, str(status()), (CONSOLE / "store").read_bytes().decode("latin1"), (TMP / "server.log").read_text()):
+            self.assertNotIn(marker, place)
+            self.assertNotIn("mnchen", place)
+
+    # Rules: CON-431, CON-432
+    def test_the_real_xray_carries_an_xhttp_connection(self):
+        url = f"https://github.com/XTLS/Xray-core/releases/download/{XRAY_TAG}/Xray-linux-64.zip"
+        for wait in (2, 5, None):
+            try:
+                with urllib.request.urlopen(url, timeout=60) as r:
+                    archive = r.read()
+                break
+            except OSError:
+                if wait is None:
+                    if os.environ.get("CI"):
+                        raise
+                    self.skipTest("GitHub is not reachable")
+                time.sleep(wait)
+        self.assertEqual(hashlib.sha256(archive).hexdigest(), XRAY_SHA)
+        XRAY.parent.mkdir(parents=True, exist_ok=True)
+        XRAY.write_bytes(zipfile.ZipFile(io.BytesIO(archive)).read("xray"))
+        XRAY.chmod(0o500)
+        self.addCleanup(XRAY.unlink, missing_ok=True)
+        call, _, status = self.network()
+        self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
+        self.assertEqual(status()["xray"], XRAY_TAG[1:])
+        # the console's config of a Reality link with every kind of XHTTP option passes the real program's own check
+        key = base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=")
+        reality = {"serverName": "www.example.com", "fingerprint": "chrome", "publicKey": key, "shortId": "0a1b", "spiderX": "/"}
+        extra = {"headers": {"X-Test": "1"}, "xPaddingBytes": "100-1000", "xPaddingObfsMode": True, "xPaddingKey": "x_pad", "xPaddingHeader": "X-Pad",
+                 "xPaddingPlacement": "queryInHeader", "xPaddingMethod": "tokenish", "uplinkHTTPMethod": "POST", "sessionIDPlacement": "path", "seqPlacement": "path",
+                 "noGRPCHeader": True, "scMaxEachPostBytes": 1000000, "scMinPostsIntervalMs": "10-50",
+                 "xmux": {"maxConcurrency": "16-32", "hMaxRequestTimes": "600-900", "hMaxReusableSecs": "1800-3000", "hKeepAlivePeriod": 0},
+                 "downloadSettings": {"address": "example.net", "port": 443, "network": "xhttp", "security": "reality", "realitySettings": reality, "xhttpSettings": {"path": "/down"}}}
+        code, info = call("save", name="Reality", type="v2ray", profile="vless://12345678-1234-1234-8234-123456789abc@example.org:443?encryption=none"
+                          f"&security=reality&type=xhttp&mode=auto&path=%2F&host=&fp=chrome&pbk={key}&sid=0a1b&sni=www.example.com&spx=%2F&extra="
+                          + urllib.parse.quote(urllib.parse.quote(json.dumps(extra))))
+        self.assertEqual(code, 200, info)
+        self.assertEqual(info["active"], info["profiles"][-1]["id"])
+
+        # a server on this computer: Claude and Codex's address -> console -> Xray -> XHTTP -> server -> a local page
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "11")
+                self.end_headers()
+                self.wfile.write(b"through it!")
+            def log_message(self, *a):
+                pass
+        page = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        threading.Thread(target=page.serve_forever, daemon=True).start()
+        self.addCleanup(page.shutdown)
+        with socket.socket() as spare:
+            spare.bind(("127.0.0.1", 0))
+            port = spare.getsockname()[1]
+        user = "87654321-4321-4321-8321-cba987654321"
+        server = subprocess.Popen([str(XRAY), "run", "-c", "stdin:"], stdin=subprocess.PIPE, stdout=open(TMP / "xray-server.log", "w"), stderr=subprocess.STDOUT,
+                                  env={k: v for k, v in ENV.items() if not k.startswith("XRAY_")}, text=True)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.kill)
+        server.stdin.write(json.dumps({"log": {"loglevel": "info"},
+            "inbounds": [{"listen": "127.0.0.1", "port": port, "protocol": "vless", "settings": {"clients": [{"id": user}], "decryption": "none"},
+                          "streamSettings": {"network": "xhttp", "xhttpSettings": {"path": "/made-up"}}}],
+            "outbounds": [{"protocol": "freedom", "settings": {"finalRules": [{"action": "allow"}]}}]}))
+        server.stdin.close()
+        code, info = call("save", name="Local", type="v2ray", profile=f"vless://{user}@127.0.0.1:{port}?encryption=none&security=none&type=xhttp&mode=auto&host="
+                          "&path=%2Fmade-up&extra=" + urllib.parse.quote(json.dumps({"xPaddingBytes": "100-1000"})))
+        self.assertEqual(code, 200, info)
+        host = self.codex_proxy("through the real xray").split("://")[1]
+        body, deadline = b"", time.time() + 30
+        while body != b"through it!" and time.time() < deadline:
+            try:
+                c = http.client.HTTPConnection(host, timeout=5)
+                c.request("GET", f"http://127.0.0.1:{page.server_address[1]}/")
+                body = c.getresponse().read()
+                c.close()
+            except (OSError, http.client.HTTPException):
+                time.sleep(0.5)
+        self.assertEqual(body, b"through it!", ((TMP / "xray-server.log").read_text()[-1500:], call("log")[1]["lines"][-15:]))
+        self.assertIn("accepted", (TMP / "xray-server.log").read_text())
 
     # -- auth and page ---------------------------------------------------------------------------------------------
     # Rule: CON-25

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text;
@@ -44,14 +45,14 @@ public class ConsoleNetworkTests
     public void A_silent_download_ends_with_its_own_reason_and_the_running_step_says_its_percent()
     {
         var seen = new List<long>();
-        var e = Assert.Throws<NetworkException>(() => SingBoxRelease.Read(new SilentStream([1, 2, 3]), 100,
+        var e = Assert.Throws<NetworkException>(() => NetworkRelease.Read(new SilentStream([1, 2, 3]), 100,
             TimeSpan.FromMilliseconds(200), CancellationToken.None, seen.Add));
         Assert.Equal("stalled", e.Code);
         Assert.Contains("network_stall_timeout", e.Detail);
         Assert.Equal([3L], seen);
 
         using var whole = new CancellationTokenSource(200);
-        e = Assert.Throws<NetworkException>(() => SingBoxRelease.Read(new SilentStream([1]), 100, TimeSpan.FromMinutes(5), whole.Token));
+        e = Assert.Throws<NetworkException>(() => NetworkRelease.Read(new SilentStream([1]), 100, TimeSpan.FromMinutes(5), whole.Token));
         Assert.Equal("timeout", e.Code);
 
         NetworkSteps.Start("download", "install");
@@ -97,11 +98,11 @@ public class ConsoleNetworkTests
     [InlineData("windows", "x64", "windows-amd64.zip")]
     public void Release_requires_the_right_platform_and_digest(string os, string cpu, string suffix)
     {
-        Assert.Equal(suffix, SingBoxRelease.Asset(os, cpu));
+        Assert.Equal(suffix, NetworkRelease.SingBoxAsset(os, cpu));
         var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData("archive"u8));
-        SingBoxRelease.Verify("archive"u8, digest);
-        Assert.Throws<InvalidDataException>(() => SingBoxRelease.Verify("broken"u8, digest));
-        Assert.Throws<InvalidDataException>(() => SingBoxRelease.Verify("archive"u8, ""));
+        NetworkRelease.Verify("archive"u8, digest);
+        Assert.Throws<InvalidDataException>(() => NetworkRelease.Verify("broken"u8, digest));
+        Assert.Throws<InvalidDataException>(() => NetworkRelease.Verify("archive"u8, ""));
     }
 
     [Fact]
@@ -181,7 +182,10 @@ public class ConsoleNetworkTests
         Assert.Equal("/", S(tr, "path"));
         Assert.Equal("auto", S(tr, "mode"));
         Assert.False(tr.ContainsKey("host"));
-        foreach (var word in new[] { "extra", "padding", "spx", "mlkem", "encryption" })
+        // CON-432: what Xray needs is kept, the parameters nothing uses are not
+        Assert.Equal("""{"xPaddingBytes":"100-1000"}""", Ob(tr, "extra").ToJsonString());
+        Assert.Equal("/0a1b2c3d4e5f", S(Ob(tls, "reality"), "spider_x"));
+        foreach (var word in new[] { "x_padding", "mlkem", "encryption" })
             Assert.DoesNotContain(word, o.ToJsonString(), StringComparison.OrdinalIgnoreCase);
 
         foreach (var (net, type) in new[] { ("ws", "ws"), ("grpc", "grpc"), ("httpupgrade", "httpupgrade"), ("http", "http"), ("quic", "quic"), ("splithttp", "xhttp") })
@@ -193,12 +197,179 @@ public class ConsoleNetworkTests
         Assert.Equal(("xhttp", "/x", "cdn.example.com", "packet-up"), (S(tj, "type"), S(tj, "path"), S(tj, "host"), S(tj, "mode")));
     }
 
+    static string WithExtra(string json, int encoded) =>
+        System.Text.RegularExpressions.Regex.Replace(Xhttp, "&extra=[^&]*", "") .Replace("&type=xhttp",
+            "&type=xhttp&extra=" + Enumerable.Range(0, encoded).Aggregate(json, (x, _) => Uri.EscapeDataString(x)));
+
+    [Theory]
+    [Trait("Rule", "CON-432")]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void An_extra_encoded_more_than_once_gives_the_same_connection(int encoded)
+    {
+        const string json = """{"xPaddingBytes":"100-1000","headers":{"X-Test":"50%25 made up"},"noGRPCHeader":true,"scMaxEachPostBytes":1000000}""";
+        var tr = Ob(TunnelProfile.Parse(WithExtra(json, encoded)), "transport");
+        Assert.Equal(json, Ob(tr, "extra").ToJsonString());
+        Assert.False(tr.ContainsKey("host"));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-432")]
+    public void Only_known_client_options_pass_from_extra()
+    {
+        const string json = """
+            {"host":"other.example.org","mode":"stream-one","path":"/other","unknown":1,"serverMaxHeaderBytes":1,"xPaddingBytes":{"from":1},"noGRPCHeader":"yes",
+             "headers":{"Host":"evil.example","X-Bad":"a\r\nB: c","X-Good":"1"},"xmux":{"maxConcurrency":"16-32","file":"/etc/passwd"},
+             "downloadSettings":{"address":"down.example.org","port":443,"network":"xhttp","security":"reality","sockopt":{"dialerProxy":"x","interface":"eth9"},
+               "realitySettings":{"serverName":"www.example.com","publicKey":"KEY","shortId":"0a","masterKeyLog":"/tmp/keys","fingerprint":"chrome"},
+               "tlsSettings":{"certificates":[{"certificateFile":"/etc/ssl/x"}],"allowInsecure":true},
+               "xhttpSettings":{"path":"/down","extra":{"xPaddingKey":"k","downloadSettings":{"address":"again.example.org"}}}}}
+            """;
+        var tr = Ob(TunnelProfile.Parse(WithExtra(json, 2)), "transport");
+        Assert.Equal(("/", "auto"), (S(tr, "path"), S(tr, "mode")));   // the link's own, never extra's
+        Assert.Equal("""{"headers":{"X-Good":"1"},"xmux":{"maxConcurrency":"16-32"},"downloadSettings":{"network":"xhttp","address":"down.example.org","port":443,"security":"reality","realitySettings":{"serverName":"www.example.com","fingerprint":"chrome","publicKey":"KEY","shortId":"0a"},"xhttpSettings":{"path":"/down","xPaddingKey":"k"}}}""",
+            Ob(tr, "extra").ToJsonString());
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-432")]
+    [InlineData("{broken")]
+    [InlineData("[1]")]
+    [InlineData("\"text\"")]
+    [InlineData("""{"xPaddingKey":"a","xPaddingKey":"b"}""")]
+    [InlineData("""{"downloadSettings":{"address":"no host","port":1}}""")]
+    [InlineData("""{"downloadSettings":{"address":"example.org","port":70000}}""")]
+    [InlineData("""{"downloadSettings":{"network":"ws"}}""")]
+    public void A_broken_extra_is_refused_by_name(string json)
+    {
+        var e = Assert.Throws<NetworkException>(() => TunnelProfile.Parse(WithExtra(json, 1)));
+        Assert.Equal(("extra", ""), (e.Code, e.Detail));
+        // a transport with no `extra` never reads it
+        Assert.False(Ob(TunnelProfile.Parse(WithExtra(json, 1).Replace("type=xhttp", "type=ws")), "transport").ContainsKey("extra"));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-431")]
+    public void The_list_names_the_program_each_connection_needs()
+    {
+        JsonObject P(string id, string link) => new() { ["id"] = id, ["name"] = id, ["type"] = "v2ray", ["outbound"] = TunnelProfile.Parse(link) };
+        var doc = new JsonObject { ["profiles"] = new JsonArray(P("x", Xhttp), P("s", Xhttp.Replace("type=xhttp", "type=splithttp")),
+            P("w", Xhttp.Replace("type=xhttp", "type=ws")), new JsonObject { ["id"] = "p", ["name"] = "p", ["type"] = "system" }) };
+        Assert.Equal(["xray", "xray", "sing-box", ""], NetworkProfiles.Public(doc).Select(p => S(p, "program")));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-431")]
+    [Trait("Rule", "CON-432")]
+    public void Xray_gets_one_loopback_listener_this_connection_and_dalan_hosts_direct()
+    {
+        var o = TunnelProfile.Parse(Xhttp.Replace("encryption=none", "encryption=made.up.words&pqv=PQV"));
+        Assert.Same(NetworkEngine.Xray, NetworkEngine.Of(new JsonObject { ["type"] = "v2ray", ["outbound"] = o.DeepClone() }));
+        Assert.Equal("""
+            {"log":{"access":"none","loglevel":"warning"},"inbounds":[{"listen":"127.0.0.1","port":20000,"protocol":"mixed"}],
+            "outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"xn--mnchen-3ya.example","port":2,
+            "users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words"}]}]},
+            "streamSettings":{"network":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","fingerprint":"chrome",
+            "publicKey":"AAAAbbbbCCCCddddEEEEffffGGGGhhhhIIIIjjjjKKK","shortId":"0a1b2c3d","spiderX":"/0a1b2c3d4e5f","mldsa65Verify":"PQV"},
+            "xhttpSettings":{"path":"/","mode":"auto","extra":{"xPaddingBytes":"100-1000"}}}},{"tag":"direct","protocol":"freedom"}],
+            "routing":{"rules":[{"type":"field","domain":["domain:dalanet.ir","domain:dalans.ir"],"outboundTag":"direct"}]}}
+            """.Replace("\r", "").Replace("\n", ""), NetworkEngine.Xray.Config(o, 20000, ["dalanet.ir", "dalans.ir"]).ToJsonString());
+
+        var trojan = NetworkEngine.Xray.Config(TunnelProfile.Parse("trojan://pw@example.org:443?type=xhttp&host=cdn.example.org&path=%2Fx&alpn=h2"), 1, null);
+        var stream = Ob(trojan["outbounds"]![0], "streamSettings");
+        Assert.Equal("""{"servers":[{"address":"example.org","port":443,"password":"pw"}]}""", trojan["outbounds"]![0]!["settings"]!.ToJsonString());
+        Assert.Equal("""{"serverName":"example.org","alpn":["h2"]}""", Ob(stream, "tlsSettings").ToJsonString());
+        Assert.Equal("cdn.example.org", S(Ob(stream, "xhttpSettings"), "host"));
+        Assert.False(trojan.ContainsKey("routing"));
+        // other links stay as they were, with nothing of Xray's
+        var ws = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
+        Assert.Same(NetworkEngine.SingBox, NetworkEngine.Of(new JsonObject { ["type"] = "v2ray", ["outbound"] = ws.DeepClone() }));
+        foreach (var word in new[] { "spider", "extra", "encryption" }) Assert.DoesNotContain(word, ws.ToJsonString());
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-432")]
+    public void An_imported_xray_json_keeps_its_xhttp_options()
+    {
+        string Json(string settings) => """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"none"}]}]},"streamSettings":{"network":"splithttp","security":"reality","realitySettings":{"serverName":"www.example.com","publicKey":"k","shortId":"1","spiderX":"/s"},"xhttpSettings":SETTINGS}}]}""".Replace("SETTINGS", settings);
+        foreach (var settings in new[] { """{"path":"/x","extra":{"noGRPCHeader":true,"sockopt":{}}}""", """{"path":"/x","noGRPCHeader":true}""" })
+        {
+            var left = 0;
+            var o = TunnelProfile.Parse(Json(settings), dropped: n => left = n);
+            Assert.Equal("""{"noGRPCHeader":true}""", Ob(Ob(o, "transport"), "extra").ToJsonString());
+            Assert.Equal(settings.Contains("sockopt") ? 1 : 0, left);
+            Assert.Equal("/s", S(Ob(Ob(o, "tls"), "reality"), "spider_x"));
+        }
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-433")]
+    [InlineData("linux", "x64", "Xray-linux-64.zip")]
+    [InlineData("linux", "arm64", "Xray-linux-arm64-v8a.zip")]
+    [InlineData("linux", "arm", "Xray-linux-arm32-v7a.zip")]
+    [InlineData("darwin", "x64", "Xray-macos-64.zip")]
+    [InlineData("darwin", "arm64", "Xray-macos-arm64-v8a.zip")]
+    [InlineData("windows", "x64", "Xray-windows-64.zip")]
+    [InlineData("windows", "arm64", "Xray-windows-arm64-v8a.zip")]
+    [InlineData("windows", "x86", "Xray-windows-32.zip")]
+    public void Xray_comes_from_its_own_release_file_for_this_computer(string os, string cpu, string file)
+    {
+        Assert.Equal(file, NetworkEngine.Xray.Asset(os, cpu, "26.11.9"));
+        Assert.Equal("xray", NetworkEngine.Xray.Entry(file, "xray"));
+        Assert.Throws<PlatformNotSupportedException>(() => NetworkEngine.Xray.Asset("linux", "s390x", "26.11.9"));
+        Assert.Equal("sing-box-1.14.10-linux-amd64.tar.gz", NetworkEngine.SingBox.Asset("linux", "x64", "1.14.10"));
+        Assert.Equal("sing-box-1.14.10-linux-amd64/sing-box", NetworkEngine.SingBox.Entry("sing-box-1.14.10-linux-amd64.tar.gz", "sing-box"));
+        Assert.Equal(("26.11.9", "", "1.14.10"), (NetworkEngine.Xray.VersionOf("Xray 26.11.9 (Xray, Penetrates Everything.) 1a2b (go1.27 linux/amd64)"),
+            NetworkEngine.Xray.VersionOf("sing-box version 1.14.10"), NetworkEngine.SingBox.VersionOf("sing-box version 1.14.10")));
+    }
+
+    static byte[] Zip(params (string Name, string Text, int Mode)[] files)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+            foreach (var (name, text, mode) in files)
+            {
+                var entry = zip.CreateEntry(name);
+                entry.ExternalAttributes = mode << 16;
+                using var data = entry.Open();
+                data.Write(Encoding.UTF8.GetBytes(text));
+            }
+        return stream.ToArray();
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-433")]
+    public void Only_the_one_program_file_is_read_from_the_archive()
+    {
+        const int file = 0x8000 | 0x1ed, link = 0xa000 | 0x1ff;
+        byte[] Read(byte[] archive, long limit = 1000) => NetworkRelease.Extract(archive, true, "xray", limit, CancellationToken.None);
+        Assert.Equal("program"u8.ToArray(), Read(Zip(("geoip.dat", "x", file), ("../xray", "evil", file), ("a/xray", "evil", file), ("xray", "program", file))));
+        Assert.Throws<InvalidDataException>(() => Read(Zip(("../xray", "evil", file))));
+        Assert.Throws<InvalidDataException>(() => Read(Zip(("xray", "/bin/sh", link))));
+        Assert.Throws<InvalidDataException>(() => Read(Zip(("xray", "one", file), ("xray", "two", file))));
+        Assert.Throws<InvalidDataException>(() => Read(Zip(("xray", new string('x', 1001), file))));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-431")]
+    [Trait("Rule", "CON-432")]
+    public void Xrays_refusal_and_log_lines_hold_nothing_of_the_link()
+    {
+        var o = TunnelProfile.Parse(WithExtra("""{"headers":{"X-Test":"made-up-header"},"downloadSettings":{"address":"down.example.org","port":443,"security":"tls","tlsSettings":{"serverName":"sni.example.org"},"xhttpSettings":{"path":"/down-path"}}}""", 1));
+        var text = "Xray 26.11.9 (Xray)\nA unified platform.\nFailed to start: main: failed to load config files: [stdin:] > infra/conf: invalid \"spiderX\": " +
+            "/0a1b2c3d4e5f made-up-header down.example.org sni.example.org /down-path\n";
+        Assert.Equal("refused", TunnelProfile.CheckError(text, o));
+        var why = TunnelProfile.Refusal(text, o);
+        Assert.StartsWith("infra/conf: invalid \"spiderX\"", why);
+        foreach (var gone in new[] { "0a1b2c3d4e5f", "made-up-header", "down.example.org", "sni.example.org", "down-path" }) Assert.DoesNotContain(gone, why);
+    }
+
     [Fact]
     [Trait("Rule", "CON-358")]
     public void A_refused_transport_is_named_without_the_link()
     {
         var xhttp = TunnelProfile.Parse(Xhttp);
-        Assert.Equal("xhttp", TunnelProfile.CheckError("FATAL decode config: outbounds[0].transport: unknown transport type: xhttp", xhttp));
         var ws = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
         Assert.Equal("transport", TunnelProfile.CheckError("unknown transport type: ws", ws));
         Assert.Equal("refused", TunnelProfile.CheckError("invalid public_key", xhttp));
@@ -214,8 +385,8 @@ public class ConsoleNetworkTests
     [Trait("Rule", "CON-428")]
     public void Sing_box_words_lose_their_terminal_codes(string text, string plain)
     {
-        Assert.Equal(plain, SingBoxText.Plain(text));
-        Assert.Equal("config:FATAL[0000] decode config", SingBoxText.PlainLogged("config: [31mFATAL [0m[0000] decode config"));   // a line of an earlier version
+        Assert.Equal(plain, EngineText.Plain(text));
+        Assert.Equal("config:FATAL[0000] decode config", EngineText.PlainLogged("config: [31mFATAL [0m[0000] decode config"));   // a line of an earlier version
     }
 
     [Fact]
