@@ -19,10 +19,12 @@ static class CodexGit
         var rules = new Dictionary<string, string>();
         foreach (var (dir, common) in folders.Select(GitDirs.Of).OfType<(string, string)>())
         {
+            // the settings and hooks name programs that anyone's git runs later, outside the sandbox (also hooks made later)
+            rules[Path.Combine(common, "hooks")] = "read";
+            foreach (var kept in new[] { Path.Combine(common, "config"), Path.Combine(dir, "config.worktree"), Path.Combine(common, "modules") })
+                if (Path.Exists(kept)) rules[kept] = "read";
             rules[common] = "write";
             rules[dir] = "write";  // a worktree's own folder: Codex protects it by its full path
-            foreach (var hooks in new[] { Path.Combine(common, "hooks"), Path.Combine(dir, "hooks") })
-                if (Directory.Exists(hooks)) rules[hooks] = "read";  // a hook runs outside the sandbox
         }
         // only what exists: a rule for a missing path can stop every command of the turn
         foreach (var path in Private(codexHome).Where(Path.Exists)) rules[path] = "deny";
@@ -32,22 +34,33 @@ static class CodexGit
             "-c", "approval_policy=\"never\""];
     }
 
-    /// <summary>What a thread with the network may not even read: the console's folder and the sign-ins of the engines. A named
-    /// account's Codex home is inside the console's folder and Codex needs it, so its neighbours are named one by one.</summary>
+    /// <summary>What a thread with the network may not even read: Dalan's own folder, the sign-ins of the engines and other
+    /// programs' secrets. `~/.ssh` and gh's folder stay readable: git and gh sign in with them. A named account's Codex home is
+    /// inside Dalan's folder and Codex needs it, so its neighbours are named one by one.</summary>
     static IEnumerable<string> Private(string codexHome)
     {
-        var (console, home) = (Policy.Real(Paths.Home), Policy.Real(codexHome));
+        var (own, home) = (Policy.Real(Paths.Home), Policy.Real(codexHome));
+        if (Path.GetDirectoryName(own) is { } up && Path.GetFileName(up) == "dalan") own = up;  // ~/.config/dalan: the agent's key too
+        foreach (var dir in Files.SecretDirs.Where(d => d != ".ssh")) yield return Policy.Real(Path.Combine(Paths.User, dir));
         yield return Policy.Real(Path.Combine(home, "auth.json"));
         yield return Policy.Real(Path.Combine(CodexAccounts.PcHome, "auth.json"));
         yield return Policy.Real(Path.Combine(Paths.Claude, ".credentials.json"));
-        if (!Programs.Under(home, console, false)) { yield return console; yield break; }
-        for (var at = home; at != console; at = Path.GetDirectoryName(at)!)
+        if (!Programs.Under(home, own, false)) { yield return own; yield break; }
+        for (var at = home; at != own; at = Path.GetDirectoryName(at)!)
             foreach (var other in Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(at)!).Where(e => e != at && !e.EndsWith(".tmp", StringComparison.Ordinal))) yield return other;
+    }
+
+    /// <summary>git's settings of the thread: its own ssh, and no upstream written for a new branch (`.git/config` is read-only).</summary>
+    public static void Env(IDictionary<string, string?> env, string cwd)
+    {
+        var n = env.TryGetValue("GIT_CONFIG_COUNT", out var count) && int.TryParse(count, out var set) && set > 0 ? set : 0;
+        (env[$"GIT_CONFIG_KEY_{n}"], env[$"GIT_CONFIG_VALUE_{n}"], env["GIT_CONFIG_COUNT"]) = ("branch.autoSetupMerge", "false", $"{n + 1}");
+        Ssh(env, cwd);
     }
 
     /// <summary>ssh refuses the system's config files inside the sandbox (their owner, root, is unknown there: "Bad owner or
     /// permissions"), so git's ssh reads only the user's own. A command the user chose stays.</summary>
-    public static void Ssh(IDictionary<string, string?> env, string cwd)
+    static void Ssh(IDictionary<string, string?> env, string cwd)
     {
         if (!OperatingSystem.IsLinux() || (env.TryGetValue("GIT_SSH_COMMAND", out var set) && !string.IsNullOrEmpty(set))) return;
         if (!string.IsNullOrWhiteSpace(Proc.Run(["git", "config", "core.sshCommand"], 5000, cwd: cwd))) return;

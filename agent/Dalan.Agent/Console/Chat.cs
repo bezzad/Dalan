@@ -1603,7 +1603,7 @@ sealed partial class Chat : Hub
         if (!summarize && ThreadId != null && CodexGit.Fits(cfg))  // CON-422
         {
             argv.InsertRange(1, CodexGit.Args([Cwd, .. cfg.ProjectRoots(Cwd, Project)], home));
-            CodexGit.Ssh(psi.Environment, Cwd);
+            CodexGit.Env(psi.Environment, Cwd);
         }
         else argv.InsertRange(1, ["-s", summarize ? "read-only" : cfg.CodexSandbox]);
         if (CodexAccounts.DeadGateway(home) is { } gw)  // CON-278: a local gateway that is off: straight to OpenAI this turn

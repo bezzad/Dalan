@@ -268,7 +268,7 @@ static partial class Files
         return (Line().Replace(text, "").Trim(), asked);
     }
 
-    static readonly string[] SecretDirs = [".ssh", ".gnupg", ".aws", ".kube"];
+    public static readonly string[] SecretDirs = [".ssh", ".gnupg", ".aws", ".kube"];
     static readonly string[] SecretNames = [".env", "auth.json", "credentials", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", ".netrc", ".npmrc", ".pypirc"];  // by prefix
     static readonly string[] SecretExt = [".pem", ".key", ".kdbx", ".p12", ".pfx"];
 

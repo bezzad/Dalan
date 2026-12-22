@@ -1,16 +1,16 @@
 ## ADDED Requirements
 
 ### Requirement: CON-422 A Codex thread works with git and GitHub
-A Codex thread SHALL fetch, commit, push and use `gh` in its project's repositories and worktrees, as a Claude thread does. The console SHALL start it with a permission profile in its launch arguments: Codex's workspace sandbox, the network, and write access to its project's git folders. `.git/hooks` SHALL stay read-only, and the console's folder and the engines' sign-in files unreadable. Any other Codex chat SHALL keep the plain sandbox. The owner's `config.toml` SHALL not change.
+A Codex thread SHALL fetch, commit, push and use `gh` in its project's repositories and worktrees, as a Claude thread does. The console SHALL start it with a permission profile in its launch arguments: Codex's workspace sandbox, the network, and write access to its project's git folders. `.git/config` and `.git/hooks` SHALL stay read-only, and Dalan's folder and the engines' sign-in files unreadable. Any other Codex chat SHALL keep the plain sandbox. The owner's `config.toml` SHALL not change.
 
 #### Scenario: Push from a thread
 - **GIVEN** a project whose folder is a git repository
 - **WHEN** a Codex thread starts
-- **THEN** its profile has the network on, `.git` writable and `.git/hooks` read-only, and asks no approvals
+- **THEN** its profile has the network on, `.git` writable with its `config` and `hooks` read-only, and asks no approvals
 
 #### Scenario: Secrets
 - **WHEN** a Codex thread runs with the PC's sign-in or a named account
-- **THEN** its commands cannot read the console's store, its key or any `auth.json`
+- **THEN** its commands cannot read `~/.config/dalan`, `~/.aws`, `~/.gnupg`, `~/.kube` or an engine's sign-in file
 
 #### Scenario: The owner's own Codex chat
 - **WHEN** the owner sends a message in a Codex chat that is not a thread

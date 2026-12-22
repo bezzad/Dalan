@@ -1369,6 +1369,7 @@ if sys.stdin.readline().strip() == "apply":
         (PC_CODEX).mkdir(exist_ok=True)
         auth = PC_CODEX / "auth.json"
         had = auth.exists()
+        (HOME / ".aws").mkdir(exist_ok=True)
         if not had:
             auth.write_text("{}")
         self.assertEqual(cli("projects", "add", "gitwork", str(repo), str(linked), str(fake_repo))[0], 0)
@@ -1384,11 +1385,13 @@ if sys.stdin.readline().strip() == "apply":
             self.assertIn('approval_policy="never"', over)
             self.assertEqual((profile["extends"], profile["network"]), (":workspace", {"enabled": True}))
             fs = profile["filesystem"]
-            self.assertEqual((fs[str(repo / ".git")], fs[str(repo / ".git/hooks")]), ("write", "read"))
+            self.assertEqual([fs[str(repo / p)] for p in (".git", ".git/hooks", ".git/config")], ["write", "read", "read"])
+            self.assertEqual([fs[str(base / p)] for p in (".git/hooks", ".git/config")], ["read", "read"])
+            self.assertEqual(got["git"], {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "branch.autoSetupMerge", "GIT_CONFIG_VALUE_0": "false"})
             self.assertEqual((fs[str(base / ".git")], fs[str(base / ".git/worktrees/gitlinked")]), ("write", "write"))
             self.assertEqual({k for k, v in fs.items() if v == "write"}, {str(repo / ".git"), str(base / ".git"), str(base / ".git/worktrees/gitlinked")})
-            self.assertEqual((fs[str(CONSOLE)], fs[str(auth)]), ("deny", "deny"))  # never the console's folder or a sign-in
-            if sys.platform == "linux":
+            self.assertEqual([fs[str(p)] for p in (CONSOLE.parent, auth, HOME / ".aws")], ["deny"] * 3)  # never Dalan's folder, a sign-in or a secret
+            if os.uname().sysname == "Linux":
                 self.assertTrue(got["ssh"].startswith("ssh -F "), got["ssh"])
             # a named account's own Codex home stays open, its sign-in and the rest of the console's folder do not
             self.post("/api/codex-accounts/add", {"name": "gitacc", "way": "key", "key": "sk-proj-" + "g" * 30})
@@ -1397,7 +1400,7 @@ if sys.stdin.readline().strip() == "apply":
             _, profile = self.profile_of(self.codex_thread_run(main, "Push two", "push another branch")["argv"])
             fs, own = profile["filesystem"], CONSOLE / "codex/gitacc"
             self.assertEqual((fs[str(own / "auth.json")], fs[str(CONSOLE / "store")], fs[str(CONSOLE / "key")]), ("deny",) * 3)
-            self.assertFalse({str(own), str(own.parent), str(CONSOLE)} & set(fs))
+            self.assertFalse({str(own), str(own.parent), str(CONSOLE), str(CONSOLE.parent)} & set(fs))
             self.post("/api/settings", {"default_codex_account": "pc", "quota_fresh": 600})
             # the owner's own Codex chat keeps the plain sandbox
             (TMP / "codex.log").write_text("")
@@ -1424,6 +1427,7 @@ if sys.stdin.readline().strip() == "apply":
             cli("projects", "remove", "gitwork")
             (OUTSIDE / "HEAD").unlink()
             (OUTSIDE / "objects").rmdir()
+            (HOME / ".aws").rmdir()
             if not had:
                 auth.unlink()
 
@@ -1456,7 +1460,7 @@ if sys.stdin.readline().strip() == "apply":
             s.until(lambda e: e.get("t") == "state")
             copies = {}
             for n, (title, path, data) in enumerate((("Patch", loose, b"diff --git a b\n"), ("Notes", tree / "notes.txt", b"made in the worktree"))):
-                s.send({"t": "send", "id": f"ho{n}", "text": f"thread {title}|handoff{n} attach {path}"})
+                s.send({"t": "send", "id": f"ho{n}", "text": f"thread {title}|worker handoff{n} attach {path}"})
                 got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"), timeout=30)
                 self.assertEqual([(f["name"], f["from"]) for f in got["files"]], [(path.name, title)])
                 self.assertEqual(self.req("GET", "/" + got["files"][0]["link"], h)[2], data)  # the owner has it
@@ -1474,7 +1478,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual([f["name"] for f in said["files"]], ["notes.txt"])
             s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Delivered: notes.txt" in e.get("text", ""))
             s.until(lambda e: e.get("t") == "done")
-            s.send({"t": "send", "id": "ho6", "text": f"thread Second|handoff6 attach {copies['Patch']}"})
+            s.send({"t": "send", "id": "ho6", "text": f"thread Second|worker handoff6 attach {copies['Patch']}"})
             got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"), timeout=30)
             self.assertEqual([(f["name"], f["from"]) for f in got["files"]], [("site.patch", "Second")])
             s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and 'The thread "Second" is done' in e.get("text", ""), timeout=30)
