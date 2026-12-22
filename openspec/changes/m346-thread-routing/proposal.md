@@ -44,6 +44,8 @@ on a limit or a failure. These rules must hold even when the main session forget
 - CON-414: ⚙︎ Settings › Models › Routing: automatic routing on or off, the tiers and capabilities of each model, the
   rules (Preferred or Required, also per project), the concurrency table and the quota bands.
 - CON-415: the orchestrator's rule asks for the task spec, with an example of a request split by skill.
+- CON-416: temporary planning: the project's main session on the default model plans each owner turn on a model of
+  its engine that fits the turn's size and risk, never saving it; an explicit pick always runs.
 - Modified: CON-143 (dynamic number of places), CON-144 (strict graph), CON-375 (no inheritance), CON-377 (the
   report lists tiers, capabilities, rules and the history).
 - Removed: CON-337 (a cancelled prerequisite no longer frees its tasks; CON-407).
@@ -52,13 +54,16 @@ on a limit or a failure. These rules must hold even when the main session forget
 ### New Capabilities
 None.
 ### Modified Capabilities
-- `console` adds CON-400 to CON-415, changes CON-143, CON-144, CON-375, CON-377 and removes CON-337.
+- `console` adds CON-400 to CON-416, changes CON-121, CON-143, CON-144, CON-224, CON-325, CON-354, CON-375, CON-377 and
+  removes CON-337.
 
 ## New settings (rule 4)
 `route_auto` (true), `route_missing` (`standard`), `model_tiers`, `model_caps`, `route_rules`, `project_route_rules`,
 `quota_fresh` (600 s), `quota_high` (50), `quota_low` (20), `quota_hysteresis` (5), `quota_unknown_slots` (2),
 `slots_many` (4), `slots_two` (2), `slots_one_high` (2), `queue_aging` (1800 s), `route_escalate_max` (2),
-`route_min_samples` (5).
+`route_min_samples` (5), `route_history` (500), `route_cooldown` (60 s), `route_nudges` (2), `route_fix_tries` (2),
+`route_start_tries` (3), `route_catalog_cache` (60 s), `route_planning` (true), `route_plan_short` (80 characters),
+`route_plan_long` (1200 characters).
 
 ## Impact
 New: `Routing.cs`, `Capacity.cs`, `TaskGraph.cs`, `RouteStats.cs`. Changed: `Threads.cs`, `Chat.cs`, `Config.cs`,

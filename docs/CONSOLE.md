@@ -168,7 +168,7 @@ a running thread. There is no pause: no engine can hold a turn half way. The mai
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.
 
-**Routing a plan (CON-400 to CON-416).** A project main session on Default can use a temporary planning model on its own engine. Short messages, ordinary engineering and high-risk architecture have different floors. Explicit parent choices stay saved. No extra planning call is made. The parent breaks down the request, reviews results and handles questions. A hand is a line in its answer. For example, a single request for a new screen could produce the following plan.
+**Routing a plan (CON-400 to CON-416).** A project's recorded main session on Default can use a temporary planning model on its own engine (`route_planning`); a running Claude restarts only to go up a tier, and a new chat's first turn runs as picked. Short messages, ordinary engineering and high-risk architecture have different floors. Explicit parent choices stay saved. No extra planning call is made. The parent breaks down the request, reviews results and handles questions. A hand is a line in its answer. For example, a single request for a new screen could produce the following plan.
 
 ```text
 [[console:thread]] {"id":"contract1","title":"Contract","task":"Define the API","category":"architecture","complexity":"high","risk":"medium","scope":"small","workload":"medium","needs":["reasoning"],"deliverables":"API contract","accept":"Examples cover errors","touches":["docs/api"],"why":"Agree on the boundary first"}
@@ -177,7 +177,7 @@ itself; the queued ones start. `POST /api/threads/control` does the same for the
 [[console:thread]] {"title":"Review","task":"Run the integrated checks","category":"review","after":["Service","Screen"],"touches":["*"]}
 ```
 
-Use a new optional `id` for each task within a parent. `after` names thread titles. The queue resolves them to task IDs. It passes the result of each successful prerequisite forward. Unknown titles and cycles, including cycles through a thread's own queue, are refused. A failed task can continue. A cancelled task needs a new plan. Declare paths relative to the shared workspace. Use `*` for merges and other exclusive work. Separate worktrees and conflict checks are part of the worker instructions. The agent cannot isolate undeclared changes outside the console.
+Use a new optional `id` for each task within a parent. `after` names thread titles. The queue resolves them to task IDs. It passes the result of each successful prerequisite forward. Unknown titles and cycles, including cycles through a thread's own queue, are refused. A failed task can continue. A cancelled task needs a new plan. Declare paths relative to the shared workspace. Use `*` (or `.`) for merges and other exclusive work. A task with no `touches` is not checked for overlaps. Separate worktrees and conflict checks are part of the worker instructions. The agent cannot isolate undeclared changes outside the console.
 
 A test-first worker reports `[[console:tdd]] {"phase":"red","kind":"assertion","evidence":"Expected 201, got 404 in Create"}` before implementation and `[[console:tdd]] {"phase":"green","evidence":"Create passed"}` after it. Build errors do not qualify. Run integration and regression tests after refactoring. Inspect the actual test output during review. The agent validates the reported sequence and fields. It cannot independently verify the cause from prose.
 
@@ -187,7 +187,9 @@ A test-first worker reports `[[console:tdd]] {"phase":"red","kind":"assertion","
 
 A worker can signal `[[console:blocked]] assertion` for repeated related failures or `[[console:blocked]] complexity` for an unexpected design problem. Tool, permission, flaky test and conflict blockers need review. `escalate` requests a stronger next dispatch within the configured cap. The sealed history survives archiving. It only affects routing after enough samples. Durations and retries are estimates. Concurrent subscription usage is not a per-task cost.
 
-**Compatibility.** Existing tasks retain saved choices where available. Missing routing fields on new hands use the fallback policy. Back up the sealed store and drain the queue before downgrading. Restore the previous binary with its matching store because earlier versions release dependants on cancellation.
+**Thread protocol.** Every dispatch has its own lease: a turn's end, a stop or a TDD line of an older dispatch is ignored, so an event that comes twice or late never moves a task. A task is reserved (state, account, model, effort) in one step under the queue's lock; the account and the model are read again just before it is sent. A start that fails waits `route_cooldown` and is tried again, at most `route_start_tries` times. A result of a prerequisite reaches its dependant fenced as data (`<<<` … `>>>`), never as console lines.
+
+**Compatibility.** Existing tasks retain saved choices where available. Missing routing fields on new hands use the fallback policy. Back up the sealed store and drain the queue before downgrading. Restore the previous binary with its matching store because earlier versions release dependants on cancellation. For a soft rollback keep the binary: turn **Automatic routing** off (fixed `route_missing` tier, medium effort), turn temporary planning off, and set `slots_*` to `thread_max` for the old fixed places.
 
 **Manual control.** `[[console:control]] {"title": "Photos", "action": "setup", "account": "astra"}` (or `model`, `effort`) changes it: a new
 account moves a paused, stopped or failed task and it goes on where it stopped; a model or effort applies from the next turn.
@@ -533,6 +535,9 @@ Defaults:
 | `queue_aging`, `route_cooldown` | 1800, 60 | Seconds per priority increase and after escalation |
 | `route_nudges`, `route_escalate_max` | 2, 2 | Reminders and escalations per task |
 | `route_min_samples`, `route_history` | 5, 500 | Minimum observations and retained outcomes |
+| `route_fix_tries`, `route_start_tries` | 2, 3 | Refused hands before a bad soft field is dropped; failed starts before a task fails |
+| `route_catalog_cache` | 60 s | How long the list of local models is kept for routing |
+| `route_planning`, `route_plan_short`, `route_plan_long` | true, 80, 1200 | Temporary planning of the main session (CON-416) and the message lengths of a short and a long turn |
 | `thread_limit_warn` | 90 | Percent of a window at which the main session hears of a working thread's account; 0 turns it off (CON-378) |
 | `main_engine`, `main_mode`, `main_model_claude`, `main_model_cloud` | claude, auto, default, default | The engine and permissions of a new main session; `main_model_claude` only a local default model (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
@@ -655,3 +660,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | "refusing to run as root" | Run as your own user |
 | An account added with the CLI is not on the page | ⚙︎ Settings → Console shows the data folder; `dalan console accounts list` prints its own. Run the CLI as the same user on the same folder, then ⚙︎ Restart |
 | Claude version warning | `dalan console health --live`; if it passes, it is fine |
+| A thread waits "for room" | Every fitting account is full, low (only a task that goes on starts there) or unknown; `[[console:usage]]` shows the bands and resets. It starts by itself at the reset |
+| A thread is blocked | A prerequisite failed, was cancelled or is unknown: continue it, or send `unblock` after you check its missing output |
+| A hand is refused | The console message names each bad field; a pinned model that is off, an effort the model has not, or a capability no model has (`model_caps`) |
+| A thread runs a cheap model | The hand had no spec (`route_missing`), or its size was small: hand `complexity`/`risk`, or name `model` |

@@ -19,7 +19,13 @@ Use deterministic tests with injected times and fake accounts, then exercise bot
 route_auto true, route_missing standard, model_tiers and route_rules from Routing defaults, model_caps and project_route_rules empty.
 quota_fresh 600 seconds, quota_high 50, quota_low 20, quota_hysteresis 5, quota_unknown_slots 2.
 slots_many 4, slots_two 2, slots_one_high 2, queue_aging 1800 seconds, route_escalate_max 2, route_min_samples 5,
-route_cooldown 60 seconds, route_history 500, route_nudges 2. Keep thread_max as the global ceiling.
+route_cooldown 60 seconds, route_history 500, route_nudges 2, route_fix_tries 2, route_start_tries 3,
+route_catalog_cache 60 seconds, route_planning true, route_plan_short 80, route_plan_long 1200. Keep thread_max as the global ceiling.
+
+## Rollback
+Turn `route_auto` off: hands without a model run on `route_missing` with medium effort; `route_planning` off keeps the
+main session on its pick; `slots_*` equal to `thread_max` give back the old fixed number of places. A full rollback installs the previous agent;
+the extra task fields (`spec`, `lease`, `route`, `blocked_by`) are ignored by it.
 
 ## Risks / Trade-offs
 Shared account consumption cannot be attributed to a task. Record reliable measurements only.

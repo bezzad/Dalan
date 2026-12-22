@@ -3,9 +3,8 @@
 ### Requirement: CON-400 A hand carries a task spec
 A hand MAY carry a task spec: `id`, `category`, `needs` and `preferred` (capabilities), `complexity`, `risk`, `scope`,
 `workload`, `accept`, `deliverables`, `tdd`, `touches`, `why`, `engine`, `preferred_model`, `preferred_effort`. The
-console SHALL refuse a hand with a bad value and name each bad field once. A hand with no
-`category`, `complexity` or `risk` SHALL run on the fixed policy `route_missing`. The spec SHALL be kept with the task;
-an old task without one SHALL keep working.
+console SHALL refuse a bad value and name each bad field once; after `route_fix_tries` refusals a bad soft field is dropped. A hand with no
+`category`, `complexity` or `risk` SHALL run on the policy `route_missing`. An old task without a spec SHALL keep working.
 
 #### Scenario: A hand with no spec
 - **WHEN** the main session hands `{"title": "Fix", "task": "…"}`
@@ -37,11 +36,11 @@ tier SHALL be used only when a hand or a rule names it.
 - **THEN** it is refused with the reason that no model that is on has the capability `image`
 
 ### Requirement: CON-403 Routing by capability and size
-The router SHALL pick, by deterministic code, an ordered list of fitting models and an effort per task: the larger of
+The router SHALL pick, in code, an ordered list of fitting models and an effort per task: the larger of
 `complexity` and `risk` sets the lowest tier and the effort. The owner's rules (`project_route_rules`, then
 `route_rules`) SHALL apply: `required` keeps only fitting models, `preferred` orders them first. The cheapest enough
-tier SHALL come first, never one below the lowest tier. The effort SHALL be one the model supports. Every pick SHALL
-have a short reason.
+tier SHALL come first, never one below the lowest tier unless the hand pins the model. The effort SHALL be one the model
+supports. Every pick SHALL have a short reason.
 
 #### Scenario: A small edit
 - **WHEN** a hand has `"category": "edit", "complexity": "low", "risk": "low"`
@@ -91,7 +90,7 @@ A lower number SHALL only hold new starts back.
 ### Requirement: CON-406 Completion first
 The console SHALL start queued tasks in this order: priority (a task queued longer than `queue_aging` seconds counts one
 priority higher, per period), then a task that goes on (resume), then a task more tasks wait for, then age. When the
-only room is in the low band, a task that goes on SHALL take precedence over new work. When no fitting account has room, the task SHALL
+only room is in the low band, only a task that goes on SHALL start there. When no fitting account has room, the task SHALL
 stay queued with the reason and the earliest reset, and start by itself when a reset gives room.
 
 #### Scenario: Finish first
@@ -116,8 +115,8 @@ or an unknown title SHALL be refused when handed (CON-144).
 - **THEN** `B` waits for `A` again and starts after `A` is done
 
 ### Requirement: CON-408 No parallel edits of the same files
-Two tasks in the same folder whose `touches` overlap (one path is a prefix of the other) SHALL never run at the same
-time; the later one SHALL wait with the reason. Each thread SHALL be told to work in its own git worktree and branch
+Two tasks in the same folder whose `touches` overlap (one path is a prefix of the other, `.` is all) SHALL never run at
+the same time; a task with no `touches` SHALL not wait for this; the later one SHALL wait with the reason. Each thread SHALL be told to work in its own git worktree and branch
 from the fresh main branch, never to switch branches in the shared folder, and to rebase before it merges.
 
 #### Scenario: Same file
@@ -128,9 +127,8 @@ from the fresh main branch, never to switch branches in the shared folder, and t
 ### Requirement: CON-409 Test-first tasks
 A hand with `"tdd": true` SHALL tell its thread the test-first steps: write the test, run it, report
 `[[console:tdd]] {"phase": "red", "kind": "assertion", "evidence": "…"}` when it fails for the missing behaviour, write
-the code, report `{"phase": "green"}`. A red of kind `build` (or any other kind) SHALL not count, and the thread SHALL be
-told so. Such a task SHALL be done only after a valid red and then green; else the thread is told, at most twice, then
-it waits for the main session.
+the code, report `{"phase": "green"}`. A red of another kind, or with empty or placeholder evidence, SHALL not count,
+and the thread SHALL be told so. Such a task SHALL be done only after a valid red, then green; else the thread is told, at most twice.
 
 #### Scenario: A build error is not red
 - **WHEN** a TDD thread reports `{"phase": "red", "kind": "build"}`
@@ -138,8 +136,8 @@ it waits for the main session.
 
 ### Requirement: CON-410 Failover on a limit
 When a thread stops on a usage limit and nothing pins its account, the console SHALL move it to an account of its
-engine with room; else, when nothing pins its model and its needs allow, to a fitting model of the other engine with a
-handoff brief; else it SHALL wait for the reset (CON-226). The thread SHALL keep its id, history and audit; a session
+engine whose fresh numbers show room; else, when nothing pins its model and its needs allow, to a fitting model of the
+other engine with a handoff brief; else it SHALL wait for the reset (CON-226). The thread SHALL keep its id, history and audit; a session
 id SHALL never be reused across engines.
 
 #### Scenario: Claude full, Codex free
@@ -153,8 +151,8 @@ id SHALL never be reused across engines.
 ### Requirement: CON-411 Escalation
 `[[console:control]] {"title", "action": "escalate"}` SHALL move a thread one step up from its next turn: a higher effort,
 else the next tier. The console SHALL escalate by itself, once per step, when a task ends unfinished after the checklist
-nudges with no new done step, or fails twice for a reason that is not the infrastructure (the worker could not start,
-the session could not open, its chat closed, a restart, a limit). Never more than `route_escalate_max` steps per task.
+nudges with no new done step, or the checks of CON-409 fail. A start that fails is tried again after `route_cooldown`, at
+most `route_start_tries` times. One step per dispatch; never more than `route_escalate_max` per task; never a pinned effort.
 
 #### Scenario: No progress
 - **GIVEN** a thread on a standard model at medium effort
@@ -189,14 +187,16 @@ The thread checklist SHALL disclose the effective setup, specialization, route r
 - **THEN** details wrap inside the dialog and the session list remains compact
 
 ### Requirement: CON-414 Edit routing
-Settings SHALL expose automatic routing, global and project preferences and requirements, model ratings, quota bands and concurrency settings. Existing manual controls SHALL remain available. The API SHALL reject invalid policy before saving it.
+Settings SHALL expose automatic routing, temporary planning (CON-416), global and project preferences and requirements, model ratings, quota bands and concurrency settings. Existing manual controls SHALL remain available. The API SHALL reject invalid policy before saving it.
 
 #### Scenario: Invalid thresholds
 - **WHEN** low is greater than high
 - **THEN** the policy stays unchanged
 
 ### Requirement: CON-416 Temporary planning
-The console SHALL classify project planning turns by size and risk, using an eligible model and effort on the same engine for automatic planning without replacing the saved parent choice. Explicit parent picks stay in force.
+With `route_auto` and `route_planning` on, a project's recorded main session on the default model and effort SHALL run
+each owner turn on a model of its own engine fitting the turn's size (`route_plan_short`, `route_plan_long`) and risk,
+never saving it. A running Claude SHALL restart only to go up a tier. Explicit picks SHALL stay in force.
 
 #### Scenario: A high risk architecture request
 - **WHEN** a project main session on automatic selection plans a critical scheduler change
