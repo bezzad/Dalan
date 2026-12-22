@@ -882,7 +882,7 @@ static partial class Threads
                 lines.Add($"- {k.Str("state")}: \"{t.Str("title")}\"" + (reason.Length > 0 ? $" ({reason})" : ""));
             }
         }
-        return lines.Count == 0 ? "" : $"\n\nThe queue (at most {Cfg.Load().ThreadSlots} thread{(Cfg.Load().ThreadSlots == 1 ? "" : "s")} at once):\n{string.Join("\n", lines)}";
+        return lines.Count == 0 ? "" : $"\n\nThe queue (at most {Cfg.Load().ThreadSlots} thread{(Cfg.Load().ThreadSlots == 1 ? "" : "s")} at once, fewer when the accounts have little room):\n{string.Join("\n", lines)}";
     }
 
     // ---- CON-224: a thread takes its main chat's account only when it starts or goes on ------------------------------
