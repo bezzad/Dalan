@@ -26,8 +26,8 @@ Checked in Xray-core v26.11.9 (latest stable on 2026-12-22), from its source and
   second process and port and would need sing-box installed for nothing.
 - **No traffic loop.** Neither engine changes OS routes, and its child gets no proxy variables, so its own connection to the
   server leaves directly. `network_direct` hosts go direct in both engines and stay in `NO_PROXY`.
-- **One engine description, two values.** Name, repository, file name, asset name, arguments, version line and output stream
-  differ; download, digest, staging, version run, replace, start and stop are shared.
+- **One engine description, two values** (`NetworkEngine`). Name, repository, file name, asset name, arguments, version line
+  and config writer differ; both output streams are read for both, as Xray writes to stdout and sing-box to stderr; download, digest, staging, version run, replace, start and stop are shared.
 - **The saved form does not change.** An outbound stays in sing-box's shape, with the XHTTP extras added. The engine follows
   from `transport.type`, and Xray's config is written from it at start. It is never stored as a choice.
 - **`extra` is untrusted.** It is decoded at most `network_extra_decodes` more times, only while it does not yet read as a
