@@ -4496,10 +4496,10 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
       };
       const dialog = page.locator("dialog[open]");
       await request();
-      await dialog.locator("button:not(.primary)").click();
+      await dialog.locator("button:not(.danger)").click();
       expect(sent).toEqual([]);
       await request();
-      await dialog.locator(".primary").click();
+      await dialog.locator(".danger").click();
       await expect.poll(() => sent.slice()).toEqual(["clear"]);
       await expect(btn).toHaveAttribute("aria-busy", "true");
       await page.evaluate("onEvent({ t: 'clear', state: 'done', summary: { open: ['Next'], decisions: [], questions: [] } })");
@@ -4507,6 +4507,42 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
       await expect(page.locator("#input")).toHaveValue("");
       sent.length = 0;
     }
+  });
+}
+
+// CON-417: a small button is easy to hit by hand, so the question says what happens and what it costs; nothing is
+// sent until the red button is pressed.
+for (const lang of ["en", "fa"] as const) {
+  test(`CON-417 the summary question says its cost and cancels safely (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openNewSession(page, lang, "light");
+    await expect.poll(() => page.evaluate("S.busy")).toBe(false);
+    const sent: string[] = [];
+    await page.route("**/console/api/stream", async route => {
+      sent.push(route.request().postData() ?? "");
+      await route.fulfill({ json: {} });
+    });
+    await page.evaluate(`S.sid = 'sum-417'; onEvent({ t: 'ctx', used: 50000, max: 200000 })`);
+    const btn = page.locator("#btn-clear"), dialog = page.locator("dialog[open]");
+    const words = lang === "fa"
+      ? ["با یک خلاصه جایگزین", "برنمی‌گردند", "سقف مصرف", "۵۰k"]
+      : ["replaced by a summary", "cannot be brought back", "usage limit", "50k"];
+    for (const close of ["Enter", "Escape", "click"] as const) {
+      await btn.click();
+      for (const w of words) await expect(dialog).toContainText(w);
+      const cancel = dialog.locator("button:not(.danger)");
+      await expect(cancel).toBeFocused();
+      await expect(dialog.locator("button.danger")).toHaveText(lang === "fa" ? "خلاصه و پاک‌سازی" : "Summarize and clear");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (close === "click") await cancel.click(); else await page.keyboard.press(close);
+      await expect(dialog).toHaveCount(0);
+    }
+    expect(sent.some(p => p.includes('"t":"clear"'))).toBe(false);
+    // no size known: it says so, never a number
+    await page.evaluate(`S.ctx = null`);
+    await btn.click();
+    await expect(dialog).toContainText(lang === "fa" ? "معلوم نیست" : "is unknown");
+    await expect(dialog).not.toContainText(lang === "fa" ? "۵۰k" : "50k");
   });
 }
 
@@ -4537,12 +4573,12 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     await btn.click();
     const dialog = page.locator("dialog[open]");
     await expect(dialog).toContainText(lang === "fa" ? "با یک خلاصه جایگزین" : "replaced by a summary");
-    await dialog.locator("button:not(.primary)").click();
+    await dialog.locator("button:not(.danger)").click();
     expect(sent.some(p => p.includes('"t":"clear"'))).toBe(false);
     await expect(page.locator("#messages .msg")).not.toHaveCount(0);
     // confirmed: busy at once, then the console's muted line
     await btn.click();
-    await page.locator("dialog[open] .primary").click();
+    await page.locator("dialog[open] .danger").click();
     await expect.poll(() => sent.some(p => p.includes('"t":"clear"'))).toBe(true);
     await expect(btn).toHaveClass(/waiting/);
     await expect(btn).toHaveAttribute("aria-busy", "true");
