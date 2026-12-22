@@ -181,7 +181,10 @@ public class ConsoleNetworkTests
         Assert.Equal("/", S(tr, "path"));
         Assert.Equal("auto", S(tr, "mode"));
         Assert.False(tr.ContainsKey("host"));
-        foreach (var word in new[] { "extra", "padding", "spx", "mlkem", "encryption" })
+        // CON-432: what Xray needs is kept, the parameters nothing uses are not
+        Assert.Equal("""{"xPaddingBytes":"100-1000"}""", Ob(tr, "extra").ToJsonString());
+        Assert.Equal("/0a1b2c3d4e5f", S(Ob(tls, "reality"), "spider_x"));
+        foreach (var word in new[] { "x_padding", "mlkem", "encryption" })
             Assert.DoesNotContain(word, o.ToJsonString(), StringComparison.OrdinalIgnoreCase);
 
         foreach (var (net, type) in new[] { ("ws", "ws"), ("grpc", "grpc"), ("httpupgrade", "httpupgrade"), ("http", "http"), ("quic", "quic"), ("splithttp", "xhttp") })
@@ -193,12 +196,73 @@ public class ConsoleNetworkTests
         Assert.Equal(("xhttp", "/x", "cdn.example.com", "packet-up"), (S(tj, "type"), S(tj, "path"), S(tj, "host"), S(tj, "mode")));
     }
 
+    static string WithExtra(string json, int encoded) =>
+        System.Text.RegularExpressions.Regex.Replace(Xhttp, "&extra=[^&]*", "") .Replace("&type=xhttp",
+            "&type=xhttp&extra=" + Enumerable.Range(0, encoded).Aggregate(json, (x, _) => Uri.EscapeDataString(x)));
+
+    [Theory]
+    [Trait("Rule", "CON-432")]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void An_extra_encoded_more_than_once_gives_the_same_connection(int encoded)
+    {
+        const string json = """{"xPaddingBytes":"100-1000","headers":{"X-Test":"50%25 made up"},"noGRPCHeader":true,"scMaxEachPostBytes":1000000}""";
+        var tr = Ob(TunnelProfile.Parse(WithExtra(json, encoded)), "transport");
+        Assert.Equal(json, Ob(tr, "extra").ToJsonString());
+        Assert.False(tr.ContainsKey("host"));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-432")]
+    public void Only_known_client_options_pass_from_extra()
+    {
+        const string json = """
+            {"host":"other.example.org","mode":"stream-one","path":"/other","unknown":1,"serverMaxHeaderBytes":1,"xPaddingBytes":{"from":1},"noGRPCHeader":"yes",
+             "headers":{"Host":"evil.example","X-Bad":"a\r\nB: c","X-Good":"1"},"xmux":{"maxConcurrency":"16-32","file":"/etc/passwd"},
+             "downloadSettings":{"address":"down.example.org","port":443,"network":"xhttp","security":"reality","sockopt":{"dialerProxy":"x","interface":"eth9"},
+               "realitySettings":{"serverName":"www.example.com","publicKey":"KEY","shortId":"0a","masterKeyLog":"/tmp/keys","fingerprint":"chrome"},
+               "tlsSettings":{"certificates":[{"certificateFile":"/etc/ssl/x"}],"allowInsecure":true},
+               "xhttpSettings":{"path":"/down","extra":{"xPaddingKey":"k","downloadSettings":{"address":"again.example.org"}}}}}
+            """;
+        var tr = Ob(TunnelProfile.Parse(WithExtra(json, 2)), "transport");
+        Assert.Equal(("/", "auto"), (S(tr, "path"), S(tr, "mode")));   // the link's own, never extra's
+        Assert.Equal("""{"headers":{"X-Good":"1"},"xmux":{"maxConcurrency":"16-32"},"downloadSettings":{"network":"xhttp","address":"down.example.org","port":443,"security":"reality","realitySettings":{"serverName":"www.example.com","fingerprint":"chrome","publicKey":"KEY","shortId":"0a"},"xhttpSettings":{"path":"/down","xPaddingKey":"k"}}}""",
+            Ob(tr, "extra").ToJsonString());
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-432")]
+    [InlineData("{broken")]
+    [InlineData("[1]")]
+    [InlineData("\"text\"")]
+    [InlineData("""{"xPaddingKey":"a","xPaddingKey":"b"}""")]
+    [InlineData("""{"downloadSettings":{"address":"no host","port":1}}""")]
+    [InlineData("""{"downloadSettings":{"address":"example.org","port":70000}}""")]
+    [InlineData("""{"downloadSettings":{"network":"ws"}}""")]
+    public void A_broken_extra_is_refused_by_name(string json)
+    {
+        var e = Assert.Throws<NetworkException>(() => TunnelProfile.Parse(WithExtra(json, 1)));
+        Assert.Equal(("extra", ""), (e.Code, e.Detail));
+        // a transport with no `extra` never reads it
+        Assert.False(Ob(TunnelProfile.Parse(WithExtra(json, 1).Replace("type=xhttp", "type=ws")), "transport").ContainsKey("extra"));
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-431")]
+    public void The_list_names_the_program_each_connection_needs()
+    {
+        JsonObject P(string id, string link) => new() { ["id"] = id, ["name"] = id, ["type"] = "v2ray", ["outbound"] = TunnelProfile.Parse(link) };
+        var doc = new JsonObject { ["profiles"] = new JsonArray(P("x", Xhttp), P("s", Xhttp.Replace("type=xhttp", "type=splithttp")),
+            P("w", Xhttp.Replace("type=xhttp", "type=ws")), new JsonObject { ["id"] = "p", ["name"] = "p", ["type"] = "system" }) };
+        Assert.Equal(["xray", "xray", "sing-box", ""], NetworkProfiles.Public(doc).Select(p => S(p, "program")));
+    }
+
     [Fact]
     [Trait("Rule", "CON-358")]
     public void A_refused_transport_is_named_without_the_link()
     {
         var xhttp = TunnelProfile.Parse(Xhttp);
-        Assert.Equal("xhttp", TunnelProfile.CheckError("FATAL decode config: outbounds[0].transport: unknown transport type: xhttp", xhttp));
         var ws = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
         Assert.Equal("transport", TunnelProfile.CheckError("unknown transport type: ws", ws));
         Assert.Equal("refused", TunnelProfile.CheckError("invalid public_key", xhttp));
