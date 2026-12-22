@@ -128,18 +128,22 @@ const chatScroll = (() => {
     reset() { turn = false; toEnd(); },
     /** The chat's view is shown (again): at the end, unless the reader holds a place in the answer that runs. */
     shown(again) { if (again || (held && turn)) settle(); else toEnd(); },
-    /** The place held, for a chat that is drawn again from its transcript; null while it follows. */
+    /** The place held, for a chat that is drawn again from its transcript: the messages nearest to the top of the view,
+     * the nearest first (one may be missing from the transcript); null while it follows. */
     save() {
       if (!held) return null;
-      let el = firstRead(); while (el && !sign(el)) el = el.previousElementSibling;
-      const key = el && sign(el);
-      return { top: box.scrollTop, sign: key, nth: key ? same(key).indexOf(el) : 0, dy: el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top : 0 };
+      const view = box.getBoundingClientRect().top;
+      const near = [...box.children].filter((x) => sign(x)).map((el) => ({ el, dy: el.getBoundingClientRect().top - view }))
+        .sort((a, b) => Math.abs(a.dy) - Math.abs(b.dy)).slice(0, 5);
+      return { top: box.scrollTop, near: near.map(({ el, dy }) => ({ dy, sign: sign(el), nth: same(sign(el)).indexOf(el) })) };
     },
     /** What is not there yet (the running text comes after the transcript) is waited for. */
     restore(at) {
-      const all = at.sign ? same(at.sign) : [], el = all[at.nth] || all.at(-1);
-      held = true; anchor = null;
-      want = Math.max(0, el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - at.dy : at.top);
+      held = true; anchor = null; want = at.top;
+      for (const { dy, sign: key, nth } of at.near) {
+        const el = same(key)[nth]; if (!el) continue;
+        want = Math.max(0, el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - dy); break;
+      }
       settle();
     },
   };
