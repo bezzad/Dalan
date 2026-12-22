@@ -262,23 +262,24 @@ public class ConsoleNetworkTests
     [Fact]
     [Trait("Rule", "CON-431")]
     [Trait("Rule", "CON-432")]
+    [Trait("Rule", "CON-435")]
     public void Xray_gets_one_loopback_listener_this_connection_and_dalan_hosts_direct()
     {
         var o = TunnelProfile.Parse(Xhttp.Replace("encryption=none", "encryption=made.up.words&pqv=PQV"));
         Assert.Same(NetworkEngine.Xray, NetworkEngine.Of(new JsonObject { ["type"] = "v2ray", ["outbound"] = o.DeepClone() }));
         Assert.Equal("""
             {"log":{"access":"none","loglevel":"warning"},"inbounds":[{"listen":"127.0.0.1","port":20000,"protocol":"mixed"}],
-            "outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"xn--mnchen-3ya.example","port":2,
-            "users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words"}]}]},
+            "outbounds":[{"tag":"proxy","protocol":"vless","settings":{"address":"xn--mnchen-3ya.example","port":2,
+            "id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words"},
             "streamSettings":{"network":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","fingerprint":"chrome",
             "publicKey":"AAAAbbbbCCCCddddEEEEffffGGGGhhhhIIIIjjjjKKK","shortId":"0a1b2c3d","spiderX":"/0a1b2c3d4e5f","mldsa65Verify":"PQV"},
             "xhttpSettings":{"path":"/","mode":"auto","extra":{"xPaddingBytes":"100-1000"}}}},{"tag":"direct","protocol":"freedom"}],
-            "routing":{"rules":[{"type":"field","domain":["domain:dalanet.ir","domain:dalans.ir"],"outboundTag":"direct"}]}}
+            "routing":{"rules":[{"domain":["domain:dalanet.ir","domain:dalans.ir"],"outboundTag":"direct"}]}}
             """.Replace("\r", "").Replace("\n", ""), NetworkEngine.Xray.Config(o, 20000, ["dalanet.ir", "dalans.ir"]).ToJsonString());
 
         var trojan = NetworkEngine.Xray.Config(TunnelProfile.Parse("trojan://pw@example.org:443?type=xhttp&host=cdn.example.org&path=%2Fx&alpn=h2"), 1, null);
         var stream = Ob(trojan["outbounds"]![0], "streamSettings");
-        Assert.Equal("""{"servers":[{"address":"example.org","port":443,"password":"pw"}]}""", trojan["outbounds"]![0]!["settings"]!.ToJsonString());
+        Assert.Equal("""{"address":"example.org","port":443,"password":"pw"}""", trojan["outbounds"]![0]!["settings"]!.ToJsonString());
         Assert.Equal("""{"serverName":"example.org","alpn":["h2"]}""", Ob(stream, "tlsSettings").ToJsonString());
         Assert.Equal("cdn.example.org", S(Ob(stream, "xhttpSettings"), "host"));
         Assert.False(trojan.ContainsKey("routing"));
@@ -286,6 +287,34 @@ public class ConsoleNetworkTests
         var ws = TunnelProfile.Parse(Xhttp.Replace("type=xhttp", "type=ws"));
         Assert.Same(NetworkEngine.SingBox, NetworkEngine.Of(new JsonObject { ["type"] = "v2ray", ["outbound"] = ws.DeepClone() }));
         foreach (var word in new[] { "spider", "extra", "encryption" }) Assert.DoesNotContain(word, ws.ToJsonString());
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-435")]
+    [InlineData("""{"type":"vless","server":"example.org","server_port":443,"uuid":"12345678-1234-1234-8234-123456789abc","flow":"xtls-rprx-vision","tls":{"enabled":true,"server_name":"www.example.com","utls":{"enabled":true,"fingerprint":"chrome"},"reality":{"enabled":true,"public_key":"KEY","short_id":"0a","spider_x":"/s"}},"transport":{"type":"xhttp","path":"/","mode":"auto","extra":{"xPaddingBytes":"100-1000"}}}""",
+        """{"address":"example.org","port":443,"id":"12345678-1234-1234-8234-123456789abc","encryption":"none","flow":"xtls-rprx-vision"}""")]
+    [InlineData("""{"type":"vmess","server":"example.org","server_port":443,"uuid":"12345678-1234-1234-8234-123456789abc","security":"auto","alter_id":0,"transport":{"type":"xhttp","path":"/"}}""",
+        """{"address":"example.org","port":443,"id":"12345678-1234-1234-8234-123456789abc","security":"auto"}""")]
+    [InlineData("""{"type":"trojan","server":"example.org","server_port":443,"password":"pw","transport":{"type":"xhttp","path":"/"}}""",
+        """{"address":"example.org","port":443,"password":"pw"}""")]
+    public void A_connection_saved_by_console_2_206_gets_the_flat_form(string saved, string settings)
+    {
+        var o = JsonNode.Parse(saved)!.AsObject();
+        Assert.Equal(settings, NetworkEngine.Xray.Config(o, 1, null)["outbounds"]![0]!["settings"]!.ToJsonString());
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-435")]
+    public void An_imported_xray_json_may_use_the_flat_form()
+    {
+        const string stream = """ "streamSettings":{"method":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","password":"KEY","shortId":"0a","fingerprint":"chrome"},"xhttpSettings":{"path":"/x"}}""";
+        const string flat = """{"outbounds":[{"protocol":"vless","settings":{"address":"example.org","port":443,"id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words","flow":""},""" + stream + "}]}";
+        const string nested = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words"}]}]},""" + stream + "}]}";
+        var o = TunnelProfile.Parse(flat);
+        Assert.Equal(TunnelProfile.Parse(nested).ToJsonString(), o.ToJsonString());
+        Assert.Equal(("example.org", "made.up.words", "xhttp", "KEY"), (S(o, "server"), S(o, "encryption"), S(Ob(o, "transport"), "type"), S(Ob(Ob(o, "tls"), "reality"), "public_key")));
+        var trojan = TunnelProfile.Parse("""{"outbounds":[{"protocol":"trojan","settings":{"address":"example.org","port":443,"password":"pw"}}]}""");
+        Assert.Equal(("example.org", "pw"), (S(trojan, "server"), S(trojan, "password")));
     }
 
     [Fact]
@@ -403,6 +432,8 @@ public class ConsoleNetworkTests
         Assert.Contains("xn***.example", why);
         Assert.DoesNotContain(S(Ob(Ob(o, "tls"), "reality"), "public_key"), why);
         Assert.DoesNotContain("FATAL", why);
+        // the log holds the whole reason, not its first words
+        Assert.EndsWith("the end", TunnelProfile.Refusal("Failed to start: " + string.Concat(Enumerable.Repeat("made up words ", 60)) + "the end", o));
     }
 
     [Fact]
