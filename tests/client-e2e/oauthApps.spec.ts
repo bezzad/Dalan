@@ -75,7 +75,7 @@ for (const lang of ["fa", "en"] as const) {
       await fits(page);
     });
   }
-  const title = lang === "fa" ? "ثبت برنامهٔ ورود" : "New login app";
+  const title = lang === "fa" ? "ثبت برنامه‌ی ورود" : "New login app";
   test(`CLI-39 CLI-190 the first site appears beside an existing login app immediately (${lang})`, async ({ page }) => {
     await owner(page, lang, 375);
     const site = { id: 2, name: "shop", url: "http://shop.localhost", online: false };

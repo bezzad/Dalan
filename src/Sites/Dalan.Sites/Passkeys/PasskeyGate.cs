@@ -423,8 +423,8 @@ internal sealed partial class PasskeyGate(
         var host = $"{site}.{options.CurrentValue.Domain}";
         try
         {
-            await inbox.AddAsync(ownerUserId, $"کلید عبور تازه روی {host}",
-                $"دستگاه: {label} · نشانی: {address}. اگر کار شما نبود، آن را در «برنامه‌های من» حذف کنید. New passkey \"{label}\" on {host} from {address}.",
+            await inbox.AddAsync(ownerUserId, $"کلید عبور جدید روی {host}",
+                $"دستگاه: {label} · نشانی: {address}. اگر این کلید را شما نساخته‌اید، آن را در «برنامه‌های من» حذف کنید. New passkey \"{label}\" on {host} from {address}. If you didn't add it, remove it in My apps.",
                 "/dashboard/apps", cancellationToken);
         }
 #pragma warning disable CA1031 // The passkey is saved; a notice that failed must not fail the owner's call.

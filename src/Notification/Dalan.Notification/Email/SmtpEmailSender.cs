@@ -25,7 +25,7 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
         SendAsync(email, "Verify your email | تأیید ایمیل در دالان", $"""
             برای تأیید این ایمیل در حساب دالان، این لینک را باز کنید:
             {link}
-            اگر شما این را نخواستید، این ایمیل را نادیده بگیرید.
+            اگر درخواست تأیید ایمیل نداده‌اید، این ایمیل را نادیده بگیرید.
 
             To verify this email for your Dalan account, open this link:
             {link}
@@ -38,7 +38,7 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
             {title}
             {text}
 
-            اگر این کار شما نبود، این لینک را باز کنید تا همه‌ی نشست‌ها بسته شوند:
+            اگر این فعالیت را نمی‌شناسید، این لینک را باز کنید تا همه‌ی نشست‌ها بسته شوند:
             {link}
 
             If this was not you, open this link to end every session:
@@ -49,8 +49,8 @@ internal sealed partial class SmtpEmailSender(IOptionsMonitor<NotificationOption
     {
         var subject = reply is null ? "Confirm your support email | تأیید ایمیل پشتیبانی" : "Dalan Support replied | پاسخ پشتیبانی دالان";
         var body = reply is null
-            ? $"برای باز کردن گفت‌وگوی پشتیبانی، این پیوند را باز کنید. اگر پیام را شما نفرستادید، این ایمیل را نادیده بگیرید.\n\nOpen your support conversation. If you did not ask for support, ignore this email.\n{link}"
-            : $"{reply}\n\nادامهٔ گفت‌وگو در دالان | Continue the conversation\n{link}";
+            ? $"برای مشاهده‌ی گفت‌وگوی پشتیبانی، پیوند زیر را باز کنید. اگر درخواست پشتیبانی نداده‌اید، این ایمیل را نادیده بگیرید.\n\nOpen your support conversation. If you did not ask for support, ignore this email.\n{link}"
+            : $"{reply}\n\nادامه‌ی گفت‌وگو در دالان | Continue the conversation\n{link}";
         var settings = options.CurrentValue;
         return SendAsync(email, subject, body, cancellationToken, new MailAddress(settings.SupportFromAddress, "پشتیبانی دالان | Dalan Support"));
     }

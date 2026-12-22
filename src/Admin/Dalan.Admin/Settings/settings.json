@@ -2,11 +2,11 @@
   "Admin:AccessLogIntervalMinutes": {
     "group": "Admin",
     "name": {
-      "fa": "فاصله ثبت در گزارش دسترسی",
+      "fa": "فاصله‌ی ثبت در گزارش دسترسی",
       "en": "Access log row every"
     },
     "help": {
-      "fa": "هر کاربر یا بات با همان نشانی، بعد از این مدت دوباره ثبت می‌شود. عدد بزرگ‌تر یعنی ردیف کمتر برای پاسخ به شکایت‌های قانونی.",
+      "fa": "اگر کاربر یا بات دوباره از همان نشانی متصل شود، پس از این مدت ردیف جدیدی ثبت می‌شود. هرچه فاصله بیشتر باشد، برای پاسخ به شکایت‌های قانونی ردیف‌های کمتری در دسترس خواهد بود.",
       "en": "A caller at the same address gets a new row after this time. Longer means fewer rows for legal requests."
     },
     "unit": "minutes",
@@ -22,7 +22,7 @@
       "en": "Access log kept for"
     },
     "help": {
-      "fa": "ردیف‌های قدیمی‌تر از این گزارش پاک می‌شوند. ممکن است قانون به آن‌ها نیاز داشته باشد؛ آن را خیلی کوتاه نکنید.",
+      "fa": "ردیف‌های قدیمی‌تر از این مدت حذف می‌شوند. ممکن است قانون به این سوابق نیاز داشته باشد، پس این مدت را خیلی کوتاه نکنید.",
       "en": "Older rows of the access log are deleted. The law may need them; do not make it too short."
     },
     "unit": "days",
@@ -34,11 +34,11 @@
   "Admin:AccessLogSweepMinutes": {
     "group": "Admin",
     "name": {
-      "fa": "فاصله پاک‌سازی گزارش دسترسی",
+      "fa": "فاصله‌ی پاک‌سازی گزارش دسترسی",
       "en": "Access log cleanup every"
     },
     "help": {
-      "fa": "هر چند وقت یک بار ردیف‌های قدیمی گزارش دسترسی پاک شوند.",
+      "fa": "فاصله‌ی زمانی بین دو نوبت پاک‌سازی ردیف‌های قدیمی گزارش دسترسی.",
       "en": "How often old access log rows are deleted."
     },
     "unit": "minutes",
@@ -50,11 +50,11 @@
   "Admin:BackupMaxUploadMb": {
     "group": "Admin",
     "name": {
-      "fa": "اندازه بکاپ آپلودی",
+      "fa": "حجم فایل بکاپ بارگذاری‌شده",
       "en": "Uploaded backup size"
     },
     "help": {
-      "fa": "بیشترین اندازه فایل بکاپی که ادمین برای بازیابی آپلود می‌کند.",
+      "fa": "حداکثر حجم فایل بکاپی که مدیر برای بازیابی بارگذاری می‌کند.",
       "en": "The largest backup file the admin may upload to restore."
     },
     "unit": "MB",
@@ -70,7 +70,7 @@
       "en": "Bot API address"
     },
     "help": {
-      "fa": "نشانی‌ای که بات‌ها صدا می‌زنند و در راهنما نشان داده می‌شود. مقدار اشتباه سازنده‌ها را به جای دیگری می‌فرستد.",
+      "fa": "آدرس سرور در راهنمای بات‌ها نمایش داده می‌شود. اگر آن را اشتباه وارد کنید، درخواست‌های بات‌ها به مقصد اشتباهی فرستاده می‌شوند.",
       "en": "The address bots call, shown in the docs and the ready prompt. A wrong value sends builders to the wrong place."
     },
     "unit": "",
@@ -84,7 +84,7 @@
       "en": "Contact message length"
     },
     "help": {
-      "fa": "بیشترین طول پیامی که صفحه تماس با ما می‌پذیرد.",
+      "fa": "بیشترین طول پیامی که صفحه‌ی تماس با ما می‌پذیرد.",
       "en": "The longest message the contact page accepts."
     },
     "unit": "characters",
@@ -100,7 +100,7 @@
       "en": "Contact notice length"
     },
     "help": {
-      "fa": "چند نویسه از پیام تماس در اعلان ادمین‌ها دیده شود.",
+      "fa": "تعداد نویسه‌های پیام «تماس با ما» که در اعلان مدیران نمایش داده می‌شود.",
       "en": "How many characters of a contact message the admins' notice shows."
     },
     "unit": "characters",
@@ -144,11 +144,11 @@
   "Admin:SupportChallengeAttempts": {
     "group": "Admin",
     "name": {
-      "fa": "تعداد تلاش برای پاسخ به چالش پشتیبانی",
+      "fa": "تعداد تلاش‌ها برای پاسخ به چالش پشتیبانی",
       "en": "Support challenge attempts"
     },
     "help": {
-      "fa": "تعداد تلاش برای پاسخ به چالش پشتیبانی",
+      "fa": "تعداد تلاش‌ها برای پاسخ به چالش پشتیبانی",
       "en": "Support challenge attempts"
     },
     "unit": "tries",
@@ -160,11 +160,11 @@
   "Admin:SupportChallengePerAddressPerDay": {
     "group": "Admin",
     "name": {
-      "fa": "تعداد چالش روزانهٔ پشتیبانی برای هر نشانی",
+      "fa": "تعداد چالش‌های روزانه‌ی پشتیبانی برای هر نشانی",
       "en": "Daily support challenges per address"
     },
     "help": {
-      "fa": "تعداد چالش روزانهٔ پشتیبانی برای هر نشانی",
+      "fa": "تعداد چالش‌های روزانه‌ی پشتیبانی برای هر نشانی",
       "en": "Daily support challenges per address"
     },
     "unit": "requests",
@@ -208,11 +208,11 @@
   "Admin:SupportPendingDays": {
     "group": "Admin",
     "name": {
-      "fa": "مدت نگهداری پیام تأییدنشدهٔ پشتیبانی",
+      "fa": "مدت نگهداری پیام تأییدنشده‌ی پشتیبانی",
       "en": "Unverified support message retention"
     },
     "help": {
-      "fa": "مدت نگهداری پیام تأییدنشدهٔ پشتیبانی",
+      "fa": "مدت نگهداری پیام تأییدنشده‌ی پشتیبانی",
       "en": "Unverified support message retention"
     },
     "unit": "days",
@@ -224,11 +224,11 @@
   "Admin:SupportVerifyPerRecipientPerDay": {
     "group": "Admin",
     "name": {
-      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر گیرنده در روز",
+      "fa": "تعداد ایمیل‌های تأیید پشتیبانی برای هر گیرنده در روز",
       "en": "Daily support verification emails per recipient"
     },
     "help": {
-      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر گیرنده در روز",
+      "fa": "تعداد ایمیل‌های تأیید پشتیبانی برای هر گیرنده در روز",
       "en": "Daily support verification emails per recipient"
     },
     "unit": "messages",
@@ -240,11 +240,11 @@
   "Admin:SupportVerifyPerAddressPerDay": {
     "group": "Admin",
     "name": {
-      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر نشانی در روز",
+      "fa": "تعداد ایمیل‌های تأیید پشتیبانی برای هر نشانی در روز",
       "en": "Daily support verification emails per address"
     },
     "help": {
-      "fa": "تعداد ایمیل تأیید پشتیبانی برای هر نشانی در روز",
+      "fa": "تعداد ایمیل‌های تأیید پشتیبانی برای هر نشانی در روز",
       "en": "Daily support verification emails per address"
     },
     "unit": "messages",
@@ -256,11 +256,11 @@
   "Admin:SupportMailRetrySeconds": {
     "group": "Admin",
     "name": {
-      "fa": "فاصلهٔ تلاش دوباره برای ایمیل پشتیبانی",
+      "fa": "فاصله‌ی تلاش دوباره برای ایمیل پشتیبانی",
       "en": "Support mail retry interval"
     },
     "help": {
-      "fa": "فاصلهٔ تلاش دوباره برای ایمیل پشتیبانی",
+      "fa": "فاصله‌ی تلاش دوباره برای ایمیل پشتیبانی",
       "en": "Support mail retry interval"
     },
     "unit": "seconds",
@@ -308,7 +308,7 @@
       "en": "Contact messages per address"
     },
     "help": {
-      "fa": "تعداد پیامی که از یک نشانی IP در ۲۴ ساعت از صفحه تماس با ما فرستاده می‌شود.",
+      "fa": "حداکثر تعداد پیام‌هایی که در ۲۴ ساعت از یک نشانی IP در صفحه‌ی «تماس با ما» ارسال می‌شوند.",
       "en": "Messages one address may send from the contact page in 24 hours."
     },
     "unit": "",
@@ -340,7 +340,7 @@
       "en": "Page path length in stats"
     },
     "help": {
-      "fa": "نشانی بلندتر از این در آمار بازدید شمرده نمی‌شود.",
+      "fa": "صفحه‌هایی که نشانی آن‌ها از این مقدار طولانی‌تر است در آمار بازدید محاسبه نمی‌شوند.",
       "en": "A longer page path is not counted in the visit stats."
     },
     "unit": "characters",
@@ -356,7 +356,7 @@
       "en": "Different pages a day"
     },
     "help": {
-      "fa": "بیش از این تعداد صفحه‌ی جدا در یک روز، صفحه‌ی تازه با نام /other شمرده می‌شود.",
+      "fa": "پس از رسیدن به این تعداد صفحه‌ی مجزا در یک روز، بازدید صفحه‌های جدید با عنوان /other ثبت می‌شود.",
       "en": "Past this many different pages in a day, a new page counts as /other."
     },
     "unit": "pages",
@@ -402,7 +402,7 @@
       "en": "Longest stats range"
     },
     "help": {
-      "fa": "بیشترین تعداد روزی که آمار یک‌جا نشان می‌دهد.",
+      "fa": "حداکثر تعداد روزهایی که آمارشان هم‌زمان نمایش داده می‌شود.",
       "en": "The most days the stats show at once."
     },
     "unit": "days",
@@ -418,7 +418,7 @@
       "en": "Stats time zone"
     },
     "help": {
-      "fa": "روزهای آمار با تاریخ این منطقه حساب می‌شوند؛ یک نام IANA مثل Asia/Tehran. نام ناشناخته یعنی UTC.",
+      "fa": "مبنای محاسبه‌ی روزها در آمار. نام منطقه‌ی زمانی را طبق فهرست IANA وارد کنید، مثلاً Asia/Tehran. اگر نام معتبر نباشد، از UTC استفاده می‌شود.",
       "en": "The stats count days by the date in this zone; an IANA name like Asia/Tehran. An unknown name means UTC."
     },
     "unit": "",
@@ -444,11 +444,11 @@
   "Dalan:IpLimitWindowSeconds": {
     "group": "Dalan",
     "name": {
-      "fa": "بازه محدودیت هر نشانی",
+      "fa": "بازه‌ی محدودیت هر نشانی",
       "en": "Address limit window"
     },
     "help": {
-      "fa": "بازه زمانی برای شمارش درخواست‌های هر نشانی IP.",
+      "fa": "بازه‌ی زمانی برای شمارش درخواست‌های هر نشانی IP.",
       "en": "The time window for the calls-per-address limit."
     },
     "unit": "seconds",
@@ -464,7 +464,7 @@
       "en": "Calls per address"
     },
     "help": {
-      "fa": "تعداد درخواستی که یک نشانی IP در هر بازه می‌تواند بفرستد. عدد کم، کسانی را که یک نشانی مشترک دارند می‌بندد.",
+      "fa": "حداکثر تعداد درخواست‌های هر نشانی IP در یک بازه. مقدار خیلی کم ممکن است دسترسی کاربرانی را که نشانی مشترک دارند محدود کند.",
       "en": "Calls one address may make in each window. Too low blocks people who share one address."
     },
     "unit": "",
@@ -480,7 +480,7 @@
       "en": "Access key lifetime"
     },
     "help": {
-      "fa": "چند روز یک کلید دسترسی تازه کار می‌کند.",
+      "fa": "مدت اعتبار هر کلید دسترسی جدید به روز.",
       "en": "Days a new access key works."
     },
     "unit": "days",
@@ -496,7 +496,7 @@
       "en": "Session token lifetime"
     },
     "help": {
-      "fa": "چند دقیقه توکن نشست کار می‌کند تا برنامه آن را تازه کند.",
+      "fa": "مدت اعتبار توکن نشست به دقیقه، پیش از آنکه برنامه آن را تمدید کند.",
       "en": "Minutes a session token works before the app renews it."
     },
     "unit": "minutes",
@@ -508,11 +508,11 @@
   "Identity:AutoBuilder": {
     "group": "Identity",
     "name": {
-      "fa": "سازنده بدون تأیید",
+      "fa": "توسعه‌دهنده بدون تأیید",
       "en": "Builder without approval"
     },
     "help": {
-      "fa": "هر کاربر بدون انتظار برای مدیر سازنده می‌شود و می‌تواند بات بسازد. سایت همچنان شماره‌ی موبایل تأییدشده می‌خواهد.",
+      "fa": "کاربران بدون نیاز به تأیید مدیر، دسترسی توسعه‌دهنده می‌گیرند و می‌توانند بات بسازند. برای ساخت سایت همچنان شماره‌ی موبایل تأییدشده لازم است.",
       "en": "Every user becomes a builder without waiting for an admin and can make bots. A site still needs a verified mobile number."
     },
     "unit": "",
@@ -526,7 +526,7 @@
       "en": "Account delete confirm words"
     },
     "help": {
-      "fa": "کلمه‌هایی که کاربر برای حذف حساب خودش باید بنویسد، با کاما جدا شده. بزرگی و کوچکی حروف لاتین مهم نیست.",
+      "fa": "واژه‌های مجاز برای تأیید حذف حساب را با ویرگول انگلیسی جدا کنید. بزرگی و کوچکی حروف لاتین مهم نیست.",
       "en": "Words a user must type to delete the own account, comma separated. Case does not matter."
     },
     "unit": "",
@@ -556,7 +556,7 @@
       "en": "Email code lifetime"
     },
     "help": {
-      "fa": "چند ثانیه کد ورود ایمیلی کار می‌کند.",
+      "fa": "مدت اعتبار کد ورود ارسالی به ایمیل، به ثانیه.",
       "en": "Seconds an email login code works."
     },
     "unit": "seconds",
@@ -572,7 +572,7 @@
       "en": "Email code tries"
     },
     "help": {
-      "fa": "تعداد تلاش اشتباه مجاز برای یک کد ایمیل.",
+      "fa": "تعداد تلاش‌های ناموفق مجاز برای یک کد ایمیل.",
       "en": "Wrong tries allowed on one email code."
     },
     "unit": "tries",
@@ -588,7 +588,7 @@
       "en": "Long wait between emails"
     },
     "help": {
-      "fa": "فاصله بین دو ایمیل به یک نشانی، بعد از رسیدن به سقف روزانه.",
+      "fa": "فاصله‌ی بین دو ایمیل به یک نشانی، بعد از رسیدن به سقف روزانه.",
       "en": "Wait between two emails to one address after the daily count."
     },
     "unit": "seconds",
@@ -604,7 +604,7 @@
       "en": "Emails per address per day"
     },
     "help": {
-      "fa": "تعداد ایمیل با انتظار کوتاه به یک نشانی ایمیل در ۲۴ ساعت.",
+      "fa": "حداکثر تعداد ایمیل‌هایی که در ۲۴ ساعت با فاصله‌ی کوتاه به یک آدرس ارسال می‌شوند.",
       "en": "Emails with the short wait to one address in 24 hours."
     },
     "unit": "",
@@ -620,7 +620,7 @@
       "en": "Emails per day"
     },
     "help": {
-      "fa": "همه ایمیل‌های ورودی که سرور در ۲۴ ساعت می‌فرستد. وقتی تمام شود، کسی کد ایمیل نمی‌گیرد.",
+      "fa": "سقف ارسال ایمیل‌های حاوی کد ورود در ۲۴ ساعت. پس از رسیدن به این سقف، هیچ کاربری کد ورود ایمیلی دریافت نمی‌کند.",
       "en": "All login emails the server sends in 24 hours. When it is used up, nobody gets an email code."
     },
     "unit": "",
@@ -636,7 +636,7 @@
       "en": "Emails per client address"
     },
     "help": {
-      "fa": "تعداد ایمیل ورود که از یک نشانی IP در ۲۴ ساعت خواسته می‌شود. آن را بالا نگه دارید؛ خیلی‌ها یک نشانی مشترک دارند.",
+      "fa": "سقف درخواست کد ورود ایمیلی از هر نشانی IP در ۲۴ ساعت. این مقدار را بالا نگه دارید، چون بسیاری از کاربران نشانی مشترک دارند.",
       "en": "Login emails asked from one IP address in 24 hours. Keep it high: many people share one address."
     },
     "unit": "",
@@ -652,7 +652,7 @@
       "en": "Wait between emails"
     },
     "help": {
-      "fa": "چند ثانیه بین دو ایمیل ورود به یک نشانی فاصله باشد.",
+      "fa": "حداقل فاصله‌ی زمانی بین ارسال دو کد ورود به یک ایمیل، به ثانیه.",
       "en": "Seconds between two login emails to one address."
     },
     "unit": "seconds",
@@ -668,7 +668,7 @@
       "en": "GitHub login time"
     },
     "help": {
-      "fa": "زمانی که فرد در گیت‌هاب برای تمام کردن ورود دارد.",
+      "fa": "مهلت کاربر برای تکمیل ورود با گیت‌هاب.",
       "en": "Time a person has at GitHub to finish the login."
     },
     "unit": "seconds",
@@ -700,7 +700,7 @@
       "en": "GitHub call tries"
     },
     "help": {
-      "fa": "تعداد تلاش وقتی گیت‌هاب پاسخ نمی‌دهد.",
+      "fa": "تعداد تلاش‌های مجدد در صورت پاسخ ندادن گیت‌هاب.",
       "en": "Tries of a call when GitHub does not answer."
     },
     "unit": "tries",
@@ -716,7 +716,7 @@
       "en": "Google login time"
     },
     "help": {
-      "fa": "زمانی که فرد در گوگل برای تمام کردن ورود دارد.",
+      "fa": "مهلت کاربر برای تکمیل ورود با گوگل.",
       "en": "Time a person has at Google to finish the login."
     },
     "unit": "seconds",
@@ -748,7 +748,7 @@
       "en": "Google call tries"
     },
     "help": {
-      "fa": "تعداد تلاش وقتی گوگل پاسخ نمی‌دهد.",
+      "fa": "تعداد تلاش‌های مجدد در صورت پاسخ ندادن گوگل.",
       "en": "Tries of a call when Google does not answer."
     },
     "unit": "tries",
@@ -764,7 +764,7 @@
       "en": "Access keys per user"
     },
     "help": {
-      "fa": "تعداد کلید دسترسی که هر کاربر می‌تواند داشته باشد.",
+      "fa": "حداکثر تعداد کلیدهای دسترسی هر کاربر.",
       "en": "Access keys one user may have."
     },
     "unit": "keys",
@@ -780,7 +780,7 @@
       "en": "Addresses per access key"
     },
     "help": {
-      "fa": "تعداد نشانی یا بازه IP که فهرست یک کلید دسترسی می‌تواند داشته باشد.",
+      "fa": "حداکثر تعداد نشانی‌ها یا بازه‌های IP مجاز برای هر کلید دسترسی.",
       "en": "IP addresses or ranges one access key's list may have."
     },
     "unit": "addresses",
@@ -808,11 +808,11 @@
   "Identity:MergeRetrySeconds": {
     "group": "Identity",
     "name": {
-      "fa": "تلاش دوباره ادغام",
+      "fa": "تلاش مجدد برای ادغام",
       "en": "Merge retry every"
     },
     "help": {
-      "fa": "فاصله تا تلاش دوباره برای مرحله ناموفق ادغام حساب.",
+      "fa": "زمان انتظار پیش از تکرار مرحله‌ی ناموفق ادغام حساب‌ها.",
       "en": "Wait before a failed step of an account merge is tried again."
     },
     "unit": "seconds",
@@ -828,7 +828,7 @@
       "en": "Merge confirm time"
     },
     "help": {
-      "fa": "زمانی که کاربر بعد از تأیید هویت برای زدن «ادغام» دارد.",
+      "fa": "مهلت کاربر برای انتخاب «ادغام» پس از تأیید هویت.",
       "en": "Time a user has to press Merge after the proof."
     },
     "unit": "seconds",
@@ -844,7 +844,7 @@
       "en": "Login with Dalan code life"
     },
     "help": {
-      "fa": "مدتی که سایت فرصت دارد کد ورود را با توکن عوض کند. هر کد فقط یک بار کار می‌کند.",
+      "fa": "مهلت سایت برای دریافت توکن در ازای کد ورود. هر کد یک‌بارمصرف است.",
       "en": "Time a site has to swap a login code for tokens. Each code works only once."
     },
     "unit": "seconds",
@@ -860,7 +860,7 @@
       "en": "Login with Dalan token life"
     },
     "help": {
-      "fa": "عمر ID token و توکن دسترسی که سایت پس از ورود می‌گیرد. توکن تمدید عمر جدای خودش را دارد.",
+      "fa": "مدت اعتبار توکن شناسه و توکن دسترسی که سایت پس از ورود دریافت می‌کند. مدت اعتبار توکن تازه‌سازی جداگانه تعیین می‌شود.",
       "en": "Life of the ID token and the access token a site gets after a login. A refresh token has its own life."
     },
     "unit": "minutes",
@@ -876,7 +876,7 @@
       "en": "Login with Dalan proof freshness"
     },
     "help": {
-      "fa": "برنامه‌ای که کد ایمیل یا پیامک می‌خواهد، فقط کدی را می‌پذیرد که در این مدت در همین نشست داده شده باشد؛ مگر برنامه مقدار خودش را گذاشته باشد.",
+      "fa": "مدت اعتبار تأیید با کد ایمیل یا پیامک در همان نشست. اگر برنامه مدت دیگری تعیین کرده باشد، همان مقدار اعمال می‌شود.",
       "en": "An app that asks for an email or SMS code takes only a code given in this session within this time, unless the app set its own value."
     },
     "unit": "seconds",
@@ -892,7 +892,7 @@
       "en": "Login with Dalan step rounds"
     },
     "help": {
-      "fa": "اگر یک مرحله‌ی ناقص (تأیید ایمیل یا تلفن) در یک درخواست ورود این تعداد بار تمام نشود، برنامه خطای access_denied می‌گیرد.",
+      "fa": "اگر کاربر پس از این تعداد تلاش نتواند مرحله‌ای مانند تأیید ایمیل یا شماره‌ی موبایل را در یک درخواست ورود کامل کند، برنامه خطای access_denied دریافت می‌کند.",
       "en": "When a missing step (email or phone proof) of one login request fails this many times, the app gets access_denied."
     },
     "unit": "",
@@ -908,7 +908,7 @@
       "en": "Login with Dalan request life"
     },
     "help": {
-      "fa": "مدتی که دالان آغاز و شمارنده‌ی مرحله‌های یک درخواست ورود را نگه می‌دارد.",
+      "fa": "مدت نگهداری زمان شروع درخواست ورود و تعداد تلاش‌های هر مرحله در دالان.",
       "en": "How long Dalan keeps the start and the step counter of one login request."
     },
     "unit": "minutes",
@@ -924,7 +924,7 @@
       "en": "Login with Dalan refresh token life"
     },
     "help": {
-      "fa": "برنامه‌ای که offline_access گرفته، تا این مدت پس از ورود می‌تواند توکن جدید بگیرد. هر تمدید این مدت را بلندتر نمی‌کند؛ بعد از آن کاربر دوباره وارد می‌شود.",
+      "fa": "برنامه‌ای با دسترسی offline_access تا این مدت پس از ورود می‌تواند توکن جدید بگیرد. تمدید توکن این مهلت را افزایش نمی‌دهد. پس از آن کاربر باید دوباره وارد شود.",
       "en": "An app with offline_access may get new tokens for this long after the login. A refresh never makes it longer; after it the person logs in again."
     },
     "unit": "days",
@@ -940,7 +940,7 @@
       "en": "Login with Dalan key rotation"
     },
     "help": {
-      "fa": "هر چند روز یک کلید جدید برای امضای ID token ساخته شود. شناسه‌ی کاربران سایت‌ها عوض نمی‌شود.",
+      "fa": "فاصله‌ی ساخت کلیدهای جدید امضای توکن شناسه، به روز. شناسه‌ی کاربران سایت‌ها تغییر نمی‌کند.",
       "en": "How many days until a new key signs the ID tokens. The sites' user ids do not change."
     },
     "unit": "days",
@@ -956,7 +956,7 @@
       "en": "Publish a new key before it signs"
     },
     "help": {
-      "fa": "کلید جدید این مدت در JWKS دیده می‌شود و بعد امضا می‌کند، تا هر برنامه آن را گرفته باشد.",
+      "fa": "کلید جدید پیش از اولین امضا به این مدت در JWKS منتشر می‌شود تا برنامه‌ها فرصت دریافت آن را داشته باشند.",
       "en": "A new key is in the JWKS this long before it signs, so every app has fetched it."
     },
     "unit": "hours",
@@ -972,7 +972,7 @@
       "en": "Keep an old key"
     },
     "help": {
-      "fa": "کلیدی که دیگر امضا نمی‌کند این مدت در JWKS می‌ماند تا توکن‌هایش هنوز بررسی شوند؛ بعد کلید خصوصی‌اش پاک می‌شود.",
+      "fa": "پس از توقف امضا با کلید قبلی، کلید عمومی تا این مدت برای بررسی توکن‌ها در JWKS می‌ماند. سپس کلید خصوصی حذف می‌شود.",
       "en": "A key that stopped signing stays in the JWKS this long, so its tokens still check; then its private part is deleted."
     },
     "unit": "days",
@@ -988,7 +988,7 @@
       "en": "Login with Dalan apps per person"
     },
     "help": {
-      "fa": "بیشترین برنامه‌ی ورود با دالان (جدا از سایت‌ها) که یک نفر می‌سازد.",
+      "fa": "حداکثر تعداد برنامه‌های مستقل «ورود با دالان» برای هر کاربر، جدا از سایت‌ها.",
       "en": "The most Login with Dalan apps (apart from sites) one person registers."
     },
     "unit": "",
@@ -1004,7 +1004,7 @@
       "en": "Addresses per app"
     },
     "help": {
-      "fa": "بیشترین نشانی بازگشت، و جدا از آن بیشترین نشانی بازگشت پس از خروج، برای یک برنامه.",
+      "fa": "حداکثر تعداد آدرس‌های بازگشت هر برنامه. این سقف برای آدرس‌های ورود و خروج جداگانه اعمال می‌شود.",
       "en": "The most return addresses, and apart from them the most logout addresses, of one app."
     },
     "unit": "addresses",
@@ -1020,7 +1020,7 @@
       "en": "App name length"
     },
     "help": {
-      "fa": "بیشترین نویسه‌های نام یک برنامه‌ی ورود با دالان.",
+      "fa": "حداکثر تعداد نویسه‌های نام یک برنامه‌ی ورود با دالان.",
       "en": "The most characters in the name of a Login with Dalan app."
     },
     "unit": "characters",
@@ -1036,7 +1036,7 @@
       "en": "App description length"
     },
     "help": {
-      "fa": "بیشترین نویسه‌های توضیح یک برنامه‌ی ورود با دالان.",
+      "fa": "حداکثر تعداد نویسه‌های توضیح یک برنامه‌ی ورود با دالان.",
       "en": "The most characters in the description of a Login with Dalan app."
     },
     "unit": "characters",
@@ -1068,7 +1068,7 @@
       "en": "Login with Dalan calls per address"
     },
     "help": {
-      "fa": "بیشترین درخواست در دقیقه از یک نشانی IP به درهای ورود با دالان (اجازه، توکن، اطلاعات کاربر، ابطال و خروج). بیشتر از آن پاسخ 429 می‌گیرد.",
+      "fa": "سقف درخواست‌های هر نشانی IP در یک دقیقه برای مجوز ورود، توکن، اطلاعات کاربر، ابطال و خروج. درخواست‌های اضافی پاسخ 429 می‌گیرند.",
       "en": "The most calls per minute from one IP address to the Login with Dalan doors (authorize, token, userinfo, revoke and logout). Over it the answer is 429."
     },
     "unit": "requests",
@@ -1084,7 +1084,7 @@
       "en": "Recent sign-ins per app"
     },
     "help": {
-      "fa": "چند نتیجه‌ی آخر درخواست اجازه و توکن را برای صاحب هر برنامه نگه داریم. رمز و توکن ذخیره نمی‌شوند.",
+      "fa": "تعداد نتایج اخیر درخواست‌های مجوز و توکن که برای صاحب برنامه نگهداری می‌شوند. رمز و توکن ذخیره نمی‌شوند.",
       "en": "How many recent authorize and token results the owner can see for each app. Secrets and tokens are excluded."
     },
     "unit": "",
@@ -1100,7 +1100,7 @@
       "en": "Token calls per app"
     },
     "help": {
-      "fa": "بیشترین درخواست توکن در دقیقه برای یک برنامه یا سایت، از همه‌ی نشانی‌ها روی هم. بیشتر از آن پاسخ 429 می‌گیرد.",
+      "fa": "سقف مجموع درخواست‌های توکن هر برنامه یا سایت در یک دقیقه از همه‌ی نشانی‌ها. درخواست‌های اضافی پاسخ 429 می‌گیرند.",
       "en": "The most token calls per minute for one app or site, from every address together. Over it the answer is 429."
     },
     "unit": "requests",
@@ -1116,7 +1116,7 @@
       "en": "Password checks at once"
     },
     "help": {
-      "fa": "تعداد بررسی رمز که هم‌زمان اجرا می‌شود. هر کدام به اندازه حافظه رمز، حافظه می‌گیرد.",
+      "fa": "تعداد رمزهای عبوری که هم‌زمان بررسی می‌شوند. برای هر بررسی، مقدار حافظه‌ی تعیین‌شده برای درهم‌سازی رمز عبور مصرف می‌شود.",
       "en": "Password checks that may run at the same time. Each one takes the password memory."
     },
     "unit": "",
@@ -1128,11 +1128,11 @@
   "Identity:PasswordIterations": {
     "group": "Identity",
     "name": {
-      "fa": "دور درهم‌سازی رمز",
+      "fa": "دور درهم‌سازی رمز عبور",
       "en": "Password hash passes"
     },
     "help": {
-      "fa": "تعداد دور Argon2id برای هر رمز. بیشتر یعنی امن‌تر و کندتر.",
+      "fa": "تعداد دورهای Argon2id برای هر رمز عبور. افزایش این مقدار امنیت را بیشتر و بررسی را کندتر می‌کند.",
       "en": "Argon2id passes for each password. More is safer and slower."
     },
     "unit": "passes",
@@ -1144,11 +1144,11 @@
   "Identity:PasswordMaxLength": {
     "group": "Identity",
     "name": {
-      "fa": "بیشترین طول رمز",
+      "fa": "بیشترین طول رمز عبور",
       "en": "Longest password"
     },
     "help": {
-      "fa": "بیشترین طول رمزی که کاربر می‌تواند بگذارد.",
+      "fa": "حداکثر طول مجاز رمز عبور کاربر.",
       "en": "The longest password a user may set."
     },
     "unit": "characters",
@@ -1160,11 +1160,11 @@
   "Identity:PasswordMemoryKb": {
     "group": "Identity",
     "name": {
-      "fa": "حافظه درهم‌سازی رمز",
+      "fa": "حافظه‌ی درهم‌سازی رمز عبور",
       "en": "Password hash memory"
     },
     "help": {
-      "fa": "حافظه هر بررسی رمز. عدد خیلی بزرگ می‌تواند سرور را از کار بیندازد.",
+      "fa": "حافظه‌ی موردنیاز برای بررسی هر رمز عبور. مقدار خیلی زیاد ممکن است سرور را از کار بیندازد.",
       "en": "Memory for each password check. Too high can stop the server."
     },
     "unit": "KB",
@@ -1176,11 +1176,11 @@
   "Identity:PasswordMinLength": {
     "group": "Identity",
     "name": {
-      "fa": "کمترین طول رمز",
+      "fa": "کمترین طول رمز عبور",
       "en": "Shortest password"
     },
     "help": {
-      "fa": "کمترین طول رمزی که کاربر می‌تواند بگذارد.",
+      "fa": "حداقل طول مجاز رمز عبور کاربر.",
       "en": "The shortest password a user may set."
     },
     "unit": "characters",
@@ -1196,7 +1196,7 @@
       "en": "Password tries per name"
     },
     "help": {
-      "fa": "تعداد تلاش اشتباه رمز برای یک نام کاربری در هر بازه.",
+      "fa": "تعداد تلاش‌های ناموفق مجاز برای ورود با رمز عبور به‌ازای هر نام کاربری در هر بازه.",
       "en": "Wrong password tries for one login name in each window."
     },
     "unit": "tries",
@@ -1212,7 +1212,7 @@
       "en": "Password tries per address"
     },
     "help": {
-      "fa": "تعداد تلاش اشتباه رمز از یک نشانی IP در هر بازه. آن را بالا نگه دارید؛ خیلی‌ها یک نشانی مشترک دارند.",
+      "fa": "تعداد تلاش‌های ناموفق مجاز برای ورود با رمز عبور از هر نشانی IP در هر بازه. این مقدار را بالا نگه دارید، چون بسیاری از کاربران نشانی مشترک دارند.",
       "en": "Wrong password tries from one IP address in each window. Keep it high: many people share one address."
     },
     "unit": "tries",
@@ -1224,11 +1224,11 @@
   "Identity:PasswordTriesWindowMinutes": {
     "group": "Identity",
     "name": {
-      "fa": "بازه تلاش رمز",
+      "fa": "بازه‌ی تلاش برای ورود با رمز عبور",
       "en": "Password tries window"
     },
     "help": {
-      "fa": "بازه زمانی برای شمارش تلاش‌های رمز.",
+      "fa": "بازه‌ی زمانی شمارش تلاش‌های ورود با رمز عبور.",
       "en": "The time window for the password tries."
     },
     "unit": "minutes",
@@ -1244,7 +1244,7 @@
       "en": "Puzzle lifetime"
     },
     "help": {
-      "fa": "چند ثانیه معمای پیش از ورود کار می‌کند.",
+      "fa": "مدت اعتبار معمای پیش از ورود، به ثانیه.",
       "en": "Seconds a login puzzle works before a new one is needed."
     },
     "unit": "seconds",
@@ -1260,7 +1260,7 @@
       "en": "Puzzle difficulty"
     },
     "help": {
-      "fa": "کاری که مرورگر پیش از هر کد انجام می‌دهد. هر یک واحد آن را دو برابر می‌کند؛ عدد زیاد ورود را ناممکن می‌کند.",
+      "fa": "میزان پردازشی که مرورگر پیش از درخواست هر کد انجام می‌دهد. با هر واحد افزایش، حجم پردازش دو برابر می‌شود. مقدار زیاد می‌تواند مانع ورود شود.",
       "en": "Work the browser does before each code. Each step up doubles it; too high locks people out."
     },
     "unit": "bits",
@@ -1292,7 +1292,7 @@
       "en": "Refresh reuse grace"
     },
     "help": {
-      "fa": "اگر توکن تازه‌سازی قدیمی در این زمان برگردد فقط رد می‌شود؛ بعد از آن نشست بسته می‌شود.",
+      "fa": "اگر توکن قبلی در این بازه دوباره ارسال شود، فقط درخواست رد می‌شود. پس از پایان این مهلت، ارسال دوباره‌ی توکن قبلی باعث بسته شدن نشست می‌شود.",
       "en": "An old refresh token that comes back in this time is only refused; later it ends the session."
     },
     "unit": "seconds",
@@ -1308,7 +1308,7 @@
       "en": "Stay logged in for"
     },
     "help": {
-      "fa": "چند روز یک دستگاه بدون استفاده وارد حساب می‌ماند. عدد کمتر زودتر کاربران را بیرون می‌کند.",
+      "fa": "مدت اعتبار نشست دستگاه غیرفعال، به روز. هرچه این مقدار کمتر باشد، کاربران زودتر باید دوباره وارد شوند.",
       "en": "Days a device stays logged in without use. Lower logs people out sooner."
     },
     "unit": "days",
@@ -1340,7 +1340,7 @@
       "en": "SMS code lifetime"
     },
     "help": {
-      "fa": "چند ثانیه کد ورود پیامکی کار می‌کند.",
+      "fa": "مدت اعتبار کد ورود پیامکی، به ثانیه.",
       "en": "Seconds an SMS login code works."
     },
     "unit": "seconds",
@@ -1356,7 +1356,7 @@
       "en": "SMS code tries"
     },
     "help": {
-      "fa": "تعداد تلاش اشتباه مجاز برای یک کد پیامک.",
+      "fa": "تعداد تلاش‌های ناموفق مجاز برای یک کد پیامک.",
       "en": "Wrong tries allowed on one SMS code."
     },
     "unit": "tries",
@@ -1372,7 +1372,7 @@
       "en": "Long wait between SMS"
     },
     "help": {
-      "fa": "فاصله بین دو پیامک به یک شماره، بعد از رسیدن به سقف روزانه.",
+      "fa": "فاصله‌ی بین دو پیامک به یک شماره، بعد از رسیدن به سقف روزانه.",
       "en": "Wait between two SMS to one number after the daily count."
     },
     "unit": "seconds",
@@ -1388,7 +1388,7 @@
       "en": "SMS per day"
     },
     "help": {
-      "fa": "همه پیامک‌های ورودی که سرور در ۲۴ ساعت می‌فرستد. وقتی تمام شود، کسی کد پیامکی نمی‌گیرد.",
+      "fa": "سقف ارسال پیامک‌های حاوی کد ورود در ۲۴ ساعت. پس از رسیدن به این سقف، هیچ کاربری کد ورود پیامکی دریافت نمی‌کند.",
       "en": "All login SMS the server sends in 24 hours. When it is used up, nobody gets an SMS code."
     },
     "unit": "",
@@ -1404,7 +1404,7 @@
       "en": "SMS per client address"
     },
     "help": {
-      "fa": "تعداد پیامک ورود که از یک نشانی IP در ۲۴ ساعت خواسته می‌شود. آن را بالا نگه دارید؛ خیلی‌ها یک نشانی مشترک دارند.",
+      "fa": "سقف درخواست کد پیامکی از هر نشانی IP در ۲۴ ساعت. این مقدار را بالا نگه دارید، چون بسیاری از کاربران نشانی مشترک دارند.",
       "en": "Login SMS asked from one IP address in 24 hours. Keep it high: many people share one address."
     },
     "unit": "",
@@ -1420,7 +1420,7 @@
       "en": "SMS per number per day"
     },
     "help": {
-      "fa": "تعداد پیامک با انتظار کوتاه به یک شماره در ۲۴ ساعت. شماره مدیران محدودیت ندارد.",
+      "fa": "حداکثر تعداد پیامک‌هایی که در ۲۴ ساعت با فاصله‌ی کوتاه به یک شماره ارسال می‌شوند. این محدودیت برای شماره‌ی مدیران اعمال نمی‌شود.",
       "en": "SMS with the short wait to one number in 24 hours. Admin numbers have no limit."
     },
     "unit": "",
@@ -1436,7 +1436,7 @@
       "en": "Wait between SMS"
     },
     "help": {
-      "fa": "چند ثانیه بین دو پیامک ورود به یک شماره فاصله باشد.",
+      "fa": "حداقل فاصله‌ی زمانی بین ارسال دو کد ورود به یک شماره، به ثانیه.",
       "en": "Seconds between two login SMS to one number."
     },
     "unit": "seconds",
@@ -1452,7 +1452,7 @@
       "en": "Second factor tries"
     },
     "help": {
-      "fa": "تعداد تلاش اشتباه کد برای یک ورود.",
+      "fa": "تعداد دفعات مجاز برای وارد کردن کد نادرست در هر بار ورود.",
       "en": "Wrong code tries on one login."
     },
     "unit": "tries",
@@ -1468,7 +1468,7 @@
       "en": "Authenticator code step"
     },
     "help": {
-      "fa": "چند ثانیه هر کد برنامه تأیید هویت معتبر است. برنامه‌ها ۳۰ را به کار می‌برند و کدهای ساخته‌شده با آن عوض نمی‌شوند؛ برای همین از پنل تغییر نمی‌کند.",
+      "fa": "مدت اعتبار هر کد برنامه‌ی احراز هویت، به ثانیه. این برنامه‌ها از بازه‌ی ۳۰ ثانیه‌ای استفاده می‌کنند. برای سازگاری با کدهای فعلی، این مقدار از پنل قابل تغییر نیست.",
       "en": "Seconds each authenticator code lasts. Apps use 30, and the codes already set up keep it; so the panel cannot change it."
     },
     "unit": "seconds",
@@ -1484,7 +1484,7 @@
       "en": "Second factor time"
     },
     "help": {
-      "fa": "چند دقیقه فرد بعد از مرحله اول ورود برای وارد کردن کد وقت دارد.",
+      "fa": "مهلت وارد کردن کد پس از مرحله‌ی اول ورود، به دقیقه.",
       "en": "Minutes a person has to type the code after the first step of a login."
     },
     "unit": "minutes",
@@ -1500,7 +1500,7 @@
       "en": "Authenticator clock slack"
     },
     "help": {
-      "fa": "کدهای این تعداد گام قبل یا بعد هم پذیرفته می‌شوند، برای گوشی‌ای که ساعتش کمی جلو یا عقب است.",
+      "fa": "برای جبران اختلاف ساعت گوشی، کدهای این تعداد بازه‌ی قبل و بعد هم پذیرفته می‌شوند.",
       "en": "Codes this many steps before or after are also accepted, for a phone clock that is a little off."
     },
     "unit": "steps",
@@ -1516,7 +1516,7 @@
       "en": "Trusted device"
     },
     "help": {
-      "fa": "چند روز دستگاهی که کاربر به آن اعتماد کرده، کد دومرحله‌ای نمی‌خواهد.",
+      "fa": "تعداد روزهایی که برای ورود از دستگاه مورد اعتماد نیازی به کد دومرحله‌ای نیست.",
       "en": "Days a device the user trusted skips the second factor code."
     },
     "unit": "days",
@@ -1532,7 +1532,7 @@
       "en": "Notices kept for"
     },
     "help": {
-      "fa": "اعلان‌های قدیمی‌تر از این از صندوق کاربر پاک می‌شوند.",
+      "fa": "اعلان‌های قدیمی‌تر از این مدت از صندوق کاربر پاک می‌شوند.",
       "en": "Notices older than this are removed from the inbox."
     },
     "unit": "days",
@@ -1548,7 +1548,7 @@
       "en": "Notices per page"
     },
     "help": {
-      "fa": "تعداد اعلان‌هایی که زیر زنگ در هر صفحه نشان داده می‌شود.",
+      "fa": "تعداد اعلان‌های هر صفحه در منوی زنگ اعلان‌ها.",
       "en": "Notices shown under the bell in one page."
     },
     "unit": "",
@@ -1596,7 +1596,7 @@
       "en": "Notice cleanup"
     },
     "help": {
-      "fa": "هر چند دقیقه اعلان‌های قدیمی پاک شوند.",
+      "fa": "فاصله‌ی پاک‌سازی اعلان‌های قدیمی، به دقیقه.",
       "en": "How often old notices are removed."
     },
     "unit": "minutes",
@@ -1612,7 +1612,7 @@
       "en": "Push service hosts"
     },
     "help": {
-      "fa": "میزبان‌های سرویس اعلان، جدا شده با ویرگول. اگر یکی حذف شود، اعلان آن دستگاه‌ها نمی‌رسد.",
+      "fa": "نام میزبان‌های سرویس اعلان را با ویرگول انگلیسی جدا کنید. با حذف هر میزبان، دستگاه‌های متصل به آن دیگر اعلان دریافت نمی‌کنند.",
       "en": "Hosts of the push services, comma separated. A missing host stops notifications on those devices."
     },
     "unit": "",
@@ -1690,7 +1690,7 @@
       "en": "Push contact address"
     },
     "help": {
-      "fa": "راه تماس سرویس اعلان با صاحب سایت: یک نشانی https یا mailto:.",
+      "fa": "نشانی تماس صاحب سایت برای سرویس اعلان، با پیشوند https: یا mailto:.",
       "en": "How a push service can reach the owner: an https address or mailto:."
     },
     "unit": "",
@@ -1720,7 +1720,7 @@
       "en": "Notification kept for"
     },
     "help": {
-      "fa": "سرویس اعلان تا کی اعلان را برای دستگاه خاموش نگه دارد.",
+      "fa": "مدت نگهداری اعلان برای دستگاه خاموش در سرویس اعلان.",
       "en": "How long a push service keeps a notification for a device that is off."
     },
     "unit": "seconds",
@@ -1780,7 +1780,7 @@
       "en": "SMS.ir notice template"
     },
     "help": {
-      "fa": "شماره قالب تأییدشده‌ی اعلان در پنل SMS.ir؛ صفر یعنی پیامک اعلان فرستاده نمی‌شود.",
+      "fa": "شماره‌ی قالب تأییدشده‌ی اعلان در پنل SMS.ir؛ صفر یعنی پیامک اعلان فرستاده نمی‌شود.",
       "en": "Number of the approved notice template in the SMS.ir panel; 0 sends no notice SMS."
     },
     "unit": "",
@@ -1794,7 +1794,7 @@
       "en": "SMS.ir template"
     },
     "help": {
-      "fa": "شماره قالب تأییدشده کد در پنل SMS.ir. مقدار اشتباه ورود با پیامک را از کار می‌اندازد.",
+      "fa": "شماره‌ی قالب تأییدشده کد در پنل SMS.ir. مقدار اشتباه ورود با پیامک را از کار می‌اندازد.",
       "en": "Number of the approved code template in the SMS.ir panel. A wrong value stops SMS login."
     },
     "unit": "",
@@ -1820,7 +1820,7 @@
   "Notification:SupportFromAddress": {
     "group": "Notification",
     "name": {
-      "fa": "فرستندهٔ ایمیل پشتیبانی",
+      "fa": "فرستنده‌ی ایمیل پشتیبانی",
       "en": "Support email sender"
     },
     "help": {
@@ -1870,7 +1870,7 @@
       "en": "Bot slow after"
     },
     "help": {
-      "fa": "اگر بات آنلاین این مدت درخواست تازه‌ای نفرستد، یا بین دو درخواستش بیش از این صبر کند، چراغش نارنجی می‌شود.",
+      "fa": "اگر بات آنلاین در این مدت درخواست جدیدی نفرستد یا فاصله‌ی دو درخواستش از این مقدار بیشتر شود، نشانگر وضعیت آن نارنجی می‌شود.",
       "en": "An online bot that sends no new poll for this long, or waits longer than this between two polls, gets an orange light."
     },
     "unit": "seconds",
@@ -1902,7 +1902,7 @@
       "en": "Typing display time"
     },
     "help": {
-      "fa": "زمانی که «در حال نوشتن…» یا کار دیگر بات بالای چت دیده می‌شود.",
+      "fa": "مدت نمایش «در حال نوشتن…» یا سایر فعالیت‌های بات در بالای گفت‌وگو.",
       "en": "How long \"typing…\" or another bot action shows in the chat header."
     },
     "unit": "seconds",
@@ -1918,7 +1918,7 @@
       "en": "Button answer time"
     },
     "help": {
-      "fa": "زمانی که بات برای پاسخ به دکمه زده‌شده دارد.",
+      "fa": "مهلت بات برای پاسخ به انتخاب یک دکمه.",
       "en": "Time a bot has to answer a pressed button."
     },
     "unit": "seconds",
@@ -1966,7 +1966,7 @@
       "en": "First reconnect wait"
     },
     "help": {
-      "fa": "اولین زمانی که برنامه پیش از اتصال دوباره صبر می‌کند.",
+      "fa": "مدت انتظار برنامه پیش از اولین تلاش برای اتصال مجدد.",
       "en": "The first wait of the app before it connects again."
     },
     "unit": "seconds",
@@ -1982,7 +1982,7 @@
       "en": "Bot status refresh"
     },
     "help": {
-      "fa": "هر چند وقت یک گفتگوی باز بررسی کند که بات آنلاین است.",
+      "fa": "فاصله‌ی بررسی وضعیت آنلاین بودن بات در گفت‌وگوی باز.",
       "en": "How often an open chat checks if the bot is online."
     },
     "unit": "seconds",
@@ -1994,7 +1994,7 @@
   "Relay:ExpirySweepSeconds": {
     "group": "Relay",
     "name": {
-      "fa": "فاصله پاک‌سازی به‌روزرسانی‌ها",
+      "fa": "فاصله‌ی پاک‌سازی به‌روزرسانی‌ها",
       "en": "Expired update cleanup every"
     },
     "help": {
@@ -2026,7 +2026,7 @@
   "Relay:FileSweepMinutes": {
     "group": "Relay",
     "name": {
-      "fa": "فاصله پاک‌سازی فایل‌ها",
+      "fa": "فاصله‌ی پاک‌سازی فایل‌ها",
       "en": "File cleanup every"
     },
     "help": {
@@ -2046,7 +2046,7 @@
       "en": "File view link lifetime"
     },
     "help": {
-      "fa": "چند دقیقه پیوند نمایش فایل HTML کار می‌کند.",
+      "fa": "مدت اعتبار پیوند نمایش فایل HTML، به دقیقه.",
       "en": "Minutes a link to view an HTML file works."
     },
     "unit": "minutes",
@@ -2058,11 +2058,11 @@
   "Relay:HistoryDays": {
     "group": "Relay",
     "name": {
-      "fa": "روزهای تاریخچه گفتگو",
+      "fa": "روزهای تاریخچه‌ی گفت‌وگو",
       "en": "Chat history days"
     },
     "help": {
-      "fa": "پیام‌های قدیمی‌تر از این مدت از گفتگو پاک می‌شوند.",
+      "fa": "پیام‌های قدیمی‌تر از این مدت از گفت‌وگو پاک می‌شوند.",
       "en": "Messages older than this are deleted from a chat."
     },
     "unit": "days",
@@ -2074,11 +2074,11 @@
   "Relay:HistoryMessages": {
     "group": "Relay",
     "name": {
-      "fa": "پیام‌های تاریخچه گفتگو",
+      "fa": "پیام‌های تاریخچه‌ی گفت‌وگو",
       "en": "Chat history messages"
     },
     "help": {
-      "fa": "تعداد پیام‌هایی که در هر گفتگو می‌ماند؛ قدیمی‌ترها پاک می‌شوند.",
+      "fa": "تعداد پیام‌هایی که در هر گفت‌وگو نگهداری می‌شوند. پیام‌های قدیمی‌تر حذف می‌شوند.",
       "en": "Messages kept in each chat; older ones are deleted."
     },
     "unit": "messages",
@@ -2090,11 +2090,11 @@
   "Relay:HistorySweepMinutes": {
     "group": "Relay",
     "name": {
-      "fa": "فاصله پاک‌سازی تاریخچه",
+      "fa": "فاصله‌ی پاک‌سازی تاریخچه",
       "en": "History cleanup every"
     },
     "help": {
-      "fa": "هر چند وقت یک بار پیام‌های قدیمی گفتگوها پاک شوند.",
+      "fa": "هر چند وقت یک بار پیام‌های قدیمی گفت‌وگوها پاک شوند.",
       "en": "How often old chat messages are deleted."
     },
     "unit": "minutes",
@@ -2110,7 +2110,7 @@
       "en": "Latest poll wins"
     },
     "help": {
-      "fa": "درخواست تازه بات، درخواست قدیمی‌ترش را می‌بندد؛ مانند تلگرام.",
+      "fa": "با دریافت درخواست جدید از بات، درخواست قبلی آن بسته می‌شود، مانند تلگرام.",
       "en": "A new poll of a bot ends its older poll, like Telegram."
     },
     "unit": "",
@@ -2136,11 +2136,11 @@
   "Relay:MaxBotIconKb": {
     "group": "Relay",
     "name": {
-      "fa": "اندازه نماد بات",
+      "fa": "اندازه‌ی نماد بات",
       "en": "Bot icon size"
     },
     "help": {
-      "fa": "بیشترین اندازه نماد بات.",
+      "fa": "بیشترین اندازه‌ی نماد بات.",
       "en": "The largest icon of a bot."
     },
     "unit": "KB",
@@ -2156,7 +2156,7 @@
       "en": "Locked bot stays open"
     },
     "help": {
-      "fa": "پس از تأیید با کلید عبور، چت بات قفل‌شده تا این مدت در همان مرورگر باز می‌ماند.",
+      "fa": "پس از تأیید با کلید عبور، گفت‌وگو با بات قفل‌شده تا این مدت در همان مرورگر باز می‌ماند.",
       "en": "After a passkey check, the chat of a locked bot stays open in that browser this long."
     },
     "unit": "hours",
@@ -2172,7 +2172,7 @@
       "en": "Bot passkey recovery codes"
     },
     "help": {
-      "fa": "تعداد کدهای یک‌بارمصرفی که با روشن کردن «ورود با کلید عبور» بات داده می‌شود.",
+      "fa": "تعداد کدهای یک‌بارمصرفی که هنگام فعال کردن «ورود با کلید عبور» برای بات دریافت می‌کنید.",
       "en": "How many one-time codes turning on a bot's Login with Passkey gives."
     },
     "unit": "codes",
@@ -2200,11 +2200,11 @@
   "Relay:MaxBotsPerBuilder": {
     "group": "Relay",
     "name": {
-      "fa": "بات برای هر سازنده",
+      "fa": "بات برای هر توسعه‌دهنده",
       "en": "Bots per builder"
     },
     "help": {
-      "fa": "تعداد باتی که هر سازنده می‌تواند داشته باشد.",
+      "fa": "تعداد باتی که هر توسعه‌دهنده می‌تواند داشته باشد.",
       "en": "Bots one builder may have."
     },
     "unit": "bots",
@@ -2264,11 +2264,11 @@
   "Relay:MaxCallbackDataBytes": {
     "group": "Relay",
     "name": {
-      "fa": "اندازه داده دکمه",
+      "fa": "اندازه‌ی داده‌ی دکمه",
       "en": "Button data size"
     },
     "help": {
-      "fa": "بیشترین اندازه داده پنهان یک دکمه.",
+      "fa": "حداکثر حجم داده‌ی پنهان هر دکمه.",
       "en": "The largest hidden data of a button."
     },
     "unit": "bytes",
@@ -2328,11 +2328,11 @@
   "Relay:MaxFileSizeMb": {
     "group": "Relay",
     "name": {
-      "fa": "اندازه فایل",
+      "fa": "اندازه‌ی فایل",
       "en": "File size"
     },
     "help": {
-      "fa": "بیشترین اندازه فایل در یک پیام.",
+      "fa": "بیشترین اندازه‌ی فایل در یک پیام.",
       "en": "The largest file in one message."
     },
     "unit": "MB",
@@ -2380,7 +2380,7 @@
       "en": "Live connections per user"
     },
     "help": {
-      "fa": "تعداد اتصال زنده باز یک کاربر؛ قدیمی‌ترین اول بسته می‌شود.",
+      "fa": "حداکثر تعداد اتصال‌های زنده‌ی هم‌زمان هر کاربر. قدیمی‌ترین اتصال زودتر بسته می‌شود.",
       "en": "Open live connections of one user; the oldest closes first."
     },
     "unit": "connections",
@@ -2412,7 +2412,7 @@
       "en": "Table rows"
     },
     "help": {
-      "fa": "بیشترین ردیف یک جدول در پیام بات، با سرستون.",
+      "fa": "حداکثر تعداد ردیف‌های جدول در پیام بات، با احتساب سرستون.",
       "en": "Most rows of one table in a bot message, header included."
     },
     "unit": "rows",
@@ -2428,7 +2428,7 @@
       "en": "Table columns"
     },
     "help": {
-      "fa": "بیشترین ستون یک جدول در پیام بات.",
+      "fa": "حداکثر تعداد ستون‌های جدول در پیام بات.",
       "en": "Most columns of one table in a bot message."
     },
     "unit": "columns",
@@ -2472,11 +2472,11 @@
   "Relay:MovedChatDays": {
     "group": "Relay",
     "name": {
-      "fa": "اطلاع جابه‌جایی گفتگو",
+      "fa": "اطلاع‌رسانی درباره‌ی انتقال گفت‌وگو",
       "en": "Moved chat notice for"
     },
     "help": {
-      "fa": "چند روز به بات گفته شود که گفتگوی ادغام‌شده به شناسه تازه رفته است.",
+      "fa": "تعداد روزهایی که شناسه‌ی جدید گفت‌وگوی ادغام‌شده به بات اطلاع داده می‌شود.",
       "en": "Days a bot is told a merged chat moved to its new id."
     },
     "unit": "days",
@@ -2504,11 +2504,11 @@
   "Relay:OutboxPollSeconds": {
     "group": "Relay",
     "name": {
-      "fa": "فاصله بررسی صندوق خروجی",
+      "fa": "فاصله‌ی بررسی صندوق خروجی",
       "en": "Outbox check every"
     },
     "help": {
-      "fa": "هر چند وقت یک بار صندوق خروجی رویدادهای تازه را بررسی کند.",
+      "fa": "فاصله‌ی بررسی رویدادهای جدید در صندوق خروجی.",
       "en": "How often the outbox looks for new events."
     },
     "unit": "seconds",
@@ -2524,7 +2524,7 @@
       "en": "Default poll wait"
     },
     "help": {
-      "fa": "وقتی بات زمانی نگوید، درخواستش تا این مدت منتظر می‌ماند.",
+      "fa": "اگر بات زمان انتظار را تعیین نکند، درخواستش تا این مدت در انتظار پاسخ می‌ماند.",
       "en": "How long a bot poll waits when the bot does not say."
     },
     "unit": "seconds",
@@ -2552,11 +2552,11 @@
   "Relay:RateLimitWindowSeconds": {
     "group": "Relay",
     "name": {
-      "fa": "بازه محدودیت درخواست",
+      "fa": "بازه‌ی محدودیت درخواست",
       "en": "Call limit window"
     },
     "help": {
-      "fa": "بازه زمانی برای شمارش درخواست‌های هر بات و هر کاربر.",
+      "fa": "بازه‌ی زمانی برای شمارش درخواست‌های هر بات و هر کاربر.",
       "en": "The time window for the calls per bot and per user."
     },
     "unit": "seconds",
@@ -2572,7 +2572,7 @@
       "en": "Showcase categories"
     },
     "help": {
-      "fa": "کلید دسته‌های ویترین، جدا شده با ویرگول.",
+      "fa": "کلید دسته‌های ویترین، جداشده با ویرگول.",
       "en": "Category keys of the showcase, comma separated."
     },
     "unit": "",
@@ -2582,11 +2582,11 @@
   "Relay:ShowcasePageSize": {
     "group": "Relay",
     "name": {
-      "fa": "بات در هر صفحه ویترین",
+      "fa": "بات در هر صفحه‌ی ویترین",
       "en": "Bots per showcase page"
     },
     "help": {
-      "fa": "تعداد بات در هر صفحه ویترین.",
+      "fa": "تعداد بات در هر صفحه‌ی ویترین.",
       "en": "Bots on one page of the showcase."
     },
     "unit": "bots",
@@ -2602,7 +2602,7 @@
       "en": "Live connection buffer"
     },
     "help": {
-      "fa": "تعداد رویدادهایی که برای یک اتصال زنده کند منتظر می‌مانند.",
+      "fa": "حداکثر تعداد رویدادهایی که برای ارسال از طریق اتصال زنده‌ی کند در صف می‌مانند.",
       "en": "Events that may wait on one slow live connection."
     },
     "unit": "events",
@@ -2618,7 +2618,7 @@
       "en": "Live connection heartbeat"
     },
     "help": {
-      "fa": "هر چند وقت یک نشانه خالی فرستاده شود تا اتصال زنده باز بماند.",
+      "fa": "فاصله‌ی ارسال پیام‌های خالی برای باز نگه داشتن اتصال زنده.",
       "en": "How often an empty sign is sent to keep a live connection open."
     },
     "unit": "seconds",
@@ -2634,7 +2634,7 @@
       "en": "Update kept for"
     },
     "help": {
-      "fa": "پیام تا این مدت منتظر بات می‌ماند؛ بعد از آن از بین می‌رود.",
+      "fa": "پیام تا این مدت در صف دریافت بات می‌ماند و سپس حذف می‌شود.",
       "en": "A message waits this long for its bot; then it is lost."
     },
     "unit": "seconds",
@@ -2678,11 +2678,11 @@
   "Sites:AccessCheckSeconds": {
     "group": "Sites",
     "name": {
-      "fa": "فاصله بررسی دسترسی عامل",
+      "fa": "فاصله‌ی بررسی دسترسی برنامه‌ی رابط دالان",
       "en": "Agent access check every"
     },
     "help": {
-      "fa": "هر چند وقت یک نشست باز عامل بررسی کند که صاحبش هنوز اجازه دارد.",
+      "fa": "فاصله‌ی بررسی مجوز دسترسی صاحب هر نشست فعال برنامه‌ی رابط دالان.",
       "en": "How often an open agent session checks that its owner may still use it."
     },
     "unit": "seconds",
@@ -2694,11 +2694,11 @@
   "Sites:AgentHaltFailurePercent": {
     "group": "Sites",
     "name": {
-      "fa": "درصد شکست برای توقف انتشار عامل",
+      "fa": "درصد شکست برای توقف انتشار برنامه‌ی رابط دالان",
       "en": "Agent rollout halt failure rate"
     },
     "help": {
-      "fa": "اگر بیش از این درصد از به‌روزرسانی‌های یک نسخه عامل شکست بخورد، آن نسخه دیگر پیشنهاد نمی‌شود.",
+      "fa": "اگر درصد به‌روزرسانی‌های ناموفق یک نسخه‌ی برنامه‌ی رابط دالان از این مقدار بیشتر شود، آن نسخه دیگر پیشنهاد نمی‌شود.",
       "en": "When more than this share of a version's updates fail, the version is no longer offered."
     },
     "unit": "percent",
@@ -2710,11 +2710,11 @@
   "Sites:AgentAlertsPerDay": {
     "group": "Sites",
     "name": {
-      "fa": "هشدارهای امنیتی عامل در روز",
+      "fa": "هشدارهای امنیتی برنامه‌ی رابط دالان در روز",
       "en": "Agent alerts a day"
     },
     "help": {
-      "fa": "بیشترین هشدار امنیتی که عامل یک کاربر در یک روز می‌تواند بفرستد.",
+      "fa": "حداکثر تعداد هشدارهای امنیتی که برنامه‌ی رابط دالان برای هر کاربر در روز ارسال می‌کند.",
       "en": "The most security alerts the agent of one user can send in a day."
     },
     "unit": "alerts",
@@ -2726,11 +2726,11 @@
   "Sites:AgentHaltMinReports": {
     "group": "Sites",
     "name": {
-      "fa": "کمترین گزارش برای داوری نسخه عامل",
+      "fa": "حداقل تعداد گزارش برای ارزیابی نسخه‌ی برنامه‌ی رابط دالان",
       "en": "Agent reports before a halt"
     },
     "help": {
-      "fa": "انتشار یک نسخه عامل فقط پس از این تعداد گزارش به‌روزرسانی می‌تواند خودکار متوقف شود.",
+      "fa": "توقف خودکار انتشار هر نسخه‌ی برنامه‌ی رابط دالان فقط پس از دریافت این تعداد گزارش به‌روزرسانی ممکن است.",
       "en": "A version's rollout can stop by itself only after this many update reports."
     },
     "unit": "reports",
@@ -2742,11 +2742,11 @@
   "Sites:AgentMinVersion": {
     "group": "Sites",
     "name": {
-      "fa": "کمترین نسخه عامل",
+      "fa": "کمترین نسخه‌ی برنامه‌ی رابط دالان",
       "en": "Oldest agent version"
     },
     "help": {
-      "fa": "عامل قدیمی‌تر از این نسخه (مثلا 1.40.0) وصل نمی‌شود و باید نسخه تازه را نصب کند. خالی: هر نسخه‌ای.",
+      "fa": "نسخه‌های قدیمی‌تر برنامه‌ی رابط دالان (مثلاً پیش از 1.40.0) متصل نمی‌شوند و باید به‌روز شوند. اگر این کادر خالی باشد، همه‌ی نسخه‌ها پذیرفته می‌شوند.",
       "en": "An agent older than this version (for example 1.40.0) cannot connect and must install the new one. Empty: any version."
     },
     "unit": "",
@@ -2756,11 +2756,11 @@
   "Sites:AgentUpdateHealthSeconds": {
     "group": "Sites",
     "name": {
-      "fa": "مهلت سلامت نسخه تازه عامل",
+      "fa": "مهلت سلامت نسخه‌ی جدید برنامه‌ی رابط دالان",
       "en": "New agent version health time"
     },
     "help": {
-      "fa": "نسخه تازه عامل باید در این مدت وصل شود، وگرنه به نسخه قبلی برمی‌گردد.",
+      "fa": "اگر نسخه‌ی جدید برنامه‌ی رابط دالان در این مدت متصل نشود، برنامه به نسخه‌ی قبلی برمی‌گردد.",
       "en": "A new agent version must connect within this time, or the agent goes back to the one before."
     },
     "unit": "seconds",
@@ -2772,11 +2772,11 @@
   "Sites:AgentUpdateIdleSeconds": {
     "group": "Sites",
     "name": {
-      "fa": "بیکاری پیش از به‌روزرسانی عامل",
+      "fa": "بیکاری پیش از به‌روزرسانی برنامه‌ی رابط دالان",
       "en": "Agent idle before update"
     },
     "help": {
-      "fa": "عامل نسخه تازه را وقتی نصب می‌کند که این مدت هیچ درخواستی به سایت نیامده باشد.",
+      "fa": "برنامه‌ی رابط دالان فقط زمانی نسخه‌ی جدید را نصب می‌کند که در این مدت درخواستی به سایت نرسیده باشد.",
       "en": "The agent installs a new version only after no visitor request for this long."
     },
     "unit": "seconds",
@@ -2792,7 +2792,7 @@
       "en": "Tunnel close wait"
     },
     "help": {
-      "fa": "زمانی که عامل بعد از خداحافظی سرور برای بستن اتصال دارد.",
+      "fa": "مهلت برنامه‌ی رابط دالان برای بستن اتصال پس از دریافت پیام قطع ارتباط از سرور.",
       "en": "Time the agent has to hang up after the server says goodbye."
     },
     "unit": "seconds",
@@ -2808,7 +2808,7 @@
       "en": "Demo link lifetime"
     },
     "help": {
-      "fa": "چند ساعت پیوند نمایشی کار می‌کند.",
+      "fa": "مدت اعتبار پیوند نمایشی، به ساعت.",
       "en": "Hours a demo link works."
     },
     "unit": "hours",
@@ -2872,7 +2872,7 @@
       "en": "Requests shown per site"
     },
     "help": {
-      "fa": "تعداد آخرین درخواست‌های هر سایت که صاحب آن در صفحه‌ی همان برنامه می‌بیند (راهنما فقط ۱۰ تای آخر را نشان می‌دهد). فقط در حافظه نگه داشته می‌شود.",
+      "fa": "تعداد درخواست‌های اخیر هر سایت که صاحب آن در صفحه‌ی برنامه می‌بیند. راهنما فقط ۱۰ درخواست آخر را نشان می‌دهد. این اطلاعات فقط در حافظه نگهداری می‌شوند.",
       "en": "How many of the last requests of each site its owner sees on the app's page (the guide shows only the last 10). Kept in memory only."
     },
     "unit": "requests",
@@ -2888,7 +2888,7 @@
       "en": "Requests per page"
     },
     "help": {
-      "fa": "بیشترین تعداد درخواستی که سرور در یک پاسخ برای یک سایت می‌دهد؛ یک صفحه از کارت «درخواست‌ها» در صفحه‌ی برنامه.",
+      "fa": "حداکثر تعداد درخواست‌های یک سایت در هر پاسخ سرور. هر پاسخ یک صفحه از بخش «درخواست‌ها» را تشکیل می‌دهد.",
       "en": "The most requests of a site the server gives in one answer; one page of the Requests card on the app's page."
     },
     "unit": "requests",
@@ -2916,11 +2916,11 @@
   "Sites:PasskeyQrMinutes": {
     "group": "Sites",
     "name": {
-      "fa": "عمر QR دستگاه تازه",
+      "fa": "عمر QR دستگاه جدید",
       "en": "New device QR lasts"
     },
     "help": {
-      "fa": "مدتی که QR صفحه‌ی «افزودن دستگاه»، پیوندی که با رمز کامپیوتر ساخته می‌شود و کد تأیید یک کامپیوتر تازه کار می‌کنند.",
+      "fa": "مدت اعتبار کد QR در صفحه‌ی «افزودن دستگاه»، پیوند ساخته‌شده با رمز کامپیوتر و کد تأیید کامپیوتر جدید.",
       "en": "How long the QR of the Add a device page, a link made with the computer's proof, and a new computer's approval code work."
     },
     "unit": "minutes",
@@ -2952,7 +2952,7 @@
       "en": "Fresh passkey for sensitive paths"
     },
     "help": {
-      "fa": "در مسیرهای حساسی که صاحب سایت تعیین کرده، ورودی که از این قدیمی‌تر است دوباره کلید عبور می‌خواهد.",
+      "fa": "در مسیرهای حساس تعیین‌شده توسط صاحب سایت، اگر از آخرین ورود بیش از این مدت گذشته باشد، تأیید دوباره با کلید عبور لازم است.",
       "en": "On the sensitive paths the owner chose, a login older than this asks for the passkey again."
     },
     "unit": "minutes",
@@ -3000,7 +3000,7 @@
       "en": "Fresh login to add a passkey"
     },
     "help": {
-      "fa": "برای «افزودن این دستگاه»، ورود صاحب سایت به دالان در این مرورگر باید از این تازه‌تر باشد؛ وگرنه دوباره وارد می‌شود.",
+      "fa": "اگر از آخرین ورود صاحب سایت به دالان در این مرورگر بیش از این مدت گذشته باشد، برای افزودن دستگاه باید دوباره وارد شود.",
       "en": "For \"Add this device\", the owner's Dalan login in this browser must be newer than this; else they log in again."
     },
     "unit": "minutes",
@@ -3016,7 +3016,7 @@
       "en": "Remember a device with a passkey"
     },
     "help": {
-      "fa": "مرورگری که با کلید عبور وارد شده تا این مدت به خاطر می‌ماند: اگر روزی کلید عبور پیدا نشد یا لغو شد، صفحه «دوباره» را نشان می‌دهد و به ورود دالان نمی‌رود. فقط یک نشانه است و سایت را باز نمی‌کند.",
+      "fa": "مرورگر تا این مدت به‌عنوان دستگاه دارای کلید عبور شناخته می‌شود. اگر کلید عبور پیدا نشود یا لغو شود، گزینه‌ی تلاش دوباره نمایش داده می‌شود و مرورگر به صفحه‌ی ورود دالان نمی‌رود. این نشانه به‌تنهایی دسترسی به سایت نمی‌دهد.",
       "en": "How long a browser that used a passkey is remembered: when a try finds no passkey or is cancelled, the page offers Try again instead of going to the Dalan login. Only a hint; it opens nothing."
     },
     "unit": "days",
@@ -3032,7 +3032,7 @@
       "en": "Passkey tries per minute"
     },
     "help": {
-      "fa": "بیشترین درخواست ورود یا افزودن کلید عبور از یک نشانی در هر دقیقه.",
+      "fa": "حداکثر تعداد درخواست‌های ورود یا افزودن کلید عبور از هر نشانی در دقیقه.",
       "en": "The most passkey login or add calls from one address in a minute."
     },
     "unit": "requests",
@@ -3060,11 +3060,11 @@
   "Sites:MaxAnswerMb": {
     "group": "Sites",
     "name": {
-      "fa": "اندازه پاسخ سایت",
+      "fa": "اندازه‌ی پاسخ سایت",
       "en": "Site answer size"
     },
     "help": {
-      "fa": "بیشترین اندازه پاسخ جریانی یک سایت.",
+      "fa": "بیشترین اندازه‌ی پاسخ جریانی یک سایت.",
       "en": "The largest streamed answer of a site."
     },
     "unit": "MB",
@@ -3076,11 +3076,11 @@
   "Sites:MaxBodyMb": {
     "group": "Sites",
     "name": {
-      "fa": "اندازه درخواست سایت",
+      "fa": "اندازه‌ی درخواست سایت",
       "en": "Site request size"
     },
     "help": {
-      "fa": "بیشترین اندازه درخواستی که بازدیدکننده به سایت می‌فرستد.",
+      "fa": "بیشترین اندازه‌ی درخواستی که بازدیدکننده به سایت می‌فرستد.",
       "en": "The largest request a visitor may send to a site."
     },
     "unit": "MB",
@@ -3092,11 +3092,11 @@
   "Sites:MaxDemosPerBuilder": {
     "group": "Sites",
     "name": {
-      "fa": "نمایشی برای هر سازنده",
+      "fa": "پیوند نمایشی برای هر توسعه‌دهنده",
       "en": "Demos per builder"
     },
     "help": {
-      "fa": "تعداد پیوند نمایشی که هر سازنده می‌تواند داشته باشد.",
+      "fa": "تعداد پیوند نمایشی که هر توسعه‌دهنده می‌تواند داشته باشد.",
       "en": "Demo links one builder may have."
     },
     "unit": "demos",
@@ -3128,7 +3128,7 @@
       "en": "Site names checked in one question"
     },
     "help": {
-      "fa": "بیشترین نام سایتی که صفحه‌ی کنسول در یک بار می‌پرسد آزاد است یا نه.",
+      "fa": "حداکثر تعداد نام‌هایی که کنسول در هر درخواست برای بررسی آزاد بودن به سرور می‌فرستد.",
       "en": "The most site names the console guide asks about at once, to find one that is free."
     },
     "unit": "sites",
@@ -3144,7 +3144,7 @@
       "en": "Site requests per address"
     },
     "help": {
-      "fa": "تعداد درخواست هم‌زمان یک نشانی بازدیدکننده نزد عامل. عدد کم برنامه‌های بزرگ را برای کسانی که نشانی مشترک دارند خراب می‌کند.",
+      "fa": "سقف درخواست‌های هم‌زمان هر نشانی IP در برنامه‌ی رابط دالان. مقدار خیلی کم ممکن است در بارگذاری برنامه‌های بزرگ برای کاربران دارای نشانی مشترک اختلال ایجاد کند.",
       "en": "Requests of one visitor address at the agent at once. Too low breaks big apps for people who share one address."
     },
     "unit": "requests",
@@ -3160,7 +3160,7 @@
       "en": "Site requests in line per address"
     },
     "help": {
-      "fa": "تعداد درخواست یک نشانی که می‌تواند در صف منتظر بماند.",
+      "fa": "حداکثر تعداد درخواست‌هایی که از یک نشانی می‌توانند در صف بمانند.",
       "en": "Requests of one address that may wait in line."
     },
     "unit": "requests",
@@ -3172,11 +3172,11 @@
   "Sites:MaxSitesPerBuilder": {
     "group": "Sites",
     "name": {
-      "fa": "سایت برای هر سازنده",
+      "fa": "سایت برای هر توسعه‌دهنده",
       "en": "Sites per builder"
     },
     "help": {
-      "fa": "تعداد سایتی که هر سازنده می‌تواند داشته باشد.",
+      "fa": "تعداد سایتی که هر توسعه‌دهنده می‌تواند داشته باشد.",
       "en": "Sites one builder may have."
     },
     "unit": "sites",
@@ -3188,11 +3188,11 @@
   "Sites:PollTimeoutSeconds": {
     "group": "Sites",
     "name": {
-      "fa": "انتظار درخواست عامل",
+      "fa": "انتظار درخواست برنامه‌ی رابط دالان",
       "en": "Agent poll wait"
     },
     "help": {
-      "fa": "بیشترین زمانی که درخواست عامل منتظر می‌ماند.",
+      "fa": "حداکثر زمان انتظار برای پاسخ به درخواست برنامه‌ی رابط دالان.",
       "en": "The longest an agent poll waits."
     },
     "unit": "seconds",
@@ -3224,7 +3224,7 @@
       "en": "Reserved site names"
     },
     "help": {
-      "fa": "نام‌هایی که کسی نمی‌تواند بگیرد، جدا شده با ویرگول.",
+      "fa": "نام‌هایی که کسی نمی‌تواند بگیرد، جداشده با ویرگول.",
       "en": "Names nobody may take, comma separated."
     },
     "unit": "",
@@ -3238,7 +3238,7 @@
       "en": "Site address scheme"
     },
     "help": {
-      "fa": "https، یا فقط برای کار محلی http.",
+      "fa": "از https استفاده کنید. http فقط برای اجرای محلی است.",
       "en": "https, or http only for local work."
     },
     "unit": "",
@@ -3248,11 +3248,11 @@
   "Sites:SessionIdleSeconds": {
     "group": "Sites",
     "name": {
-      "fa": "بیکاری عامل",
+      "fa": "بیکاری برنامه‌ی رابط دالان",
       "en": "Agent idle limit"
     },
     "help": {
-      "fa": "نشست عاملی که این مدت نشانه‌ای از زنده بودن ندارد بسته می‌شود.",
+      "fa": "اگر برنامه‌ی رابط دالان در این مدت نشانه‌ای از فعالیت نفرستد، نشست آن بسته می‌شود.",
       "en": "An agent session with no sign of life this long is closed."
     },
     "unit": "seconds",
@@ -3264,11 +3264,11 @@
   "Sites:StreamChunkKb": {
     "group": "Sites",
     "name": {
-      "fa": "اندازه هر بخش پاسخ",
+      "fa": "اندازه‌ی هر بخش پاسخ",
       "en": "Answer part size"
     },
     "help": {
-      "fa": "اندازه هر بخش از پاسخ جریانی سایت.",
+      "fa": "اندازه‌ی هر بخش از پاسخ جریانی سایت.",
       "en": "Size of one part of a streamed site answer."
     },
     "unit": "KB",
@@ -3284,7 +3284,7 @@
       "en": "Answer parts on the way"
     },
     "help": {
-      "fa": "تعداد بخش‌های پاسخ جریانی که هم‌زمان در راه هستند.",
+      "fa": "تعداد بخش‌های پاسخ جریانی که هم‌زمان در حال انتقال‌اند.",
       "en": "Parts of a streamed answer that may be on the way at once."
     },
     "unit": "parts",
@@ -3300,7 +3300,7 @@
       "en": "Tunnel address"
     },
     "help": {
-      "fa": "نشانی‌ای که عامل به آن وصل می‌شود. مقدار اشتباه همه سایت‌ها را از کار می‌اندازد.",
+      "fa": "نشانی اتصال برنامه‌ی رابط دالان. اگر این مقدار اشتباه باشد، همه‌ی سایت‌ها از دسترس خارج می‌شوند.",
       "en": "The address the agent connects to. A wrong value stops every site."
     },
     "unit": "",
@@ -3310,11 +3310,11 @@
   "Sites:WebSocketPingSeconds": {
     "group": "Sites",
     "name": {
-      "fa": "فاصله پینگ عامل",
+      "fa": "فاصله‌ی پینگ برنامه‌ی رابط دالان",
       "en": "Agent ping every"
     },
     "help": {
-      "fa": "هر چند وقت سرور اتصال عامل را پینگ کند.",
+      "fa": "فاصله‌ی ارسال پینگ از سرور به برنامه‌ی رابط دالان.",
       "en": "How often the server pings an agent connection."
     },
     "unit": "seconds",
@@ -3330,7 +3330,7 @@
       "en": "Email link life"
     },
     "help": {
-      "fa": "مدتی که لینک تأیید ایمیل کار می‌کند. هر لینک فقط یک بار کار می‌کند.",
+      "fa": "مدت اعتبار لینک تأیید ایمیل. هر لینک یک‌بارمصرف است.",
       "en": "Time an email verification link works. Each link works only once."
     },
     "unit": "hours",
@@ -3346,7 +3346,7 @@
       "en": "Revoke link life"
     },
     "help": {
-      "fa": "مدتی که لینک هشدار امنیتی برای بستن همه‌ی نشست‌ها کار می‌کند. هر لینک فقط یک بار کار می‌کند.",
+      "fa": "مدت اعتبار لینک بستن همه‌ی نشست‌ها در هشدار امنیتی. هر لینک یک‌بارمصرف است.",
       "en": "Time the link of a security alert can end every session. Each link works only once."
     },
     "unit": "hours",
@@ -3362,7 +3362,7 @@
       "en": "Known devices per user"
     },
     "help": {
-      "fa": "ورود از این تعداد مرورگر آخرِ کاربر هشدار ندارد؛ ورود از مرورگری دیگر هشدار امنیتی می‌فرستد.",
+      "fa": "برای ورود از این تعداد مرورگر اخیر کاربر هشداری ارسال نمی‌شود. ورود از مرورگرهای دیگر با هشدار امنیتی همراه است.",
       "en": "A login from one of the user's newest browsers sends no alert; a login from another browser sends a security alert."
     },
     "unit": "devices",
@@ -3378,7 +3378,7 @@
       "en": "National id check for sites"
     },
     "help": {
-      "fa": "روشن: ساختن سایت کد ملی‌ای می‌خواهد که مال صاحب شماره‌ی موبایل باشد. تا وقتی سرویس استعلام وصل نشده، همه قبول می‌شوند.",
+      "fa": "اگر این گزینه فعال باشد، کد ملی برای ساخت سایت باید به صاحب شماره‌ی موبایل تعلق داشته باشد. تا پیش از اتصال سرویس استعلام، همه‌ی درخواست‌ها پذیرفته می‌شوند.",
       "en": "On: a site needs a national id that belongs to the owner of the mobile number. Until a check service is set, every id passes."
     },
     "unit": "",
@@ -3408,7 +3408,7 @@
       "en": "Sign-up fields"
     },
     "help": {
-      "fa": "آنچه حساب تازه در اولین ورود با کد می‌دهد، با کاما جدا شده: username، password، contact. خالی یعنی فقط نام.",
+      "fa": "اطلاعات لازم برای حساب جدید در اولین ورود با کد. مقادیر username، password و contact را با ویرگول انگلیسی جدا کنید. اگر این کادر خالی باشد، فقط نام درخواست می‌شود.",
       "en": "What a new account gives at its first code login, comma separated: username, password, contact. Empty means only the name."
     },
     "unit": "",
@@ -3422,7 +3422,7 @@
       "en": "Own domains for sites"
     },
     "help": {
-      "fa": "سازنده‌ها می‌توانند دامنه‌ی خودشان را به سایت‌شان وصل کنند. خاموش: هیچ دامنه‌ای افزوده، بررسی یا باز نمی‌شود.",
+      "fa": "توسعه‌دهندگان می‌توانند دامنه‌ی خود را به سایتشان وصل کنند. اگر این گزینه غیرفعال باشد، امکان افزودن، بررسی یا باز کردن دامنه‌ی شخصی وجود ندارد.",
       "en": "Builders may point their own domain at their site. Off: no own domain is added, checked or served."
     },
     "unit": "",
@@ -3452,7 +3452,7 @@
       "en": "Recheck own domains every"
     },
     "help": {
-      "fa": "هر دامنه‌ی فعال پس از این مدت دوباره بررسی می‌شود؛ اگر رکوردهایش رفته باشد، از کار می‌افتد و به صاحبش خبر داده می‌شود.",
+      "fa": "هر دامنه‌ی فعال پس از این مدت دوباره بررسی می‌شود. اگر رکوردهای آن حذف شده باشند، دامنه غیرفعال می‌شود و به صاحبش اطلاع می‌دهیم.",
       "en": "Each active own domain is checked again after this time; if its records are gone it stops and its owner is told."
     },
     "unit": "hours",
@@ -3500,7 +3500,7 @@
       "en": "DNS servers for checks"
     },
     "help": {
-      "fa": "نشانی سرورهای DNS برای بررسی دامنه‌ها، جدا شده با ویرگول (مانند 8.8.8.8,1.1.1.1). خالی: DNS خود سرور.",
+      "fa": "نشانی سرورهای DNS را با ویرگول انگلیسی جدا کنید (مانند 8.8.8.8,1.1.1.1). اگر این کادر خالی باشد، از DNS خود سرور استفاده می‌شود.",
       "en": "DNS servers for the domain checks, comma separated (for example 8.8.8.8,1.1.1.1). Empty: the server's own."
     },
     "unit": "",
@@ -3514,7 +3514,7 @@
       "en": "HTTPS certificate check"
     },
     "help": {
-      "fa": "نشانی و درگاه پراکسی جلویی (مانند 127.0.0.1:443) برای دیدن گواهی HTTPS دامنه‌ی شخصی. خالی: بررسی نمی‌شود.",
+      "fa": "نشانی و پورت پراکسی ورودی برای بررسی گواهی HTTPS دامنه‌ی شخصی (مانند 127.0.0.1:443). اگر این کادر خالی باشد، گواهی بررسی نمی‌شود.",
       "en": "Address and port of the front proxy (like 127.0.0.1:443) to see an own domain's HTTPS certificate. Empty: not checked."
     },
     "unit": "",

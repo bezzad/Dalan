@@ -36,6 +36,14 @@ export function selectVisualCases(paths, area = "auto") {
 
   const cases = new Set();
   for (const path of paths) {
+    if (path === "client/src/i18n.ts") {
+      for (const area of ["dashboard", "auth", "chat", "support", "guides"]) {
+        casesByArea[area].forEach(name => cases.add(name));
+      }
+    }
+    if (path === "client/src/pages.ts" || path === "client/src/consent.ts") {
+      for (const name of ["privacy-preferences", "about", "privacy", "faq", "changelog", "contact"]) cases.add(name);
+    }
     if (/^client\/src\/(authorize|loginApps|oauthApps)\.ts$/.test(path)) cases.add("authorize-app");
     if (/^client\/src\/(appPage|oauthCard|oauthPolicy)\.ts$/.test(path)) cases.add("dashboard-login");
     if (/^client\/src\/(loginApps|oauthApps|oauthCard|oauthPolicy)\.ts$/.test(path)) {

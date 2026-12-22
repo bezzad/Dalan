@@ -46,8 +46,8 @@ internal sealed partial class AgentReports(
 
         // AGT-27: the owner hears of a blocked update; the agent keeps its old version.
         if (report.Result == "blocked")
-            await inbox.AddAsync(ownerUserId, $"به‌روزرسانی عامل دالان به {report.AgentVersion} انجام نشد",
-                "فایل نسخه تازه پس از دانلود پاک شد؛ شاید آنتی‌ویروس آن را برداشته است. عامل با نسخه قبلی کار می‌کند. " +
+            await inbox.AddAsync(ownerUserId, $"به‌روزرسانی برنامه‌ی رابط دالان به نسخه‌ی {report.AgentVersion} انجام نشد",
+                "فایل نسخه‌ی جدید پس از دانلود حذف شد. ممکن است آنتی‌ویروس آن را حذف کرده باشد. برنامه‌ی رابط دالان همچنان با نسخه‌ی قبلی کار می‌کند. " +
                 "The new agent file was removed after the download, maybe by an antivirus; the agent keeps its old version.",
                 null, cancellationToken);
 
@@ -71,9 +71,9 @@ internal sealed partial class AgentReports(
         if (halted == 0) return;
         var percent = Percent(failures, tries);
         foreach (var admin in await users.AdminIdsAsync(cancellationToken))
-            await inbox.AddAsync(admin, $"انتشار عامل {version} متوقف شد",
+            await inbox.AddAsync(admin, $"انتشار نسخه‌ی {version} برنامه‌ی رابط دالان متوقف شد",
                 string.Create(CultureInfo.InvariantCulture,
-                    $"{percent}٪ از {tries} به‌روزرسانی شکست خورد. در نمای کلی پنل مدیر می‌توانید دوباره آن را آغاز کنید. " +
+                    $"{percent}٪ از {tries} به‌روزرسانی ناموفق بود. در بخش «نمای کلی» پنل مدیریت می‌توانید انتشار را از سر بگیرید. " +
                     $"{percent}% of {tries} updates failed; start it again in the admin overview."),
                 "/dashboard/admin", cancellationToken);
     }

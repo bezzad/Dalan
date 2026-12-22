@@ -26,8 +26,8 @@
     return json;
   }
   const failed = failure => failure && failure.error === "too_many_attempts"
-    ? t("تلاش‌ها زیاد بود. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.")
-    : t("نشد. دوباره تلاش کنید.", "It did not work. Try again.");
+    ? t("تعداد تلاش‌ها از حد مجاز گذشت. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.")
+    : t("درخواست انجام نشد. دوباره تلاش کنید.", "It did not work. Try again.");
 
   function tick() {
     const ms = end - Date.now();
@@ -63,20 +63,20 @@
 
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(url); toast(t("پیوند کپی شد.", "The link is copied."), "ok"); }
-    catch { toast(t("کپی نشد. پیوند را با دست کپی کنید.", "Could not copy. Copy the link by hand."), "error"); }
+    catch { toast(t("کپی خودکار انجام نشد. پیوند را دستی کپی کنید.", "Could not copy. Copy the link by hand."), "error"); }
   });
   again.addEventListener("click", () => fresh(true));
 
   async function send() {
     const typed = code.value.trim();
-    if (!/^[0-9]{6}$/.test(typed)) { toast(t("کد شش رقمی را بزنید.", "Type the six-digit code."), "error"); code.focus(); return; }
+    if (!/^[0-9]{6}$/.test(typed)) { toast(t("کد شش‌رقمی را وارد کنید.", "Type the six-digit code."), "error"); code.focus(); return; }
     approve.disabled = true;
     try {
       const ok = await post("/.dalan/passkey/approve", { code: typed });
       toast(t("کامپیوتر «" + ok.site + "» تأیید شد.", "The computer of «" + ok.site + "» is approved."), "ok");
       code.value = "";
     } catch (failure) {
-      if (failure && failure.error === "code_not_found") toast(t("این کد پیدا نشد یا وقتش گذشته است.", "This code was not found, or it is too old."), "error");
+      if (failure && failure.error === "code_not_found") toast(t("این کد پیدا نشد یا مهلت آن تمام شده است.", "This code was not found, or it is too old."), "error");
       else toast(failed(failure), "error");
     } finally { approve.disabled = false; }
   }

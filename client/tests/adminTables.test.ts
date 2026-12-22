@@ -81,8 +81,8 @@ test("CLI-99 Restore needs the word RESTORE and asks first; it says everyone log
   assert.match(admin, /!restoreAllowed\(word\.value\) \|\| !await ask\(t, t\("restoreConfirm"\), "restore", true\)/);
   assert.match(admin, /class: "card danger column"/);
   const i18n = source("i18n.ts");
-  assert.match(i18n, /restoreNote: ".*خود شما هم.*دوباره وارد شوند/);
-  assert.match(i18n, /restoreNote: ".*everyone, you too, logs in again/);
+  assert.match(i18n, /restoreNote: ".*از جمله شما.*دوباره وارد شوند/);
+  assert.match(i18n, /restoreNote: ".*Everyone, including you, must log in again/);
   const api = source("api.ts");
   assert.match(api, /"\/api\/admin\/backups\/upload"/);
   assert.match(api, /`\/api\/admin\/backups\/\$\{encodeURIComponent\(name\)\}\/restore`, \{ confirm \}/);

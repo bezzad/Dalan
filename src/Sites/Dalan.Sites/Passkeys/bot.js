@@ -10,7 +10,7 @@
     history.replaceState(null, "", location.pathname);
   } else token = sessionStorage.getItem(key) || "";
   const say = (fa, en) => { error.textContent = fa + " · " + en; };
-  if (!token) return say("این تأیید استفاده شده یا منقضی شده است. دوباره از دالان شروع کنید.", "This check was used or is too old. Start it again in Dalan.");
+  if (!token) return say("این درخواست تأیید قبلاً استفاده شده یا مهلت آن تمام شده است. در دالان دوباره اقدام کنید.", "This check was used or is too old. Start it again in Dalan.");
   const login = fresh => location.replace("/.dalan/passkey?r=" + encodeURIComponent("/.dalan/passkey/bot") + (fresh ? "&fresh=1" : ""));
   fetch("/.dalan/passkey/bot", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
     .then(async answer => {
@@ -21,8 +21,8 @@
       }
       if (json.error === "passkey_required") return login(false);
       if (json.error === "fresh_passkey_required") return login(true);
-      if (json.error === "too_many_attempts") return say("تلاش‌ها زیاد بود. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
+      if (json.error === "too_many_attempts") return say("تعداد تلاش‌ها از حد مجاز گذشت. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
       sessionStorage.removeItem(key);
-      say("این تأیید استفاده شده یا منقضی شده است. دوباره از دالان شروع کنید.", "This check was used or is too old. Start it again in Dalan.");
-    }, () => say("نشد. دوباره تلاش کنید.", "It did not work. Try again."));
+      say("این درخواست تأیید قبلاً استفاده شده یا مهلت آن تمام شده است. در دالان دوباره اقدام کنید.", "This check was used or is too old. Start it again in Dalan.");
+    }, () => say("درخواست انجام نشد. دوباره تلاش کنید.", "It did not work. Try again."));
 })();
