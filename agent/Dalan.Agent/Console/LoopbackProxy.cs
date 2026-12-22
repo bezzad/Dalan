@@ -10,9 +10,10 @@ public sealed class LoopbackProxy : IDisposable
 {
     readonly TcpListener listener = new(IPAddress.Loopback, 0);
     readonly CancellationTokenSource stop = new();
-    public volatile Uri? Target;
+    volatile Uri? target;
+    public Uri? Target { get => target; set => target = value; }
     /// <summary>CON-372: Stop was pressed: whoever still has this address goes straight out.</summary>
-    public volatile bool Direct;
+    public bool Direct { get; set; }
     public string Address => $"{(Target?.Scheme is { } scheme && scheme.StartsWith("socks") ? scheme : "http")}://{listener.LocalEndpoint}";
 
     public LoopbackProxy()
@@ -28,7 +29,7 @@ public sealed class LoopbackProxy : IDisposable
             while (!token.IsCancellationRequested)
             {
                 var client = await listener.AcceptTcpClientAsync(token);
-                if (Target is { } target) _ = Relay(client, target, token);
+                if (target is { } to) _ = Relay(client, to, token);
                 else client.Dispose();
             }
         }
