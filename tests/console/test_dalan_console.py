@@ -1326,6 +1326,187 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
 
+    def codex_thread_run(self, main, title, task):
+        """Hand `task` to a new Codex thread of `main`, wait for its report; the run's log line of the fake codex."""
+        (TMP / "codex.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": os.urandom(4).hex(), "text": f"thread {title}|{task}"})
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and f'The thread "{title}" is done' in e.get("text", ""), timeout=30)
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        return next(x for x in codex_log() if task in x.get("prompt", "") and "--ephemeral" not in x["argv"])
+
+    @staticmethod
+    def profile_of(argv):
+        """{path: access} and the whole text of the permission profile a Codex thread was started with."""
+        import tomllib
+        over = [argv[i + 1] for i, a in enumerate(argv) if a == "-c"]
+        text = next(o for o in over if o.startswith("permissions."))
+        profile = next(iter(tomllib.loads(text)["permissions"].values()))
+        return over, profile
+
+    # Rule: CON-422
+    def test_a_codex_thread_may_use_git_and_the_network_and_other_codex_chats_may_not(self):
+        main = "fa22fa22-1222-cccc-dddd-eeeeeeeeeeee"
+        repo = TMP / "gitwork"
+        linked = TMP / "gitlinked"  # a project folder that is itself a worktree of another repository
+        base = TMP / "gitbase"
+        run = lambda *a, cwd: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True)
+        for d in (repo, base):
+            d.mkdir()
+            run("init", "-q", cwd=d)
+            (d / ".git/hooks").mkdir(exist_ok=True)
+            run("commit", "-q", "--allow-empty", "-m", "a", cwd=d)
+        run("worktree", "add", "-q", "--detach", str(linked), cwd=base)
+        fake_repo = TMP / "gitforged"  # its .git file names a repository that does not know it
+        fake_repo.mkdir()
+        (fake_repo / ".git").write_text(f"gitdir: {OUTSIDE}\n")
+        (OUTSIDE / "HEAD").write_text("ref: x")
+        (OUTSIDE / "objects").mkdir(exist_ok=True)
+        (PC_CODEX).mkdir(exist_ok=True)
+        auth = PC_CODEX / "auth.json"
+        had = auth.exists()
+        if not had:
+            auth.write_text("{}")
+        self.assertEqual(cli("projects", "add", "gitwork", str(repo), str(linked), str(fake_repo))[0], 0)
+        transcript(main, repo, "plan git work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_engine": "codex", "thread_model": "default"})
+        try:
+            got = self.codex_thread_run(main, "Push it", "push the branch")
+            argv = got["argv"]
+            self.assertNotIn("-s", argv)  # the old sandbox flag would win over the profile
+            over, profile = self.profile_of(argv)
+            self.assertIn('default_permissions="dalan-thread"', over)
+            self.assertIn('approval_policy="never"', over)
+            self.assertEqual((profile["extends"], profile["network"]), (":workspace", {"enabled": True}))
+            fs = profile["filesystem"]
+            self.assertEqual((fs[str(repo / ".git")], fs[str(repo / ".git/hooks")]), ("write", "read"))
+            self.assertEqual((fs[str(base / ".git")], fs[str(base / ".git/worktrees/gitlinked")]), ("write", "write"))
+            self.assertEqual({k for k, v in fs.items() if v == "write"}, {str(repo / ".git"), str(base / ".git"), str(base / ".git/worktrees/gitlinked")})
+            self.assertEqual((fs[str(CONSOLE)], fs[str(auth)]), ("deny", "deny"))  # never the console's folder or a sign-in
+            if sys.platform == "linux":
+                self.assertTrue(got["ssh"].startswith("ssh -F "), got["ssh"])
+            # a named account's own Codex home stays open, its sign-in and the rest of the console's folder do not
+            self.post("/api/codex-accounts/add", {"name": "gitacc", "way": "key", "key": "sk-proj-" + "g" * 30})
+            self.quota("gitacc", {"result": {"rateLimits": {"primary": {"windowDurationMins": 300, "usedPercent": 5, "resetsAt": int(time.time()) + 3600}}}})
+            self.post("/api/settings", {"default_codex_account": "gitacc", "quota_fresh": 1})
+            _, profile = self.profile_of(self.codex_thread_run(main, "Push two", "push another branch")["argv"])
+            fs, own = profile["filesystem"], CONSOLE / "codex/gitacc"
+            self.assertEqual((fs[str(own / "auth.json")], fs[str(CONSOLE / "store")], fs[str(CONSOLE / "key")]), ("deny",) * 3)
+            self.assertFalse({str(own), str(own.parent), str(CONSOLE)} & set(fs))
+            self.post("/api/settings", {"default_codex_account": "pc", "quota_fresh": 600})
+            # the owner's own Codex chat keeps the plain sandbox
+            (TMP / "codex.log").write_text("")
+            s, _, _ = self.chat(cwd=str(repo), account="pc", engine="codex", model="default")
+            try:
+                s.until(lambda e: e.get("t") == "state")
+                s.send({"t": "send", "text": "hello there"})
+                s.until(lambda e: e.get("t") == "done")
+            finally:
+                s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            argv = next(x["argv"] for x in codex_log() if "hello there" in x.get("prompt", ""))
+            self.assertEqual(argv[argv.index("-s") + 1], "workspace-write")
+            self.assertFalse(any("permissions" in a for a in argv))
+            # a Codex too old for the profile keeps it too
+            (TMP / "codex-version").write_text("0.170.0")
+            os.utime(TMP / "bin/codex")
+            argv = self.codex_thread_run(main, "Push old", "push with an old codex")["argv"]
+            self.assertEqual(argv[argv.index("-s") + 1], "workspace-write")
+        finally:
+            (TMP / "codex-version").unlink(missing_ok=True)
+            os.utime(TMP / "bin/codex", (time.time() + 5, time.time() + 5))
+            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude", "quota_fresh": 600})
+            self.post("/api/codex-accounts/remove", {"name": "gitacc"})
+            cli("projects", "remove", "gitwork")
+            (OUTSIDE / "HEAD").unlink()
+            (OUTSIDE / "objects").rmdir()
+            if not had:
+                auth.unlink()
+
+    # Rule: CON-423
+    def test_a_thread_hands_its_files_to_the_main_session_wherever_it_made_them(self):
+        main, other = "fa33fa33-1222-cccc-dddd-eeeeeeeeeeee", "fa44fa44-1222-cccc-dddd-eeeeeeeeeeee"
+        repo = TMP / "handwork"
+        repo.mkdir()
+        tree = TMP / "handtree"  # a worktree outside the project folder, as a thread makes one in /tmp
+        for a in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "a"], ["worktree", "add", "-q", "--detach", str(tree)]):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, check=True, capture_output=True)
+        self.assertEqual(cli("projects", "add", "handwork", str(repo))[0], 0)
+        transcript(main, repo, "plan the handoff")
+        transcript(other, WORK, "another project")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_mode": "acceptEdits"})
+        h, csrf = self.login()
+        FILES.mkdir(parents=True, exist_ok=True)
+        loose = FILES / "site.patch"  # what a Codex thread did: straight into the shared files folder
+        loose.write_bytes(b"diff --git a b\n")
+        (tree / "notes.txt").write_bytes(b"made in the worktree")
+        (tree / ".env").write_text("SECRET=1")
+        (tree / "out.txt").symlink_to(OUTSIDE / "hand.txt")
+        (OUTSIDE / "hand.txt").write_text("outside")
+        (FILES / "leak.txt").unlink(missing_ok=True)
+        (FILES / "leak.txt").symlink_to(OUTSIDE / "hand.txt")
+        line = lambda p: "\\n[[console:attachment]] " + json.dumps({"path": str(p)})
+        s, _, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            copies = {}
+            for n, (title, path, data) in enumerate((("Patch", loose, b"diff --git a b\n"), ("Notes", tree / "notes.txt", b"made in the worktree"))):
+                s.send({"t": "send", "id": f"ho{n}", "text": f"thread {title}|handoff{n} attach {path}"})
+                got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"), timeout=30)
+                self.assertEqual([(f["name"], f["from"]) for f in got["files"]], [(path.name, title)])
+                self.assertEqual(self.req("GET", "/" + got["files"][0]["link"], h)[2], data)  # the owner has it
+                told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and f'The thread "{title}" is done' in e.get("text", ""), timeout=30)
+                self.assertIn(f"Attached file: {path.name}", told["text"])
+                self.assertNotIn(str(FILES), json.dumps(told))  # the page never sees the real path
+                s.until(lambda e: e.get("t") == "done")
+                copies[title] = FILES / got["files"][0]["id"] / path.name
+                self.assertEqual(copies[title].read_bytes(), data)  # the main session has its own copy to read
+                heard = [str((x.get("message") or {}).get("content", "")) for x in fake_log()]
+                self.assertTrue(any(f"Attached file: {copies[title]}" in x for x in heard))
+            # the main session gives that copy on, and hands it to another thread, which may give it too
+            s.send({"t": "send", "id": "ho5", "text": "say Here" + line(copies["Notes"])})
+            said, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "Here")
+            self.assertEqual([f["name"] for f in said["files"]], ["notes.txt"])
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "Delivered: notes.txt" in e.get("text", ""))
+            s.until(lambda e: e.get("t") == "done")
+            s.send({"t": "send", "id": "ho6", "text": f"thread Second|handoff6 attach {copies['Patch']}"})
+            got, _ = s.until(lambda e: e.get("t") == "assistant" and e.get("files"), timeout=30)
+            self.assertEqual([(f["name"], f["from"]) for f in got["files"]], [("site.patch", "Second")])
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and 'The thread "Second" is done' in e.get("text", ""), timeout=30)
+            s.until(lambda e: e.get("t") == "done")
+            cards = self.req("GET", f"/api/threads?sid={main}", h)[2].decode()
+            self.assertNotIn(str(copies["Patch"]), cards)
+            # secrets, symlinks and made-up store folders are still refused
+            bad = [(tree / ".env", "secret"), (tree / "out.txt", "allowed folders"), (FILES / "leak.txt", "allowed folders"),
+                   (FILES / ".." / "console-files" / "0123456789abcdef" / "x.txt", "never registered"), (TMP / "handwork-other.txt", "allowed folders")]
+            s.send({"t": "send", "id": "ho7", "text": "say Nope" + "".join(line(p) for p, _ in bad)})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "NOT delivered" in e.get("text", ""))
+            self.assertEqual(told["text"].count("NOT delivered"), len(bad))
+            for _, why in bad:
+                self.assertIn(why, told["text"])
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        # a chat of another project gets neither the stored copy nor the other project's worktree
+        s, _, _ = self.chat(sid=other, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "ho8", "text": "say Mine" + line(copies["Notes"]) + line(tree / "notes.txt")})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "NOT delivered" in e.get("text", ""))
+            self.assertIn("belongs to a different chat", told["text"])
+            self.assertIn("outside the allowed folders", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            loose.unlink(missing_ok=True)
+            (FILES / "leak.txt").unlink(missing_ok=True)
+            cli("projects", "remove", "handwork")
+
     # Rule: CON-382
     def test_every_engine_is_told_to_give_files_with_the_attachment_line(self):
         s, _, _ = self.chat(sid=SID, account="pc")

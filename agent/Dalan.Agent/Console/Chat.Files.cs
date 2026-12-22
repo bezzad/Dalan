@@ -6,6 +6,7 @@ namespace Dalan.WebConsole;
 sealed partial class Chat
 {
     readonly List<string> attachmentResults = new();
+    readonly List<string> handed = new();  // CON-423: the files this thread's turn gave, as its main session reads them
     int attachmentCount;
     bool attachmentReceipt;  // a receipt is part of the same thread task as the answer with files
 
@@ -123,6 +124,7 @@ sealed partial class Chat
                 {
                     main = Sessions.Latest(main);
                     Files.Bind(entry.Str("id"), main);
+                    if (Files.Share(cfg, entry)) handed.Add(Files.AttachedLine(entry));  // CON-423: the main session reads it too
                     Notice(main, new JsonObject { ["t"] = "assistant", ["text"] = "", ["files"] = new JsonArray((JsonNode)Files.View(entry, title)) });
                 }
             }
