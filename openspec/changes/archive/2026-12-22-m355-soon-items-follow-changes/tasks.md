@@ -11,5 +11,5 @@
 - [x] 2.4 docs/DESIGN.md, docs/UI.md, docs/TESTING.md
 
 ## 3. Proof
-- [ ] 3.1 CI green, diff and `ui-test` reviewed, merged, live site checked
-- [ ] 3.2 A pull request that only archives a plan is red
+- [x] 3.1 CI green, diff and `ui-test` reviewed, merged (PR 724), live v1.407.0 checked
+- [x] 3.2 A pull request that only archived m357 was red (PR 725, closed)

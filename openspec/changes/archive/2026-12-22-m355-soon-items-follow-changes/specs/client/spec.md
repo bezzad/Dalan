@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-37 What you get
-The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. The first three SHALL list only built things. In the fourth, a built item SHALL have no mark, and an item that is not built SHALL be marked "soon" and SHALL name the change that will build it: a folder in `openspec/changes`, not in its archive, the same in Persian and English. CI SHALL fail on every pull request while a soon item names a missing or archived change. No text SHALL say what Dalan does not offer, or "tunnel".
+The landing page SHALL have a "What you get" section after the plans: four groups in order (bot relay, users and safety, tools for builders, sites and gateway), each with a title, a short text and a list. An item with no mark SHALL be built. An item that is not built SHALL be marked "soon", only in the fourth group, and SHALL name the open change in `openspec/changes` that will build it. No text SHALL say what Dalan does not offer, or "tunnel".
 
 #### Scenario: Ready and soon
 - **WHEN** the groups are read in Persian or English

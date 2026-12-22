@@ -35,12 +35,17 @@ The gate SHALL be `scripts/ci.sh`, with every step of the GitHub workflow `pr-ch
 - **THEN** `pr-checks` does not start
 
 ### Requirement: DEL-02 Every rule has a test
-CI SHALL fail when a rule ID in a requirement name in `openspec/specs` or in an active change has no test that names that ID. Server tests are under `tests/`, client tests under `client/tests/`.
+CI SHALL fail when a rule ID in a requirement name in `openspec/specs` or in an active change has no test that names that ID. Server tests are under `tests/`, client tests under `client/tests/`. An active change whose `proposal.md` has the line `Status: plan only` is not built yet: the check SHALL skip its rules and print its name. In the archive or in `openspec/specs` its rules SHALL need tests.
 
 #### Scenario: Rule without a test
 - **GIVEN** a spec has requirement `OPS-99 Something`
 - **WHEN** no file under `tests/` or `client/tests/` contains `OPS-99`
 - **THEN** the rule check fails and names `OPS-99`
+
+#### Scenario: A plan
+- **GIVEN** an active change with the line `Status: plan only` and a new rule with no test
+- **WHEN** the rule check runs
+- **THEN** it passes and names the plan; without that line, or when the rule is in `openspec/specs`, it fails
 
 ### Requirement: DEL-03 Self-contained release
 A release SHALL be one self-contained linux-x64 executable, plus its settings file, that runs on a server with no .NET installed.
@@ -203,6 +208,10 @@ The agent release (DEL-15) SHALL build every agent file with the agent's version
 #### Scenario: Only a test project
 - **WHEN** the branch changes only `tests/Dalan.Identity.Tests/SessionTests.cs`
 - **THEN** the build and only `Dalan.Identity.Tests` run with the always part; no agent, browser tests or Docker image
+
+#### Scenario: Only an archived change
+- **WHEN** the branch only moves a folder of `openspec/changes` to its archive
+- **THEN** the always part runs the client tests, so a landing item that still says "soon" fails (CLI-37)
 
 ### Requirement: DEL-15 The agent release
 Workflow `agent-release` SHALL start when a push to main changes a non-`.md` file under `agent/` (or the workflow), and by hand. It SHALL build the six agent files of DEL-08 with the agent's version (DEL-16), each on its own system, sign them (DEL-11), put them in the server's agent folder by `deploy/agent-deploy.sh`, and tag the commit `agent-v<version>`. It SHALL NOT build or deploy the site.
