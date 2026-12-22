@@ -4747,7 +4747,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             s.send({"t": "close"})
             s.close()
             s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="gpt-5.6-luna", effort="default", mode="default", codex_account="pc")
-            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "default")  # never the off one; no strong Codex model is known here (CON-419)
+            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "gpt-5.6-astra")  # never the off one: the strong one (CON-419)
             s.send({"t": "close"})
             s.close()
         finally:
@@ -4808,7 +4808,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         s.until(lambda e: e.get("t") == "done")
         s.send({"t": "close"}); s.close(); time.sleep(0.3)
         one = listed()[sid]
-        self.assertEqual((one["engine"], one["provider"], one["ai_model"], one["project"]), ("codex", "codex", "gpt-6.3-astra", "work"), one)
+        self.assertEqual((one["engine"], one["provider"], one["ai_model"], one["project"]), ("codex", "codex", "gpt-5.6-astra", "work"), one)  # CON-419: the strong one of the list
         self.assertEqual((one["title"], one["source"]), ("keep me in the list", "console"))
         items = json.loads(self.req("GET", f"/api/history?sid={sid}", h)[2])["items"]
         self.assertEqual([(i["kind"], i.get("text")) for i in items],

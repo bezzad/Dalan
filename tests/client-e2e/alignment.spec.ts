@@ -611,6 +611,9 @@ test("CON-231 the model chip label takes the direction of its words (fa)", async
   await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
   const label = page.locator("#chat-model .acct-label");
   await expect(label).toBeVisible();
+  // CON-419: only a chat with no known strong model still says "default model"
+  await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', busy: false, cwd: S.cwd })");
+  await expect(label).toHaveText("مدل پیش‌فرض");
   expect(await label.evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
 });
 

@@ -54,10 +54,9 @@ sealed partial class Chat
     /// one going on).</summary>
     bool MoveIfNear()
     {
-        if (!CanMove) return false;
+        if (!CanMove || Cfg.Load().Raw.Long("main_limit_switch") == 0) return false;  // off: no account is read either
         if (nextSetup is { } next) Configure(next);  // CON-104: the pick made while it answered is what may move
         var (limit, pool, models) = MoveNumbers();
-        if (limit == 0) return false;
         var near = Near(pool, limit);
         if (!near && !IsLimited) stay = false;
         else if (!stay) Move(limit, pool, models);
