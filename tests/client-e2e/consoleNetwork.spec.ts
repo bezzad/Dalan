@@ -1,4 +1,4 @@
-// Rules: CON-431, CON-432, CON-433, CON-434, CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
+// Rules: CON-437, CON-438, CON-440, CON-431, CON-432, CON-433, CON-434, CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -271,7 +271,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
         for (const id of ids) pings[id] = { state: "run" };
         setTimeout(() => {
           pings = { p0: { state: "ok", ms: 120, tone: "good" }, p1: { state: "ok", ms: 450, tone: "fair" }, p2: { state: "ok", ms: 1300, tone: "slow" },
-            p3: { state: "fail", why: "timeout" }, p4: { state: "fail", why: "refused" }, p5: { state: "ok", ms: 80, tone: "good" }, p6: { state: "fail", why: "system" } };
+            p3: { state: "fail", why: "timeout" }, p4: { state: "fail", why: "refused" }, p5: { state: "ok", ms: 80, tone: "good" }, p6: { state: "vpn" } };
         }, 300);
       }
       return route.fulfill({ json: { mode: "v2ray", state: "green", attempt: 0, version: "1.14.10", active: "p0", profiles, max: 10, pings } });
@@ -297,6 +297,8 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await expect(rows.nth(1).locator(".net-ping")).toHaveClass(/fair/);
     await expect(rows.nth(2).locator(".net-ping")).toHaveClass(/slow/);
     await expect(rows.nth(3).locator(".net-ping")).toContainText(lang === "fa" ? "بدون پاسخ" : "No answer");
+    // a system VPN answered in the server's place: said in words, with no ms and no good or slow
+    await expect(rows.nth(6).locator(".net-ping")).toHaveText(lang === "fa" ? "VPN سیستم جواب داد، نه سرور" : "The system VPN answered, not the server");
     // one row's own button
     await rows.nth(3).locator(".net-ping-one").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "ping", id: "p3" });
@@ -375,13 +377,18 @@ const HEAD: Record<string, { tone: string, en: string, fa: string }> = {
   green: { tone: "ok", en: "Connected · 120 ms", fa: "وصل · ۱۲۰ میلی‌ثانیه" }, blocked: { tone: "warn", en: "No traffic", fa: "ترافیک رد نمی‌شود" },
   retrying: { tone: "warn", en: "Retrying (attempt 3)", fa: "در حال تلاش دوباره (تلاش ۳)" }, red: { tone: "bad", en: "Offline", fa: "قطع" },
   failed: { tone: "bad", en: "Stopped", fa: "متوقف شد" },
+  partial: { tone: "warn", en: "Only Claude works", fa: "فقط Claude کار می‌کند" },
+  noai: { tone: "bad", en: "No AI works", fa: "هوش مصنوعی کار نمی‌کند" },
 };
+const works = (name: string) => ({ name, state: "ok", host: name === "claude" ? "api.anthropic.com" : "chatgpt.com", code: 405 });
+const AI: Record<string, any[]> = { green: [works("claude"), works("codex")], partial: [works("claude"), { ...works("codex"), state: "region", code: 403 }],
+  noai: [{ ...works("claude"), state: "access", code: 403 }, { ...works("codex"), state: "none", code: 0 }] };
 for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"]) {
   test(`CON-427 CON-358 one status badge beside the title, the reason in the row in use, a plain error ${lang} ${theme}`, async ({ page }) => {
     await page.addInitScript(([l, th]) => {
       localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
     }, [lang, theme]);
-    let state = "off";
+    let state = "off", vpn = false;
     const sent: any[] = [];
     const profiles = [{ id: "a", name: "Office", type: "v2ray", kind: "vless" }, { id: "b", name: lang === "fa" ? "سرور خانه" : "Home VPS", type: "ssh", kind: "ssh" }];
     await page.route("**/api/network", route => {
@@ -390,7 +397,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
       if (body?.action) sent.push(body);
       if (body?.action === "save") return route.fulfill({ status: 400, json: { error: "net_transport", detail: "" } });
       return route.fulfill({ json: { mode: state === "off" ? "off" : "v2ray", state, attempt: 3, ms: state === "green" ? 120 : null, version: "1.14.10",
-        active: state === "off" ? "" : "a", profiles, max: 0, why: state === "blocked" ? "api.anthropic.com: timeout" : "",
+        active: state === "off" ? "" : "a", profiles, max: 0, why: state === "blocked" ? "api.anthropic.com: timeout" : "", ai: AI[state] || [], vpn,
         reason: state === "failed" ? { count: 5, code: 1, line: "FATAL[0000] start outbound: dial tcp ex***.org:443: i/o timeout" } : null } });
     });
     await page.setViewportSize({ width: 320, height: 740 });
@@ -408,7 +415,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
       await expect(card.locator("#network-status, #network-active, .net-status")).toHaveCount(0);
       await expect(card.locator(".set-sec")).toHaveCount(3);
       await expect(card.locator(".net-reset")).toHaveCount(name === "off" ? 0 : 1);
-      await expect(rows.first().locator(".net-reason")).toBeVisible({ visible: ["blocked", "failed"].includes(name) });
+      await expect(rows.first().locator(".net-reason")).toBeVisible({ visible: ["blocked", "failed", "partial", "noai"].includes(name) });
       for (const [width, height] of [[320, 740], [390, 844], [1280, 800]]) {
         await page.setViewportSize({ width, height });
         const at = await page.evaluate(() => {
@@ -421,11 +428,26 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
         expect(at.beside || (width === 320 && at.under), `${name} ${width}`).toBe(true);
         expect(at.fits).toBe(true);
         expect(await card.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-        if (["off", "green", "retrying", "failed"].includes(name) && width < 1280)
+        if (["off", "green", "retrying", "failed", "partial", "noai"].includes(name) && width < 1280)
           await page.screenshot({ path: `test-results/session-card/network-${name}-${lang}-${theme}-${width}.png`, fullPage: true, animations: "disabled" });
       }
       await page.setViewportSize({ width: 320, height: 740 });
     }
+    // CON-440: one short sentence per program that does not work, with its host; CON-438: the system VPN only beside a problem
+    const reason = rows.first().locator(".net-reason"), fa = lang === "fa";
+    const say = async (name: string, on: boolean) => { state = name; vpn = on; await page.evaluate("networkPoll()"); return (await reason.textContent())!.replace(/[\u2066-\u2069]/g, ""); };
+    const next = fa ? "اتصال دیگری را انتخاب کنید؛ جزئیات در «گزارش» است." : "Use another connection; details are in Log.";
+    const inside = fa ? "VPN سیستم هم روشن است و این اتصال از داخل آن رد می‌شود. یک بار با VPN خاموش امتحان کنید."
+      : "The system VPN is on too, and this connection runs inside it. Try once with the VPN off.";
+    expect(await say("partial", false)).toBe((fa ? "Codex کار نمی‌کند: chatgpt.com کشور این سرور را نمی‌پذیرد (کد ۴۰۳). "
+      : "Codex does not work: chatgpt.com does not accept this server's country (code 403). ") + next);
+    expect(await say("noai", true)).toBe((fa ? "Claude کار نمی‌کند: api.anthropic.com آدرس این سرور را نمی‌پذیرد (کد ۴۰۳). Codex کار نمی‌کند: chatgpt.com از این اتصال جواب نداد. "
+      : "Claude does not work: api.anthropic.com refuses this server's address (code 403). Codex does not work: chatgpt.com did not answer through this connection. ")
+      + next + " " + inside);
+    await page.screenshot({ path: `test-results/session-card/network-noai-vpn-${lang}-${theme}-320.png`, fullPage: true, animations: "disabled" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await say("blocked", true)).toContain(inside);
+    expect(await say("green", true)).toBe("");
     // no card around the boxes, as on the other settings pages
     await expect(card).toHaveCSS("border-top-width", "0px");
     await rows.first().locator(".net-reset").click();

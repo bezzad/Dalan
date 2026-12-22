@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
-faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "480")), exit=True)  # the whole run (about 5 minutes now)
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "600")), exit=True)  # the whole run (about 7 minutes now)
 
 
 def _say_now(add):
@@ -67,6 +67,46 @@ ENV["XRAY_LOCATION_CONFDIR"] = str(TMP / "other-xray-config")  # CON-431: Xray w
 XRAY = CONSOLE / "network/xray"  # CON-433: the console's own copy
 # CON-435: the oldest Xray the console supports, pinned. The latest stable one, which the console installs, is looked up at each run
 XRAY_OLDEST, XRAY_OLDEST_SHA = "v26.10.21", "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978"
+
+TUNNEL_HOSTS = ("www.gstatic.com", "api.anthropic.com", "chatgpt.com")
+# CON-437: a program that carries traffic: it answers in each host's place by tunnel.json (host -> [status, body]); a host
+# that is not in it gets no answer.
+TUNNEL = """#!/usr/bin/env python3
+import json, socket, ssl, sys, threading
+if sys.argv[1] == "version":
+    print("sing-box version 1.14.10")
+    sys.exit()
+d = json.load(sys.stdin)
+if sys.argv[1] != "run":
+    sys.exit()
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain("TMP/tunnel.crt", "TMP/tunnel.key")
+def serve(client):
+    try:
+        client.settimeout(10)
+        head = b""
+        while b"\\r\\n\\r\\n" not in head:
+            head += client.recv(4096) or sys.exit()
+        host = head.split()[1].decode().rsplit(":", 1)[0]
+        answer = json.load(open("TMP/tunnel.json")).get(host)
+        if not answer:
+            return
+        client.sendall(b"HTTP/1.1 200 Connection established\\r\\n\\r\\n")
+        with tls.wrap_socket(client, server_side=True) as s:
+            s.recv(4096)
+            s.sendall(f"HTTP/1.1 {answer[0]} X\\r\\nContent-Length: {len(answer[1])}\\r\\n\\r\\n{answer[1]}".encode())
+    except (OSError, ValueError) as e:
+        with open("TMP/tunnel.err", "a") as f:
+            f.write(f"{type(e).__name__} {e}\\n")
+    finally:
+        client.close()
+sock = socket.socket()
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+sock.bind(("127.0.0.1", d["inbounds"][0]["listen_port"]))
+sock.listen()
+while True:
+    threading.Thread(target=serve, args=(sock.accept()[0],), daemon=True).start()
+""".replace("TMP/", str(TMP) + "/")
 
 
 def cli(*args, stdin=""):
@@ -236,6 +276,20 @@ class Console(unittest.TestCase):
         cls.ollama = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags)
         threading.Thread(target=cls.ollama.serve_forever, daemon=True).start()
         ENV["OLLAMA_URL"] = f"http://127.0.0.1:{cls.ollama.server_address[1]}"
+        # CON-437: the fake tunnel answers in the name of the three hosts; the console trusts this run's own certificate
+        names = ",".join("DNS:" + n for n in TUNNEL_HOSTS)
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=made-up", "-addext", f"subjectAltName={names}",
+                        "-keyout", str(TMP / "tunnel.key"), "-out", str(TMP / "tunnel.crt")], check=True, capture_output=True, timeout=30)
+        system = Path("/etc/ssl/certs/ca-certificates.crt")
+        (TMP / "trusted.crt").write_text((system.read_text() if system.exists() else "") + (TMP / "tunnel.crt").read_text())
+        ENV["SSL_CERT_FILE"] = str(TMP / "trusted.crt")  # in ENV: a test that starts the server again keeps it
+        # CON-372: the real programs of the npm registry come in while the other tests run
+        (TMP / "real").mkdir()
+        try:
+            cls.npm = subprocess.Popen(["npm", "install", "--no-audit", "--no-fund", "--prefix", str(TMP / "real"), "@anthropic-ai/claude-code", "@openai/codex"],
+                                       stdout=open(TMP / "npm.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "HOME": str(TMP / "real")})
+        except OSError:
+            cls.npm = None
         # to a file, never an unread pipe: a full pipe froze the server (and the whole run) once the tests grew
         cls.srv_log = open(TMP / "server.log", "w")
         cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
@@ -749,6 +803,165 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             c.close()
         return [x for x in codex_log() if x.get("prompt") and text in x["prompt"]][-1]["proxy"]
+
+    def tunnel(self, **answers):
+        """A connection on the fake TUNNEL; (call, wait, answer). `wait` gives the first status in one of the named states."""
+        call, _, status = self.network()
+        def answer(**hosts):
+            new = TMP / "tunnel.new"
+            new.write_text(json.dumps({dict(google=TUNNEL_HOSTS[0], claude=TUNNEL_HOSTS[1], codex=TUNNEL_HOSTS[2])[k]: v for k, v in hosts.items()}))
+            new.replace(TMP / "tunnel.json")
+        def wait(*states):
+            deadline = time.time() + 15
+            while (info := status())["state"] not in states and time.time() < deadline:
+                time.sleep(0.2)
+            if info["state"] not in states:
+                print("the tunnel's log:\n" + "\n".join(call("log")[1]["lines"][-8:]), (TMP / "tunnel.err").read_text()[-1500:] if (TMP / "tunnel.err").exists() else "", flush=True)
+            return info
+        answer(**answers)
+        program = TMP / "bin/sing-box"
+        program.write_text(TUNNEL)
+        program.chmod(0o755)
+        self.addCleanup(program.unlink, missing_ok=True)
+        self.assertEqual(cli("network", "interval", "1")[0], 0)
+        self.addCleanup(cli, "network", "interval", "10")
+        self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
+        self.assertEqual(call("clearLog")[0], 200)
+        code, info = call("save", name="Tunnel", type="v2ray", profile="trojan://made-up@example.org:443")
+        self.assertEqual(code, 200, info)
+        return call, wait, answer
+
+    # Rules: CON-371, CON-373, CON-437, CON-440
+    def test_a_tunnel_that_reaches_google_but_not_claude_or_codex_is_not_connected(self):
+        region = '{"error": {"code": "unsupported_country_region_territory", "message": "made-up remote words"}}'
+        call, wait, answer = self.tunnel(google=[204, ""], claude=[403, ""], codex=[403, region])
+        info = wait("green", "noai")
+        self.assertEqual(info["state"], "noai", "a tunnel whose exit Claude and Codex refuse")
+        self.assertEqual(info["ai"], [{"name": "claude", "state": "access", "host": "api.anthropic.com", "code": 403},
+                                      {"name": "codex", "state": "region", "host": "chatgpt.com", "code": 403}])
+        answer(google=[204, ""], claude=[405, ""], codex=[403, region])
+        info = wait("green", "partial")
+        self.assertEqual((info["state"], [x["state"] for x in info["ai"]]), ("partial", ["ok", "region"]))
+        answer(google=[204, ""], codex=[405, ""])  # no answer from Claude's address
+        deadline = time.time() + 25
+        while time.time() < deadline:
+            info = wait("partial")
+            if info["ai"][0]["state"] == "none":
+                break
+            time.sleep(0.2)
+        self.assertEqual((info["state"], [x["state"] for x in info["ai"]]), ("partial", ["none", "ok"]))
+        # CON-373: a tunnel that carries traffic is never restarted or stopped because of an AI address
+        for key, value in (("dead", "1"), ("retry", "1"), ("failures", "1")):
+            self.assertEqual(cli("network", key, value)[0], 0)
+        self.addCleanup(lambda: [cli("network", k, v) for k, v in (("dead", "5"), ("retry", "2,5,10,30,60"), ("failures", "3"))])
+        time.sleep(4)
+        info = wait("partial")
+        self.assertEqual((info["state"], info["attempt"], info["reason"]), ("partial", 0, None))
+        answer(google=[204, ""], claude=[405, ""], codex=[405, ""])
+        info = wait("green")
+        self.assertEqual((info["state"], [x["state"] for x in info["ai"]]), ("green", ["ok", "ok"]))
+        self.assertGreaterEqual(info["ms"], 0)
+        text = "\n".join(call("log")[1]["lines"])
+        for words in ("claude api.anthropic.com: status 403 (access)", "codex chatgpt.com: status 403 (region)", "claude ok", "codex ok"):
+            self.assertIn(words, text)
+        self.assertNotIn("made-up", text)
+        self.assertEqual(text.count("sing-box start "), text.count("route start v2ray"), "one start per use")
+
+    # Rules: CON-372, CON-437, CON-439
+    def test_a_program_that_runs_while_stop_is_pressed_goes_on_direct(self):
+        call, wait, _ = self.tunnel(google=[204, ""], claude=[405, ""], codex=[405, ""])
+        self.assertEqual(wait("green")["state"], "green")
+        proxy = self.codex_proxy("before stop")
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "8")
+                self.end_headers()
+                self.wfile.write(b"straight")
+            def log_message(self, *a):
+                pass
+        page = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        threading.Thread(target=page.serve_forever, daemon=True).start()
+        self.addCleanup(page.shutdown)
+        def through():
+            c = http.client.HTTPConnection(proxy.split("://")[1], timeout=5)
+            try:
+                c.set_tunnel("127.0.0.1", page.server_address[1])
+                c.request("GET", "/")
+                return c.getresponse().read().decode()
+            except (OSError, http.client.HTTPException):
+                return "no answer"
+            finally:
+                c.close()
+        info = call("use", id="")[1]
+        self.assertEqual(info["mode"], "off")
+        self.assertEqual(through(), "straight", "the address of a running Claude after Stop")
+        self.assertIsNone(self.codex_proxy("after stop") or None)
+        self.assertIn("action stop", "\n".join(call("log")[1]["lines"]))
+        self.assertEqual(call("use", id=info["profiles"][-1]["id"])[0], 200)
+        self.assertEqual(wait("green")["state"], "green")
+        self.assertEqual(self.codex_proxy("used again"), proxy, "the same address after Stop and Use")
+        self.assertEqual(through(), "no answer", "the connection in use carries it, never direct")
+
+    # Rules: CON-372
+    def test_the_real_claude_and_codex_take_the_route(self):
+        folder = TMP / "real"
+        try:
+            done = self.npm is not None and self.npm.wait(150) == 0
+        except subprocess.TimeoutExpired:
+            self.npm.kill()
+            done = False
+        if not done and not os.environ.get("CI"):
+            self.skipTest("npm did not install them")
+        self.assertTrue(done, (TMP / "npm.log").read_text()[-1500:])
+        # the variables as the console gives them, with the address of a proxy that only notes each host and closes: nothing leaves
+        self.tunnel(google=[204, ""])
+        proxy = self.codex_proxy("for the real ones")
+        no_proxy = [x for x in codex_log() if x.get("prompt")][-1]["no_proxy"]
+        self.assertRegex(proxy, r"^http://127\.0\.0\.1:\d+$")
+        hosts, notes = [], socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(notes.close)
+        def note():
+            while True:
+                try:
+                    client, _ = notes.accept()
+                except OSError:
+                    return
+                with client:
+                    client.settimeout(5)
+                    try:
+                        hosts.append(client.recv(4096).split(b"\r\n")[0].decode("latin1"))
+                    except OSError:
+                        pass
+        threading.Thread(target=note, daemon=True).start()
+        env = {"PATH": os.environ["PATH"], "HOME": str(folder), "CODEX_HOME": str(folder / "codex")}
+        for key, value in (("HTTPS_PROXY", f"http://127.0.0.1:{notes.getsockname()[1]}"), ("NO_PROXY", no_proxy)):
+            env[key] = env[key.lower()] = value
+        for key in ("HTTP_PROXY", "ALL_PROXY"):
+            env[key] = env[key.lower()] = env["HTTPS_PROXY"]
+        # made-up sign-ins: enough for each program to ask its server
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = "sk-ant-oat01-" + "m" * 40
+        part = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
+        token = ".".join((part({"alg": "none"}), part({"email": "a@example.org", "exp": int(time.time()) + 86400,
+            "https://api.openai.com/auth": {"chatgpt_plan_type": "plus", "chatgpt_account_id": "made-up", "chatgpt_user_id": "made-up"}}), part({})))
+        (folder / "codex").mkdir()
+        (folder / "codex/auth.json").write_text(json.dumps({"OPENAI_API_KEY": None, "last_refresh": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "tokens": {"id_token": token, "access_token": token, "refresh_token": "made-up", "account_id": "made-up"}}))
+        for name, host, argv in (("claude", "api.anthropic.com", ["-p", "hi"]), ("codex", "chatgpt.com", ["exec", "--skip-git-repo-check", "hi"])):
+            hosts.clear()
+            with open(folder / f"{name}.log", "w") as out:
+                p = subprocess.Popen([str(folder / "node_modules/.bin" / name), *argv], cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                     env=env, start_new_session=True)
+            deadline = time.time() + 40
+            while not any(f"CONNECT {host}:443" in h for h in hosts) and time.time() < deadline and p.poll() is None:
+                time.sleep(0.2)
+            try:
+                os.killpg(p.pid, 9)
+            except ProcessLookupError:
+                pass
+            p.wait()
+            print(f"real {name} asked the route for {sorted(set(hosts))}", flush=True)
+            self.assertTrue(any(f"CONNECT {host}:443" in h for h in hosts), (hosts, (folder / f"{name}.log").read_text()[-1500:]))
 
     # Rules: CON-358, CON-365, CON-431, CON-432, CON-433, CON-434, CON-435, CON-436
     def test_xray_runs_xhttp_links_and_sing_box_the_others(self):

@@ -691,6 +691,118 @@ public class ConsoleNetworkTests
         Assert.Throws<ArgumentException>(() => NetworkCheck.Addresses("https://user:pw@api.anthropic.com/"));
     }
 
+    [Theory]
+    [Trait("Rule", "CON-437")]
+    [Trait("Rule", "CON-440")]
+    [InlineData("403 Forbidden", "", "access")]
+    [InlineData("403 Forbidden", """{"error":{"code":"unsupported_country_region_territory"}}""", "region")]
+    [InlineData("451 Unavailable For Legal Reasons", "", "access")]
+    [InlineData("405 Method Not Allowed", "", "")]
+    [InlineData("401 Unauthorized", "", "")]
+    [InlineData("500 Internal Server Error", "", "")]
+    public void An_ai_address_that_refuses_the_exit_is_not_connected(string status, string body, string why)
+    {
+        var (route, stop) = FakeProxy(line => line.Contains("probe.test") ? "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n"
+            : $"HTTP/1.1 {status}\r\nContent-Length: {body.Length}\r\n\r\n{body}");
+        using (stop)
+        {
+            var r = NetworkCheck.Run(route, "http://probe.test/generate_204", ["http://ai.test/"], 3);
+            Assert.True(r.Ok == (why.Length == 0), $"{status}: connected is {r.Ok}");
+            if (why.Length > 0) Assert.Equal($"ai.test: status {status[..3]} ({why})", r.Why);
+        }
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-372")]
+    public async Task After_stop_the_address_leads_straight_out()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (page, stop) = FakeProxy(line => $"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{(line.StartsWith("GET ", StringComparison.Ordinal) ? "ok" : "no")}");
+        using (stop)
+        using (var proxy = new LoopbackProxy())
+        {
+            using var http = new HttpClient(new SocketsHttpHandler { Proxy = new System.Net.WebProxy(proxy.Address) }) { Timeout = TimeSpan.FromSeconds(5) };
+            async Task<string> Get()
+            {
+                try { return await http.GetStringAsync(page, token); }
+                catch (HttpRequestException) { return "closed"; }
+            }
+            Assert.Equal("closed", await Get());   // in use but down: closed, never direct
+            proxy.Direct = true;
+            Assert.Equal("ok", await Get());
+            Assert.Equal("ok", await Tunnel(proxy.Address, new Uri(page), token));
+            proxy.Direct = false;
+            Assert.Equal("closed", await Get());
+        }
+    }
+
+    /// <summary>What a program does for an https address: CONNECT, then its own bytes. Gives the last two characters.</summary>
+    static async Task<string> Tunnel(string proxy, Uri target, CancellationToken token)
+    {
+        try
+        {
+            using var tcp = new System.Net.Sockets.TcpClient();
+            await tcp.ConnectAsync("127.0.0.1", new Uri(proxy).Port, token);
+            var stream = tcp.GetStream();
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"CONNECT {target.Host}:{target.Port} HTTP/1.1\r\nHost: {target.Host}:{target.Port}\r\n\r\n"), token);
+            var buffer = new byte[1024];
+            var n = await stream.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
+            if (!Encoding.ASCII.GetString(buffer, 0, n).StartsWith("HTTP/1.1 200", StringComparison.Ordinal)) return "refused";
+            await stream.WriteAsync("GET / HTTP/1.1\r\nHost: x\r\n\r\n"u8.ToArray(), token);
+            var text = "";
+            while (!text.Contains("\r\n\r\nok") && (n = await stream.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token)) > 0)
+                text += Encoding.ASCII.GetString(buffer, 0, n);
+            return text.Length < 2 ? "closed" : text[^2..];
+        }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or TimeoutException) { return "closed"; }
+    }
+
+    [Theory]
+    [Trait("Rule", "CON-372")]
+    [InlineData("socks5")]
+    [InlineData("socks4a")]
+    public async Task A_socks_system_proxy_still_gives_an_http_address(string scheme)
+    {
+        // Claude Code has no SOCKS support: the console speaks it in its place
+        var token = TestContext.Current.CancellationToken;
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var asked = "";
+        _ = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync(token);
+            var stream = client.GetStream();
+            var buffer = new byte[1024];
+            if (scheme == "socks5")
+            {
+                await stream.ReadExactlyAsync(buffer.AsMemory(0, 3), token);
+                await stream.WriteAsync(new byte[] { 5, 0 }, token);
+            }
+            var n = await stream.ReadAsync(buffer, token);
+            asked = Encoding.ASCII.GetString(buffer, 0, n);
+            await stream.WriteAsync(scheme == "socks5" ? new byte[] { 5, 0, 0, 1, 0, 0, 0, 0, 0, 0 } : new byte[] { 0, 0x5a, 0, 0, 0, 0, 0, 0 }, token);
+            _ = await stream.ReadAsync(buffer, token);
+            await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"u8.ToArray(), token);
+        }, token);
+        using var proxy = new LoopbackProxy { Target = new Uri($"{scheme}://{listener.LocalEndpoint}") };
+        Assert.StartsWith("http://127.0.0.1:", proxy.Address);
+        Assert.Equal("ok", await Tunnel(proxy.Address, new Uri("http://ai.test:443"), token));
+        Assert.Contains("ai.test", asked);   // the name goes to the proxy: it is never looked up here
+    }
+
+    [Fact]
+    [Trait("Rule", "CON-369")]
+    public async Task A_ping_that_the_system_vpn_answered_shows_no_ms()
+    {
+        // `anybody` stands for a reserved address: only a VPN that answers for every address accepts it
+        using var anybody = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        anybody.Start();
+        var nowhere = (System.Net.IPEndPoint)anybody.LocalEndpoint;
+        await NetworkPing.Start([new("ping-vpn", "vmess", "127.0.0.1", nowhere.Port)], 3, 1, 300, 800, nowhere)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal("""{"state":"vpn"}""", NetworkPing.Snapshot(["ping-vpn"])["ping-vpn"]!.ToJsonString());
+    }
+
     [Fact]
     [Trait("Rule", "CON-372")]
     public void Dalan_hosts_go_direct_inside_sing_box_too()
