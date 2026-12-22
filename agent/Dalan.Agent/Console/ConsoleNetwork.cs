@@ -558,7 +558,7 @@ static class ConsoleNetwork
             catch (EngineRefused e)
             {
                 var text = EngineText.Plain(e.Text);
-                NetworkLog.Write("config", $"{program.Id} refused the config: {TunnelProfile.Refusal(text, outbound)}", longest: NetworkLog.Long);
+                NetworkLog.Write("config", $"{program.Id} refused the config: {TunnelProfile.Refusal(text, outbound)}", longest: NetworkLog.WholeLine);
                 // CON-365: the page gets the reason's name; the program's words stay in the log
                 throw new NetworkException(TunnelProfile.CheckError(text, outbound), program: program.Id);
             }

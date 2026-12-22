@@ -186,7 +186,7 @@ public static class TunnelProfile
         line = System.Text.RegularExpressions.Regex.Replace(line,
             @"^((FATAL|ERROR|WARN|INFO)\[\d+\]\s*|Failed to start: (main: failed to load config files: \[stdin:\] > )?)", "");
         var (hosts, secrets) = Private(outbound);
-        return NetworkLog.Clean(line, hosts, secrets, NetworkLog.Long);
+        return NetworkLog.Clean(line, hosts, secrets, NetworkLog.WholeLine);
     }
 
     /// <summary>CON-363: the parts of an outbound that never reach a log or a page: hosts (masked) and secrets (cut).</summary>

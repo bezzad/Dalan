@@ -11,7 +11,7 @@ public static partial class NetworkLog
 {
     static readonly object Gate = new();
     /// <summary>CON-365: the most of one line that holds a program's whole refusal.</summary>
-    public const int Long = 2000;
+    public const int WholeLine = 2000;
     /// <summary>Set when the console's network starts; until then (a CLI command, a test) nothing is written.</summary>
     public static bool On { get => on; set => on = value; }
     static volatile bool on;
