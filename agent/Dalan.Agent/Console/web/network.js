@@ -12,7 +12,7 @@ const networkLabel = state => state === "retrying" ? t("net_retrying", { n: L.nu
 function networkWhy(state) {
   const r = network.reason;
   if (state === "failed" && r) return r.dead ? t("netDeadWhy", { n: L.num(r.count || 0), why: r.line || "?" })
-    : t("netStoppedWhy", { n: L.num(r.count || 0), code: r.code ?? "-" }) + (r.line ? " " + r.line : "");
+    : t("netStoppedWhy", { n: L.num(r.count || 0), code: r.code == null ? "-" : L.num(r.code) }) + (r.line ? " \u2068" + r.line + "\u2069" : "");
   if ((state === "blocked" || state === "retrying") && network.why)
     return t(network.mode === "system" ? "netNoTrafficSystem" : "netNoTraffic", { why: network.why });
   return "";
