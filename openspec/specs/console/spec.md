@@ -4235,6 +4235,11 @@ colour and a word (good, fair, slow by `network_ping_good` and `network_ping_slo
 - **WHEN** a server does not answer within `network_ping_timeout`
 - **THEN** its row says "No answer" and the other rows keep their own results
 
+#### Scenario: A system VPN answers
+- **GIVEN** a system VPN that accepts every connection by itself, also one to a reserved address that nobody has (192.0.2.1)
+- **WHEN** the owner presses Ping
+- **THEN** the row says that the system VPN answered, with no ms and no good or slow
+
 ### Requirement: CON-370 A clean switch between connections
 One worker SHALL start and stop sing-box. Use on another connection SHALL stop the running sing-box, wait until it has
 ended, and only then start the new one; two sing-box routes SHALL never run at once and a retry of the old route SHALL
@@ -4251,10 +4256,10 @@ show its state and reason (Retrying, then Stopped per CON-366), and the page SHA
 - **THEN** A stays stopped, B is Retrying and then Stopped with its reason, and every request still answers at once
 
 ### Requirement: CON-371 Connected means traffic passes
-A network check SHALL pass only when, through the route and within `network_timeout`, `network_probe` answers 2xx and
-each address of `network_probe_ai` answers with any HTTP status. The status SHALL be Connecting before the first
-result, "sing-box is up but no traffic passes" with the host and reason after a failed check, and Connected with the
-probe's ms after a passed one. Only probe hosts and a short reason SHALL be shown or logged.
+A network check SHALL pass only when, through the route and within `network_timeout`, `network_probe` answers 2xx. The
+status SHALL be Connecting before the first result, "sing-box is up but no traffic passes" with the host and reason after
+a failed check, and after a passed one Connected with the probe's ms, only if Claude and Codex answer too (CON-437).
+Only probe hosts and a short reason SHALL be shown or logged.
 
 #### Scenario: sing-box runs, the tunnel is dead
 - **GIVEN** sing-box listens but closes every connection
@@ -4267,8 +4272,9 @@ probe's ms after a passed one. Only probe hosts and a short reason SHALL be show
 
 ### Requirement: CON-372 Claude and Codex take the route, Dalan never does
 While a connection is on, every Claude Code and Codex process of the console SHALL get the proxy variables with one
-loopback address and `NO_PROXY` with the `network_direct` hosts. The address SHALL keep its port while the network is
-on. sing-box SHALL send the `network_direct` hosts direct. After Stop new processes SHALL get no proxy variables.
+loopback address and `NO_PROXY` with the `network_direct` hosts. It SHALL be an `http://` address
+that keeps its port as long as the console runs. sing-box SHALL send the `network_direct` hosts direct. After Stop new
+processes SHALL get no proxy variables, and the address SHALL lead straight out for those that still have it.
 
 #### Scenario: Use another connection
 - **WHEN** a Claude terminal runs and the owner presses Use on another connection
@@ -4277,6 +4283,20 @@ on. sing-box SHALL send the `network_direct` hosts direct. After Stop new proces
 #### Scenario: Stop
 - **WHEN** the owner stops the network
 - **THEN** the next Claude and Codex turns have no proxy variables
+
+#### Scenario: A turn that runs while the owner presses Stop
+- **GIVEN** a Claude in the middle of a turn that started on the connection
+- **WHEN** the owner presses Stop
+- **THEN** its next request through the same address goes out direct, and after another Use through the new connection
+
+#### Scenario: The connection is on but down
+- **WHEN** the tunnel of the connection in use is down
+- **THEN** the address stays closed and nothing goes out direct
+
+#### Scenario: A SOCKS system proxy
+- **GIVEN** the system proxy is a SOCKS one, which Claude Code does not support
+- **WHEN** the owner uses System proxy
+- **THEN** Claude and Codex still get an `http://` address
 
 ### Requirement: CON-373 A dead tunnel stops with its reason
 When `network_dead` retries in a row end with no passed check, the console SHALL stop the route, closed, with no more
@@ -4288,6 +4308,10 @@ be held while sing-box stops, and the page SHALL stay free.
 - **GIVEN** `network_dead` is 5
 - **WHEN** every check fails
 - **THEN** after the fifth retry the status is Stopped with "no traffic passed after 5 tries" and the reason
+
+#### Scenario: Traffic passes, but no AI
+- **WHEN** `network_probe` answers through the tunnel and the AI addresses do not
+- **THEN** the route is not restarted or stopped; it stays up and is checked every `network_interval`
 
 ### Requirement: CON-374 The reasoning gauge sits before the model
 The message box SHALL show the reasoning gauge just before the model chip, after Summarize and clear, mirrored in
@@ -4810,7 +4834,7 @@ A local sing-box install or update SHALL show its step on its own button at once
 - **THEN** the button shows the running step
 
 ### Requirement: CON-427 One network status badge
-Settings › Network SHALL show the state (Off, Connecting, Connected, No traffic, Retrying, Stopped, Offline or no answer) in exactly one badge beside the page's title, and nowhere else on the page. The active connection's row SHALL hold the reason of a problem, Reset and Stop. The other settings pages SHALL not show the badge.
+Settings › Network SHALL show the state (Off, Connecting, Connected, Only Claude or Codex works, Neither works, No traffic, Retrying, Stopped, Offline or no answer) in exactly one badge beside the page's title, and nowhere else on the page. The active connection's row SHALL hold the reason of a problem, Reset and Stop. The other settings pages SHALL not show the badge.
 
 #### Scenario: Off
 - **WHEN** no connection is in use
@@ -4959,3 +4983,46 @@ the same sentence, and the route in use SHALL stay.
 - **GIVEN** Xray v26.3.27 is installed
 - **WHEN** the owner adds an XHTTP link
 - **THEN** it is in the list, not in use, with "press Update Xray" and that button; after the update Use works
+
+### Requirement: CON-437 Connected means Claude and Codex answer
+The status SHALL be Connected (green) only when each address of `network_probe_ai` answers through the tunnel and does not
+refuse it: a status 403 or 451 is refused, any other status is reached. An address MAY carry its program's name
+(`claude=https://…`, `codex=https://…`); one without a name counts for both. The check SHALL send no token.
+
+#### Scenario: Google answers, Claude and Codex refuse
+- **WHEN** `network_probe` answers 204 and both AI addresses answer 403 through the tunnel
+- **THEN** the status is not Connected; it says that Claude and Codex do not work
+
+#### Scenario: Both answer
+- **WHEN** both answer 405 or 401
+- **THEN** the status is Connected with the probe's ms
+
+### Requirement: CON-438 A system VPN in the way is named
+When the route has a problem and a system VPN answers for every address (CON-369), the row in use SHALL say in one
+sentence that the connection runs inside the system VPN and that turning the VPN off is worth a try. The console SHALL
+never change or go around the system VPN.
+
+#### Scenario: A problem with the VPN on
+- **WHEN** Claude does not answer through the tunnel and the system VPN is on
+- **THEN** the reason is followed by the sentence about the VPN
+
+#### Scenario: Connected with the VPN on
+- **WHEN** Claude and Codex answer
+- **THEN** nothing is said about the VPN
+
+### Requirement: CON-440 Claude and Codex each have their reason
+When only one program works the badge SHALL name it, and when none works it SHALL say so. The row in use SHALL say in one
+short sentence per program why it does not work, with the host: the server's country is refused, the server's address is
+refused, or no answer. The log SHALL hold each program's result with the host, the status and the reason, never the
+remote text.
+
+#### Scenario: Only one works
+- **WHEN** api.anthropic.com answers 405 and chatgpt.com answers 403 with `unsupported_country_region_territory`
+- **THEN** the badge says that only Claude works, and the row says that chatgpt.com does not accept the server's country
+
+### Requirement: CON-439 The log says Stop
+The network log SHALL call the owner's Stop "stop" and a move to a connection "use".
+
+#### Scenario: Stop
+- **WHEN** the owner presses Stop
+- **THEN** the log has "action stop" and "route moved to off"

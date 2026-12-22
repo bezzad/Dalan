@@ -10,5 +10,5 @@
 - [x] 2.4 Page texts in both languages, gallery
 
 ## 3. Proof
-- [ ] 3.1 CI and ui-test are green
+- [x] 3.1 CI and ui-test are green
 - [x] 3.2 docs/CONSOLE.md, docs/CONSOLE-UI.md
