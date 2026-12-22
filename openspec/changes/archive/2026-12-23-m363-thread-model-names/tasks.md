@@ -7,4 +7,4 @@
 - [x] 2.3 docs/CONSOLE-UI.md
 
 ## 3. Proof
-- [ ] 3.1 CI and ui-test are green
+- [x] 3.1 CI and ui-test are green
