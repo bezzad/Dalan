@@ -1,4 +1,4 @@
-// Rules: CON-352, CON-353, CON-319, CON-318, CON-317, CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
+// Rules: CON-421, CON-420, CON-419, CON-418, CON-352, CON-353, CON-319, CON-318, CON-317, CON-312, CON-310, CON-309, CON-304, CON-303, CON-302, CON-301, CON-297, CON-295, CON-294, CON-293, CON-291, CON-290, CON-289, CON-287, CON-272, CON-273, CON-274, CON-271, CON-254, CON-188, CON-201, CON-252, CON-217, CON-206, CON-216, CON-215, CON-221, CON-220, CON-200, CON-191, CON-187, CON-186, CON-185, CON-184, CON-183, CON-182, CON-181, CON-180, CON-179, CON-178, CON-173, CON-172, CON-171, CON-167, CON-166, CON-163, CON-161, CON-162, CON-130, CON-131, CON-113, CON-114, CON-105, CON-106, CON-111, CON-97, CON-96, CON-89, CON-88, CON-78, CON-79, CON-80, CON-76, CON-77, CON-75, CON-74, CON-73, CON-72, CON-71, CON-63, CON-64, CON-65, CON-60, CON-61, CON-54, CON-53, CON-49, CON-47, CON-45, CON-30, CON-31, CON-36, CON-38, CON-39, CON-40, CON-41, CON-42, CON-43, CON-44, CON-46, CON-51, CON-52
 // The console's page in a real browser (Chromium, and WebKit as an iPhone): every code block of the chat has a copy button at its
 // top right that copies only its text, in both languages and both themes; the chat bar shows the project as a badge.
 import { devices, expect, test, type Page } from "@playwright/test";
@@ -1838,7 +1838,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // CON-173, CON-142, CON-243 (removed): no default model list or its rows: a session's model is picked in its chat
     await expect(card.locator(".model-defaults, .model-option")).toHaveCount(0);
     await expect(card.locator(".model-part")).toHaveCount(3);  // Claude, local, Codex
-    await expect(card.locator('[data-engine="claude"] .model-row[data-model="default"] input')).toBeDisabled();
+    await expect(card.locator('.model-row[data-model="default"]')).toHaveCount(0);  // CON-419: "default" is no model
     // filter
     await card.locator('input[name="model-filter"]').fill("hai");
     await expect(card.locator(".model-row:visible")).toHaveCount(1);
@@ -1857,7 +1857,7 @@ for (const [language, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await card.locator('input[name="model-claude"]').fill("claude-custom-1");
     await card.locator('[data-engine="claude"] form button[type="submit"]').click();
     await expect(card.locator('[data-engine="claude"] .model-row[data-model="claude-custom-1"] .icon-btn')).toBeVisible();
-    await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "4 of 5 on" : "۴ از ۵ روشن");
+    await expect(card.locator('[data-engine="claude"] .model-head .note')).toHaveText(language === "en" ? "3 of 4 on" : "۳ از ۴ روشن");
     // CON-295: a removed custom model stays off, so the engine offering it later never turns it on again
     await card.locator('[data-engine="codex"] .model-row[data-model="gpt-6.2-sol"] .icon-btn').click();
     await expect.poll(() => posted.at(-1)?.models_off?.codex).toEqual(["gpt-6.2-sol"]);
@@ -2041,7 +2041,7 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     // a Claude account in the chat's menu brings the chat back to Claude
     await chip.click();
     await page.locator('#acct-pop [data-choice="work"]').click();
-    await expect.poll(() => page.evaluate("S.model")).toBe("default");
+    await expect.poll(() => page.evaluate("S.model")).toBe("opus");  // CON-419: the strong one, never "default"
     await expect(chip).toHaveAttribute("title", /Work/);  // CON-119: the rings are the account's; its name is in the tooltip and the menu
     // the chat's pick of a local model leaves the app's default on Work (the owner's bug, CON-75)
     await chip.click();
@@ -2061,7 +2061,7 @@ for (const lang of ["en", "fa"] as const) {
       const state = await (await route.fetch()).json();
       state.accounts.push({ name: "work", label: "Work", added: "", note: "" });
       state.default_account = "work";
-      state.models = { ...state.models, claude: ["default", "claude-opus-5-5", "claude-sonnet-5-5"] };
+      state.models = { ...state.models, claude: ["default", "claude-opus-5-5", "claude-sonnet-5-5"], strong: { claude: "claude-opus-5-5", codex: "default" } };
       await route.fulfill({ json: state });
     });
     const sent: string[] = [];
@@ -2076,22 +2076,22 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator('.tabs [data-view="chat"]').click();
     // the bar's model: its short name; a pick goes to this chat only
     const model = page.locator("#chat-model");
-    await expect(model).toContainText(lang === "fa" ? "مدل پیش‌فرض" : "Default model");
+    await expect(model).toContainText("Opus 5.5");  // CON-419: a new session starts on the strong model
     await model.click();
     await expect(page.locator("#model-pop")).toBeVisible();
     const rows = page.locator("#model-pop .selection-row");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(2);  // CON-419: only real models
     // CON-215: "Engine & model", the engine's group with its icon, a check on the chosen one, then Manage models
     await expect(page.locator("#model-pop .model-menu-title")).toHaveText(lang === "fa" ? "موتور و مدل" : "Engine & model");
     await expect(page.locator("#model-pop .model-engine-title")).toHaveText("Claude");
     await expect(rows.first().locator(".icon-check")).toHaveCount(1);
     await expect(page.locator("#model-pop .model-manage")).toHaveText(lang === "fa" ? "مدیریت مدل‌ها" : "Manage models");
-    await expect(rows.nth(1)).toContainText("Opus 5");
+    await expect(rows.nth(1)).toContainText("Sonnet 5");
     await rows.nth(1).click();
     await expect(page.locator("#model-pop")).toBeHidden();
-    await expect(model).toContainText("Opus 5");
-    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"model":"claude-opus-5-5"'))).toBe(true);
-    expect(await page.evaluate(() => (S.st.main_defaults["model.claude"] as string) ?? "")).not.toContain("opus");
+    await expect(model).toContainText("Sonnet 5");
+    await expect.poll(() => sent.some(p => p.includes('"config"') && p.includes('"model":"claude-sonnet-5-5"') && p.includes('"effort":"medium"'))).toBe(true);
+    expect(await page.evaluate(() => (S.st.main_defaults["model.claude"] as string) ?? "")).not.toContain("sonnet");
     // inside the screen, in the page flow under the bar
     const pop = await page.locator(".chat-bar").boundingBox();
     expect(pop!.x).toBeGreaterThanOrEqual(0);
@@ -2119,9 +2119,10 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
     await range.press("End");
     await expect(gauge).toHaveAttribute("data-level", "max");
     await expect.poll(() => sent.some(s => s.includes('"effort":"max"'))).toBe(true);
-    await panel.locator(".effort-reset").click();
+    await expect(panel.getByRole("button")).toHaveCount(5);  // CON-419: the levels only, no "Model default"
+    await panel.locator(".effort-level").nth(1).click();
     await expect(range).toHaveValue("1");
-    await expect.poll(() => sent.some(s => s.includes('"effort":"default"'))).toBe(true);
+    await expect.poll(() => sent.some(s => s.includes('"effort":"medium"'))).toBe(true);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().left >= 0 &&
       el.getBoundingClientRect().right <= innerWidth)).toBe(true);
     await page.keyboard.press("Escape");
@@ -3462,6 +3463,22 @@ for (const lang of ["en", "fa"] as const) {
     await page.evaluate(`onEvent({ t: 'carried', from: S.sid, account: 'pc', chars: 34000 })`);
     await expect(page.locator("#messages .note").last()).toHaveText(lang === "fa" ? /به‌صورت متن رفت \(۳۴٬?۰۰۰/ : /went as text \(34,?000 characters/);
     expect(await page.evaluate(() => S.sid)).toBeNull();
+  });
+
+  // CON-420: the main session's own move is one muted line with the engine, the model and the account, live and after a reload
+  test(`CON-420 the chat says where the main session moved (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openNewSession(page, lang, "light");
+    await page.evaluate("onEvent({ t: 'moved', engine: 'claude', account: 'work', model: 'claude-opus-5-5', why: 'near', at: 1766400000 })");
+    const line = page.locator("#messages .note").last();
+    await expect(line).toHaveText(lang === "fa" ? "↪ حساب نزدیک سقف مصرف بود. گفت‌وگو به Claude · Opus 5.5 · work رفت."
+      : "↪ The account was near its usage limit. Moved to Claude · Opus 5.5 · work.");
+    await page.evaluate(`onEvent({ t: 'moved', engine: 'codex', account: 'pc', model: 'gpt-6.3-astra', why: 'limit', at: 1766400000 });
+      onEvent({ t: 'state', engine: 'codex', model: 'gpt-6.3-astra', effort: 'medium', account: 'pc', codex_account: 'pc', busy: false, cwd: S.cwd })`);
+    await expect(line).toContainText("Codex · GPT-6.3-astra");
+    await expect(line).not.toHaveClass(/bad/);
+    await expect(page.locator("#chat-model")).toContainText("GPT-6.3-astra");  // the chip follows
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
   // CON-102: the Plugins page lists each plugin, installed or not, with Install and a GitHub button; the row counts the missing

@@ -261,6 +261,13 @@ class Console(unittest.TestCase):
         if errors:  # a request the server failed on: its first lines, to read in the CI log
             print("\nserver errors:\n" + "\n".join(errors[:20]))
 
+    prepared = False
+
+    def setUp(self):
+        if not Console.prepared:  # CON-420: a limited main session waits in the tests of the limit; its move has its own tests
+            Console.prepared = True
+            self.assertEqual(self.post("/api/settings", {"main_limit_switch": 0})[0], 200)
+
     # -- helpers ---------------------------------------------------------------------------------------------------
     def req(self, method, path, headers=None, body=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
@@ -1778,7 +1785,7 @@ if sys.stdin.readline().strip() == "apply":
                 self.assertIn(flag, argv)
         finally:  # the shared session goes back to Claude for the other tests
             setup("default")
-            s.until(lambda e: e.get("t") == "state" and e.get("model") == "default")
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "opus")  # CON-419: never "default"
             s.send({"t": "close"})
             s.close()
 
@@ -1973,7 +1980,7 @@ if sys.stdin.readline().strip() == "apply":
         self.assertIn("held then sent on sonnet", json.dumps([x.get("message") for x in fake_log() if x.get("type") == "user"]))
         # back on the limited model before its reset: it is limited again and a new message waits (CON-348)
         s.send({"t": "config", "engine": "claude", "model": "default", "effort": "default", "mode": "default"})
-        st, _ = s.until(lambda e: e.get("t") == "state" and e.get("model") == "default")
+        st, _ = s.until(lambda e: e.get("t") == "state" and e.get("model") == "opus")
         self.assertTrue(st["limited"])
         s.send({"t": "send", "id": "pm2", "text": "say waits on the limited model"})
         _, seen = s.until(lambda e: e.get("t") == "ack" and e.get("id") == "pm2")
@@ -2773,7 +2780,7 @@ if sys.stdin.readline().strip() == "apply":
             s.until(lambda e: e.get("t") == "state" and e.get("model") == "claude-sonnet-5-5")
             s.send({"t": "send", "id": "rm1", "text": "plain hi"})
             ev, _ = s.until(lambda e: e.get("t") == "state" and e.get("real_model"))
-            self.assertEqual(ev["real_model"], "fake")  # the model Claude says it runs: the chip shows it for "default"
+            self.assertEqual(ev["real_model"], "fake")  # the model Claude says it runs: the chip shows it when no strong model is known
             s.until(lambda e: e.get("t") == "done")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
@@ -2852,7 +2859,7 @@ if sys.stdin.readline().strip() == "apply":
         s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="gpt-test", effort="default")
         try:
             s.until(lambda e: e.get("t") == "state")
-            for model, pick, effective in [("gpt-test", None, "default"), ("gpt-test", "high", "high"),
+            for model, pick, effective in [("gpt-test", None, "medium"), ("gpt-test", "high", "high"),
                                            ("gpt-instant", "high", "default")]:
                 if pick:
                     s.send({"t": "config", "model": model, "effort": pick})
@@ -2861,7 +2868,7 @@ if sys.stdin.readline().strip() == "apply":
                 s.until(lambda e: e.get("t") == "done")
                 argv = [x["argv"] for x in codex_log() if "prompt" in x][-1]
                 self.assertEqual([x for x in argv if x.startswith("model_reasoning_effort=")],
-                                 [] if effective == "default" else ["model_reasoning_effort=high"])
+                                 [] if effective == "default" else ["model_reasoning_effort=" + effective])
         finally:
             s.send({"t": "close"}); s.close()
 
@@ -3760,6 +3767,167 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             self.resume_end(s, main)
 
+    # Rule: CON-418 (it replaces CON-416, the planning per turn)
+    def test_the_main_session_keeps_the_owners_model_for_every_message(self):
+        main = "e4180000-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the work")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_max": 3, "thread_engine": "claude"})
+        (TMP / "fake.log").write_text("")
+        mine = lambda: [x["argv"] for x in fake_log() if "argv" in x and main in x["argv"]]
+        ran = lambda a: (a[a.index("--model") + 1], a[a.index("--effort") + 1])
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="opus", effort="medium")
+        try:
+            st = s.until(lambda e: e.get("t") == "state")[0]
+            self.assertEqual((st["model"], st["effort"]), ("opus", "medium"))
+            s.send({"t": "send", "id": "kp1", "text": "plain hi"})  # a simple question
+            s.until(lambda e: e.get("t") == "done")
+            s.send({"t": "send", "id": "kp2", "text": self.say("Go.", self.hand("Quick", "worker kpa"))})
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=30)  # the console's own message
+            s.until(lambda e: e.get("t") == "done")
+            self.assertEqual([ran(a) for a in mine()], [("opus", "medium")])  # one process, never restarted
+            # a pick holds at once, also when the next message is the console's
+            s.send({"t": "send", "id": "kp3", "text": self.say("Go.", self.hand("Slow", "worker kpb wait 3"))})
+            s.until(lambda e: e.get("t") == "done")
+            s.send({"t": "config", "engine": "claude", "model": "sonnet", "effort": "high"})
+            s.until(lambda e: e.get("t") == "state" and e.get("model") == "sonnet")
+            s.until(lambda e: e.get("t") == "user" and e.get("from") == "console", timeout=30)
+            s.until(lambda e: e.get("t") == "done")
+            self.assertEqual([ran(a) for a in mine()], [("opus", "medium"), ("sonnet", "high")])
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+
+    # Rule: CON-419
+    def test_a_main_session_has_no_default_model_or_effort(self):
+        sid = "e4190000-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(sid, WORK, "an old chat on default")
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=sid, account="pc", engine="claude", model="default", effort="default")
+        try:
+            st = s.until(lambda e: e.get("t") == "state")[0]
+            self.assertEqual((st["model"], st["effort"]), ("opus", "medium"))
+            argv = argv_of(lambda a: sid in a)
+            self.assertEqual((argv[argv.index("--model") + 1], argv[argv.index("--effort") + 1]), ("opus", "medium"))
+            s.send({"t": "config", "model": "sonnet", "effort": "high"})
+            s.until(lambda e: e.get("t") == "state" and (e.get("model"), e.get("effort")) == ("sonnet", "high"))
+            s.send({"t": "config", "model": "default", "effort": "default"})  # an old page
+            s.until(lambda e: e.get("t") == "state" and (e.get("model"), e.get("effort")) == ("opus", "medium"))
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+        models = json.loads(self.req("GET", "/api/state", h)[2])["models"]
+        self.assertEqual(models["strong"]["claude"], "opus")  # what the page's pickers start on
+        try:
+            _, st = self.post("/api/settings", {"models_off": {"claude": ["opus"], "codex": []}, "claude_models": ["claude-opus-5-5"]})
+            self.assertEqual(st["models"]["strong"]["claude"], "claude-opus-5-5")  # by the tiers, never a fixed name
+        finally:
+            self.post("/api/settings", {"models_off": {"claude": [], "codex": []}, "claude_models": []})
+
+    # Rule: CON-420
+    def test_a_main_session_near_its_limit_moves_to_its_engines_other_account(self):
+        main = self.resume_setup()
+        later = int(time.time()) + 4 * 3600
+        moves = lambda: self.audit_events("main_moved", sid=[main])
+        mine = lambda: [x for x in fake_log() if "argv" in x and main in x["argv"]]
+        self.assertEqual(self.post("/api/settings", {"main_limit_switch": 101})[0], 400)
+        self.post("/api/settings", {"quota_fresh": 600, "main_limit_switch": 95, "switch_carry": "resume"})
+        self.post("/api/accounts/add", {"name": "mv6", "token": TOKEN2})  # its numbers are always 0 percent
+        USAGE["5h"], USAGE["7d"] = (60, later), (10, later)
+        self.post("/api/usage/refresh", {})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="opus", effort="medium")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "nm1", "text": "plain not near"})
+            s.until(lambda e: e.get("t") == "done")
+            self.assertEqual(moves(), [])  # with room it never moves, whatever the other account has
+            USAGE["5h"] = (97, later)
+            self.post("/api/usage/refresh", {})
+            s.send({"t": "send", "id": "nm2", "text": "plain near"})
+            ev, _ = s.until(lambda e: e.get("t") == "moved")
+            self.assertEqual((ev["engine"], ev["account"], ev["model"], ev["why"]), ("claude", "mv6", "opus", "near"))
+            said, _ = s.until(lambda e: e.get("t") == "assistant")
+            self.assertEqual(said["text"], "ok: near")
+            s.until(lambda e: e.get("t") == "done")
+            last = mine()[-1]
+            self.assertEqual((last["token"], last["argv"][last["argv"].index("--model") + 1]), (TOKEN2, "opus"))
+            s.send({"t": "send", "id": "nm3", "text": "plain once"})
+            s.until(lambda e: e.get("t") == "done")
+            self.assertEqual(len(moves()), 1)  # a move, never one per turn
+            items = json.loads(self.req("GET", f"/api/history?sid={main}", h)[2])["items"]
+            self.assertEqual([(i["account"], i["model"]) for i in items if i["kind"] == "moved"], [("mv6", "opus")])  # it stays after a reload
+            # the owner's own way back wins, near or not
+            s.send({"t": "account", "name": "rs1"})
+            s.until(lambda e: e.get("t") == "state" and e.get("account") == "rs1")
+            s.send({"t": "send", "id": "nm4", "text": "plain my pick"})
+            s.until(lambda e: e.get("t") == "assistant" and e.get("text") == "ok: my pick")
+            self.assertEqual(len(moves()), 1)
+            # the limit itself: the cut turn goes on there, once
+            s.until(lambda e: e.get("t") == "done")
+            USAGE["5h"] = (100, later)
+            s.send({"t": "send", "id": "nm5", "text": f"hit limit {later}"})
+            ev, _ = s.until(lambda e: e.get("t") == "moved", timeout=30)
+            self.assertEqual((ev["account"], ev["model"], ev["why"]), ("mv6", "opus", "limit"))
+            go_on = lambda: [x for x in fake_log() if "Continue where you stopped" in str((x.get("message") or {}).get("content", ""))]
+            for _ in range(100):
+                if go_on():
+                    break
+                time.sleep(0.1)
+            time.sleep(2)
+            self.assertEqual(len(go_on()), 1)
+        finally:
+            self.post("/api/settings", {"main_limit_switch": 0, "switch_carry": "auto"})
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "mv6"})
+            self.post("/api/restart", {})  # forget rs1's numbers of the usage minute cache
+
+    # Rule: CON-420
+    def test_a_main_session_at_its_limit_goes_to_the_other_engines_strong_model_only(self):
+        main = self.resume_setup()
+        later = int(time.time()) + 4 * 3600
+        moves = lambda: self.audit_events("main_moved", sid=[main])
+        self.post("/api/settings", {"quota_fresh": 600, "main_limit_switch": 95})
+        self.post("/api/codex-accounts/add", {"name": "mc1", "way": "key", "key": "sk-proj-" + "m" * 30})
+        self.quota("mc1", {"result": {"rateLimits": {"primary": {"windowDurationMins": 300, "usedPercent": 10, "resetsAt": later}}}})
+        cache = lambda *ms: (CONSOLE / "codex" / "mc1" / "models_cache.json").write_text(
+            json.dumps({"client_version": "9.9.9", "models": [{"slug": m, "visibility": "list"} for m in ms]}))
+        cache("gpt-6.2-sol", "gpt-5.6-luna")  # only a standard and a cheap one
+        USAGE["5h"], USAGE["7d"] = (100, later), (10, later)
+        (TMP / "codex.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="opus", effort="medium")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "oe1", "text": f"hit limit {later}"})
+            s.until(lambda e: e.get("t") == "done")
+            for _ in range(100):
+                if self.audit_events("main_paused", sid=[main]):
+                    break
+                time.sleep(0.1)
+            time.sleep(5)
+            self.assertEqual(moves(), [])  # it waits rather than go to a weaker model
+            cache("gpt-6.2-sol", "gpt-6.3-astra", "gpt-5.6-luna")
+            s.send({"t": "send", "id": "oe2", "text": "and my new message"})
+            ev, _ = s.until(lambda e: e.get("t") == "moved")
+            self.assertEqual((ev["engine"], ev["account"], ev["model"], ev["why"]), ("codex", "mc1", "gpt-6.3-astra", "limit"))
+            sent, _ = s.until(lambda e: e.get("t") == "unqueued" and e.get("qid") == "oe2", timeout=30)
+            self.assertTrue(sent["sent"])
+            runs = []
+            for _ in range(100):
+                runs = [x for x in codex_log() if "prompt" in x]
+                if len(runs) >= 2:
+                    break
+                time.sleep(0.1)
+            self.assertIn("Continue where you stopped", runs[0]["prompt"])  # the cut turn first, then the owner's message
+            self.assertIn("and my new message", runs[1]["prompt"])
+            for x in runs:
+                self.assertEqual(x["argv"][x["argv"].index("-m") + 1], "gpt-6.3-astra")
+                self.assertIn("model_reasoning_effort=medium", x["argv"])
+                self.assertEqual(x["home"], str(CONSOLE / "codex" / "mc1"))
+            self.assertEqual(len(moves()), 1)
+        finally:
+            self.post("/api/settings", {"main_limit_switch": 0})
+            self.resume_end(s, main)
+            self.post("/api/codex-accounts/remove", {"name": "mc1"})
+            self.post("/api/restart", {})
+
     # Rule: CON-314
     def test_a_limited_main_chat_opened_again_goes_on_after_an_account_switch(self):
         main = self.resume_setup()
@@ -4354,10 +4522,10 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         time.sleep(0.3)
         listed = {x["id"]: x for x in json.loads(self.req("GET", "/api/sessions", h)[2])}
         self.assertEqual((listed[a]["engine"], listed[b]["engine"]), ("codex", "claude"))
-        # the page still shows the last chat's Codex: another session opens on its own engine, Claude, on the default model
+        # the page still shows the last chat's Codex: another session opens on its own engine, Claude, on its strong model (CON-419)
         sb, _, _ = self.chat(sid=b, engine="codex", model="gpt-x", effort="high", mode="default")
         st = sb.until(lambda e: e.get("t") == "state")[0]
-        self.assertEqual((st["engine"], st["model"], st["effort"]), ("claude", "default", "default"))
+        self.assertEqual((st["engine"], st["model"], st["effort"]), ("claude", "opus", "medium"))
         sb.send({"t": "close"})
         sb.close()
         # the one that went to Codex reopens on Codex, whatever the page shows; back to Claude, it reopens on Claude
@@ -4579,7 +4747,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             s.send({"t": "close"})
             s.close()
             s, _, _ = self.chat(cwd=str(WORK), project="work", engine="codex", model="gpt-5.6-luna", effort="default", mode="default", codex_account="pc")
-            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "default")  # a new chat starts on Default
+            self.assertEqual(s.until(lambda e: e.get("t") == "state")[0]["model"], "default")  # never the off one; no strong Codex model is known here (CON-419)
             s.send({"t": "close"})
             s.close()
         finally:

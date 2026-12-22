@@ -112,19 +112,25 @@ same conversation. The app's default account does not change. In ⚙︎ Settings
 
 The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
-is not cut. There is no default model or effort (CON-121, CON-142): you pick a session's in its chat, and the router selects a thread's setup (CON-401). ⚙︎ Settings → Models has two parts (CON-183): **Parent defaults** (the permissions
+is not cut. There is no default model or effort (CON-121, CON-142, CON-419): a new session starts on its engine's strong model (`model_tiers`) with medium effort, you pick another in its chat, and the router selects a thread's setup (CON-401). The console never changes the main session's model by itself, not even for a simple message (CON-418); only a usage limit moves it, below. ⚙︎ Settings → Models has two parts (CON-183): **Parent defaults** (the permissions
 of the sessions you start) and **Child threads** (the switch, the preferred engine,
 its permissions and the near-limit report). Both are kept on the PC, so a reload, another device or a restart keeps them.
 Old saved default models and efforts (and a project's models) are ignored and dropped. A session or thread keeps its own
 model (CON-133): it reopens on the model it last ran on or was set to.
-"Default" means Claude's own default (the console passes no `--model`; Claude Code picks it from your plan or
-`~/.claude/settings.json`); once Claude starts, the chip shows the model it really runs, like `Opus 5.5`.
+The model menu and the gauge list only real models and levels, never "Default". A main session kept on the old "Default"
+goes to the strong model and medium effort when it opens; if no strong model is on, the CLI picks and the chip shows the
+model it really runs.
+
+**Near the usage limit (CON-420).** When the account of a project's main session has used `main_limit_switch` percent of a
+window (95), or hits its limit, the session moves by itself, once, before the next message: first to another account of
+the same engine with room, on the same model; else to the other engine on its strong model. It never goes to a weaker
+model: with no such place your message waits for the reset, as before. One line in the chat says why it moved and to which
+engine, model and account, and stays in the history. It does not move back by itself; your own pick always wins.
 
 **Reasoning effort (CON-352 to CON-354).** Tap the gauge beside the model to drag the slider or pick a named level.
 Claude goes from Low to Max. Codex goes up to Extra high. Instant and other fixed models have no slider.
-**Model default** leaves the choice to the CLI. The needle uses the model's published or cached default, or Medium
-when unknown. Local CLI settings can change the actual level. An explicit pick sends `--effort` to Claude or
-`model_reasoning_effort` to Codex on the next turn. It stays with this chat, even after a restart.
+A new session starts on Medium (CON-419). The level goes to Claude as `--effort` or to Codex as
+`model_reasoning_effort` on the next turn. It stays with this chat, even after a restart.
 
 A new thread gets an effort for its task (CON-401). Change it inside the thread without changing the main chat.
 
@@ -132,7 +138,7 @@ A new thread gets an effort for its task (CON-401). Change it inside the thread 
 
 Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
 orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
-writes its task; the agent checks the plan and reserves a compatible account at dispatch (CON-400 to CON-416). The main chat shows a card per
+writes its task; the agent checks the plan and reserves a compatible account at dispatch (CON-400 to CON-415). The main chat shows a card per
 thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed, Stopped, or the usage limit with its reset); tap
 it to open the thread, and **‹ Main session** in the thread's bar goes back. On a wide screen (1100px or more) the
 thread opens in a second pane beside the main session, both live, and its ✕ closes only the pane (CON-153). When a thread ends a turn, the main session
@@ -168,7 +174,7 @@ a running thread. There is no pause: no engine can hold a turn half way. The mai
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.
 
-**Routing a plan (CON-400 to CON-416).** A project's recorded main session on Default can use a temporary planning model on its own engine (`route_planning`); a running Claude restarts only to go up a tier, and a new chat's first turn runs as picked. Short messages, ordinary engineering and high-risk architecture have different floors. Explicit parent choices stay saved. No extra planning call is made. The parent breaks down the request, reviews results and handles questions. A hand is a line in its answer. For example, a single request for a new screen could produce the following plan.
+**Routing a plan (CON-400 to CON-415, CON-421).** The main session keeps your model for every message (CON-418). The parent breaks down the request, reviews results and handles questions. A hand is a line in its answer. For example, a single request for a new screen could produce the following plan.
 
 ```text
 [[console:thread]] {"id":"contract1","title":"Contract","task":"Define the API","category":"architecture","complexity":"high","risk":"medium","scope":"small","workload":"medium","needs":["reasoning"],"deliverables":"API contract","accept":"Examples cover errors","touches":["docs/api"],"why":"Agree on the boundary first"}
@@ -180,6 +186,10 @@ itself; the queued ones start. `POST /api/threads/control` does the same for the
 Use a new optional `id` for each task within a parent. `after` names thread titles. The queue resolves them to task IDs. It passes the result of each successful prerequisite forward. Unknown titles and cycles, including cycles through a thread's own queue, are refused. A failed task can continue. A cancelled task needs a new plan. Declare paths relative to the shared workspace. Use `*` (or `.`) for merges and other exclusive work. A task with no `touches` is not checked for overlaps. Separate worktrees and conflict checks are part of the worker instructions. The agent cannot isolate undeclared changes outside the console.
 
 A test-first worker reports `[[console:tdd]] {"phase":"red","kind":"assertion","evidence":"Expected 201, got 404 in Create"}` before implementation and `[[console:tdd]] {"phase":"green","evidence":"Create passed"}` after it. Build errors do not qualify. Run integration and regression tests after refactoring. Inspect the actual test output during review. The agent validates the reported sequence and fields. It cannot independently verify the cause from prose.
+
+**Effort (CON-421).** A task's effort is a category, never a score: low, medium or high from its complexity and risk. A strong
+model runs medium for normal work and high for hard or risky work, never less than medium. Extra high and max come only
+after a try on high failed, or when the hand asks for them by name; an effort the parent names is kept as is.
 
 **Settings → Models → Task routing.** Use `needs` for required capabilities and `preferred` for optional ones. A project preference ranks before global preferences. All required rules apply together. For example, prefer Codex for copy and require a verified image tool for an image task. Add `persian` or `image` only after checking the target model and its actual tools. An account alone proves neither capability. `preferred_model` and `preferred_effort` are hints. A named `engine`, `account`, `model` or `effort` constrains the route. Read the available names with `[[console:usage]]`.
 
@@ -541,7 +551,7 @@ Defaults:
 | `route_min_samples`, `route_history` | 5, 500 | Minimum observations and retained outcomes |
 | `route_fix_tries`, `route_start_tries` | 2, 3 | Refused hands before a bad soft field is dropped; failed starts before a task fails |
 | `route_catalog_cache` | 60 s | How long the list of local models is kept for routing |
-| `route_planning`, `route_plan_short`, `route_plan_long` | true, 80, 1200 | Temporary planning of the main session (CON-416) and the message lengths of a short and a long turn |
+| `main_limit_switch` | 95 | The used percent of an account at which the main session moves to one with room (CON-420); 0: never by itself |
 | `thread_limit_warn` | 90 | Percent of a window at which the main session hears of a working thread's account; 0 turns it off (CON-378) |
 | `main_engine`, `main_mode`, `main_model_claude`, `main_model_cloud` | claude, auto, default, default | The engine and permissions of a new main session; `main_model_claude` only a local default model (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
