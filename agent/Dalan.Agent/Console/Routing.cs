@@ -219,8 +219,9 @@ public static class Routing
     /// `penalty` orders models of one tier by their history (CON-412), never below the floor.</summary>
     public static RoutePlan Decide(TaskSpec spec, IReadOnlyList<ModelInfo> catalog, IReadOnlyList<RouteRule> rules,
         string pinModel = "", string pinEffort = "", int steps = 0, bool auto = true, string missing = "standard",
-        Func<ModelInfo, string, double>? penalty = null)
+        Func<ModelInfo, string, double>? penalty = null, string home = "")
     {
+        if (spec.Missing && spec.Engine == "") spec = spec with { Engine = home };  // CON-400: no spec, no engine change
         var mine = rules.Where(r => r.Category == "*" || r.Category == spec.Category).ToList();
         var hard = mine.Where(r => r.Required).ToList();
         var needs = spec.Needs.Concat(hard.Select(r => r.Need)).Where(n => n != "").ToHashSet();
@@ -250,6 +251,7 @@ public static class Routing
             .Select(m => (Info: m, Effort: lockedEffort && m.Efforts.Count > 0 ? pinEffort : EffortFor(m, effort)))
             .OrderBy(x => Prefer(x.Info)).ThenByDescending(x => x.Info.Id == spec.PreferredModel)
             .ThenByDescending(x => spec.Preferred.Count(x.Info.Caps.Contains))
+            .ThenByDescending(x => home != "" && x.Info.Engine == home)  // the thread's own engine (`thread_engine`) first
             .ThenBy(x => x.Info.Tier == 0 ? 9 : x.Info.Tier).ThenBy(x => penalty?.Invoke(x.Info, x.Effort) ?? 0).ThenBy(x => x.Info.Order)
             .Select(x => new Candidate(x.Info.Id, x.Info.Engine, x.Effort)).ToList();
         var reason = (fixedPolicy ? (spec.Missing ? "no task spec" : "automatic routing off") : $"{spec.Category} {spec.Complexity} {spec.Risk}".Trim())

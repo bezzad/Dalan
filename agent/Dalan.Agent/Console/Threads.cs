@@ -234,7 +234,7 @@ static partial class Threads
                 : named.Length > 0 && Accounts.Exists(named) != CodexAccounts.Exists(named) ? (Accounts.Exists(named) ? "claude" : "codex")
                 : "";
             var error = h.Bad.Count > 0 ? "invalid " + string.Join("; ", h.Bad) : Check(cfg, engine.Length > 0 ? engine : cfg.ThreadEngine, h.Setup);
-            var plan = error.Length == 0 ? Plan(cfg, main.Project, h.Spec with { Engine = engine }, catalog, h.Setup, 0) : null;
+            var plan = error.Length == 0 ? Plan(cfg, main.Project, h.Spec with { Engine = engine }, catalog, h.Setup, 0, cfg.ThreadEngine) : null;
             if (error.Length == 0 && plan is { Ok: false }) error = plan.Refused;
             if (error.Length > 0)
             {
@@ -242,8 +242,8 @@ static partial class Threads
                 hands.Add((h, null));  // an invalid vertex: its dependants cannot bind to an older task of the same title
                 continue;
             }
-            if (h.Spec.Missing && h.Setup.Model is not { Length: > 0 })
-                said.Add($"\"{h.Title}\" had no task spec (category, complexity, risk): it runs on the {cfg.Raw.Str("route_missing")} tier with medium effort.");
+            if (h.Spec.Missing && h.Setup.Model is not { Length: > 0 })  // CON-400: the safe policy; its reason shows on the card
+                Audit.Write("thread_no_spec", ("parent", parent), ("title", h.Title), ("tier", cfg.Raw.Str("route_missing")));
             var first = plan!.Candidates[0];
             hands.Add((h with { Spec = h.Spec with { Engine = engine } }, new NewSetup(first.Engine, first.Model, first.Effort,
                 first.Engine == "claude" && named.Length > 0 ? named : main.Engine == "claude" ? main.Account : Accounts.Default(cfg),

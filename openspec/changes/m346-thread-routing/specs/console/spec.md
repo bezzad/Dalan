@@ -3,12 +3,12 @@
 ### Requirement: CON-400 A hand carries a task spec
 A hand MAY carry a task spec: `id`, `category`, `needs` and `preferred` (capabilities), `complexity`, `risk`, `scope`,
 `workload`, `accept`, `deliverables`, `tdd`, `touches`, `why`, `engine`, `preferred_model`, `preferred_effort`. The
-console SHALL refuse a bad value and name each bad field once; after `route_fix_tries` refusals a bad soft field is dropped. A hand with no
-`category`, `complexity` or `risk` SHALL run on the policy `route_missing`. An old task without a spec SHALL keep working.
+console SHALL refuse a bad value and name each bad field once; after `route_fix_tries` refusals it drops a bad soft one. A hand with no
+`category`, `complexity` or `risk` SHALL run on `route_missing`, on the thread's engine. Old tasks SHALL keep working.
 
 #### Scenario: A hand with no spec
 - **WHEN** the main session hands `{"title": "Fix", "task": "…"}`
-- **THEN** the task is queued on the standard tier with medium effort, and the console's message says it had no spec
+- **THEN** the task is queued on the standard tier with medium effort, on `thread_engine`, and its route reason says it had no spec
 
 #### Scenario: A bad field
 - **WHEN** a hand has `"complexity": "huge"`

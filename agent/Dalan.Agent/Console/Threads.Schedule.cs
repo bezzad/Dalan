@@ -12,7 +12,7 @@ static partial class Threads
     /// <summary>What the scheduler reads about a thread before it takes the lock (session lookups read files).</summary>
     sealed record Look((string Engine, string Account)? Target, string Engine, string Account, bool Busy);
 
-    static RoutePlan Plan(Cfg cfg, string? project, TaskSpec spec, List<ModelInfo> models, Pick pin, int steps)
+    static RoutePlan Plan(Cfg cfg, string? project, TaskSpec spec, List<ModelInfo> models, Pick pin, int steps, string home)
     {
         var history = RouteStats.Estimates(cfg).Where(h => h.Category == (spec.Category == "" ? "legacy" : spec.Category)
             && h.Size == (spec.Complexity == "" ? "medium" : spec.Complexity)).ToList();
@@ -20,7 +20,7 @@ static partial class Threads
         double Cost(ModelInfo m, string effort) =>  // CON-412: failures only, so a proven model never loses to an untried one
             history.FirstOrDefault(x => x.Model == m.Id && x.Effort == effort) is { Runs: > 0 } h ? RouteStats.Penalty(h.Runs, h.Failures, min) : 0;
         return Routing.Decide(spec, models, Routing.RulesFor(cfg, project), pin.Model ?? "", pin.Effort ?? "", steps,
-            cfg.Raw.Bool("route_auto"), cfg.Raw.Str("route_missing"), Cost);
+            cfg.Raw.Bool("route_auto"), cfg.Raw.Str("route_missing"), Cost, home);
     }
 
     /// <summary>A thread that waits for the owner (a question) or for a reset holds its task, not a place.</summary>
@@ -69,7 +69,7 @@ static partial class Threads
         result = default;
         var spec = TaskSpec.FromJson(k["spec"]);
         var (pin, engine) = PinOf(t, k, look);
-        var plan = Plan(cfg, t.Str("project"), spec with { Engine = engine.Length > 0 ? engine : spec.Engine }, models, pin, (int)k.Long("escalations"));
+        var plan = Plan(cfg, t.Str("project"), spec with { Engine = engine.Length > 0 ? engine : spec.Engine }, models, pin, (int)k.Long("escalations"), look.Engine);
         why = plan.Refused.Length > 0 ? plan.Refused : "capacity";
         IEnumerable<Candidate> list = plan.Candidates;
         if (k.Str("model").Length > 0)  // a task that goes on keeps its model while it fits (no needless handoff)

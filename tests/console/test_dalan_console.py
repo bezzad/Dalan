@@ -3238,7 +3238,8 @@ if sys.stdin.readline().strip() == "apply":
             time.sleep(2)
             self.assertEqual(self.go_ons(), [])
             self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "limited")
-            self.assertTrue(any(e.get("window") == "seven_day" for e in self.audit_events("resume_waiting", id=self.thread_ids(main, h))))
+            waits = self.audit_events("resume_waiting", id=self.thread_ids(main, h))
+            self.assertTrue(any(e.get("window") == "seven_day" for e in waits), (waits, self.threads_of(main, h)))
             USAGE["7d"] = (5, t0 + 7 * 86400)  # the weekly window resets
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertGreaterEqual(time.time(), int(t0 + 14))
@@ -3252,11 +3253,11 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w9 hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             time.sleep(2)
             self.assertEqual(self.go_ons(), [])
             s.send({"t": "account", "name": "rs2"})
@@ -3380,13 +3381,13 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
         told = lambda: [str(x["message"]["content"]) for x in fake_log()
                         if str((x.get("message") or {}).get("content", "")).startswith('[Console thread] The thread "Wall" hit the usage limit')]
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w7 hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             for _ in range(100):
                 if told():
                     break
@@ -3525,11 +3526,11 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs4", "token": TOKEN2})
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w9 hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs4", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             s.send({"t": "send", "id": "mv1", "text": self.say("Moving it.", self.control("Wall", "setup", account="rs4"))})
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertEqual(self.threads_of(main, h)["Wall"]["account"], "rs4")
@@ -3568,12 +3569,12 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs3", "token": TOKEN2})
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         w = None
         try:
             s.until(lambda e: e.get("t") == "state")
             t = self.limited_thread(main, h, s, self.hand("Wall", "worker w8 own switch hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs3", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             w, _, _ = self.chat(sid=t["Wall"]["sid"], account="rs1", engine="claude", model="default")
             w.until(lambda e: e.get("t") == "state")
             w.send({"t": "account", "name": "rs3"})
