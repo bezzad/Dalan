@@ -314,8 +314,12 @@ In Layer 2 the builder's frontend and backend stay unchanged. The page is served
 
 **Approved for Layer 2 (owner, 2026-11-16; not built yet):**
 
-- **Inspector and replay.** The builder sees each request that came to the site (for example a webhook) with its headers, body and response, and can send it again to the home machine.
-- **Basic Auth and IP allowlist.** The builder can put a password or a list of allowed IP ranges in front of a site. Private companies often allow only fixed IP ranges.
+- **Inspector and replay** (plan: `m356-webhook-inspector-replay`). The builder sees each request that came to the site (for example a webhook) with its headers, body and response, and can send it again to the home machine.
+- **Basic Auth and IP allowlist** (plan: `m357-site-password-ip-allowlist`). The builder can put a password or a list of allowed IP ranges in front of a site. Private companies often allow only fixed IP ranges.
+
+**Shown as "Soon", waits for the owner's decision:** webhook signature check (`m358-webhook-signature`), and keys and limits in front of an API (`m359-api-keys-limits`). The plans are in `openspec/changes`.
+
+**Local MCP server.** An MCP server on the home computer (Streamable HTTP) works for AI assistants at the site's address; a CI test proves it (SITE-67).
 
 **Test case: a partner game** (its repository, read on 2026-11-16).
 

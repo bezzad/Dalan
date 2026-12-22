@@ -146,9 +146,10 @@ export const products: Record<Lang, Product[]> = {
   ],
 };
 
+/** `soon`: not built yet; the name of the open change in openspec/changes that will build it (CLI-37). A client test fails when it is archived. */
 export interface OfferGroup { title: string; text: string; items: { text: string; soon?: string }[] }
 
-/** CLI-37: what you get. The first three groups are built today; in the last one only the local site is built (CLI-39), the rest says "soon". */
+/** CLI-37: what you get. The first three groups are built today; in the last one the built things come first, the rest says "soon". */
 export const offers: Record<Lang, OfferGroup[]> = {
   fa: [
     { title: "پیام‌رسانی بات", text: "انتقال پیام میان کاربران و باتی که روی کامپیوتر شما اجرا می‌شود.", items: [
@@ -174,13 +175,13 @@ export const offers: Record<Lang, OfferGroup[]> = {
     ] },
     { title: "سایت‌ها و API", text: "سایت یا API روی کامپیوتر شما، با یک آدرس ثابت.", items: [
       { text: "سایت روی کامپیوتر شما با یک آدرس ثابت در دالان" },
-      { text: "دامنه‌ی اختصاصی شما", soon: "none-yet" },
-      { text: "لینک پیش‌نمایش برای به‌اشتراک‌گذاری با دیگران", soon: "none-yet" },
-      { text: "مشاهده و ارسال دوباره‌ی وب‌هوک‌ها", soon: "none-yet" },
-      { text: "بررسی امضای وب‌هوک پیش از رسیدن به شما", soon: "none-yet" },
-      { text: "محافظت از سایت با رمز عبور و فهرست IPهای مجاز", soon: "none-yet" },
-      { text: "محافظت از API با کلید دسترسی و محدودیت تعداد درخواست‌ها", soon: "none-yet" },
-      { text: "سرور MCP محلی شما، در دسترس دستیارهای هوش مصنوعی", soon: "none-yet" },
+      { text: "دامنه‌ی اختصاصی برای سایت شما، با آدرس امن (HTTPS)" },
+      { text: "لینک پیش‌نمایش موقت برای نشان‌دادن کارتان به دیگران" },
+      { text: "سرور MCP محلی شما، در دسترس دستیارهای هوش مصنوعی" },
+      { text: "مشاهده و ارسال دوباره‌ی وب‌هوک‌ها", soon: "m356-webhook-inspector-replay" },
+      { text: "بررسی امضای وب‌هوک پیش از رسیدن به شما", soon: "m358-webhook-signature" },
+      { text: "محافظت از سایت با رمز عبور و فهرست IPهای مجاز", soon: "m357-site-password-ip-allowlist" },
+      { text: "محافظت از API با کلید دسترسی و محدودیت تعداد درخواست‌ها", soon: "m359-api-keys-limits" },
     ] },
   ],
   en: [
@@ -207,13 +208,13 @@ export const offers: Record<Lang, OfferGroup[]> = {
     ] },
     { title: "Sites and API", text: "A site or API on your computer, at a fixed address.", items: [
       { text: "A site on your computer at a fixed Dalan address" },
-      { text: "Your own domain", soon: "none-yet" },
-      { text: "Preview links to show your work", soon: "none-yet" },
-      { text: "See webhooks and send them again", soon: "none-yet" },
-      { text: "Webhook signatures checked before they reach you", soon: "none-yet" },
-      { text: "Password and IP allowlist in front of a site", soon: "none-yet" },
-      { text: "Keys and limits in front of your API", soon: "none-yet" },
-      { text: "Your local MCP server, reachable by AI assistants", soon: "none-yet" },
+      { text: "Your own domain for your site, with HTTPS" },
+      { text: "Temporary preview links to show your work" },
+      { text: "Your local MCP server, reachable by AI assistants" },
+      { text: "See webhooks and send them again", soon: "m356-webhook-inspector-replay" },
+      { text: "Webhook signatures checked before they reach you", soon: "m358-webhook-signature" },
+      { text: "Password and IP allowlist in front of a site", soon: "m357-site-password-ip-allowlist" },
+      { text: "Keys and limits in front of your API", soon: "m359-api-keys-limits" },
     ] },
   ],
 };

@@ -7,7 +7,7 @@ Dalan carries other people's messages, so tests must be many and exact. The spec
 - Every requirement in `openspec/specs/**/spec.md` starts with an ID: `AREA-NN`, for example `OPS-01` or `Q-04`.
 - Every scenario of that requirement is at least one test.
 - A .NET test names its rule with a trait: `[Trait("Rule", "Q-04")]`. A shell test has a line `# Rule: DEL-04`. A client test has `// Rule: CLI-04` and the ID in the test name.
-- `scripts/check-rules.sh` fails CI when an ID has no test (rule `DEL-02`).
+- `scripts/check-rules.sh` fails CI when an ID has no test (rule `DEL-02`). A change that is only a plan has the line `Status: plan only` in its `proposal.md`: its rules are skipped until the work starts and the line is removed.
 
 Areas: `OPS` operations, `ARC` architecture, `DEL` delivery, `Q` bot queue, `REL` relay, `AUTH` identity, `TG` Telegram adapter, `NTF` notification, `ADM` admin, `SEC` security, `LIVE` live updates, `CLI` client, `SITE` sites, `AGT` agent.
 
