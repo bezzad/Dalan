@@ -6,4 +6,4 @@
 - [x] 2.2 docs/CONSOLE-UI.md
 
 ## 3. Proof
-- [ ] 3.1 CI is green and the ui-test screenshots are read
+- [x] 3.1 CI is green and the ui-test screenshots are read
