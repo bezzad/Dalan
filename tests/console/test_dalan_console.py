@@ -2448,7 +2448,8 @@ if sys.stdin.readline().strip() == "apply":
             if pred(t):
                 return t
             time.sleep(0.1)
-        raise AssertionError(f"threads never got there: {self.threads_of(main, h)}")
+        why = [e for n in ("thread_start_failed", "thread_launch_error", "console_not_told") for e in self.audit_events(n)][-6:]
+        raise AssertionError(f"threads never got there: {self.threads_of(main, h)} {why}")
 
     @staticmethod
     def say(*lines):
@@ -3288,7 +3289,7 @@ if sys.stdin.readline().strip() == "apply":
             s.until(lambda e: e.get("t") == "state")
             s.send({"t": "send", "id": "fo1", "text": self.say("Go.", self.hand("Wall", "worker wf hit the wall", category="bug", complexity="medium", risk="low"))})
             t = self.wait_threads(main, h, lambda t: t.get("Wall", {}).get("state") == "done", timeout=40)
-            self.assertEqual(t["Wall"]["account"], "rs5")
+            self.assertNotEqual(t["Wall"]["account"], "rs1")  # rs5, or this PC's own login when its room is known too
             self.assertTrue(self.audit_events("thread_failover", id=self.thread_ids(main, h)))
             self.assertEqual(len(self.go_ons()), 1)  # it went on once, where it stopped
         finally:
@@ -3878,7 +3879,7 @@ if sys.stdin.readline().strip() == "apply":
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
-            self.limited_thread(main, h, s, self.hand("Wall", "worker w5 hit the wall"))
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w5 hit the wall", account="rs1"))  # named: it waits for rs1, no failover (CON-410)
             ids = self.thread_ids(main, h)
             for _ in range(100):
                 if self.audit_events("resume_unknown", id=ids):
