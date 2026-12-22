@@ -132,6 +132,11 @@ public sealed class QuotaPool(QuotaPolicy policy, IReadOnlyList<QuotaAccount> ac
             .OrderByDescending(a => a.Name == preferred).ThenByDescending(a => a.Quota.Room / (1 + a.Active))
             .ThenBy(a => a.Active).ThenBy(a => a.Name, StringComparer.Ordinal);
 
+    /// <summary>Why a task waits for room, in words for its card: each account's band and its running tasks (no numbers
+    /// that are not shown elsewhere, never a token).</summary>
+    public string Describe() => string.Join(", ", accounts.Select(a => $"{a.Engine} {a.Name}: {a.Quota.Band}" + (a.Active > 0 ? $" ({a.Active} running)" : ""))
+        .DefaultIfEmpty("no account")) + $"; {Limit} place{(Limit == 1 ? "" : "s")}";
+
     /// <summary>The earliest known reset of a full account of `engine` (any engine when ""), for the wait's reason.</summary>
     public DateTimeOffset? NextReset(string engine = "") =>
         accounts.Where(a => a.Quota.Band == "full" && (engine == "" || a.Engine == engine)).Min(a => a.Quota.Reset);

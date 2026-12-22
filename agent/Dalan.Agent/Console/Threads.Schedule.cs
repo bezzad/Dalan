@@ -23,6 +23,13 @@ static partial class Threads
             cfg.Raw.Bool("route_auto"), cfg.Raw.Str("route_missing"), Cost, home);
     }
 
+    /// <summary>CON-375: the catalog with a pinned model the engine's list does not show (a full id the setup check accepted).</summary>
+    static List<ModelInfo> WithPin(Cfg cfg, List<ModelInfo> models, string? model, string engine)
+    {
+        if (model is not { Length: > 0 } named || named == "default" || models.Any(m => m.Id == named)) return models;
+        return [.. models, Routing.Named(cfg, engine.Length > 0 ? engine : Accounts.EngineOf(cfg, named, cfg.ThreadEngine), named, models.Count)];
+    }
+
     /// <summary>A thread that waits for the owner (a question) or for a reset holds its task, not a place.</summary>
     static bool Occupied(JsonObject? t) => t?.Str("state") is not ("limited" or "question");
 
@@ -69,6 +76,7 @@ static partial class Threads
         result = default;
         var spec = TaskSpec.FromJson(k["spec"]);
         var (pin, engine) = PinOf(t, k, look);
+        models = WithPin(cfg, models, pin.Model, engine);
         var plan = Plan(cfg, t.Str("project"), spec with { Engine = engine.Length > 0 ? engine : spec.Engine }, models, pin, (int)k.Long("escalations"), look.Engine);
         why = plan.Refused.Length > 0 ? plan.Refused : "capacity";
         IEnumerable<Candidate> list = plan.Candidates;
@@ -153,11 +161,11 @@ static partial class Threads
                 if (Conflict(t, k, active)) { if (Wait(id, k, "conflict")) changes.Add(id); continue; }
                 if (!CandidateFor(cfg, t, k, look, pool, models, out var match, out var why, k.Bool("confirm_room"), k.Str("avoid")))
                 {
-                    if (why == "capacity" ? Wait(id, k, "capacity", pool.NextReset()) : Wait(id, k, "refused", null, why)) changes.Add(id);
+                    if (why == "capacity" ? Wait(id, k, "capacity", pool.NextReset(), pool.Describe()) : Wait(id, k, "refused", null, why)) changes.Add(id);
                     continue;
                 }
                 var (c, account, model, reason) = match;
-                if (!model.Free && paidCount >= pool.Limit) { if (Wait(id, k, "capacity", pool.NextReset())) changes.Add(id); continue; }
+                if (!model.Free && paidCount >= pool.Limit) { if (Wait(id, k, "capacity", pool.NextReset(), pool.Describe())) changes.Add(id); continue; }
                 var handoff = k.Str("engine") is { Length: > 0 } was && was != c.Engine;
                 JsonObject? sent = null;
                 Save(id, x =>

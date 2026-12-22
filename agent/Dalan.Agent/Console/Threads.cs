@@ -141,7 +141,8 @@ static partial class Threads
     /// <summary>CON-406: why a ready task waits, in words for the main session.</summary>
     static string WaitText(JsonObject k) => k.Str("wait") switch
     {
-        "capacity" => "no account has room" + (Time(k.Str("reset")) is { } r ? $" until {r.ToLocalTime():HH:mm}" : ""),
+        "capacity" => "no account has room" + (Time(k.Str("reset")) is { } r ? $" until {r.ToLocalTime():HH:mm}" : "")
+            + (k.Str("wait_why") is { Length: > 0 } bands ? $" ({bands})" : ""),
         "refused" => "no fitting model is on: " + k.Str("wait_why"),
         "conflict" => "another task changes the same files",
         _ => k.Str("wait"),
@@ -234,7 +235,7 @@ static partial class Threads
                 : named.Length > 0 && Accounts.Exists(named) != CodexAccounts.Exists(named) ? (Accounts.Exists(named) ? "claude" : "codex")
                 : "";
             var error = h.Bad.Count > 0 ? "invalid " + string.Join("; ", h.Bad) : Check(cfg, engine.Length > 0 ? engine : cfg.ThreadEngine, h.Setup);
-            var plan = error.Length == 0 ? Plan(cfg, main.Project, h.Spec with { Engine = engine }, catalog, h.Setup, 0, cfg.ThreadEngine) : null;
+            var plan = error.Length == 0 ? Plan(cfg, main.Project, h.Spec with { Engine = engine }, WithPin(cfg, catalog, h.Setup.Model, engine), h.Setup, 0, cfg.ThreadEngine) : null;
             if (error.Length == 0 && plan is { Ok: false }) error = plan.Refused;
             if (error.Length > 0)
             {
@@ -407,20 +408,22 @@ static partial class Threads
         return said;
     }
 
-    /// <summary>CON-407: what a queued task waits for, in words: the first prerequisite not done (its title and, when it
-    /// blocks, its state), or null when every one is done.</summary>
-    static string? WaitsFor(JsonObject k)
+    /// <summary>CON-407: the first prerequisite of a queued task that is not done: its title ("?" when unknown) and state,
+    /// or null when every one is done.</summary>
+    static (string Title, string State)? Blocker(JsonObject k)
     {
-        if (k["after"] is { } n && n is not JsonArray) return "an unknown task (blocked)";
+        if (k["after"] is { } n && n is not JsonArray) return ("?", "unknown");
         foreach (var a in k.A("after"))
         {
             var p = AllTasks().FirstOrDefault(x => x.Task.Str("id") == a.Text());
-            if (p.Task == null || a.Text().Length == 0) return "an unknown task (blocked)";
-            var st = p.Task.Str("state");
-            if (st != "done") return $"\"{Get(p.Id).Str("title")}\"" + (st is "failed" or "cancelled" ? $" ({st}: blocked until replanned or unblocked)" : "");
+            if (p.Task == null || a.Text().Length == 0) return ("?", "unknown");
+            if (p.Task.Str("state") is var st && st != "done") return (Get(p.Id).Str("title"), st);
         }
         return null;
     }
+
+    /// <summary>The title a queued task waits for (the page's "Blocked by"), or null.</summary>
+    static string? WaitsFor(JsonObject k) => Blocker(k)?.Title;
 
     /// <summary>A thread's chat got its session id (or a new one, after a carry).</summary>
     public static void Adopt(string id, string sid, Chat chat)
@@ -872,7 +875,8 @@ static partial class Threads
             foreach (var (_, t, k) in mine.Where(x => x.Task.Str("state") == "queued").OrderBy(x => Rank(x.Task.Str("priority"))).ThenBy(x => x.Task.Long("seq")))
             {
                 var title = t.Str("title");
-                lines.Add(WaitsFor(k) is { } w ? $"- blocked: \"{title}\" ({k.Str("priority")}), waits for {w}"
+                lines.Add(Blocker(k) is { } w ? $"- blocked: \"{title}\" ({k.Str("priority")}), waits for \"{w.Title}\""
+                    + (w.State is "failed" or "cancelled" or "unknown" ? $" ({w.State}: blocked until replanned or unblocked)" : "")
                     : k.Str("wait") is "capacity" or "refused" or "conflict" ? $"- waiting: \"{title}\" ({k.Str("priority")}), {WaitText(k)}"
                     : $"- next: \"{title}\" ({k.Str("priority")})");
             }

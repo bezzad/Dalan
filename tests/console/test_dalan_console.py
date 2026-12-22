@@ -3121,7 +3121,10 @@ if sys.stdin.readline().strip() == "apply":
         main = "%08x-1222-cccc-dddd-eeeeeeeeeeee" % (int(time.time() * 1000) & 0xffffffff)
         transcript(main, WORK, "plan the work")
         self.post("/api/projects/main", {"sid": main})
-        self.post("/api/settings", {"threads": True, "thread_max": 3, "resume_tick": 1, "resume_delay": 0, "resume_backoff": 1, "resume_tries": tries})
+        # quota_fresh 1: the numbers of earlier tests are never room, so a thread starts on the main chat's account and
+        # meets its limit there, and no failover (CON-410) takes it elsewhere
+        self.post("/api/settings", {"threads": True, "thread_max": 3, "resume_tick": 1, "resume_delay": 0, "resume_backoff": 1, "resume_tries": tries,
+                                    "quota_fresh": 1, "quota_unknown_slots": 3})
         self.post("/api/accounts/add", {"name": "rs1", "token": TOKEN})
         USAGE.update({"5h": (0, 0), "7d": (0, 0), "fail": False})
         (TMP / "fake.log").write_text("")
@@ -3139,7 +3142,7 @@ if sys.stdin.readline().strip() == "apply":
                     c.until(lambda e: e.get("t") == "state")
                     c.send({"t": "close"}); c.close()
             time.sleep(0.5)
-        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}], "thread_max": 3, "resume_tick": 60,
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}], "quota_fresh": 600, "quota_unknown_slots": 2, "thread_max": 3, "resume_tick": 60,
                                     "resume_delay": 60, "resume_backoff": 60, "resume_tries": 5})
         self.post("/api/accounts/remove", {"name": "rs1"})
 
@@ -3238,8 +3241,11 @@ if sys.stdin.readline().strip() == "apply":
             time.sleep(2)
             self.assertEqual(self.go_ons(), [])
             self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "limited")
+            # it waits for the weekly reset: read at the limit already, or after the 5-hour one
             waits = self.audit_events("resume_waiting", id=self.thread_ids(main, h))
-            self.assertTrue(any(e.get("window") == "seven_day" for e in waits), (waits, self.threads_of(main, h)))
+            until = self.threads_of(main, h)["Wall"]["limited_until"]
+            self.assertTrue(any(e.get("window") == "seven_day" for e in waits)
+                            or bool(until) and datetime.fromisoformat(until).timestamp() >= int(t0 + 14), (waits, until))
             USAGE["7d"] = (5, t0 + 7 * 86400)  # the weekly window resets
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertGreaterEqual(time.time(), int(t0 + 14))
@@ -3278,7 +3284,7 @@ if sys.stdin.readline().strip() == "apply":
         transcript(main, WORK, "check the accounts")
         self.post("/api/projects/main", {"sid": main})
         self.post("/api/codex-accounts/add", {"name": "quota7", "way": "key", "key": "sk-proj-" + "q" * 30})
-        self.post("/api/settings", {"default_codex_account": "quota7", "thread_engine": "codex", "thread_model": "default"})
+        self.post("/api/settings", {"default_codex_account": "quota7", "thread_engine": "codex", "thread_model": "default", "quota_fresh": 1})  # its full numbers are not known yet: it runs and meets the limit
         reset = int(time.time()) + 3600
         self.quota("quota7", {"result": {"rateLimits": {"primary": {
             "windowDurationMins": 300, "usedPercent": 100, "resetsAt": reset}}}})
@@ -3307,7 +3313,7 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             self.post("/api/threads/control", {"sid": main, "title": "OAuth 7", "action": "cancel"})
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude"})
+            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude", "quota_fresh": 600})
             self.post("/api/settings", {"main_engine": "claude"})
             self.post("/api/codex-accounts/remove", {"name": "quota7"})
 

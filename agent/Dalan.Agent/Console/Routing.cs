@@ -360,4 +360,17 @@ public static class Routing
         return res;
     }
 
+    /// <summary>CON-375: a model a hand or the owner names that the engine's list does not show (a full id such as
+    /// `claude-sonnet-5-5`; the setup check already accepted it): rated by `model_tiers` and `model_caps` like the others.</summary>
+    internal static ModelInfo Named(Cfg cfg, string engine, string id, int order)
+    {
+        var tier = TierOf(id, cfg.Raw.O("model_tiers").Select(kv => (kv.Key, kv.Value.Text())).ToList());
+        var caps = cfg.Raw.O("model_caps").Select(kv => (kv.Key, (IReadOnlyList<string>)((kv.Value as JsonArray) ?? []).Select(x => x.Text()).ToList())).ToList();
+        var local = id.StartsWith(Accounts.Local, StringComparison.Ordinal);
+        var free = local || Accounts.IsFree(id);
+        var known = !local && (id.StartsWith("claude-", StringComparison.Ordinal) || tier > 0 || id.StartsWith("gpt-", StringComparison.Ordinal));
+        IReadOnlyList<string> efforts = free ? [] : engine == "claude" ? Accounts.ClaudeEfforts : Accounts.CodexEfforts;
+        return new ModelInfo(id, engine, tier, caps.FirstOrDefault(x => x.Key == id).Item2 ?? (known ? CapsOf(id, caps) : []), efforts, order, free);
+    }
+
 }
