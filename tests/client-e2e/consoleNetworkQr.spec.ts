@@ -64,7 +64,8 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     expect(sent.filter(b => b.action === "save")).toEqual([]);
     await link.fill("vless://id@example.com:443?security=tls#Office");
     await page.locator("#network-flow [type=submit]").click();
-    await expect.poll(() => sent.at(-1)).toMatchObject({ action: "save", type: "v2ray", profile: "vless://id@example.com:443?security=tls#Office" });
+    // the page may ask for the log right after the save
+    await expect.poll(() => sent.findLast(x => x.action === "save") ?? {}).toMatchObject({ action: "save", type: "v2ray", profile: "vless://id@example.com:443?security=tls#Office" });
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 740 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

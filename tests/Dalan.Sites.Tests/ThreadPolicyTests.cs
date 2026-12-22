@@ -79,10 +79,10 @@ public class ThreadPolicyTests
         Assert.Equal(new Candidate("cheap", "claude", "low"), Routing.Decide(Spec("edit", "low", "low"), Catalog, []).Candidates[0]);
         Assert.Equal(new Candidate("standard", "claude", "medium"), Routing.Decide(Spec("bug", "medium"), Catalog, []).Candidates[0]);
         var arch = Routing.Decide(Spec("architecture", "high", "high"), Catalog, []);
-        Assert.Equal(new Candidate("strong", "codex", "xhigh"), arch.Candidates[0]);
+        Assert.Equal(new Candidate("strong", "codex", "high"), arch.Candidates[0]);
         Assert.Single(arch.Candidates);  // never a model under the floor, also when the strong one has no room
         Assert.False(Routing.Decide(Spec("architecture", "high", "high"), Catalog[..2], []).Ok);
-        Assert.Equal("strong", Routing.Decide(Spec("bug", "medium") with { Scope = "large" }, Catalog, []).Candidates[0].Model);
+        Assert.Equal(new Candidate("strong", "codex", "medium"), Routing.Decide(Spec("bug", "medium") with { Scope = "large" }, Catalog, []).Candidates[0]);
     }
 
     [Fact, Trait("Rule", "CON-403")]
@@ -155,14 +155,90 @@ public class ThreadPolicyTests
         Assert.Equal("standard", Routing.Decide(Spec("bug", "medium"), Catalog, [], penalty: (m, _) => m.Id == "standard" ? 9 : 0).Candidates[0].Model);
     }
 
-    [Fact, Trait("Rule", "CON-416")]
-    public void Planning_guesses_by_whole_words_and_length()
+    // ---- CON-421: effort by category -----------------------------------------------------------------------------------
+
+    static readonly ModelInfo Opus = new("opus", "claude", 3, ["code", "tests"], ["low", "medium", "high", "xhigh", "max"], 0);
+
+    [Theory, Trait("Rule", "CON-421")]
+    [InlineData("bug", "low", "low", "medium")]          // a strong model never under medium
+    [InlineData("bug", "medium", "low", "medium")]
+    [InlineData("architecture", "", "", "medium")]       // normal design work
+    [InlineData("bug", "medium", "high", "high")]        // the larger category decides
+    [InlineData("architecture", "high", "high", "high")] // never xhigh by itself
+    public void A_strong_model_runs_medium_and_high_only_for_hard_or_risky_work(string category, string complexity, string risk, string effort) =>
+        Assert.Equal(new Candidate("opus", "claude", effort), Routing.Decide(Spec(category, complexity, risk), [Opus], []).Candidates[0]);
+
+    [Fact, Trait("Rule", "CON-421")]
+    public void No_size_and_no_category_ever_gives_xhigh_or_max()
     {
-        Assert.Equal("high", Routing.Planning("Design a critical concurrent scheduler").Risk);
-        Assert.Equal("low", Routing.Planning("سلام").Complexity);
-        Assert.Equal("low", Routing.Planning("add a prefix").Complexity);  // "fix" inside a word is not a fix
-        Assert.Equal("medium", Routing.Planning("fix the login bug").Complexity);
-        Assert.Equal("high", Routing.Planning(new string('x', 50), shortText: 10, longText: 40).Complexity);
+        string[] levels = ["", .. Routing.Levels], scopes = ["", .. Routing.Scopes];
+        foreach (var category in Routing.Categories.Where(c => c != "image"))
+            foreach (var complexity in levels)
+                foreach (var risk in levels)
+                    foreach (var scope in scopes)
+                        Assert.All(Routing.Decide(Spec(category, complexity, risk) with { Scope = scope }, [.. Catalog, Opus], []).Candidates,
+                            c => Assert.False(c.Effort is "xhigh" or "max", $"{category} {complexity} {risk} {scope}: {c.Effort}"));
+        // a model that knows only levels above high keeps its own default
+        Assert.Equal("default", Routing.EffortFor(Opus with { Efforts = ["xhigh", "max"] }, "high"));
+        Assert.Equal("medium", Routing.EffortFor(Opus with { Efforts = ["low", "medium"] }, "high"));
+        Assert.Equal("high", Routing.EffortFor(Opus with { Efforts = ["low", "high"] }, "xhigh"));
+    }
+
+    [Fact, Trait("Rule", "CON-421"), Trait("Rule", "CON-411")]
+    public void Xhigh_comes_only_after_high_or_by_name()
+    {
+        string After(TaskSpec spec, int steps) => Routing.Decide(spec, [Opus], [], steps: steps).Candidates[0].Effort;
+        Assert.Equal(["medium", "high", "xhigh", "max"], Enumerable.Range(0, 4).Select(n => After(Spec("architecture"), n)));
+        Assert.Equal("xhigh", After(Spec("bug", "high"), 1));  // it failed on high
+        Assert.Equal("xhigh", After(Spec("bug", "medium") with { PreferredEffort = "xhigh" }, 0));
+        Assert.Equal("max", Routing.Decide(Spec("bug", "low"), [Opus], [], pinEffort: "max").Candidates[0].Effort);
+        Assert.Equal("low", Routing.Decide(Spec("bug", "high"), [Opus], [], "opus", "low").Candidates[0].Effort);  // a named effort is kept
+    }
+
+    // ---- CON-419, CON-420: the main session's model and its move ----------------------------------------------------------
+
+    [Fact, Trait("Rule", "CON-419")]
+    public void The_strong_model_is_the_first_rated_strong_never_a_local_one()
+    {
+        var tiers = new List<(string, string)> { ("*opus*", "strong"), ("*sonnet*", "standard"), ("*astra*", "strong") };
+        Assert.Equal("opus", Routing.Strong(["default", "ollama:opus", "sonnet", "opus", "claude-opus-5-5"], tiers));
+        Assert.Equal("gpt-6.3-astra", Routing.Strong(["default", "gpt-6.2-sol", "gpt-6.3-astra"], tiers));
+        Assert.Equal("default", Routing.Strong(["default", "gpt-6.2-sol"], tiers));  // nothing is rated: the engine's own
+    }
+
+    static readonly ModelInfo[] Mains =
+    [
+        new("opus", "claude", 3, ["code"], ["medium", "high"], 0), new("sonnet", "claude", 2, ["code"], ["medium"], 1),
+        new("luna", "codex", 1, ["code"], ["medium"], 2), new("sol", "codex", 2, ["code"], ["medium"], 3), new("astra", "codex", 3, ["code"], ["medium"], 4),
+    ];
+
+    static (string Account, string Model)? Goes(string engine, string model, params QuotaAccount[] accounts) =>
+        MainMove.Target(accounts, Mains, Policy, Now, engine, "a", model, 95) is { } to ? (to.Account.Key, to.Model) : null;
+
+    [Fact, Trait("Rule", "CON-420")]
+    public void The_main_session_moves_to_its_engine_first_then_to_the_other_strong_model()
+    {
+        QuotaAccount Claude(string name, double used) => new("claude", name, Usage(used, 0), []);
+        QuotaAccount Codex(string name, double used, params string[] models) => new("codex", name, Usage(used, 0), models);
+        // the same model on the roomiest account of its engine, whatever room the other engine has
+        Assert.Equal(("claude/c", "opus"), Goes("claude", "opus", Claude("a", 97), Claude("b", 40), Claude("c", 10), Codex("x", 0, "astra")));
+        Assert.Equal(("claude/b", "sonnet"), Goes("claude", "sonnet", Claude("a", 97), Claude("b", 40)));  // the owner's own pick stays
+        // none has room there: the other engine, strong only
+        Assert.Equal(("codex/x", "astra"), Goes("claude", "opus", Claude("a", 97), Claude("b", 96), Codex("x", 20, "sol", "astra")));
+        Assert.Equal(("claude/b", "opus"), Goes("codex", "astra", Codex("a", 99, "astra"), Codex("y", 5, "sol", "luna"), Claude("b", 30)));
+        // never a weaker one, never an account that is full, unknown or old
+        Assert.Null(Goes("claude", "opus", Claude("a", 97), Codex("x", 0, "sol", "luna")));
+        Assert.Null(Goes("claude", "opus", Claude("a", 97), Claude("b", 100), Codex("x", 95, "astra")));
+        Assert.Null(Goes("claude", "opus", Claude("a", 97), new QuotaAccount("claude", "b", Usage(5, 5, Now.AddHours(-1)), []),
+            new QuotaAccount("codex", "x", new JsonObject { ["error"] = "…" }, [])));
+    }
+
+    [Fact, Trait("Rule", "CON-420")]
+    public void The_used_percent_is_the_fullest_window_that_has_not_reset()
+    {
+        Assert.Equal(97, MainMove.Used(Usage(20, 97, Now.AddHours(-3)), Now));  // an old number still counts until its reset
+        Assert.Equal(30, MainMove.Used(Usage(99, 30, resetHours: -1), Now));
+        Assert.Equal(0, MainMove.Used(new JsonObject(), Now));
     }
 
     // ---- CON-404, CON-405: quota ---------------------------------------------------------------------------------------
