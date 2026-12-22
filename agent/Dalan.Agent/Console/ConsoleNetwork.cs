@@ -10,12 +10,17 @@ namespace Dalan.WebConsole;
 /// <summary>CON-428: sing-box colours its output even when no terminal reads it.</summary>
 public static partial class SingBoxText
 {
-    // The last form is what a log line of an earlier version kept: its escape character had become a space.
-    [GeneratedRegex(@"\x1b\[[0-?]*[ -/]*[@-~]?|\x1b| ?\[\d{1,3}(;\d{1,3})*m")]
+    [GeneratedRegex(@"\x1b\[[0-?]*[ -/]*[@-~]?|\x1b")]
     private static partial Regex Codes();
+    [GeneratedRegex(@" ?\[\d{1,3}(;\d{1,3})*m")]
+    private static partial Regex OldCodes();
 
     /// <summary>The words without terminal colour and control codes.</summary>
     public static string Plain(string text) => Codes().Replace(text, "");
+
+    /// <summary>A line an earlier version logged: the escape character of its codes had become a space. Only for lines
+    /// already masked: on raw text it could change a password so that the mask misses it.</summary>
+    public static string PlainLogged(string line) => OldCodes().Replace(line, "");
 }
 
 /// <summary>CON-341, CON-359: a miss is checked again after the first wait; after `failures` misses, or when sing-box
@@ -301,7 +306,7 @@ static class ConsoleNetwork
             return new JsonObject();
         }
         if (action == "log")
-            return new JsonObject { ["lines"] = J.Arr(NetworkLog.Tail((int)Math.Clamp(r.Cfg.Raw.Long("network_log_lines", 200), 10, 2000)).Select(SingBoxText.Plain).ToArray()) };
+            return new JsonObject { ["lines"] = J.Arr(NetworkLog.Tail((int)Math.Clamp(r.Cfg.Raw.Long("network_log_lines", 200), 10, 2000)).Select(SingBoxText.PlainLogged).ToArray()) };
         lock (Jobs)
         {
             if (action == "progress")

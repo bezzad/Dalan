@@ -425,7 +425,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
       await page.setViewportSize({ width: 320, height: 740 });
     }
     // no card around the boxes, as on the other settings pages
-    expect(await card.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe("0px");
+    await expect(card).toHaveCSS("border-top-width", "0px");
     await rows.first().locator(".net-reset").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "reset" });
     // CON-358: one plain sentence, in the page's direction
