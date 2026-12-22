@@ -567,7 +567,7 @@ function networkRow(p) {
     h("span", { class: "dot", "aria-hidden": true }), h("span", {}, t("netIdle")));
   return h("li", { "data-key": p.id, class: "set-row dev-row net-row" + (on ? " net-on" : "") },
     netKindIcon(p),
-    h("span", { class: "set-label" }, h("bdi", { class: "dev-name", dir: "auto" }, p.name)),
+    h("span", { class: "set-label" }, h("span", { class: "dev-name" }, h("bdi", { dir: "auto" }, p.name))),
     h("span", { class: "net-meta" }, netKindBadge(p), netPingView(p.id), state),
     h("span", { class: "net-acts" }, ping, edit, remove, use));
 }

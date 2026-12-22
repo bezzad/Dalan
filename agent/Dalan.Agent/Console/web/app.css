@@ -2216,7 +2216,7 @@ button.react-chip.mine:hover, button.react-chip.mine:focus-visible { background:
 .net-signal.warn { background: var(--warn); }
 .net-signal.bad { background: var(--bad); }
 #network-status { flex: none; display: inline-flex; }
-#network-status .status-pill.ok { color: var(--text); border-color: var(--ok); }
+#network-status .status-pill.ok, .net-row .status-pill.ok { color: var(--text); border-color: var(--ok); }
 #card-network .set-row { flex-wrap: wrap; }
 #card-network .set-row select { max-inline-size: 100%; }
 /* CON-355: the page uses the Devices rows: one .set-box per topic, rows on the box's edges, one padding */

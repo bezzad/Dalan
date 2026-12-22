@@ -884,9 +884,11 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
         const meta = box(".net-meta"), actions = box(".net-acts");
         const rtl = document.dir === "rtl";
         return { start: rtl ? meta.right : meta.left, end: rtl ? actions.left : actions.right,
+          beside: rtl ? box(".net-kind-icon").left - box(".dev-name bdi").right : box(".dev-name bdi").left - box(".net-kind-icon").right,
           below: meta.top >= box(".dev-name").bottom - 1 && !!row.querySelector(".net-meta .status-pill") };
       }));
       expect(edges.every(e => e.below)).toBe(true);
+      for (const e of edges) expect(Math.abs(e.beside - 8)).toBeLessThanOrEqual(1);   // a Latin name stays beside its icon in RTL too
       for (const k of ["start", "end"] as const) expect(Math.abs(edges[0][k] - edges[1][k])).toBeLessThanOrEqual(1);
       const [ping, add] = await page.locator("#card-network .net-head button").evaluateAll(items => items.map(b => b.getBoundingClientRect().toJSON()));
       if (width > 320 || ping.bottom > add.top) expect(Math.abs(ping.y + ping.height / 2 - add.y - add.height / 2)).toBeLessThanOrEqual(1);
