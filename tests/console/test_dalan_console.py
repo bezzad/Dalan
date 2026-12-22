@@ -95,8 +95,9 @@ def serve(client):
         with tls.wrap_socket(client, server_side=True) as s:
             s.recv(4096)
             s.sendall(f"HTTP/1.1 {answer[0]} X\\r\\nContent-Length: {len(answer[1])}\\r\\n\\r\\n{answer[1]}".encode())
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as e:
+        with open("TMP/tunnel.err", "a") as f:
+            f.write(f"{type(e).__name__} {e}\\n")
     finally:
         client.close()
 sock = socket.socket()
@@ -281,6 +282,13 @@ class Console(unittest.TestCase):
                         "-keyout", str(TMP / "tunnel.key"), "-out", str(TMP / "tunnel.crt")], check=True, capture_output=True, timeout=30)
         system = Path("/etc/ssl/certs/ca-certificates.crt")
         (TMP / "trusted.crt").write_text((system.read_text() if system.exists() else "") + (TMP / "tunnel.crt").read_text())
+        # CON-372: the real programs of the npm registry come in while the other tests run
+        (TMP / "real").mkdir()
+        try:
+            cls.npm = subprocess.Popen(["npm", "install", "--no-audit", "--no-fund", "--prefix", str(TMP / "real"), "@anthropic-ai/claude-code", "@openai/codex"],
+                                       stdout=open(TMP / "npm.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "HOME": str(TMP / "real")})
+        except OSError:
+            cls.npm = None
         # to a file, never an unread pipe: a full pipe froze the server (and the whole run) once the tests grew
         cls.srv_log = open(TMP / "server.log", "w")
         cls.srv = subprocess.Popen([*CMD, "serve"], env={**ENV, "SSL_CERT_FILE": str(TMP / "trusted.crt")}, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
@@ -803,9 +811,11 @@ if sys.stdin.readline().strip() == "apply":
             new.write_text(json.dumps({dict(google=TUNNEL_HOSTS[0], claude=TUNNEL_HOSTS[1], codex=TUNNEL_HOSTS[2])[k]: v for k, v in hosts.items()}))
             new.replace(TMP / "tunnel.json")
         def wait(*states):
-            deadline = time.time() + 25
+            deadline = time.time() + 15
             while (info := status())["state"] not in states and time.time() < deadline:
                 time.sleep(0.2)
+            if info["state"] not in states:
+                print("the tunnel's log:\n" + "\n".join(call("log")[1]["lines"][-8:]), (TMP / "tunnel.err").read_text()[-1500:] if (TMP / "tunnel.err").exists() else "", flush=True)
             return info
         answer(**answers)
         program = TMP / "bin/sing-box"
@@ -894,14 +904,15 @@ if sys.stdin.readline().strip() == "apply":
 
     # Rules: CON-372
     def test_the_real_claude_and_codex_take_the_route(self):
-        folder = Path(tempfile.mkdtemp(dir=TMP))
+        folder = TMP / "real"
         try:
-            subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--prefix", str(folder), "@anthropic-ai/claude-code", "@openai/codex"],
-                           check=True, capture_output=True, timeout=150, env={**os.environ, "HOME": str(folder)})
-        except (OSError, subprocess.SubprocessError) as e:
-            if os.environ.get("CI"):
-                raise
-            self.skipTest(f"npm did not install them: {type(e).__name__}")
+            done = self.npm is not None and self.npm.wait(150) == 0
+        except subprocess.TimeoutExpired:
+            self.npm.kill()
+            done = False
+        if not done and not os.environ.get("CI"):
+            self.skipTest("npm did not install them")
+        self.assertTrue(done, (TMP / "npm.log").read_text()[-1500:])
         # the variables as the console gives them, with the address of a proxy that only notes each host and closes: nothing leaves
         self.tunnel(google=[204, ""])
         proxy = self.codex_proxy("for the real ones")

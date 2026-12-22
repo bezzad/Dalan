@@ -717,7 +717,7 @@ public class ConsoleNetworkTests
     public async Task After_stop_the_address_leads_straight_out()
     {
         var token = TestContext.Current.CancellationToken;
-        var (page, stop) = FakeProxy(line => $"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{(line.StartsWith("GET ") ? "ok" : "no")}");
+        var (page, stop) = FakeProxy(line => $"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{(line.StartsWith("GET ", StringComparison.Ordinal) ? "ok" : "no")}");
         using (stop)
         using (var proxy = new LoopbackProxy())
         {
@@ -747,7 +747,7 @@ public class ConsoleNetworkTests
             await stream.WriteAsync(Encoding.ASCII.GetBytes($"CONNECT {target.Host}:{target.Port} HTTP/1.1\r\nHost: {target.Host}:{target.Port}\r\n\r\n"), token);
             var buffer = new byte[1024];
             var n = await stream.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
-            if (!Encoding.ASCII.GetString(buffer, 0, n).StartsWith("HTTP/1.1 200")) return "refused";
+            if (!Encoding.ASCII.GetString(buffer, 0, n).StartsWith("HTTP/1.1 200", StringComparison.Ordinal)) return "refused";
             await stream.WriteAsync("GET / HTTP/1.1\r\nHost: x\r\n\r\n"u8.ToArray(), token);
             var text = "";
             while (!text.Contains("\r\n\r\nok") && (n = await stream.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token)) > 0)
