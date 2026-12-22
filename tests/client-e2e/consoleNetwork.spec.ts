@@ -187,7 +187,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
       if (!a && down) return route.fulfill({ status: 502, json: { error: "HTTP 502" } });
       if (a === "log") return route.fulfill({ json: { lines } });
       if (a === "use" && hold) return;  // CON-364: an answer that never comes
-      if (a === "save") return route.fulfill({ status: 400, json: { error: "net_refused", detail: "outbounds[0].security: unknown cipher" } });
+      if (a === "save") return route.fulfill({ status: 400, json: { error: "net_refused", detail: "outbounds[0].security: unknown cipher" } });  // an older console still sends the words
       if (a === "host") return route.fulfill({ json: { id: "h", fingerprint: "SHA256:" + "a".repeat(43) } });
       if (a === "login") return route.fulfill({ json: { id: "p", os: "debian", port: 443, sni: "www.microsoft.com", auth: "key" } });
       if (a === "confirm") return route.fulfill({ json: { pending: "job", steps: [{ id: "download", state: "run" }], lines: ["port 443 is free", "latest sing-box v1.14.10 for linux-amd64"] } });
@@ -222,11 +222,13 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await page.locator("#network-new").click();
     const flow = page.locator("#network-flow");
     await expect(flow.locator("#network-name")).toBeVisible();
-    // CON-365: sing-box's own reason, not "installation"
+    // CON-365: one short sentence that points to Log, never the program's own words
     await flow.locator("#network-name").fill("Phone");
     await flow.locator("#network-link").fill("trojan://x@example.org:443");
     await flow.locator("[type=submit]").click();
-    await expect(page.locator(".toast.error").last()).toContainText("unknown cipher");
+    await expect(page.locator(".toast.error").last()).toHaveText(lang === "fa"
+      ? "برنامهٔ sing-box این اتصال را نپذیرفت. علت در «گزارش» پایین همین صفحه است." : "sing-box did not accept this connection. The reason is in Log below.");
+    await expect(page.locator("#toasts")).not.toContainText("cipher");
     // CON-367: the plan says what, where and how long; the steps show their lines and the failed step's reason
     await page.locator("#network-new").click();
     await flow.locator("#network-type").selectOption("ssh");
@@ -551,5 +553,44 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
       await fits();
     }
     await shot("wide");
+  });
+}
+
+for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"]) {
+  test(`CON-436 an Xray that is too old: the connection says to press Update Xray ${lang} ${theme}`, async ({ page }) => {
+    const fa = lang === "fa";
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    let xray = "26.3.27", profiles = [{ id: "x", name: "Berlin", type: "v2ray", kind: "vless", program: "xray" }];
+    const sent: any[] = [];
+    await page.route("**/api/network", route => {
+      const body = route.request().postDataJSON(), action = body?.action;
+      if (action === "log") return route.fulfill({ json: { lines: [] } });
+      if (action) sent.push(body);
+      if (action === "save") profiles = [...profiles, { ...profiles[0], id: "y", name: body.name }];
+      if (action === "update") xray = "26.12.22";
+      return route.fulfill({ json: { mode: "off", state: "off", attempt: 0, version: "1.14.10", xray, old: xray === "26.3.27" ? ["xray"] : [], own: ["xray"], active: "", profiles, max: 0 } });
+    });
+    const says = fa ? "نسخهٔ Xray برای این اتصال قدیمی است. دکمهٔ «به‌روزرسانی Xray» را بزنید." : "This connection needs a newer Xray. Press Update Xray.";
+    await page.goto("/console/#settings/network");
+    const row = page.locator("#network-list [data-key=x]");
+    await expect(row.locator(".net-need .note")).toHaveText(says);
+    await expect(row.locator(".net-program")).toHaveText(fa ? "به‌روزرسانی Xray" : "Update Xray");
+    await expect(row.locator("[data-act=use]")).toHaveCount(0);
+    // a new link: the form and the toast say the same
+    await page.locator("#network-new").click();
+    await page.locator("#network-name").fill("Phone");
+    await page.locator("#network-link").fill("vless://12345678-1234-1234-8234-123456789abc@example.org:443?type=xhttp&path=%2F");
+    await expect(page.locator("#network-need")).toHaveText(says);
+    await page.locator("#network-flow [type=submit]").click();
+    await expect(page.locator(".toast.ok").last()).toHaveText(says);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/session-card/network-xray-old-${lang}-${theme}.png`, fullPage: true, animations: "disabled" });
+    await row.locator(".net-program").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "update", program: "xray" });
+    await expect(row.locator(".net-need")).toHaveCount(0);
+    await expect(row.locator("[data-act=use]")).toBeVisible();
   });
 }
