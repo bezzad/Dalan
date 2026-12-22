@@ -1530,6 +1530,105 @@ if sys.stdin.readline().strip() == "apply":
             (FILES / "leak.txt").unlink(missing_ok=True)
             cli("projects", "remove", "handwork")
 
+    def give_over(self, s, engine, title, kind, how):
+        """A new thread on `engine` that hands over `kind`.txt: the console's report on it, and every event up to it."""
+        self.post("/api/settings", {"thread_engine": engine, "thread_model": "default"})
+        s.send({"t": "send", "id": os.urandom(4).hex(), "text": f"thread {title}|keep me worker {title} give over {kind}.txt"})
+        said, events = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and f'The thread "{title}" {how}' in e.get("text", ""), timeout=40)
+        s.until(lambda e: e.get("t") == "done")
+        return said["text"], events
+
+    # Rules: CON-429, CON-383
+    def test_a_claude_and_a_codex_thread_hand_over_files_from_their_own_folder(self):
+        main = "fa55fa55-1222-cccc-dddd-eeeeeeeeeeee"
+        repo = TMP / "ownfolder"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True, capture_output=True)
+        self.assertEqual(cli("projects", "add", "ownfolder", str(repo))[0], 0)
+        transcript(main, repo, "plan the files")
+        self.post("/api/projects/main", {"sid": main})
+        self.post("/api/settings", {"threads": True, "thread_mode": "acceptEdits", "attach_retries": 0})
+        h, csrf = self.login()
+        s, _, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            folders = []
+            for engine in ("claude", "codex"):
+                before = set((FILES / "handoff").glob("*/good.txt"))
+                _, events = self.give_over(s, engine, "Own" + engine, "good", "is done")
+                files = [f for e in events if e.get("t") == "assistant" for f in e.get("files") or []]
+                self.assertEqual([(f["name"], f["from"]) for f in files], [("good.txt", "Own" + engine)])
+                self.assertEqual(self.req("GET", "/" + files[0]["link"], h)[2], b"made by a thread")
+                self.assertNotIn(str(FILES), json.dumps(events))  # the page never sees the real path
+                made = set((FILES / "handoff").glob("*/good.txt")) - before
+                self.assertEqual(len(made), 1)
+                folders.append(made.pop().parent)
+                self.assertEqual(folders[-1].stat().st_mode & 0o777, 0o700)
+            self.assertNotEqual(*folders)
+            self.assertEqual(subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True).stdout, "")
+            cards = self.req("GET", f"/api/threads?sid={main}", h)[2].decode()
+            self.assertNotIn(str(FILES), cards)
+            for card in json.loads(cards)["threads"]:
+                self.assertNotIn(str(FILES), self.req("GET", f"/api/history?sid={card['sid']}", h)[2].decode())
+            # no other chat gives a thread's file from its folder, not even the main session or another thread; no secret, no link out
+            s.send({"t": "send", "id": "of1", "text": "say Mine\\n[[console:attachment]] " + json.dumps({"path": str(folders[0] / "good.txt")})})
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "NOT delivered" in e.get("text", ""))
+            self.assertIn("different chat", told["text"])
+            s.until(lambda e: e.get("t") == "done")
+            for engine in ("claude", "codex"):
+                told, events = self.give_over(s, engine, "Leak" + engine, "leak", "failed")
+                self.assertFalse([e for e in events if e.get("files")])
+                self.assertRegex(told, "env: not allowed: a secret")
+                self.assertRegex(told, "link.txt: outside the allowed folders")
+                self.assertRegex(told, "good.txt: not allowed: .*different chat")
+            # the store's policy cleans the folders of ended threads
+            os.utime(folders[0] / "good.txt", (time.time() - 3 * 86400,) * 2)
+            self.post("/api/settings", {"files_keep_days": 1})
+            self.assertEqual(self.req("POST", "/api/upload?name=a.txt", {**h, "X-CSRF": csrf}, b"a")[0], 200)
+            self.assertFalse((folders[0] / "good.txt").exists())
+            self.assertTrue((folders[1] / "good.txt").exists())
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_engine": "claude", "files_keep_days": 0, "attach_retries": 2})
+            cli("projects", "remove", "ownfolder")
+
+    # Rules: CON-430, CON-382
+    def test_a_refused_file_goes_back_to_its_thread_a_few_times_before_the_task_ends(self):
+        main = "fa66fa66-1222-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan the retries")
+        self.post("/api/projects/main", {"sid": main})
+        h, csrf = self.login()
+        self.assertEqual(self.post("/api/settings", {"attach_retries": 11}, h, csrf)[0], 400)
+        self.assertEqual(self.post("/api/settings", {"threads": True, "thread_mode": "acceptEdits", "attach_retries": 2}, h, csrf)[0], 200)
+        s, _, _ = self.chat(sid=main, account="pc", engine="claude", model="claude-sonnet-5-5")
+        heard = {"claude": lambda: [str((x.get("message") or {}).get("content", "")) for x in fake_log()], "codex": lambda: [x.get("prompt", "") for x in codex_log()]}
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            for engine in ("claude", "codex"):
+                # fixed at the first chance: delivered, done, and the report has the last result only
+                told, events = self.give_over(s, engine, "Lost" + engine, "lost", "is done")
+                files = [f for e in events if e.get("t") == "assistant" for f in e.get("files") or []]
+                self.assertEqual([f["name"] for f in files], ["lost.txt"])
+                self.assertEqual(self.req("GET", "/" + files[0]["link"], h)[2], b"made by a thread")
+                self.assertIn("Delivered: lost.txt", told)
+                self.assertNotIn("NOT delivered", told)
+                # never fixed: two more tries, one last word, then the true result
+                told, events = self.give_over(s, engine, "Stuck" + engine, "stuck", "failed")
+                self.assertIn("stuck.txt: outside the allowed folders", told)
+                self.assertFalse([e for e in events if e.get("files")])
+                asked = [x for x in heard[engine]() if "[Console] Attachments" in x and "NOT delivered: stuck.txt" in x]
+                self.assertEqual([("try 1 of 2" in x, "try 2 of 2" in x, "No try is left" in x) for x in asked], [(True, False, False), (False, True, False), (False, False, True)])
+                time.sleep(1)
+                self.assertEqual(len([x for x in heard[engine]() if "[Console] Attachments" in x and "stuck.txt" in x]), 3)
+                cards = json.loads(self.req("GET", f"/api/threads?sid={main}", h)[2])["threads"]
+                self.assertEqual({c["title"]: c["state"] for c in cards if c["title"].endswith(engine)}, {"Lost" + engine: "done", "Stuck" + engine: "failed"})
+            # a blocker with its reason on the next line, as Codex wrote it live
+            told, _ = self.give_over(s, "claude", "Halt", "halt", "failed")
+            self.assertIn("blocker (permission)", told)
+        finally:
+            s.send({"t": "close"}); s.close(); time.sleep(0.3)
+            self.post("/api/settings", {"thread_engine": "claude"})
+
     # Rule: CON-382
     def test_every_engine_is_told_to_give_files_with_the_attachment_line(self):
         s, _, _ = self.chat(sid=SID, account="pc")
