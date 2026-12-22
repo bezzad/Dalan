@@ -302,7 +302,7 @@ class Console(unittest.TestCase):
         s = SSE(self.port, "/sse/chat?" + urlencode(q), h, csrf)
         return s, h, csrf
 
-    # Rules: CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359, CON-368, CON-369, CON-370, CON-371, CON-372, CON-373
+    # Rules: CON-424, CON-425, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-358, CON-359, CON-368, CON-369, CON-370, CON-371, CON-372, CON-373
     def test_network_is_scoped_private_and_requires_explicit_actions(self):
         h, csrf = self.login()
         url = "/api/network"
@@ -328,14 +328,15 @@ class Console(unittest.TestCase):
         self.assertEqual(self.req("GET", url, self.gw())[0], 401)
         self.assertEqual(self.req("POST", url, h, {})[0], 403)
         first = status()
-        self.assertEqual((first["mode"], first["profiles"], first["active"], first["max"]), ("off", [], "", 10))
+        self.assertEqual((first["mode"], first["profiles"], first["active"], first["max"]), ("off", [], "", 0))
         self.assertEqual(first["steps"], [])
         self.assertNotEqual(cli("network", "interval", "0")[0], 0)
         self.assertNotEqual(cli("network", "probe", "http://example.org")[0], 0)
-        self.assertNotEqual(cli("network", "profiles", "0")[0], 0)
+        self.assertNotEqual(cli("network", "profiles", "-1")[0], 0)
         self.assertNotEqual(cli("network", "direct", "bad host")[0], 0)
         self.assertNotEqual(cli("network", "probe_ai", "http://api.anthropic.com/")[0], 0)
         self.assertNotEqual(cli("network", "dead", "0")[0], 0)
+        self.assertNotEqual(cli("network", "stall_timeout", "1")[0], 0)
         self.assertEqual(cli("network", "interval", "10")[0], 0)
         self.assertNotEqual(cli("network", "retry", "2,0")[0], 0)
         self.assertNotEqual(cli("network", "backoff", "300")[0], 0)
@@ -394,7 +395,7 @@ if sys.argv[1] == "run":
         client.close()
 """.replace("RUNS", str(runs)))
         self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
-        self.addCleanup(cli, "network", "profiles", "10")
+        self.addCleanup(cli, "network", "profiles", "0")
         self.assertEqual(status()["version"], "1.14.10")
         self.assertEqual(call("install")[0], 400)
         marker = os.urandom(18).hex()
@@ -697,6 +698,19 @@ if sys.stdin.readline().strip() == "apply":
         self.assertEqual(call("delete", id=vps[0]["id"])[1]["mode"], "off")
         info = status()
         self.assertEqual((len(info["profiles"]), info["state"]), (2, "off"))
+
+        # CON-424: removing the configured ceiling also allows an eleventh entry
+        self.assertEqual(cli("network", "profiles", "0")[0], 0)
+        for i in range(9):
+            self.assertEqual(call("save", name=f"Proxy {i}", type="v2ray",
+                                  profile=f"trojan://{marker}@example.org:443")[0], 200)
+        self.assertEqual(len(status()["profiles"]), 11)
+        # CON-425: a fresh read includes neither the old tail nor the rotated file
+        (CONSOLE / "network.log.1").write_text("old rotated entry\n")
+        self.assertEqual(call("clearLog")[0], 200)
+        self.assertFalse((CONSOLE / "network.log.1").exists())
+        lines = call("log")[1]["lines"]
+        self.assertRegex(lines[0], r"^\d{4}-\d{2}-\d{2} .* log cleared$")
 
     # -- auth and page ---------------------------------------------------------------------------------------------
     # Rule: CON-25
