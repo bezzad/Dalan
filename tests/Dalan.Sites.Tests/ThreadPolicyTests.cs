@@ -27,6 +27,31 @@ public class ThreadPolicyTests
         return new() { ["at"] = (at ?? Now).ToString("O"), ["five_hour"] = Window(fiveUsed, resetHours), ["seven_day"] = Window(weekUsed, 48) };
     }
 
+    // ---- CON-442: the model a thread names ------------------------------------------------------------------------------
+
+    static readonly JsonObject Names = new() { ["sonnet"] = "claude-sonnet-5-6" };
+
+    [Theory, Trait("Rule", "CON-442")]
+    [InlineData("claude-opus-5-6", "haiku", true, null, "haiku", "claude-opus-5-6")]                 // running: what Claude reports
+    [InlineData(null, "sonnet", true, null, "sonnet", "claude-sonnet-5-6")]                          // set, by the alias's reported name
+    [InlineData(null, "haiku", true, null, "haiku", "haiku")]                                        // never reported: no version is made up
+    [InlineData(null, "sonnet", false, "claude-sonnet-5-5", "sonnet", "claude-sonnet-5-5")]          // ended: its own last answer, not today's name
+    [InlineData(null, "haiku", true, "claude-sonnet-5-5", "sonnet", "haiku")]                        // set after the last answer
+    [InlineData(null, "gpt-6.2-sol", true, "gpt-5.6-luna", "gpt-6.2-sol", "gpt-6.2-sol")]            // Codex, a new model at work
+    [InlineData(null, "default", false, "gpt-6.3-astra", "", "gpt-6.3-astra")]                       // Codex, ended on its own default
+    [InlineData(null, null, true, null, "gpt-6.2-sol", "gpt-6.2-sol")]                               // starting: what the router sent
+    [InlineData(null, "default", false, "<synthetic>", "default", null)]                             // an old thread with no record
+    public void A_thread_names_the_reported_model_then_the_set_one_then_the_routers(string? report, string? set, bool newer, string? said, string sent, string? want) =>
+        Assert.Equal(want, ModelNames.Of(report, set, newer, said, sent, Names));
+
+    [Theory, Trait("Rule", "CON-443")]
+    [InlineData("sonnet", "claude-sonnet-5-6", true)]
+    [InlineData("sonnet", "claude-opus-5-6", false)]
+    [InlineData("sonnet", "claude-sonnet-", false)]
+    [InlineData("claude-sonnet-5-5", "claude-sonnet-5-5-20260101", false)]
+    [InlineData("default", "claude-opus-5-6", false)]
+    public void Only_a_full_name_of_the_same_family_names_an_alias(string alias, string full, bool ok) => Assert.Equal(ok, ModelNames.IsAliasOf(alias, full));
+
     // ---- CON-400: the task spec -----------------------------------------------------------------------------------------
 
     [Fact, Trait("Rule", "CON-400")]

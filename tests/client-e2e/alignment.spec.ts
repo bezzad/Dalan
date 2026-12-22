@@ -600,7 +600,7 @@ for (const lang of ["en", "fa"] as const) {
   });
 }
 
-/* ---- CON-231: the model chip's words follow their own direction: the Persian "default model" ends in an ellipsis, not at its first word ---- */
+/* ---- CON-231: the model chip's words follow their own direction: a Persian text ends in an ellipsis, not at its first word ---- */
 test("CON-231 the model chip label takes the direction of its words (fa)", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => { localStorage.setItem("dalan.lang", "fa"); localStorage.setItem("dalan.theme", "light"); });
@@ -611,9 +611,9 @@ test("CON-231 the model chip label takes the direction of its words (fa)", async
   await page.locator("#composer").evaluate((form) => (form as HTMLFormElement).requestSubmit());
   const label = page.locator("#chat-model .acct-label");
   await expect(label).toBeVisible();
-  // CON-419: only a chat with no known strong model still says "default model"
+  // CON-419: only a chat with no known strong model has no name to show (CON-442)
   await page.evaluate("onEvent({ t: 'state', engine: 'claude', model: 'default', effort: 'default', busy: false, cwd: S.cwd })");
-  await expect(label).toHaveText("مدل پیش‌فرض");
+  await expect(label).toHaveText("مدل هنوز انتخاب نشده");
   expect(await label.evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
 });
 

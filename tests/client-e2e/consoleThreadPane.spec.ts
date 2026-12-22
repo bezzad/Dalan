@@ -173,7 +173,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["light", "dark"])
     if (width < 1100) await page.locator("#task-strip .task-chip").click();
     const details = page.locator(width < 1100 ? "#threads-pop .route-detail" : "#threads-col .route-detail").first();
     await details.locator("summary").click();
-    await expect(details).toContainText("sonnet");
+    await expect(details).toContainText("Sonnet");  // CON-442: the readable name
     await expect(details).toContainText("work");
     await expect(details).toContainText("Contract");
     expect(await details.evaluate(x => x.scrollWidth <= x.clientWidth + 1)).toBe(true);
