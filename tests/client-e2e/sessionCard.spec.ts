@@ -119,7 +119,7 @@ for (const lang of ["fa", "en"] as const) {
     const title = card(page, IDS.wait).locator(".sess-title");
     await expect(title).toHaveAttribute("title", sessions(lang)[0].title);
     await archived(page);
-    await expect(badges(IDS.arch)).toHaveText(["gpt-5", fa ? "کنسول" : "Console"]);
+    await expect(badges(IDS.arch)).toHaveText(["GPT-5", fa ? "کنسول" : "Console"]);
     await expect(card(page, IDS.arch).locator(".sess-state")).toHaveText(fa ? "بایگانی‌شده" : "Archived");
     for (const id of old) await expect(card(page, id)).not.toContainText(id.slice(0, 8));
   });

@@ -32,7 +32,7 @@ for (const lang of ["fa", "en"] as const) for (const width of [360, 1280]) {
     await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
     if (width < 1100) await page.locator("#task-strip .task-chip").click();
     const panel = page.locator(width < 1100 ? "#threads-pop" : "#threads-col");
-    for (const head of await panel.locator('.thread-group-toggle[aria-expanded="false"]').all()) await head.click();
+    await panel.locator('.thread-group[data-group="stopped"] .thread-group-toggle').click();  // CON-259: folded at first
     const name = (id: string) => panel.locator(`.thread-card[data-thread="${id}"] .thread-card-meta > bdi`);
     const want: Record<string, string> = { running: "Opus 5.6", queued: "Sonnet 5.6", alias: "Haiku", codex: "GPT-6.2-sol", none, done: "Sonnet 5.6",
       olddone: lost, oldstop: lost, oldfail: lost, oldcancel: lost };
