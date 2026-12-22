@@ -44,7 +44,7 @@ public static class NetworkPing
     }
 
     /// <summary>Marks each target "run" and returns at once; a target already running is not started twice.</summary>
-    public static Task Start(IReadOnlyList<Target> targets, int timeout, int parallel, int good, int slow)
+    public static Task Start(IReadOnlyList<Target> targets, int timeout, int parallel, int good, int slow, IPEndPoint? nowhere = null)
     {
         var fresh = new List<Target>();
         lock (Gate)
