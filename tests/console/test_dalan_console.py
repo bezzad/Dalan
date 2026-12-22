@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
-faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "480")), exit=True)  # the whole run (about 5 minutes now)
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "600")), exit=True)  # the whole run (about 7 minutes now)
 
 
 def _say_now(add):
@@ -282,6 +282,7 @@ class Console(unittest.TestCase):
                         "-keyout", str(TMP / "tunnel.key"), "-out", str(TMP / "tunnel.crt")], check=True, capture_output=True, timeout=30)
         system = Path("/etc/ssl/certs/ca-certificates.crt")
         (TMP / "trusted.crt").write_text((system.read_text() if system.exists() else "") + (TMP / "tunnel.crt").read_text())
+        ENV["SSL_CERT_FILE"] = str(TMP / "trusted.crt")  # in ENV: a test that starts the server again keeps it
         # CON-372: the real programs of the npm registry come in while the other tests run
         (TMP / "real").mkdir()
         try:
@@ -291,7 +292,7 @@ class Console(unittest.TestCase):
             cls.npm = None
         # to a file, never an unread pipe: a full pipe froze the server (and the whole run) once the tests grew
         cls.srv_log = open(TMP / "server.log", "w")
-        cls.srv = subprocess.Popen([*CMD, "serve"], env={**ENV, "SSL_CERT_FILE": str(TMP / "trusted.crt")}, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
+        cls.srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=cls.srv_log, stderr=subprocess.STDOUT, text=True)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", cls.port), timeout=0.2).close()
