@@ -892,6 +892,26 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
       for (const k of ["start", "end"] as const) expect(Math.abs(edges[0][k] - edges[1][k])).toBeLessThanOrEqual(1);
       const [ping, add] = await page.locator("#card-network .net-head button").evaluateAll(items => items.map(b => b.getBoundingClientRect().toJSON()));
       if (width > 320 || ping.bottom > add.top) expect(Math.abs(ping.y + ping.height / 2 - add.y - add.height / 2)).toBeLessThanOrEqual(1);
+      // CON-424: Test ping alone at the start edge of the head and of each row, the other actions at the end edge
+      const places = await page.locator("#card-network .net-head, #network-list .net-row").evaluateAll(boxes => boxes.map(box => {
+        const rtl = document.dir === "rtl", b = box.getBoundingClientRect(), style = getComputedStyle(box);
+        const left = b.left + parseFloat(style.paddingLeft), right = b.right - parseFloat(style.paddingRight);
+        const [first, ...rest] = [...box.querySelectorAll("button")].map(e => e.getBoundingClientRect());
+        const middle = (r: DOMRect) => r.top + r.height / 2;
+        const line = rest.filter(r => Math.abs(middle(r) - middle(first)) <= 1);
+        return { ping: !!box.querySelector("button")!.matches("#network-ping, .net-ping-one"),
+          start: Math.abs(rtl ? right - first.right : first.left - left),
+          end: Math.abs(rtl ? Math.min(...rest.map(r => r.left)) - left : right - Math.max(...rest.map(r => r.right))),
+          oneLine: line.length === rest.length,
+          apart: rest.every(r => r.top >= first.bottom || (rtl ? r.right <= first.left - 4 : r.left >= first.right + 4)) };
+      }));
+      expect(places).toHaveLength(3);
+      for (const p of places) {
+        expect(p, `${width}px`).toMatchObject({ ping: true, apart: true });
+        expect(p.start, `Test ping from the start edge, ${width}px`).toBeLessThanOrEqual(1);
+        expect(p.end, `the other actions from the end edge, ${width}px`).toBeLessThanOrEqual(1);
+        if (width > 320) expect(p.oneLine, `one centre line, ${width}px`).toBe(true);
+      }
       expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     }
   });
