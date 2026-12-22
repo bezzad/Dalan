@@ -7,7 +7,7 @@
 ## 2. Verification
 
 - [x] 2.1 Review the complete diff and resolve architecture, lifecycle and UX findings
-- [ ] 2.2 Check green Result, design tests and UI evidence for the final commit
+- [x] 2.2 Check green Result, design tests and UI evidence for the final commit
 
 ## Workflow follow-up
 

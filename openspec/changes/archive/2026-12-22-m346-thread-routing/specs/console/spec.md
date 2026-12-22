@@ -325,10 +325,9 @@ an unknown effort SHALL be refused with the reason.
 
 ### Requirement: CON-377 The main session reads accounts, usage and models
 A line `[[console:usage]]` in a project main session's answer SHALL be taken out, and the console's next message SHALL
-list each Claude and Codex account (name, label, default or not, 5-hour and 7-day use with reset, or why unknown, and
-its band), the models that are on with their tier and capabilities, the efforts of each engine and Codex model, the
-routing rules, the places for threads now, the history of CON-412 and `thread_limit_warn`, from the numbers the console
-keeps (CON-319). It SHALL never hold a token, key or path.
+list each Claude and Codex account (name, label, default, 5-hour and 7-day use with reset or why unknown, band), the
+models that are on with tier and capabilities, each engine's efforts, the routing rules, the places now, the CON-412 history and `thread_limit_warn`, from the numbers the console keeps
+(CON-319). It SHALL never hold a token, key or path.
 
 #### Scenario: Ask
 - **WHEN** the main session answers `Checking.` and `[[console:usage]]`
