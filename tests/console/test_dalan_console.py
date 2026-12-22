@@ -364,11 +364,11 @@ assert listener["listen"] == "127.0.0.1" and d["outbounds"][0]["tag"] == "proxy"
 assert d["route"]["rules"][0] == {"domain_suffix": ["dalanet.ir", "dalans.ir"], "outbound": "direct"}, d.get("route")
 kind = d["outbounds"][0].get("transport", {}).get("type")
 if kind == "xhttp":
-    print("FATAL[0000] decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", file=sys.stderr)
+    print("\\x1b[31mFATAL\\x1b[0m[0000] decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", file=sys.stderr)  # CON-428: coloured, as the real one
     sys.exit(1)
 if sys.argv[1] == "run" and d["outbounds"][0]["server"] == "crash.example.org":
     # CON-366: a sing-box that ends at once; its words name the server and the password (the console masks both)
-    print("FATAL[0000] start outbound: dial tcp crash.example.org:443: auth " + d["outbounds"][0].get("password", ""), file=sys.stderr)
+    print("\\x1b[31mFATAL\\x1b[0m[0000] start outbound: dial tcp crash.example.org:443: auth " + d["outbounds"][0].get("password", ""), file=sys.stderr)
     sys.exit(3)
 if sys.argv[1] == "run":
     # CON-370: a run that starts while another fake sing-box still runs is written down
@@ -410,7 +410,10 @@ if sys.argv[1] == "run":
         xhttp = (f"vless://12345678-1234-1234-8234-123456789abc@xn--mnchen-3ya.example:2?encryption=none&security=reality"
                  f"&type=xhttp&mode=auto&path=%2F&host=&fp=chrome&pbk={marker}&sid=0a1b&sni=www.example.com&spx=%2F0a1b"
                  "&extra=%7B%22mode%22%3A%22auto%22%7D&x_padding_bytes=100-1000&support-x25519mlkem768=true#%F0%9F%87%A9%F0%9F%87%AA")
-        fails("xhttp", "save", name="X", type="v2ray", profile=xhttp)
+        code, refused = call("save", name="X", type="v2ray", profile=xhttp)
+        self.assertEqual((code, refused), (400, {"error": "net_xhttp", "detail": ""}))  # CON-358: sing-box's words only in the log
+        lines = "\n".join(call("log")[1]["lines"])
+        self.assertIn("sing-box refused the config: decode config at stdin: outbounds[0].transport: unknown transport type: xhttp", lines)
         fails("transport", "save", name="K", type="v2ray", profile=xhttp.replace("type=xhttp", "type=kcp"))
         self.assertEqual(status()["active"], office["id"])
         fails("profile", "save", name="", type="v2ray", profile=f"trojan://{marker}@example.org:443")
@@ -641,6 +644,8 @@ if sys.stdin.readline().strip() == "apply":
         for step in ("action use", "sing-box start type=trojan host=ex***.org port=443", "sing-box exited with code 3",
                      "route stopped after 2 failed starts", "steps failed remote_download HTTPError 403", "check "):
             self.assertIn(step, text)
+        self.assertNotRegex(text, r"\[\d+m|\x1b")  # CON-428
+        self.assertIn("FATAL[0000] start outbound", text)
         self.assertRegex(log["lines"][-1], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} ")
         for secret in (marker, "example.org", "trojan://"):
             self.assertNotIn(secret, text)

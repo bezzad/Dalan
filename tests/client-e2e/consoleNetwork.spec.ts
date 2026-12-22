@@ -1,4 +1,4 @@
-// Rules: CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
+// Rules: CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -36,12 +36,14 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     const rows = page.locator("#network-list .net-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText("Office");
-    await expect(rows.first().locator(".status-pill")).toHaveClass(/ok/);
+    const badge = page.locator("#network-status .status-pill");
+    await expect(badge).toHaveClass(/ok/);
+    await expect(rows.first().locator(".status-pill")).toHaveText(lang === "fa" ? "در حال استفاده" : "In use");
     await expect(page.locator("#network-indicator")).toBeVisible();
-    // CON-355, CON-359: on a phone every row has one shape, even with the long "Retrying (attempt 3)" pill
+    // CON-355, CON-359: on a phone every row has one shape, also the one in use with its Reset
     state = "retrying";
     await page.evaluate(() => (window as any).networkPoll());
-    await expect(rows.first().locator(".status-pill")).toContainText(lang === "fa" ? "۳" : "3");
+    await expect(badge).toContainText(lang === "fa" ? "۳" : "3");
     const shapes = await rows.evaluateAll(list => list.map(row => {
       const box = (s: string) => row.querySelector(s)!.getBoundingClientRect();
       const name = box(".dev-name"), pill = box(".status-pill"), acts = box(".net-acts");
@@ -193,8 +195,8 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
       return route.fulfill({ json: status });
     });
     await page.goto("/console/#settings/network");
-    // CON-366: a stopped route says why, in red, under the status row
-    const reason = page.locator("#network-reason");
+    // CON-366: a stopped route says why, in red, in the row in use
+    const reason = page.locator("#network-list .net-on .net-reason");
     await expect(reason).toBeVisible();
     await expect(reason).toContainText(lang === "fa" ? "۵" : "5");
     await expect(reason).toContainText("ex***.org");
@@ -365,3 +367,82 @@ test("CON-426 a stalled update names its reason, and a page opened during a run 
   await expect(update).toBeEnabled();
   await expect(page.locator("#network-steps")).toHaveCount(0);
 });
+
+const HEAD: Record<string, { tone: string, en: string, fa: string }> = {
+  off: { tone: "idle", en: "Off", fa: "خاموش" }, orange: { tone: "warn", en: "Connecting", fa: "در حال اتصال" },
+  green: { tone: "ok", en: "Connected · 120 ms", fa: "وصل · ۱۲۰ میلی‌ثانیه" }, blocked: { tone: "warn", en: "No traffic", fa: "ترافیک رد نمی‌شود" },
+  retrying: { tone: "warn", en: "Retrying (attempt 3)", fa: "در حال تلاش دوباره (تلاش ۳)" }, red: { tone: "bad", en: "Offline", fa: "قطع" },
+  failed: { tone: "bad", en: "Stopped", fa: "متوقف شد" },
+};
+for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"]) {
+  test(`CON-427 CON-358 one status badge beside the title, the reason in the row in use, a plain error ${lang} ${theme}`, async ({ page }) => {
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    let state = "off";
+    const sent: any[] = [];
+    const profiles = [{ id: "a", name: "Office", type: "v2ray", kind: "vless" }, { id: "b", name: lang === "fa" ? "سرور خانه" : "Home VPS", type: "ssh", kind: "ssh" }];
+    await page.route("**/api/network", route => {
+      const body = route.request().postDataJSON();
+      if (body?.action === "log") return route.fulfill({ json: { lines: ["2026-12-22 16:46:01.120 +03:30 action save"] } });
+      if (body?.action) sent.push(body);
+      if (body?.action === "save") return route.fulfill({ status: 400, json: { error: "net_xhttp", detail: "" } });
+      return route.fulfill({ json: { mode: state === "off" ? "off" : "v2ray", state, attempt: 3, ms: state === "green" ? 120 : null, version: "1.14.10",
+        active: state === "off" ? "" : "a", profiles, max: 0, why: state === "blocked" ? "api.anthropic.com: timeout" : "",
+        reason: state === "failed" ? { count: 5, code: 1, line: "FATAL[0000] start outbound: dial tcp ex***.org:443: i/o timeout" } : null } });
+    });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/console/#settings/network");
+    const badge = page.locator("#network-status .status-pill"), card = page.locator("#card-network"), rows = page.locator("#network-list .net-row");
+    await expect(rows).toHaveCount(2);
+    for (const [name, want] of Object.entries(HEAD)) {
+      state = name;
+      await page.evaluate("networkPoll()");
+      await expect(badge).toHaveText(want[lang]);
+      await expect(badge).toHaveClass(new RegExp(want.tone));
+      // the state is said once: its words are nowhere else on the page, and there is no section for it
+      expect(await page.locator("#view-settings").evaluate((view, words) => [...view.querySelectorAll("*")].filter(e =>
+        !e.children.length && e.textContent!.trim() === words && e.getClientRects().length).length, want[lang]), name).toBe(1);
+      await expect(card.locator("#network-status, #network-active, .net-status")).toHaveCount(0);
+      await expect(card.locator(".set-sec")).toHaveCount(3);
+      await expect(card.locator(".net-reset")).toHaveCount(name === "off" ? 0 : 1);
+      await expect(rows.first().locator(".net-reason")).toBeVisible({ visible: ["blocked", "failed"].includes(name) });
+      for (const [width, height] of [[320, 740], [390, 844], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        const at = await page.evaluate(() => {
+          const box = (s: string) => document.querySelector(s)!.getBoundingClientRect(), rtl = document.dir === "rtl";
+          const title = box("#set-title"), pill = box("#network-status .status-pill"), mid = (r: DOMRect) => (r.top + r.bottom) / 2;
+          return { beside: Math.abs(mid(title) - mid(pill)) <= 1.5 && (rtl ? pill.right <= title.left : pill.left >= title.right),
+            under: pill.top >= title.bottom - 1 && Math.abs(rtl ? pill.right - title.right : pill.left - title.left) <= 1,
+            fits: document.documentElement.scrollWidth <= innerWidth };
+        });
+        expect(at.beside || (width === 320 && at.under), `${name} ${width}`).toBe(true);
+        expect(at.fits).toBe(true);
+        expect(await card.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+        if (["off", "green", "retrying", "failed"].includes(name) && width < 1280)
+          await page.screenshot({ path: `test-results/session-card/network-${name}-${lang}-${theme}-${width}.png`, fullPage: true, animations: "disabled" });
+      }
+      await page.setViewportSize({ width: 320, height: 740 });
+    }
+    // no card around the boxes, as on the other settings pages
+    await expect(card).toHaveCSS("border-top-width", "0px");
+    await rows.first().locator(".net-reset").click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "reset" });
+    // CON-358: one plain sentence, in the page's direction
+    await page.locator("#network-new").click();
+    await page.locator("#network-name").fill("Phone");
+    await page.locator("#network-link").fill("vless://12345678-1234-1234-8234-123456789abc@example.org:443?type=xhttp");
+    await page.locator("#network-flow [type=submit]").click();
+    const error = page.locator(".toast.error").last();
+    await expect(error).toHaveText(lang === "fa" ? "لینک XHTTP با sing-box کار نمی‌کند؛ لینک ws، grpc، httpupgrade یا tcp همین سرور را بگیرید."
+      : "XHTTP links do not work with sing-box; use a ws, grpc, httpupgrade or tcp link of the same server.");
+    expect(await error.evaluate(e => getComputedStyle(e).direction)).toBe(lang === "fa" ? "rtl" : "ltr");
+    const box = (await error.boundingBox())!;
+    expect(box.x >= 0 && box.x + box.width <= 320).toBe(true);
+    await page.screenshot({ path: `test-results/session-card/network-toast-${lang}-${theme}-320.png`, animations: "disabled" });
+    // the badge belongs to this page only
+    await page.evaluate(() => { location.hash = "#settings/devices"; });
+    await expect(page.locator("#card-devices")).toBeVisible();
+    await expect(page.locator("#network-status")).toBeHidden();
+  });
+}

@@ -205,6 +205,19 @@ public class ConsoleNetworkTests
         Assert.Equal("profile", TunnelProfile.CheckError("", xhttp));
     }
 
+    [Theory]
+    [InlineData("\u001b[31mFATAL\u001b[0m[0000] decode config at stdin", "FATAL[0000] decode config at stdin")]
+    [InlineData("\u001b[38;5;12mWARN\u001b[0m dns \u001b[1;33mslow\u001b[0m\u001b[K", "WARN dns slow")]
+    [InlineData("cut in a code \u001b[3", "cut in a code ")]
+    [InlineData("auth pa[31mss", "auth pa[31mss")]   // no escape: part of a password, which the mask must still find
+    [InlineData("outbounds[0].transport: unknown [::1]:443", "outbounds[0].transport: unknown [::1]:443")]
+    [Trait("Rule", "CON-428")]
+    public void Sing_box_words_lose_their_terminal_codes(string text, string plain)
+    {
+        Assert.Equal(plain, SingBoxText.Plain(text));
+        Assert.Equal("config:FATAL[0000] decode config", SingBoxText.PlainLogged("config: [31mFATAL [0m[0000] decode config"));   // a line of an earlier version
+    }
+
     [Fact]
     [Trait("Rule", "CON-365")]
     public void A_refusal_names_sing_boxs_reason_without_the_server_id_or_key()
