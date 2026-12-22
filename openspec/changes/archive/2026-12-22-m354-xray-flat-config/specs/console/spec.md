@@ -1,11 +1,10 @@
 ## MODIFIED Requirements
 
 ### Requirement: CON-365 An error says its cause
-When sing-box or Xray refuses a config, the toast SHALL be one short sentence in the page's language that names the
-program and points to Log. The program's own words SHALL be only in the network log, whole up to 2000 characters, with
-the server, id, keys and path masked. A failed server install step SHALL name its step and error. VMess or VLESS over TCP
-with V2Ray's fake HTTP header SHALL be refused as a transport sing-box cannot run. No error SHALL blame the sing-box
-installation when the cause is elsewhere.
+When sing-box or Xray refuses a config, the toast SHALL be one short sentence that names the program and points to Log.
+The program's own words SHALL be only in the network log, up to 2000 characters, with the server, id, keys and path
+masked. A failed server install step SHALL name its step and error. VMess or VLESS over TCP with V2Ray's fake HTTP header
+SHALL be refused by name. No error SHALL blame the sing-box installation when the cause is elsewhere.
 
 #### Scenario: A refused config
 - **WHEN** the program's check refuses a new connection
