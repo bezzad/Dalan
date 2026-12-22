@@ -378,7 +378,7 @@ const HEAD: Record<string, { tone: string, en: string, fa: string }> = {
   retrying: { tone: "warn", en: "Retrying (attempt 3)", fa: "در حال تلاش دوباره (تلاش ۳)" }, red: { tone: "bad", en: "Offline", fa: "قطع" },
   failed: { tone: "bad", en: "Stopped", fa: "متوقف شد" },
   partial: { tone: "warn", en: "Only Claude works", fa: "فقط Claude کار می‌کند" },
-  noai: { tone: "bad", en: "Claude and Codex not working", fa: "Claude و Codex کار نمی‌کند" },
+  noai: { tone: "bad", en: "No AI works", fa: "هوش مصنوعی کار نمی‌کند" },
 };
 const works = (name: string) => ({ name, state: "ok", host: name === "claude" ? "api.anthropic.com" : "chatgpt.com", code: 405 });
 const AI: Record<string, any[]> = { green: [works("claude"), works("codex")], partial: [works("claude"), { ...works("codex"), state: "region", code: 403 }],

@@ -13,12 +13,11 @@ const netLacks = p => p.program && (!netVersion(p.program) || netOld(p.program))
 const netActive = () => network.profiles.find(p => p.id === network.active);
 const netFull = () => network.max > 0 && network.profiles.length >= network.max;
 const networkTone = state => ({ green: "ok", orange: "warn", blocked: "warn", retrying: "warn", partial: "warn", noai: "bad", red: "bad", failed: "bad" })[state] || "idle";
-/** CON-440: the programs whose own address does (or does not) answer through the tunnel, by name. */
+/** CON-440: the programs whose own addresses are checked through the tunnel. */
 const NET_AI = { claude: "Claude", codex: "Codex" };
-const netAiNames = ok => (network.ai || []).filter(x => (x.state === "ok") === ok).map(x => NET_AI[x.name] || x.name).join(t("netAnd"));
 /** CON-359: a lost route says which try runs ("Retrying (attempt 3)"). CON-371: Connected says its ms, only after a
  *  check through the tunnel passed. */
-const networkLabel = state => state === "partial" || state === "noai" ? t("net_" + state, { names: netAiNames(state === "partial") })
+const networkLabel = state => state === "partial" ? t("net_partial", { name: NET_AI[(network.ai || []).find(x => x.state === "ok")?.name] || "" })
   : state === "retrying" ? t("net_retrying", { n: L.num(Math.max(1, network.attempt || 0)) })
   : state === "green" && network.ms != null ? t("net_green_ms", { ms: L.num(network.ms) }) : t("net_" + state);
 /** CON-371, CON-373: why no traffic passes (the probe's host and a short reason), or why the route stopped. */
