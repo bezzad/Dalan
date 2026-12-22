@@ -1,7 +1,11 @@
 // Rules: CLI-26, CLI-27, CLI-28, CLI-29, CLI-30, CLI-37, CLI-56, CLI-126
 import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type PublicNumbers } from "../src/pages.ts";
+import { fileURLToPath } from "node:url";
+import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type OfferGroup, type PublicNumbers } from "../src/pages.ts";
 import { texts } from "../src/i18n.ts";
 
 const numbers: PublicNumbers = { history_messages: 200, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60,
@@ -48,7 +52,7 @@ test("CLI-26 two plans, both built, each opens its own guide", () => {
   }
 });
 
-test("CLI-37 what you get: three ready groups, then sites and gateway: a local site is built, the rest soon", () => {
+test("CLI-37 what you get: three ready groups, then sites and gateway with its built items ready", () => {
   for (const lang of ["fa", "en"] as const) {
     const groups = offers[lang];
     assert.equal(groups.length, 4);
@@ -56,11 +60,63 @@ test("CLI-37 what you get: three ready groups, then sites and gateway: a local s
       assert.ok(group.items.length >= 3, group.title);
       assert.ok(group.items.every(item => !item.soon), group.title);
     }
-    assert.ok(!groups[3]!.items[0]!.soon);
-    assert.ok(groups[3]!.items.slice(1).every(item => item.soon));
     assert.match(groups[0]!.items[0]!.text, /Bot API/);
   }
   assert.match(offers.en[3]!.title, /Sites/);
+  const ready = (lang: "fa" | "en") => offers[lang][3]!.items.filter(item => !item.soon).map(item => item.text);
+  for (const [lang, words] of [["en", [/fixed Dalan address/, /own domain/, /preview links/i, /MCP/]],
+    ["fa", [/آدرس ثابت/, /دامنه‌ی اختصاصی/, /پیش‌نمایش/, /MCP/]]] as const) {
+    assert.equal(ready(lang).length, words.length, ready(lang).join(" | "));
+    words.forEach((word, i) => assert.match(ready(lang)[i]!, word));
+  }
+});
+
+/** CLI-37: what is wrong with the soon items: each must name an open change (a folder of `changes`, not archived), the same in both languages. */
+function soonProblems(groups: Record<"fa" | "en", OfferGroup[]>, changes: string): string[] {
+  const items = (lang: "fa" | "en") => groups[lang].flatMap(group => group.items);
+  const problems: string[] = [];
+  items("en").forEach((item, i) => {
+    const other = items("fa")[i];
+    if (item.soon !== other?.soon) problems.push(`"${item.text}": en says ${item.soon}, fa says ${other?.soon}`);
+  });
+  if (items("en").length !== items("fa").length) problems.push("the two languages have a different number of items");
+  for (const item of [...items("en"), ...items("fa")]) {
+    if (item.soon === undefined) continue;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(item.soon) || item.soon === "archive" || !existsSync(join(changes, item.soon, "proposal.md"))) {
+      problems.push(`"${item.text}" is soon, but openspec/changes/${item.soon} is missing or archived: move the item to ready, or name an open change`);
+    }
+  }
+  return problems;
+}
+
+test("CLI-37 every soon item names an open OpenSpec change, the same in both languages", () => {
+  assert.deepEqual(soonProblems(offers, fileURLToPath(new URL("../../openspec/changes", import.meta.url))), []);
+});
+
+test("CLI-37 a soon item fails when its change is archived, missing or not the same in both languages", () => {
+  const changes = mkdtempSync(join(tmpdir(), "dalan-soon-"));
+  try {
+    const add = (folder: string) => {
+      mkdirSync(join(changes, folder), { recursive: true });
+      writeFileSync(join(changes, folder, "proposal.md"), "");
+    };
+    const group = (soon?: string): OfferGroup[] => [{ title: "", text: "", items: [soon === undefined ? { text: "Item" } : { text: "Item", soon }] }];
+    add("m1-open");
+    add("m3-other");
+    add("archive/2026-12-22-m2-done");
+    assert.deepEqual(soonProblems({ fa: group("m1-open"), en: group("m1-open") }, changes), []);
+    assert.deepEqual(soonProblems({ fa: group(), en: group() }, changes), []);
+    for (const gone of ["m2-done", "archive/2026-12-22-m2-done", "archive", "m9-missing", ""]) {
+      assert.match(soonProblems({ fa: group(gone), en: group(gone) }, changes).join(), /missing or archived/, gone);
+    }
+    assert.match(soonProblems({ fa: group("m3-other"), en: group("m1-open") }, changes).join(), /fa says m3-other/);
+    assert.match(soonProblems({ fa: group(), en: group("m1-open") }, changes).join(), /fa says undefined/);
+    // The change ships: its folder moves to the archive and the item stays soon.
+    renameSync(join(changes, "m1-open"), join(changes, "archive", "2026-12-23-m1-open"));
+    assert.match(soonProblems({ fa: group("m1-open"), en: group("m1-open") }, changes).join(), /m1-open is missing or archived/);
+  } finally {
+    rmSync(changes, { recursive: true, force: true });
+  }
 });
 
 test("CLI-37 has no not-offered line and never says tunnel", () => {

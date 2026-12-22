@@ -146,7 +146,7 @@ export const products: Record<Lang, Product[]> = {
   ],
 };
 
-export interface OfferGroup { title: string; text: string; items: { text: string; soon?: boolean }[] }
+export interface OfferGroup { title: string; text: string; items: { text: string; soon?: string }[] }
 
 /** CLI-37: what you get. The first three groups are built today; in the last one only the local site is built (CLI-39), the rest says "soon". */
 export const offers: Record<Lang, OfferGroup[]> = {
@@ -174,13 +174,13 @@ export const offers: Record<Lang, OfferGroup[]> = {
     ] },
     { title: "سایت‌ها و API", text: "سایت یا API روی کامپیوتر شما، با یک آدرس ثابت.", items: [
       { text: "سایت روی کامپیوتر شما با یک آدرس ثابت در دالان" },
-      { text: "دامنه‌ی اختصاصی شما", soon: true },
-      { text: "لینک پیش‌نمایش برای به‌اشتراک‌گذاری با دیگران", soon: true },
-      { text: "مشاهده و ارسال دوباره‌ی وب‌هوک‌ها", soon: true },
-      { text: "بررسی امضای وب‌هوک پیش از رسیدن به شما", soon: true },
-      { text: "محافظت از سایت با رمز عبور و فهرست IPهای مجاز", soon: true },
-      { text: "محافظت از API با کلید دسترسی و محدودیت تعداد درخواست‌ها", soon: true },
-      { text: "سرور MCP محلی شما، در دسترس دستیارهای هوش مصنوعی", soon: true },
+      { text: "دامنه‌ی اختصاصی شما", soon: "none-yet" },
+      { text: "لینک پیش‌نمایش برای به‌اشتراک‌گذاری با دیگران", soon: "none-yet" },
+      { text: "مشاهده و ارسال دوباره‌ی وب‌هوک‌ها", soon: "none-yet" },
+      { text: "بررسی امضای وب‌هوک پیش از رسیدن به شما", soon: "none-yet" },
+      { text: "محافظت از سایت با رمز عبور و فهرست IPهای مجاز", soon: "none-yet" },
+      { text: "محافظت از API با کلید دسترسی و محدودیت تعداد درخواست‌ها", soon: "none-yet" },
+      { text: "سرور MCP محلی شما، در دسترس دستیارهای هوش مصنوعی", soon: "none-yet" },
     ] },
   ],
   en: [
@@ -207,13 +207,13 @@ export const offers: Record<Lang, OfferGroup[]> = {
     ] },
     { title: "Sites and API", text: "A site or API on your computer, at a fixed address.", items: [
       { text: "A site on your computer at a fixed Dalan address" },
-      { text: "Your own domain", soon: true },
-      { text: "Preview links to show your work", soon: true },
-      { text: "See webhooks and send them again", soon: true },
-      { text: "Webhook signatures checked before they reach you", soon: true },
-      { text: "Password and IP allowlist in front of a site", soon: true },
-      { text: "Keys and limits in front of your API", soon: true },
-      { text: "Your local MCP server, reachable by AI assistants", soon: true },
+      { text: "Your own domain", soon: "none-yet" },
+      { text: "Preview links to show your work", soon: "none-yet" },
+      { text: "See webhooks and send them again", soon: "none-yet" },
+      { text: "Webhook signatures checked before they reach you", soon: "none-yet" },
+      { text: "Password and IP allowlist in front of a site", soon: "none-yet" },
+      { text: "Keys and limits in front of your API", soon: "none-yet" },
+      { text: "Your local MCP server, reachable by AI assistants", soon: "none-yet" },
     ] },
   ],
 };
