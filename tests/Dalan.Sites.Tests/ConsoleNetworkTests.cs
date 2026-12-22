@@ -292,7 +292,7 @@ public class ConsoleNetworkTests
     [Trait("Rule", "CON-432")]
     public void An_imported_xray_json_keeps_its_xhttp_options()
     {
-        string Json(string settings) => $$"""{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"none"}]}]},"streamSettings":{"network":"splithttp","security":"reality","realitySettings":{"serverName":"www.example.com","publicKey":"k","shortId":"1","spiderX":"/s"},"xhttpSettings":{{settings}}}}]}""";
+        string Json(string settings) => """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"none"}]}]},"streamSettings":{"network":"splithttp","security":"reality","realitySettings":{"serverName":"www.example.com","publicKey":"k","shortId":"1","spiderX":"/s"},"xhttpSettings":SETTINGS}}]}""".Replace("SETTINGS", settings);
         foreach (var settings in new[] { """{"path":"/x","extra":{"noGRPCHeader":true,"sockopt":{}}}""", """{"path":"/x","noGRPCHeader":true}""" })
         {
             var left = 0;
