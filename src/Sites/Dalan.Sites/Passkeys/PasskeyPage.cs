@@ -54,7 +54,7 @@ internal static class PasskeyPage
         // SITE-59: on Windows, a failed try on the add page shows how to reach Windows Hello.
         var hint = register
             ? $"""<p id="hint" class="translation" hidden>{Paired(
-                "روی ویندوز «Windows Hello» را انتخاب کنید. اگر نبود، اول در Settings › Accounts › Sign-in options یک PIN بسازید، یا یک پیوند تازه بگیرید و در Edge باز کنید.",
+                "در ویندوز «Windows Hello» را انتخاب کنید. اگر این گزینه را نمی‌بینید، در Settings › Accounts › Sign-in options یک PIN بسازید یا پیوند جدیدی بگیرید و آن را در Edge باز کنید.",
                 "On Windows pick \"Windows Hello\". Not there? Set a PIN in Settings > Accounts > Sign-in options first, or open a new link in Edge.",
                 english)}</p>"""
             : "";
@@ -95,7 +95,7 @@ internal static class PasskeyPage
     }
 
     /// <summary>SITE-55, SITE-60: what a browser with no passkey reads once Dalan's login may not add it.</summary>
-    public const string NewDeviceFa = "دستگاه تازه؟ این سایت را روی دستگاهی که کلید عبور شما را دارد باز کنید، بعد تنظیمات › افزودن دستگاه.";
+    public const string NewDeviceFa = "از دستگاه جدید استفاده می‌کنید؟ سایت را روی دستگاهی که کلید عبورتان در آن ذخیره شده باز کنید. سپس در تنظیمات، «افزودن دستگاه» را انتخاب کنید.";
     public const string NewDeviceEn = "A new device? Open this site on a device that has your passkey, then Settings > Add a device.";
 
     /// <summary>
@@ -131,15 +131,15 @@ internal static class PasskeyPage
             #toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}#toast[data-kind=ok]::before{background:var(--brand)}#toast[data-kind=error]::before{background:var(--danger)}
             .second{color:var(--text);text-decoration:none}
             </style></head><body><main data-kind="device" data-back="{{{WebUtility.HtmlEncode(back)}}}">
-            <h1>{{{Pair("افزودن دستگاه تازه", "Add a device")}}}</h1>
-            {{{Two($"این QR را با دوربین گوشی یا کامپیوتر تازه بخوانید، یا پیوند را روی آن باز کنید. فقط یک بار و تا {n} دقیقه کار می‌کند.",
+            <h1>{{{Pair("افزودن دستگاه جدید", "Add a device")}}}</h1>
+            {{{Two($"این کد QR را با دوربین گوشی یا کامپیوتر جدید اسکن کنید یا پیوند را روی آن دستگاه باز کنید. پیوند یک‌بارمصرف است و {n} دقیقه اعتبار دارد.",
                 $"Scan this QR with the camera of the new phone or computer, or open the link there. It works once, for {n} minutes.")}}}
             <div id="qr" role="img" aria-label="QR"></div>
             <p id="left" aria-live="polite"></p>
             <div class="row"><button id="copy" type="button" class="second"><span>{{{Pair("کپی پیوند", "Copy link")}}}</span></button>
             <button id="new" type="button" class="primary"><span>{{{Pair("کد جدید", "New code")}}}</span></button></div>
             <section><h2>{{{Pair("تأیید یک کامپیوتر", "Approve a computer")}}}</h2>
-            {{{Two("کدی را که «dalan console setup» روی کامپیوتر نشان می‌دهد اینجا بزنید.", "Type the code that «dalan console setup» shows on the computer.")}}}
+            {{{Two("کدی را که «dalan console setup» روی کامپیوتر نشان می‌دهد اینجا وارد کنید.", "Type the code that «dalan console setup» shows on the computer.")}}}
             <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Code">
             <button id="approve" type="button" class="second"><span>{{{Pair("تأیید کامپیوتر", "Approve the computer")}}}</span></button></section>
             <a id="back" class="button second" href="/"><span>{{{Pair("بازگشت", "Back")}}}</span></a>

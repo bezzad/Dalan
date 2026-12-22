@@ -457,7 +457,7 @@ public static class TelegramAdapter
 
             var minutes = Math.Max(1, (int)Math.Round((link.ExpiresAt - DateTimeOffset.UtcNow).TotalMinutes));
             var text = $"""
-                پیوند یک‌بارمصرف افزودن کلید عبور برای {link.Site} (فقط یک بار، تا {minutes} دقیقه):
+                پیوند یک‌بارمصرف افزودن کلید عبور برای {link.Site} (معتبر تا {minutes} دقیقه):
                 One-time link to add a passkey for {link.Site} (works once, for {minutes} minutes):
                 {link.Url}
                 """;

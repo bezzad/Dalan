@@ -16,6 +16,13 @@ type Example = { name: string; path: string; ready: string; cookies?: Record<str
 const cases: Example[] = [
   { name: "built", path: "/showcase", ready: ".built article", cookies: { guest: "1" },
     before: { path: "/showcase", ready: ".showcase li" } },
+  ...["about", "faq", "privacy"].map(name => ({
+    name, path: "/" + name, ready: ".card h2", cookies: { guest: "1" },
+  })),
+  { name: "contact", path: "/contact", ready: ".support-form", cookies: { guest: "1" } },
+  { name: "changelog", path: "/changelog", ready: ".changelog li", cookies: { guest: "1" } },
+  { name: "privacy-preferences", path: "/privacy-preferences", ready: ".card.prefs", cookies: { guest: "1" },
+    open: ".prefs-item:first-of-type summary", scroll: ".prefs-row.choices" },
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
   { name: "404", path: "/missing-page", ready: ".not-found", status: 404, cookies: { guest: "1" } },
   { name: "guide-index", path: "/guide", ready: ".choices article", cookies: { full: "1" } },
@@ -76,10 +83,21 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
+  // Keep the original phone captures. Use the same viewport and locale on both revisions.
+  if (!entry.path.startsWith("/console/")) {
+    for (const size of ["desktop", "narrow", "landscape"]) {
+      for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
+        if (size !== "desktop" || lang !== "en" || theme !== "light") variants.push([size, lang, theme]);
+      }
+    }
+  }
   for (const [size, lang, theme] of variants) {
     test(`${entry.name} ${size} ${lang} ${theme}`, async ({ page, context }, info) => {
       test.skip(!capture, "Set DALAN_UI_CAPTURE to save screenshots");
-      test.skip(info.project.name !== `chromium-${size}`, "One locale and theme per viewport");
+      const phone = size === "narrow" || size === "landscape";
+      test.skip(info.project.name !== `chromium-${phone ? "mobile" : size}`, "Use the matching device");
+      if (size === "narrow") await page.setViewportSize({ width: 320, height: 740 });
+      if (size === "landscape") await page.setViewportSize({ width: 740, height: 360 });
       test.skip(!!beforeRoot && !!entry.baselineFile && !existsSync(join(beforeRoot, entry.baselineFile ?? "")),
         "New route has no before image");
       test.skip(entry.gate && !process.env.DALAN_UI_GATES, "Build the production gate renderer fixtures");
@@ -117,8 +135,14 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       const appScreen = entry.name === "dashboard-create-login" || entry.name === "dashboard-login-app";
       const consentAppName = lang === "fa" ? "کلاس زبان" : "Language class";
       if (entry.name === "authorize-app") await appConsent(page, consentAppName);
-      // Only fall back to the list on revisions that predate standalone clients.
-      const before = beforeRoot && !(entry.name.startsWith("console-network") && existsSync(join(beforeRoot, "agent/Dalan.Agent/Console/web/network.js"))) && !(appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ? entry.before : undefined;
+      // Only use the fallback view on revisions that predate the fixture.
+      const hasFixture = beforeRoot && (
+        (entry.name.startsWith("console-network") && existsSync(join(beforeRoot, "agent/Dalan.Agent/Console/web/network.js"))) ||
+        (appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ||
+        (entry.name.startsWith("support-") && existsSync(join(beforeRoot, "client/dist/support.js"))) ||
+        (entry.name.startsWith("login-") && existsSync(join(beforeRoot, "client/dist/loginReference.js")))
+      );
+      const before = beforeRoot && !hasFixture ? entry.before : undefined;
       if (["dashboard-apps", "dashboard-create-login", "dashboard-login-app"].includes(entry.name)) {
         await page.route("**/api/oauth/apps", route => route.fulfill({ json: { apps: [appFixture()] } }));
         await page.route("**/api/oauth/apps/" + appId, route => route.fulfill({ json: appFixture() }));
@@ -166,14 +190,14 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
       }
       if (entry.name === "login-guide" || entry.name === "login-examples") {
-        const focus = page.locator(beforeRoot ? ".stepper" : entry.name === "login-guide" ? "#reference" : "#examples");
+        const focus = page.locator(before ? ".stepper" : entry.name === "login-guide" ? "#reference" : "#examples");
         await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
       }
       const layout = await page.evaluate(() => ({
         url: location.pathname, direction: document.documentElement.dir, width: innerWidth, height: innerHeight,
         scrollWidth: document.documentElement.scrollWidth,
       }));
-      const directory = join(capture!, info.project.name);
+      const directory = join(capture!, `chromium-${size}`);
       await mkdir(directory, { recursive: true });
       const key = `${entry.name}-${lang}-${theme}`;
       const path = join(directory, `${key}.png`);

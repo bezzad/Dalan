@@ -29,12 +29,12 @@
   const options = which => post("/.dalan/passkey/" + which + "/options", { token });
   function show(failure) {
     const code = failure && failure.error;
-    if (code === "link_used_or_expired") say("این پیوند استفاده شده یا منقضی شده است. پیوند تازه بگیرید.", "This link was used or is too old. Get a new one.");
-    else if (code === "too_many_attempts") say("تلاش‌ها زیاد بود. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
+    if (code === "link_used_or_expired") say("این پیوند قبلاً استفاده شده یا مهلت آن تمام شده است. پیوند جدیدی درخواست کنید.", "This link was used or is too old. Get a new one.");
+    else if (code === "too_many_attempts") say("تعداد تلاش‌ها از حد مجاز گذشت. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
     // SITE-42: the password manager already holds a passkey of the owner's (excludeCredentials), on a site with no passkey login.
-    else if (failure && failure.name === "InvalidStateError") say("این مدیر رمز از قبل یک کلید عبور شما را دارد. با همان وارد شوید، یا مدیر رمز دیگری انتخاب کنید.", "This password manager already has a passkey of yours. Log in with it, or pick another password manager.");
-    else if (failure && failure.name === "NotAllowedError") say("لغو شد یا زمان آن گذشت.", "Cancelled, or it took too long.");
-    else say("نشد. دوباره تلاش کنید.", "It did not work. Try again.");
+    else if (failure && failure.name === "InvalidStateError") say("کلید عبور شما قبلاً در این برنامه‌ی مدیریت رمز عبور ذخیره شده است. با همان کلید وارد شوید یا برنامه‌ی دیگری انتخاب کنید.", "This password manager already has a passkey of yours. Log in with it, or pick another password manager.");
+    else if (failure && failure.name === "NotAllowedError") say("درخواست لغو شد یا مهلت آن تمام شد.", "Cancelled, or it took too long.");
+    else say("درخواست انجام نشد. دوباره تلاش کنید.", "It did not work. Try again.");
   }
   async function create(publicKey) {
     publicKey.challenge = bytes(publicKey.challenge);

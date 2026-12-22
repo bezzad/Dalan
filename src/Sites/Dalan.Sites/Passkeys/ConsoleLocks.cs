@@ -159,7 +159,7 @@ internal sealed partial class ConsoleLocks(
         try
         {
             await inbox.AddAsync(ownerUserId, $"کنسول {host} به یک کامپیوتر قفل شد",
-                $"نشانی: {address}. از این پس فقط همین کامپیوتر این کنسول را روشن می‌کند. اگر کار شما نبود، به پشتیبانی خبر دهید. The console {host} is now locked to the computer at {address}.",
+                $"نشانی: {address}. از این پس فقط روی همین کامپیوتر می‌توانید کنسول را اجرا کنید. اگر این تغییر را شما انجام نداده‌اید، به پشتیبانی اطلاع دهید. The console {host} is now locked to the computer at {address}. Contact support if you didn't make this change.",
                 "/dashboard/consoles", cancellationToken);
         }
 #pragma warning disable CA1031 // The lock is saved; a notice that failed must not fail the call.

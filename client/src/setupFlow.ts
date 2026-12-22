@@ -171,10 +171,10 @@ export function guideQuery(kind: GuideKind, search: string): { name: string | nu
 export function botPrompt(lang: "fa" | "en", site: string, botApi: string, username: string): string {
   return lang === "fa" ? `بات تلگرامی ‎@${username} من را به دالان وصل کن. دالان پیام‌ها را میان کاربران و بات روی کامپیوتر من جابه‌جا می‌کند. کامپیوتر من IP عمومی ندارد، پس بات فقط با getUpdates (long polling) کار می‌کند، نه webhook.
 اول این صفحه را بخوان: ${site}/llms.txt
-- آدرس Bot API دالان: ${botApi} (به جای آدرس تلگرام)
+- آدرس Bot API دالان: ${botApi} (به‌جای آدرس تلگرام)
 - توکن در متغیر محیطی BOT_TOKEN است. آن را از همان‌جا بخوان و هرگز در کد یا مخزن ننویس.
 - اگر پروژه هنوز بات ندارد، یک بات ساده بنویس. اگر دارد، فقط آدرس سرور را عوض کن.
-- بات را اجرا کن و بگو چطور بعد از روشن شدن دوباره‌ی کامپیوتر هم روشن بماند.` : `Connect my Telegram bot @${username} to Dalan. Dalan passes messages between users and the bot on my computer. My computer has no public IP, so the bot only polls with getUpdates, with no webhook.
+- بات را اجرا کن و توضیح بده چطور پس از راه‌اندازی مجدد کامپیوتر، بات را خودکار اجرا کنم.` : `Connect my Telegram bot @${username} to Dalan. Dalan passes messages between users and the bot on my computer. My computer has no public IP, so the bot only polls with getUpdates, with no webhook.
 First read: ${site}/llms.txt
 - Dalan's Bot API address: ${botApi} (in place of Telegram's address)
 - The token is in the BOT_TOKEN environment variable. Read it from there, and never write it in the code or the repository.
@@ -191,9 +191,9 @@ export function sitePrompt(lang: "fa" | "en", site: string, tunnel: string, addr
   const install = installCommands(site);
   return lang === "fa" ? `برنامه‌ی تحت وب من را با دالان در آدرس ${address} در دسترس همه قرار بده. دالان به برنامه‌ای که روی کامپیوتری بدون IP عمومی اجرا می‌شود یک آدرس ثابت می‌دهد.
 اول این صفحه را بخوان: ${site}/llms.txt
-۱. برنامه‌ی دالان را نصب کن: ${install.unix} (در PowerShell ویندوز: ${install.windows})
+۱. برنامه‌ی رابط دالان را نصب کن: ${install.unix} (در PowerShell ویندوز: ${install.windows})
 ۲. یک بار با کلید دسترسی وارد شو. کلید در متغیر محیطی DALAN_KEY است: dalan login "$DALAN_KEY"${server} (در PowerShell: dalan login $env:DALAN_KEY${server}). کلید را هرگز در کد یا مخزن ننویس.
-۳. پورتی را که برنامه‌ی من روی آن کار می‌کند پیدا کن، برنامه را اجرا کن و بعد این را اجرا کن: dalan http <port> --name ${name}
+۳. پورت برنامه را پیدا کن و برنامه را اجرا کن. سپس این دستور را بزن: dalan http <port> --name ${name}
 ۴. برای اینکه بعد از روشن شدن دوباره‌ی کامپیوتر هم در دسترس بماند: dalan service install و برای بررسی: dalan status` : `Put my web app online with Dalan, at ${address}. Dalan gives an app on a computer with no public IP a fixed address.
 First read: ${site}/llms.txt
 1. Install the Dalan agent: ${install.unix} (in Windows PowerShell: ${install.windows})

@@ -41,13 +41,13 @@ internal sealed class DalanAlerts(
                 """, cancellationToken);
         }
 
-        const string Revoke = "اگر شما نبودید، با این لینک همه‌ی نشست‌های حساب را ببندید.";
+        const string Revoke = "اگر این فعالیت را نمی‌شناسید، با این لینک همه‌ی نشست‌های حسابتان را ببندید.";
         var (title, text) = kind switch
         {
             Kind.Password => ("رمز عبور دالان عوض شد", Revoke),
             Kind.SecondFactorOn => ("تأیید دومرحله‌ای دالان روشن شد", Revoke),
             Kind.SecondFactorOff => ("تأیید دومرحله‌ای دالان خاموش شد", Revoke),
-            _ => ("ورود به دالان از دستگاهی تازه", $"{device}. {Revoke}"),
+            _ => ("ورود به دالان از دستگاهی جدید", $"{device}. {Revoke}"),
         };
         alerts.Send(userId, new SecurityAlert(title, text, "/revoke#" + token));
     }

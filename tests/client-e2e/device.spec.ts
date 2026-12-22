@@ -47,7 +47,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#qr svg")).toBeVisible();
     const toast = page.locator("#toast");
     await page.locator("#approve").click();
-    await expect(toast).toContainText(lang === "en" ? "Type the six-digit code." : "کد شش رقمی را بزنید.");
+    await expect(toast).toContainText(lang === "en" ? "Type the six-digit code." : "کد شش‌رقمی را وارد کنید.");
     await page.locator("#code").fill("000000");
     await page.locator("#approve").click();
     await expect(toast).toContainText(lang === "en" ? "This code was not found" : "این کد پیدا نشد");

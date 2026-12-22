@@ -15,6 +15,16 @@ const result = (page: Page) => page.evaluate(() => (window as { result?: unknown
 const offset = (page: Page) => page.locator(".crop-stage canvas").evaluate(img => new DOMMatrix(getComputedStyle(img).transform).m41);
 
 for (const dir of ["ltr", "rtl"]) {
+  test(`CLI-50 ${dir}: the editor title and actions are reachable in landscape`, async ({ page }) => {
+    await page.setViewportSize({ width: 740, height: 360 });
+    await open(page, dir);
+    const viewer = page.locator(".viewer.crop");
+    await viewer.evaluate(node => { node.scrollTop = 0; });
+    await expect(viewer.locator("h2")).toBeInViewport({ ratio: 1 });
+    await viewer.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await expect(viewer.locator(".crop-actions")).toBeInViewport({ ratio: 1 });
+  });
+
   test(`CLI-50 ${dir}: the frame fits the screen, a drag moves the picture with the pointer`, async ({ page }) => {
     await open(page, dir);
     const stage = (await page.locator(".crop-stage").boundingBox())!;

@@ -18,11 +18,11 @@ internal sealed partial class DomainNotice(IInbox inbox, ILogger<DomainNotice> l
             "txt_wrong" => "مقدار رکورد TXT آن درست نیست.",
             "points_missing" => "دامنه دیگر به هیچ نشانی اشاره نمی‌کند.",
             "points_other_site" => "دامنه به سایت دیگری در دالان اشاره می‌کند.",
-            _ => "دامنه دیگر به دالان اشاره نمی‌کند (شاید CDN یا پروکسی روشن است).",
-        } + " رکوردها را درست کنید و دوباره «بررسی» را بزنید.", cancellationToken);
+            _ => "دامنه دیگر به دالان اشاره نمی‌کند (ممکن است CDN یا پروکسی فعال باشد).",
+        } + " رکوردها را اصلاح کنید و دوباره «بررسی» را بزنید.", cancellationToken);
 
     public Task SiteDeletedAsync(DomainRow row, CancellationToken cancellationToken) =>
-        TellAsync(row, $"سایت {row.SiteName} حذف شد، پس این دامنه هم برداشته شد.", cancellationToken);
+        TellAsync(row, $"با حذف سایت {row.SiteName}، اتصال این دامنه به سایت هم قطع شد.", cancellationToken);
 
     private async Task TellAsync(DomainRow row, string text, CancellationToken cancellationToken)
     {

@@ -33,6 +33,13 @@ test("public guide index is captured for public page edits and requested guide r
 });
 
 
+test("shared translations and public copy include the affected website screens", () => {
+  const screens = selectVisualCases(["client/src/i18n.ts", "client/src/pages.ts"]);
+  for (const name of ["about", "contact", "privacy", "privacy-preferences", "faq", "changelog", "chat-offline",
+    "support-widget", "admin-users", "dashboard-preferences", "authorize", "login-guide", "gallery"])
+    assert.ok(screens.includes(name), name);
+});
+
 test("console changes include the component gallery and keep the affected area scoped", () => {
   const console = ["console-account", "console-active", "console-chat", "console-network", "console-network-new", "console-sessions", "console-settings", "gallery-console", "gallery-console-files"];
   assert.deepEqual(selectVisualCases(["agent/Dalan.Agent/Console/web/console-controls.css", "tests/client-e2e/console.spec.ts"]), console);

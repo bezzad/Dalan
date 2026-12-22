@@ -118,7 +118,7 @@ test("CLI-95 a new email address shows, above the name box, that this makes a ne
   assert.match(texts.en.newAccountNote, /new account/);
   assert.match(texts.en.newAccountNote, /mobile number/);
   assert.match(texts.en.newAccountNote, new RegExp(texts.en.sectionProfile));
-  assert.match(texts.fa.newAccountNote, /حساب تازه/);
+  assert.match(texts.fa.newAccountNote, /حساب جدید/);
   assert.match(texts.fa.newAccountNote, new RegExp(texts.fa.sectionProfile));
 });
 

@@ -27,8 +27,8 @@ internal sealed partial class AgentAlerts(
     {
         var (title, text) = alert.Kind switch
         {
-            "console_passkey" => ("کلیدهای عبور کنسول عوض شد", "یک کلید عبور کنسول دالان روی سایت {0} افزوده یا برداشته شد."),
-            "new_pc" => ("کنسول دالان روی کامپیوتری تازه", "کنسول دالان برای سایت {0} روی کامپیوتری تازه راه افتاد."),
+            "console_passkey" => ("کلیدهای عبور کنسول عوض شد", "یک کلید عبور برای کنسول دالان در سایت {0} اضافه یا حذف شد."),
+            "new_pc" => ("کنسول دالان روی کامپیوتری جدید", "کنسول دالان برای سایت {0} روی کامپیوتری جدید راه افتاد."),
             _ => ("", ""),
         };
         var site = alert.Site?.Trim().ToLowerInvariant() ?? "";
@@ -47,7 +47,7 @@ internal sealed partial class AgentAlerts(
             INSERT INTO sites.agent_alerts (user_id, kind, created_at) VALUES ({userId}, {alert.Kind}, {now});
             """, cancellationToken);
 
-        var revoke = "اگر شما نبودید، با این لینک همه‌ی نشست‌های کنسول را ببندید.";
+        var revoke = "اگر این فعالیت را نمی‌شناسید، با این لینک همه‌ی نشست‌های کنسول را ببندید.";
         alerts.Send(userId, new SecurityAlert(title, string.Format(System.Globalization.CultureInfo.InvariantCulture, text, site) + " " + revoke,
             options.CurrentValue.UrlOf(site) + "/.console/revoke#" + token));
         return Result.Sent;
