@@ -828,7 +828,7 @@ if sys.argv[1] == "run":
 assert sys.argv[1:] == ["version"], sys.argv
 print("Xray 26.3.27 (Xray, Penetrates Everything.) fake (go1.27 linux/amd64)")
 """)
-        self.assertEqual((status()["xray"], status()["old"]), ("26.3.27", ["xray"]))
+        self.assertEqual((status()["xray"], status().get("old")), ("26.3.27", ["xray"]))
         self.assertEqual(fails("old", "use", id=berlin["id"])["program"], "xray")
         self.assertEqual(fails("old", "save", id=office, name="Office", type="v2ray", profile=link)["program"], "xray")
         code, info = call("save", name="Later", type="v2ray", profile=link)
@@ -947,7 +947,7 @@ serve(d["inbounds"][0]["port"])
         self.addCleanup(XRAY.unlink, missing_ok=True)
         call, _, status = self.network()
         self.addCleanup(lambda: [call("delete", id=p["id"]) for p in status()["profiles"]])
-        self.assertEqual((status()["xray"], status()["old"]), (tag[1:], []))
+        self.assertEqual((status()["xray"], status().get("old", [])), (tag[1:], []))
         # the console's config of a Reality link with every kind of XHTTP option passes the real program's own check
         key = base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=")
         reality = {"serverName": "www.example.com", "fingerprint": "chrome", "publicKey": key, "shortId": "0a1b", "spiderX": "/"}

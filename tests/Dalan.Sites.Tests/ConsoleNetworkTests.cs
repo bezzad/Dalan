@@ -307,7 +307,7 @@ public class ConsoleNetworkTests
     [Trait("Rule", "CON-435")]
     public void An_imported_xray_json_may_use_the_flat_form()
     {
-        const string stream = """"streamSettings":{"method":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","password":"KEY","shortId":"0a","fingerprint":"chrome"},"xhttpSettings":{"path":"/x"}}""";
+        const string stream = """ "streamSettings":{"method":"xhttp","security":"reality","realitySettings":{"serverName":"www.example.com","password":"KEY","shortId":"0a","fingerprint":"chrome"},"xhttpSettings":{"path":"/x"}}""";
         const string flat = """{"outbounds":[{"protocol":"vless","settings":{"address":"example.org","port":443,"id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words","flow":""},""" + stream + "}]}";
         const string nested = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"example.org","port":443,"users":[{"id":"12345678-1234-1234-8234-123456789abc","encryption":"made.up.words"}]}]},""" + stream + "}]}";
         var o = TunnelProfile.Parse(flat);
