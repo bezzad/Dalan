@@ -185,6 +185,10 @@ tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(parts docs/UI.md openspec/specs/client/spec.md README.md)" = "web=false server=false agent=false " ] || fail "docs only runs a part"
 [ "$(tests docs/UI.md)" = '[]' ] || fail "docs only runs .NET tests"
 [ "$(built docs/UI.md)" = false ] || fail "docs only builds"
+# CLI-37: an archive pull request (only openspec/) builds nothing, so the checks job runs the client tests, which read openspec/changes.
+[ "$(built openspec/changes/archive/2026-12-22-m1-x/proposal.md openspec/changes/m1-x/proposal.md openspec/specs/sites/spec.md)" = false ] || fail "an archived change builds"
+job checks | grep -A3 -F "if: needs.scope.outputs.build != 'true'" | grep -qF 'npm test' || fail "a pull request of only openspec/ does not run the client tests"
+job build | grep -qF 'npm test' || fail "a pull request with code does not run the client tests"
 # A change of only a test project runs only that project's group (Relay's test app is also in the Telegram tests).
 [ "$(parts tests/Dalan.Identity.Tests/SessionTests.cs)" = "web=false server=false agent=false " ] || fail "a test only change is a part"
 [ "$(tests tests/Dalan.Identity.Tests/SessionTests.cs)" = '["Dalan.Identity.Tests"]' ] || fail "test only: $(tests tests/Dalan.Identity.Tests/SessionTests.cs)"
