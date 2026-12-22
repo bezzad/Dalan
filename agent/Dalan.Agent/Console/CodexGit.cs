@@ -20,13 +20,13 @@ static class CodexGit
         foreach (var (dir, common) in folders.Select(GitDirs.Of).OfType<(string, string)>())
         {
             // the settings and hooks name programs that anyone's git runs later, outside the sandbox (also hooks made later)
-            rules[Path.Combine(common, "hooks")] = "read";
-            foreach (var kept in new[] { Path.Combine(common, "config"), Path.Combine(dir, "config.worktree"), Path.Combine(common, "modules") })
-                if (Path.Exists(kept)) rules[kept] = "read";
+            foreach (var kept in new[] { "hooks", "config", "config.worktree" })
+                rules[Path.Combine(common, kept)] = rules[Path.Combine(dir, kept)] = "read";
+            if (Path.Exists(Path.Combine(common, "modules"))) rules[Path.Combine(common, "modules")] = "read";
             rules[common] = "write";
             rules[dir] = "write";  // a worktree's own folder: Codex protects it by its full path
         }
-        // only what exists: a rule for a missing path can stop every command of the turn
+        // only what exists: a rule for a missing path in a folder that cannot be written may stop every command of the turn
         foreach (var path in Private(codexHome).Where(Path.Exists)) rules[path] = "deny";
         var files = string.Join(",", rules.Select(r => $"{Toml(r.Key)}={Toml(r.Value)}"));
         return ["-c", $"default_permissions={Toml(Profile)}",
