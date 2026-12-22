@@ -6,6 +6,7 @@ import os
 import re
 import select
 import sys
+import tempfile
 import time
 
 args = sys.argv[1:]
@@ -85,6 +86,33 @@ def ask(rid, tool, inp, blocked=None):
             return o["response"]["response"]
 
 
+def give_over(text):
+    """CON-429, CON-430: a thread told "give over <kind>.txt": good (into the folder its task names), lost (from a removed
+    worktree, right after the console refuses it), stuck (never right), leak (what must be refused), halt (a blocker)."""
+    m = re.search(r"give over (\w+)\.txt", text) or re.search(r"NOT delivered: (lost|stuck)\.txt", text)
+    if not m:
+        return None
+    kind, folder = m.group(1), re.search(r"/\S+/handoff/t[0-9a-f]{10}", text)
+    folder = folder.group(0) if folder else "/no-folder-was-named"
+    line = lambda path: "\n[[console:attachment]] " + json.dumps({"path": path})
+    if kind == "halt":
+        return "I cannot. [[console:blocked]]\npermission"
+    if kind == "leak" and os.path.isdir(folder):
+        open(os.path.join(folder, ".env"), "w").write("SECRET=1")
+        os.symlink("/etc/passwd", os.path.join(folder, "link.txt"))
+        other = next(d for d in os.listdir(os.path.dirname(folder)) if d != os.path.basename(folder) and os.path.exists(os.path.join(os.path.dirname(folder), d, "good.txt")))
+        return "took it" + line(folder + "/.env") + line(folder + "/link.txt") + line(os.path.dirname(folder) + "/" + other + "/good.txt")
+    if kind == "good" or kind == "lost" and "NOT delivered" in text:
+        path = os.path.join(folder, kind + ".txt")
+        if os.path.isdir(folder):
+            open(path, "w").write("made by a thread")
+    else:
+        tree = tempfile.mkdtemp()
+        path = os.path.join(tree, kind + ".txt")
+        os.rmdir(tree)
+    return "gave it" + line(path)
+
+
 for line in sys.stdin:
     o = json.loads(line)
     log.write(json.dumps(o) + "\n")
@@ -150,6 +178,10 @@ for line in sys.stdin:
         out({"type": "assistant", "message": {"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": LIMIT}]},
              "error": "rate_limit", "session_id": sid})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": True, "result": LIMIT})
+        continue
+    if isinstance(text, str) and text.startswith(("[Console thread] You are a thread", "[Console] Attachments")) and (given := give_over(text)):
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": given}]}})
+        out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     if isinstance(text, str) and text.startswith("[Console thread]"):  # CON-123, CON-125: a thread works, or the main session hears it
         reply = "noted" if "The thread" in text else "Which colour?\n[[console:question]]" if "ask me" in text else "did it"
