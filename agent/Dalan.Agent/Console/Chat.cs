@@ -600,6 +600,7 @@ sealed partial class Chat : Hub
                             (text, var q) = Threads.TakeAsk(text);
                             asked |= q;
                         }
+                        text = Files.HideWorkingPaths(text);
                         if (!attachmentReceipt && (text.Length > 0 || note.Length > 0)) lastReply = (text + note).Trim();
                         if (ThreadId != null) marks += Threads.Marks(text);  // CON-409: every marker of the turn, not only the last reply's
                         PrWatch.Scan(cfg, Sid, text);  // CON-92
@@ -1752,6 +1753,7 @@ sealed partial class Chat : Hub
                     (reply, var q) = Threads.TakeAsk(reply);
                     asked |= q;
                 }
+                reply = Files.HideWorkingPaths(reply);
                 if (!attachmentReceipt && (reply.Length > 0 || note.Length > 0)) lastReply = (reply + note).Trim();
                 if (ThreadId != null) marks += Threads.Marks(reply);
                 PrWatch.Scan(cfg, Sid, reply);  // CON-92

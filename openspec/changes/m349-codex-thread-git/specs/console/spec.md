@@ -32,6 +32,10 @@ A file a thread attaches SHALL reach the owner and its main session, also from a
 - **WHEN** a thread writes `site.patch` in the console's files folder and attaches it
 - **THEN** the owner can download it in the main chat and the main session's report names its copy
 
+#### Scenario: On to another thread
+- **WHEN** the main session names that copy's path in a new thread's task
+- **THEN** the thread gets the whole path and can read and attach the file, and the page shows only its name
+
 #### Scenario: Another project's chat
 - **WHEN** a chat of another project attaches that copy
 - **THEN** it is refused: the upload belongs to a different chat

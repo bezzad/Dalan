@@ -8,7 +8,7 @@ folder can, and the console then refused the patch it left ("the upload belongs 
   network on, git over ssh still fails in its sandbox ("Bad owner or permissions" on the system's ssh files).
 - The thread wrote its patch in the console's files folder, one of the few it could write. The console took any file there
   for an upload of another chat. A file in the thread's own worktree (often in `/tmp`) was refused too, and the main session
-  could not read what a thread gave.
+  could not read what a thread gave. A stored file's path in a task was cut to its name before the thread got it.
 
 ## What changes
 - CON-422: a Codex thread starts with a permission profile: workspace-write, the network and the git folders of its project,
