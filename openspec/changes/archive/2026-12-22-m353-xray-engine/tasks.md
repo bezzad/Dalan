@@ -10,6 +10,6 @@
 - [x] 2.4 Page: two program rows, Install Xray in the connection's row, texts in both languages, gallery
 
 ## 3. Proof
-- [ ] 3.1 CI: the real Xray accepts the config, and a local XHTTP round trip passes
+- [x] 3.1 CI: the real Xray accepts the config, and a local XHTTP round trip passes
 - [x] 3.2 docs/CONSOLE.md, docs/CONSOLE-UI.md, docs/UI.md
-- [ ] 3.3 Review the diff, CI and the screenshots
+- [x] 3.3 Review the diff, CI and the screenshots
