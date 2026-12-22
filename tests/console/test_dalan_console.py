@@ -2366,9 +2366,10 @@ if sys.stdin.readline().strip() == "apply":
             done, seen = s.until(lambda e: e.get("t") == "thread" and e.get("state") == "done", timeout=20)
             self.assertEqual((done["title"], done["sid"], done["summary"]), ("Fix login", thread, "did it"))
             self.assertIn("working", [e.get("state") for e in seen if e.get("t") == "thread"])
-            # the thread: a new session in the same folder, on its main chat's model (CON-121, CON-375), told its task, no orchestrator rule
+            # the thread: a new session in the same folder, on the fixed standard route (CON-121, CON-375), told its task, no orchestrator rule
             argv = argv_of(lambda a: "--resume" not in a)
-            self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
+            self.assertEqual(argv[argv.index("--model") + 1], "sonnet")
+            self.assertEqual(argv[argv.index("--effort") + 1], "medium")
             self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
             self.assertNotIn("[[console:thread]]", prompt(argv))
             task = next(x["message"]["content"] for x in fake_log() if str((x.get("message") or {}).get("content", "")).startswith("[Console thread] You are a thread"))
@@ -2447,7 +2448,8 @@ if sys.stdin.readline().strip() == "apply":
             if pred(t):
                 return t
             time.sleep(0.1)
-        raise AssertionError(f"threads never got there: {self.threads_of(main, h)}")
+        why = [e for n in ("thread_start_failed", "thread_launch_error", "console_not_told") for e in self.audit_events(n)][-6:]
+        raise AssertionError(f"threads never got there: {self.threads_of(main, h)} {why}")
 
     @staticmethod
     def say(*lines):
@@ -2567,12 +2569,15 @@ if sys.stdin.readline().strip() == "apply":
             s.send({"t": "send", "id": "q3", "text": self.say("Both.", self.hand("Task D", "worker qd wait 3"), self.hand("Task E", "worker qe wait 3"))})
             self.wait_threads(main, h, lambda t: "Task E" in t and t["Task D"]["state"] == "working" and t["Task E"]["state"] == "working")
             self.wait_threads(main, h, lambda t: t["Task D"]["state"] == "done" and t["Task E"]["state"] == "done", timeout=20)
-            # CON-337: a cancelled prerequisite no longer holds its task: G starts once F is cancelled
+            # CON-407 supersedes CON-337. Cancellation needs explicit replanning.
             s.send({"t": "send", "id": "q5", "text": self.say("Chain.", self.hand("Task F", "worker qf wait 30"), self.hand("Task G", "worker qg", after=["Task F"]))})
             t = self.wait_threads(main, h, lambda t: "Task G" in t and t["Task F"]["state"] == "working")
             self.assertEqual(t["Task G"]["state"], "blocked")
             s.send({"t": "send", "id": "q6", "text": self.say("Drop F.", self.control("Task F", "cancel"))})
-            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "no longer wait" in e.get("text", ""), timeout=20)
+            told, _ = s.until(lambda e: e.get("t") == "user" and e.get("from") == "console" and "cancelled" in e.get("text", ""), timeout=20)
+            self.assertEqual(self.threads_of(main, h)["Task G"]["state"], "blocked")
+            self.assertFalse(any("worker qg" in msg for msg in self.thread_starts()))
+            s.send({"t": "send", "id": "q7", "text": self.say("Replan.", self.control("Task G", "unblock"))})
             self.wait_threads(main, h, lambda t: t["Task G"]["state"] == "done", timeout=30)
             # CON-144: a cycle and an unknown prerequisite are refused, and the main session is told
             s.send({"t": "send", "id": "q4", "text": self.say("Loop.", self.hand("Task X", "worker qx", after=["Task Y"]),
@@ -2781,7 +2786,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
         finally:
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-        # a thread of one turn reopens on the model it took from its main chat (CON-375), not on the page's default
+        # a thread of one turn reopens on its routed model (CON-375), not on the page's default
         main, thread = "d2d2d2d2-1222-cccc-dddd-eeeeeeeeeeee", "7b7b7b7b-2222-3333-4444-555555555555"
         transcript(main, WORK, "plan")
         self.post("/api/projects/main", {"sid": main})  # CON-152: this chat is the project's main session
@@ -2802,7 +2807,7 @@ if sys.stdin.readline().strip() == "apply":
         s, _, _ = self.chat(sid=thread, account="pc", engine="claude", model="default")
         try:
             st = s.until(lambda e: e.get("t") == "state")[0]
-            self.assertEqual((st["model"], st["effort"]), ("claude-opus-5-5", "high"))
+            self.assertEqual((st["model"], st["effort"]), ("sonnet", "medium"))
             s.send({"t": "config", "effort": "low"})
             s.until(lambda e: e.get("t") == "state" and e.get("effort") == "low")
         finally:
@@ -3117,7 +3122,10 @@ if sys.stdin.readline().strip() == "apply":
         main = "%08x-1222-cccc-dddd-eeeeeeeeeeee" % (int(time.time() * 1000) & 0xffffffff)
         transcript(main, WORK, "plan the work")
         self.post("/api/projects/main", {"sid": main})
-        self.post("/api/settings", {"threads": True, "thread_max": 3, "resume_tick": 1, "resume_delay": 0, "resume_backoff": 1, "resume_tries": tries})
+        # quota_fresh 1: the numbers of earlier tests are never room, so a thread starts on the main chat's account and
+        # meets its limit there, and no failover (CON-410) takes it elsewhere
+        self.post("/api/settings", {"threads": True, "thread_max": 3, "resume_tick": 1, "resume_delay": 0, "resume_backoff": 1, "resume_tries": tries,
+                                    "quota_fresh": 1, "quota_unknown_slots": 3})
         self.post("/api/accounts/add", {"name": "rs1", "token": TOKEN})
         USAGE.update({"5h": (0, 0), "7d": (0, 0), "fail": False})
         (TMP / "fake.log").write_text("")
@@ -3135,7 +3143,7 @@ if sys.stdin.readline().strip() == "apply":
                     c.until(lambda e: e.get("t") == "state")
                     c.send({"t": "close"}); c.close()
             time.sleep(0.5)
-        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}], "thread_max": 3, "resume_tick": 60,
+        self.post("/api/settings", {"projects": [{"name": "work", "folders": [str(WORK)]}], "quota_fresh": 600, "quota_unknown_slots": 2, "thread_max": 3, "resume_tick": 60,
                                     "resume_delay": 60, "resume_backoff": 60, "resume_tries": 5})
         self.post("/api/accounts/remove", {"name": "rs1"})
 
@@ -3234,7 +3242,11 @@ if sys.stdin.readline().strip() == "apply":
             time.sleep(2)
             self.assertEqual(self.go_ons(), [])
             self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "limited")
-            self.assertTrue(any(e.get("window") == "seven_day" for e in self.audit_events("resume_waiting", id=self.thread_ids(main, h))))
+            # it waits for the weekly reset: read at the limit already, or after the 5-hour one
+            waits = self.audit_events("resume_waiting", id=self.thread_ids(main, h))
+            until = self.threads_of(main, h)["Wall"]["limited_until"]
+            self.assertTrue(any(e.get("window") == "seven_day" for e in waits)
+                            or bool(until) and datetime.fromisoformat(until).timestamp() >= int(t0 + 14), (waits, until))
             USAGE["7d"] = (5, t0 + 7 * 86400)  # the weekly window resets
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertGreaterEqual(time.time(), int(t0 + 14))
@@ -3248,11 +3260,11 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w9 hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             time.sleep(2)
             self.assertEqual(self.go_ons(), [])
             s.send({"t": "account", "name": "rs2"})
@@ -3265,6 +3277,26 @@ if sys.stdin.readline().strip() == "apply":
             self.post("/api/accounts/remove", {"name": "rs2"})
             self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache: the next test reads it again
 
+    # Rule: CON-410
+    def test_a_limited_thread_moves_to_an_account_with_known_room_once(self):
+        main = self.resume_setup()
+        self.post("/api/settings", {"quota_fresh": 600})
+        self.post("/api/accounts/add", {"name": "rs5", "token": TOKEN2})
+        USAGE["hang"] = TOKEN  # rs1 never answers (unknown: it may start there); rs5's room is read and known
+        self.post("/api/usage/refresh", {})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "fo1", "text": self.say("Go.", self.hand("Wall", "worker wf hit the wall", category="bug", complexity="medium", risk="low"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Wall", {}).get("state") == "done", timeout=40)
+            self.assertNotEqual(t["Wall"]["account"], "rs1")  # rs5, or this PC's own login when its room is known too
+            self.assertTrue(self.audit_events("thread_failover", id=self.thread_ids(main, h)))
+            self.assertEqual(len(self.go_ons()), 1)  # it went on once, where it stopped
+        finally:
+            USAGE["hang"] = None
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs5"})
+
     # Rule: CON-139
     # Rule: CON-333
     # Rule: CON-334
@@ -3273,7 +3305,7 @@ if sys.stdin.readline().strip() == "apply":
         transcript(main, WORK, "check the accounts")
         self.post("/api/projects/main", {"sid": main})
         self.post("/api/codex-accounts/add", {"name": "quota7", "way": "key", "key": "sk-proj-" + "q" * 30})
-        self.post("/api/settings", {"default_codex_account": "quota7", "thread_engine": "codex", "thread_model": "default"})
+        self.post("/api/settings", {"default_codex_account": "quota7", "thread_engine": "codex", "thread_model": "default", "quota_fresh": 1})  # its full numbers are not known yet: it runs and meets the limit
         reset = int(time.time()) + 3600
         self.quota("quota7", {"result": {"rateLimits": {"primary": {
             "windowDurationMins": 300, "usedPercent": 100, "resetsAt": reset}}}})
@@ -3302,7 +3334,7 @@ if sys.stdin.readline().strip() == "apply":
         finally:
             self.post("/api/threads/control", {"sid": main, "title": "OAuth 7", "action": "cancel"})
             s.send({"t": "close"}); s.close(); time.sleep(0.3)
-            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude"})
+            self.post("/api/settings", {"default_codex_account": "pc", "thread_engine": "claude", "quota_fresh": 600})
             self.post("/api/settings", {"main_engine": "claude"})
             self.post("/api/codex-accounts/remove", {"name": "quota7"})
 
@@ -3376,13 +3408,13 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
         told = lambda: [str(x["message"]["content"]) for x in fake_log()
                         if str((x.get("message") or {}).get("content", "")).startswith('[Console thread] The thread "Wall" hit the usage limit')]
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w7 hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             for _ in range(100):
                 if told():
                     break
@@ -3421,6 +3453,39 @@ if sys.stdin.readline().strip() == "apply":
             time.sleep(0.1)
         raise AssertionError(f"never told: {part}")
 
+    # Rule: CON-400 CON-401 CON-402 CON-403 CON-408 CON-413 CON-414 CON-415
+    def test_routed_specialists_and_their_join(self):
+        main = "c3c3c3c3-1400-cccc-dddd-eeeeeeeeeeee"
+        transcript(main, WORK, "plan")
+        self.post("/api/projects/main", {"sid": main})
+        self.assertEqual(self.post("/api/settings", {"quota_low": 60, "quota_high": 40})[0], 400)
+        self.assertEqual(self.post("/api/settings", {"route_rules": [{"category": "edit", "mode": "ignore"}]})[0], 400)
+        self.post("/api/settings", {"threads": True, "thread_engine": "claude", "thread_max": 2})
+        (TMP / "fake.log").write_text("")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="opus")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            prompt = argv_of(lambda a: main in a)
+            for key in ("category", "complexity", "needs", "after", "tdd", "[[console:tdd]]"):
+                self.assertIn(key, prompt[prompt.index("--append-system-prompt") + 1])
+            s.send({"t": "send", "id": "specialists", "text": self.say("Plan.",
+                self.hand("Title", "worker rtitle wait 2", category="edit", complexity="low", touches=["web/index.html"]),
+                self.hand("API", "worker rapi", category="architecture", complexity="high", touches=["web/"]),
+                self.hand("Join", "worker rjoin", after=["Title", "API"], category="tests", needs=["tests"]),
+                self.hand("Impossible", "worker rbad", needs=["missing_tool"]),
+                self.hand("Logo", "worker rlogo", category="image"),
+                self.hand("Broken", "worker rbroken", after="Title"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Join", {}).get("state") == "done")
+            self.assertEqual(set(t), {"Title", "API", "Join"})
+            self.assertEqual((t["Title"]["route"]["model"], t["Title"]["route"]["effort"]), ("haiku", "low"))
+            self.assertEqual(t["API"]["route"]["model"], "opus")
+            self.assertEqual(t["Join"]["route"]["category"], "tests")
+            self.assertEqual(len(t["Join"]["route"]["after"]), 2)
+            self.assertEqual([re.search(r"worker (\w+)", x).group(1) for x in self.thread_starts()], ["rtitle", "rapi", "rjoin"])
+            self.assertIn("did it", self.thread_starts()[-1])
+        finally:
+            s.send({"t": "close"}); s.close()
+
     # Rule: CON-375
     # Rule: CON-376
     # Rule: CON-377
@@ -3441,7 +3506,7 @@ if sys.stdin.readline().strip() == "apply":
                 self.assertIn(word, rule)
             s.send({"t": "config", "effort": "high"})  # a reopened chat runs its own kept effort (CON-353): pick High here
             s.until(lambda e: e.get("t") == "state" and e.get("effort") == "high")
-            # CON-375: a hand names its account, model and effort; one with none takes the main chat's; bad ones are refused
+            # CON-375: a hand names its account, model and effort; one with none uses the standard policy; bad ones are refused
             s.send({"t": "send", "id": "su1", "text": self.say("Go.",
                 self.hand("Photos", "worker ph1", model="claude-sonnet-5-5", effort="low", account="astra"),
                 self.hand("Plain", "worker pl1"),
@@ -3453,7 +3518,7 @@ if sys.stdin.readline().strip() == "apply":
             self.assertEqual((t["Photos"]["account"], t["Plain"]["account"]), ("astra", "pc"))
             fresh = [x["argv"] for x in fake_log() if "argv" in x and "--resume" not in x["argv"]]
             got = {(a[a.index("--model") + 1], a[a.index("--effort") + 1] if "--effort" in a else "default") for a in fresh}
-            self.assertEqual(got, {("claude-sonnet-5-5", "low"), ("claude-opus-5-5", "high")})
+            self.assertEqual(got, {("claude-sonnet-5-5", "low"), ("sonnet", "medium")})
             told = "\n".join(self.wait_told('"Bad" was not queued'))
             self.assertIn('there is no Claude account "nope"', told)
             self.assertIn('"Off" was not queued: the model "no-such-model" is not known', told)
@@ -3488,11 +3553,11 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs4", "token": TOKEN2})
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w9 hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs4", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             s.send({"t": "send", "id": "mv1", "text": self.say("Moving it.", self.control("Wall", "setup", account="rs4"))})
             self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=40)
             self.assertEqual(self.threads_of(main, h)["Wall"]["account"], "rs4")
@@ -3531,12 +3596,12 @@ if sys.stdin.readline().strip() == "apply":
         main = self.resume_setup()
         t0 = time.time()
         USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
-        self.post("/api/accounts/add", {"name": "rs3", "token": TOKEN2})
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         w = None
         try:
             s.until(lambda e: e.get("t") == "state")
             t = self.limited_thread(main, h, s, self.hand("Wall", "worker w8 own switch hit the wall"))
+            self.post("/api/accounts/add", {"name": "rs3", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             w, _, _ = self.chat(sid=t["Wall"]["sid"], account="rs1", engine="claude", model="default")
             w.until(lambda e: e.get("t") == "state")
             w.send({"t": "account", "name": "rs3"})
@@ -3814,7 +3879,7 @@ if sys.stdin.readline().strip() == "apply":
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
-            self.limited_thread(main, h, s, self.hand("Wall", "worker w5 hit the wall"))
+            self.limited_thread(main, h, s, self.hand("Wall", "worker w5 hit the wall", account="rs1"))  # named: it waits for rs1, no failover (CON-410)
             ids = self.thread_ids(main, h)
             for _ in range(100):
                 if self.audit_events("resume_unknown", id=ids):

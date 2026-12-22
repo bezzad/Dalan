@@ -10,9 +10,9 @@ const MAIN = "aaaaaaa0-bbbb-cccc-dddd-eeeeeeeeeeee";
 const PRS = [{ n: 553, state: "open", repo: "o/r", title: "Change", url: "https://github.com/o/r/pull/553", failed: [] },
   { n: 554, state: "success", repo: "o/r", title: "Change", url: "https://github.com/o/r/pull/554", failed: [] }];
 
-async function start(page: Page, lang: Lang, width: number, threads: object[]) {
+async function start(page: Page, lang: Lang, width: number, threads: object[], theme = "light") {
   await page.setViewportSize({ width, height: width < 600 ? 844 : 800 });
-  await page.addInitScript((l) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", "light"); }, lang);
+  await page.addInitScript(([l, mode]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", mode); }, [lang, theme]);
   await page.route("**/console/api/threads*", route => route.fulfill({ json: { main: MAIN, main_title: "Session one", threads } }));
   await page.route("**/console/api/history**", route => route.fulfill({ json: { session: {}, items: [
     { kind: "user", text: "fix the login" },
@@ -155,6 +155,39 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     await expect(panel.locator('.thread-card[data-thread="t5"]')).toHaveCount(0);
     await page.evaluate("threadEvent({ id: 't5', state: 'working', updated: 11, tasks: [{ id: 'k2', task: 'go on', priority: 'normal', created: 2, state: 'running' }] })");
     await expect(panel.locator('.thread-card[data-thread="t5"]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+}
+
+for (const lang of ["fa", "en"] as const) for (const theme of ["light", "dark"]) for (const width of [360, 1280]) {
+  test(`CON-413 CON-414 inspect and configure a route (${lang}, ${theme}, ${width})`, async ({ page }) => {
+    const route = { model: "sonnet", engine: "claude", effort: "high", account: "work", category: "tests",
+      phase: "red", reason: "tests · strong", after: ["Contract".repeat(12)], escalations: 1 };
+    await start(page, lang, width, [{ ...STOPPED[0], route }], theme);
+    const state = await (await page.request.get("/console/api/state")).json();
+    const routing = { route_auto: true, route_missing: "standard", thread_max: 3, quota_low: 20, ranges: { quota_low: [1, 99] },
+      categories: ["tests"], skills: ["tests"], route_rules: [], project_route_rules: {}, model_caps: {}, model_tiers: {} };
+    await page.route("**/console/api/state*", r => r.fulfill({ json: { ...state, routing } }));
+    await page.goto("/console/#sessions");
+    await page.locator("#sessions .sess-title", { hasText: "Session one" }).click();
+    if (width < 1100) await page.locator("#task-strip .task-chip").click();
+    const details = page.locator(width < 1100 ? "#threads-pop .route-detail" : "#threads-col .route-detail").first();
+    await details.locator("summary").click();
+    await expect(details).toContainText("sonnet");
+    await expect(details).toContainText("work");
+    await expect(details).toContainText("Contract");
+    expect(await details.evaluate(x => x.scrollWidth <= x.clientWidth + 1)).toBe(true);
+    await page.goto("/console/#settings/models");
+    const settings = page.locator("#card-models .route-policy");
+    await settings.locator("summary").first().click();
+    await expect(settings.locator("[name=route_auto]")).toBeChecked();
+    const posts: string[] = [];
+    await page.route("**/console/api/settings", r => {
+      posts.push(r.request().postData() || "");
+      return r.fulfill({ json: { ...state, routing: { ...routing, route_auto: false } } });
+    });
+    await settings.locator("[name=route_auto]").uncheck();
+    await expect.poll(() => posts.some(p => p.includes('"route_auto":false'))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }

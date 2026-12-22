@@ -112,9 +112,8 @@ same conversation. The app's default account does not change. In ⚙︎ Settings
 
 The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
-is not cut. There is no default model or effort (CON-121, CON-142): you pick a session's in its chat, and a thread's
-comes from its main session (CON-375). ⚙︎ Settings → Models has two parts (CON-183): **Parent defaults** (the permissions
-of the sessions you start) and **Child threads** (the switch, the engine of a thread whose main session names no model,
+is not cut. There is no default model or effort (CON-121, CON-142): you pick a session's in its chat, and the router selects a thread's setup (CON-401). ⚙︎ Settings → Models has two parts (CON-183): **Parent defaults** (the permissions
+of the sessions you start) and **Child threads** (the switch, the preferred engine,
 its permissions and the near-limit report). Both are kept on the PC, so a reload, another device or a restart keeps them.
 Old saved default models and efforts (and a project's models) are ignored and dropped. A session or thread keeps its own
 model (CON-133): it reopens on the model it last ran on or was set to.
@@ -127,14 +126,13 @@ Claude goes from Low to Max. Codex goes up to Extra high. Instant and other fixe
 when unknown. Local CLI settings can change the actual level. An explicit pick sends `--effort` to Claude or
 `model_reasoning_effort` to Codex on the next turn. It stays with this chat, even after a restart.
 
-A new thread takes its main chat's level once (Max becomes Extra high on Codex), unless its main session names one
-(CON-375). Change it inside the thread without changing the main chat.
+A new thread gets an effort for its task (CON-401). Change it inside the thread without changing the main chat.
 
 ### Threads (CON-122 to CON-126)
 
 Like a project in Claude desktop, the main session of a project only talks with you, plans and coordinates (the
 orchestrator); each real task runs in a thread, a worker session in the same folder. Claude names the thread and
-writes its task; the console starts it on the chat's account, model and effort unless it names others (CON-375). The main chat shows a card per
+writes its task; the agent checks the plan and reserves a compatible account at dispatch (CON-400 to CON-416). The main chat shows a card per
 thread (its title, "Working in a thread…", then Done, Has a question, Waiting for a permission, Failed, Stopped, or the usage limit with its reset); tap
 it to open the thread, and **‹ Main session** in the thread's bar goes back. On a wide screen (1100px or more) the
 thread opens in a second pane beside the main session, both live, and its ✕ closes only the pane (CON-153). When a thread ends a turn, the main session
@@ -162,8 +160,7 @@ they never edit the same files together (an old saved "off" now means this).
 **The parent's queue (CON-143 to CON-147).** The main session plans and runs a queue of tasks. A main session on Codex leads the same way: Codex gets the same rule with the console memory, and its thread and control lines are taken as Claude's (CON-311). Each task it hands has a
 priority (high, normal or low) and may wait for other threads (`after`). The console starts the most urgent tasks whose
 prerequisites are done, at most `thread_max` threads at once (⚙︎ setting, 3; one when the switch above is off), one task at a time per thread. A task
-that waits for a thread that failed or stopped stays blocked until the main session decides; a cancel drops the task for
-good, so the tasks that waited for it start (CON-337). Say it in
+that waits for a thread that failed or stopped stays blocked until the main session decides; a cancelled or missing prerequisite blocks its dependants. Review the missing output before explicitly using `unblock`. Say it in
 words: "stop A", "go on with A", "cancel B", "close C", "make B urgent": the main session writes a control line and the
 console really does it. **Stop** interrupts the turn and keeps the history; **Continue** goes on in the same thread;
 **Cancel** drops the task; **Close** ends the thread's process (its history stays; it takes no new task); a priority change never stops
@@ -171,10 +168,30 @@ a running thread. There is no pause: no engine can hold a turn half way. The mai
 queue (running, next, blocked and why). After a restart a task that was running is stopped and never run again by
 itself; the queued ones start. `POST /api/threads/control` does the same for the page.
 
-**The main session sets each thread's setup (CON-375 to CON-379).** A hand may name the thread's `account`, `model` and
-`effort`: `[[console:thread]] {"title": "Photos", "task": "…", "model": "sol", "effort": "high"}`. With none, the thread runs
-the main chat's model and effort (when it runs the main chat's engine, `thread_engine`) and its account. Later,
-`[[console:control]] {"title": "Photos", "action": "setup", "account": "astra"}` (or `model`, `effort`) changes it: a new
+**Routing a plan (CON-400 to CON-416).** A project's recorded main session on Default can use a temporary planning model on its own engine (`route_planning`); a running Claude restarts only to go up a tier, and a new chat's first turn runs as picked. Short messages, ordinary engineering and high-risk architecture have different floors. Explicit parent choices stay saved. No extra planning call is made. The parent breaks down the request, reviews results and handles questions. A hand is a line in its answer. For example, a single request for a new screen could produce the following plan.
+
+```text
+[[console:thread]] {"id":"contract1","title":"Contract","task":"Define the API","category":"architecture","complexity":"high","risk":"medium","scope":"small","workload":"medium","needs":["reasoning"],"deliverables":"API contract","accept":"Examples cover errors","touches":["docs/api"],"why":"Agree on the boundary first"}
+[[console:thread]] {"title":"Service","task":"Test and implement the contract","after":["Contract"],"category":"backend","needs":["code","tests"],"complexity":"medium","tdd":true,"touches":["src/api","tests/api"]}
+[[console:thread]] {"title":"Screen","task":"Build against the contract","category":"frontend","needs":["frontend"],"after":["Contract"],"touches":["client"]}
+[[console:thread]] {"title":"Review","task":"Run the integrated checks","category":"review","after":["Service","Screen"],"touches":["*"]}
+```
+
+Use a new optional `id` for each task within a parent. `after` names thread titles. The queue resolves them to task IDs. It passes the result of each successful prerequisite forward. Unknown titles and cycles, including cycles through a thread's own queue, are refused. A failed task can continue. A cancelled task needs a new plan. Declare paths relative to the shared workspace. Use `*` (or `.`) for merges and other exclusive work. A task with no `touches` is not checked for overlaps. Separate worktrees and conflict checks are part of the worker instructions. The agent cannot isolate undeclared changes outside the console.
+
+A test-first worker reports `[[console:tdd]] {"phase":"red","kind":"assertion","evidence":"Expected 201, got 404 in Create"}` before implementation and `[[console:tdd]] {"phase":"green","evidence":"Create passed"}` after it. Build errors do not qualify. Run integration and regression tests after refactoring. Inspect the actual test output during review. The agent validates the reported sequence and fields. It cannot independently verify the cause from prose.
+
+**Settings → Models → Task routing.** Use `needs` for required capabilities and `preferred` for optional ones. A project preference ranks before global preferences. All required rules apply together. For example, prefer Codex for copy and require a verified image tool for an image task. Add `persian` or `image` only after checking the target model and its actual tools. An account alone proves neither capability. `preferred_model` and `preferred_effort` are hints. A named `engine`, `account`, `model` or `effort` constrains the route. Read the available names with `[[console:usage]]`.
+
+**Queue and recovery.** The scheduler checks both usage windows. With three or more healthy accounts the starting target is four threads, two accounts allow two, one above 50% allows two, and one at 50%, 20% or lower allows one. The saved hard ceiling always applies. A lower ceiling delays new work. Unknown readings have a separate cap. Check the account sign-in, last successful read, model switches, required skills and pins if a task waits. A limited task with automatic resume enabled can move to a compatible account with fresh room, then to the other engine. The handoff includes its task, acceptance, recent checkpoint and checklist. Check the repository and remote state before repeating side effects. Without a safe destination the resume loop waits.
+
+A worker can signal `[[console:blocked]] assertion` for repeated related failures or `[[console:blocked]] complexity` for an unexpected design problem. Tool, permission, flaky test and conflict blockers need review. `escalate` requests a stronger next dispatch within the configured cap. The sealed history survives archiving. It only affects routing after enough samples. Durations and retries are estimates. Concurrent subscription usage is not a per-task cost.
+
+**Thread protocol.** Every dispatch has its own lease: a turn's end, a stop or a TDD line of an older dispatch is ignored, so an event that comes twice or late never moves a task. A task is reserved (state, account, model, effort) in one step under the queue's lock; the account and the model are read again just before it is sent. A start that fails waits `route_cooldown` and is tried again, at most `route_start_tries` times; a thread whose session never got a file (a restart cut its first turn) goes on in a new session instead. A thread stopped by a limit moves at once only to an account whose numbers are fresh (`quota_fresh`) and show room; else the resume loop waits for the reset. A result of a prerequisite reaches its dependant fenced as data (`<<<` … `>>>`), never as console lines.
+
+**Compatibility.** Existing tasks retain saved choices where available. Missing routing fields on new hands use the fallback policy on the thread's own engine (`thread_engine`), with no extra message to the main session; the reason shows in the thread's routing details. A task with a spec prefers `thread_engine` among equally fitting models. Back up the sealed store and drain the queue before downgrading. Restore the previous binary with its matching store because earlier versions release dependants on cancellation. For a soft rollback keep the binary: turn **Automatic routing** off (fixed `route_missing` tier, medium effort), turn temporary planning off, and set `slots_*` to `thread_max` for the old fixed places.
+
+**Manual control.** `[[console:control]] {"title": "Photos", "action": "setup", "account": "astra"}` (or `model`, `effort`) changes it: a new
 account moves a paused, stopped or failed task and it goes on where it stopped; a model or effort applies from the next turn.
 Only accounts you added and models that are on are accepted; anything else is refused with its reason. A line
 `[[console:usage]]` makes the console answer with each Claude and Codex account, its 5-hour and 7-day use and reset, the
@@ -280,7 +297,7 @@ After idle time, an account switch or a full account, the whole chat is read aga
   thread's result, and `/compact` is told to leave them out. A thread stopped by the limit says "Usage limit reached ·
   resets 14:30" on its card; its main session is not sent the limit text, only one line that the thread hit the limit
   of its account, with the reset time, once per pause (CON-327).
-- **A thread's account** (CON-325 to CON-327, CON-360): a thread opens on its main chat's account only when both run the same
+- **A thread's account** (CON-325 to CON-327, CON-360): a thread prefers its main chat's eligible account when both run the same
   engine (Claude under Claude, Codex under Codex); under a main chat of the other engine it opens on its own engine's
   default account. A thread picked by hand keeps its account. When the owner switches the main chat's account, its
   same-engine threads that a limit paused, or that stopped by a limit, a closed chat or a restart (never by the owner or
@@ -508,7 +525,19 @@ Defaults:
 | `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
-| `thread_engine`, `thread_mode` | claude, acceptEdits | The engine of a thread whose hand names no model, and the threads' permissions (CON-121) |
+| `thread_engine`, `thread_mode` | claude, acceptEdits | Preferred engine and thread permissions |
+| `route_auto`, `route_missing` | true, standard | Automatic selection and fallback tier |
+| `model_tiers`, `model_caps` | family patterns, {} | Tier and verified capabilities by model |
+| `route_rules`, `project_route_rules` | category preferences, {} | Ordered global and project rules |
+| `quota_fresh`, `quota_unknown_slots` | 600, 2 | Reading lifetime in seconds and unknown quota slots |
+| `quota_low`, `quota_high`, `quota_hysteresis` | 20, 50, 5 | Remaining percentages and recovery margin |
+| `slots_many`, `slots_two`, `slots_one_high` | 4, 2, 2 | Dynamic limits below thread_max |
+| `queue_aging`, `route_cooldown` | 1800, 60 | Seconds per priority increase and after escalation |
+| `route_nudges`, `route_escalate_max` | 2, 2 | Reminders and escalations per task |
+| `route_min_samples`, `route_history` | 5, 500 | Minimum observations and retained outcomes |
+| `route_fix_tries`, `route_start_tries` | 2, 3 | Refused hands before a bad soft field is dropped; failed starts before a task fails |
+| `route_catalog_cache` | 60 s | How long the list of local models is kept for routing |
+| `route_planning`, `route_plan_short`, `route_plan_long` | true, 80, 1200 | Temporary planning of the main session (CON-416) and the message lengths of a short and a long turn |
 | `thread_limit_warn` | 90 | Percent of a window at which the main session hears of a working thread's account; 0 turns it off (CON-378) |
 | `main_engine`, `main_mode`, `main_model_claude`, `main_model_cloud` | claude, auto, default, default | The engine and permissions of a new main session; `main_model_claude` only a local default model (CON-142) |
 | `memory_chars` | 8000 | The most characters the memory holds, all rules together (`memory max N`) |
@@ -631,3 +660,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | "refusing to run as root" | Run as your own user |
 | An account added with the CLI is not on the page | ⚙︎ Settings → Console shows the data folder; `dalan console accounts list` prints its own. Run the CLI as the same user on the same folder, then ⚙︎ Restart |
 | Claude version warning | `dalan console health --live`; if it passes, it is fine |
+| A thread waits "for room" | Every fitting account is full, low (only a task that goes on starts there) or unknown; `[[console:usage]]` shows the bands and resets. It starts by itself at the reset |
+| A thread is blocked | A prerequisite failed, was cancelled or is unknown: continue it, or send `unblock` after you check its missing output |
+| A hand is refused | The console message names each bad field; a pinned model that is off, an effort the model has not, or a capability no model has (`model_caps`) |
+| A thread runs a cheap model | The hand had no spec (`route_missing`), or its size was small: hand `complexity`/`risk`, or name `model` |
