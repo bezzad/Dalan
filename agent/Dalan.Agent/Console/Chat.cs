@@ -304,8 +304,8 @@ sealed partial class Chat : Hub
         threadTurn = false;
         var (reply, q, c, until) = (lastReply, asked, cfg, IsLimited ? limitedUntil ?? "" : null);  // CON-139
         var worker = (Engine, codexAccount ?? Account);
-        var dispatch = lease;
-        ThreadPool.QueueUserWorkItem(_ => Threads.TurnEnded(c, id, reply, q, error, dispatch, until, reason, worker, tokens));
+        var (dispatch, seen) = (lease, marks);
+        ThreadPool.QueueUserWorkItem(_ => Threads.TurnEnded(c, id, reply, q, error, dispatch, until, reason, worker, tokens, seen));
     }
 
     /// <summary>CON-227: a turn of the project's main session ended: a usage limit pauses it (kept in the store for the resume
@@ -596,6 +596,7 @@ sealed partial class Chat : Hub
                             asked |= q;
                         }
                         if (!attachmentReceipt && (text.Length > 0 || note.Length > 0)) lastReply = (text + note).Trim();
+                        if (ThreadId != null) marks += Threads.Marks(text);  // CON-409: every marker of the turn, not only the last reply's
                         PrWatch.Scan(cfg, Sid, text);  // CON-92
                         if (text.Length > 0 || orders.Hands.Count > 0 || react != null || attached != null)
                             Emit(new JsonObject { ["t"] = "assistant", ["text"] = text, ["react"] = react, ["files"] = attached,
@@ -1018,7 +1019,7 @@ sealed partial class Chat : Hub
                     if (ThreadId is { } tid && threadTurn && Busy)
                     {
                         threadTurn = false;  // the interrupt result must not turn this stop into a failure
-                        Threads.StopTask(tid, interrupted: true);
+                        Threads.StopTask(tid, lease, interrupted: true);
                     }
                     InterruptNow("owner");
                     break;
@@ -1112,7 +1113,8 @@ sealed partial class Chat : Hub
         attachmentCount = 0;
         if (ThreadId != null && !receipt)  // CON-123
         {
-            (threadTurn, asked, lastReply) = (true, false, "");
+            (threadTurn, asked, lastReply, marks) = (true, false, "", "");
+            lease = Threads.LeaseOf(ThreadId);  // the dispatch this turn belongs to ("" for the owner's own turn)
             Progress();
         }
         if (!quiet && show) { Emit(shown); Unrecorded(shown, agentText); }
@@ -1726,6 +1728,7 @@ sealed partial class Chat : Hub
                     asked |= q;
                 }
                 if (!attachmentReceipt && (reply.Length > 0 || note.Length > 0)) lastReply = (reply + note).Trim();
+                if (ThreadId != null) marks += Threads.Marks(reply);
                 PrWatch.Scan(cfg, Sid, reply);  // CON-92
                 if (reply.Length > 0 || orders.Hands.Count > 0 || attached != null)
                     Emit(new JsonObject { ["t"] = "assistant", ["text"] = reply, ["files"] = attached,
@@ -1818,7 +1821,7 @@ sealed partial class Chat : Hub
         }
         Audit.Write("chat_closed", ("sid", Sid), ("why", why));
         Emit(new JsonObject { ["t"] = "closed", ["why"] = why });
-        if (ThreadId is { } tid && !why.StartsWith("start failed:", StringComparison.Ordinal)) Threads.StopTask(tid);  // CON-140: its card follows at once
+        if (ThreadId is { } tid && !why.StartsWith("start failed:", StringComparison.Ordinal)) Threads.StopTask(tid, lease);  // CON-140: its card follows at once
     }
 
     // ---- open / registry ------------------------------------------------------------------------------------------------

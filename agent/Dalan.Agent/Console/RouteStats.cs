@@ -9,7 +9,8 @@ public static class RouteStats
 
     internal static void Record(JsonObject store, JsonObject task, string state)
     {
-        if (task.Str("model") == "" || task.Long("recorded") == task.Long("dispatch")) return;
+        // CON-412: only a task a model really worked on; a start that never ran is the infrastructure, not the model
+        if (task.Str("model") == "" || task.Long("turns") == 0 || task.Long("recorded") == task.Long("dispatch")) return;
         task["recorded"] = task.Long("dispatch");
         if (store["route_stats"] is not JsonArray history) store["route_stats"] = history = [];
         var spec = task.O("spec");

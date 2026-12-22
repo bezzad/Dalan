@@ -138,6 +138,15 @@ static partial class Threads
 
     static string Cut(string s, int n) => s.Length > n ? s[..n] + "…" : s;
 
+    /// <summary>CON-406: why a ready task waits, in words for the main session.</summary>
+    static string WaitText(JsonObject k) => k.Str("wait") switch
+    {
+        "capacity" => "no account has room" + (Time(k.Str("reset")) is { } r ? $" until {r.ToLocalTime():HH:mm}" : ""),
+        "refused" => "no fitting model is on: " + k.Str("wait_why"),
+        "conflict" => "another task changes the same files",
+        _ => k.Str("wait"),
+    };
+
     /// <summary>The reply without the thread and control lines, and what they hold (a bad line is dropped).</summary>
     public static (string Text, Orders Orders) Take(string text)
     {
@@ -204,37 +213,65 @@ static partial class Threads
     public static void Hand(Cfg cfg, Chat main, Orders orders)
     {
         if (main.Sid is not { } parent) { main.Emit(new JsonObject { ["t"] = "error", ["text"] = "a thread needs the session's id: send the task again" }); return; }
-        orders = Route(parent, orders);  // CON-324: again, in case a thread ended since the answer was shown
         var said = new List<string>(orders.Said ?? []);
         cfg = Cfg.Load();
         var hands = new List<(HandOrder Hand, NewSetup? Setup)>();
-        var catalog = orders.Hands.Count > 0 ? Routing.Catalog(cfg) : [];
-        foreach (var h in orders.Hands)
+        var catalog = orders.Hands.Count > 0 ? Routing.Catalog(cfg, cacheSec: (int)cfg.Raw.Long("route_catalog_cache")) : [];
+        foreach (var h0 in orders.Hands)
         {
+            var h = h0;
+            // CON-400: a bad field is named once; after `route_fix_tries` refusals a soft one is dropped and the task runs
+            var refusals = Refused(parent, h.Title, h.Bad.Count > 0);
+            if (h.Bad.Count > 0 && !TaskSpec.Hard(h.Bad) && refusals > cfg.Raw.Long("route_fix_tries"))
+            {
+                said.Add($"\"{h.Title}\" still had invalid fields ({string.Join("; ", h.Bad)}): they were dropped and it runs on the fixed policy.");
+                h = h with { Bad = [] };
+            }
+            // CON-375: a named account sets the engine when only one engine has it
+            var named = h.Setup.Account ?? "";
             var engine = h.Setup.Model is { Length: > 0 } hm && hm != "default" ? Accounts.EngineOf(cfg, hm, cfg.ThreadEngine)
-                : h.Spec.Engine.Length > 0 ? h.Spec.Engine : cfg.ThreadEngine;
-            var error = Check(cfg, engine, h.Setup);
-            if (h.Bad.Count > 0) error = "invalid " + string.Join(", ", h.Bad);
-            var plan = Plan(cfg, main.Project, h.Spec, catalog, h.Setup, 0);
-            if (error == "" && !plan.Ok) error = plan.Refused;
-            if (error != "")
+                : h.Spec.Engine.Length > 0 ? h.Spec.Engine
+                : named.Length > 0 && Accounts.Exists(named) != CodexAccounts.Exists(named) ? (Accounts.Exists(named) ? "claude" : "codex")
+                : "";
+            var error = h.Bad.Count > 0 ? "invalid " + string.Join("; ", h.Bad) : Check(cfg, engine.Length > 0 ? engine : cfg.ThreadEngine, h.Setup);
+            var plan = error.Length == 0 ? Plan(cfg, main.Project, h.Spec with { Engine = engine }, catalog, h.Setup, 0) : null;
+            if (error.Length == 0 && plan is { Ok: false }) error = plan.Refused;
+            if (error.Length > 0)
             {
                 said.Add($"The task for \"{h.Title}\" was not queued: {error}.");
-                hands.Add((h, null)); // leave an invalid vertex so its dependants cannot bind to an older task
+                hands.Add((h, null));  // an invalid vertex: its dependants cannot bind to an older task of the same title
                 continue;
             }
-            var first = plan.Candidates[0];
-            var named = h.Setup.Account;
-            hands.Add((h, new NewSetup(first.Engine, first.Model, first.Effort,
-                first.Engine == "claude" && named != "" ? named : main.Engine == "claude" ? main.Account : Accounts.Default(cfg),
-                first.Engine == "codex" && named != "" ? named : main.Engine == "codex" ? main.CodexAccount : CodexAccounts.Default(cfg),
-                named != "")));
+            if (h.Spec.Missing && h.Setup.Model is not { Length: > 0 })
+                said.Add($"\"{h.Title}\" had no task spec (category, complexity, risk): it runs on the {cfg.Raw.Str("route_missing")} tier with medium effort.");
+            var first = plan!.Candidates[0];
+            hands.Add((h with { Spec = h.Spec with { Engine = engine } }, new NewSetup(first.Engine, first.Model, first.Effort,
+                first.Engine == "claude" && named.Length > 0 ? named : main.Engine == "claude" ? main.Account : Accounts.Default(cfg),
+                first.Engine == "codex" && named.Length > 0 ? named : main.Engine == "codex" ? main.CodexAccount : CodexAccounts.Default(cfg),
+                named.Length > 0)));
         }
+        var routed = Route(parent, new Orders(hands.Select(x => x.Hand).ToList(), orders.Controls, said));  // CON-324: just before saving
+        said = routed.Said ?? said;
+        hands = hands.Select((x, i) => (routed.Hands[i], x.Setup)).ToList();
         said.AddRange(Queue(parent, main.Cwd, main.Project, hands));
         foreach (var c in orders.Controls) said.Add(Control(cfg, parent, c.Title, c.Action, c.Priority, "main session", c.Setup.Account, c.Setup));
         if (orders.Usage) said.Add(UsageText(cfg));  // CON-377
         Schedule(cfg);
         if (said.Count > 0) Report(cfg, parent, string.Join("\n", said));
+    }
+
+    static readonly Dictionary<string, int> Refusals = [];
+
+    /// <summary>CON-400: how many times in a row a hand of this title was refused for its fields (reset by a good one).</summary>
+    static int Refused(string parent, string title, bool bad)
+    {
+        lock (Refusals)
+        {
+            var key = parent + "\n" + title;
+            if (!bad) { Refusals.Remove(key); return 0; }
+            if (Refusals.Count > 1000) Refusals.Clear();
+            return Refusals[key] = Refusals.GetValueOrDefault(key) + 1;
+        }
     }
 
     /// <summary>CON-324: a thread at work: it has a running task (also with a question, a permission or a limit) or a queued one.</summary>
@@ -284,14 +321,24 @@ static partial class Threads
             for (var i = 0; i < plan.Count; i++)
                 if (plan[i].Thread.Length == 0)
                     plan[i] = plan[i] with { Thread = newIds.TryGetValue(plan[i].Hand.Title, out var nid) ? nid : newIds[plan[i].Hand.Title] = "t" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(5)) };
-            var keys = Doc.Where(x => x.Value.Str("parent") == parent).SelectMany(x => TasksOf(x.Value))
-                .Select(k => k.O("spec").Str("id")).Where(key => key != "").ToHashSet();
+            // CON-400: the same hand again (a repeated answer, a resume) is not queued twice; a task id is one open task
+            var open = Doc.Where(x => x.Value.Str("parent") == parent).SelectMany(x => TasksOf(x.Value).Select(k => (Thread: x.Key, Task: k)))
+                .Where(x => x.Task.Str("state") is "queued" or "running").ToList();
+            var keys = open.Select(x => x.Task.O("spec").Str("id")).Where(key => key != "").ToHashSet();
             for (var i = 0; i < plan.Count; i++)
-                if (plan[i].Hand.Spec.Key is { Length: > 0 } key && !keys.Add(key))
+            {
+                if (!plan[i].Ok) continue;
+                if (open.Any(x => x.Thread == plan[i].Thread && x.Task.Str("task") == plan[i].Hand.Task))
                 {
+                    said.Add($"The task for \"{plan[i].Hand.Title}\" is already queued or running: it was not queued again.");
                     plan[i] = plan[i] with { Ok = false };
-                    said.Add("Duplicate task id. Nothing was repeated.");
                 }
+                else if (plan[i].Hand.Spec.Key is { Length: > 0 } key && !keys.Add(key))
+                {
+                    said.Add($"The task for \"{plan[i].Hand.Title}\" was not queued: the id \"{key}\" belongs to another open task.");
+                    plan[i] = plan[i] with { Ok = false };
+                }
+            }
             // 2. each prerequisite: the last task of that title in this answer before it, else the thread's latest task
             for (var i = 0; i < plan.Count; i++)
                 foreach (var a in plan[i].Hand.After)
@@ -360,14 +407,17 @@ static partial class Threads
         return said;
     }
 
+    /// <summary>CON-407: what a queued task waits for, in words: the first prerequisite not done (its title and, when it
+    /// blocks, its state), or null when every one is done.</summary>
     static string? WaitsFor(JsonObject k)
     {
-        if (k.ContainsKey("after") && k["after"] is not JsonArray) return "missing";
+        if (k["after"] is { } n && n is not JsonArray) return "an unknown task (blocked)";
         foreach (var a in k.A("after"))
         {
             var p = AllTasks().FirstOrDefault(x => x.Task.Str("id") == a.Text());
-            if (p.Task == null || a.Text() == "") return "missing";
-            if (p.Task.Str("state") != "done") return Get(p.Id).Str("title", "missing");
+            if (p.Task == null || a.Text().Length == 0) return "an unknown task (blocked)";
+            var st = p.Task.Str("state");
+            if (st != "done") return $"\"{Get(p.Id).Str("title")}\"" + (st is "failed" or "cancelled" ? $" ({st}: blocked until replanned or unblocked)" : "");
         }
         return null;
     }
@@ -394,7 +444,6 @@ static partial class Threads
         lock (Gate)
         {
             if (Get(id) is not { } t) return false;
-            if (t.Bool("quiet") && !TasksOf(t).Any(x => x.Str("state") == "running")) return false;
             changed = t.Str("state") != state;
             if (changed || summary != null || until != null || t.Str("until").Length > 0 || t.Bool("quiet"))
                 Save(id, x =>
@@ -499,12 +548,13 @@ static partial class Threads
     }
 
     /// <summary>CON-333: a stop from the worker's chat or the loss of the chat itself.</summary>
-    public static void StopTask(string id, bool interrupted = false)
+    public static void StopTask(string id, string lease, bool interrupted = false)
     {
         var why = interrupted ? "the owner interrupted the turn" : "its chat closed during the turn";
         lock (Gate)
         {
-            if (ShuttingDown || Get(id) is not { } t || t.Str("state") == "limited" ||
+            // only the chat of the current dispatch stops it: an old chat closing never stops a newer task
+            if (ShuttingDown || !Current(id, lease) || Get(id) is not { } t || t.Str("state") == "limited" ||
                 TasksOf(t).FirstOrDefault(k => k.Str("state") == "running") is not { } run ||
                 (!interrupted && Live(id, t.Str("sid")) != null)) return;
             SaveTask(id, run.Str("id"), k =>
@@ -626,26 +676,37 @@ static partial class Threads
             var run = tasks.FirstOrDefault(k => k.Str("state") == "running");
             switch (action)
             {
-                case "unblock":
+                case "unblock":  // CON-407: drop the failed, cancelled and unknown prerequisites of its waiting task
                 {
                     var waiting = tasks.FirstOrDefault(x => x.Str("state") == "queued");
-                    if (waiting == null) return "No queued task.";
-                    var keep = AllTasks().Where(x => x.Task.Str("state") is "running" or "queued" or "done").Select(x => x.Task.Str("id")).ToHashSet();
-                    SaveTask(id, waiting.Str("id"), x => { x["after"] = J.Arr(x.Strings("after").Where(keep.Contains)); x.Remove("wait"); });
-                    res = $"{title}: invalid or unsuccessful prerequisites removed.";
+                    if (waiting == null) { res = $"\"{title}\" has no waiting task: nothing to unblock."; break; }
+                    var keep = AllTasks().Where(x => x.Task.Str("state") is "running" or "queued" or "done" or "stopped").Select(x => x.Task.Str("id")).ToHashSet();
+                    var dropped = waiting.Strings("after").Count(a => !keep.Contains(a));
+                    SaveTask(id, waiting.Str("id"), x =>
+                    {
+                        x["after"] = J.Arr(x.Strings("after").Where(keep.Contains));
+                        x.Remove("wait"); x.Remove("blocked_by");
+                    });
+                    res = dropped == 0 ? $"\"{title}\" waits for no failed, cancelled or unknown task; nothing changed."
+                        : $"\"{title}\" no longer waits for {dropped} failed, cancelled or unknown task{(dropped == 1 ? "" : "s")}.";
                     break;
                 }
-                case "escalate":
+                case "escalate":  // CON-411: one step up from its next turn, once per turn
                 {
-                    var task = run ?? tasks.FirstOrDefault(x => x.Str("state") == "queued") ?? tasks.LastOrDefault();
-                    if (task == null || task.Str("state") is "cancelled" or "done" || task.Long("escalations") >= cfg.Raw.Long("route_escalate_max")
-                        || task.Str("pin_effort") is not ("" or "default")) return "Cannot escalate a finished, pinned or capped task.";
+                    var task = run ?? tasks.FirstOrDefault(x => x.Str("state") == "queued") ?? tasks.LastOrDefault(x => x.Str("state") is "failed" or "stopped");
+                    if (task == null) { res = $"\"{title}\" has no task to escalate."; break; }
+                    if (task.Str("pin_effort") is not ("" or "default") || task.Str("pin_model") is not ("" or "default"))
+                    { res = $"\"{title}\" runs a model and effort named by hand: change them with setup."; break; }
+                    if (task.Long("escalations") >= cfg.Raw.Long("route_escalate_max")) { res = $"\"{title}\" is already at the highest step (route_escalate_max)."; break; }
+                    if (task.Long("escalated_at") == task.Long("dispatch") + 1) { res = $"\"{title}\" is already escalated for its next turn."; break; }
                     SaveTask(id, task.Str("id"), x =>
                     {
                         x["escalations"] = x.Long("escalations") + 1;
-                        if (x.Str("state") is "failed" or "stopped") { x["state"] = "queued"; x["resume"] = true; x.Remove("ended"); }
+                        x["escalated_at"] = x.Long("dispatch") + 1;
+                        if (x.Str("state") is "failed" or "stopped") { x["state"] = "queued"; x["resume"] = true; x.Remove("ended"); x.Remove("by"); }
                     });
-                    res = $"{title}: escalation requested for the next dispatch.";
+                    if (task.Str("state") is "failed" or "stopped") Save(id, x => x["state"] = "queued");
+                    res = $"\"{title}\" goes one step up (effort, then model) from its next turn.";
                     break;
                 }
                 case "stop" when run == null:
@@ -811,7 +872,9 @@ static partial class Threads
             foreach (var (_, t, k) in mine.Where(x => x.Task.Str("state") == "queued").OrderBy(x => Rank(x.Task.Str("priority"))).ThenBy(x => x.Task.Long("seq")))
             {
                 var title = t.Str("title");
-                lines.Add(WaitsFor(k) is { } w ? $"- blocked: \"{title}\" ({k.Str("priority")}), waits for \"{w}\"" : $"- next: \"{title}\" ({k.Str("priority")})");
+                lines.Add(WaitsFor(k) is { } w ? $"- blocked: \"{title}\" ({k.Str("priority")}), waits for {w}"
+                    : k.Str("wait") is "capacity" or "refused" or "conflict" ? $"- waiting: \"{title}\" ({k.Str("priority")}), {WaitText(k)}"
+                    : $"- next: \"{title}\" ({k.Str("priority")})");
             }
             foreach (var (_, t, k) in mine.Where(x => x.Task.Str("state") is "stopped" or "failed"))
             {
@@ -824,15 +887,7 @@ static partial class Threads
 
     // ---- CON-224: a thread takes its main chat's account only when it starts or goes on ------------------------------
     /// <summary>The owner picked this thread's account by hand: it keeps it, whatever its main chat runs on.</summary>
-    public static void PickedByHand(string id) => Save(id, t =>
-    {
-        t["account_hand"] = true;
-        foreach (var task in TasksOf(t).Where(k => k.Str("state") is "running" or "stopped" or "failed"))
-        {
-            task.Remove("pin_account");
-            task.Remove("pin_engine");
-        }
-    });
+    public static void PickedByHand(string id) => Save(id, t => t["account_hand"] = true);
 
     internal static void Pin(string id, Pick setup, string engine)
     {
@@ -1056,15 +1111,24 @@ static partial class Threads
                 lines.Add($"- {m}: {string.Join(", ", levels)}" + (info.Str("default") is { Length: > 0 } d ? $" (default {d})" : ""));
         if (models.Strings("engines_off") is { Count: > 0 } off) lines.Add("Engines off: " + string.Join(", ", off) + ".");
         lines.Add(cfg.ThreadLimitWarn > 0 ? $"You hear when a working thread's account passes {cfg.ThreadLimitWarn}% of a window." : "Near-limit reports are off.");
-        var catalog = Routing.Catalog(cfg);
-        var capacity = Capacity.Snapshot(cfg, catalog);
-        lock (Gate) capacity.Begin(DateTimeOffset.Now, cfg.ThreadSlots, AccountsInUse(AllTasks().Where(x => x.Task.Str("state") == "running")));
-        lines.Add($"Thread places: {capacity.Limit}. The console routes by skill and size.");
-        foreach (var a in capacity.AccountsNow) lines.Add($"{a.Key}: {a.Quota.Band}");
-        foreach (var m in catalog) lines.Add($"{m.Id}: {Routing.Tiers[m.Tier]} {string.Join(", ", m.Caps)}");
-        foreach (var r in Routing.RulesFor(cfg, null)) lines.Add($"{r.Category} {(r.Required ? "requires" : "prefers")} {r.Engine} {r.Model} {r.Need} {Routing.Tiers[r.Tier]}");
+        // CON-377, CON-405, CON-412: the room each account has, the places it gives, the models' tiers and skills and the rules
+        var catalog = Routing.Catalog(cfg, cacheSec: (int)cfg.Raw.Long("route_catalog_cache"));
+        var pool = QuotaPool.Snapshot(cfg, catalog);
+        List<string> paid;
+        lock (Gate) paid = AllTasks().Where(x => x.Task.Str("state") == "running" && Occupied(Get(x.Id)) && !x.Task.Bool("free"))
+            .Select(x => x.Task.Str("engine") + "/" + x.Task.Str("account")).ToList();
+        pool.Begin(DateTimeOffset.Now, cfg.ThreadSlots, paid);
+        lines.Add($"The console picks each thread's model, effort and account by the task spec and the accounts' room; now {pool.Limit} " +
+            $"thread place{(pool.Limit == 1 ? "" : "s")} (thread_max {cfg.ThreadSlots}).");
+        foreach (var a in pool.Accounts)
+            lines.Add($"- {a.Key}: {a.Quota.Band}" + (a.Quota.Band is "low" or "mid" or "high" ? $", {Math.Round(a.Quota.Room)}% left" : "")
+                + (a.Quota.Reset is { } r ? $", resets {r.ToLocalTime():yyyy-MM-dd HH:mm}" : "") + (a.Active > 0 ? $", {a.Active} running" : ""));
+        lines.Add("Model tiers and skills: " + string.Join("; ", catalog.Select(m => $"{m.Id} ({(m.Tier > 0 ? Routing.Tiers[m.Tier] : "unrated")}" +
+            (m.Free ? ", free" : "") + (m.Caps.Count > 0 ? ": " + string.Join(", ", m.Caps) : "") + ")")) + ".");
+        foreach (var r in Routing.RulesFor(cfg, null))
+            lines.Add($"- rule: {r.Category} {(r.Required ? "requires" : "prefers")} " + string.Join(" ", new[] { r.Engine, r.Model, r.Need, r.Tier > 0 ? Routing.Tiers[r.Tier] + " tier" : "" }.Where(x => x.Length > 0)));
         foreach (var h in RouteStats.Estimates(cfg))
-            lines.Add($"{h.Category} {h.Size}, {h.Model} {h.Effort}: {h.Runs - h.Failures}/{h.Runs} done, median {h.Seconds}s.");
+            lines.Add($"- history: {h.Category} {h.Size} on {h.Model} {h.Effort}: {h.Runs - h.Failures} of {h.Runs} done, median {h.Seconds} s.");
         return string.Join("\n", lines);
     }
 
@@ -1148,7 +1212,8 @@ static partial class Threads
         return new JsonObject
         {
             ["category"] = spec.Str("category"), ["needs"] = spec["needs"]?.DeepClone(), ["after"] = J.Arr(after),
-            ["reason"] = k.Str("route"), ["wait"] = k.Str("wait"), ["reset"] = k.Str("reset", k.Str("retry_at")),
+            ["reason"] = k.Str("route"), ["wait"] = k.Str("wait"), ["wait_why"] = k.Str("wait_why"), ["reset"] = k.Str("reset", k.Str("retry_at")),
+            ["tier"] = k.Long("tier") is var tn && tn is > 0 and < 4 ? Routing.Tiers[tn] : "",
             ["engine"] = k.Str("engine", t.Str("engine")), ["account"] = k.Str("account", OwnAccount(t)),
             ["model"] = k.Str("model", t.Str("model")), ["effort"] = k.Str("effort", t.Str("effort")),
             ["phase"] = k.Str("phase"), ["escalations"] = k.Long("escalations"), ["transfer"] = k.Str("transfer")

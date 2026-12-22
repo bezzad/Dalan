@@ -89,6 +89,7 @@ function routePolicy(models) {
   const tiers = ["cheap", "standard", "strong"].map(x => [x, t("route_" + x)]);
   const any = ["", t("routeAny")];
   const options = xs => xs.map(x => [x, x]);
+  const named = (prefix, xs) => xs.map(x => [x, t(prefix + x)]);
   const save = (key, value) => saveModels({ [key]: value }, "routing");
   const numeric = (key, range) => {
     const label = t("route_" + key);
@@ -107,15 +108,16 @@ function routePolicy(models) {
     const project = S.routeProject, list = (project ? p.project_route_rules[project] : p.route_rules) || [];
     const update = rows => project ? save("project_route_rules", { ...p.project_route_rules, [project]: rows }) : save("route_rules", rows);
     const rule = (r, i) => h("div", { class: "route-rule" },
-      h("bdi", {}, [r.category, t("route_" + r.mode), r.engine, r.model, r.need, r.tier && t("route_" + r.tier)].filter(Boolean).join(" · ")),
+      h("bdi", {}, [r.category === "*" ? t("routeAny") : t("cat_" + r.category), t("route_" + r.mode), r.engine, r.model,
+        r.need && t("skill_" + r.need), r.tier && t("route_" + r.tier)].filter(Boolean).join(" · ")),
       iconButton("trash", t("remove"), () => update(list.filter((_, j) => i !== j))));
     const draft = { category: "*", mode: "preferred" };
     const pick = (key, label, opts) => field(t(label), choice(opts, draft[key] || "", v => { draft[key] = v; }));
     ruleList.replaceChildren(...list.map(rule), h("div", { class: "route-fields" },
-      pick("category", "routeCategory", [["*", t("routeAny")], ...options(p.categories)]),
+      pick("category", "routeCategory", [["*", t("routeAny")], ...named("cat_", p.categories)]),
       pick("mode", "routeMode", [["preferred", t("route_preferred")], ["required", t("route_required")]]),
       pick("engine", "engine", [any, ...options(["claude", "codex"])]), pick("model", "routeModel", [any, ...options(ids)]),
-      pick("tier", "routeTier", [any, ...tiers]), pick("need", "routeSkill", [any, ...options(p.skills)])),
+      pick("tier", "routeTier", [any, ...tiers]), pick("need", "routeSkill", [any, ...named("skill_", p.skills)])),
       button({ class: "small", onclick: () => update([...list, draft]) }, t("add")));
   };
   renderRules();
@@ -124,7 +126,7 @@ function routePolicy(models) {
     if (!id) return;
     const checks = p.skills.map(skill => {
       const box = h("input", { type: "checkbox", value: skill, checked: (p.model_caps[id] || p.effective?.[id]?.skills || []).includes(skill) });
-      return h("label", { class: "check" }, box, h("bdi", {}, skill));
+      return h("label", { class: "check" }, box, h("span", {}, t("skill_" + skill)));
     });
     const tier = choice([["", t("routeUnrated")], ...tiers], p.model_tiers[id] ?? p.effective?.[id]?.tier ?? "", () => {});
     ratings.replaceChildren(field(t("routeTier"), tier), h("p", { class: "note" }, t("routeVerify")),
@@ -139,6 +141,7 @@ function routePolicy(models) {
     h("summary", { "data-key": "routing" }, t("routing")),
     h("div", { class: "set-box" },
       setSwitch("threads", "route_auto", "routeAuto", "routeAutoNote", p.route_auto, box => save("route_auto", box.checked)),
+      setSwitch("bot", "route_planning", "routePlanning", "routePlanningNote", p.route_planning, box => save("route_planning", box.checked)),
       setField("bot", t("routeMissing"), "", choice(tiers, p.route_missing, v => save("route_missing", v), { "aria-label": t("routeMissing") }))),
     section("routeRules", field(t("routeScope"), choice([["", t("routeGlobal")], ...options(projects)], S.routeProject,
       v => { S.routeProject = v; renderRules(); })), ruleList),

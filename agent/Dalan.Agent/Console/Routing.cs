@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 
 namespace Dalan.WebConsole;
@@ -19,46 +20,54 @@ public sealed record TaskSpec(string Category, IReadOnlyList<string> Needs, stri
     /// <summary>CON-400: no kind and no size: the task runs on the fixed policy `route_missing`.</summary>
     public bool Missing => Category.Length == 0 && Complexity.Length == 0 && Risk.Length == 0;
 
-    /// <summary>CON-400: the spec of a hand, and each bad field (dropped, named once to the main session).</summary>
+    /// <summary>CON-400: a bad value of these fields refuses the hand for good (a dependency, a path, a capability or an
+    /// engine it needs); any other bad field is dropped after `route_fix_tries` refusals (the fixed policy runs it).</summary>
+    public static readonly string[] HardKeys = ["needs", "engine", "touches", "after"];
+
+    /// <summary>CON-400: the spec of a hand, and each bad field as "key: what is wrong". The legacy fields (`priority`,
+    /// `account`, `model`, `effort`) are not checked here: an empty one is not set, as before.</summary>
     public static (TaskSpec Spec, List<string> Bad) Of(JsonNode? o)
     {
         var bad = new List<string>();
+        var raw = o as JsonObject;
         string One(string key, string[] allowed)
         {
             var v = o.Str(key).Trim().ToLowerInvariant();
             if (v.Length == 0 || allowed.Contains(v)) return v;
-            bad.Add($"{key} \"{Routing.Cut(v, 30)}\" (use {string.Join(", ", allowed)})");
+            bad.Add($"{key}: \"{Routing.Cut(v, 30)}\" (use {string.Join(", ", allowed)})");
             return "";
         }
         List<string> ListOf(string key)
         {
-            if (o is JsonObject obj && obj.ContainsKey(key) && (obj[key] is not JsonArray a || a.Any(x => x.Text().Trim().Length == 0)))
-                bad.Add(key);
-            return o.Strings(key).Select(x => x.Trim()).Distinct().ToList();
+            if (raw != null && raw[key] is { } n && (n is not JsonArray a || a.Any(x => x.Text().Trim().Length == 0)))
+                bad.Add($"{key}: a list of names");
+            return o.Strings(key).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().ToList();
         }
         var needs = ListOf("needs");
+        if (needs.FirstOrDefault(n => !Routing.Caps.Contains(n)) is { } unknown)
+            bad.Add($"needs: \"{Routing.Cut(unknown, 30)}\" (use {string.Join(", ", Routing.Caps)})");
         var prefer = ListOf("preferred");
-        if (needs.Concat(prefer).Any(n => !Routing.Caps.Contains(n))) bad.Add("capability");
-        var touches = ListOf("touches").Select(Routing.CleanPath).Distinct().ToList();
-        if (touches.Any(x => x.Length == 0)) bad.Add("touches");
-        _ = ListOf("after");
-        if (o is JsonObject raw)
+        if (prefer.FirstOrDefault(n => !Routing.Caps.Contains(n)) is { } other)
+            bad.Add($"preferred: \"{Routing.Cut(other, 30)}\" (use {string.Join(", ", Routing.Caps)})");
+        var touches = ListOf("touches").Select(p => p.Trim() is "." or "./" ? "*" : Routing.CleanPath(p)).ToList();
+        if (touches.Any(x => x.Length == 0)) bad.Add("touches: relative paths inside the folder");
+        if (raw != null && raw["after"] is { } after && after is not JsonArray) bad.Add("after: a list of titles");
+        if (raw != null && raw["tdd"] is { } tdd && !(tdd is JsonValue b && b.TryGetValue(out bool _))) bad.Add("tdd: true or false");
+        var key = o.Str("id").Trim();
+        if (key.Length > 80 || key.Any(ch => !(char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_' or '.'))) { bad.Add("id: letters, digits, - and _"); key = ""; }
+        var spec = new TaskSpec(One("category", Routing.Categories), needs.Where(Routing.Caps.Contains).ToList(), One("complexity", Routing.Levels),
+            One("risk", Routing.Levels), One("scope", Routing.Scopes), Routing.Cut(o.Str("accept").Trim(), 2000), o.Bool("tdd"),
+            touches.Where(x => x.Length > 0).Distinct().ToList(), Routing.Cut(o.Str("why").Trim(), 200))
         {
-            foreach (var key in new[] { "id", "category", "engine", "account", "effort", "model", "risk", "scope", "workload", "priority",
-                         "accept", "complexity", "deliverables", "why", "preferred_model", "preferred_effort" })
-                if (raw.ContainsKey(key) && raw.Str(key).Trim().Length == 0) bad.Add(key);
-            if (raw.ContainsKey("tdd") && !(raw["tdd"] is JsonValue b && b.TryGetValue(out bool _))) bad.Add("tdd");
-        }
-        if (o.Str("id").Length > 80 || o.Str("id").Any(ch => !(char.IsLetterOrDigit(ch) || ch is '-' or '_'))) bad.Add("id");
-        _ = One("priority", ["low", "normal", "high"]);
-        return (new TaskSpec(One("category", Routing.Categories), needs, One("complexity", Routing.Levels), One("risk", Routing.Levels),
-            One("scope", Routing.Scopes), o.Str("accept").Trim(), o.Bool("tdd"), touches, Routing.Cut(o.Str("why").Trim(), 200))
-        {
-            Key = o.Str("id"), Deliverables = o.Str("deliverables"), Workload = One("workload", Routing.Scopes),
-            Engine = One("engine", ["claude", "codex"]), Preferred = prefer, PreferredModel = o.Str("preferred_model"),
-            PreferredEffort = One("preferred_effort", Routing.Efforts)
-        }, bad);
+            Key = key, Deliverables = Routing.Cut(o.Str("deliverables").Trim(), 2000), Workload = One("workload", Routing.Scopes),
+            Engine = One("engine", ["claude", "codex"]), Preferred = prefer.Where(Routing.Caps.Contains).ToList(),
+            PreferredModel = o.Str("preferred_model").Trim(), PreferredEffort = One("preferred_effort", Routing.Efforts),
+        };
+        return (spec, bad);
     }
+
+    /// <summary>CON-400: whether a refusal is for good (a hard field), whatever the tries.</summary>
+    public static bool Hard(IEnumerable<string> bad) => bad.Any(b => HardKeys.Contains(b.Split(':')[0]));
 
     public JsonObject ToJson()
     {
@@ -179,13 +188,18 @@ public static class Routing
         return (tier, s.Complexity == "high" && s.Risk == "high" ? "xhigh" : Levels[tier - 1]);
     }
 
-    public static TaskSpec Planning(string text)
+    /// <summary>CON-416: a plain guess of a main-session turn's size, from its words and length (`short` and `long`
+    /// characters, from the settings): critical design work is strong, fixes are standard, a short line is cheap.</summary>
+    public static TaskSpec Planning(string text, int shortText = 80, int longText = 1200)
     {
-        bool Has(params string[] words) => words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
-        if (Has("architecture", "scheduler", "concurrency", "critical", "security", "migration", "معماری", "زمان‌بند", "هم‌زمانی", "امنیت", "حیاتی"))
+        bool Has(params string[] words) => words.Any(w => w.All(char.IsAscii)
+            ? Regex.IsMatch(text, $@"\b{Regex.Escape(w)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            : text.Contains(w, StringComparison.Ordinal));
+        if (Has("architecture", "scheduler", "concurrency", "critical", "security", "migration", "معماری", "زمان‌بند", "هم‌زمانی", "امنیت", "حیاتی", "مهاجرت"))
             return TaskSpec.None with { Category = "architecture", Complexity = "high", Risk = "high" };
-        if (Has("api", "fix", "bug", "implement", "باگ", "پیاده", "اصلاح")) return TaskSpec.None with { Complexity = "medium" };
-        return TaskSpec.None with { Complexity = text.Length < 80 ? "low" : text.Length > 1200 ? "high" : "medium" };
+        if (Has("api", "fix", "bug", "implement", "refactor", "باگ", "پیاده", "اصلاح", "رفع"))
+            return TaskSpec.None with { Category = "feature", Complexity = "medium" };
+        return TaskSpec.None with { Category = "edit", Complexity = text.Length < shortText ? "low" : text.Length > longText ? "high" : "medium" };
     }
 
     /// <summary>The effort a model runs: the asked one when it knows it, else the nearest higher one, else its highest; "default"
@@ -200,8 +214,9 @@ public static class Routing
     }
 
     /// <summary>CON-401..CON-403, CON-411: the fitting models of a task, the cheapest that is enough first. `pinModel` and
-    /// `pinEffort` come from the hand; `steps` is how many times it was escalated. `auto` off, or no spec: `missing`'s tier
-    /// (cheap, standard or strong) with medium effort.</summary>
+    /// `pinEffort` come from the hand or the owner (a pinned model skips the tier floor, never a required capability);
+    /// `steps` is how many times it was escalated. No spec, or `auto` off: `missing`'s tier with medium effort.
+    /// `penalty` orders models of one tier by their history (CON-412), never below the floor.</summary>
     public static RoutePlan Decide(TaskSpec spec, IReadOnlyList<ModelInfo> catalog, IReadOnlyList<RouteRule> rules,
         string pinModel = "", string pinEffort = "", int steps = 0, bool auto = true, string missing = "standard",
         Func<ModelInfo, string, double>? penalty = null)
@@ -211,35 +226,43 @@ public static class Routing
         var needs = spec.Needs.Concat(hard.Select(r => r.Need)).Where(n => n != "").ToHashSet();
         if (spec.Category == "image") needs.Add("image");
         if (spec.Tdd) needs.Add("tests");
-        var (tier, effort) = Size(spec);
         var pinned = pinModel is not ("" or "default");
-        if (spec.Missing) tier = pinned && spec.Scope != "large" ? 0 : Math.Max(tier, TierOf(missing));
-        if (!auto && !pinned) tier = Math.Max(tier, TierOf(missing));
+        var fixedPolicy = spec.Missing || !auto;
+        var (tier, effort) = fixedPolicy ? (Math.Max(1, TierOf(missing)), "medium") : Size(spec);
         tier = Math.Max(tier, hard.Select(r => r.Tier).DefaultIfEmpty().Max());
         if (Array.IndexOf(Efforts, spec.PreferredEffort) > Array.IndexOf(Efforts, effort)) effort = spec.PreferredEffort;
-        for (var i = 0; i < steps; i++)
+        for (var i = 0; i < steps; i++)  // CON-411: effort up to high, then the next tier, then the effort again
         {
             var e = Array.IndexOf(Efforts, effort);
             if (e < 2) effort = Efforts[e + 1];
             else if (tier < 3 && !pinned) tier++;
             else if (e < Efforts.Length - 1) effort = Efforts[e + 1];
         }
+        bool Named(ModelInfo m) => mine.Any(r => r.Model != "" && Glob(r.Model, m.Id));
         bool Match(RouteRule r, ModelInfo m) => (r.Engine == "" || m.Engine == r.Engine) && (r.Model == "" || Glob(r.Model, m.Id))
             && (r.Tier == 0 || m.Tier >= r.Tier) && (r.Need == "" || m.Caps.Contains(r.Need));
         int Prefer(ModelInfo m) => mine.FindIndex(r => !r.Required && Match(r, m)) is var i && i >= 0 ? i : int.MaxValue;
         var lockedEffort = pinEffort is not ("" or "default");
-        var list = catalog.Where(m => (!pinned || m.Id == pinModel) && (spec.Engine == "" || spec.Engine == m.Engine)
-            && m.Tier >= tier && hard.All(r => Match(r, m)) && needs.All(m.Caps.Contains)
-            && (!lockedEffort || m.Efforts.Contains(pinEffort)))
-            .Select(m => (Info: m, Effort: lockedEffort ? pinEffort : EffortFor(m, effort)))
+        var engineOk = catalog.Where(m => (!pinned || m.Id == pinModel) && (spec.Engine == "" || spec.Engine == m.Engine)).ToList();
+        var capable = engineOk.Where(m => needs.All(m.Caps.Contains)).ToList();
+        var list = capable.Where(m => (pinned || m.Tier >= tier || (m.Tier == 0 && Named(m))) && (m.Tier > 0 || pinned || Named(m))
+                && hard.All(r => Match(r, m)) && (!lockedEffort || m.Efforts.Contains(pinEffort) || m.Efforts.Count == 0))
+            .Select(m => (Info: m, Effort: lockedEffort && m.Efforts.Count > 0 ? pinEffort : EffortFor(m, effort)))
             .OrderBy(x => Prefer(x.Info)).ThenByDescending(x => x.Info.Id == spec.PreferredModel)
             .ThenByDescending(x => spec.Preferred.Count(x.Info.Caps.Contains))
-            .ThenBy(x => x.Info.Tier + (penalty?.Invoke(x.Info, x.Effort) ?? 0)).ThenBy(x => x.Info.Order)
+            .ThenBy(x => x.Info.Tier == 0 ? 9 : x.Info.Tier).ThenBy(x => penalty?.Invoke(x.Info, x.Effort) ?? 0).ThenBy(x => x.Info.Order)
             .Select(x => new Candidate(x.Info.Id, x.Info.Engine, x.Effort)).ToList();
-        var reason = (spec.Missing ? "no task spec" : $"{spec.Category} {spec.Complexity} {spec.Risk}".Trim())
-            + (pinned ? " · pinned" : $" · {Tiers[tier]}") + (needs.Count > 0 ? " · " + string.Join(", ", needs) : "")
-            + (steps > 0 ? $" · escalation {steps}" : "");
-        return new(list, reason, list.Count > 0 ? "" : "no enabled model matches the required skills, tier and effort");
+        var reason = (fixedPolicy ? (spec.Missing ? "no task spec" : "automatic routing off") : $"{spec.Category} {spec.Complexity} {spec.Risk}".Trim())
+            + (pinned ? $" · pinned {pinModel}" : $" · {Tiers[tier]} tier") + $" · {effort} effort"
+            + (needs.Count > 0 ? " · needs " + string.Join(", ", needs.Order()) : "") + (steps > 0 ? $" · escalation {steps}" : "");
+        string refused = "";
+        if (list.Count == 0)
+            refused = engineOk.Count == 0 ? (pinned ? $"the model {pinModel} is not on" : spec.Engine != "" ? $"no model of {spec.Engine} is on" : "no model is on")
+                : needs.FirstOrDefault(n => !engineOk.Any(m => m.Caps.Contains(n))) is { } lack ? $"no model that is on has the capability {lack}"
+                : capable.Count == 0 ? "no model that is on has every needed capability"
+                : lockedEffort ? $"no fitting model supports the effort {pinEffort}"
+                : $"no model of the {Tiers[tier]} tier or above fits the rules";
+        return new(list, reason, refused);
     }
 
     // ---- the settings (CON-402, CON-403, rule 4) ---------------------------------------------------------------------
@@ -304,9 +327,9 @@ public static class Routing
         (project is { Length: > 0 } p ? Rules(cfg.Raw.O("project_route_rules")[p]) : []).Concat(Rules(cfg.Raw["route_rules"])).ToList();
 
     /// <summary>CON-402: every model that is on, on an engine that is on (Codex only when installed).</summary>
-    internal static List<ModelInfo> Catalog(Cfg cfg, bool localModels = true)
+    internal static List<ModelInfo> Catalog(Cfg cfg, bool localModels = true, int cacheSec = 0)
     {
-        var models = Accounts.Models(cfg, localModels);
+        var models = Accounts.Models(cfg, localModels, cacheSec);
         var tiers = cfg.Raw.O("model_tiers").Select(kv => (kv.Key, kv.Value.Text())).ToList();
         var caps = cfg.Raw.O("model_caps").Select(kv => (kv.Key, (IReadOnlyList<string>)((kv.Value as JsonArray) ?? []).Select(x => x.Text()).ToList())).ToList();
         var enginesOff = models.Strings("engines_off");
@@ -324,9 +347,10 @@ public static class Routing
                 var lv = info.Strings("levels");
                 IReadOnlyList<string> efforts = free ? [] : engine == "claude" ? Accounts.ClaudeEfforts
                     : !info.ContainsKey("levels") ? Accounts.CodexEfforts : lv.Count > 1 ? lv : [];
-                var known = !local && (Accounts.ClaudeModels.Contains(id) || engine == "codex" && id.StartsWith("gpt-", StringComparison.Ordinal));
+                var tier = TierOf(id, tiers);
+                var known = !local && (Accounts.ClaudeModels.Contains(id) || tier > 0 || engine == "codex" && id.StartsWith("gpt-", StringComparison.Ordinal));
                 var skills = caps.FirstOrDefault(x => x.Key == id).Item2 ?? (known ? CapsOf(id, caps) : []);
-                res.Add(new ModelInfo(id, engine, TierOf(id, tiers), skills, efforts, res.Count, free));
+                res.Add(new ModelInfo(id, engine, tier, skills, efforts, res.Count, free));
             }
         }
         foreach (var engine in new[] { cfg.ThreadEngine, cfg.ThreadEngine == "claude" ? "codex" : "claude" })
@@ -334,7 +358,4 @@ public static class Routing
         return res;
     }
 
-    /// <summary>The tier name of a model in the catalog ("" when unrated or unknown).</summary>
-    internal static string TierName(IReadOnlyList<ModelInfo> catalog, string model) =>
-        catalog.FirstOrDefault(m => m.Id == model) is { Tier: > 0 } m ? Tiers[m.Tier] : "";
 }
