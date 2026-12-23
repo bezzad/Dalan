@@ -64,4 +64,14 @@ public class SettingDescriptionTests
 
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
     }
+
+    [Fact]
+    [Trait("Rule", "CLI-43")]
+    public void CLI43_setting_texts_say_the_glossary_word_for_the_showcase()
+    {
+        var found = Catalog().Where(e => SettingDescriptions.Find(e.Key) is { } d && (d.Name.Fa + d.Help.Fa).Contains("ویترین", StringComparison.Ordinal))
+            .Select(e => e.Key).ToList();
+
+        Assert.True(found.Count == 0, "The Persian word for the showcase is «نمونه‌کارها» (docs/UI.md), not «ویترین»: " + string.Join(", ", found));
+    }
 }

@@ -4,6 +4,10 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+// The console page asks again by itself, so a mocked request can still be on its way when a test ends; its handler must not
+// fail a test that already passed ("Response has been disposed").
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 /** CON-181: a project's chat opens from the Projects tab (the Chat tab starts general chats only). */
 async function openProject(page: Page) {
   await page.locator('.tabs [data-view="projects"]').click();

@@ -324,11 +324,23 @@ public class OAuthExampleTests(PostgresServer postgres)
 
     private static HttpClient Browser(string address) => new(new Jar()) { BaseAddress = new Uri(address) };
 
+    /// <summary>A free port below the range the system gives out by itself (32768 and up on Linux), so no other test takes it
+    /// before the example listens on it.</summary>
     private static int FreePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        while (true)
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, Random.Shared.Next(20000, 32000));
+            try
+            {
+                listener.Start();
+                return ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            catch (SocketException e) when (e.SocketErrorCode == SocketError.AddressAlreadyInUse)
+            {
+                // Try another one.
+            }
+        }
     }
 
     /// <summary>An example as its reader runs it: Node.js for .ts, .js and .mjs (Node 24 or newer runs TypeScript as it is).</summary>
