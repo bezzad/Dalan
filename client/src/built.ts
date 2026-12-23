@@ -6,7 +6,7 @@ import type { Lang } from "./pages.ts";
 
 type Copy = { line: string; use: string; note: string };
 type Listing = { published: boolean; host: string };
-type Site = Listing & Record<Lang, { name: string; label: string; line: string; alt: string }> & {
+type Site = Listing & Record<Lang, { name: string; line: string; alt: string }> & {
   kind: "site"; image: string;
 };
 type Integration = Listing & Record<Lang, Copy> & {
@@ -29,7 +29,6 @@ export async function showBuilt(target: HTMLElement, lang: Lang, go: (href: stri
         return h("article", { class: "card" },
           h("img", { src: site.image, alt: copy.alt, width: "1088", height: "600" }),
           h("div", { class: "column" },
-            h("span", { class: "label" }, copy.label),
             h("h3", {}, h("bdi", {}, copy.name)),
             h("p", {}, copy.line),
             linkButton("https:" + "//" + site.host, site.host, { external: true })));

@@ -85,7 +85,9 @@ test("CLI-197 the showcase publishes Levelwise and Hubertus Pilates with local p
     assert.equal(read("../dist" + site.image).slice(8, 12), "WEBP");
     for (const lang of ["en", "fa"]) {
       const copy = site[lang];
-      assert.ok(copy.name && copy.line && copy.label && copy.alt);
+      assert.ok(copy.name && copy.line && copy.alt);
+      assert.equal("label" in copy, false, site.host + " " + lang);
+      assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
     }
   }
 });

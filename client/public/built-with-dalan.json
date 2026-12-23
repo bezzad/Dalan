@@ -6,13 +6,11 @@
     "image": "/showcase/levelwise.webp",
     "fa": {
       "name": "Levelwise",
-      "label": "انتشار از طریق دالان",
       "line": "با نقشه‌های راه برنامه‌نویسی و سؤال‌های واقعی مصاحبه، برای استخدام آماده شوید.",
       "alt": "صفحهٔ اصلی لول‌وایز با گزینه‌های آزمون و نقشه‌های راه"
     },
     "en": {
       "name": "Levelwise",
-      "label": "Served through Dalan",
       "line": "Follow a developer roadmap and practise with real interview questions.",
       "alt": "Levelwise home page with options to take a quiz or explore roadmaps"
     }
@@ -24,13 +22,11 @@
     "image": "/showcase/hubertus.webp",
     "fa": {
       "name": "هوبرتوس پیلاتس",
-      "label": "سایت مستقل",
       "line": "با دستگاه‌های پیلاتس هوبرتوس آشنا شوید و مشخصات هر مدل را ببینید.",
       "alt": "صفحهٔ اصلی هوبرتوس با تصویری از دستگاه‌های ریفورمر در سالن پیلاتس"
     },
     "en": {
       "name": "Hubertus Pilates",
-      "label": "Independent site",
       "line": "Explore Pilates equipment made by Hubertus and see the details of each model.",
       "alt": "Hubertus home page showing a studio with wooden Pilates reformers"
     }

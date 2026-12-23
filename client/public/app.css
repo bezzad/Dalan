@@ -1784,7 +1784,6 @@ dialog.support-dialog::backdrop { background: transparent; }
 .showcase-sites .card { max-width: none; padding: 0; gap: 0; overflow: hidden; }
 .showcase-sites img { display: block; width: 100%; height: auto; border-block-end: 1px solid var(--line); }
 .showcase-sites .column { flex: 1; padding: var(--space-m); gap: var(--space-s); overflow-wrap: anywhere; }
-.showcase-sites .label { color: var(--brand); }
 .showcase-sites p { flex: 1; line-height: 1.7; margin-block-end: var(--space-s); }
 .showcase-sites .button { align-self: flex-start; }
 @media (min-width: 760px) {
