@@ -1,4 +1,4 @@
-// Rules: CON-441
+// Rules: CON-441, CON-445
 // m362: the chat follows the end until the reader scrolls up, then holds its place for the rest of that answer. Real input
 // (wheel, keys, touches through the browser) against a stream that keeps writing; a phone with touch and a computer.
 import { expect, test, type Page } from "@playwright/test";
@@ -14,8 +14,8 @@ const top = (page: Page) => box(page).evaluate((b) => b.scrollTop);
 const onEnd = (page: Page) => expect.poll(() => gap(page)).toBeLessThanOrEqual(ON_END);
 const LONG = Array.from({ length: 40 }, (_, i) => `Old paragraph ${i} with a few words in it.`).join("\n\n");
 
-async function openChat(page: Page) {
-  await page.addInitScript(() => { localStorage.setItem("dalan.lang", "en"); });
+async function openChat(page: Page, lang = "en", theme = "light") {
+  await page.addInitScript(([l, t]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", t); }, [lang, theme]);
   await page.route("**/console/api/state", async (route) => { const st = await (await route.fetch()).json(); st.projects = projects; await route.fulfill({ json: st }); });
   await page.goto("/console/");
   await page.locator('.tabs [data-view="projects"]').click();
@@ -68,6 +68,58 @@ async function stays(page: Page, at: number, why: string) {
 for (const kind of ["phone", "desktop"] as const) test.describe(kind, () => {
   const touch = kind === "phone";
   test.use(touch ? { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } : { viewport: { width: 1280, height: 800 } });
+
+  for (const lang of ["en", "fa"]) for (const busy of [false, true]) for (const held of [false, true]) {
+    test(`CON-445 typing in ${lang}, ${busy ? "streaming" : "idle"}, ${held ? "reading up" : "at end"}`, async ({ page }) => {
+      await openChat(page, lang, busy ? "dark" : "light");
+      if (busy) await ask(page);
+      const input = page.locator("#input");
+      if (touch) {
+        await input.tap();
+        await page.evaluate(() => (window as any).fitKeyboard(490, 0, visualViewport!.width));
+      } else await input.click();
+      await page.evaluate(() => document.fonts.ready);
+      await onEnd(page);
+      if (held) { await hand(page, touch, -160); await rested(page); expect(await gap(page)).toBeGreaterThan(50); }
+
+      // Sample actual message coordinates. A final check alone misses a jump that the scroll handler undoes.
+      const sample = (frames: number) => page.evaluate(async count => {
+        const log = document.querySelector("#messages")!, mark = log.querySelector(".msg.assistant")!;
+        const box = document.querySelector("#input")!, points = [];
+        for (let i = 0; i < count; i++) {
+          await new Promise(requestAnimationFrame);
+          points.push({ y: mark.getBoundingClientRect().top, h: box.getBoundingClientRect().height,
+            gap: log.scrollHeight - log.clientHeight - log.scrollTop });
+        }
+        return points;
+      }, frames);
+      const [start] = await sample(1);
+      const char = lang === "en" ? "a" : "س";
+      let grew = false, shrank = false;
+      for (const key of [char, char, "Shift+Enter", char, char, "Shift+Enter", char, "Backspace", "Backspace", "Backspace", "Backspace", "Backspace"]) {
+        // Put stream updates between keys so the expected motion of new text is separate from typing.
+        if (busy) {
+          await ev(page, { t: "delta", text: "More text.\n\n" });
+          if (!held) await onEnd(page);
+        }
+        const [before] = await sample(1);
+        if (key === char) await page.keyboard.insertText(key); else await page.keyboard.press(key);
+        const points = await sample(3), after = points[2];
+        const dy = held ? 0 : before.h - after.h;
+        grew ||= after.h > before.h; shrank ||= after.h < before.h;
+        const why = JSON.stringify({ key, before, points });
+        // At most one step, either side of the resize observer's delivery.
+        let y = before.y;
+        for (const pt of points) {
+          if (Math.abs(pt.y - before.y - dy) <= 1) y = before.y + dy;
+          expect(Math.abs(pt.y - y), why).toBeLessThanOrEqual(1);
+        }
+        expect(Math.abs(after.y - (held ? start.y : before.y + dy)), why).toBeLessThanOrEqual(1);
+        if (!held) expect(after.gap, why).toBeLessThanOrEqual(ON_END);
+      }
+      expect(grew && shrank).toBe(true);
+    });
+  }
 
   test("CON-441 it follows the answer at the end", async ({ page }) => {
     await openChat(page); await ask(page); await onEnd(page);
