@@ -73,6 +73,7 @@ const cases: Example[] = [
     status: name === "site-offline" ? 502 : name === "site-missing" ? 404 : 200,
   })),
   { name: "gallery", path: "/design-system", ready: ".design-system", baselineFile: "client/dist/design-system.js" },
+  { name: "gallery-devices", path: "/design-system", ready: ".gallery-devices", baselineFile: "client/dist/story.js", center: ".gallery-devices" },
 ];
 
 for (const name of selected) {
@@ -201,7 +202,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.locator(entry.center).first().evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
         await page.waitForTimeout(500);  // the observer and the cross-fade
       }
-      if (entry.name.startsWith("console-product")) {
+      if (entry.name.startsWith("console-product") || entry.name === "gallery-devices") {
         await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".device img")].filter(image => {
           const box = image.getBoundingClientRect();
           return box.width > 0 && box.bottom > 0 && box.top < innerHeight;
