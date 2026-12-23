@@ -293,6 +293,12 @@ createServer((request, response) => {
       .end(readFileSync(join(process.env.DALAN_UI_GATES, `${name}-${lang}.html`)));
     return;
   }
+  // CLI-198: with the cookie `live=1` the app's live stream opens and stays quiet, so the page shows "connected".
+  if (path === "/api/events" && /(^|; )live=1/.test(request.headers.cookie ?? "")) {
+    response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+    response.write(": open\n\n");
+    return;
+  }
   if (path === "/passkey-done") { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>done</p>"); return; }
   const domain = domainAnswer(request, path);
   if (domain) {

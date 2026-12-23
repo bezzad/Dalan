@@ -62,9 +62,9 @@ export function chat(lang: Lang) {
   const fa = lang === "fa", at = NOW - 300;
   return { session: {}, items: [
     { kind: "user", at, text: fa ? "با کد تخفیف، جمع سبد خرید اشتباه می‌شود. علت را پیدا و رفع کن." : "With a discount code the cart total is wrong. Find the reason and fix it." },
-    { kind: "tool", id: "r1", name: "Read", summary: "src/cart/total.ts", input: { file_path: "src/cart/total.ts" } }, { kind: "result", id: "r1", text: "OK" },
-    { kind: "tool", id: "e1", name: "Edit", summary: "src/cart/total.ts", input: { file_path: "src/cart/total.ts" } }, { kind: "result", id: "e1", text: "OK" },
-    { kind: "tool", id: "b1", name: "Bash", summary: "npm test", input: { command: "npm test" } }, { kind: "result", id: "b1", text: "24 passed" },
+    { kind: "tool", id: "r1", name: "Read", summary: "src/cart/total.ts", input: { file_path: "src/cart/total.ts" } }, { kind: "result", id: "r1", text: "OK", error: false },
+    { kind: "tool", id: "e1", name: "Edit", summary: "src/cart/total.ts", input: { file_path: "src/cart/total.ts" } }, { kind: "result", id: "e1", text: "OK", error: false },
+    { kind: "tool", id: "b1", name: "Bash", summary: "npm test", input: { command: "npm test" } }, { kind: "result", id: "b1", text: "24 passed", error: false },
     { kind: "assistant", at: at + 95, text: fa
       ? "رفع شد. تخفیف **بعد از** مالیات کم می‌شد؛ حالا قبل از آن کم می‌شود:\n\n```ts\nconst net = sum - discount;\nreturn net + net * tax;\n```\n\n- یک تست برای کد تخفیف اضافه کردم.\n- هر ۲۴ تست پاس شدند."
       : "Fixed. The discount was taken **after** the tax. Now it comes first:\n\n```ts\nconst net = sum - discount;\nreturn net + net * tax;\n```\n\n- I added a test for the discount code.\n- All 24 tests pass." },
@@ -137,8 +137,12 @@ export function network(lang: Lang) {
 }
 
 export const terminal = [
-  "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ git status -sb",
-  "## \x1b[32mmain\x1b[0m...\x1b[31morigin/main\x1b[0m",
+  "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ git log --oneline -4",
+  "\x1b[33m9c41e02\x1b[0m Contact form: check the email",
+  "\x1b[33m5ab7d10\x1b[0m New home page",
+  "\x1b[33me30f6c4\x1b[0m Lighter images",
+  "\x1b[33m71d2b98\x1b[0m First version",
+  "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ git status -s",
   " \x1b[31mM\x1b[0m src/home.css",
   "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ npm test",
   "",
@@ -152,5 +156,7 @@ export const terminal = [
   "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ df -h /",
   "Filesystem  Size  Used Avail Use% Mounted on",
   "/dev/sda2   468G  171G  274G  39% /",
+  "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ uptime -p",
+  "up 12 days, 4 hours",
   "\x1b[32mme@mypc\x1b[0m:\x1b[34m~/mysite\x1b[0m$ ",
 ].join("\r\n");

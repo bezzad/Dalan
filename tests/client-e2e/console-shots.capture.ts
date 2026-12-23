@@ -25,21 +25,22 @@ async function demo(page: Page, lang: Lang) {
   await page.route("**/console/api/history?*", route => route.fulfill({ json: route.request().url().includes(MAIN) ? mainChat(lang) : chat(lang) }));
   await page.route("**/console/api/threads?*", route => route.fulfill({ json: route.request().url().includes(MAIN) ? threads(lang) : { main: null, threads: [] } }));
   await json("**/.dalan/passkey/devices", () => ({ devices: [{ id: 1, name: "Windows", created_at: "2026-11-20T09:00:00Z", last_used_at: "2026-12-03T16:50:00Z", current: true }] }));
-  await json("**/.dalan/passkey/device", () => ({ url: "https://mysite.dalans.ir/.dalan/passkey/register", svg: qr, expires_at: new Date((NOW + 300) * 1000).toISOString() }));
+  await json("**/.dalan/passkey/device", () => ({ url: "https://mypc.dalans.ir/.dalan/passkey/register", svg: qr, expires_at: new Date((NOW + 300) * 1000).toISOString() }));
   // the dashboard page of the site
-  await page.route("**/api/me", async route => route.fulfill({ json: { ...await (await route.fetch()).json(), name: lang === "fa" ? "سارا" : "Sara", username: "sara" } }));
+  await json("**/api/me", () => ({ id: 1, name: lang === "fa" ? "سارا" : "Sara", username: "sara", email: "", has_password: true, has_phone: true, admin: false, builder: "approved", has_github: false }));
   await json("**/api/sites", () => ({ domain: "dalans.ir", scheme: "https", tunnel_url: "", sites: [
-    { id: 3, name: "mysite-console", url: "https://mysite-console.dalans.ir", online: true, login_mode: "passkey", locked: true }] }));
+    { id: 3, name: "mypc", url: "https://mypc.dalans.ir", online: true, login_mode: "passkey", locked: true }] }));
 }
 
 /** Opens a chat the way its card does (openSession), then waits for its history. */
-async function openChat(page: Page, id: string, project: string) {
-  await page.goto("/console/#sessions");
-  await expect(page.locator("#sessions .sess").first()).toBeVisible();
-  await page.evaluate(s => (window as any).openSession(s), { id, cwd: "/home/me/" + project, project, title: project, account: "work", engine: "claude" });
+async function openChat(page: Page, id: string, project: string, title = project) {
+  await page.goto("/console/#projects");
+  await expect(page.locator("#projects .project-row")).toHaveCount(5);
+  await page.evaluate(s => (window as any).openSession(s), { id, cwd: "/home/me/" + project, project, title, account: "work", engine: "claude" });
   await expect(page.locator("#messages .turn-line").first()).toBeVisible();
   await page.evaluate(() => (window as any).onEvent({ t: "ctx", used: 62_000, max: 200_000 }));
 }
+const openShop = (page: Page, lang: Lang) => openChat(page, CHAT, "shop", lang === "fa" ? "رفع خطای کد تخفیف" : "Fix the discount code");
 async function openMain(page: Page) {
   await openChat(page, MAIN, "mysite");
   await expect(page.locator("#messages .thread-ref:visible")).toHaveCount(4);
@@ -59,16 +60,17 @@ async function gate(page: Page, name: string, lang: Lang) {
   });
   await page.route(`**/ui-gate/${name}/${lang}`, async route => {
     const answer = await route.fetch();
-    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("mysite.example", "mysite.dalans.ir") });
+    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("mysite.example", "mypc.dalans.ir") });
   });
   expect((await page.goto(`/ui-gate/${name}/${lang}`))?.status()).toBe(200);
-  await expect(page.locator("#go")).toBeVisible();
+  // as the page is served, before it asks the phone for the passkey (it turns the button off meanwhile)
+  await page.locator("#go").evaluate(button => { (button as HTMLButtonElement).disabled = false; });
 }
 
 const screens: Record<string, (page: Page, lang: Lang) => Promise<void>> = {
   sessions: async page => { await page.goto("/console/#sessions"); await expect(page.locator("#sessions .sess")).toHaveCount(6); },
-  chat: async page => {
-    await openChat(page, CHAT, "shop");
+  chat: async (page, lang) => {
+    await openShop(page, lang);
     await page.evaluate(() => {
       const console = window as any;
       console.onEvent({ t: "state", busy: true });
@@ -77,14 +79,18 @@ const screens: Record<string, (page: Page, lang: Lang) => Promise<void>> = {
   },
   threads: openMain,
   "threads-list": async page => { await openMain(page); await page.locator("#task-strip .task-chip").click(); await expect(page.locator("#threads-pop .thread-card").first()).toBeVisible(); },
-  accounts: async page => {
-    await openChat(page, CHAT, "shop");
+  accounts: async (page, lang) => {
+    await openShop(page, lang);
     await page.locator("#btn-usage").click();
     await expect(page.locator("#acct-pop .account-option")).toHaveCount(4);
     await expect(page.locator("#acct-pop .account-windows").last()).toContainText("%");
   },
-  models: async page => { await openChat(page, CHAT, "shop"); await page.locator("#chat-model").click(); await expect(page.locator(`#model-pop [data-model="${OPUS}"]`)).toBeVisible(); },
-  usage: async page => { await page.goto("/console/#settings/tokens"); await expect(page.locator(".hist-chart path.line")).toHaveCount(2); },
+  models: async (page, lang) => { await openShop(page, lang); await page.locator("#chat-model").click(); await expect(page.locator(`#model-pop [data-model="${OPUS}"]`)).toBeVisible(); },
+  usage: async page => {
+    await page.goto("/console/#settings/tokens");
+    await expect(page.locator(".hist-chart path.line")).toHaveCount(2);
+    await page.locator(".hist-stats").evaluate(node => node.scrollIntoView({ block: "start" }));
+  },
   projects: async page => { await page.goto("/console/#projects"); await expect(page.locator("#projects .project-row")).toHaveCount(5); await expect(page.locator("#projects")).toContainText(/3|۳/); },
   terminal: openTerminal,
   network: async page => {
@@ -136,7 +142,7 @@ for (const shot of shots) for (const lang of ["en", "fa"] as const) for (const t
     test.skip(info.project.name !== shot.device, "The other device");
     test.skip(shot.name.startsWith("passkey-") && !(gates && existsSync(gates)), "Build the passkey pages with gate-fixtures first");
     await page.clock.setFixedTime(new Date(NOW * 1000));
-    await context.addCookies([{ name: "full", value: "1", url: info.project.use.baseURL! }]);
+    await context.addCookies([{ name: "live", value: "1", url: info.project.use.baseURL! }]);
     await page.addInitScript(([l, th]) => {
       localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); localStorage.setItem("dalan.consent", "required");
     }, [lang, theme]);
@@ -144,6 +150,7 @@ for (const shot of shots) for (const lang of ["en", "fa"] as const) for (const t
     await demo(page, lang);
     await screens[shot.name](page, lang);
     await page.evaluate(async () => { (document.activeElement as HTMLElement | null)?.blur(); await document.fonts.ready; });
+    await page.mouse.move(0, 0);  // no button looks hovered
     await expect(page.locator(".toast")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
