@@ -38,7 +38,7 @@ export async function showBuilt(target: HTMLElement, lang: Lang, go: (href: stri
       })));
   }
 
-  const shown = published.filter((entry): entry is Integration => entry.kind !== "site" && entry.kind !== "game"
+  const shown = published.filter((entry): entry is Integration => (entry.kind === undefined || entry.kind === "integration")
     && /^\/[\w-][\w./-]*$/.test(entry.logo) && !entry.logo.includes("..") && /^[a-z-]+$/.test(entry.section));
   if (!shown.length) return;
   target.append(h("section", { class: "built" }, h("h2", {}, fa ? "ساخته‌شده با دالان" : "Built with Dalan"),
