@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -39,12 +38,12 @@ public static class PageHeads
     {
         var title = WebUtility.HtmlEncode(head.Title);
         var description = WebUtility.HtmlEncode(head.Description);
-        var tags = new StringBuilder($"<title>{title}</title>");
+        var tags = $"<title>{title}</title>";
         if (siteUrl?.TrimEnd('/') is { Length: > 0 } site)
         {
             var address = WebUtility.HtmlEncode(site + head.Path);
             var image = WebUtility.HtmlEncode(site + (head.Image ?? AppIcon));
-            tags.Append($"""
+            tags += $"""
 
                   <link rel="canonical" href="{address}">
                   <meta property="og:type" content="website">
@@ -54,15 +53,15 @@ public static class PageHeads
                   <meta property="og:url" content="{address}">
                   <meta property="og:image" content="{image}">
                   <meta name="twitter:card" content="{(head.Image is null ? "summary" : "summary_large_image")}">
-                """);
+                """;
             // CLI-199: the console is a program a person installs; the other pages are plain pages.
-            if (head.Path == "/console") tags.Append($"\n  <script type=\"application/ld+json\">{Product(head, site)}</script>");
+            if (head.Path == "/console") tags += $"\n  <script type=\"application/ld+json\">{Product(head, site)}</script>";
         }
 
         var start = page.IndexOf("<meta name=\"description\"", StringComparison.Ordinal);
         var end = page.IndexOf('>', start) + 1;
         return string.Concat(page.AsSpan(0, start), $"<meta name=\"description\" content=\"{description}\">", page.AsSpan(end))
-            .Replace(PlainTitle, tags.ToString(), StringComparison.Ordinal);
+            .Replace(PlainTitle, tags, StringComparison.Ordinal);
     }
 
     /// <summary>Structured data of Dalan Console. The JSON writer escapes &lt; and &amp;, so the text cannot end the script element.</summary>
