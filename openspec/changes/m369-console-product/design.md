@@ -80,7 +80,7 @@ language and theme. Phone pictures are 780 × 1688 (a 390 × 844 screen), deskto
 
 | Use | Pictures |
 |---|---|
-| Product page | `desktop-threads`, `sessions`, `chat`, `threads`, `threads-list`, `accounts`, `models`, `usage`, `projects`, `terminal`, `network`, `desktop-usage`, `desktop-terminal` |
+| Product page | `desktop-threads`, `sessions`, `chat`, `threads`, `threads-list`, `accounts`, `models`, `usage`, `projects`, `new-project`, `terminal`, `network`, `desktop-usage`, `desktop-terminal` |
 | Home and showcase | `desktop-threads` with `threads` or `chat` |
 | Guide | `my-consoles`, `passkey-register`, `passkey-login`, `ai-accounts`, `network`, `add-phone`, `new-project`, `chat` |
 

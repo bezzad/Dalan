@@ -16,11 +16,19 @@ The pictures of Dalan Console on the site SHALL be taken from the real console a
 - **THEN** the `ui-test` workflow makes the pictures again by itself and gives them as the artifact `console-shots`
 
 ### Requirement: CLI-199 The product page of the console
-`/console` SHALL be a public page for Dalan Console, with the site header and footer, for a visitor and a logged-in user. It SHALL have in this order: a title, one sentence and the button "Get started" to `/guide/console`; a big picture; what a person can do with it, each part with its product picture (CLI-198); how it is kept safe; how to start, in at most four short steps; a closing call. A part is a card or a row of docs/UI.md, never a new style.
+`/console` SHALL be a public page for Dalan Console, with the site header and footer, for a visitor and a logged-in user. It SHALL have in this order: a title, a short lead and one button to `/guide/console`, over a big picture; the scroll story (CLI-204); a real case of Dalan and the console together; how it is kept safe; how to start, in at most four short steps; a closing call to `/guide/console`.
 
 #### Scenario: The parts
 - **WHEN** the page is drawn in Persian or English
-- **THEN** it has parts for working with several threads, accounts and models, usage, projects and chats, the terminal, and Secure Connection, each with a picture in the page's language and theme
+- **THEN** its story has, in this order, orchestration with the choice of a model, providers and models, usage and continuity, threads of several projects, projects and history, general chat, the terminal, and Secure Connection, each with a picture in the page's language and theme
+
+#### Scenario: The real case
+- **WHEN** the case is read in Persian or English
+- **THEN** a site or bot at home breaks while its owner is out, and in four steps they find the cause, fix it, run the new version and check it from the phone, with the assistant or the terminal
+
+#### Scenario: The way to the install
+- **WHEN** a visitor reaches the end of the page
+- **THEN** its button says "How to Install" or «نصب کنسول» and opens `/guide/console`
 
 #### Scenario: One main call
 - **WHEN** the page is drawn
@@ -37,7 +45,20 @@ The pictures of Dalan Console on the site SHALL be taken from the real console a
 
 #### Scenario: Only our own files
 - **WHEN** the page has loaded with all its pictures
-- **THEN** every request went to the site itself
+- **THEN** every request went to the site itself, and no picture of the other language or theme was asked for
+
+### Requirement: CLI-204 A story that follows the scroll
+A product told in steps SHALL be one shared part of docs/UI.md ("Scroll story"): each step has a label, a title, a text, two or three points and its product picture (CLI-198) in a phone frame. On a wide screen one phone SHALL stay beside the texts and change its picture in step with the scroll. On a small screen, and with reduced motion, each step SHALL stand with its own picture.
+
+#### Scenario: The picture follows the text
+- **GIVEN** a screen at least 760px wide and 600px high, and no request for reduced motion
+- **WHEN** the text of a step reaches the middle of the screen
+- **THEN** the phone beside it shows the picture of that step, whole and below the header
+
+#### Scenario: Each step on its own
+- **GIVEN** a phone, or a system that asks for reduced motion
+- **WHEN** the story is on the page
+- **THEN** every step is there with its text and its own picture, and nothing moves by itself
 
 ### Requirement: CLI-200 True words about the console
 Every text about Dalan Console SHALL say only what works today, as the table in this change's design says. The connection for Claude and Codex SHALL be called «اتصال امن» / "Secure Connection". No text SHALL say "VPN", promise full control of the computer or a remote desktop, promise an automatic model for every chat, give a number of threads, or say what Dalan does not offer.

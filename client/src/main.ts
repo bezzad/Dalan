@@ -16,6 +16,7 @@ import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
 import { toastRegion } from "./toast.ts";
 import { bellMenu } from "./inbox.ts";
+import { pageTitle } from "./heads.ts";
 import { headerTools, homeMark, publicPages, publicScreen, siteBrand, type PublicPage } from "./public.ts";
 import { turnOff } from "./push.ts";
 import { totpTicketIn } from "./totp.ts";
@@ -57,7 +58,15 @@ async function authSettings(): Promise<AuthSettings> {
 function show(element: HTMLElement): void {
   // CLI-87, CLI-89, CLI-90: no viewer or editor stays over the next screen.
   closeOverlays();
-  document.title = language.t("appName");
+  // CLI-203: a public page has its own title. The page source names the first page's address; a share button would send that
+  // address from every later page, so it follows the page too, and goes away on a page that has none.
+  const title = element.classList.contains("public") ? pageTitle(location.pathname, language.current) : null;
+  document.title = title ?? language.t("appName");
+  const canonical = document.querySelector<HTMLLinkElement>("link[rel=canonical]");
+  if (canonical) {
+    if (title) canonical.href = new URL(location.pathname, canonical.href).href;
+    else canonical.remove();
+  }
   // CLI-55: a bot's chat links that bot's manifest and icons; every other screen links Dalan's again.
   const links = appLinksFor(location.pathname);
   document.querySelector("link[rel=manifest]")?.setAttribute("href", links.manifest);

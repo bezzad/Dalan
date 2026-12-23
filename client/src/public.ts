@@ -1,4 +1,4 @@
-// The public pages (CLI-26 to CLI-28, CLI-38, CLI-56, CLI-57): landing, privacy, FAQ, showcase, the guides, about and contact. They open with or without login.
+// The public pages (CLI-26 to CLI-28, CLI-38, CLI-56, CLI-57, CLI-199): landing, the console, privacy, FAQ, showcase, the guides, about and contact. They open with or without login.
 import { api, ApiError, type LogoutAnswer } from "./api.ts";
 import { errorText } from "./app.ts";
 import { showBuilt } from "./built.ts";
@@ -11,6 +11,7 @@ import { hostOf, loginGuideSteps } from "./loginGuide.ts";
 import type { BuilderState } from "./panels.ts";
 import { botFlow, siteFlow } from "./setupGuides.ts";
 import { consoleFlow } from "./consoleGuide.ts";
+import { consolePage } from "./consolePage.ts";
 import { domainFlow } from "./domains.ts";
 import { stepper } from "./stepper.ts";
 import type { Language, TextKey } from "./i18n.ts";
@@ -24,10 +25,10 @@ import { changelogHead, type ChangelogEntry } from "./changelog.ts";
 import { supportForm, supportPage } from "./support.ts";
 import { preferencesPath, privacyPreferences, type Consent } from "./consent.ts";
 
-export type PublicPage = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "support" | "oauthLogout" | "notFound";
+export type PublicPage = "landing" | "console" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "about" | "contact" | "changelog" | "verifyEmail" | "revoke" | "support" | "oauthLogout" | "notFound";
 
 /** Every public page: the same for a visitor and a logged-in user. */
-export const publicPages: readonly string[] = ["landing", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideConsole", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "support", "oauthLogout", "notFound"];
+export const publicPages: readonly string[] = ["landing", "console", "privacy", "privacyPreferences", "faq", "showcase", "guide", "guideBot", "guideSite", "guideDomain", "guideConsole", "guideLogin", "about", "contact", "changelog", "verifyEmail", "revoke", "support", "oauthLogout", "notFound"];
 
 export interface PublicContext {
   language: Language;
@@ -186,8 +187,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   /** CLI-136: the big call of the landing page, for everyone: to the plans, where each plan opens its guide (owner, 2026-11-29). */
   const startButton = () => h("button", { type: "button", class: "primary", onclick: event => go(event, "/#plans") }, labels[lang].start);
 
-  // CLI-42: three links only; FAQ and privacy are in the footer. On a phone the links fold into the ☰ button.
-  const navLinks = () => [link("/#plans", labels[lang].plans), link("/showcase", t("showcase")), link("/guide", t("guide"))];
+  // CLI-42: four links only; FAQ and privacy are in the footer. On a phone the links fold into the ☰ button.
+  const navLinks = () => [link("/#plans", labels[lang].plans), link("/console", labels[lang].console), link("/showcase", t("showcase")), link("/guide", t("guide"))];
   const sheet = h("nav", { class: "sheet", hidden: true, "aria-label": t("menu") }, ...navLinks());
   const burger = h("button", {
     type: "button",
@@ -244,6 +245,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   switch (page) {
     case "landing":
       landingPage(body);
+      break;
+    case "console":
+      body.append(...consolePage({ lang, go: context.go, n }));
       break;
     case "privacy":
       withNumbers(values => body.append(h("section", { class: "card" }, h("h2", {}, t("privacy")),
@@ -684,7 +688,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   (numbers ??= api.publicSettings()).then(settings => drawCopyright(settings.version), () => numbers = null);
   const footer = h("footer", { class: "site" },
     h("div", { class: "columns" },
-      column(labels[lang].product, ...products[lang].map(product => link(product.guide, product.label)), link("/showcase", t("showcase"))),
+      column(labels[lang].product, ...products[lang].map(product => link(product.guide, product.label)), link("/console", labels[lang].consoleName), link("/showcase", t("showcase"))),
       column(labels[lang].resources, link("/guide", t("guide")), link("/faq", t("faq")), link("/privacy", t("privacy")),
         link(preferencesPath, privacyPrefs[lang].settings), link("/changelog", t("changelog")),
         h("a", { class: "nav", href: "/llms.txt" }, "llms.txt"), h("a", { class: "nav", href: "/dalan.mjs" }, "dalan.mjs")),

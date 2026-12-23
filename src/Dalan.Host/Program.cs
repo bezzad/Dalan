@@ -60,6 +60,7 @@ app.UseAuthorization();
 
 app.MapProbes();
 app.MapClientPage();
+app.MapSearchFiles();
 
 app.MapIdentityService();
 app.MapRelayService();

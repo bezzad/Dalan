@@ -126,10 +126,10 @@ test("CLI-37 has no not-offered line and never says tunnel", () => {
 });
 
 test("CLI-26 the address and the login decide the screen", () => {
-  const paths = ["/", "/bots", "/apps", "/privacy", "/faq", "/showcase", "/@bot"];
-  assert.deepEqual(paths.map(path => pageFor(path, false)), ["landing", "login", "login", "privacy", "faq", "showcase", "login"]);
+  const paths = ["/", "/console", "/bots", "/apps", "/privacy", "/faq", "/showcase", "/@bot"];
+  assert.deepEqual(paths.map(path => pageFor(path, false) as string), ["landing", "console", "login", "login", "privacy", "faq", "showcase", "login"]);
   // CLI-81: My bots and My apps are in the dashboard.
-  assert.deepEqual(paths.map(path => pageFor(path, true)), ["landing", "dashboard", "dashboard", "privacy", "faq", "showcase", "chat"]);
+  assert.deepEqual(paths.map(path => pageFor(path, true) as string), ["landing", "console", "dashboard", "dashboard", "privacy", "faq", "showcase", "chat"]);
 });
 
 test("CLI-56 about and contact open for a visitor and for a logged-in user", () => {

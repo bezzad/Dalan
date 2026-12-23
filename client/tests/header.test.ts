@@ -1,5 +1,5 @@
 // Rules: CLI-35, CLI-42, CLI-26, CLI-56, CLI-57, CLI-104, CLI-145
-// The header (language and theme buttons, three links, the ☰ menu), the footer links, and a landing page with no install steps.
+// The header (language and theme buttons, four links, the ☰ menu), the footer links, and a landing page with no install steps.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -99,15 +99,18 @@ test("CLI-35 the language and theme buttons are both 36 by 36 pixels", () => {
   assert.doesNotMatch(css, /button\.round\.lang \{/, "the language button has no size of its own");
 });
 
-test("CLI-42 the header links to plans, showcase and guide; FAQ and privacy are only in the footer", () => {
+test("CLI-42 the header links to the products, the console, the showcase and the guide; FAQ and privacy are only in the footer", () => {
   for (const lang of ["fa", "en"] as const) {
     const page = landing(lang);
     const header = byTag(page, "header")[0]!;
     const footer = byTag(page, "footer")[0]!;
     const nav = all(header).find(element => element.tag === "nav")!;
-    assert.deepEqual(hrefs(nav), ["/#plans", "/showcase", "/guide"]);
+    assert.deepEqual(hrefs(nav), ["/#plans", "/console", "/showcase", "/guide"]);
     assert.ok(!hrefs(header).some(href => href === "/faq" || href === "/privacy"), "no FAQ or privacy in the header");
     for (const href of ["/faq", "/privacy", "/guide"]) assert.ok(hrefs(footer).includes(href), `footer has ${href}`);
+    // The Product column names the three products.
+    const column = byTag(footer, "div").find(element => hasClass(element, "column") && element.textContent.startsWith(pages.labels[lang].product))!;
+    assert.deepEqual(hrefs(column).slice(0, 3), ["/guide/bot", "/guide/site", "/console"]);
   }
 });
 
@@ -120,7 +123,7 @@ test("CLI-42 the ☰ button opens and closes the phone menu", () => {
   button.listeners.get("click")!({ stopPropagation() {} });
   assert.equal(button.getAttribute("aria-expanded"), "true");
   assert.ok(!sheet.hidden);
-  assert.deepEqual(hrefs(sheet), ["/#plans", "/showcase", "/guide"]);
+  assert.deepEqual(hrefs(sheet), ["/#plans", "/console", "/showcase", "/guide"]);
   button.listeners.get("click")!({ stopPropagation() {} });
   assert.equal(button.getAttribute("aria-expanded"), "false");
   assert.ok(sheet.hidden);

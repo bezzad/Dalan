@@ -380,7 +380,7 @@ createServer((request, response) => {
   const unavailable = path === "/missing-page";
   const gallery = path === "/design-system" && existsSync(join(dist, "design-system.js"));
   const app = gallery || unavailable || [
-    "/", "/showcase", "/guide", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login",
+    "/", "/console", "/showcase", "/guide", "/guide/site", "/guide/domain", "/guide/console", "/guide/bot", "/guide/login",
     "/faq", "/about", "/contact", "/privacy", "/changelog", "/privacy-preferences", "/verify-email", "/revoke", "/oauth/authorize", "/dashboard",
   ].includes(path) || path.startsWith("/bots/") || path.startsWith("/dashboard/") || /^\/support(?:\/(?:verify|[0-9]+))?$/.test(path) || path.startsWith("/@");
   if (gallery) {

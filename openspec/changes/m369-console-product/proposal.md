@@ -22,7 +22,7 @@ No new setting. `Admin:SiteUrl` (ADM-15) gives the addresses in the sitemap and 
 
 ## Capabilities
 ### Modified Capabilities
-- `client`: CLI-26, CLI-42, CLI-104, CLI-109, CLI-136, CLI-162, CLI-180 change; CLI-198 to CLI-203 are new
+- `client`: CLI-26, CLI-42, CLI-104, CLI-109, CLI-136, CLI-162, CLI-180 change; CLI-198 to CLI-204 are new
 - `admin`: ADM-15 changes; ADM-35 is new
 
 ## Impact

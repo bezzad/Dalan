@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import { shots as inCode, sizes } from "../src/shots.ts";
 
 type Shot = { name: string; device: string; width: number; height: number; en: string; fa: string };
 const folder = new URL("../public/console-shots/", import.meta.url);
@@ -32,4 +33,9 @@ test("CLI-198 every product picture has an alt text in both languages", () => {
     assert.doesNotMatch(shot.en, /[\u0600-\u06ff]|iran/i, shot.name);
     for (const text of [shot.fa, shot.en]) assert.doesNotMatch(text, /VPN|[.۔]$/i, shot.name);
   }
+});
+
+test("CLI-198 the list in the code (shots.ts) is the list of the pictures", () => {
+  const listed = Object.entries(inCode).map(([name, shot]) => ({ name, device: shot.device, ...sizes[shot.device], en: shot.en, fa: shot.fa }));
+  assert.deepEqual(listed, shots);
 });
