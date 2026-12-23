@@ -107,3 +107,54 @@ jobs:
           path: tests/client-e2e/ui-evidence
           if-no-files-found: warn
           retention-days: 7
+
+  # The product pictures of Dalan Console (docs/CONSOLE-UI.md, "Product pictures"): made again when the console's page or their data changes.
+  # Advisory: the pictures in client/public/console-shots are replaced by hand from the artifact.
+  console-shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Did the pictures change?
+        id: changed
+        env:
+          DALAN_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$DALAN_PR_BASE" ] || ! git diff --quiet "$(git merge-base "$DALAN_PR_BASE" HEAD)" HEAD -- \
+              agent/Dalan.Agent/Console/web client/public/console-shots/shots.json client/src/consoles.ts \
+              src/Sites/Dalan.Sites/Passkeys/PasskeyPage.cs 'tests/client-e2e/*shots*' .github/workflows/ui-test.yml; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.changed.outputs.run == 'true'
+        with:
+          node-version: 26
+      - uses: actions/setup-dotnet@v6
+        if: steps.changed.outputs.run == 'true'
+        with:
+          global-json-file: global.json
+      - name: Make the pictures
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          (cd client && npm ci && npm run build)
+          dotnet run --project tests/client-e2e/gate-fixtures -- "$RUNNER_TEMP/gates"
+          python3 -m venv "$RUNNER_TEMP/shots"
+          "$RUNNER_TEMP/shots/bin/pip" install 'Pillow==13.0.0'
+          cd tests/client-e2e
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps --only-shell chromium
+          failed=0
+          DALAN_UI_GATES="$RUNNER_TEMP/gates" DALAN_SHOTS="$RUNNER_TEMP/png" npx playwright test -c playwright.shots.config.ts --workers 4 || failed=1
+          "$RUNNER_TEMP/shots/bin/python" console-shots.py "$RUNNER_TEMP/png" console-shots || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: console-shots
+          path: tests/client-e2e/console-shots
+          if-no-files-found: warn
+          retention-days: 7
