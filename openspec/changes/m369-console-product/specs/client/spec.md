@@ -101,7 +101,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 - **WHEN** the bot card is read in Persian or English
 - **THEN** it says Dalan bots work like Telegram bots, and a Telegram bot moves with no code change, only its server address pointed to Dalan
 
-#### Scenario: Each product opens its page
+#### Scenario: Each plan opens its guide
 - **WHEN** the products are read in Persian or English
 - **THEN** there are three in this order, all built: bots, sites and the console, and they open `/guide/bot`, `/guide/site` and `/console`
 
