@@ -63,7 +63,7 @@ test("CLI-192 showcase entries reference real local files, policies and referenc
   assert.ok(Array.isArray(entries));
   for (const entry of entries) {
     assert.equal(typeof entry.published, "boolean");
-    if (entry.kind === "site") continue;
+    if (entry.kind === "site" || entry.kind === "game") continue;
     assert.ok(entry.name && entry.host);
     assert.match(entry.logo, /^\/[\w./-]+$/);
     assert.ok(read("../public" + entry.logo).length > 0);

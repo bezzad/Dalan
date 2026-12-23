@@ -103,7 +103,7 @@ for (const lang of ["en", "fa"] as const) {
     const fa = lang === "fa";
     await expect(page.locator("h2.title")).toHaveText(fa ? "نمونه‌کارهای مشتریان ما" : "Built by our customers");
     const header = page.locator("header.site");
-    await expect(header.locator('a.nav[href="/showcase"]')).toHaveText(fa ? "نمونه‌کارها" : "Showcase");
+    await expect(header.locator('a.nav[href="/showcase"]').filter({ visible: true })).toHaveText(fa ? "نمونه‌کارها" : "Showcase");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await header.boundingBox())!.height).toBeLessThan(90);
     const games = page.locator(".showcase-games");
