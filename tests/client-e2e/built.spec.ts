@@ -91,3 +91,32 @@ test("CLI-197 hides drafts and remote previews without hiding sign-in apps or bo
   await expect(page.locator(".showcase li").first()).toBeVisible();
   await expect(page.locator(".showcase-sites")).toHaveCount(0);
 });
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-28 CLI-197 the showcase title, header link and game card (${lang})`, async ({ page }) => {
+    await page.addInitScript(value => {
+      localStorage.setItem("dalan.lang", value);
+      localStorage.setItem("dalan.consent", "required");
+    }, lang);
+    await page.setViewportSize({ width: 760, height: 740 });
+    await page.goto("/showcase");
+    const fa = lang === "fa";
+    await expect(page.locator("h2.title")).toHaveText(fa ? "نمونه‌کارهای مشتریان ما" : "Built by our customers");
+    const header = page.locator("header.site");
+    await expect(header.locator('a.nav[href="/showcase"]').filter({ visible: true })).toHaveText(fa ? "نمونه‌کارها" : "Showcase");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect((await header.boundingBox())!.height).toBeLessThan(90);
+    const games = page.locator(".showcase-games");
+    await expect(games.locator("h2")).toHaveText(fa ? "بازی‌ها" : "Games");
+    const card = games.locator("article");
+    await expect(card).toHaveCount(1);
+    await expect(card.locator(".label, .badge")).toHaveCount(0);
+    await expect(card.locator("img")).toHaveAttribute("src", "/showcase/valorians.webp");
+    const play = card.locator("a.button.out");
+    await expect(play).toHaveText(fa ? "شروع بازی" : "Play");
+    await expect(play).toHaveAttribute("href", "https://valorians.ir");
+    await expect(play).toHaveAttribute("rel", "noopener noreferrer");
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

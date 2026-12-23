@@ -44,7 +44,8 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 - **Page title row**: Back, the title, then the main action of the page as one primary button at the end (for example "New bot"), and Documentation after it on a list page (CLI-110).
 
 ## Showcase (CLI-197)
-- Use one Sites heading for equal cards above bots in a two-column grid, stacked below 760px. Each `.card` holds a 1088×600 public home page WebP, name, short description and one external `linkButton` showing the host. Align buttons along the bottom of each row. Keep sign-in integrations in their own section.
+- The page title is «نمونه‌کارهای مشتریان ما» / “Built by our customers”; menus and buttons say «نمونه‌کارها» / “Showcase” (CLI-28).
+- Sites and Games each have one heading over equal cards above bots, in a two-column grid, stacked below 760px. Each `.card` holds a 1088×600 public home page WebP, name, short description and one external `linkButton`: a site shows its host, a game says “Play” / «شروع بازی». Align buttons along the bottom of each row. Keep sign-in integrations in their own section.
 
 ## Cards, forms and lists
 - A section is a `card`: 1px line, round corners, `--surface`. One topic per card. On a desktop, settings cards may sit in two columns (`main.cols`).
@@ -184,7 +185,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - Mirror direction-sensitive layouts in Persian (CLI-101). Use the same centered alignment for symmetric layouts such as the sign-in card. The scroller (`main > .scroller`) is left to right for its scrollbar, so a child narrower than it must push itself to the right in Persian (`margin-inline-end: auto`), like `.page .content`.
 - Short, plain words.
 - A title, heading, label or button never ends with a full stop (CLI-44). Sentences in paragraphs, notes and toasts keep theirs.
-- Persian is a little formal and uses the common word, never a literal translation (CLI-43). Glossary: «بات» (not «ربات»), «اتصال بات» (not «رله»), «برنامه» (not «اپ»), «برنامه‌ی رابط دالان» (not «ایجنت»), «توسعه‌دهنده» for the builder role, «مدیر» (not «ادمین»), «رمز عبور», «جدید» (not «تازه»), «طرح‌ها» (not «پلن»), «گزارش» (not «لاگ»), «پوسته» (not «تم»), «پرسش‌های متداول», «گفت‌وگو». «می‌» and «ها» always with a zero-width non-joiner.
+- Persian is a little formal and uses the common word, never a literal translation (CLI-43). Glossary: «بات» (not «ربات»), «اتصال بات» (not «رله»), «برنامه» (not «اپ»), «برنامه‌ی رابط دالان» (not «ایجنت»), «نمونه‌کارها» for the showcase (not «ویترین»), «توسعه‌دهنده» for the builder role, «مدیر» (not «ادمین»), «رمز عبور», «جدید» (not «تازه»), «طرح‌ها» (not «پلن»), «گزارش» (not «لاگ»), «پوسته» (not «تم»), «پرسش‌های متداول», «گفت‌وگو». «می‌» and «ها» always with a zero-width non-joiner.
 - English text, titles, meta and SEO never name Iran (sanctions, search engines); say "inside the country" or "when outside links are down". Persian may say ایران (CLI-41).
 
 ## Login screen (CLI-62, CLI-36, CLI-112)

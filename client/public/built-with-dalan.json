@@ -30,5 +30,21 @@
       "line": "Explore Pilates equipment made by Hubertus and see the details of each model.",
       "alt": "Hubertus home page showing a studio with wooden Pilates reformers"
     }
+  },
+  {
+    "kind": "game",
+    "published": true,
+    "host": "valorians.ir",
+    "image": "/showcase/valorians.webp",
+    "fa": {
+      "name": "والورینز",
+      "line": "بازی آنلاین و رایگان استراتژی وایکینگ: قبیله‌تان را بسازید، سپاه آموزش دهید و با کلن متحد شوید؛ بدون نصب.",
+      "alt": "صفحهٔ آغاز والورینز با منظرهٔ دهکدهٔ وایکینگی و دکمهٔ شروع بازی"
+    },
+    "en": {
+      "name": "Valorians Legend",
+      "line": "A free online Viking strategy game: build your tribe, train an army and join a clan, with nothing to install.",
+      "alt": "Valorians opening screen with a Viking village and a start button, in Persian"
+    }
   }
 ]

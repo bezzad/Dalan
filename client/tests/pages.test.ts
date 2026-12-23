@@ -196,7 +196,7 @@ test("CLI-29 the state of each entry has a name", () => {
   assert.deepEqual(
     [showcaseStateName("en", null), showcaseStateName("en", entry("pending")), showcaseStateName("en", entry("listed")), showcaseStateName("en", entry("refused"))],
     ["Not listed", "Waiting for review", "Listed", "Refused"]);
-  assert.equal(showcaseStateName("fa", null), "در ویترین نیست");
+  assert.equal(showcaseStateName("fa", null), "در نمونه‌کارها نیست");
 });
 
 test("CLI-30 the ready prompt names the addresses from the server and no key", () => {
@@ -227,4 +227,9 @@ test("CLI-126 the hero and the closing call name both bots and sites", () => {
   assert.match(hero.fa.title, /بات و سایت/);
   assert.match(closing.en.glow, /bot or site/);
   assert.match(closing.fa.glow, /بات یا سایت/);
+});
+
+test("CLI-28 the showcase has a page title and a short menu label", () => {
+  assert.deepEqual([texts.fa.showcaseTitle, texts.fa.showcase], ["نمونه‌کارهای مشتریان ما", "نمونه‌کارها"]);
+  assert.deepEqual([texts.en.showcaseTitle, texts.en.showcase], ["Built by our customers", "Showcase"]);
 });

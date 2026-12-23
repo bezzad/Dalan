@@ -63,7 +63,7 @@ test("CLI-192 showcase entries reference real local files, policies and referenc
   assert.ok(Array.isArray(entries));
   for (const entry of entries) {
     assert.equal(typeof entry.published, "boolean");
-    if (entry.kind === "site") continue;
+    if (entry.kind === "site" || entry.kind === "game") continue;
     assert.ok(entry.name && entry.host);
     assert.match(entry.logo, /^\/[\w./-]+$/);
     assert.ok(read("../public" + entry.logo).length > 0);
@@ -89,5 +89,17 @@ test("CLI-197 the showcase publishes Levelwise and Hubertus Pilates with local p
       assert.equal("label" in copy, false, site.host + " " + lang);
       assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
     }
+  }
+});
+
+test("CLI-197 the showcase publishes Valorians as a game with a local preview", () => {
+  const entries = JSON.parse(read("../public/built-with-dalan.json"));
+  const games = entries.filter((entry: { kind?: string; published: boolean }) => entry.kind === "game" && entry.published);
+  assert.deepEqual(games.map((game: { host: string }) => game.host), ["valorians.ir"]);
+  assert.equal(read("../dist" + games[0].image).slice(8, 12), "WEBP");
+  for (const lang of ["en", "fa"]) {
+    const copy = games[0][lang];
+    assert.ok(copy.name && copy.line && copy.alt);
+    assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
   }
 });

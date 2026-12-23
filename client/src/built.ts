@@ -1,4 +1,4 @@
-// CLI-192, CLI-197: sign-in integrations and site previews share one public catalog.
+// CLI-192, CLI-197: sign-in integrations and site and game previews share one public catalog.
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import type { AccountPolicy, MethodPolicy } from "./oauthPolicy.ts";
@@ -6,8 +6,8 @@ import type { Lang } from "./pages.ts";
 
 type Copy = { line: string; use: string; note: string };
 type Listing = { published: boolean; host: string };
-type Site = Listing & Record<Lang, { name: string; line: string; alt: string }> & {
-  kind: "site"; image: string;
+type Preview = Listing & Record<Lang, { name: string; line: string; alt: string }> & {
+  kind: "site" | "game"; image: string;
 };
 type Integration = Listing & Record<Lang, Copy> & {
   kind?: "integration"; name: string; logo: string;
@@ -17,25 +17,28 @@ type Integration = Listing & Record<Lang, Copy> & {
 export async function showBuilt(target: HTMLElement, lang: Lang, go: (href: string) => void): Promise<void> {
   const response = await fetch("/built-with-dalan.json");
   if (!response.ok) return;
-  const entries: (Site | Integration)[] = await response.json();
+  const entries: (Preview | Integration)[] = await response.json();
   const published = entries.filter(entry => entry.published === true && /^[\w.-]+$/.test(entry.host));
   const fa = lang === "fa";
-  const sites = published.filter((entry): entry is Site =>
-    entry.kind === "site" && /^\/showcase\/[\w-]+\.webp$/.test(entry.image));
-  if (sites.length) {
-    target.append(h("section", { class: "showcase-sites" }, h("h2", {}, fa ? "سایت‌ها" : "Sites"),
-      ...sites.map(site => {
-        const copy = site[lang];
+  const previews = published.filter((entry): entry is Preview =>
+    (entry.kind === "site" || entry.kind === "game") && /^\/showcase\/[\w-]+\.webp$/.test(entry.image));
+  for (const [kind, title] of [["site", fa ? "سایت‌ها" : "Sites"], ["game", fa ? "بازی‌ها" : "Games"]] as const) {
+    const items = previews.filter(entry => entry.kind === kind);
+    if (!items.length) continue;
+    target.append(h("section", { class: `showcase-cards showcase-${kind}s` }, h("h2", {}, title),
+      ...items.map(item => {
+        const copy = item[lang];
+        const button = linkButton("https:" + "//" + item.host,
+          kind === "game" ? (fa ? "شروع بازی" : "Play") : item.host, { external: true });
+        // The words of a game's button follow the page's direction; only an address reads left to right.
+        if (kind === "game") button.removeAttribute("dir");
         return h("article", { class: "card" },
-          h("img", { src: site.image, alt: copy.alt, width: "1088", height: "600" }),
-          h("div", { class: "column" },
-            h("h3", {}, h("bdi", {}, copy.name)),
-            h("p", {}, copy.line),
-            linkButton("https:" + "//" + site.host, site.host, { external: true })));
+          h("img", { src: item.image, alt: copy.alt, width: "1088", height: "600" }),
+          h("div", { class: "column" }, h("h3", {}, h("bdi", {}, copy.name)), h("p", {}, copy.line), button));
       })));
   }
 
-  const shown = published.filter((entry): entry is Integration => entry.kind !== "site"
+  const shown = published.filter((entry): entry is Integration => (entry.kind === undefined || entry.kind === "integration")
     && /^\/[\w-][\w./-]*$/.test(entry.logo) && !entry.logo.includes("..") && /^[a-z-]+$/.test(entry.section));
   if (!shown.length) return;
   target.append(h("section", { class: "built" }, h("h2", {}, fa ? "ساخته‌شده با دالان" : "Built with Dalan"),

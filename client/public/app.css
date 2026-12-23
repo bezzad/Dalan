@@ -1779,15 +1779,16 @@ dialog.support-dialog::backdrop { background: transparent; }
 .page .content:has(> .showcase-catalog) { max-width: var(--page-width); }
 .showcase-catalog:empty { display: none; }
 .showcase-catalog { margin-block-end: var(--space-m); }
-.showcase-sites { display: grid; gap: var(--space-m); grid-template-columns: minmax(0, 1fr); }
-.showcase-sites h2 { grid-column: 1 / -1; }
-.showcase-sites .card { max-width: none; padding: 0; gap: 0; overflow: hidden; }
-.showcase-sites img { display: block; width: 100%; height: auto; border-block-end: 1px solid var(--line); }
-.showcase-sites .column { flex: 1; padding: var(--space-m); gap: var(--space-s); overflow-wrap: anywhere; }
-.showcase-sites p { flex: 1; line-height: 1.7; margin-block-end: var(--space-s); }
-.showcase-sites .button { align-self: flex-start; }
+.showcase-cards + .showcase-cards { margin-block-start: var(--space-l); }
+.showcase-cards { display: grid; gap: var(--space-m); grid-template-columns: minmax(0, 1fr); }
+.showcase-cards h2 { grid-column: 1 / -1; }
+.showcase-cards .card { max-width: none; padding: 0; gap: 0; overflow: hidden; }
+.showcase-cards img { display: block; width: 100%; height: auto; border-block-end: 1px solid var(--line); }
+.showcase-cards .column { flex: 1; padding: var(--space-m); gap: var(--space-s); overflow-wrap: anywhere; }
+.showcase-cards p { flex: 1; line-height: 1.7; margin-block-end: var(--space-s); }
+.showcase-cards .button { align-self: flex-start; }
 @media (min-width: 760px) {
-  .showcase-sites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .showcase-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* CLI-192: app integrations use the same card header and facts as the dashboard. */
