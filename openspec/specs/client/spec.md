@@ -2788,7 +2788,7 @@ My consoles (CLI-181) SHALL show each console's state as the status badge (`.bad
 - **THEN** each state is a badge, the "Add a device" help appears once, and the first row follows the help without a gap
 
 ### Requirement: CLI-197 Public site previews in the showcase
-Published sites from the CLI-192 file SHALL share one “Sites” / “سایت‌ها” heading and published games one “Games” / “بازی‌ها” heading, separate from bots and sign-in apps. Each card SHALL show only a local WebP of the public home page with dimensions and descriptive alt text, the name, a short description and one external button opening a new tab without referrer or opener: a site's button shows its host, a game's says “Play” / «شروع بازی». Cards SHALL omit labels, badges and claims about hosting or affiliation.
+Published CLI-192 sites SHALL share a “Sites” / “سایت‌ها” heading and games a “Games” / “بازی‌ها” one, apart from bots and sign-in apps. A card SHALL show only a local WebP of the public home page with size and alt text, the name, a short line and one external button (new tab, no referrer or opener): a site's shows its host, a game's “Play” / «شروع بازی». Cards SHALL have no labels, badges or hosting claims.
 
 #### Scenario: Two sites with different hosts
 - **WHEN** a visitor opens the showcase in Persian or English in either theme
