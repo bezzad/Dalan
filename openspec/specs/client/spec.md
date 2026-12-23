@@ -436,11 +436,15 @@ The privacy page SHALL say plainly, in both languages, the six points of DESIGN 
 - **THEN** each has six points, and the numbers 200, 30 and 180 are in them (in the language's digits)
 
 ### Requirement: CLI-28 Showcase page
-The showcase page SHALL show the listed bots (icon or first letter, name, `@username`, description, category), a filter by category and a "more" button while a full page came back. "Open" SHALL go to `/@username`; a visitor logs in first and then lands in that chat.
+The showcase page SHALL be titled “نمونه‌کارهای مشتریان ما” / “Built by our customers” (menus and buttons say «نمونه‌کارها» / “Showcase”). It SHALL show the listed bots (icon or first letter, name, `@username`, description, category), a filter by category and a "more" button while a full page came back. "Open" SHALL go to `/@username`; a visitor logs in first and then lands in that chat.
 
 #### Scenario: Category names
 - **WHEN** the categories `games` and `robots` are drawn
 - **THEN** `games` has its Persian or English name and `robots` is shown as it is
+
+#### Scenario: Title and menu
+- **WHEN** a visitor opens `/showcase` in Persian or English
+- **THEN** the title is the one above, the header link is the short label, and the header fits its row at 760px
 
 ### Requirement: CLI-29 Showcase form and review
 In "My bots" each bot SHALL have a showcase part: its state (not listed, waiting for review, listed, refused), a form for description and category, an icon picker, and a "leave the showcase" button. It SHALL say that every change waits for review. The admin screen SHALL have a "showcase" tab with the pending entries (icon, name, username, description, category) and approve and refuse buttons.
@@ -686,11 +690,11 @@ The site header SHALL link only to Plans, Showcase and Guide; FAQ and Privacy SH
 - **THEN** the header and its menus stay above the page, so a tap on them never reaches what scrolls under them: the site header's `z-index` is above every other `z-index` of the page (a whole-card link of a plan card, a box of a diagram), and only the floating layers (message menu, toasts, picture viewer) are above it
 
 ### Requirement: CLI-43 Natural, formal Persian
-Every Persian text the client shows SHALL be a little formal and use the common Persian word of the glossary in docs/UI.md, never a literal translation. Dalan has bots, not robots: «بات», never «ربات». «می‌» and «ها» SHALL be joined with a zero-width non-joiner.
+Every Persian text the client shows SHALL be a little formal and use the common Persian word of the glossary in docs/UI.md, never a literal translation. Dalan has bots, not robots: «بات», never «ربات». The showcase is «نمونه‌کارها», never «ویترین». «می‌» and «ها» SHALL be joined with a zero-width non-joiner.
 
 #### Scenario: No literal words
 - **WHEN** every Persian text of the client (texts, landing, privacy, FAQ, both guides, the ready prompt) is read
-- **THEN** none has «ربات», «رله», «اپ» as a word, «ایجنت», «ادمین», «پلن», «لاگ», «تم:», «گواه کار», «محدودیت سرعت», «سوال‌های رایج» or «گفتگو»
+- **THEN** none has «ربات», «رله», «اپ» as a word, «ایجنت», «ادمین», «پلن», «لاگ», «تم:», «گواه کار», «محدودیت سرعت», «سوال‌های رایج», «گفتگو» or «ویترین»
 
 #### Scenario: Joined prefixes
 - **WHEN** every Persian text of the client is read
@@ -2784,13 +2788,17 @@ My consoles (CLI-181) SHALL show each console's state as the status badge (`.bad
 - **THEN** each state is a badge, the "Add a device" help appears once, and the first row follows the help without a gap
 
 ### Requirement: CLI-197 Public site previews in the showcase
-Published sites from the CLI-192 file SHALL share one “Sites” / “سایت‌ها” heading, separate from bots and sign-in apps. Each card SHALL show only a local WebP of the public home page with dimensions and descriptive alt text, the name, a short description and one external button opening a new tab without referrer or opener. Cards SHALL omit labels, badges and claims about hosting or affiliation.
+Published CLI-192 sites SHALL share a “Sites” / “سایت‌ها” heading and games a “Games” / “بازی‌ها” one, apart from bots and sign-in apps. A card SHALL show only a local WebP of the public home page with size and alt text, the name, a short line and one external button (new tab, no referrer or opener): a site's shows its host, a game's “Play” / «شروع بازی». Cards SHALL have no labels, badges or hosting claims.
 
 #### Scenario: Two sites with different hosts
 - **WHEN** a visitor opens the showcase in Persian or English in either theme
 - **THEN** Levelwise and Hubertus Pilates appear as equal cards in the same Sites section with no labels or badges
 - **AND** the cards share edges on a phone, fit at 320px without sideways scrolling and align side by side on desktop
 
+#### Scenario: A game
+- **WHEN** a visitor opens the showcase
+- **THEN** Valorians appears under Games with the same card as a site, and its button opens `https://valorians.ir`
+
 #### Scenario: No eligible previews
-- **WHEN** all site entries are unpublished or use remote images
-- **THEN** the sites section is absent and bots and valid sign-in integrations remain available
+- **WHEN** all entries of a kind are unpublished or use remote images
+- **THEN** that section is absent and bots and valid sign-in integrations remain available
