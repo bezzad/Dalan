@@ -1,4 +1,4 @@
-// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196
+// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196, CLI-197
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -916,5 +916,18 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
       }
       expect(await page.locator("#card-network").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     }
+  });
+}
+
+for (const lang of ["en", "fa"]) {
+  test(`CLI-184 CLI-197 site cards share edges and buttons align (${lang})`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem("dalan.lang", value), lang);
+    await page.goto("/showcase");
+    const cards = page.locator(".showcase-sites article");
+    await expect(cards.first()).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(await problems(page, { rows: [".showcase-sites h2, .showcase-sites article"] })).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    expect(await problems(page, { groups: [{ sel: ".showcase-sites article:nth-of-type(-n+2) a" }] })).toEqual([]);
   });
 }

@@ -1,4 +1,4 @@
-// Rule: CLI-192
+// Rules: CLI-192, CLI-197
 import { expect, test } from "@playwright/test";
 import { builtFixture as item } from "./built-fixture";
 
@@ -43,3 +43,45 @@ for (const lang of ["en", "fa"] as const) {
     });
   }
 }
+
+for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
+  test(`CLI-197 public sites are distinct from sign-in apps and bots (${lang}, ${theme})`, async ({ page }) => {
+    await page.addInitScript(({ lang, theme }) => {
+      localStorage.setItem("dalan.lang", lang);
+      localStorage.setItem("dalan.theme", theme);
+    }, { lang, theme });
+    await page.goto("/showcase");
+    await expect(page.locator(".showcase li").first()).toBeVisible();
+    for (const [host, label] of [
+      ["levelwise.dalans.ir", lang === "fa" ? "از طریق دالان" : "Served through Dalan"],
+      ["hubertuspilates.ir", lang === "fa" ? "سایت مستقل" : "Independent site"],
+    ]) {
+      const card = page.locator(".showcase-sites article").filter({ has: page.locator(`a[href="https://${host}"]`) });
+      await expect(card).toContainText(label);
+      await expect(card.locator("a")).toHaveCount(1);
+      const button = card.locator("a.button.out");
+      await expect(button).toHaveAttribute("target", "_blank");
+      await expect(button).toHaveAttribute("rel", "noopener noreferrer");
+      const image = card.locator("img");
+      await expect(image).toHaveAttribute("src", /^\/showcase\/[\w-]+\.webp$/);
+      await expect(image).toHaveAttribute("alt", /\S/);
+      expect(await image.evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        return img.naturalWidth === Number(img.getAttribute("width")) && img.naturalHeight === Number(img.getAttribute("height"));
+      })).toBe(true);
+    }
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(await page.locator(".showcase-sites").evaluate(el => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test("CLI-197 hides drafts and remote previews without hiding sign-in apps or bots", async ({ page }) => {
+  await page.route("**/built-with-dalan.json", async route => {
+    const [site] = await (await route.fetch()).json();
+    await route.fulfill({ json: [{ ...site, published: false }, { ...site, image: "//other.example/image.webp" }, item] });
+  });
+  await page.goto("/showcase");
+  await expect(page.locator(".built article")).toHaveCount(1);
+  await expect(page.locator(".showcase li").first()).toBeVisible();
+  await expect(page.locator(".showcase-sites")).toHaveCount(0);
+});

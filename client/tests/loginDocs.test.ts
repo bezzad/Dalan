@@ -1,4 +1,4 @@
-// Rules: CLI-191, CLI-192
+// Rules: CLI-191, CLI-192, CLI-197
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -63,6 +63,7 @@ test("CLI-192 showcase entries reference real local files, policies and referenc
   assert.ok(Array.isArray(entries));
   for (const entry of entries) {
     assert.equal(typeof entry.published, "boolean");
+    if (entry.kind === "site") continue;
     assert.ok(entry.name && entry.host);
     assert.match(entry.logo, /^\/[\w./-]+$/);
     assert.ok(read("../public" + entry.logo).length > 0);
@@ -70,5 +71,21 @@ test("CLI-192 showcase entries reference real local files, policies and referenc
     assert.ok(methodPolicies.includes(entry.method));
     assert.ok(docSectionIds.includes(entry.section));
     for (const lang of ["en", "fa"]) assert.ok(entry[lang].line && entry[lang].use && entry[lang].note);
+  }
+});
+
+test("CLI-197 the showcase publishes Levelwise and Hubertus Pilates with local previews", () => {
+  const entries = JSON.parse(read("../public/built-with-dalan.json"));
+  const sites = entries.filter((entry: { kind?: string; published: boolean }) => entry.kind === "site" && entry.published);
+  for (const host of ["levelwise.dalans.ir", "hubertuspilates.ir"]) {
+    assert.equal(sites.filter((site: { host: string }) => site.host === host).length, 1, host);
+  }
+  for (const site of sites) {
+    assert.match(site.image, /^\/showcase\/[\w-]+\.webp$/);
+    assert.equal(read("../dist" + site.image).slice(8, 12), "WEBP");
+    for (const lang of ["en", "fa"]) {
+      const copy = site[lang];
+      assert.ok(copy.name && copy.line && copy.label && copy.alt);
+    }
   }
 });
