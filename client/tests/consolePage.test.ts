@@ -124,7 +124,7 @@ test("CLI-199 every picture is lazy, has its size and alt text, and comes once p
     assert.ok(images.length >= 20, `${lang}: ${images.length} pictures`);
     const themes = new Map<string, string[]>();
     for (const image of images) {
-      const [, name, shown, theme] = pictureOf(image)!;
+      const [, name = "", shown = "", theme = ""] = pictureOf(image)!;
       const shot = shots.find(each => each.name === name)!;
       assert.equal(shown, lang);
       assert.equal(image.getAttribute("loading"), "lazy", name);
@@ -133,7 +133,7 @@ test("CLI-199 every picture is lazy, has its size and alt text, and comes once p
       assert.equal(image.getAttribute("alt"), shot[lang], name);
       // The style sheet hides the other theme's picture, and a hidden lazy picture is never downloaded.
       assert.ok(hasClass(image, `only-${theme}`), name);
-      themes.set(name!, [...(themes.get(name!) ?? []), theme!]);
+      themes.set(name, [...(themes.get(name) ?? []), theme]);
     }
     for (const [name, found] of themes) assert.deepEqual(found.sort(), ["dark", "light"], `${lang} ${name}`);
   }
