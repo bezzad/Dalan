@@ -37,6 +37,12 @@ for (const lang of ["en", "fa"] as const) {
         const box = item.getBoundingClientRect();
         return box.width > 0 && (box.left < -1 || box.right > innerWidth + 1);
       }).map(item => item.className || item.textContent))).toEqual([]);
+      // A phone's side button (3px) passes under the header, never beside it.
+      const header = (await page.locator("header.site").boundingBox())!;
+      expect(await page.locator(".content .device.phone").evaluateAll((phones, [left, right]) => phones.filter(phone => {
+        const box = phone.getBoundingClientRect();
+        return box.width > 0 && (box.left - 3 < left! || box.right + 3 > right!);
+      }).length, [header.x, header.x + header.width])).toBe(0);
     });
   }
 

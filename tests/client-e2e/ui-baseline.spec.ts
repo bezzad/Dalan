@@ -25,7 +25,7 @@ const cases: Example[] = [
     open: ".prefs-item:first-of-type summary", scroll: ".prefs-row.choices" },
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
   // CLI-199: the product page: its top, its story in the middle (with motion, so the phone follows the text), and the real case.
-  { name: "console-product", path: "/console", ready: ".hero .device", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js" },
+  { name: "console-product", path: "/console", ready: ".hero .device.phone", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js" },
   { name: "console-product-story", path: "/console", ready: ".story-step", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js",
     motion: true, center: ".story-step:nth-child(3) .story-text" },
   { name: "console-product-case", path: "/console", ready: ".case", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js", center: ".case" },
@@ -206,6 +206,9 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           const box = image.getBoundingClientRect();
           return box.width > 0 && box.bottom > 0 && box.top < innerHeight;
         }).every(image => image.complete && image.naturalWidth > 0));
+        // A loaded picture is drawn only after its decode.
+        await page.locator(".device img").evaluateAll(images => Promise.all(
+          (images as HTMLImageElement[]).filter(image => image.complete && image.naturalWidth > 0).map(image => image.decode())));
       }
       if (entry.name === "dashboard-login") {
         const focus = page.locator(beforeRoot ? ".login-site" : ".oauth-rules");
