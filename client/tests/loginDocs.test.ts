@@ -91,3 +91,15 @@ test("CLI-197 the showcase publishes Levelwise and Hubertus Pilates with local p
     }
   }
 });
+
+test("CLI-197 the showcase publishes Valorians as a game with a local preview", () => {
+  const entries = JSON.parse(read("../public/built-with-dalan.json"));
+  const games = entries.filter((entry: { kind?: string; published: boolean }) => entry.kind === "game" && entry.published);
+  assert.deepEqual(games.map((game: { host: string }) => game.host), ["valorians.ir"]);
+  assert.equal(read("../dist" + games[0].image).slice(8, 12), "WEBP");
+  for (const lang of ["en", "fa"]) {
+    const copy = games[0][lang];
+    assert.ok(copy.name && copy.line && copy.alt);
+    assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
+  }
+});
