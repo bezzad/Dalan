@@ -36,6 +36,8 @@ async function demo(page: Page, lang: Lang) {
 async function openChat(page: Page, id: string, project: string, title = project) {
   await page.goto("/console/#projects");
   await expect(page.locator("#projects .project-row")).toHaveCount(5);
+  // a computer opens the first project by itself: let it finish, or its history is drawn beside ours
+  if (page.viewportSize()!.width > 760) await expect(page.locator("#messages .turn-line").first()).toBeVisible();
   await page.evaluate(s => (window as any).openSession(s), { id, cwd: "/home/me/" + project, project, title, account: "work", engine: "claude" });
   await expect(page.locator("#messages .turn-line").first()).toBeVisible();
   await page.evaluate(() => (window as any).onEvent({ t: "ctx", used: 62_000, max: 200_000 }));

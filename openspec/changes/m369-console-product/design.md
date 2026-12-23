@@ -94,3 +94,7 @@ small change if the owner wants it.
 
 In Settings > AI accounts the tick of the default account is grey on violet and hard to see: `.acct-pick .icon` in the console's
 `app.css` wins over the colour of `.acct-check`. Also an agent change.
+
+On a phone in Persian the back arrow of a chat's header points the wrong way: the mirror rule in `app.css` (`:dir(rtl)
+:is(#set-back, #btn-main, .set-row)`) leaves out `#btn-list`. The same small agent change can fix all three, then the pictures
+are made again.
