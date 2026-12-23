@@ -1,23 +1,44 @@
-// CLI-192: only publish real integrations. Project images live under client/public.
+// CLI-192, CLI-197: sign-in integrations and site previews share one public catalog.
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
 import type { AccountPolicy, MethodPolicy } from "./oauthPolicy.ts";
 import type { Lang } from "./pages.ts";
 
 type Copy = { line: string; use: string; note: string };
-type Entry = Record<Lang, Copy> & {
-  published: boolean; name: string; logo: string; host: string;
+type Listing = { published: boolean; host: string };
+type Site = Listing & Record<Lang, { name: string; label: string; line: string; alt: string }> & {
+  kind: "site"; image: string;
+};
+type Integration = Listing & Record<Lang, Copy> & {
+  kind?: "integration"; name: string; logo: string;
   account: AccountPolicy; method: MethodPolicy; section: string;
 };
 
 export async function showBuilt(target: HTMLElement, lang: Lang, go: (href: string) => void): Promise<void> {
   const response = await fetch("/built-with-dalan.json");
   if (!response.ok) return;
-  const entries: Entry[] = await response.json();
-  const shown = entries.filter(entry => entry.published === true && /^\/[\w-][\w./-]*$/.test(entry.logo)
-    && !entry.logo.includes("..") && /^[\w.-]+$/.test(entry.host) && /^[a-z-]+$/.test(entry.section));
-  if (!shown.length) return;
+  const entries: (Site | Integration)[] = await response.json();
+  const published = entries.filter(entry => entry.published === true && /^[\w.-]+$/.test(entry.host));
   const fa = lang === "fa";
+  const sites = published.filter((entry): entry is Site =>
+    entry.kind === "site" && /^\/showcase\/[\w-]+\.webp$/.test(entry.image));
+  if (sites.length) {
+    target.append(h("section", { class: "showcase-sites" }, h("h2", {}, fa ? "سایت‌ها" : "Sites"),
+      ...sites.map(site => {
+        const copy = site[lang];
+        return h("article", { class: "card" },
+          h("img", { src: site.image, alt: copy.alt, width: "1088", height: "600" }),
+          h("div", { class: "column" },
+            h("span", { class: "label" }, copy.label),
+            h("h3", {}, h("bdi", {}, copy.name)),
+            h("p", {}, copy.line),
+            linkButton("https:" + "//" + site.host, site.host, { external: true })));
+      })));
+  }
+
+  const shown = published.filter((entry): entry is Integration => entry.kind !== "site"
+    && /^\/[\w-][\w./-]*$/.test(entry.logo) && !entry.logo.includes("..") && /^[a-z-]+$/.test(entry.section));
+  if (!shown.length) return;
   target.append(h("section", { class: "built" }, h("h2", {}, fa ? "ساخته‌شده با دالان" : "Built with Dalan"),
     ...shown.map(entry => {
       const copy = entry[lang];

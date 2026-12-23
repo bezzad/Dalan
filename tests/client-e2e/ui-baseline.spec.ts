@@ -150,11 +150,18 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       if (entry.name === "dashboard-login")
         await page.route("**/api/oauth/clients", route => route.fulfill({ json: loginFixture() }));
       if (entry.name === "built")
-        await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [builtFixture] }));
+        await page.route("**/built-with-dalan.json", async route => {
+          const catalog = await (await route.fetch()).json();
+          await route.fulfill({ json: [...catalog, builtFixture] });
+        });
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
       await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
+      if (entry.name === "built") {
+        await page.locator(".showcase-sites img").evaluateAll(images =>
+          Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+      }
       if (entry.name === "authorize-app" && !beforeRoot) {
         await expect(page.locator(".consent .app-identity")).toContainText(consentAppName);
         await expect(page.locator(".app-identity img")).toBeVisible();

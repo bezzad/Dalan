@@ -43,6 +43,9 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 - **Width**: public pages up to `--page-width`. Inner pages (`main.wide`) up to 960px; a simple list or chat may stay narrow. Below that, a 16px side gutter. No sideways scroll on a phone.
 - **Page title row**: Back, the title, then the main action of the page as one primary button at the end (for example "New bot"), and Documentation after it on a list page (CLI-110).
 
+## Showcase (CLI-197)
+- Sites appear above bots in a two-column grid, stacked below 760px. Each `.card` holds a 1088×600 public home page WebP, a factual `.label`, name, short description and one external `linkButton` showing the host. Align buttons along the bottom of each row. Keep sign-in integrations in their own section.
+
 ## Cards, forms and lists
 - A section is a `card`: 1px line, round corners, `--surface`. One topic per card. On a desktop, settings cards may sit in two columns (`main.cols`).
 - In a standard card with a header icon, use `.card-head` for one row. Put the icon at the inline start and the title beside it, centered on the icon. Keep this layout in RTL, LTR and on narrow screens. Animated home page plan cards use their own illustration layout.

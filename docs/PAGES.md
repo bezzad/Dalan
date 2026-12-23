@@ -9,7 +9,7 @@ The host serves only the addresses in `src/Dalan.Host/ClientApp.cs` (`MapClientP
 | Address | Page | Notes |
 |---|---|---|
 | `/` | Landing | what Dalan does, plans, "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
-| `/showcase` | Showcase | listed bots (admin approved) and published sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-192) |
+| `/showcase` | Showcase | published sites with local previews and separate sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-197, CLI-192), then admin-approved bots (CLI-28) |
 | `/guide` | Guide | pick a plan: bot or site; buttons to Login with Dalan and the console guide (CLI-180) |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
