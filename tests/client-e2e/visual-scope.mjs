@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const casesByArea = {
-  public: ["home", "404", "guide-index", "console-product", "console-product-story", "console-product-case"],
+  public: ["home", "404", "guide-index", "console-product", "console-product-story", "console-product-case",
+    "console-product-home", "console-product-home-part", "console-product-showcase", "console-product-demo"],
   dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide", "login-guide", "login-examples"],
@@ -15,7 +16,7 @@ const casesByArea = {
 
 // Client modules outside these feature groups can affect more than one surface.
 const featurePaths = {
-  public: /^client\/src\/(public|consolePage|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
+  public: /^client\/src\/(public|consolePage|consoleDemo|fromDalan|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
   dashboard: /^client\/src\/(settings\/|(?:admin\w*|appPage|apps|builder|bots|agents|panels|siteStats)\.ts$)/,
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
   guides: /^client\/src\/(setup\w*|consoleGuide|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,

@@ -1,5 +1,6 @@
 import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
+import { consoleDemo } from "./consoleDemo.ts";
 import { h } from "./dom.ts";
 import { field } from "./field.ts";
 import { pendingStatus, readyView } from "./flow.ts";
@@ -106,6 +107,8 @@ function start(): void {
             { shot: "projects", tone: "blue", label: word("Second label", "برچسب دوم"), title: word("The next step", "قدم بعدی"),
               text: word("On a phone each step has its own picture.", "روی گوشی هر قدم عکس خودش را دارد."), points: [word("One point", "یک نکته")] },
           ], language.current)),
+        // CLI-205: the preview of the console a visitor operates (the showcase).
+        section(word("Console preview", "نمایش نمونه‌ی کنسول"), consoleDemo(language.current, value => language.number(value))),
         section(word("Notifications", "اعلان‌ها"),
           h("div", { class: "row wrap" },
             smallButton(word("Success", "موفقیت"), notify),

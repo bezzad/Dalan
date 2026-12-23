@@ -217,7 +217,7 @@ test("CLI-205 the threads move step by step; the waiting one starts after the ot
 
 test("CLI-205 a thread shows its model and why, and can be stopped and continued", () => {
   for (const lang of langs) {
-    const { demo, click, refs, states, w } = demoOf(lang);
+    const { demo, click, button, refs, states, w } = demoOf(lang);
     click(w.send);
     press(refs()[1]!);
     const detail = () => seenText(byClass(demo, "console-thread")[0]!);
@@ -230,7 +230,7 @@ test("CLI-205 a thread shows its model and why, and can be stopped and continued
     click(w.next);
     click(w.next);
     click(w.next);
-    click(w.next);
+    assert.equal(button(w.next), undefined, "only the stopped thread is left, and it does not move on its own");
     assert.equal(states()[0], w.stopped, "a stopped thread does not move");
     assert.equal(states()[3], w.blocked);
     click(w.resume);

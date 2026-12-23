@@ -9,9 +9,9 @@ description in `client/src/heads.ts` (CLI-203); the host puts them in the page s
 
 | Address | Page | Notes |
 |---|---|---|
-| `/` | Landing | what Dalan does, plans, "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
+| `/` | Landing | what Dalan does, the three products (bots, sites, console), a part about the console (CLI-201), "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
 | `/console` | Dalan Console, the product page: what it does as a scroll story, a real case, safety, the start; its button opens `/guide/console` (CLI-199) | `consolePage.ts`, with `story.ts` and `shots.ts`; the header, the footer |
-| `/showcase` | Showcase | titled “Built by our customers”; equal cards under Sites and Games with local previews, separate sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-197, CLI-192), then admin-approved bots (CLI-28) |
+| `/showcase` | Showcase | titled “Built by our customers”; equal cards under Sites and Games with local previews, separate sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-197, CLI-192), then admin-approved bots (CLI-28); last, apart from the customers' work, Dalan's own console with real pictures and an operable preview (`fromDalan.ts`, `consoleDemo.ts`, CLI-202, CLI-205) |
 | `/guide` | Guide | pick a plan: bot or site; buttons to Login with Dalan and the console guide (CLI-180) |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |

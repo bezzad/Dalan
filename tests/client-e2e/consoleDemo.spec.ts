@@ -1,0 +1,113 @@
+// Rules: CLI-26, CLI-201, CLI-202, CLI-205
+// In a real browser: the console as the third product on the home page, and the preview of the showcase: it works with
+// touch and keyboard, asks no server, stays still with reduced motion and fits a 320px phone.
+import { expect, test, type Page } from "@playwright/test";
+
+async function open(page: Page, path: "/" | "/showcase", lang: "en" | "fa", theme: "light" | "dark" = "light"): Promise<void> {
+  await page.addInitScript(([l, t]) => {
+    localStorage.setItem("dalan.lang", l!);
+    localStorage.setItem("dalan.theme", t!);
+    localStorage.setItem("dalan.consent", "required");
+  }, [lang, theme]);
+  await page.context().addCookies([{ name: "guest", value: "1", url: "http://localhost:4173" }]);
+  await page.goto(path);
+  await expect(page.locator(path === "/" ? ".hero h2" : ".from-dalan h2")).toBeVisible();
+}
+
+const words = {
+  en: { send: "Send the request", next: "Next step", working: "Working", done: "Done", blocked: "Blocked", personal: /Personal/ },
+  fa: { send: "ارسال درخواست", next: "گام بعد", working: "در حال کار", done: "تمام شد", blocked: "منتظر پیش‌نیاز", personal: /شخصی/ },
+} as const;
+
+/** Nothing in the part is cut at an edge, and the page does not scroll sideways. */
+async function fits(page: Page, part: string): Promise<void> {
+  const width = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  expect(await page.locator(`${part} :is(h2, h3, h4, p, li, button, a.button, figure)`).evaluateAll((items, max) => items.filter(item => {
+    const box = item.getBoundingClientRect();
+    return box.width > 1 && (box.left < -1 || box.right > max + 1);
+  }).map(item => item.className || item.textContent), width)).toEqual([]);
+}
+
+for (const lang of ["en", "fa"] as const) {
+  const w = words[lang];
+
+  for (const [width, columns] of [[320, 1], [390, 1], [1280, 3]] as const) {
+    test(`CLI-26 the three products at ${width}px stand in ${columns} column(s), with nothing cut (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, "/", lang);
+      const cards = page.locator("#plans .product");
+      await expect(cards).toHaveCount(3);
+      const boxes = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+      expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(columns === 3 ? 1 : 3);
+      expect(new Set(boxes.map(box => Math.round(box.width))).size).toBe(1);
+      if (columns === 3) {
+        // The titles, the pictures and the buttons share their lines.
+        for (const part of ["h3", ".traffic", "a.button"]) {
+          const tops = await cards.locator(part).evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().top)));
+          expect(new Set(tops).size, part).toBe(1);
+        }
+      }
+      for (const box of await page.locator("#plans .box").all()) {
+        expect(await box.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      }
+      await fits(page, "#plans");
+      await fits(page, ".console-part");
+    });
+  }
+
+  test(`CLI-109 a click on the console card opens /console (${lang})`, async ({ page }) => {
+    await open(page, "/", lang);
+    await page.locator("#plans .product").nth(2).locator(".hub").scrollIntoViewIfNeeded();
+    const hub = (await page.locator("#plans .product").nth(2).locator(".hub").boundingBox())!;
+    await page.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
+    await expect(page).toHaveURL(/\/console$/);
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`CLI-202 CLI-205 the preview at 320px: one request, four threads, another account (${lang}, ${theme})`, async ({ page }) => {
+      const asked: string[] = [];
+      await page.setViewportSize({ width: 320, height: 740 });
+      await open(page, "/showcase", lang, theme);
+      await page.locator("button.jump").click();
+      await expect(page.locator(".from-dalan h2")).toBeInViewport();
+      const demo = page.locator(".console-demo");
+      await demo.scrollIntoViewIfNeeded();
+      page.on("request", request => { if (request.url().includes("/api/")) asked.push(request.url()); });
+      await demo.getByRole("button", { name: w.send }).click();
+      const states = demo.locator(".console-ref .console-state");
+      await expect(states).toHaveText([w.working, w.working, w.working, w.blocked]);
+      for (let i = 0; i < 6; i++) await demo.getByRole("button", { name: w.next }).click();
+      await expect(states).toHaveText([w.done, w.done, w.done, w.done]);
+      await expect(demo.locator(".console-result")).toBeVisible();
+      const account = demo.locator(".console-account");
+      await account.click();
+      await fits(page, ".from-dalan");
+      await demo.locator(".console-account-option").filter({ hasText: w.personal }).click();
+      await expect(account).toContainText(w.personal);
+      await expect(demo.locator(".console-moved")).toBeVisible();
+      await fits(page, ".from-dalan");
+      expect(asked).toEqual([]);
+    });
+  }
+
+  test(`CLI-205 the preview works with the keyboard alone, and nothing animates with reduced motion (${lang})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "/showcase", lang);
+    const demo = page.locator(".console-demo");
+    await demo.getByRole("button", { name: w.send }).focus();
+    await page.keyboard.press("Enter");
+    // The focus goes on to the next step, so one key walks the whole story.
+    await expect(demo.getByRole("button", { name: w.next })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(demo.locator(".console-steps li[data-state=done]")).toHaveCount(1);
+    await demo.locator(".console-account").focus();
+    await page.keyboard.press("Enter");
+    await expect(demo.locator(".console-account-option[aria-pressed=true]")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(demo.locator(".console-accounts")).toBeHidden();
+    await expect(demo.locator(".console-account")).toBeFocused();
+    await expect(demo.getByRole("status")).toHaveText(/\S/);
+    expect(await page.locator(".console-demo").evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+}

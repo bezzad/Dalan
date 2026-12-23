@@ -94,7 +94,7 @@ The showcase SHALL have, after the customers' sites, games, bots and integration
 - **THEN** the page scrolls to the part
 
 ### Requirement: CLI-205 A preview of the console a visitor can operate
-The showcase's console part SHALL have a preview that the visitor operates: one request is sent in the main chat of a project and split into threads that work at the same time, with one that waits for the others; each thread shows its state, steps, model and why that model; a thread can be stopped and continued; and the account of the chat can be switched. It SHALL use the words of the real console and made-up data, say that it is a demo, ask the server for nothing and need no login. Every control SHALL be a real button, each change SHALL be told to a screen reader, and nothing SHALL move by itself.
+The showcase's console part SHALL have a preview the visitor operates, in the words of the real console: threads made from one request, each thread's model and why, and the account of the chat. It SHALL use made-up data, say it is a demo, ask the server for nothing, work with touch, keyboard and screen reader, and never move by itself.
 
 #### Scenario: One request, four threads
 - **WHEN** the visitor sends the request
@@ -299,6 +299,6 @@ The texts a beginner reads (landing, about, FAQ, plans, what you get, security l
 - **WHEN** the beginner texts are read in Persian or English
 - **THEN** none says "long polling", "getUpdates", "relay", "tunnel", "public IP", "connects out", "outgoing", "proxy", "hash", "rate limit", "proof of work", "Web Push", "subdomain" or "agent"; they say "no server to buy and no modem setup" instead
 
-#### Scenario: The three products
+#### Scenario: Bots and sites
 - **WHEN** the hero, the closing call, the page description and the app manifest are read
 - **THEN** they name bots, sites and the console, not bots alone

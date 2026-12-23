@@ -112,12 +112,12 @@ export const about: Record<Lang, { title: string; text: string }[]> = {
 /** CLI-26, CLI-136: the hero at the top of the landing page: a few words, like ngrok's (owner, 2026-11-29). `glow` is drawn in the accent on its own line. */
 export const hero: Record<Lang, { title: string; glow: string; text: string }> = {
   fa: {
-    title: "بات و سایت شما،",
+    title: "بات، سایت و کنسول شما،",
     glow: "آنلاین از خانه",
     text: "رایگان. بدون سرور، بدون تنظیم مودم.",
   },
   en: {
-    title: "Your bot and site,",
+    title: "Your bot, site and console,",
     glow: "online from home",
     text: "Free. No server, no modem setup.",
   },
@@ -126,24 +126,29 @@ export const hero: Record<Lang, { title: string; glow: string; text: string }> =
 /** `branches`: the traffic splits in two below Dalan; `frame` names the place both branches run in. */
 export interface Product {
   label: string; title: string; text: string; soon: boolean; from: string; guards: string[];
-  /** CLI-26: "Get started" opens the guide of this plan (CLI-38). */
-  guide: "/guide/bot" | "/guide/site";
+  /** CLI-26, CLI-109: where the card and its "Get started" go: the plan's guide, or the console's own page (CLI-199). */
+  href: "/guide/bot" | "/guide/site" | "/console";
   branches: { via: string; to: string }[]; frame: string;
 }
 
-/** CLI-26: the plans: the product cards and the words of their traffic pictures. Both are built (CLI-39). */
+/** CLI-26: the products: their cards and the words of their traffic pictures. All are built (CLI-39). */
 export const products: Record<Lang, Product[]> = {
   fa: [
-    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "بات روی کامپیوتر شما اجرا می‌شود و به پیام‌های کاربران در دالان پاسخ می‌دهد. می‌توانید بات تلگرام خود را بدون تغییر در کد روی دالان اجرا کنید. کافی است آدرس سرور را به آدرس دالان تغییر دهید.", soon: false, guide: "/guide/bot",
+    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "بات روی کامپیوتر شما اجرا می‌شود و به پیام‌های کاربران در دالان پاسخ می‌دهد. می‌توانید بات تلگرام خود را بدون تغییر در کد روی دالان اجرا کنید. کافی است آدرس سرور را به آدرس دالان تغییر دهید.", soon: false, href: "/guide/bot",
       from: "کاربران تأییدشده", branches: [{ via: "پیام", to: "@shop_bot" }, { via: "پیام", to: "@game_bot" }], frame: "کامپیوتر شما · در خانه", guards: ["جلوگیری از سوءاستفاده", "بررسی امنیتی پیش از ارسال پیامک", "ثبت گزارش ورودها"] },
-    { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "برنامه‌ی رابط دالان را روی کامپیوترتان نصب کنید تا همه بتوانند سایت شما را با یک آدرس ثابت باز کنند.", soon: false, guide: "/guide/site",
+    { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "برنامه‌ی رابط دالان را روی کامپیوترتان نصب کنید تا همه بتوانند سایت شما را با یک آدرس ثابت باز کنند.", soon: false, href: "/guide/site",
       from: "بازدیدکنندگان", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "کامپیوتر شما", guards: ["آدرس امن (HTTPS)", "آدرس ثابت", "ثبت گزارش ورودها"] },
+    // CLI-200: only what the console really does (openspec change m369, design.md section 1).
+    { label: "کنسول", title: "دستیارها و کامپیوترتان، از هر جا", text: "ابزاری بر پایه‌ی هوش مصنوعی برای مدیریت هوشمند دستیارها و کنترل کامپیوترتان از راه دور: از گوشی کار را به Claude یا Codex بسپارید و در ترمینال دستور اجرا کنید.", soon: false, href: "/console",
+      from: "گوشی شما", branches: [{ via: "کارها", to: "هوش مصنوعی" }, { via: "دستور", to: "ترمینال" }], frame: "کامپیوتر شما", guards: ["ورود با کلید عبور", "آدرس امن (HTTPS)", "قفل به همین کامپیوتر"] },
   ],
   en: [
-    { label: "Bots", title: "A passage between users and your bot", text: "Your bot runs on your computer and replies to messages in Dalan. You can run your Telegram bot on Dalan with no code change. Just use Dalan's server address.", soon: false, guide: "/guide/bot",
+    { label: "Bots", title: "A passage between users and your bot", text: "Your bot runs on your computer and replies to messages in Dalan. You can run your Telegram bot on Dalan with no code change. Just use Dalan's server address.", soon: false, href: "/guide/bot",
       from: "Verified users", branches: [{ via: "messages", to: "@shop_bot" }, { via: "messages", to: "@game_bot" }], frame: "Your computer · at home", guards: ["Abuse limits", "Robot check before SMS", "Login log"] },
-    { label: "Sites", title: "A site on your computer, at a fixed address", text: "Install the Dalan program on your computer to make your site available to everyone at a fixed address.", soon: false, guide: "/guide/site",
+    { label: "Sites", title: "A site on your computer, at a fixed address", text: "Install the Dalan program on your computer to make your site available to everyone at a fixed address.", soon: false, href: "/guide/site",
       from: "Visitors", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "Your computer", guards: ["Safe address (HTTPS)", "Fixed address", "Login log"] },
+    { label: "Console", title: "Your assistants and computer, anywhere", text: "An AI-first tool that manages your AI assistants smartly and controls your computer remotely: hand work to Claude or Codex from your phone and run commands in a terminal.", soon: false, href: "/console",
+      from: "Your phone", branches: [{ via: "tasks", to: "AI" }, { via: "commands", to: "terminal" }], frame: "Your computer", guards: ["Passkey login", "Safe address (HTTPS)", "Locked to its computer"] },
   ],
 };
 
@@ -252,16 +257,38 @@ export const demoSite: Record<Lang, { name: string; pages: { label: string; path
 
 /** CLI-26: the closing call of the landing page. */
 export const closing: Record<Lang, { title: string; glow: string; text: string }> = {
-  fa: { title: "همین حالا شروع کنید", glow: "بات یا سایت خود را آنلاین کنید", text: "وارد شوید و اولین بات یا سایت خود را بسازید، یا نمونه‌کارها را ببینید." },
-  en: { title: "Your turn", glow: "Put your bot or site online", text: "Log in and make your first bot or site, or look at the bots in the showcase." },
+  fa: { title: "همین حالا شروع کنید", glow: "بات، سایت یا کنسول خود را راه بیندازید", text: "وارد شوید و اولین بات یا سایت خود را بسازید، کنسول را نصب کنید یا نمونه‌کارها را ببینید." },
+  en: { title: "Your turn", glow: "Start your bot, site or console", text: "Log in and make your first bot or site, install the console, or look at the showcase." },
+};
+
+/** CLI-201: the part about Dalan Console, right after the products. Every point is from the table of what works (m369). */
+export const consolePart: Record<Lang, { title: string; points: string[]; more: string }> = {
+  fa: {
+    title: "دستیارهای هوش مصنوعی خود را از هر جا هدایت کنید",
+    points: [
+      "کار را از گوشی بسپارید؛ چند ترد آن را هم‌زمان پیش می‌برند",
+      "از Claude، Codex یا مدل محلی استفاده کنید و حساب گفت‌وگو را عوض کنید",
+      "ترمینال کامپیوترتان در مرورگر است و فقط با کلید عبور شما باز می‌شود",
+    ],
+    more: "آشنایی با کنسول",
+  },
+  en: {
+    title: "Run your AI assistants from anywhere",
+    points: [
+      "Hand work over from your phone, and threads move it at the same time",
+      "Use Claude, Codex or a local model, and switch the account of a chat",
+      "Your computer's terminal is in the browser, behind your passkey",
+    ],
+    more: "About the console",
+  },
 };
 
 /** CLI-26: the small labels above the landing sections and the words of the footer. */
 export const labels: Record<Lang, Record<"plans" | "plansTitle" | "getStarted" | "offers" | "offersTitle" | "why" | "security" | "soon" | "resources" | "product" | "start" | "console" | "consoleName", string>> = {
-  fa: { plans: "محصولات ما", plansTitle: "چه چیزی را می‌خواهید آنلاین کنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "هر آنچه برای ارتباط کاربران با کامپیوتر شما لازم است",
+  fa: { plans: "محصولات ما", plansTitle: "با کامپیوتر خودتان چه می‌خواهید بکنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "هر آنچه برای ارتباط کاربران با کامپیوتر شما لازم است",
     why: "چرا دالان؟", security: "امنیت، از همان ابتدا", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "شروع کنید (رایگان)",
     console: "کنسول", consoleName: "کنسول دالان" },
-  en: { plans: "Our products", plansTitle: "What do you want to put online?", getStarted: "Get started", offers: "What you get", offersTitle: "Everything to bring users to your computer",
+  en: { plans: "Our products", plansTitle: "What do you want to do with your computer?", getStarted: "Get started", offers: "What you get", offersTitle: "Everything to bring users to your computer",
     why: "Why Dalan", security: "Security from day one", soon: "Soon", resources: "Resources", product: "Product", start: "Get started (free)",
     console: "Console", consoleName: "Dalan Console" },
 };

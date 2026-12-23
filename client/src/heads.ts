@@ -11,8 +11,8 @@ export interface PageHead {
 
 export const heads: Record<string, PageHead> = {
   "/": {
-    fa: { title: "دالان | بات و سایت روی کامپیوتر خودتان", description: "بات یا سایت خود را روی کامپیوتر خانه اجرا کنید و با یک آدرس ثابت در دسترس همه قرار دهید؛ بدون خرید سرور." },
-    en: { title: "Dalan | Bots and sites on your own computer" },
+    fa: { title: "دالان | بات، سایت و کنسول روی کامپیوتر خودتان", description: "بات و سایت خود را از کامپیوتر خانه آنلاین کنید و با کنسول دالان دستیارهای هوش مصنوعی‌تان را از گوشی هدایت کنید." },
+    en: { title: "Dalan | Bots, sites and a console on your own computer" },
   },
   "/console": {
     fa: { title: "کنسول دالان | هوش مصنوعی و ترمینال کامپیوترتان روی گوشی", description: "از مرورگر گوشی کار را به Claude، Codex یا مدل محلی بسپارید، چند پروژه را هم‌زمان پیش ببرید و با ترمینال، خطای برنامه‌های روی کامپیوتر خودتان را رفع کنید." },
@@ -20,7 +20,7 @@ export const heads: Record<string, PageHead> = {
     image: "/console-shots/desktop-threads-fa-light.webp",
   },
   "/showcase": {
-    fa: { title: "نمونه‌کارها | دالان", description: "سایت‌ها، بازی‌ها و بات‌هایی که کاربران دالان ساخته‌اند و از کامپیوتر خودشان اجرا می‌کنند." },
+    fa: { title: "نمونه‌کارها | دالان", description: "سایت‌ها، بازی‌ها و بات‌هایی که کاربران دالان ساخته‌اند، و کنسول دالان با یک نمونه‌ی نمایشی که خودتان امتحان می‌کنید." },
     en: { title: "Built by our customers | Dalan" },
   },
   "/guide": {
