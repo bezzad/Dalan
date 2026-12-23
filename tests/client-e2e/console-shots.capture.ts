@@ -142,7 +142,7 @@ for (const shot of shots) for (const lang of ["en", "fa"] as const) for (const t
     test.skip(info.project.name !== shot.device, "The other device");
     test.skip(shot.name.startsWith("passkey-") && !(gates && existsSync(gates)), "Build the passkey pages with gate-fixtures first");
     await page.clock.setFixedTime(new Date(NOW * 1000));
-    await context.addCookies([{ name: "live", value: "1", url: info.project.use.baseURL! }]);
+    await context.addCookies(["full", "live"].map(name => ({ name, value: "1", url: info.project.use.baseURL! })));
     await page.addInitScript(([l, th]) => {
       localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); localStorage.setItem("dalan.consent", "required");
     }, [lang, theme]);
