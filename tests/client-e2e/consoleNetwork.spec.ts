@@ -1,4 +1,4 @@
-// Rules: CON-437, CON-438, CON-440, CON-431, CON-432, CON-433, CON-434, CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
+// Rules: CON-444, CON-437, CON-438, CON-440, CON-431, CON-432, CON-433, CON-434, CON-427, CON-428, CON-358, CON-425, CON-426, CON-338, CON-339, CON-340, CON-341, CON-345, CON-346, CON-347, CON-355, CON-356, CON-357, CON-359, CON-363, CON-364, CON-365, CON-366, CON-367, CON-368, CON-369, CON-370
 import { expect, test } from "@playwright/test";
 
 for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
@@ -40,7 +40,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await expect(badge).toHaveClass(/ok/);
     await expect(rows.first().locator(".status-pill")).toHaveText(lang === "fa" ? "در حال استفاده" : "In use");
     await expect(page.locator("#network-indicator")).toBeVisible();
-    // CON-355, CON-359: on a phone every row has one shape, also the one in use with its Reset
+    // CON-355, CON-359: on a phone every row has one shape, also the one in use
     state = "retrying";
     await page.evaluate(() => (window as any).networkPoll());
     await expect(badge).toContainText(lang === "fa" ? "۳" : "3");
@@ -55,7 +55,7 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     state = "green";
     await page.evaluate(() => (window as any).networkPoll());
     // Use moves the route; every action ends in a toast
-    await rows.nth(1).locator("[data-act=use]").click();
+    await rows.nth(1).locator(".net-power").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "b" });
     await expect(page.locator(".toast.ok").last()).toBeVisible();
     // sing-box only by the owner's own button
@@ -212,11 +212,13 @@ for (const lang of ["fa", "en"]) for (const theme of ["dark", "light"]) {
     await page.evaluate(() => (window as any).networkPoll());
     await expect(page.locator("#network-status")).toContainText(lang === "fa" ? "کنسول پاسخ نمی‌دهد" : "Console not answering");
     down = false;
-    // CON-364: while a Use has no answer, New and Stop still work
+    // CON-364: while a start has no answer, New and stop still work
+    status.state = "green";
+    await page.evaluate(() => (window as any).networkPoll());
     hold = true;
-    await page.locator("#network-list .net-row").nth(1).locator("[data-act=use]").click();
+    await page.locator("#network-list .net-row").nth(1).locator(".net-power").click();
     await expect.poll(() => sent.some(b => b.action === "use" && b.id === "b")).toBe(true);
-    await page.locator("#network-list .net-row").nth(0).locator("[data-act=use]").click();
+    await page.locator("#network-list .net-row").nth(0).locator(".net-power").click();
     await expect.poll(() => sent.some(b => b.action === "use" && b.id === "")).toBe(true);
     await expect(page.locator("#network-new")).toBeEnabled();
     await page.locator("#network-new").click();
@@ -380,6 +382,7 @@ const HEAD: Record<string, { tone: string, en: string, fa: string }> = {
   partial: { tone: "warn", en: "Only Claude works", fa: "فقط Claude کار می‌کند" },
   noai: { tone: "bad", en: "No AI works", fa: "هوش مصنوعی کار نمی‌کند" },
 };
+const POWER: Record<string, string> = { off: "play", failed: "play", orange: "connecting", retrying: "connecting" };
 const works = (name: string) => ({ name, state: "ok", host: name === "claude" ? "api.anthropic.com" : "chatgpt.com", code: 405 });
 const AI: Record<string, any[]> = { green: [works("claude"), works("codex")], partial: [works("claude"), { ...works("codex"), state: "region", code: 403 }],
   noai: [{ ...works("claude"), state: "access", code: 403 }, { ...works("codex"), state: "none", code: 0 }] };
@@ -414,7 +417,9 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
         !e.children.length && e.textContent!.trim() === words && e.getClientRects().length).length, want[lang]), name).toBe(1);
       await expect(card.locator("#network-status, #network-active, .net-status")).toHaveCount(0);
       await expect(card.locator(".set-sec")).toHaveCount(3);
-      await expect(card.locator(".net-reset")).toHaveCount(name === "off" ? 0 : 1);
+      // CON-444: one button; a red stop only while the tunnel runs, never for a route that stopped
+      await expect(rows.first().locator(".net-power")).toHaveAttribute("data-state", POWER[name] ?? "stop");
+      await expect(rows.nth(1).locator(".net-power")).toHaveAttribute("data-state", "play");
       await expect(rows.first().locator(".net-reason")).toBeVisible({ visible: ["blocked", "failed", "partial", "noai"].includes(name) });
       for (const [width, height] of [[320, 740], [390, 844], [1280, 800]]) {
         await page.setViewportSize({ width, height });
@@ -450,8 +455,6 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     expect(await say("green", true)).toBe("");
     // no card around the boxes, as on the other settings pages
     await expect(card).toHaveCSS("border-top-width", "0px");
-    await rows.first().locator(".net-reset").click();
-    await expect.poll(() => sent.at(-1)).toEqual({ action: "reset" });
     // CON-358: one plain sentence, in the page's direction
     await page.locator("#network-new").click();
     await page.locator("#network-name").fill("Phone");
@@ -528,7 +531,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     await expect(page.locator(".toast.error")).toHaveCount(0);
     const row = page.locator("#network-list [data-key=x]");
     await expect(row.locator(".net-need")).toContainText(fa ? "به Xray نیاز دارد" : "needs Xray");
-    await expect(row.locator("[data-act=use]")).toHaveCount(0);
+    await expect(row.locator(".net-power")).toHaveCount(0);
     await expect(page.locator("#network-list .net-on")).toHaveAttribute("data-key", "a");
     await fits();
     await shot("missing");
@@ -548,7 +551,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     await expect(program("xray")).toContainText("Xray 26.11.9");
     await expect(install).toHaveText(fa ? "به‌روزرسانی Xray" : "Update Xray");
     await expect(row.locator(".net-need")).toHaveCount(0);
-    await row.locator("[data-act=use]").click();
+    await row.locator(".net-power").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "x" });
     await expect(row).toHaveClass(/net-on/);
 
@@ -561,7 +564,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     await dialog.locator("button").click();
     expect(sent.some(b => b.action === "remove")).toBe(false);
     // idle: it asks, names the connections that need it, and they stay
-    await row.locator("[data-act=use]").click();
+    await row.locator(".net-power").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "" });
     await remove("xray").click();
     await expect(dialog).toContainText(fa ? "برلین" : "Berlin");
@@ -600,7 +603,7 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     const row = page.locator("#network-list [data-key=x]");
     await expect(row.locator(".net-need .note")).toHaveText(says);
     await expect(row.locator(".net-program")).toHaveText(fa ? "به‌روزرسانی Xray" : "Update Xray");
-    await expect(row.locator("[data-act=use]")).toHaveCount(0);
+    await expect(row.locator(".net-power")).toHaveCount(0);
     // a new link: the form and the toast say the same
     await page.locator("#network-new").click();
     await page.locator("#network-name").fill("Phone");
@@ -613,6 +616,143 @@ for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"])
     await row.locator(".net-program").click();
     await expect.poll(() => sent.at(-1)).toEqual({ action: "update", program: "xray" });
     await expect(row.locator(".net-need")).toHaveCount(0);
-    await expect(row.locator("[data-act=use]")).toBeVisible();
+    await expect(row.locator(".net-power")).toBeVisible();
+  });
+}
+
+for (const lang of ["fa", "en"] as const) for (const theme of ["dark", "light"]) {
+  test(`CON-444 one button starts, cancels and stops a connection ${lang} ${theme}`, async ({ page }) => {
+    const fa = lang === "fa";
+    const NAMES = { play: fa ? "وصل کردن" : "Connect", cancel: fa ? "در حال اتصال؛ برای لغو بزنید" : "Connecting, press to cancel",
+      wait: fa ? "در حال اتصال" : "Connecting", stop: fa ? "توقف" : "Stop" };
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.addInitScript(([l, th]) => {
+      localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th);
+    }, [lang, theme]);
+    const sent: any[] = [];
+    let active = "", state = "off", refuse = false, held = false, answer = () => {}, hold = false;
+    const profiles = [{ id: "a", name: "Office", type: "v2ray", kind: "vless" }, { id: "b", name: fa ? "سرور خانه" : "Home VPS", type: "ssh", kind: "ssh" }];
+    await page.route("**/api/network", async route => {
+      const body = route.request().postDataJSON(), action = body?.action;
+      if (action === "log") return route.fulfill({ json: { lines: [] } });
+      if (action) sent.push(body);
+      if (action === "use" && refuse) return route.fulfill({ status: 400, json: { error: "net_profile" } });
+      if (action === "use" && hold) await new Promise<void>(done => { answer = done; held = true; });
+      if (action === "use") { active = body.id; state = active ? "orange" : "off"; }
+      if (action === "reset") state = "orange";
+      return route.fulfill({ json: { mode: active ? "v2ray" : "off", state, attempt: 2, ms: state === "green" ? 120 : null, version: "1.14.10", active, profiles, max: 0,
+        ai: AI[state] || [], reason: state === "failed" ? { count: 5, code: 1, line: "i/o timeout" } : null } });
+    });
+    await page.goto("/console/#settings/network");
+    const rows = page.locator("#network-list .net-row"), a = rows.nth(0).locator(".net-power"), b = rows.nth(1).locator(".net-power");
+    await expect(rows).toHaveCount(2);
+    const is = async (button: typeof a, shown: string, name: string) => {
+      await expect(button).toHaveAttribute("data-state", shown);
+      await expect(button).toHaveAttribute("aria-label", name);
+      await expect(button).toHaveAttribute("title", name);
+      await expect(button).toHaveText("");
+    };
+    const now = async (next: string) => { state = next; await page.evaluate("networkPoll()"); };
+    const red = () => a.evaluate(e => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--danger)"; e.append(probe);
+      const same = getComputedStyle(e).color === getComputedStyle(probe).color;
+      probe.remove();
+      return same;
+    });
+    // one button of the row's size at the end edge, in every state, with nothing out of the screen
+    const shape = async (name: string) => {
+      for (const [width, height] of [[320, 740], [740, 360], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const at = await rows.evaluateAll(list => list.map(row => {
+          const box = (s: string) => row.querySelector(s)!.getBoundingClientRect(), rtl = document.dir === "rtl";
+          const power = box(".net-power"), other = box(".net-delete");
+          return { count: row.querySelectorAll(".net-power").length, end: rtl ? power.left : power.right, w: power.width - other.width, h: power.height - other.height,
+            line: (power.top + power.bottom - other.top - other.bottom) / 2, last: rtl ? power.right <= other.left : power.left >= other.right,
+            words: [...row.querySelectorAll(".net-acts button")].map(e => e.textContent).join("") };
+        }));
+        for (const r of at) {
+          expect(r, `${name} ${width}`).toMatchObject({ count: 1, last: true, words: "" });
+          for (const d of [r.w, r.h, r.line, r.end - at[0].end]) expect(Math.abs(d), `${name} ${width}`).toBeLessThanOrEqual(1);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.screenshot({ path: `test-results/session-card/network-power-${name}-${lang}-${theme}-320.png`, fullPage: true, animations: "disabled" });
+    };
+    await is(a, "play", NAMES.play);
+    await is(b, "play", NAMES.play);
+    await shape("off");
+    // the play triangle points to the right in both directions: a media sign, not an arrow of the page
+    expect(await a.locator("svg").evaluate(e => getComputedStyle(e).transform)).toBe("none");
+
+    // a press: connecting, off until the console answers
+    hold = true;
+    await a.click();
+    await is(a, "connecting", NAMES.wait);
+    await expect(a).toBeDisabled();
+    await expect(a).toHaveAttribute("aria-busy", "true");
+    await is(b, "play", NAMES.play);
+    await expect.poll(() => held).toBe(true);
+    hold = false; answer();
+    expect(sent.at(-1)).toEqual({ action: "use", id: "a" });
+    // the console connects: the ring stays and a press cancels
+    await is(a, "connecting", NAMES.cancel);
+    await expect(a).toBeEnabled();
+    await expect(a).toHaveAttribute("aria-busy", "true");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await a.locator("span").evaluate(e => getComputedStyle(e).animationName)).toBe("none");
+    await shape("connecting");
+    await a.click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "" });
+    await is(a, "play", NAMES.play);
+
+    // connected by the check only, in place: a red stop
+    await a.click();
+    await is(a, "connecting", NAMES.cancel);
+    state = "green";   // no press and no reload: the page follows by itself
+    await is(a, "stop", NAMES.stop);
+    await expect(a).not.toHaveAttribute("aria-busy", "true");
+    expect(await red()).toBe(true);
+    await shape("connected");
+
+    // a refused start of another one: its reason in a toast, and the one that runs stays
+    refuse = true;
+    await b.click();
+    await expect(page.locator(".toast.error").last()).toBeVisible();
+    await is(b, "play", NAMES.play);
+    await is(a, "stop", NAMES.stop);
+    refuse = false;
+    // the switch
+    await b.click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "b" });
+    await is(b, "connecting", NAMES.cancel);
+    await is(a, "play", NAMES.play);
+    await a.click();
+    await is(a, "connecting", NAMES.cancel);
+
+    // the tunnel runs but no AI answers: stop, with the reason and no Connected
+    const reason = rows.nth(0).locator(".net-reason");
+    await now("noai");
+    await is(a, "stop", NAMES.stop);
+    await expect(reason).toBeVisible();
+    await expect(page.locator("#network-status .status-pill")).toHaveClass(/bad/);
+    await now("retrying");
+    await is(a, "connecting", NAMES.cancel);
+    // the route stopped: play with the reason, and a press starts it from zero
+    await now("failed");
+    await is(a, "play", NAMES.play);
+    await expect(reason).toContainText("i/o timeout");
+    await expect(reason).not.toContainText(fa ? "اتصال دوباره" : "Reset");
+    await shape("failed");
+    await a.click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "reset" });
+    await is(a, "connecting", NAMES.cancel);
+    await now("green");
+    await a.click();
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "use", id: "" });
+    await is(a, "play", NAMES.play);
+    await expect(page.locator(".net-reset, #network-list [data-act]")).toHaveCount(0);
   });
 }
