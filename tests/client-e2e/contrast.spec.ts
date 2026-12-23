@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { appFixture, appId, appPath } from "./oauth-fixture";
 
 const origin = "http://localhost:4173";
-const paths = ["/", "/guide", "/guide/bot", "/guide/site", "/guide/login", "/guide/console", "/faq", "/showcase", "/about", "/contact", "/changelog", "/privacy"];
+const paths = ["/", "/console", "/guide", "/guide/bot", "/guide/site", "/guide/login", "/guide/console", "/faq", "/showcase", "/about", "/contact", "/changelog", "/privacy"];
 const loggedIn = [appPath, "/dashboard/apps", "/dashboard/bots", "/guide/bot", "/guide/console"];
 const minRatio = 4.5;
 
