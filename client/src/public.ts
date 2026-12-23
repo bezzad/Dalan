@@ -360,7 +360,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     }
     case "showcase": {
       const catalog = h("div", { class: "showcase-catalog" });
-      body.append(h("h2", { class: "title" }, t("showcase")), catalog,
+      body.append(h("h2", { class: "title" }, t("showcaseTitle")), catalog,
         h("h2", {}, lang === "fa" ? "بات‌ها" : "Bots"));
       showcase(body);
       void showBuilt(catalog, lang, context.go).catch(failed);

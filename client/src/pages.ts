@@ -158,7 +158,7 @@ export const offers: Record<Lang, OfferGroup[]> = {
       { text: "پشتیبانی از دکمه، منوی دستورها، فایل، پیام سنجاق‌شده و ویرایش پیام" },
       { text: "نمایش وضعیت اتصال بات و نشان «تحویل نشد»" },
       { text: "اعلان پیام‌های جدید برای کاربران" },
-      { text: "معرفی بات شما به کاربران جدید در ویترین" },
+      { text: "معرفی بات شما به کاربران جدید در نمونه‌کارها" },
     ] },
     { title: "کاربران و امنیت", text: "کاربران واقعی، بدون نیاز به ساخت سیستم ورود.", items: [
       { text: "کاربران تأییدشده با گیت‌هاب، ایمیل یا کد پیامکی" },
@@ -251,7 +251,7 @@ export const demoSite: Record<Lang, { name: string; pages: { label: string; path
 
 /** CLI-26: the closing call of the landing page. */
 export const closing: Record<Lang, { title: string; glow: string; text: string }> = {
-  fa: { title: "همین حالا شروع کنید", glow: "بات یا سایت خود را آنلاین کنید", text: "وارد شوید و اولین بات یا سایت خود را بسازید، یا بات‌های ویترین را ببینید." },
+  fa: { title: "همین حالا شروع کنید", glow: "بات یا سایت خود را آنلاین کنید", text: "وارد شوید و اولین بات یا سایت خود را بسازید، یا نمونه‌کارها را ببینید." },
   en: { title: "Your turn", glow: "Put your bot or site online", text: "Log in and make your first bot or site, or look at the bots in the showcase." },
 };
 
@@ -267,7 +267,7 @@ export const labels: Record<Lang, Record<"plans" | "plansTitle" | "getStarted" |
 export function privacyPoints(lang: Lang, numbers: PublicNumbers, n: (value: number) => string): string[] {
   const m = n(numbers.history_messages), d = n(numbers.history_days), f = n(numbers.file_days), a = n(numbers.access_log_days);
   return lang === "fa" ? [
-    "یک بات فقط زمانی در ویترین نمایش داده می‌شود که توسعه‌دهنده‌اش درخواست دهد و مدیر دالان آن را تأیید کند. هر بات در ابتدا خصوصی است.",
+    "یک بات فقط زمانی در نمونه‌کارها نمایش داده می‌شود که توسعه‌دهنده‌اش درخواست دهد و مدیر دالان آن را تأیید کند. هر بات در ابتدا خصوصی است.",
     "بات نام و شناسه‌ی شما را در دالان می‌بیند، اما هرگز به شماره‌ی موبایلتان دسترسی ندارد.",
     "پیام‌ها بدون رمزنگاری سرتاسری از سرور دالان عبور می‌کنند؛ بنابراین دالان از نظر فنی می‌تواند آن‌ها را بخواند.",
     `از هر گفت‌وگو حداکثر ${m} پیام آخر را نگه می‌داریم. پیام‌های قدیمی‌تر از ${d} روز نگهداری نمی‌شوند. فایل‌ها پس از ${f} روز حذف می‌شوند.`,
@@ -340,7 +340,7 @@ export interface ShowcaseBot {
 }
 
 const stateNames: Record<Lang, Record<ShowcaseState | "none", string>> = {
-  fa: { none: "در ویترین نیست", pending: "در انتظار بررسی", listed: "در ویترین", refused: "رد شد" },
+  fa: { none: "در نمونه‌کارها نیست", pending: "در انتظار بررسی", listed: "در نمونه‌کارها", refused: "رد شد" },
   en: { none: "Not listed", pending: "Waiting for review", listed: "Listed", refused: "Refused" },
 };
 
