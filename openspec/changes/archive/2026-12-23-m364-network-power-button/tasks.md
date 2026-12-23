@@ -6,4 +6,4 @@
 - [x] 2.2 Gallery with every state, docs/CONSOLE.md, docs/CONSOLE-UI.md
 
 ## 3. Proof
-- [ ] 3.1 CI and ui-test are green
+- [x] 3.1 CI and ui-test are green
