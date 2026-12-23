@@ -52,12 +52,18 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
     }, { lang, theme });
     await page.goto("/showcase");
     await expect(page.locator(".showcase li").first()).toBeVisible();
-    for (const [host, label] of [
-      ["levelwise.dalans.ir", lang === "fa" ? "از طریق دالان" : "Served through Dalan"],
-      ["hubertuspilates.ir", lang === "fa" ? "سایت مستقل" : "Independent site"],
+    const sites = page.locator(".showcase-sites");
+    await expect(sites).toHaveCount(1);
+    await expect(sites.locator("h2")).toHaveText(lang === "fa" ? "سایت‌ها" : "Sites");
+    for (const [host, name] of [
+      ["levelwise.dalans.ir", "Levelwise"],
+      ["hubertuspilates.ir", lang === "fa" ? "هوبرتوس پیلاتس" : "Hubertus Pilates"],
     ]) {
-      const card = page.locator(".showcase-sites article").filter({ has: page.locator(`a[href="https://${host}"]`) });
-      await expect(card).toContainText(label);
+      const card = sites.locator("article").filter({ has: page.locator(`a[href="https://${host}"]`) });
+      await expect(card.locator("h3")).toHaveText(name);
+      await expect(card.locator(".label, .badge")).toHaveCount(0);
+      await expect(card.locator("p")).toHaveCount(1);
+      await expect(card).not.toContainText(/دالان|\bDalan\b/i);
       await expect(card.locator("a")).toHaveCount(1);
       const button = card.locator("a.button.out");
       await expect(button).toHaveAttribute("target", "_blank");
