@@ -83,11 +83,38 @@ After the products, the home page SHALL have a part for Dalan Console: a title, 
 - **THEN** the picture changes to the one of that theme and language, and the page does not move
 
 ### Requirement: CLI-202 The console in the showcase
-The showcase SHALL have, after the customers' sites, games, bots and integrations, the part "From Dalan" («از خود دالان») with Dalan Console: a phone and a desktop picture (CLI-198), its name, one line and one button to `/console`. It SHALL NOT look like a customer's card: the button stays on the site.
+The showcase SHALL have, after the customers' sites, games, bots and integrations, the part "From Dalan" («از خود دالان») with Dalan Console: a phone and a desktop picture (CLI-198), its name, one line, the preview (CLI-205) and one button to `/console`. It SHALL NOT look like a customer's card: the button stays on the site. Under the page's title a button SHALL jump to the part.
 
 #### Scenario: Its place
 - **WHEN** a visitor opens the showcase in Persian or English
 - **THEN** the part is the last one, under its own title, and its button opens `/console` in the same tab
+
+#### Scenario: Not lost under the customers' work
+- **WHEN** the visitor presses the button under the page's title
+- **THEN** the page scrolls to the part
+
+### Requirement: CLI-205 A preview of the console a visitor can operate
+The showcase's console part SHALL have a preview that the visitor operates: one request is sent in the main chat of a project and split into threads that work at the same time, with one that waits for the others; each thread shows its state, steps, model and why that model; a thread can be stopped and continued; and the account of the chat can be switched. It SHALL use the words of the real console and made-up data, say that it is a demo, ask the server for nothing and need no login. Every control SHALL be a real button, each change SHALL be told to a screen reader, and nothing SHALL move by itself.
+
+#### Scenario: One request, four threads
+- **WHEN** the visitor sends the request
+- **THEN** three threads work and the fourth waits for them
+
+#### Scenario: Step by step
+- **WHEN** the visitor goes on step by step until the end
+- **THEN** the fourth thread starts after the three are done, and the chat says that the results are back
+
+#### Scenario: Stop and continue
+- **WHEN** the visitor stops a thread and goes on
+- **THEN** it does not move, the one that waits for it stays waiting, and "Continue" starts it again
+
+#### Scenario: Another account
+- **WHEN** the visitor opens the account button and picks another account
+- **THEN** the button shows that account and the chat says that it goes on there, or that it moved as text to Codex
+
+#### Scenario: Keyboard, touch and reduced motion
+- **WHEN** the preview is used with the keyboard or by touch at 320px, with reduced motion
+- **THEN** every step can be done, nothing animates and the page does not scroll sideways
 
 ### Requirement: CLI-203 A title and description of each public page
 The HTML of each public page (`/`, `/console`, `/showcase`, `/guide` and its guides, `/faq`, `/about`, `/contact`, `/privacy`, `/changelog`) SHALL have its own Persian title and description, a canonical address and the `og:` title, description, address and picture, all from `Admin:SiteUrl` and the site's own files. The client SHALL set the title of the page in the page's language on each move. Any other page SHALL keep today's title.
@@ -264,3 +291,14 @@ them, and each SHALL show its install line (PowerShell on Windows).
 - **THEN** the picker has Windows chosen, with the PowerShell install line
 - **WHEN** they pick Linux
 - **THEN** the Linux install line shows
+
+### Requirement: CLI-126 Plain words for beginners
+The texts a beginner reads (landing, about, FAQ, plans, what you get, security list, guide steps, empty states of My bots and My apps, the Login with Dalan switch) SHALL use plain words in Persian and English and SHALL NOT explain how Dalan works inside (no "long polling", "getUpdates", "relay", "tunnel", "public IP", "proxy", "agent" and the like). The developer pages (`/llms.txt`, Bot API reference, code samples, the AI prompt) keep their exact words.
+
+#### Scenario: Landing and empty states
+- **WHEN** the beginner texts are read in Persian or English
+- **THEN** none says "long polling", "getUpdates", "relay", "tunnel", "public IP", "connects out", "outgoing", "proxy", "hash", "rate limit", "proof of work", "Web Push", "subdomain" or "agent"; they say "no server to buy and no modem setup" instead
+
+#### Scenario: The three products
+- **WHEN** the hero, the closing call, the page description and the app manifest are read
+- **THEN** they name bots, sites and the console, not bots alone
