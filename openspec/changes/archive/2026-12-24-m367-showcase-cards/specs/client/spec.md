@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-197 Public site previews in the showcase
-The showcase SHALL use the CLI-192 file for published site previews. Sites SHALL appear separately from sign-in integrations and listed bots under one neutral heading, “Sites” in English and “سایت‌ها” in Persian. Each card SHALL contain only a local WebP of the public home page with dimensions and descriptive alt text, the site name, a short description of what it does and one external button opening the site in a new tab without referrer or opener. Cards SHALL omit labels, badges and claims about hosting or affiliation.
+Published sites from the CLI-192 file SHALL share one “Sites” / “سایت‌ها” heading, separate from bots and sign-in apps. Each card SHALL show only a local WebP of the public home page with dimensions and descriptive alt text, the name, a short description and one external button opening a new tab without referrer or opener. Cards SHALL omit labels, badges and claims about hosting or affiliation.
 
 #### Scenario: Two sites with different hosts
 - **WHEN** a visitor opens the showcase in Persian or English in either theme
