@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { changelogEntries } from "./src/changelog.ts";
+import { heads } from "./src/heads.ts";
 import { examplesAddress, exampleTabs } from "./src/loginDocs.ts";
 import { readCommits } from "./history.ts";
 
@@ -21,6 +22,10 @@ mkdirSync(path("dist/examples"), { recursive: true });
 const examples = Object.fromEntries(exampleTabs.map(({ file }) =>
   [file, readFileSync(path("examples/sign-in-with-dalan", file), "utf8")]));
 writeFileSync(path("dist" + examplesAddress), JSON.stringify(examples));
+
+// CLI-203: the Persian title, description and picture of each public page, for the host (src/Dalan.Host/PageHeads.cs).
+writeFileSync(path("dist/heads.json"), JSON.stringify(Object.fromEntries(
+  Object.entries(heads).map(([address, { fa, image }]) => [address, { ...fa, ...(image ? { image } : {}) }]))));
 
 // The fonts come from npm packages and is served by us, never by a foreign host (CLAUDE.md rule 7).
 mkdirSync(path("dist/fonts"), { recursive: true });

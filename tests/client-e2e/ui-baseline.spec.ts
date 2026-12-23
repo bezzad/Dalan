@@ -11,7 +11,7 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; fill?: [string, string]; scroll?: string; activeConsole?: boolean; sessions?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; motion?: boolean; center?: string; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; fill?: [string, string]; scroll?: string; activeConsole?: boolean; sessions?: boolean };
 
 const cases: Example[] = [
   { name: "built", path: "/showcase", ready: ".built article", cookies: { guest: "1" },
@@ -24,6 +24,11 @@ const cases: Example[] = [
   { name: "privacy-preferences", path: "/privacy-preferences", ready: ".card.prefs", cookies: { guest: "1" },
     open: ".prefs-item:first-of-type summary", scroll: ".prefs-row.choices" },
   { name: "home", path: "/", ready: ".hero", cookies: { guest: "1" } },
+  // CLI-199: the product page: its top, its story in the middle (with motion, so the phone follows the text), and the real case.
+  { name: "console-product", path: "/console", ready: ".hero .device", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js" },
+  { name: "console-product-story", path: "/console", ready: ".story-step", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js",
+    motion: true, center: ".story-step:nth-child(3) .story-text" },
+  { name: "console-product-case", path: "/console", ready: ".case", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js", center: ".case" },
   { name: "404", path: "/missing-page", ready: ".not-found", status: 404, cookies: { guest: "1" } },
   { name: "guide-index", path: "/guide", ready: ".choices article", cookies: { full: "1" } },
   ...["login-guide", "login-examples"].map(name => ({
@@ -108,7 +113,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         localStorage.setItem("dalan.consent", "required");
       }, { lang, theme });
       await context.addCookies(Object.entries(entry.cookies ?? {}).map(([name, value]) => ({ name, value, url: "http://localhost:4173" })));
-      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: entry.motion ? "no-preference" : "reduce" });
       if (entry.name.startsWith("console-network")) await page.route("**/console/api/network", route =>
         route.fulfill({ json: { mode: "v2ray", state: "green", version: "1.14.10", active: "a", max: 10,
           profiles: [{ id: "a", name: "Office", type: "v2ray" }, { id: "b", name: "Home VPS", type: "ssh" }] } }));
@@ -191,6 +196,16 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       await page.evaluate(async () => { await document.fonts.ready; });
       if (!before && entry.name === "dashboard-create-login") {
         await page.locator(".login-app-form").evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
+      if (entry.center) {
+        await page.locator(entry.center).first().evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+        await page.waitForTimeout(500);  // the observer and the cross-fade
+      }
+      if (entry.name.startsWith("console-product")) {
+        await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".device img")].filter(image => {
+          const box = image.getBoundingClientRect();
+          return box.width > 0 && box.bottom > 0 && box.top < innerHeight;
+        }).every(image => image.complete && image.naturalWidth > 0));
       }
       if (entry.name === "dashboard-login") {
         const focus = page.locator(beforeRoot ? ".login-site" : ".oauth-rules");

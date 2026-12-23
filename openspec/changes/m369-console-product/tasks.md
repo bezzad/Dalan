@@ -7,12 +7,13 @@ thread 5: each thread still writes the failing test first, tagged with the rule 
 
 ## 2. Product page `/console` (thread 2)
 Paths: `client`, `src/Dalan.Host/ClientApp.cs`, `src/Admin/Dalan.Admin/PublicPages`, `tests`, `docs`.
-- [ ] 2.1 Failing tests for CLI-199, CLI-200, CLI-203, ADM-15, ADM-35 and the header (CLI-42)
-- [ ] 2.2 The page and its texts in both languages; the address in `ClientApp.cs`, `client/src/pages.ts` (`pageFor`) and the page list of `tests/client-e2e/server.mjs`
-- [ ] 2.3 The fourth header link and the footer's Product column; the header fits at 760px in both languages
-- [ ] 2.4 Title, description, canonical address and picture of each public page (CLI-203)
-- [ ] 2.5 `/sitemap.xml`, `/robots.txt` (ADM-35) and the console part of `/llms.txt` (ADM-15)
-- [ ] 2.6 `docs/UI.md` ("Header links"), `docs/PAGES.md`; a visual case `console-product` in `ui-baseline.spec.ts` and `visual-scope.mjs`
+- [x] 2.1 Failing tests for CLI-199, CLI-200, CLI-203, CLI-204, ADM-15, ADM-35 and the header (CLI-42)
+- [x] 2.2 The page and its texts in both languages; the address in `ClientApp.cs`, `client/src/pages.ts` (`pageFor`) and the page list of `tests/client-e2e/server.mjs`
+- [x] 2.3 The fourth header link and the footer's Product column; the header fits at 760px in both languages
+- [x] 2.4 Title, description, canonical address and picture of each public page (CLI-203)
+- [x] 2.5 `/sitemap.xml`, `/robots.txt` (ADM-35), in the host (`PageHeads.cs`) beside the heads they share
+- [ ] 2.7 The console part of `/llms.txt` (ADM-15) and its test: `src/Admin/Dalan.Admin/PublicPages/llms.txt`
+- [x] 2.6 `docs/UI.md` ("Header links", "Product pictures", "Scroll story"), the gallery, `docs/PAGES.md`; a visual case `console-product` in `ui-baseline.spec.ts` and `visual-scope.mjs`
 
 ## 3. Home page and showcase (thread 3)
 Paths: `client`, `tests/client-e2e`, `docs`.

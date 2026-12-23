@@ -1,4 +1,4 @@
-// Rules: CLI-199, CLI-42, CLI-203
+// Rules: CLI-199, CLI-42, CLI-203, CLI-204
 // In a real browser: the product page of Dalan Console: its story follows the scroll, it stays still and complete with
 // reduced motion, it fits every screen, and it downloads only the pictures of its own language and theme.
 import { expect, test, type Page } from "@playwright/test";
@@ -40,7 +40,7 @@ for (const lang of ["en", "fa"] as const) {
     });
   }
 
-  test(`CLI-199 the picture of the story changes in step with the text (${lang})`, async ({ page }) => {
+  test(`CLI-204 the picture of the story changes in step with the text (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, lang);
     const steps = page.locator(".story-step");
@@ -58,7 +58,7 @@ for (const lang of ["en", "fa"] as const) {
     }
   });
 
-  test(`CLI-199 with reduced motion every step stands with its own picture, and nothing moves (${lang})`, async ({ page }) => {
+  test(`CLI-204 with reduced motion every step stands with its own picture, and nothing moves (${lang})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, lang);

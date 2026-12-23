@@ -473,7 +473,7 @@ main.public [id] { scroll-margin-top: calc(80px + var(--safe-top)); }
 :lang(en) .public h2 { font-weight: 600; letter-spacing: -.02em; }
 :lang(fa) .public h2 { font-weight: 800; }
 
-/* Header (CLI-42): logo, three links, the tools. On a phone the links fold into the ☰ button. */
+/* Header (CLI-42): logo, four links, the tools. On a phone the links fold into the ☰ button. */
 /* Above every part of the page (CLI-109's whole-card link too), so a tap on the header never reaches what scrolls under it. */
 header.site { position: relative; z-index: 10; gap: var(--space-m); }
 header.site h1 { flex: 0 0 auto; font-size: 22px; line-height: 1; overflow: visible; }
@@ -498,6 +498,14 @@ header.site .sheet {
 header.site .sheet a { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: var(--radius-s); color: var(--text); text-decoration: none; }
 header.site .sheet a:hover { background: var(--bg); }
 @media (min-width: 760px) { header.site .sheet { display: none; } }
+/* CLI-42: between a phone and a wide screen the four links and the tools still share one row. */
+@media (min-width: 760px) and (max-width: 919px) {
+  header.site .links a { padding-inline: 7px; }
+  :lang(en) header.site .links a { letter-spacing: 0; }
+  header.site .tools > button .long { display: none; }
+  header.site .tools > button .short { display: inline; }
+  header.site .menu.user summary bdi { max-width: 6em; }
+}
 @media (max-width: 759px) {
   header.site nav.links { display: none; }
   header.site button.burger { display: inline-flex; }
@@ -660,17 +668,19 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 :root[data-theme="dark"] .hero::before { opacity: .3; }
 .hero .lead { max-width: 560px; font-size: 18px; }
 .hero .row, .cta .row { justify-content: center; }
-.hero button.primary, .cta button.primary { padding-inline: 24px; background: var(--text); border-color: var(--text); color: var(--bg); }
-.hero button.primary { min-height: 48px; padding-inline: 28px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), 0 8px 32px color-mix(in srgb, var(--violet) 30%, transparent); }
-:lang(en) .hero button.primary, :lang(en) .cta button.primary { font: 600 14px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.hero button.primary, .cta button.primary, .hero a.button.primary, .cta a.button.primary { padding-inline: 24px; background: var(--text); border-color: var(--text); color: var(--bg); }
+.hero button.primary, .hero a.button.primary { min-height: 48px; padding-inline: 28px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), 0 8px 32px color-mix(in srgb, var(--violet) 30%, transparent); }
+:lang(en) .hero button.primary, :lang(en) .cta button.primary, :lang(en) .hero a.button.primary, :lang(en) .cta a.button.primary { font: 600 14px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 /* CLI-138: the big pills light up under the mouse, like ngrok's: brighter, with a wider glow. */
-.hero button.primary, .cta button.primary { transition: filter .2s, box-shadow .2s, transform .2s; }
-.hero button.primary:hover, .cta button.primary:hover, .hero button.primary:focus-visible, .cta button.primary:focus-visible {
+.hero button.primary, .cta button.primary, .hero a.button.primary, .cta a.button.primary { transition: filter .2s, box-shadow .2s, transform .2s; }
+.hero button.primary:hover, .cta button.primary:hover, .hero button.primary:focus-visible, .cta button.primary:focus-visible,
+.hero a.button.primary:hover, .cta a.button.primary:hover, .hero a.button.primary:focus-visible, .cta a.button.primary:focus-visible {
   filter: brightness(1.2);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent), 0 0 28px color-mix(in srgb, var(--text) 45%, transparent), 0 0 72px color-mix(in srgb, var(--violet) 60%, transparent);
   transform: translateY(-1px);
 }
-@media (prefers-reduced-motion: reduce) { .hero button.primary, .cta button.primary { transition: none; } .hero button.primary:hover, .cta button.primary:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hero button.primary, .cta button.primary { transition: none; } .hero button.primary:hover, .cta button.primary:hover { transform: none; }
+  .hero a.button.primary, .cta a.button.primary { transition: none; } .hero a.button.primary:hover, .cta a.button.primary:hover { transform: none; } }
 
 /* CLI-26, CLI-105: the strip of names under the hero; it moves slowly to the end side, with faded edges. */
 .strip { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); margin-block-start: calc(var(--space-xl) * -1); }
@@ -1800,3 +1810,78 @@ dialog.support-dialog::backdrop { background: transparent; }
   .built dl.facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-s); }
   .built dl.facts dd + dt { margin-block-start: var(--space-s); }
 }
+
+/* CLI-198, CLI-199: a product picture in its frame (shots.ts): a phone, or a window with its bar. The frame is dark in both themes, like
+   a device; the size of the picture is in its attributes, so nothing moves when it loads. */
+.device { position: relative; flex: none; margin: 0; box-shadow: 0 0 0 1px var(--control-line), var(--shadow); }
+.device-screen { overflow: hidden; background: var(--surface-2); }
+.device-screen img { display: block; width: 100%; height: auto; }
+:root[data-theme="light"] .device-screen img.only-dark, :root[data-theme="dark"] .device-screen img.only-light { display: none; }
+.device.phone { --phone: 270px; width: var(--phone); max-width: 100%; padding: calc(var(--phone) * .03); border-radius: calc(var(--phone) * .15); background: var(--code-bg); }
+.device.phone .device-screen { border-radius: calc(var(--phone) * .12); }
+.device.phone::before { content: ""; position: absolute; inset-block-start: 21%; inset-inline-end: -3px; width: 3px; height: 9%; border-radius: 2px; background: var(--control-line); }
+.device.desktop { width: 100%; border-radius: var(--radius-m); background: var(--code-bg); overflow: hidden; }
+.device-bar { display: flex; gap: 7px; padding: 10px 14px; }
+.device-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--term-muted); opacity: .6; }
+
+/* CLI-199: the hero's pair: the same work in a window and on the phone in front of its end corner. A phone shows only the phone. */
+.device-pair { position: relative; width: 100%; margin-block-start: var(--space-l); padding-inline-end: 5%; padding-block-end: 4%; }
+.device-pair .phone { --phone: clamp(150px, 21vw, 230px); position: absolute; inset-block-end: 0; inset-inline-end: 4px; }
+@media (max-width: 639px) {
+  .device-pair { display: grid; justify-items: center; padding-inline-end: 0; }
+  .device-pair .desktop { display: none; }
+  .device-pair .phone { --phone: min(270px, 74vw); position: relative; inset: auto; }
+}
+
+/* CLI-204: the scroll story (story.ts). Each step stands with its own picture; on a wide screen with motion the phones share one place
+   beside the texts, stay on the screen, and only the one of the step in the middle shows. */
+.story { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); text-align: center; }
+.story .landing-title, .case .landing-title, .start .landing-title { margin: 0; font-size: clamp(28px, 4.4vw, 44px); line-height: 1.25; }
+:lang(fa) .story .landing-title, :lang(fa) .case .landing-title, :lang(fa) .start .landing-title { line-height: 1.5; }
+.story-steps { display: grid; gap: var(--space-xl); width: 100%; margin-block-start: var(--space-l); text-align: start; }
+.story-step { display: grid; justify-items: center; gap: var(--space-l); }
+.story-text { display: flex; flex-direction: column; justify-content: center; gap: var(--space-m); width: 100%; max-width: 480px; min-width: 0; }
+.story-text .label { color: var(--tone, var(--brand)); }
+.story-text h3 { font-size: clamp(22px, 3vw, 30px); line-height: 1.4; }
+.story-text p { margin: 0; }
+.story-text ul.ticks li .icon { color: var(--tone, var(--brand)); }
+.story-step .phone { --phone: min(270px, 74vw); }
+@media (min-width: 640px) {
+  .story-step { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xl); }
+  .story-text { max-width: 520px; }
+}
+@media (min-width: 760px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  .story-steps.live { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-xl); margin-block-start: 0; }
+  .live .story-step { display: contents; }
+  .live .story-text { grid-column: 1; justify-self: end; min-height: 72vh; }
+  .live .story-text h3 { color: var(--muted); transition: color .3s; }
+  .live .now .story-text h3 { color: var(--text); }
+  .live .story-step .phone {
+    /* The picture is 2.164 times as high as wide; with the frame the phone is 2.1 times. It stands in the middle, under the header. */
+    --phone: min(34vh, 320px);
+    grid-column: 2; grid-row: 1 / span 40; align-self: start; justify-self: center;
+    position: sticky; top: calc(50vh + 30px - var(--phone) * 1.05);
+    opacity: 0; transform: translateY(12px) scale(.985); transition: opacity .3s, transform .3s;
+  }
+  .live .now .phone { opacity: 1; transform: none; }
+}
+
+/* CLI-199: the real case: the numbered steps (flow) beside the phone. */
+.case { display: grid; justify-items: center; gap: var(--space-l); padding: var(--space-l); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); }
+.case-text { display: flex; flex-direction: column; gap: var(--space-m); min-width: 0; }
+.case-text p { margin: 0; }
+.case .flow { margin-block-start: var(--space-s); }
+.case .flow-step { padding-block-end: var(--space-l); }
+.case .flow-step:last-child { padding-block-end: 0; }
+.case .flow-num { background: var(--bg); }
+.case .phone { --phone: min(270px, 66vw); }
+@media (min-width: 760px) { .case { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xl); padding: 48px; } }
+@media (max-width: 480px) { .case { padding: 20px; } }
+
+/* CLI-199: the start in four cards. */
+.start { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); text-align: center; }
+.page ol.start-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--space-m); width: 100%; margin-block-start: var(--space-s); padding: 0; list-style: none; text-align: start; }
+.start-steps li { display: flex; flex-direction: column; gap: var(--space-s); padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+.start-steps p { margin: 0; }
+.start-steps .flow-num { background: var(--bg); }
+.gallery-devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: center; justify-items: center; gap: var(--space-l); }

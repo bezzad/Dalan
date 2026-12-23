@@ -1,4 +1,4 @@
-// Rules: CLI-199, CLI-200, CLI-41, CLI-42, CLI-43, CLI-44
+// Rules: CLI-199, CLI-200, CLI-204, CLI-41, CLI-42, CLI-43, CLI-44
 // The product page of Dalan Console (/console): its parts in order, its pictures, and words that say only what works today.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -84,7 +84,7 @@ test("CLI-199 the hero has a title, one sentence and one primary call to the gui
   }
 });
 
-test("CLI-199 the story tells the eight parts in the owner's order, each with a heading, a text and its own picture", () => {
+test("CLI-204 the story tells the eight parts in the owner's order, each with a heading, a text and its own picture", () => {
   for (const lang of langs) {
     const steps = byClass(content(lang), "story-step");
     const pictures = steps.map(step => pictureOf(byTag(step, "img")[0]!)?.[1]);
@@ -155,7 +155,7 @@ test("CLI-200 the words of the page promise only what works, and name the connec
 
 test("CLI-43 CLI-44 the page follows the glossary, and no heading or button ends with a full stop", () => {
   const fa = content("fa").textContent;
-  assert.doesNotMatch(fa, /ربات|ایجنت|ادمین|پلن|گفتگو|(?<![\u0600-\u06ff])(?:اپ|لاگ|می )(?![\u0600-\u06ff])/);
+  assert.doesNotMatch(fa, /ربات|ایجنت|ادمین|پلن|گفتگو|(?<![\u0600-\u06ff])(?:(?:اپ|لاگ)(?![\u0600-\u06ff])|می )/);
   for (const lang of langs) for (const tag of ["h2", "h3", "a"]) for (const element of byTag(content(lang), tag)) {
     assert.doesNotMatch(element.textContent, /[.۔]$/, element.textContent);
   }

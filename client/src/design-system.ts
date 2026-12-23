@@ -9,6 +9,8 @@ import { docsMenu, emptyState } from "./listPage.ts";
 import { keepMenusInside } from "./menuFit.ts";
 import { headerTools, siteBrand } from "./public.ts";
 import { badge, methodCard, settingRow } from "./settings/row.ts";
+import { deviceFrame } from "./shots.ts";
+import { scrollStory } from "./story.ts";
 import { dataTable } from "./table.ts";
 import { supportLauncher } from "./support.ts";
 import { Theme } from "./theme.ts";
@@ -94,6 +96,16 @@ function start(): void {
           h("div", { class: "waiting ready" },
             readyView([word("The workspace is ready.", "فضای کار آماده است.")], smallButton(t("open"), notify, "primary"))),
           emptyState("apps", t("myApps"), word("New apps appear here.", "برنامه‌های جدید را اینجا می‌بینید."))),
+        // CLI-198, CLI-204: the frames of the product pictures and the scroll story, for the pages about Dalan Console.
+        section(word("Product pictures", "عکس‌های محصول"),
+          h("div", { class: "gallery-devices" }, deviceFrame("desktop-threads", language.current), deviceFrame("chat", language.current))),
+        section(word("Scroll story", "روایت با پیمایش"),
+          scrollStory([
+            { shot: "models", tone: "violet", label: word("First label", "برچسب اول"), title: word("The step in the middle is shown", "قدم وسط صفحه دیده می‌شود"),
+              text: word("The picture changes with the text.", "عکس همراه متن عوض می‌شود."), points: [word("One point", "یک نکته"), word("Another point", "یک نکته‌ی دیگر")] },
+            { shot: "projects", tone: "blue", label: word("Second label", "برچسب دوم"), title: word("The next step", "قدم بعدی"),
+              text: word("On a phone each step has its own picture.", "روی گوشی هر قدم عکس خودش را دارد."), points: [word("One point", "یک نکته")] },
+          ], language.current)),
         section(word("Notifications", "اعلان‌ها"),
           h("div", { class: "row wrap" },
             smallButton(word("Success", "موفقیت"), notify),

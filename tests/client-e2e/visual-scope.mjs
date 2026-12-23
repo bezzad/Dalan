@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const casesByArea = {
-  public: ["home", "404", "guide-index"],
+  public: ["home", "404", "guide-index", "console-product", "console-product-story", "console-product-case"],
   dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide", "login-guide", "login-examples"],
@@ -15,7 +15,7 @@ const casesByArea = {
 
 // Client modules outside these feature groups can affect more than one surface.
 const featurePaths = {
-  public: /^client\/src\/(public|pages|consent|changelog|tunnel|logos)\.ts$/,
+  public: /^client\/src\/(public|consolePage|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
   dashboard: /^client\/src\/(settings\/|(?:admin\w*|appPage|apps|builder|bots|agents|panels|siteStats)\.ts$)/,
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
   guides: /^client\/src\/(setup\w*|consoleGuide|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,
@@ -41,6 +41,7 @@ export function selectVisualCases(paths, area = "auto") {
         casesByArea[area].forEach(name => cases.add(name));
       }
     }
+    if (path.startsWith("client/public/console-shots/")) cases.add("console-product");
     if (path === "client/src/pages.ts" || path === "client/src/consent.ts") {
       for (const name of ["privacy-preferences", "about", "privacy", "faq", "changelog", "contact"]) cases.add(name);
     }

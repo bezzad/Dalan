@@ -27,7 +27,7 @@ export interface PublicNumbers {
 }
 
 /** CLI-26: which screen an address shows. Unknown addresses never reach the page: the server answers 404. */
-export type Page = "landing" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "login"
+export type Page = "landing" | "console" | "privacy" | "privacyPreferences" | "faq" | "showcase" | "guide" | "about" | "contact" | "changelog" | "guideBot" | "guideSite" | "guideDomain" | "guideConsole" | "guideLogin" | "login"
   | "verifyEmail" | "revoke" | "support" | "oauthLogout"
   | "authorize"
   | "dashboard" | "chat" | "notFound";
@@ -49,9 +49,10 @@ export function dashboardRedirect(path: string, search: string, hash: string): s
 }
 
 export function pageFor(path: string, loggedIn: boolean): Page {
+  // CLI-199: the product page of Dalan Console.
   // CLI-56, CLI-57: about and contact are public too.
   // CLI-145: the changelog is public too.
-  if (["/privacy", "/faq", "/showcase", "/guide", "/about", "/contact", "/changelog"].includes(path)) return path.slice(1) as Page;
+  if (["/console", "/privacy", "/faq", "/showcase", "/guide", "/about", "/contact", "/changelog"].includes(path)) return path.slice(1) as Page;
   // CLI-38: the guide of each plan.
   if (path === "/guide/bot") return "guideBot";
   if (path === "/guide/site") return "guideSite";
@@ -256,11 +257,13 @@ export const closing: Record<Lang, { title: string; glow: string; text: string }
 };
 
 /** CLI-26: the small labels above the landing sections and the words of the footer. */
-export const labels: Record<Lang, Record<"plans" | "plansTitle" | "getStarted" | "offers" | "offersTitle" | "why" | "security" | "soon" | "resources" | "product" | "start", string>> = {
+export const labels: Record<Lang, Record<"plans" | "plansTitle" | "getStarted" | "offers" | "offersTitle" | "why" | "security" | "soon" | "resources" | "product" | "start" | "console" | "consoleName", string>> = {
   fa: { plans: "محصولات ما", plansTitle: "چه چیزی را می‌خواهید آنلاین کنید؟", getStarted: "شروع کنید", offers: "امکانات", offersTitle: "هر آنچه برای ارتباط کاربران با کامپیوتر شما لازم است",
-    why: "چرا دالان؟", security: "امنیت، از همان ابتدا", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "شروع کنید (رایگان)" },
+    why: "چرا دالان؟", security: "امنیت، از همان ابتدا", soon: "به‌زودی", resources: "منابع", product: "محصولات", start: "شروع کنید (رایگان)",
+    console: "کنسول", consoleName: "کنسول دالان" },
   en: { plans: "Our products", plansTitle: "What do you want to put online?", getStarted: "Get started", offers: "What you get", offersTitle: "Everything to bring users to your computer",
-    why: "Why Dalan", security: "Security from day one", soon: "Soon", resources: "Resources", product: "Product", start: "Get started (free)" },
+    why: "Why Dalan", security: "Security from day one", soon: "Soon", resources: "Resources", product: "Product", start: "Get started (free)",
+    console: "Console", consoleName: "Dalan Console" },
 };
 
 /** CLI-27: the six points of DESIGN section 13. `n` writes a number in the page's digits. */
