@@ -2124,7 +2124,7 @@
       "en": "Bot description length"
     },
     "help": {
-      "fa": "بیشترین طول توضیح بات در ویترین.",
+      "fa": "بیشترین طول توضیح بات در نمونه‌کارها.",
       "en": "The longest description of a bot in the showcase."
     },
     "unit": "characters",
@@ -2568,11 +2568,11 @@
   "Relay:ShowcaseCategories": {
     "group": "Relay",
     "name": {
-      "fa": "دسته‌های ویترین",
+      "fa": "دسته‌های نمونه‌کارها",
       "en": "Showcase categories"
     },
     "help": {
-      "fa": "کلید دسته‌های ویترین، جداشده با ویرگول.",
+      "fa": "کلید دسته‌های نمونه‌کارها، جداشده با ویرگول.",
       "en": "Category keys of the showcase, comma separated."
     },
     "unit": "",
@@ -2582,11 +2582,11 @@
   "Relay:ShowcasePageSize": {
     "group": "Relay",
     "name": {
-      "fa": "بات در هر صفحه‌ی ویترین",
+      "fa": "بات در هر صفحه‌ی نمونه‌کارها",
       "en": "Bots per showcase page"
     },
     "help": {
-      "fa": "تعداد بات در هر صفحه‌ی ویترین.",
+      "fa": "تعداد بات در هر صفحه‌ی نمونه‌کارها.",
       "en": "Bots on one page of the showcase."
     },
     "unit": "bots",
