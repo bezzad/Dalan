@@ -160,6 +160,31 @@ public class ShowcaseReviewTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "ADM-15")]
+    public async Task ADM15_llms_txt_explains_the_console_and_its_setup()
+    {
+        await using var app = await AdminApp.StartAsync(postgres);
+        var (admin, _) = await app.AdminAsync();
+        (await admin.SetAsync("Admin:SiteUrl", "https://site.example.ir")).EnsureSuccessStatusCode();
+
+        var text = await app.CreateClient().GetStringAsync("/llms.txt", TestContext.Current.CancellationToken);
+
+        // Only the console's own part: the install lines are also in "Run a web app".
+        Assert.Contains("\n## Dalan Console\n", text, StringComparison.Ordinal);
+        var part = text.Split("\n## Dalan Console\n")[1].Split("\n## ")[0];
+        Assert.Contains("https://site.example.ir/console", part, StringComparison.Ordinal);
+        Assert.Contains("https://site.example.ir/guide/console", part, StringComparison.Ordinal);
+        Assert.Contains("curl -fsSL https://site.example.ir/install.sh | sh", part, StringComparison.Ordinal);
+        Assert.Contains("irm https://site.example.ir/install.ps1 | iex", part, StringComparison.Ordinal);
+        Assert.Contains("dalan login <access key>", part, StringComparison.Ordinal);
+        Assert.Contains("dalan console setup --name <name>", part, StringComparison.Ordinal);
+        Assert.Contains("A person must make the passkey", part, StringComparison.Ordinal);
+        Assert.Contains("Secure Connection", part, StringComparison.Ordinal);
+        Assert.DoesNotContain("dalanet.ir", part, StringComparison.Ordinal);
+        Assert.DoesNotContain("VPN", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     [Trait("Rule", "CLI-30")]
     public async Task CLI30_llms_txt_says_the_access_key_is_made_in_the_account()
     {
