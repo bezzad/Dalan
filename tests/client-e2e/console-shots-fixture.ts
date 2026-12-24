@@ -82,7 +82,7 @@ export function mainChat(lang: Lang) {
   const fa = lang === "fa", at = NOW - 540, [home, images, form, review] = titles(lang);
   const task = (title: string) => `[[console:thread]] ${JSON.stringify({ title, task: title })}`;
   return { session: {}, items: [
-    { kind: "user", at, text: fa ? "سایت را برای فصل جدید آماده کن: صفحه‌ی اصلی تازه، عکس‌های سبک‌تر و فرم تماس بدون خطا."
+    { kind: "user", at, text: fa ? "سایت را برای فصل جدید آماده کن: صفحه‌ی اصلی جدید، عکس‌های سبک‌تر و فرم تماس بدون خطا."
       : "Get the site ready for the new season: a new home page, lighter images and a contact form that works." },
     { kind: "assistant", at: at + 40, text: (fa ? "کار را به چهار بخش تقسیم کردم. سه بخش هم‌زمان پیش می‌روند و بازبینی بعد از آن‌ها شروع می‌شود."
       : "I split the work into four parts. Three run at the same time, and the review starts after them.") + "\n" + [home, images, form, review].map(task).join("\n") },

@@ -240,7 +240,7 @@ test("CLI-200 CLI-41 CLI-43 CLI-44 CLI-126 CON-38 the words of the guide", async
     assert.doesNotMatch(text, /VPN|remote desktop|full control|وی‌پی‌ان|فیلترشکن|کنترل کامل|ریموت دسکتاپ|claude[ -]?code/i);
     assert.doesNotMatch(text, /long polling|getUpdates|\brelay\b|\btunnel\b|public IP|\bproxy\b|\bagent\b|subdomain/i);
     if (lang === "en") assert.doesNotMatch(text, /iran|[\u0600-\u06ff]/i);
-    else assert.doesNotMatch(text, /ربات|ایجنت|ادمین|پلن|گفتگو|پروکسی|(?<![\u0600-\u06ff])(?:(?:اپ|لاگ)(?![\u0600-\u06ff])|می )/);
+    else assert.doesNotMatch(text, /تازه|ویترین|ربات|ایجنت|ادمین|پلن|گفتگو|پروکسی|(?<![\u0600-\u06ff])(?:(?:اپ|لاگ)(?![\u0600-\u06ff])|می )/);
     // A summary may quote a message with its full stop; the title of the entry is the <strong>.
     for (const tag of ["h2", "h3", "h4", "button", "strong"]) for (const element of byTag(page, tag)) {
       assert.doesNotMatch(element.textContent, /[.۔]$/, element.textContent);

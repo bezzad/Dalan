@@ -37,6 +37,12 @@ for (const [lang, theme] of [["en", "light"], ["fa", "dark"]] as const) {
     await expect(work.locator(".acct-meters .meter")).toHaveCount(2);
     await expect(work.locator(".acct-meters")).toContainText(lang === "en" ? "Resets in" : "شروع دوباره تا");
     await expect(work.locator(".badge")).toHaveText(lang === "en" ? "Default" : "پیش‌فرض");
+    // CON-239: the tick of the default account is readable on the brand circle; the other circles are empty
+    const tick = (card: ReturnType<typeof grid.locator>) => card.locator(".acct-check").evaluate(circle => ({
+      tick: getComputedStyle(circle.querySelector("svg")!).color, circle: getComputedStyle(circle).color }));
+    const chosen = await tick(work);
+    expect(chosen.tick).toBe(chosen.circle);
+    expect((await tick(grid.locator(".acct-card:not(.on)").first())).tick).toBe("rgba(0, 0, 0, 0)");
     await expect(work.locator("button.edit-account")).toHaveCount(1);
     const side = grid.locator('.acct-card[data-provider="codex"][data-account="side"]');
     await expect(side.locator(".acct-name small")).toHaveText("Codex · side");

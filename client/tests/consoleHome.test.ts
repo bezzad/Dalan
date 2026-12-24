@@ -281,9 +281,9 @@ test("CLI-205 the preview asks the server for nothing", () => {
 test("CLI-200 the words of the home page and the showcase promise only what works", () => {
   for (const lang of langs) for (const page of ["landing", "showcase"] as const) {
     const root = content(page, lang);
-    assert.doesNotMatch(root.textContent, /VPN|remote desktop|full control|manage your computer|always the best|وی‌پی‌ان|کنترل کامل|ریموت دسکتاپ|فیلترشکن/i, `${page} ${lang}`);
+    assert.doesNotMatch(root.textContent, /VPN|remote desktop|full control|manage your computer|controls? your computer|always the best|وی‌پی‌ان|کنترل کامل|کنترل کامپیوتر|ریموت دسکتاپ|فیلترشکن/i, `${page} ${lang}`);
     if (lang === "en") assert.doesNotMatch(root.textContent, /iran|[\u0600-\u06ff]/i, page);
-    else assert.doesNotMatch(root.textContent, /ویترین/);
+    else assert.doesNotMatch(root.textContent, /ویترین|تازه/);  // CLI-43: «جدید», not «تازه»
   }
 });
 

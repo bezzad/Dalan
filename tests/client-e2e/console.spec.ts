@@ -2804,6 +2804,8 @@ for (const lang of ["en", "fa"] as const) {
     // CON-189: a project's main session belongs to Projects, as in the prototype
     await expect(page.locator('.tabs [data-view="projects"]')).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#btn-list")).toBeVisible();
+    // CON-127: Back points to the start side, so it is mirrored in Persian
+    await expect(page.locator("#btn-list svg")).toHaveCSS("transform", lang === "fa" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
     await page.locator("#btn-list").click();
     await expect(page.locator("#view-projects")).toBeVisible();
     // Chat: the open chat comes back; in the chat it shows the chat list

@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-68, CLI-135, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
+// Rules: CLI-26, CLI-184, CLI-68, CLI-135, CLI-103, CLI-104, CLI-105, CLI-106, CLI-107, CLI-109
 // In a real browser: the home page in the look of ngrok's (owner, 2026-11-28): one call in the hero, the display font
 // served by Dalan, a colour per card, "Try it now" with its install line, the strip, and no sideways scroll on a phone.
 import { expect, test, type Page } from "@playwright/test";
@@ -147,3 +147,19 @@ test("CLI-68 the address /#plans opens with the plans below the header", async (
   await expect(page.locator("#plans > .label")).toBeVisible();
   expect(await gapBelowHeader(page)).toBeGreaterThanOrEqual(0);
 });
+
+for (const lang of ["en", "fa"] as const) {
+  test(`CLI-184 a products title of two lines stays in the middle on a phone (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await open(page, lang);
+    // The middle of the words of each line, not of their box.
+    const middles = await page.locator("#plans > .landing-title").evaluate(title => {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const box = title.parentElement!.getBoundingClientRect();
+      return [...range.getClientRects()].map(line => line.left + line.width / 2 - box.left - box.width / 2);
+    });
+    expect(middles.length).toBeGreaterThan(1);
+    for (const middle of middles) expect(Math.abs(middle)).toBeLessThanOrEqual(1);
+  });
+}

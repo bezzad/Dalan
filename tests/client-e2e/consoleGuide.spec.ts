@@ -130,4 +130,24 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator(".help-message").first()).toHaveCSS("border-left-width", "1px");
     await expect(page.locator(".help-message").first()).toHaveCSS("border-right-width", "1px");
   });
+
+  test(`CLI-162 nothing on the screen jumps while a guide waits for the settings (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      const seen = window as unknown as { moved: number };
+      seen.moved = 0;
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) seen.moved += (entry as unknown as { value: number }).value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.route("**/api/public/settings", async route => {
+      await new Promise(done => setTimeout(done, 800));
+      await route.continue();
+    });
+    await open(page, lang, { guest: "1" });
+    await expect(page.locator(".page .content")).not.toHaveAttribute("aria-busy");
+    // Two frames, so the browser has reported the last move.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.1);
+  });
 }
