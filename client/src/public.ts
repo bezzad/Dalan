@@ -10,7 +10,7 @@ import { tunnel } from "./tunnel.ts";
 import { hostOf, loginGuideSteps } from "./loginGuide.ts";
 import type { BuilderState } from "./panels.ts";
 import { botFlow, siteFlow } from "./setupGuides.ts";
-import { consoleFlow } from "./consoleGuide.ts";
+import { consoleFlow, consoleGuidePath } from "./consoleGuide.ts";
 import { consolePage } from "./consolePage.ts";
 import { fromDalan, fromDalanJump } from "./fromDalan.ts";
 import { deviceFrame } from "./shots.ts";
@@ -382,18 +382,18 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "guide": {
       const navigation = { go: context.go, before: closeMenu };
       // CLI-38: the install steps wait until the person picks a plan.
-      body.append(h("h2", { class: "title" }, t("guideChoose")), h("div", { class: "choices" }, ...products[lang].filter(product => product.href !== "/console").map((product, i) =>
+      // CLI-180: three equal cards. The home page's console card opens its page; here everything opens a guide.
+      const planIcons: (keyof typeof icons)[] = ["gate", "globe", "terminal"];
+      body.append(h("h2", { class: "title" }, t("guideChoose")), h("div", { class: "choices three" }, ...products[lang].map((product, i) =>
         h("article", {},
           h("div", { class: "card-head" },
-            h("span", { class: "badge-icon" }, icon(i === 0 ? "gate" : "globe")),
+            h("span", { class: "badge-icon" }, icon(planIcons[i]!)),
             h("h3", {}, product.title)),
           h("span", { class: "label" }, product.label),
           h("p", {}, product.text),
-          linkButton(product.href, labels[lang].getStarted, { ...navigation, variant: "primary" })))),
+          linkButton(product.href === "/console" ? consoleGuidePath : product.href, labels[lang].getStarted, { ...navigation, variant: "primary" })))),
         // CLI-97: a site's visitors can log in with Dalan.
-        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), linkButton("/guide/login", t("guideLoginLink"), navigation)),
-        // CLI-180: the console guide sits next to the bot and site guides.
-        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideConsoleAsk")), linkButton("/guide/console", t("docsConsole"), navigation)));
+        h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), linkButton("/guide/login", t("guideLoginLink"), navigation)));
       break;
     }
     case "guideBot":
@@ -417,11 +417,15 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         }).catch(failed);
       });
       break;
+    case "guideConsole":
+      // CLI-162: the whole way in; a visitor reads every step, and only what needs an account asks them to log in.
+      body.append(h("h2", { class: "title" }, t("guideConsoleTitle")), h("p", { class: "note intro" }, ...words(lang, t("guideConsoleIntro"))));
+      withNumbers(values => body.append(consoleFlow({ lang, t, n, siteUrl: values.site_url, domain: values.sites_domain ?? "", user: context.user, enter: context.enter, go: context.go })));
+      break;
     case "guideSite":
     case "guideDomain":
-    case "guideConsole":
-      body.append(h("h2", { class: "title" }, t(page === "guideSite" ? "guideSiteTitle" : page === "guideDomain" ? "guideDomainTitle" : "guideConsoleTitle")),
-        h("p", { class: "note intro" }, t(page === "guideSite" ? "siteFlowIntro" : page === "guideDomain" ? "guideDomainIntro" : "guideConsoleIntro")));
+      body.append(h("h2", { class: "title" }, t(page === "guideSite" ? "guideSiteTitle" : "guideDomainTitle")),
+        h("p", { class: "note intro" }, t(page === "guideSite" ? "siteFlowIntro" : "guideDomainIntro")));
       // CLI-66: a visitor logs in first; the steps come after the login, at this same address (CLI-63).
       if (!context.user) {
         body.append(h("section", { class: "card" },
@@ -437,11 +441,6 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       }
       // CLI-161: the domain guide needs no public numbers.
       if (page === "guideDomain") body.append(domainFlow({ t, n, go: context.go }, location.search));
-      // CLI-162: the console guide.
-      else if (page === "guideConsole") {
-        const user = context.user;
-        withNumbers(values => body.append(consoleFlow({ t, n, siteUrl: values.site_url, user })));
-      }
       else withNumbers(values => body.append(siteFlow(flowContext(values))));
       break;
   }

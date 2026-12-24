@@ -33,14 +33,14 @@ export function siteCommands(device: Device, site: string, tunnel: string, key: 
     const tool = device;
     return {
       install: `${tool} build -t dalan ${site}/agent.Dockerfile`,
-      login: `${tool} run --rm -v dalan:/data dalan login ${key}${tunnel ? ` --server ${tunnel}` : ""}`,
+      login: `${tool} run --rm -v dalan:/data ${loginCommand(key, tunnel)}`,
       run: `${tool} run -d --name dalan --restart unless-stopped --network host -v dalan:/data dalan http ${port} --name ${name}`,
       keep: null,
     };
   }
   return {
     install: device === "windows" ? install.windows : install.unix,
-    login: tunnel ? loginCommand(key, tunnel) : `dalan login ${key}`,
+    login: loginCommand(key, tunnel),
     run: httpCommand([{ port, name }]),
     keep: serviceCommands.install,
   };
@@ -187,17 +187,17 @@ First read: ${site}/llms.txt
  * `tunnel` is the agent's server (Sites:TunnelUrl), or empty when it is the site itself.
  */
 export function sitePrompt(lang: "fa" | "en", site: string, tunnel: string, address: string, name: string): string {
-  const server = tunnel ? ` --server ${tunnel}` : "";
   const install = installCommands(site);
+  const login = loginCommand('"$DALAN_KEY"', tunnel), loginWindows = loginCommand("$env:DALAN_KEY", tunnel);
   return lang === "fa" ? `برنامه‌ی تحت وب من را با دالان در آدرس ${address} در دسترس همه قرار بده. دالان به برنامه‌ای که روی کامپیوتری بدون IP عمومی اجرا می‌شود یک آدرس ثابت می‌دهد.
 اول این صفحه را بخوان: ${site}/llms.txt
 ۱. برنامه‌ی رابط دالان را نصب کن: ${install.unix} (در PowerShell ویندوز: ${install.windows})
-۲. یک بار با کلید دسترسی وارد شو. کلید در متغیر محیطی DALAN_KEY است: dalan login "$DALAN_KEY"${server} (در PowerShell: dalan login $env:DALAN_KEY${server}). کلید را هرگز در کد یا مخزن ننویس.
+۲. یک بار با کلید دسترسی وارد شو. کلید در متغیر محیطی DALAN_KEY است: ${login} (در PowerShell: ${loginWindows}). کلید را هرگز در کد یا مخزن ننویس.
 ۳. پورت برنامه را پیدا کن و برنامه را اجرا کن. سپس این دستور را بزن: dalan http <port> --name ${name}
-۴. برای اینکه بعد از روشن شدن دوباره‌ی کامپیوتر هم در دسترس بماند: dalan service install و برای بررسی: dalan status` : `Put my web app online with Dalan, at ${address}. Dalan gives an app on a computer with no public IP a fixed address.
+۴. برای اینکه بعد از روشن شدن دوباره‌ی کامپیوتر هم در دسترس بماند: ${serviceCommands.install} و برای بررسی: ${serviceCommands.status}` : `Put my web app online with Dalan, at ${address}. Dalan gives an app on a computer with no public IP a fixed address.
 First read: ${site}/llms.txt
 1. Install the Dalan agent: ${install.unix} (in Windows PowerShell: ${install.windows})
-2. Log in once with the access key. The key is in the DALAN_KEY environment variable: dalan login "$DALAN_KEY"${server} (in PowerShell: dalan login $env:DALAN_KEY${server}). Never write the key in the code or the repository.
+2. Log in once with the access key. The key is in the DALAN_KEY environment variable: ${login} (in PowerShell: ${loginWindows}). Never write the key in the code or the repository.
 3. Find the port my app listens on, start the app, then run: dalan http <port> --name ${name}
-4. Keep it online after the computer restarts: dalan service install, and check it with: dalan status`;
+4. Keep it online after the computer restarts: ${serviceCommands.install}, and check it with: ${serviceCommands.status}`;
 }

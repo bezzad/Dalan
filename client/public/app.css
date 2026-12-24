@@ -963,6 +963,12 @@ button.theme .icon, button.round .icon { width: 18px; height: 18px; }
 /* The plan choice before the guide: two cards, side by side on a wide screen. */
 .choices { display: grid; gap: var(--space-m); }
 @media (min-width: 700px) { .choices { grid-template-columns: 1fr 1fr; } }
+/* CLI-180: the three guides: one column, then three equal ones, never two and one. */
+.choices.three { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) {
+  .choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page .content:not(:has(.hero)):has(> .choices.three) { max-width: 960px; }
+}
 .choices article { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-s); padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
 .choices article > a.button, .product > a.button { margin-block-start: auto; }
 section.guide { display: flex; flex-direction: column; gap: var(--space-m); grid-column: 1 / -1; width: 100%; }
@@ -1452,6 +1458,34 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 .flow-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-block-start: 6px; }
 .flow-body > h3 { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .flow-body > p { line-height: 1.7; }
+.flow-text > p { line-height: 1.7; }
+.flow-text h4 { margin: 0; font-size: 16px; font-weight: 600; }
+.page code.inline { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); font: var(--text-small)/1.7 var(--code); overflow-wrap: anywhere; }
+/* CLI-162: what a step needs first and what to expect after it. */
+.step-note { display: flex; align-items: flex-start; gap: var(--space-s); margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.step-note > span { min-width: 0; }
+.step-note strong { color: var(--text); font-weight: 600; }
+.step-note .glyph { flex: none; width: 16px; height: 16px; margin-block-start: calc((1lh - 16px) / 2); }
+.step-result .glyph { color: var(--brand); }
+/* CLI-162: a part of a step with its product picture beside it; under it on a phone. */
+.flow-beside { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-l); align-items: start; }
+.flow-beside + .flow-beside { margin-block-start: var(--space-l); }
+.flow-beside > .device.phone { --phone: 210px; }
+.flow-text { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 759px) {
+  .flow-beside { grid-template-columns: minmax(0, 1fr); gap: var(--space-m); }
+  .flow-beside > .device.phone { justify-self: center; }
+}
+.flow .code.prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* CLI-162: the help and the questions after the steps; one entry opens under its title (the fold of the preferences page). */
+.guide-help { max-width: none; gap: 0; margin-block-start: var(--space-l); }
+.guide-help > h3 { margin: 0 0 var(--space-s); font-size: 20px; font-weight: 600; }
+.help-item + .help-item { border-block-start: 1px solid var(--line); }
+.help-item summary { min-height: 44px; }
+.help-item summary > span { min-width: 0; }
+.help-item summary .quote { color: var(--muted); font: var(--text-small)/1.6 var(--code); text-align: start; overflow-wrap: anywhere; }
+.help-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-block: 0 var(--space-m); padding-inline-start: calc(16px + var(--space-s)); }
+.help-body > p { margin: 0; line-height: 1.7; }
 /* A picker beside its pane on a computer; one under the other on a phone. */
 .flow-pick { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: var(--space-m); align-items: start; }
 @media (max-width: 759px) { .flow-pick { grid-template-columns: minmax(0, 1fr); } }

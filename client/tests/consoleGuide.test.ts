@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { consoleDevices, consoleGuidePath, consoleInstall, consoleNameCandidates, firstConsoleDevice, consoleSetupCommand, consoleSiteOf } from "../src/consoleGuide.ts";
+import { consoleSetupCommand } from "../src/appGuide.ts";
+import { consoleDevices, consoleGuidePath, consoleInstall, consoleNameCandidates, firstConsoleDevice, consoleSiteOf } from "../src/consoleGuide.ts";
 import { texts } from "../src/i18n.ts";
 import { docLinks } from "../src/listPage.ts";
 import { pageFor } from "../src/pages.ts";
@@ -18,19 +19,14 @@ test("CLI-162: the console guide is a public page linked from My apps", () => {
 test("CLI-180: every system in the picker, every guide menu links the console guide", () => {
   assert.deepEqual([...consoleDevices], ["linux", "pi", "macos", "windows"]);
   // CON-84: every system has its install line; Windows in PowerShell.
-  assert.deepEqual(consoleInstall("https://dalanet.ir", "windows"), { code: "irm https://dalanet.ir/install.ps1 | iex", powershell: true, note: "consoleWindowsNote" });
+  assert.deepEqual(consoleInstall("https://dalanet.ir", "windows"), { code: "irm https://dalanet.ir/install.ps1 | iex", powershell: true });
   for (const device of ["linux", "pi", "macos"] as const) {
-    assert.deepEqual(consoleInstall("https://dalanet.ir", device), { code: "curl -fsSL https://dalanet.ir/install.sh | sh", powershell: false, note: "consoleUserNote" });
+    assert.deepEqual(consoleInstall("https://dalanet.ir", device), { code: "curl -fsSL https://dalanet.ir/install.sh | sh", powershell: false });
   }
   assert.equal(firstConsoleDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "windows");
   assert.equal(firstConsoleDevice("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"), "macos");
   assert.equal(firstConsoleDevice("Mozilla/5.0 (X11; Linux x86_64)"), "linux");
   for (const kind of ["bots", "apps", "keys"] as const) assert.ok(docLinks(kind).some(link => link.href === consoleGuidePath), kind);
-  const pub = readFileSync(new URL("../src/public.ts", import.meta.url), "utf8");
-  assert.match(pub, /linkButton\("\/guide\/console", t\("docsConsole"\)/);
-  for (const key of ["consoleUserNote", "consoleWindowsNote", "guideConsoleAsk"] as const) {
-    assert.ok(texts.fa[key].length > 0 && texts.en[key].length > 0, key);
-  }
 });
 
 test("CLI-164: the suggested names say what it is, never the user's name", () => {
@@ -48,7 +44,7 @@ test("CLI-164: a site with the passkey login is the user's console", () => {
 });
 
 test("CLI-162: every text of the guide is in both languages", () => {
-  for (const key of ["consoleButton", "guideConsoleTitle", "consoleStepSetup", "consolePasskeyNote", "consoleOpen", "consoleHave", "consoleHaveOnline", "consoleHaveOffline"] as const) {
+  for (const key of ["consoleButton", "guideConsoleTitle", "guideConsoleIntro", "consoleOpen", "consoleHave", "consoleHaveOnline", "consoleHaveOffline"] as const) {
     assert.ok(texts.fa[key].length > 0 && texts.en[key].length > 0, key);
   }
 });

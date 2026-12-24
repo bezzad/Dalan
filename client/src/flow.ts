@@ -53,6 +53,16 @@ export function flow(steps: FlowStep[], n: (value: number) => string): HTMLOList
     h("div", { class: "flow-body" }, h("h3", {}, step.title), ...step.body))));
 }
 
+/** CLI-162: what a step needs first, above its action, or what to expect, after it: a glyph, a bold word and the sentence. */
+export function stepNote(kind: "needs" | "result", label: string, text: (Node | string)[]): HTMLElement {
+  return h("p", { class: `step-note step-${kind}` }, glyph(kind === "needs" ? "list" : "tick"), h("span", {}, h("strong", {}, `${label}:`), " ", ...text));
+}
+
+/** CLI-162: a part of a step with its picture (`deviceFrame`): beside the text on a computer, under it on a phone. */
+export function besidePicture(picture: HTMLElement, ...body: (Node | string)[]): HTMLElement {
+  return h("div", { class: "flow-beside" }, h("div", { class: "flow-text" }, ...body), picture);
+}
+
 export interface PickItem<Id extends string> { id: Id; name: string; glyph?: GlyphName }
 
 /** A list of choices in groups; the chosen one has a tick. Each press calls `pick`. */

@@ -1,5 +1,6 @@
 // CLI-97: "Login with Dalan" for builders: the guide at /guide/login, the samples, and the small rules of the My apps card and
 // the consent screen. Pure texts and logic, so tests run without a browser. Addresses come from the public settings (rule 4).
+import { passkeyLinkCommand } from "./appGuide.ts";
 import type { GuideStep, Sample } from "./guide.ts";
 import type { Lang, PublicNumbers } from "./pages.ts";
 
@@ -145,7 +146,7 @@ PKCE            S256, required`;
 /** CLI-139: the passkey commands of the guide and of the My apps card. */
 export function passkeyCommands(site: string): string {
   return `dalan passkey on ${site} --fresh /admin
-dalan passkey link ${site}
+${passkeyLinkCommand} ${site}
 dalan passkey list
 dalan passkey reset`;
 }
