@@ -1,14 +1,14 @@
-// Rules: CON-447, CON-448, CON-449
+// Rules: CON-447, CON-448, CON-449, CON-450, CON-451
 // m371: the plan end date the owner types for each AI account: the edit form, the card's line with the days left, and the warning.
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Tehran" });  // UTC+3:30: a day counted in UTC is wrong here around midnight
 
-type Plan = { plan_end?: string; plan_repeat?: string };
+type Plan = { plan_end?: string; plan_repeat?: string; has_plan?: boolean };
 async function accounts(page: Page, lang: "en" | "fa", theme: "light" | "dark", plans: Record<string, Plan>, now = "2026-12-14T12:00:00+03:30", warn = 7) {
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
-  const acct = (name: string, label: string, note = "") => ({ name, label, added: "2026-12-01", note, ready: true, plan_end: "", plan_repeat: "", ...plans[name] });
+  const acct = (name: string, label: string, note = "") => ({ name, label, added: "2026-12-01", note, ready: true, has_plan: true, plan_end: "", plan_repeat: "", ...plans[name] });
   const state = { accounts: [{ name: "pc", label: "pc", added: "", note: "" }, acct("work", "Work", "main account"), acct("home", "Home")],
     codex_accounts: [{ name: "pc", label: "pc", added: "", note: "", ready: true }, acct("side", "Side"), acct("team", "Team")], plan_warn_days: warn };
   await page.route("**/console/api/state", async route => {
@@ -147,6 +147,47 @@ for (const [lang, engine, name] of [["en", "accounts", "work"], ["fa", "codex-ac
   });
 }
 
+const PAGES = { claude: "https://claude.ai/settings/billing", codex: "https://chatgpt.com/#settings/Billing" };
+
+for (const [lang, words, help] of [["en", "See the plan on the site", "same account"], ["fa", "دیدن پلن در سایت", "همین حساب"]] as const)
+  test(`CON-450 CON-451 a card and its form open the provider's own plan page in a new tab (${lang})`, async ({ page, context }) => {
+    await accounts(page, lang, "light", { team: { has_plan: false } });  // team is signed in with an API key
+    const link = (name: string) => page.locator(`#card-accounts .acct-card[data-account="${name}"] a.plan-page`);
+    for (const [name, url] of [["work", PAGES.claude], ["home", PAGES.claude], ["side", PAGES.codex]] as const) {
+      await expect(link(name)).toHaveText(words);
+      await expect(link(name)).toHaveAttribute("href", url);  // the setting as it is: no name, email or token
+      await expect(link(name)).toHaveAttribute("target", "_blank");
+      await expect(link(name)).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(link(name)).toHaveClass(/\bbutton small out\b/);
+      await expect(link(name).locator("svg.icon-out")).toHaveCount(1);
+    }
+    await expect(link("team")).toHaveCount(0);
+    await expect(page.locator("#card-accounts .plan-page-note")).toContainText(help);
+
+    // the form: the page of the account in it, and none without a plan
+    const inForm = page.locator("#card-accounts form.edit-form a.plan-page");
+    const edit = (name: string) => page.locator(`#card-accounts .acct-card[data-account="${name}"] button.edit-account`).click();
+    await edit("work");
+    await expect(inForm).toHaveAttribute("href", PAGES.claude);
+    await expect(page.locator("#card-accounts form.edit-form")).toContainText(help);
+    await edit("side");
+    await expect(inForm).toHaveAttribute("href", PAGES.codex);
+    await edit("team");
+    await expect(inForm).toHaveCount(0);
+
+    // a press opens the page in another tab and leaves the console where it was
+    await context.route(/^https:\/\/(claude\.ai|chatgpt\.com)\//, (route) => route.fulfill({ contentType: "text/html", body: "plan" }));
+    const here = page.url(), tab = context.waitForEvent("page");
+    await link("side").click();
+    await expect(await tab).toHaveURL(PAGES.codex);
+    expect(page.url()).toBe(here);
+
+    // no address: no button and no line
+    await page.evaluate(() => { S.st.plan_pages = { claude: "", codex: "" }; renderAccounts(); });
+    await expect(page.locator("#card-accounts .acct-card a.plan-page")).toHaveCount(0);
+    await expect(page.locator("#card-accounts .plan-page-note")).toHaveCount(0);
+  });
+
 // the pictures for the review: every state of the line and the open form, in both languages and themes, on a phone and a computer
 for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] as const) for (const width of [320, 390, 1280])
   test(`CON-447 CON-448 CON-449 the card and the form fit the screen (${lang}, ${theme}, ${width})`, async ({ page }) => {
@@ -161,9 +202,16 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const f = r("#card-accounts form.edit-form"), d = r("#card-accounts .plan-date"), i = r('#card-accounts [name="plan_end"]'), b = r("#card-accounts .plan-date button");
       return { page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, inside: d.left >= f.left && d.right <= f.right,
-        centre: Math.abs(i.y + i.height / 2 - b.y - b.height / 2) };
+        centre: Math.abs(i.y + i.height / 2 - b.y - b.height / 2),
+        // CON-450: every plan page button starts on its plan line's edge, whole and inside its card
+        pages: [...document.querySelectorAll("#card-accounts .acct-card")].map((c) => {
+          const a = c.querySelector("a.plan-page")!, x = a.getBoundingClientRect(), y = c.querySelector(".acct-plan")!.getBoundingClientRect(), z = c.getBoundingClientRect();
+          return { edge: Math.abs(getComputedStyle(c).direction === "rtl" ? x.right - y.right : x.left - y.left), whole: a.scrollWidth <= a.clientWidth && x.left >= z.left && x.right <= z.right, high: x.height };
+        }) };
     });
     expect(m.page).toBe(true);
     expect(m.inside).toBe(true);
     expect(m.centre).toBeLessThanOrEqual(1);
+    expect(m.pages).toHaveLength(4);
+    for (const p of m.pages) { expect(p.edge).toBeLessThanOrEqual(1); expect(p.whole).toBe(true); expect(p.high).toBe(32); }
   });
