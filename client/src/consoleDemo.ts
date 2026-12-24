@@ -109,7 +109,7 @@ export function consoleDemo(lang: Lang, n: (value: number) => string): HTMLEleme
   let current = 0;
   const accountName = h("span", { class: "console-account-name" });
   const account = h("button", { type: "button", class: "small console-account", "aria-expanded": "false", "aria-controls": "console-demo-accounts",
-    onclick: () => openAccounts(panel.hidden) }, accountName, glyph("down"));
+    onclick: () => openAccounts(panel.hidden !== false) }, accountName, glyph("down"));
   const options = accounts.map((entry, i) => h("button", { type: "button", class: "console-account-option",
     onclick: () => {
       openAccounts(false);
