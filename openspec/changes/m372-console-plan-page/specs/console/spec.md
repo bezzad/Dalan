@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CON-450 A button opens the provider's own plan page
-The card of every named Claude and Codex account with a subscription plan SHALL have a button that opens its provider's plan page in a new tab, with no opener and no referrer, and the account's edit form SHALL have the same button by the plan end date. The address SHALL be the provider's setting as it is, with no account name, email or token in it. A short line SHALL say to be signed in on the site with the same account. An account signed in with an API key has no plan and SHALL have no button. The console SHALL read nothing from the page.
+The card and the edit form of every named Claude and Codex account with a subscription plan SHALL have a button that opens its provider's plan page in a new tab, with no opener and no referrer. The address SHALL be the provider's setting as it is, with no account name, email or token in it. A short line SHALL say to be signed in on the site with the same account. An account signed in with an API key SHALL have no button.
 
 #### Scenario: The right page
 - **GIVEN** the Claude account `work` and the Codex account `side`, signed in with ChatGPT

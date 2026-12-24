@@ -6,5 +6,5 @@
 ## 2. Build
 
 - [x] 2.1 Settings, state and command
-- [x] 2.2 Card, edit form, texts, the shared external link with its glyph, gallery
+- [x] 2.2 Card, edit form, texts, the external link button with its glyph, gallery
 - [x] 2.3 docs/CONSOLE.md, docs/CONSOLE-UI.md, docs/UI.md
