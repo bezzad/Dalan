@@ -43,10 +43,10 @@ test("CLI-26 the bot card says a Telegram bot moves with no code change, only th
   assert.match(fa, /آدرس سرور/);
 });
 
-test("CLI-26 two plans, both built, each opens its own guide", () => {
+test("CLI-26 three products, all built: bots and sites open their guide, the console its page", () => {
   for (const lang of ["fa", "en"] as const) {
-    assert.deepEqual(products[lang].map(product => product.soon), [false, false]);
-    assert.deepEqual(products[lang].map(product => product.guide), ["/guide/bot", "/guide/site"]);
+    assert.deepEqual(products[lang].map(product => product.soon), [false, false, false]);
+    assert.deepEqual(products[lang].map(product => product.href), ["/guide/bot", "/guide/site", "/console"]);
     assert.ok(security[lang].length >= 6);
     assert.doesNotMatch(JSON.stringify([products[lang], security[lang]]), /tunnel|تونل/i);
   }
@@ -222,11 +222,11 @@ test("CLI-126 beginner texts use plain words, not how Dalan works inside", () =>
   }
 });
 
-test("CLI-126 the hero and the closing call name both bots and sites", () => {
-  assert.match(hero.en.title, /bot and site/);
-  assert.match(hero.fa.title, /بات و سایت/);
-  assert.match(closing.en.glow, /bot or site/);
-  assert.match(closing.fa.glow, /بات یا سایت/);
+test("CLI-126 the hero and the closing call name bots, sites and the console", () => {
+  assert.match(hero.en.title, /bot, site and console/);
+  assert.match(hero.fa.title, /بات، سایت و کنسول/);
+  assert.match(closing.en.glow, /bot, site or console/);
+  assert.match(closing.fa.glow, /بات، سایت یا کنسول/);
 });
 
 test("CLI-28 the showcase has a page title and a short menu label", () => {

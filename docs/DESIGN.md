@@ -352,6 +352,8 @@ Version 1 ships a small MCP server and CLI (create bot, token, status). They gro
 - A builder can ask to list a bot with its name, description, icon and category.
 - The admin reviews each entry before it appears.
 
+**Three products** on the site, with the same weight: bots, sites and Dalan Console (`dalan console`: the person's AI assistants and terminal from a browser; `docs/CONSOLE.md`). The home page shows the three, then a part about the console; the showcase ends with the console as Dalan's own product.
+
 **Landing page.** Three messages, in this order:
 
 1. Run your app from your own computer. Do not buy a server.

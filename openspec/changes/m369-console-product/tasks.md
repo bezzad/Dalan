@@ -17,10 +17,10 @@ Paths: `client`, `src/Dalan.Host/ClientApp.cs`, `src/Admin/Dalan.Admin/PublicPag
 
 ## 3. Home page and showcase (thread 3)
 Paths: `client`, `tests/client-e2e`, `docs`.
-- [ ] 3.1 Failing tests for CLI-26, CLI-104, CLI-109, CLI-136, CLI-201, CLI-202
-- [ ] 3.2 Hero, the third product card, the console part
-- [ ] 3.3 The part "From Dalan" of the showcase
-- [ ] 3.4 `docs/UI.md` ("Landing page", "A colour per card"), `docs/DESIGN.md` (three products)
+- [x] 3.1 Failing tests for CLI-26, CLI-104, CLI-109, CLI-126, CLI-136, CLI-201, CLI-202, CLI-205
+- [x] 3.2 Hero, the third product card, the console part, the closing call and the page's descriptions
+- [x] 3.3 The part "From Dalan" of the showcase, with the preview a visitor can operate (CLI-205)
+- [x] 3.4 `docs/UI.md` ("Landing page", "A colour per card", "Console preview"), the gallery, `docs/DESIGN.md` (three products)
 
 ## 4. The guide `/guide/console` (thread 4)
 Paths: `client`, `tests/client-e2e`, `docs`.

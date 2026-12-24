@@ -705,7 +705,12 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 /* Product cards with a traffic picture */
 .products { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); }
 .products .cards { display: grid; gap: var(--space-m); width: 100%; }
-@media (min-width: 880px) { .products .cards { grid-template-columns: 1fr 1fr; } }
+/* CLI-26: three products in one row, their labels, titles, pictures and buttons on shared lines (subgrid); narrower, one column. */
+.products .cards { max-width: 560px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) {
+  .products .cards { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .products .cards > .product { display: grid; grid-template-rows: subgrid; grid-row: span 6; justify-items: center; align-items: start; align-content: start; row-gap: var(--space-s); }
+}
 .product { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: var(--space-s); padding: var(--space-l) var(--space-m); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); text-align: center; transition: border-color .3s, background-image .3s; }
 .product h3 { font-size: 24px; }
 /* CLI-104: each card has its own colour (--tone): its badge, its label and its picture. */
@@ -725,7 +730,7 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 .product:hover a.button { background: var(--text); border-color: var(--text); color: var(--bg); }
 /* CLI-109: the whole card is its "Get started" link: a click anywhere on it opens the plan's guide. */
 .product a.button.learn::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; }
-.traffic { display: flex; flex-direction: column; align-items: center; margin: var(--space-m) 0 0; width: 100%; }
+.traffic { display: flex; flex-direction: column; align-items: center; margin: var(--space-m) 0 0; width: 100%; container-type: inline-size; }
 .tag { padding: 2px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: var(--text-small)/1.7 var(--mono); color: var(--text); }
 /* CLI-107: the traffic runs along the lines like ngrok's pictures: the dashes march from the visitors through Dalan
    to the app on your computer, and a small arrow at the end of each line points the way. */
@@ -740,9 +745,9 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 }
 @keyframes march-down { to { background-position: 0 11px; } }
 /* The traffic splits in two below Dalan (owner, 2026-11-18), like ngrok's gateway picture. */
-.split { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 100%; padding-block-end: 22px; }
+.split { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; width: 100%; padding-block-end: 22px; }
 /* CLI-107: from the middle out: each half of the fork marches toward its own branch. */
-.split .fork { position: absolute; top: 0; inset-inline: 25%; display: flex; height: 2px; }
+.split .fork { position: absolute; top: 0; inset-inline: calc(25% - 2px); display: flex; height: 2px; }
 .split .fork i {
   flex: 1;
   background: repeating-linear-gradient(to right, var(--tone, var(--brand)) 0 6px, transparent 6px 11px) 0 0 / 11px 2px;
@@ -769,9 +774,19 @@ ul.guards li { gap: 6px; }
 ul.ticks.guards li .icon { width: 14px; height: 14px; margin-block-start: calc((1lh - 14px) / 2); }
 .box { display: flex; align-items: center; gap: var(--space-s); padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); font: 13px/1.6 var(--mono); }
 .box .icon { color: var(--tone, var(--brand)); }
-/* On a narrow phone the two computer boxes keep only their address, so they fit side by side. */
-@media (max-width: 420px) { .branch .box .icon { display: none; } .branch .box { padding-inline: 8px; } }
+/* In a narrow card (a phone, or three in a row) the two computer boxes keep only their address, so they fit side by side. */
+@container (max-width: 360px) { .branch .box .icon { display: none; } .branch .box { padding-inline: 4px; } .hub-row { gap: var(--space-s); } }
+@media (max-width: 360px) { .product { padding-inline: 12px; } }
 .product ul.ticks li .icon { color: var(--tone, var(--brand)); }
+
+/* CLI-201: the console part of the home page: the words beside a real picture, framed like the real case of /console. */
+.console-part { display: grid; justify-items: center; gap: var(--space-l); padding: var(--space-l); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); }
+.console-part-text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-m); min-width: 0; }
+.console-part .label, .console-part ul.ticks li .icon { color: var(--tone, var(--brand)); }
+.console-part .landing-title { margin: 0; font-size: clamp(28px, 4.4vw, 44px); line-height: 1.25; text-wrap: balance; }
+:lang(fa) .console-part .landing-title { line-height: 1.5; }
+@media (min-width: 760px) { .console-part { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xl); padding: 48px; } }
+@media (max-width: 480px) { .console-part { padding: 20px; } }
 
 /* What you get */
 .offers { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); text-align: center; }
@@ -1801,6 +1816,63 @@ dialog.support-dialog::backdrop { background: transparent; }
   .showcase-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* CLI-202: Dalan's own product in the showcase: framed and named apart from the customers' cards. */
+.from-dalan { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); margin-block-start: var(--space-xl); padding: var(--space-l); border: 2px solid color-mix(in srgb, var(--tone, var(--brand)) 55%, var(--line)); border-radius: var(--radius-l); background: var(--surface); text-align: center; }
+.from-dalan h2 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.4; text-wrap: balance; }
+.from-dalan h3 { font-size: 24px; }
+.from-dalan p { margin: 0; }
+@media (max-width: 480px) { .from-dalan { padding: 20px 12px; } }
+
+/* CLI-205: the console preview (docs/UI.md, "Console preview"): the console's own parts, in the site's tokens. */
+.console-demo { display: flex; flex-direction: column; align-items: center; gap: var(--space-s); width: 100%; margin-block-start: var(--space-l); }
+.console-demo-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-s); }
+.console-demo-head h3 { margin: 0; }
+.console-badge { padding: 0 8px; border-radius: 8px; background: var(--brand-soft); color: var(--text); font-size: var(--text-small); font-weight: 600; }
+.console-window { width: 100%; border: 1px solid var(--control-line); border-radius: var(--radius-m); background: var(--bg); text-align: start; overflow: hidden; }
+.console-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s); padding: var(--space-s) var(--space-m); border-block-end: 1px solid var(--line); background: var(--surface); }
+.console-project { display: inline-flex; align-items: center; gap: var(--space-s); font-weight: 600; }
+.console-project .icon { width: 18px; height: 18px; color: var(--green); }
+.console-account { gap: var(--space-s); max-width: 100%; }
+.console-account .icon { width: 14px; height: 14px; }
+.console-accounts { display: grid; gap: var(--space-s); padding: var(--space-m); border-block-end: 1px solid var(--line); background: var(--surface-2); }
+.console-accounts .label { margin: 0; }
+.console-account-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding-block: var(--space-s); text-align: start; white-space: normal; }
+.console-account-option[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.console-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .console-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.console-chat, .console-thread { display: flex; flex-direction: column; gap: var(--space-s); padding: var(--space-m); min-width: 0; }
+.console-thread { border-block-start: 1px solid var(--line); background: var(--surface); }
+@media (min-width: 760px) { .console-thread { border-block-start: 0; border-inline-start: 1px solid var(--line); } }
+.console-bubble { margin: 0; padding: var(--space-s) var(--space-m); border-radius: var(--radius-s); overflow-wrap: anywhere; }
+.page .console-bubble { color: var(--text); }
+.console-bubble.me { align-self: flex-end; max-width: 92%; border: 1px solid var(--line); background: var(--surface-2); }
+.console-bubble.console-result { border: 1px solid var(--brand); background: var(--brand-soft); }
+.console-refs { display: flex; flex-direction: column; gap: var(--space-s); }
+.console-ref { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-s); width: 100%; height: auto; min-height: 44px; padding-block: 6px; text-align: start; white-space: normal; }
+.console-ref[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.console-ref-title { flex: 1; min-width: 0; }
+.console-ref-icon { display: grid; }
+.console-ref-icon .icon { width: 18px; height: 18px; }
+.console-state { flex: none; font-size: var(--text-small); color: var(--muted); }
+.console-ref[aria-pressed="true"] .console-state { color: var(--text); }
+.console-thread-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s); }
+.console-thread-head h4 { margin: 0; font-size: 16px; }
+.console-meter { display: flex; align-items: center; gap: var(--space-s); }
+.console-meter progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--brand); }
+.console-demo .row button, .public button.jump { border-radius: 999px; }
+/* .page ol gives a list a start padding; these steps have none. */
+.page ol.console-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.console-steps li { display: flex; align-items: center; gap: var(--space-s); }
+.console-mark { flex: none; width: 14px; height: 14px; border: 2px solid var(--control-line); border-radius: 50%; }
+.console-steps li[data-state="done"] { color: var(--muted); text-decoration: line-through; }
+.console-steps li[data-state="done"] .console-mark { border-color: var(--muted); background: var(--muted); }
+.console-steps li[data-state="running"] { font-weight: 600; }
+.console-steps li[data-state="running"] .console-mark { border-color: var(--brand); border-inline-start-color: transparent; }
+.console-route summary { cursor: pointer; font-weight: 600; }
+.console-route p, .console-thread > .note, .console-chat > .note, .console-waits { margin: 0; }
+.console-ref, .console-bubble.console-result { animation: line-in .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .console-ref, .console-bubble.console-result { animation: none; } }
+
 /* CLI-192: app integrations use the same card header and facts as the dashboard. */
 .built { display: flex; flex-direction: column; gap: var(--space-m); margin-block-start: var(--space-l); }
 .built > .card { max-width: none; gap: var(--space-m); overflow-wrap: anywhere; }
@@ -1875,7 +1947,7 @@ dialog.support-dialog::backdrop { background: transparent; }
 .case .flow-step { padding-block-end: var(--space-l); }
 .case .flow-step:last-child { padding-block-end: 0; }
 .case .flow-num { background: var(--bg); }
-.case .phone { --phone: min(270px, 66vw); }
+.case .phone, .console-part .phone { --phone: min(270px, 66vw); }
 @media (min-width: 760px) { .case { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xl); padding: 48px; } }
 @media (max-width: 480px) { .case { padding: 20px; } }
 

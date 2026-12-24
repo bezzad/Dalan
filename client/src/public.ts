@@ -12,12 +12,15 @@ import type { BuilderState } from "./panels.ts";
 import { botFlow, siteFlow } from "./setupGuides.ts";
 import { consoleFlow } from "./consoleGuide.ts";
 import { consolePage } from "./consolePage.ts";
+import { fromDalan, fromDalanJump } from "./fromDalan.ts";
+import { deviceFrame } from "./shots.ts";
+import { words } from "./story.ts";
 import { domainFlow } from "./domains.ts";
 import { stepper } from "./stepper.ts";
 import type { Language, TextKey } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { evenOddLogos, stripLogos, wordmarkLogos } from "./logos.ts";
-import { about, categoryName, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
+import { about, categoryName, consolePart, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
 import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -364,9 +367,11 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     }
     case "showcase": {
       const catalog = h("div", { class: "showcase-catalog" });
-      body.append(h("h2", { class: "title" }, t("showcaseTitle")), catalog,
+      body.append(h("h2", { class: "title" }, t("showcaseTitle")), fromDalanJump(lang), catalog,
         h("h2", {}, lang === "fa" ? "بات‌ها" : "Bots"));
       showcase(body);
+      // CLI-202: Dalan's own product, after the customers' work and apart from it.
+      body.append(fromDalan(lang, n, context.go));
       void showBuilt(catalog, lang, context.go).catch(failed);
       break;
     }
@@ -376,14 +381,14 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "guide": {
       const navigation = { go: context.go, before: closeMenu };
       // CLI-38: the install steps wait until the person picks a plan.
-      body.append(h("h2", { class: "title" }, t("guideChoose")), h("div", { class: "choices" }, ...products[lang].map((product, i) =>
+      body.append(h("h2", { class: "title" }, t("guideChoose")), h("div", { class: "choices" }, ...products[lang].filter(product => product.href !== "/console").map((product, i) =>
         h("article", {},
           h("div", { class: "card-head" },
             h("span", { class: "badge-icon" }, icon(i === 0 ? "gate" : "globe")),
             h("h3", {}, product.title)),
           h("span", { class: "label" }, product.label),
           h("p", {}, product.text),
-          linkButton(product.guide, labels[lang].getStarted, { ...navigation, variant: "primary" })))),
+          linkButton(product.href, labels[lang].getStarted, { ...navigation, variant: "primary" })))),
         // CLI-97: a site's visitors can log in with Dalan.
         h("div", { class: "row wrap guide-login" }, h("p", { class: "note" }, t("guideLoginAsk")), linkButton("/guide/login", t("guideLoginLink"), navigation)),
         // CLI-180: the console guide sits next to the bot and site guides.
@@ -448,8 +453,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     const ticks = (items: Node[][]) => h("ul", { class: "ticks" }, ...items.map(item => h("li", {}, icon("check"), ...item)));
     const featureIcons: (keyof typeof icons)[] = ["home", "shield", "offline"];
     const offerIcons: (keyof typeof icons)[] = ["gate", "shield", "terminal", "globe"];
-    // CLI-104: a colour per card; the plans are green and blue, the offers green, amber, violet and blue.
-    const planTones = ["green", "blue"];
+    // CLI-104: a colour per card; the products are green, blue and amber, the offers green, amber, violet and blue.
+    const planTones = ["green", "blue", "amber"];
+    const planIcons: (keyof typeof icons)[] = ["gate", "globe", "terminal"];
     const offerTones = ["green", "amber", "violet", "blue"];
     /** CLI-103: a big section title in the display font. */
     const title = (text: string) => h("h2", { class: "landing-title" }, text);
@@ -471,7 +477,15 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("section", { id: "plans", class: "products" },
         label(labels[lang].plans),
         title(labels[lang].plansTitle),
-        h("div", { class: "cards" }, ...products[lang].map((product, i) => productCard(product, i === 0 ? "gate" : "globe", planTones[i]!)))),
+        h("div", { class: "cards" }, ...products[lang].map((product, i) => productCard(product, planIcons[i]!, planTones[i]!)))),
+      // CLI-201: the console has more to show than a card holds.
+      h("section", { class: "console-part tone-amber" },
+        h("div", { class: "console-part-text" },
+          label(labels[lang].consoleName),
+          title(consolePart[lang].title),
+          ticks(consolePart[lang].points.map(point => [h("span", {}, ...words(lang, point))])),
+          h("div", { class: "row" }, linkButton("/console", consolePart[lang].more, { go: context.go }))),
+        deviceFrame("threads", lang)),
       tryPart,
       h("section", { id: "offers", class: "offers" },
         label(labels[lang].offers),
@@ -606,7 +620,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("span", { class: "badge-icon" }, icon(name)),
       h("span", { class: "label" }, product.label),
       h("h3", {}, product.title),
-      h("p", {}, product.text),
+      h("p", {}, ...words(lang, product.text)),
       h("figure", { class: "traffic" },
         h("span", { class: "tag" }, product.from),
         h("span", { class: "wire" }),
@@ -620,9 +634,9 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("span", { class: "wire" }),
           h("span", { class: "tag", dir: "ltr" }, branch.via),
           h("span", { class: "wire" }),
-          h("span", { class: "box" }, icon("computer"), h("span", { dir: "ltr" }, branch.to))))),
+          h("span", { class: "box" }, icon("computer"), h("span", { dir: "auto" }, branch.to))))),
         h("span", { class: "frame-label" }, product.frame)),
-      link(product.guide, labels[lang].getStarted, "button learn"));
+      link(product.href, labels[lang].getStarted, "button learn"));
   }
 
   // CLI-28: listed bots, a category filter and "more" while a full page came back.
@@ -688,7 +702,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   (numbers ??= api.publicSettings()).then(settings => drawCopyright(settings.version), () => numbers = null);
   const footer = h("footer", { class: "site" },
     h("div", { class: "columns" },
-      column(labels[lang].product, ...products[lang].map(product => link(product.guide, product.label)), link("/console", labels[lang].consoleName), link("/showcase", t("showcase"))),
+      column(labels[lang].product, ...products[lang].map(product => link(product.href, product.href === "/console" ? labels[lang].consoleName : product.label)), link("/showcase", t("showcase"))),
       column(labels[lang].resources, link("/guide", t("guide")), link("/faq", t("faq")), link("/privacy", t("privacy")),
         link(preferencesPath, privacyPrefs[lang].settings), link("/changelog", t("changelog")),
         h("a", { class: "nav", href: "/llms.txt" }, "llms.txt"), h("a", { class: "nav", href: "/dalan.mjs" }, "dalan.mjs")),

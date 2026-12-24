@@ -44,7 +44,7 @@ test("CLI-104 each card has its own colour; hover tints a plan and lights its bu
   await open(page, "en");
   const colours = (selector: string) => page.locator(selector).evaluateAll(items => items.map(item => getComputedStyle(item).color));
   const plans = await colours("#plans .badge-icon");
-  expect(new Set(plans).size).toBe(2);
+  expect(new Set(plans).size).toBe(3);
   expect(new Set(await colours("#offers .badge-icon")).size).toBe(4);
   test.skip(isMobile, "no hover on a phone");
   const card = page.locator("#plans .product").first();
