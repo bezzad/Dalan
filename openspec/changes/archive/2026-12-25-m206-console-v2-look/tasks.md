@@ -52,3 +52,7 @@ phone and desktop screenshots side by side with the prototype at the same size.
       (CON-168, CON-119 changed). Done: the dialog (General, Memory, Folders, Usage) on real data, rename everywhere, goal and
       instructions in every prompt, auto-continue after a limit, page headings, the desktop Settings sidebar, the chat's
       account on the grey line. Shots in project files `console-v2/m213/`; the remaining differences are listed in the PR
+
+## Sync, 2026-12-25
+Merged by PR 464 (m206), 466 (m207), 465 (m208), 467 (m209), 474 (m210), 475 (m211), 476 (m212), 477 (m213). Archived with `--skip-specs`: the main spec was written by hand on 2026-12-25, because newer milestones changed part of it.
+CON-160 has today's wording: the brand is "Dalan Console" and there are more accent swatches (CON-187).
