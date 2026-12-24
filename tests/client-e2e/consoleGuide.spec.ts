@@ -86,6 +86,18 @@ for (const lang of ["en", "fa"] as const) {
     expect(again).toBe(0);
   });
 
+  test(`CLI-180 the guide page: the three cards share both edges, the last line sits on the centre of its button (${lang})`, async ({ page }) => {
+    await page.addInitScript(l => localStorage.setItem("dalan.lang", l), lang);
+    await page.context().addCookies([{ name: "guest", value: "1", url: "http://localhost:4173" }]);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/guide");
+    await expect(page.locator(".choices.three article")).toHaveCount(3);
+    const cards = await page.locator(".choices.three article").evaluateAll(all => all.map(card => { const { top, bottom, width } = card.getBoundingClientRect(); return { top, bottom, width }; }));
+    for (const card of cards.slice(1)) for (const side of ["top", "bottom", "width"] as const) expect(Math.abs(card[side] - cards[0]![side])).toBeLessThanOrEqual(1);
+    const [words, button] = await page.locator(".guide-login > *").evaluateAll(all => all.map(part => { const { top, bottom } = part.getBoundingClientRect(); return (top + bottom) / 2; }));
+    expect(Math.abs(words! - button!)).toBeLessThanOrEqual(1);
+  });
+
   test(`CLI-162 the first step of a visitor opens the login (${lang})`, async ({ page }) => {
     await open(page, lang, { guest: "1" });
     await expect(page.locator("ol.flow .waiting")).toHaveCount(0);

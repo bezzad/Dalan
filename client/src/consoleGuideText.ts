@@ -176,10 +176,10 @@ const fa = ({ windows, macos }: GuideFacts): ConsoleGuideText => ({
   ],
   questionsTitle: "پرسش‌های متداول کنسول",
   questions: [
-    { title: "کامپیوتر باید همیشه روشن باشد؟", text: "تا وقتی کامپیوتر روشن و آنلاین باشد، کنسول کار می‌کند. وقتی دوباره روشن شود، کنسول هم خودکار اجرا می‌شود." },
+    { title: "کامپیوتر باید همیشه روشن باشد؟", text: "تا وقتی کامپیوتر روشن و آنلاین باشد، کنسول کار می‌کند. بعد از روشن شدن دوباره، کنسول هم خودکار اجرا می‌شود؛ در macOS و Windows، همین که وارد حساب کاربری کامپیوتر شوید." },
     { title: "چه کسی می‌تواند کنسول من را باز کند؟", text: "فقط دستگاهی که کلید عبور شما را دارد. در «تنظیمات › دستگاه‌ها» فهرست این دستگاه‌ها را می‌بینید." },
     { title: "گوشی‌ام را گم کرده‌ام، چه کار کنم؟", text: "کنسول را روی دستگاه دیگری باز کنید و در «تنظیمات › دستگاه‌ها» کنار گوشی گم‌شده «لغو دسترسی» را بزنید. اگر دستگاه دیگری ندارید، روی کامپیوتر کنسول لینک تازه بگیرید و اول دستگاه جدید را اضافه کنید.", command: passkeyLinkCommand },
-    { title: "گفت‌وگوها و کدهایم کجا می‌مانند؟", text: "روی کامپیوتر خودتان. گفت‌وگوها از همان پرونده‌های روی کامپیوتر خوانده می‌شوند. پیام‌هایی که می‌نویسید به سرویس هوش مصنوعی انتخابی شما فرستاده می‌شوند." },
+    { title: "گفت‌وگوها و کدهایم کجا می‌مانند؟", text: "روی کامپیوتر خودتان. گفت‌وگوها از فایل‌های روی همان کامپیوتر خوانده می‌شوند. پیام‌هایی که می‌نویسید به سرویس هوش مصنوعی انتخابی شما فرستاده می‌شوند." },
     { title: "برای هوش مصنوعی باید جداگانه پول بدهم؟", text: "کنسول از حساب خودتان در Claude یا Codex استفاده می‌کند و هزینه و سقف مصرف همان حساب برقرار است. مدل‌های محلی Ollama روی کامپیوتر خودتان اجرا می‌شوند." },
     { title: "کنسول چطور به‌روز می‌شود؟", text: "نسخه‌ی جدید خودکار دریافت می‌شود و وقتی کنسول بیکار باشد نصب می‌شود." },
   ],
@@ -323,7 +323,7 @@ const en = ({ windows, macos }: GuideFacts): ConsoleGuideText => ({
   ],
   questionsTitle: "Questions about the console",
   questions: [
-    { title: "Must the computer always be on?", text: "The console works while the computer is on and online. When the computer starts again, the console starts by itself too." },
+    { title: "Must the computer always be on?", text: "The console works while the computer is on and online. After a restart the console starts by itself too; on macOS and Windows, as soon as you log in to the computer." },
     { title: "Who can open my console?", text: "Only a device that has your passkey. Settings > Devices lists these devices." },
     { title: "I lost my phone. What now?", text: "Open the console on another device and press “Revoke” beside the lost phone in Settings > Devices. With no other device, get a new link on the computer of the console and add the new device first:", command: passkeyLinkCommand },
     { title: "Where are my chats and my code kept?", text: "On your own computer. The console reads your chats from the files on that computer. The messages you write go to the AI service you choose." },
