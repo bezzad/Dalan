@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
-faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "600")), exit=True)  # the whole run (about 7 minutes now)
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "720")), exit=True)  # the whole run (about 10 minutes now; the CI job ends at 15)
 
 
 def _say_now(add):
@@ -5035,7 +5035,7 @@ serve(d["inbounds"][0]["port"])
     def test_a_pause_after_a_done_task_survives_a_restart(self):
         main = self.resume_setup()
         t0 = time.time()
-        USAGE["5h"], USAGE["7d"] = (100, t0 + 25), (10, t0 + 86400)
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 18), (10, t0 + 86400)
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
@@ -5055,7 +5055,7 @@ serve(d["inbounds"][0]["port"])
             h, _ = self.login()
             time.sleep(1)
             self.assertEqual((self.threads_of(main, h)["Wall"]["state"], self.go_ons()), ("limited", []))
-            USAGE["5h"] = (0, t0 + 25 + 5 * 3600)
+            USAGE["5h"] = (0, t0 + 18 + 5 * 3600)
             t = self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=45)
             time.sleep(2)
             self.assertEqual((len(self.go_ons()), t["Wall"]["sid"]), (1, wall["sid"]))
@@ -5139,7 +5139,7 @@ serve(d["inbounds"][0]["port"])
     def test_a_stopped_cancelled_or_closed_thread_is_never_paused_again(self):
         main = self.resume_setup()
         t0 = time.time()
-        USAGE["5h"], USAGE["7d"] = (100, t0 + 30), (10, t0 + 86400)
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 24), (10, t0 + 86400)
         s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
         try:
             s.until(lambda e: e.get("t") == "state")
@@ -5159,9 +5159,9 @@ serve(d["inbounds"][0]["port"])
                 w.until(lambda e: e.get("t") == "done")
                 w.close()
                 self.assertIn("Nothing of it goes on by itself", self.wait_told(f'The thread "{title}" hit the usage limit')[0])
-            self.assertLess(time.time(), t0 + 30)
-            USAGE["5h"] = (0, t0 + 30 + 5 * 3600)
-            time.sleep(max(0, t0 + 34 - time.time()))
+            self.assertLess(time.time(), t0 + 24)
+            USAGE["5h"] = (0, t0 + 24 + 5 * 3600)
+            time.sleep(max(0, t0 + 28 - time.time()))
             self.assertEqual(self.go_ons(), [])
             t = self.threads_of(main, h)
             self.assertEqual({k: v["state"] for k, v in t.items()}, {"Wall": "cancelled", "Halt": "stopped", "Shut": "done"})

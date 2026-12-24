@@ -4,6 +4,6 @@
 
 ## 2. Fix
 
-- [ ] 2.1 Pause a limited turn after a done task, with the swallowed messages.
-- [ ] 2.2 `continue` on a paused task; the limit line; the timer rule.
-- [ ] 2.3 docs/CONSOLE.md.
+- [x] 2.1 Pause a limited turn after a done task, with the swallowed messages.
+- [x] 2.2 `continue` on a paused task; the limit line; the timer rule.
+- [x] 2.3 docs/CONSOLE.md.
