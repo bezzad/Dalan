@@ -18,7 +18,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: ADM-15 Public addresses and llms.txt
-`Admin:SiteUrl` (start `https://dalanet.ir`) and `Admin:BotApiUrl` (start `https://api.dalanet.ir`) SHALL be admin settings. `GET /api/public/settings` SHALL also give them as `site_url` and `bot_api_url`. `GET /llms.txt` SHALL need no session and give a plain text page (`text/plain; charset=utf-8`) in English for AI agents that says how to connect a bot, how to get an access key, how to use the MCP door and the CLI, and what Dalan Console is and how to set it up, with the two addresses from the settings at the time of the call.
+`Admin:SiteUrl` (start `https://dalanet.ir`) and `Admin:BotApiUrl` (start `https://api.dalanet.ir`) SHALL be admin settings. `GET /api/public/settings` SHALL also give them as `site_url` and `bot_api_url`. `GET /llms.txt` SHALL need no session and give a plain text page (`text/plain; charset=utf-8`) in English for AI agents that explains how to connect a bot, access keys, the MCP door, the CLI and Dalan Console, with the two addresses of the settings at that time.
 
 #### Scenario: Read llms.txt
 - **WHEN** a visitor with no session asks for `/llms.txt`

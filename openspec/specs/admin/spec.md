@@ -255,7 +255,7 @@ The server SHALL keep a row in `admin.audit_log` for every admin change (setting
 - **THEN** the next public answer has `history_days` 60
 
 ### Requirement: ADM-15 Public addresses and llms.txt
-`Admin:SiteUrl` (start `https://dalanet.ir`) and `Admin:BotApiUrl` (start `https://api.dalanet.ir`) SHALL be admin settings. `GET /api/public/settings` SHALL also give them as `site_url` and `bot_api_url`. `GET /llms.txt` SHALL need no session and give a plain text page (`text/plain; charset=utf-8`) in English for AI agents that says how to connect a bot, how to get an access key, and how to use the MCP door and the CLI, with the two addresses from the settings at the time of the call.
+`Admin:SiteUrl` (start `https://dalanet.ir`) and `Admin:BotApiUrl` (start `https://api.dalanet.ir`) SHALL be admin settings. `GET /api/public/settings` SHALL also give them as `site_url` and `bot_api_url`. `GET /llms.txt` SHALL need no session and give a plain text page (`text/plain; charset=utf-8`) in English for AI agents that explains how to connect a bot, access keys, the MCP door, the CLI and Dalan Console, with the two addresses of the settings at that time.
 
 #### Scenario: Read llms.txt
 - **WHEN** a visitor with no session asks for `/llms.txt`
@@ -264,6 +264,10 @@ The server SHALL keep a row in `admin.audit_log` for every admin change (setting
 #### Scenario: Panel change
 - **WHEN** an admin sets `Admin:BotApiUrl` to `https://bots.example.ir`
 - **THEN** the next `/llms.txt` and `/api/public/settings` use `https://bots.example.ir`
+
+#### Scenario: The console for an AI agent
+- **WHEN** a visitor with no session asks for `/llms.txt`
+- **THEN** it has a part "Dalan Console" with `{site}/console`, the install lines of each system, `dalan login`, `dalan console setup --name <name>`, that a person must make the passkey, and "Secure Connection"; it does not say "VPN"
 
 ### Requirement: ADM-16 Email code requests are recorded
 For every login code that is sent by email the server SHALL keep an access log row (actor `email`) with the email address, the real client address (SEC-10) of the caller who asked for it, the source port when known, and the UTC time. Every sent email gets its own row. A request that sends no email writes no row. ADM-03 applies to these rows too.
@@ -517,3 +521,18 @@ A stored user message or a newly verified guest conversation SHALL add a notice 
 #### Scenario: Refused
 - **WHEN** a submission is pending proof, refused or the same proof is replayed
 - **THEN** it creates no additional admin notice
+
+### Requirement: ADM-35 Sitemap and robots
+`GET /sitemap.xml` SHALL need no session and list the public pages of CLI-203 with full addresses from `Admin:SiteUrl`. `GET /robots.txt` SHALL need no session, name that sitemap, and ask search engines to stay out of `/dashboard`, `/api/` and `/oauth/`.
+
+#### Scenario: Sitemap
+- **WHEN** a visitor asks for `/sitemap.xml`
+- **THEN** the answer is 200 `application/xml`, valid XML, and has `<site>/`, `<site>/console` and `<site>/guide/console`, and no address of the dashboard or of a chat
+
+#### Scenario: Robots
+- **WHEN** a visitor asks for `/robots.txt`
+- **THEN** the answer is 200 `text/plain` with `Sitemap: <site>/sitemap.xml` and `Disallow: /dashboard`
+
+#### Scenario: Another site address
+- **WHEN** an admin changes `Admin:SiteUrl`
+- **THEN** the next `/sitemap.xml` and `/robots.txt` use it

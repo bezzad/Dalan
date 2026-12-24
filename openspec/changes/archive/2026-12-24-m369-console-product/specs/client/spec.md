@@ -250,11 +250,12 @@ The hero SHALL have only a two-line title naming bots, sites and the console (CL
 
 ### Requirement: CLI-162 The console guide
 My apps SHALL have a **Console** button that opens `/guide/console`, a setup flow (CLI-111) that SHALL lead from the account to
-a checked installation in this order: the account and the login; the address of the console; install Dalan (CLI-180); a key and
-`dalan login`; the one command `dalan console setup --name <name>` with Copy; the passkey; opening the console, with a live box
-and **Open console**; AI accounts; Secure Connection; the phone and other devices (CLI-182); the first project and chat; the
-check with one message and with the terminal. After the steps SHALL come help for errors and the questions people ask. A visitor
-SHALL be able to read every step; only what needs an account (a key, the live box) SHALL ask for the login or be left out.
+a checked installation, with help for errors and the questions people ask after the steps. A visitor SHALL be able to read every
+step; only what needs an account (a key, the live box) SHALL ask for the login or be left out.
+
+#### Scenario: Order of the steps
+- **WHEN** the guide is read from the top
+- **THEN** the steps come in this order: the account and the login; the address of the console; install Dalan (CLI-180); a key and `dalan login`; the one command `dalan console setup --name <name>` with Copy; the passkey; opening the console, with a live box and **Open console**; AI accounts; Secure Connection; the phone and other devices (CLI-182); the first project and chat; the check with one message and with the terminal
 
 #### Scenario: Ready command
 - **GIVEN** a builder named `sara` on the console guide
