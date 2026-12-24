@@ -3,6 +3,8 @@
 body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template:auto 1fr/minmax(0,1fr);place-items:center;gap:var(--space-s);min-height:100vh;margin:0;padding:var(--space-m)}
 main{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-m);padding:clamp(var(--space-m),5vw,var(--space-l));max-width:26rem;width:100%;display:grid;gap:var(--space-m);text-align:center;box-shadow:var(--shadow)}
 h1{font-size:1.25rem;margin:0}h2{font-size:1.05rem;margin:0}p{margin:0;line-height:1.8}.quiet{color:var(--muted);font-size:.92rem}
+/* A short name (Face ID) stays on one line: broken, its two words change places in Persian. */
+main p bdi:not([dir]){white-space:nowrap}
 label{display:grid;gap:var(--field-gap);text-align:start;font-size:.92rem}
 input{font:inherit;font-size:1rem;min-width:0;padding:10px 12px;border-radius:var(--field-radius);border:1px solid var(--control-line);background:var(--surface);color:var(--text)}
 button,a.button{font:inherit;white-space:normal;padding-block:var(--space-s)}button:disabled{opacity:.6;cursor:wait}

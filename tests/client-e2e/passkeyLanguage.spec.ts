@@ -139,10 +139,12 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
             inside: box.left >= card.left && box.right <= card.right };
         });
         const corner = document.getElementById("language")!.getBoundingClientRect(), card = document.querySelector("main")!.getBoundingClientRect();
-        return { wide: document.documentElement.scrollWidth > innerWidth, words, round: [corner.width, corner.height], gap: card.top - corner.bottom,
+        const broken = [...document.querySelectorAll("main p bdi:not([dir])")].filter(name => name.getClientRects().length > 1).map(name => name.textContent);
+        return { wide: document.documentElement.scrollWidth > innerWidth, broken, words, round: [corner.width, corner.height], gap: card.top - corner.bottom,
           atEnd: document.documentElement.dir === "rtl" ? Math.round(corner.left - card.left) : Math.round(card.right - corner.right) };
       });
       expect(seen.wide, path).toBe(false);
+      expect(seen.broken, `${path}: a name like "Face ID" stays on one line`).toEqual([]);
       expect(seen.round, path).toEqual([36, 36]);
       expect(seen.gap, path).toBeGreaterThanOrEqual(8);
       expect(seen.atEnd, path).toBe(0);
