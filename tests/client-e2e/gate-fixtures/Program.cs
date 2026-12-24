@@ -1,7 +1,7 @@
 using Dalan.Sites.Passkeys;
 using Dalan.Sites.Proxy;
 
-// Render the production HTML with synthetic values. The previous renderer always starts bilingual gates in Persian.
+// Render the production HTML with synthetic values. The baseline may be a renderer from before SITE-75, with both languages on a passkey page.
 var output = args.Single();
 Directory.CreateDirectory(output);
 foreach (var lang in new[] { "en", "fa" })
@@ -13,7 +13,9 @@ foreach (var lang in new[] { "en", "fa" })
 
     void Write(string name, string html) => File.WriteAllText(Path.Combine(output, $"{name}-{lang}.html"), html);
     string Passkey(string kind) => PasskeyPage.Render(kind, "mysite.example", "ui-fixture", fresh: false, mark: true
-#if CANONICAL_UI
+#if ONE_LANGUAGE
+        , english: lang == "en"
+#elif CANONICAL_UI
         , acceptLanguage: lang
 #endif
     );

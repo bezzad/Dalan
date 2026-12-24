@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { devicePageUrl } from "../src/consoleGuide.ts";
+import { devicePageUrl } from "../src/siteLanguage.ts";
 import { texts } from "../src/i18n.ts";
 import { authorizeQuery, isSilent, stepParts, stepReason, consentItems, discoveryUrl, hostOf, loginAddresses, loginGuideSteps, loginSamples, loginSwitches, modeFor, passkeyCommands, proxySamples } from "../src/loginGuide.ts";
 import { loginTarget, safeNext } from "../src/next.ts";
@@ -68,10 +68,10 @@ test("AUTH-43 the consent screen says what the site gets, never the phone", () =
 
 // Rule: CLI-142
 test("CLI-142 My apps opens the site's device page in a new tab, never makes a link itself", () => {
-  assert.equal(devicePageUrl("https://vault.dalans.ir"), "https://vault.dalans.ir/.dalan/passkey/device");
-  assert.equal(devicePageUrl("https://vault.dalans.ir/"), "https://vault.dalans.ir/.dalan/passkey/device");
+  assert.equal(devicePageUrl("https://vault.dalans.ir", "fa"), "https://vault.dalans.ir/.dalan/passkey/device?lang=fa");
+  assert.equal(devicePageUrl("https://vault.dalans.ir/", "en"), "https://vault.dalans.ir/.dalan/passkey/device?lang=en");
   const page = readFileSync(new URL("../src/appPage.ts", import.meta.url), "utf8");
-  assert.match(page, /window\.open\(devicePageUrl\(site\.url\), "_blank", "noopener"\)/);
+  assert.match(page, /window\.open\(devicePageUrl\(site\.url, app\.language\.current\), "_blank", "noopener"\)/);
   assert.doesNotMatch(page, /passkeyLink/);
   for (const lang of ["fa", "en"] as const) assert.ok(texts[lang].addDevice.length > 0 && texts[lang].addDeviceNote.length > 0, lang);
 });

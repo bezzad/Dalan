@@ -168,7 +168,13 @@ for (const shot of shots) for (const lang of ["en", "fa"] as const) for (const t
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     const text = await visibleText(page);
     expect(text).not.toMatch(/\bVPN\b|\bIran\b|ArcaneBot|[\w.]+@[\w-]+\.\w/i);
-    if (lang === "en" && !shot.name.startsWith("passkey-")) expect(text).not.toMatch(/[\u0600-\u06ff]/);  // Dalan's passkey page is in two languages
+    if (lang === "en") expect(text).not.toMatch(/[\u0600-\u06ff]/);
+    // SITE-75: a Persian passkey page has only names in Latin letters, each in a <bdi>
+    else if (shot.name.startsWith("passkey-")) expect(await page.evaluate(() => {
+      const copy = document.querySelector("main")!.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("bdi").forEach(name => name.remove());
+      return copy.textContent;
+    })).not.toMatch(/[A-Za-z]/);
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, `${shot.name}-${lang}-${theme}.png`), animations: "disabled", caret: "hide" });
   });

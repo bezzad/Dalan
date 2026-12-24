@@ -2,7 +2,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-const gate = readFileSync(new URL("../../src/Sites/Dalan.Sites/Passkeys/bot.js", import.meta.url), "utf8");
+const file = (name: string) => readFileSync(new URL("../../src/Sites/Dalan.Sites/Passkeys/" + name, import.meta.url), "utf8");
+const words = JSON.parse(file("texts.json")).en;
+const gate = `<html lang="en"><button id="language"></button><p id="error"></p>
+<script id="texts" type="application/json">${JSON.stringify({ ...words.script, ...words.bot })}</script><script>${file("language.js")}\n${file("bot.js")}</script>`;
 const dashboard = "/dashboard/bots/homebot";
 const check = "http://127.0.0.1:4174/.dalan/passkey/bot";
 const code = "a".repeat(43);
@@ -31,8 +34,10 @@ async function start(page: Page, outcome: "success" | "cancel" | "rejected", leg
   const back = page.url() + (legacy ? "?from=check" : "");
   const callback = legacy ? back.replace("/dashboard/bots/", "/bots/") : back;
   await page.route(url => url.origin + url.pathname === check, route => {
+    // CLI-206: the check opens in the language of the dashboard.
+    if (route.request().method() === "GET") expect(new URL(route.request().url()).searchParams.get("lang")).toMatch(/^(fa|en)$/);
     if (route.request().method() === "GET")
-      return route.fulfill({ contentType: "text/html", body: `<p id="error"></p><script>${gate}</script>` });
+      return route.fulfill({ contentType: "text/html", body: gate });
     expect(route.request().postDataJSON()).toEqual({ token: "start" });
     if (outcome === "cancel") return route.fulfill({ status: 401, json: { error: "fresh_passkey_required" } });
     return route.fulfill({ json: { url: callback + "#passkey=" + code } });

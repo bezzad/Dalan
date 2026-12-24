@@ -1,0 +1,106 @@
+{
+  "en": {
+    "page": {
+      "brand": "Dalan",
+      "language": "Switch to Persian",
+      "login.title": "Log in with your passkey",
+      "login.note": "This site is only for its owner. Log in with Face ID, Touch ID or your device lock.",
+      "login.fresh": "This part is sensitive. Confirm with your passkey again.",
+      "login.go": "Log in",
+      "login.add": "Log in with Dalan",
+      "login.newdevice": "A new device? Open this site on a device that has your passkey, then Settings > Add a device.",
+      "register.title": "Add a passkey for this device",
+      "register.note": "Make a passkey on this device with Face ID, Touch ID or your device lock. From now on it opens your sites on Dalan.",
+      "register.name": "Name of this device",
+      "register.go": "Make the passkey",
+      "register.hint": "On Windows pick \"Windows Hello\". Not there? Set a PIN in Settings > Accounts > Sign-in options first, or open a new link in Edge.",
+      "device.title": "Add a device",
+      "device.note": "Scan this QR with the camera of the new phone or computer, or open the link there. It works once, for {minutes} minutes.",
+      "device.qr": "QR code",
+      "device.copy": "Copy link",
+      "device.new": "New code",
+      "device.approve.title": "Approve a computer",
+      "device.approve.note": "Type the code that «dalan console setup» shows on the computer.",
+      "device.code": "Code",
+      "device.approve": "Approve the computer",
+      "device.back": "Back",
+      "bot.title": "Confirm the bot",
+      "bot.note": "Confirming the bot with your passkey…"
+    },
+    "script": {
+      "failed": "It did not work. Try again.",
+      "tooMany": "Too many tries. Wait a minute."
+    },
+    "passkey": {
+      "linkUsed": "This link was used or is too old. Get a new one.",
+      "alreadyThere": "This password manager already has a passkey of yours. Log in with it, or pick another password manager.",
+      "cancelled": "Cancelled, or it took too long.",
+      "tap": "Tap the button above to go on.",
+      "again": "Try again"
+    },
+    "device": {
+      "expired": "Time is up. Press New code.",
+      "made": "A new code is ready.",
+      "copied": "The link is copied.",
+      "copyFailed": "Could not copy. Copy the link by hand.",
+      "sixDigits": "Type the six-digit code.",
+      "approved": "The computer of «{site}» is approved.",
+      "codeNotFound": "This code was not found, or it is too old."
+    },
+    "bot": {
+      "checkUsed": "This check was used or is too old. Start it again in Dalan."
+    }
+  },
+  "fa": {
+    "page": {
+      "brand": "دالان",
+      "language": "تغییر زبان به انگلیسی",
+      "login.title": "ورود با کلید عبور",
+      "login.note": "این سایت فقط برای صاحب آن است. با <bdi>Face ID</bdi>، <bdi>Touch ID</bdi> یا قفل دستگاه وارد شوید.",
+      "login.fresh": "این بخش حساس است؛ دوباره با کلید عبور تأیید کنید.",
+      "login.go": "ورود",
+      "login.add": "ورود با حساب دالان",
+      "login.newdevice": "از دستگاه جدید استفاده می‌کنید؟ سایت را روی دستگاهی که کلید عبورتان در آن ذخیره شده باز کنید. سپس در تنظیمات، «افزودن دستگاه» را انتخاب کنید.",
+      "register.title": "افزودن کلید عبور برای این دستگاه",
+      "register.note": "با <bdi>Face ID</bdi>، <bdi>Touch ID</bdi> یا قفل دستگاه یک کلید عبور روی همین دستگاه بسازید. از این پس سایت‌های شما در دالان با همین کلید باز می‌شوند.",
+      "register.name": "نام این دستگاه",
+      "register.go": "ساختن کلید عبور",
+      "register.hint": "در ویندوز «<bdi>Windows Hello</bdi>» را انتخاب کنید. اگر این گزینه را نمی‌بینید، در <bdi dir=\"ltr\">Settings › Accounts › Sign-in options</bdi> یک <bdi>PIN</bdi> بسازید یا پیوند جدیدی بگیرید و آن را در <bdi>Edge</bdi> باز کنید.",
+      "device.title": "افزودن دستگاه جدید",
+      "device.note": "این کد <bdi>QR</bdi> را با دوربین گوشی یا کامپیوتر جدید اسکن کنید یا پیوند را روی آن دستگاه باز کنید. پیوند یک‌بارمصرف است و {minutes} دقیقه اعتبار دارد.",
+      "device.qr": "کد QR",
+      "device.copy": "کپی پیوند",
+      "device.new": "کد جدید",
+      "device.approve.title": "تأیید یک کامپیوتر",
+      "device.approve.note": "کدی را که «<bdi>dalan console setup</bdi>» روی کامپیوتر نشان می‌دهد اینجا وارد کنید.",
+      "device.code": "کد",
+      "device.approve": "تأیید کامپیوتر",
+      "device.back": "بازگشت",
+      "bot.title": "تأیید بات",
+      "bot.note": "در حال تأیید بات با کلید عبور شما…"
+    },
+    "script": {
+      "failed": "درخواست انجام نشد. دوباره تلاش کنید.",
+      "tooMany": "تعداد تلاش‌ها از حد مجاز گذشت. یک دقیقه صبر کنید."
+    },
+    "passkey": {
+      "linkUsed": "این پیوند قبلاً استفاده شده یا مهلت آن تمام شده است. پیوند جدیدی درخواست کنید.",
+      "alreadyThere": "کلید عبور شما قبلاً در این برنامه‌ی مدیریت رمز عبور ذخیره شده است. با همان کلید وارد شوید یا برنامه‌ی دیگری انتخاب کنید.",
+      "cancelled": "درخواست لغو شد یا مهلت آن تمام شد.",
+      "tap": "برای ادامه دکمه‌ی بالا را بزنید.",
+      "again": "دوباره"
+    },
+    "device": {
+      "expired": "وقت تمام شد. «کد جدید» را بزنید.",
+      "made": "کد جدید ساخته شد.",
+      "copied": "پیوند کپی شد.",
+      "copyFailed": "کپی خودکار انجام نشد. پیوند را دستی کپی کنید.",
+      "sixDigits": "کد شش‌رقمی را وارد کنید.",
+      "approved": "کامپیوتر «{site}» تأیید شد.",
+      "codeNotFound": "این کد پیدا نشد یا مهلت آن تمام شده است."
+    },
+    "bot": {
+      "checkUsed": "این درخواست تأیید قبلاً استفاده شده یا مهلت آن تمام شده است. در دالان دوباره اقدام کنید."
+    }
+  }
+}

@@ -15,6 +15,7 @@ import { formatNodes, formatTree } from "./format.ts";
 import { consoleSiteOf } from "./consoleGuide.ts";
 import { botIconUrl } from "./icon.ts";
 import { goCheck, takeCode } from "./botPasskey.ts";
+import { consoleOpenUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
 import {
   BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
@@ -727,7 +728,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     document.title = locked.name;
     const confirm = h("button", { type: "button", class: "primary", onclick: () => {
       confirm.disabled = true;
-      goCheck(locked.id, "chat").catch(failure => {
+      goCheck(locked.id, "chat", app.language.current).catch(failure => {
         confirm.disabled = false;
         toast(t(errorText(failure)), "error");
       });
@@ -755,9 +756,10 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       bot = found;
       header.showBot(bot.name, botIconUrl(bot.id, bot.icon_version));
       // CLI-153: the bot's builder gets a console link: its linked site, else their console (a passkey site, CLI-164).
-      header.showConsole(found.console_url ?? null);
+      const openIn = (url: string | null) => header.showConsole(url && consoleOpenUrl(url, app.language.current));
+      openIn(found.console_url ?? null);
       if (!found.console_url) void Promise.all([api.builderBots().catch(() => null), api.mySites().catch(() => null)]).then(([own, mine]) => {
-        header.showConsole(consoleAddress(null, username, own, consoleSiteOf(mine)?.url ?? null));
+        openIn(consoleAddress(null, username, own, consoleSiteOf(mine)?.url ?? null));
       });
       // CLI-55: "Add to Home Screen" names the shortcut from the title.
       document.title = bot.name;

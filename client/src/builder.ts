@@ -284,7 +284,7 @@ export function botPageScreen(app: App, username: string): Screen {
         // CLI-189: public turns Login with Passkey off too, so it asks and goes to the passkey check first.
         if (!next && current.passkey) {
           box.checked = true;
-          if (await ask(t, t("passkeyPublicConfirm"), "goOn")) await goCheck(current.id, "public");
+          if (await ask(t, t("passkeyPublicConfirm"), "goOn")) await goCheck(current.id, "public", app.language.current);
           return;
         }
         const saved = await api.setBotPrivate(current.id, next);
@@ -314,7 +314,7 @@ export function botPageScreen(app: App, username: string): Screen {
       box.disabled = true;
       try {
         if (!next && !await ask(t, t("passkeyOffConfirm"), "goOn")) return;
-        await goCheck(current.id, next ? "on" : "off");
+        await goCheck(current.id, next ? "on" : "off", app.language.current);
       } catch (failure) {
         failed(failure);
       } finally {

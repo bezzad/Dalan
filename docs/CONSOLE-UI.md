@@ -96,5 +96,5 @@ Files (CON-386, CON-387; `web/files.js`): a message's files are `.files` under i
 The site shows the console with real pictures (CLI-198), in `client/public/console-shots/`: `shots.json` names each picture with its device, size and alt text; the files are `<name>-<en|fa>-<light|dark>.webp`. They are never drawn by hand and never come from a real console.
 
 - `tests/client-e2e/console-shots.capture.ts` opens the real pages and `console-shots-fixture.ts` has the made-up data (projects `mysite` and `shop`). A new picture is one entry in `shots.json` and one line in `screens`.
-- The job `console-shots` of the `ui-test` workflow makes them by itself on a pull request that changes the console's page, the list or the data. It gives the WebP files as the artifact `console-shots`.
+- The job `console-shots` of the `ui-test` workflow makes them by itself on a pull request that changes the console's page, a passkey page (SITE-75), the list or the data. It gives the WebP files as the artifact `console-shots`.
 - To replace them: `gh run download <run id> -n console-shots -D client/public/console-shots`, look at every picture, commit. `client/tests/consoleShots.test.ts` checks the names, sizes and weight.

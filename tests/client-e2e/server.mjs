@@ -192,11 +192,33 @@ function consoleAnswer(request, response, path) {
   return true;
 }
 
-// SITE-55, SITE-56: Dalan's passkey page with its real script (src/Sites/Dalan.Sites/Passkeys/passkey.js) and stand-in calls.
-// The cookie `mark=1` is the device mark (SITE-54). The options name the credential "cred1" (base64url Y3JlZDE), which the spec
-// may put in Chromium's virtual authenticator; the calls that finish answer where the page goes next.
-const passkeyScript = join(uiRoot, "src/Sites/Dalan.Sites/Passkeys/passkey.js");
-const deviceScript = join(uiRoot, "src/Sites/Dalan.Sites/Passkeys/device.js");
+// SITE-55, SITE-56, SITE-75: Dalan's passkey pages with their real scripts, style and words (src/Sites/Dalan.Sites/Passkeys) and stand-in
+// calls; only the markup is copied from PasskeyPage.cs. The cookie `mark=1` is the device mark (SITE-54). The options name the credential
+// "cred1" (base64url Y3JlZDE), which the spec may put in Chromium's virtual authenticator; the calls that finish answer where the page goes next.
+const passkeyFile = name => readFileSync(join(uiRoot, "src/Sites/Dalan.Sites/Passkeys", name), "utf8");
+const sharedStyle = name => readFileSync(join(uiRoot, "ui", name), "utf8");
+/** The language as PageLanguage.cs picks it; the stand-in cookie is `lang`, since this server has no https. */
+function passkeyLanguage(request, query) {
+  const known = value => value === "fa" || value === "en" ? value : null;
+  return known(query.get("lang")) ?? known(/(?:^|; )lang=(\w*)/.exec(request.headers.cookie ?? "")?.[1])
+    ?? ((request.headers["accept-language"] ?? "").startsWith("en") ? "en" : "fa");
+}
+function passkeyPage(request, response, kind, main) {
+  const query = new URL(request.url, appOrigin).searchParams, lang = passkeyLanguage(request, query);
+  const texts = JSON.parse(passkeyFile("texts.json"))[lang], page = texts.page, own = kind === "device" || kind === "bot" ? kind : "passkey";
+  const t = (key, tag = "span", attributes = "") => `<${tag} data-t="${key}"${attributes}>${page[key].replace("{minutes}", "5")}</${tag}>`;
+  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+    ...(query.get("lang") === lang ? { "Set-Cookie": `lang=${lang}; Path=/` } : {}),
+    "Content-Security-Policy": "default-src 'none'; script-src 'nonce-n1'; style-src 'nonce-n1'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" })
+    .end(`<!doctype html><html lang="${lang}" dir="${lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${page.brand} · mysite</title><style nonce="n1">${sharedStyle("tokens.css")}${sharedStyle("controls.css")}${passkeyFile("page.css")}</style></head><body>
+<button id="language" type="button" class="round" data-label="language" title="${page.language}" aria-label="${page.language}"><svg viewBox="0 0 24 24"><path d="M3 12h18"/></svg></button>
+${main(t, page)}
+<script id="texts" type="application/json">${JSON.stringify({ ...texts.script, ...texts[own] })}</script>
+<script nonce="n1">${passkeyFile("language.js")}
+${passkeyFile({ passkey: "passkey.js", device: "device.js", bot: "bot.js" }[own])}</script></body></html>`);
+  return true;
+}
 let deviceCodes = 0;
 const challenge = Buffer.from("challenge-challenge-challenge-32").toString("base64url");
 function passkeyAnswer(request, response, path) {
@@ -213,8 +235,9 @@ function passkeyAnswer(request, response, path) {
     else if (path === "/.dalan/passkey/register") json({ next: "/passkey-done?by=register" });
     else if (path === "/.dalan/passkey/device") {
       deviceCodes++;
-      json({ url: `http://localhost:4173/.dalan/passkey/register#token${deviceCodes}`, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
-        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" data-code="${deviceCodes}"><rect width="29" height="29" fill="#ffffff"/><path fill="#000000" d="M4 4h7v7H4zM18 4h7v7h-7zM4 18h7v7H4z"/></svg>` });
+      const link = lang => ({ url: `http://localhost:4173/.dalan/passkey/register?lang=${lang}#token${deviceCodes}`,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" data-code="${deviceCodes}" data-lang="${lang}"><rect width="29" height="29" fill="#ffffff"/><path fill="#000000" d="M4 4h7v7H4zM18 4h7v7h-7zM4 18h7v7H4z"/></svg>` });
+      json({ ...link("fa"), links: { fa: link("fa"), en: link("en") }, expires_at: new Date(Date.now() + 5 * 60_000).toISOString() });
     }
     else if (path === "/.dalan/passkey/approve") {
       let text = "";
@@ -228,32 +251,27 @@ function passkeyAnswer(request, response, path) {
     else response.writeHead(404).end();
     return true;
   }
-  if (path === "/.dalan/passkey/device") {
-    // SITE-61, SITE-62: the device page with its real script (device.js) under the production CSP: only the nonce runs.
-    const lang = /(?:^|; )lang=en/.test(request.headers.cookie ?? "") ? "en" : "fa";
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; script-src 'nonce-n1'; style-src 'nonce-n1'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" })
-      .end(`<!doctype html><html lang="${lang}" dir="${lang === "en" ? "ltr" : "rtl"}"><head><meta charset="utf-8"><title>device</title></head><body>
-<main data-kind="device" data-back="/"><h1>Add a device</h1><div id="qr" role="img" aria-label="QR"></div><p id="left"></p>
-<button id="copy" type="button">Copy link</button><button id="new" type="button">New code</button>
-<input id="code" maxlength="6" aria-label="Code"><button id="approve" type="button">Approve the computer</button>
-<a id="back" href="/">Back</a></main><div id="toast" role="status" hidden></div>
-<script nonce="n1">${readFileSync(deviceScript, "utf8")}</script></body></html>`);
-    return true;
-  }
+  // SITE-61, SITE-62: the device page.
+  if (path === "/.dalan/passkey/device") return passkeyPage(request, response, "device", (t, page) => `<main data-kind="device" data-back="/">${t("device.title", "h1")}
+${t("device.note", "p")}<div id="qr" role="img" data-label="device.qr" aria-label="${page["device.qr"]}"></div><p id="left"></p>
+<div class="row"><button id="copy" type="button" class="second">${t("device.copy")}</button><button id="new" type="button" class="primary">${t("device.new")}</button></div>
+<section>${t("device.approve.title", "h2")}${t("device.approve.note", "p")}<input id="code" maxlength="6" data-label="device.code" aria-label="${page["device.code"]}">
+<button id="approve" type="button" class="second">${t("device.approve")}</button></section>
+<a id="back" class="button second" href="/">${t("device.back")}</a><small><bdi dir="ltr">mysite</bdi> · ${t("brand")}</small></main><div id="toast" role="status" hidden></div>`);
+  if (path === "/.dalan/passkey/bot") return passkeyPage(request, response, "bot", t => `<main data-kind="bot">${t("bot.title", "h1")}${t("bot.note", "p")}
+<p id="error" role="alert"></p><small><bdi dir="ltr">mysite</bdi> · ${t("brand")}</small></main>`);
   const kind = path === "/.dalan/passkey/register" ? "register" : path === "/.dalan/passkey" ? "login" : "";
   if (!kind) { response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<p>Dalan login</p>"); return true; }
   const mark = /(?:^|; )mark=1/.test(request.headers.cookie ?? "") ? "1" : "0";
   // SITE-60: the cookie `add=0` is an owner who has a passkey: no Dalan login, the new-device line instead.
   const open = /(?:^|; )add=0/.test(request.headers.cookie ?? "") ? "0" : "1";
-  const second = kind !== "login" ? "" : open === "1" ? '<a id="add" class="second" href="/.dalan/passkey/add" hidden>Log in with Dalan</a>'
-    : '<p id="newdevice" hidden>A new device? Open this site on a device that has your passkey, then Settings &gt; Add a device.</p>';
-  const name = kind === "register" ? '<label>Name<input id="name"></label>' : "";
-  const hint = kind === "register" ? '<p id="hint" hidden>On Windows pick "Windows Hello".</p>' : "";
-  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta charset="utf-8"><title>passkey</title></head><body>
-<main data-kind="${kind}" data-mark="${mark}" data-login="1" data-add="${open}">${name}<button id="go" type="button">Log in</button><p id="error" role="alert"></p>${hint}${second}</main>
-<script>${readFileSync(passkeyScript, "utf8")}</script></body></html>`);
-  return true;
+  return passkeyPage(request, response, kind, t => `<main data-kind="${kind}" data-mark="${mark}" data-login="1" data-add="${open}">
+${t(`${kind}.title`, "h1")}${t(`${kind}.note`, "p")}
+${kind === "register" ? `<label>${t("register.name")}<input id="name" maxlength="60" dir="auto" autocomplete="off"></label>` : ""}
+<button id="go" type="button" class="primary">${t(`${kind}.go`)}</button><p id="error" role="alert"></p>
+${kind === "register" ? t("register.hint", "p", ' id="hint" class="quiet" hidden') : open === "1"
+    ? `<a id="add" class="button second" href="/.dalan/passkey/add" hidden>${t("login.add")}</a>` : t("login.newdevice", "p", ' id="newdevice" class="quiet" hidden')}
+<small><bdi dir="ltr">mysite</bdi> · ${t("brand")}</small></main>`);
 }
 
 const adminUser = { ...user, created_at: "2026-11-01T00:00:00Z", suspended: false, bots: 1 };

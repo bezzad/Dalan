@@ -121,10 +121,18 @@ internal sealed partial class PasskeyGate(
         var mode = logins.Of(site);
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method))
         {
+            // SITE-75: before any answer, also a redirect, so the language goes along.
+            PageLanguage.Keep(http, options.CurrentValue.PasskeyDeviceDays);
             // The login page only where it is the gate; the page to add a passkey on any site of the owner's.
             var page = !rest.HasValue || rest == "/";
             var passkeySite = mode?.Mode == LoginMode.Passkey;
-            if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register, passkeySite);
+            // SITE-75: Dalan's "Open console": the language is kept, and the site opens; a browser with a session is asked nothing.
+            if (rest == "/open")
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                http.Response.Redirect("/");
+            }
+            else if (rest == "/register") await OwnPageAsync(http, site, PasskeyPage.Register, passkeySite);
             // SITE-55: every browser first tries the passkey it may have; the mark (SITE-54) only decides what a failure shows.
             else if (page && passkeySite)
                 await OwnPageAsync(http, site, PasskeyPage.Login, canAdd: !await locks.NeedsProofAsync(mode!.OwnerUserId, http.RequestAborted));
@@ -188,7 +196,7 @@ internal sealed partial class PasskeyGate(
             "/login" when mode?.Mode == LoginMode.Passkey => await LoginAsync(http, site, mode, body),
             "/register/options" => await RegisterOptionsAsync(http, site, body),
             "/register" => await RegisterAsync(http, site, body),
-            "/device" when mode?.Mode == LoginMode.Passkey => await DeviceLinkAsync(http, site, mode),
+            "/device" when mode?.Mode == LoginMode.Passkey => await DeviceLinkAsync(http, site, mode, body),
             "/approve" when mode?.Mode == LoginMode.Passkey => await ApproveAsync(http, site, mode, body),
             "/revoke" when mode?.Mode == LoginMode.Passkey => await RevokeAsync(http, site, mode, body),
             "/bot" when mode?.Mode == LoginMode.Passkey => await BotCheckAsync(http, site, mode, body),
@@ -329,15 +337,22 @@ internal sealed partial class PasskeyGate(
     }
 
     /// <summary>SITE-61: a QR of a new one-time link for a browser logged in with the owner's passkey.</summary>
-    private async Task<IResult> DeviceLinkAsync(HttpContext http, string site, SiteLogin login)
+    private async Task<IResult> DeviceLinkAsync(HttpContext http, string site, SiteLogin login, JsonElement? body)
     {
         if (Read(http, site, login.OwnerUserId) is null)
             return SitesJson.Error(StatusCodes.Status401Unauthorized, "passkey_required", "Log in with your passkey first.");
         var settings = options.CurrentValue;
         var token = await store.NewLinkAsync(login.OwnerUserId, site, http.RequestAborted, settings.PasskeyQrMinutes);
         await audit.RecordAsync(login.OwnerUserId, "site.passkey.link", $"site {site}", $"address {Address(http)}; device page", http.RequestAborted);
-        var url = $"{settings.UrlOf(site)}{PagePath}/register#{token}";
-        return SitesJson.Ok(new { url, svg = PasskeyLinks.Svg(url), expires_at = time.GetUtcNow().AddMinutes(settings.PasskeyQrMinutes) });
+        // SITE-75: the new device opens the link in the language of the page that shows it: the console says it, the device page has both.
+        string Url(string? language) => $"{settings.UrlOf(site)}{PagePath}/register{(language is null ? "" : "?lang=" + language)}#{token}";
+        DeviceLinkJson Link(string? language) => new(Url(language), PasskeyLinks.Svg(Url(language)));
+        var link = Link(PageLanguage.Known(Text(body, "lang")) ?? PageLanguage.Kept(http));
+        return SitesJson.Ok(new
+        {
+            url = link.Url, svg = link.Svg, links = new { fa = Link("fa"), en = Link("en") },
+            expires_at = time.GetUtcNow().AddMinutes(settings.PasskeyQrMinutes),
+        });
     }
 
     /// <summary>SITE-62: a browser logged in with the owner's passkey approves a computer by its code.</summary>
@@ -410,6 +425,8 @@ internal sealed partial class PasskeyGate(
             return;
         }
 
+        // SITE-75: the language chosen on Dalan; one already kept on this host is the person's own choice here.
+        if (PageLanguage.Kept(http) is null) PageLanguage.Keep(http, options.CurrentValue.PasskeyDeviceDays);
         var token = await store.NewLinkAsync(login.OwnerUserId, site, http.RequestAborted);
         await audit.RecordAsync(login.OwnerUserId, "site.passkey.link", $"site {site}", $"address {Address(http)}; this device", http.RequestAborted);
         http.Response.Headers.CacheControl = "no-store";
@@ -549,12 +566,12 @@ internal sealed partial class PasskeyGate(
         response.Headers["Referrer-Policy"] = "no-referrer";
         response.Headers.XContentTypeOptions = "nosniff";
         if (HttpMethods.IsHead(http.Request.Method)) return;
-        var language = http.Request.Headers.AcceptLanguage.ToString();
+        var english = PageLanguage.English(http);
         await response.WriteAsync(kind == PasskeyPage.Device
-            ? PasskeyPage.RenderDevice(site, nonce, options.CurrentValue.PasskeyQrMinutes, LoginGate.LocalPath(http.Request.Query["r"].ToString()), language)
+            ? PasskeyPage.RenderDevice(site, nonce, options.CurrentValue.PasskeyQrMinutes, LoginGate.LocalPath(http.Request.Query["r"].ToString()), english)
             : kind == PasskeyPage.Bot
-            ? PasskeyPage.RenderBot(site, nonce, language)
-            : PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1", http.Request.Cookies[DeviceCookie] == "1", passkeySite, language, canAdd),
+            ? PasskeyPage.RenderBot(site, nonce, english)
+            : PasskeyPage.Render(kind, site, nonce, http.Request.Query["fresh"] == "1", english, http.Request.Cookies[DeviceCookie] == "1", passkeySite, canAdd),
             http.RequestAborted);
     }
 

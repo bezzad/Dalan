@@ -1,8 +1,8 @@
-// SITE-30, SITE-31, SITE-55, SITE-56, SITE-59: the script of Dalan's passkey page on a site host (PasskeyPage.cs inlines it with the
+// SITE-30, SITE-31, SITE-55, SITE-56, SITE-59, SITE-75: the script of Dalan's passkey page on a site host (PasskeyPage.cs inlines it with the
 // answer's nonce). The page's <main> says what it is: data-kind "login" or "register", data-mark "1" when this browser has the
 // device mark (SITE-54), data-login "1" when the site is in mode passkey, data-add "0" when Dalan's login may not add a device (the
 // owner has a passkey or a console lock, SITE-60): then a failure shows the new-device line, never Dalan's login. The browser tests (tests/client-e2e/passkey.spec.ts)
-// run this file as it is.
+// run this file as it is. Its words come from texts.json through language.js (passkeyPage).
 (() => {
   const main = document.querySelector("main");
   const kind = main.dataset.kind, mark = main.dataset.mark === "1", passkeySite = main.dataset.login === "1";
@@ -19,7 +19,7 @@
     : /Windows/.test(navigator.userAgent) ? "Windows" : "";
   const bytes = text => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4)), c => c.charCodeAt(0));
   const text = buffer => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const say = (fa, en) => { error.textContent = fa + " · " + en; };
+  const say = key => passkeyPage.say(error, key);
   async function post(path, body) {
     const answer = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const json = await answer.json().catch(() => ({}));
@@ -29,12 +29,12 @@
   const options = which => post("/.dalan/passkey/" + which + "/options", { token });
   function show(failure) {
     const code = failure && failure.error;
-    if (code === "link_used_or_expired") say("این پیوند قبلاً استفاده شده یا مهلت آن تمام شده است. پیوند جدیدی درخواست کنید.", "This link was used or is too old. Get a new one.");
-    else if (code === "too_many_attempts") say("تعداد تلاش‌ها از حد مجاز گذشت. یک دقیقه صبر کنید.", "Too many tries. Wait a minute.");
+    if (code === "link_used_or_expired") say("linkUsed");
+    else if (code === "too_many_attempts") say("tooMany");
     // SITE-42: the password manager already holds a passkey of the owner's (excludeCredentials), on a site with no passkey login.
-    else if (failure && failure.name === "InvalidStateError") say("کلید عبور شما قبلاً در این برنامه‌ی مدیریت رمز عبور ذخیره شده است. با همان کلید وارد شوید یا برنامه‌ی دیگری انتخاب کنید.", "This password manager already has a passkey of yours. Log in with it, or pick another password manager.");
-    else if (failure && failure.name === "NotAllowedError") say("درخواست لغو شد یا مهلت آن تمام شد.", "Cancelled, or it took too long.");
-    else say("درخواست انجام نشد. دوباره تلاش کنید.", "It did not work. Try again.");
+    else if (failure && failure.name === "InvalidStateError") say("alreadyThere");
+    else if (failure && failure.name === "NotAllowedError") say("cancelled");
+    else say("failed");
   }
   async function create(publicKey) {
     publicKey.challenge = bytes(publicKey.challenge);
@@ -96,11 +96,11 @@
   }
   function failed(failure, auto) {
     // A browser that wants a tap refuses the first, automatic try: that is not the owner's cancel.
-    if (auto && failure && failure.name === "NotAllowedError") say("برای ادامه دکمه‌ی بالا را بزنید.", "Tap the button above to go on.");
+    if (auto && failure && failure.name === "NotAllowedError") say("tap");
     else show(failure);
     // SITE-59: Windows with no "Windows Hello" choice (no PIN), or Chrome that tries only Google Password Manager.
     if (hint && !auto && /Windows/.test(navigator.userAgent) && !(failure && failure.error)) hint.hidden = false;
-    if (kind === "login") go.textContent = "دوباره · Try again";
+    if (kind === "login") passkeyPage.say(go.firstElementChild, "again");
     if (add && open) add.hidden = false;
     // SITE-60: a new device comes only from a device that has the passkey.
     if (newDevice && !open) newDevice.hidden = false;
@@ -108,7 +108,7 @@
   }
   go.addEventListener("click", () => {
     go.disabled = true;
-    error.textContent = "";
+    passkeyPage.plain(error, "");
     (kind === "register" ? register : login)(false);
   });
   // SITE-55, SITE-56: ask at once, as GitHub does; no tap where the browser allows it.

@@ -19,7 +19,7 @@ for (const lang of ["en", "fa"] as const) {
     const svg = page.locator("#qr svg");
     await expect(svg).toBeVisible();
     expect((await svg.boundingBox())!.height).toBeGreaterThan(100);
-    await expect(page.locator("#left")).toHaveText(/^[0-9]+:[0-9]{2}$/);
+    await expect(page.locator("#left")).toHaveText(lang === "en" ? /^[0-9]+:[0-9]{2}$/ : /^[۰-۹]+:[۰-۹]{2}$/);
     const first = await svg.getAttribute("data-code");
     const asked = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/.dalan/passkey/device"));
     await page.locator("#new").click();
@@ -38,7 +38,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator("#qr svg")).toBeVisible();
     await page.locator("#copy").click();
     await expect(page.locator("#toast")).toContainText(lang === "en" ? "The link is copied." : "پیوند کپی شد.");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/\.dalan\/passkey\/register#token[0-9]+$/);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/\\.dalan/passkey/register\\?lang=${lang}#token[0-9]+$`));
     expect(errors).toEqual([]);
   });
 

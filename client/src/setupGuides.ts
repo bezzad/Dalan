@@ -19,6 +19,7 @@ import {
   botPrompt, botService, devices, follower, guessDevice, guideQuery, keyCommands, sdks, siteCommands, siteName, sitePrompt, tokenCommands,
   type Device, type GuideKind,
 } from "./setupFlow.ts";
+import { siteOpenUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
 
 export interface FlowUser { name: string; username: string | null; builder: BuilderState; admin: boolean; has_phone: boolean }
@@ -110,7 +111,7 @@ export function siteFlow(context: FlowContext): HTMLElement {
     mine = await api.mySites();
     const online = mine.sites.find(each => each.name === site && each.online);
     if (!online) return null;
-    return readyView([h("strong", { dir: "ltr" }, online.name), " ", t("isOnline")], linkButton(online.url, online.url, { external: true, small: true }));
+    return readyView([h("strong", { dir: "ltr" }, online.name), " ", t("isOnline")], linkButton(siteOpenUrl(online, context.lang), online.url, { external: true, small: true }));
   });
   const watchTraffic = () => trafficTable(t, context.time, n, async query => {
     const site = siteOf(mine);

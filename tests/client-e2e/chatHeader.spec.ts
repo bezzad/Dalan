@@ -66,7 +66,7 @@ for (const lang of ["fa", "en"] as const) {
     expect(Math.abs(box.y + box.height / 2 - (search.y + search.height / 2))).toBeLessThanOrEqual(2);
     const popup = context.waitForEvent("page");
     await button.click();
-    expect((await popup).url()).toContain("/console/");
+    expect((await popup).url()).toContain(`/console/.dalan/passkey/open?lang=${lang}`);
   });
 
   test(`CLI-153 a bot with no console link has no console icon (${lang})`, async ({ page }) => {

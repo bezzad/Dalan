@@ -1,6 +1,8 @@
 // REL-69 to REL-72, CLI-187 to CLI-189: Login with Passkey of a private bot. The check runs on the owner's console site
 // (SITE-64) and comes back to this app with "#passkey=<code>" in the address. The pure parts are tested without a browser.
 import { api } from "./api.ts";
+import type { Lang } from "./i18n.ts";
+import { withLanguage } from "./siteLanguage.ts";
 
 /** What the page asked for before it went to the console site. */
 export type PasskeyAction = "on" | "off" | "public" | "chat";
@@ -48,8 +50,8 @@ export function takePending(store: PendingStore, botId: number): PasskeyAction |
 }
 
 /** Goes to the check on the owner's console site; it comes back to the chat or to the bot's page. */
-export async function goCheck(botId: number, action: PasskeyAction): Promise<void> {
+export async function goCheck(botId: number, action: PasskeyAction, lang: Lang): Promise<void> {
   const { url } = await api.botPasskeyCheck(botId, action === "chat" ? "chat" : "settings");
   keepPending(sessionStorage, botId, action);
-  location.assign(url);
+  location.assign(withLanguage(url, lang));
 }

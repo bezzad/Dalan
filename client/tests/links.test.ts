@@ -130,6 +130,7 @@ test("CLI-170 the passkey gate page has no bare text link either", () => {
   // Its one <a> ("Log in with Dalan") has the look of its second button: a border, round corners, no underline.
   for (const anchor of page.matchAll(/<a\s[^>]*>/g)) assert.match(anchor[0], /class="button second"/, anchor[0]);
   assert.match(page, /UiStyles.Controls/);
-  assert.match(page, /\.second\{[^}]*text-decoration:none/);
-  assert.doesNotMatch(page, /text-decoration:underline/);
+  const style = readFileSync(new URL("../../src/Sites/Dalan.Sites/Passkeys/page.css", import.meta.url), "utf8");
+  assert.match(style, /\.second\{[^}]*text-decoration:none/);
+  assert.doesNotMatch(style, /text-decoration:underline/);
 });
