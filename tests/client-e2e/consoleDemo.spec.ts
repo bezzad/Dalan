@@ -51,6 +51,16 @@ for (const lang of ["en", "fa"] as const) {
       for (const box of await page.locator("#plans .box").all()) {
         expect(await box.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       }
+      // The two boxes of a picture never touch.
+      for (const split of await cards.locator(".split").all()) {
+        const [a, b] = await split.locator(".box").evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+        if (b) expect(Math.max(a.left, b.left) - Math.min(a.right, b.right)).toBeGreaterThanOrEqual(4);
+      }
+      // The phone stays inside its card, with room on both sides.
+      const [part, phone] = await Promise.all([".console-part", ".console-part .phone"].map(name =>
+        page.locator(name).evaluate(item => item.getBoundingClientRect().toJSON())));
+      expect(phone.left - part.left).toBeGreaterThanOrEqual(16);
+      expect(part.right - phone.right).toBeGreaterThanOrEqual(16);
       await fits(page, "#plans");
       await fits(page, ".console-part");
     });
@@ -77,6 +87,14 @@ for (const lang of ["en", "fa"] as const) {
       await demo.getByRole("button", { name: w.send }).click();
       const states = demo.locator(".console-ref .console-state");
       await expect(states).toHaveText([w.working, w.working, w.working, w.blocked]);
+      // The steps start on the edge of their title; the two buttons of a row have one shape.
+      const starts = await demo.locator(".console-thread :is(.console-thread-head, .console-steps li:first-child)").evaluateAll((items, rtl) =>
+        items.map(item => Math.round(item.getBoundingClientRect()[rtl ? "right" : "left"])), lang === "fa");
+      expect(new Set(starts).size).toBe(1);
+      const shapes = await demo.locator(".console-chat .row button:visible").evaluateAll(items =>
+        items.map(item => `${getComputedStyle(item).borderRadius} ${item.getBoundingClientRect().height}`));
+      expect(shapes).toHaveLength(2);
+      expect(new Set(shapes).size).toBe(1);
       for (let i = 0; i < 6; i++) await demo.getByRole("button", { name: w.next }).click();
       await expect(states).toHaveText([w.done, w.done, w.done, w.done]);
       await expect(demo.locator(".console-result")).toBeVisible();

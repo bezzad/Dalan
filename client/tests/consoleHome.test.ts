@@ -258,6 +258,16 @@ test("CLI-205 the account of the chat can be switched", () => {
   }
 });
 
+test("CLI-205 a screen reader hears the states of the threads in the page's own language", () => {
+  for (const lang of langs) {
+    const { demo, click, w } = demoOf(lang);
+    click(w.send);
+    click(w.next);
+    const status = all(demo).find(element => element.getAttribute("role") === "status")!;
+    assert.equal(status.textContent.split(lang === "fa" ? "، " : ", ").length, 4, `${lang}: ${status.textContent}`);
+  }
+});
+
 test("CLI-205 the preview asks the server for nothing", () => {
   const { demo, click, w } = demoOf("en");
   const before = asked;
