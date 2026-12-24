@@ -65,7 +65,7 @@ export const heads: Record<string, PageHead> = {
     en: { title: "Privacy | Dalan" },
   },
   "/changelog": {
-    fa: { title: "تغییرات نسخه‌ها | دالان", description: "فهرست نسخه‌های دالان، از جدیدترین: قابلیت‌های تازه و مشکل‌هایی که رفع شده‌اند." },
+    fa: { title: "تغییرات نسخه‌ها | دالان", description: "فهرست نسخه‌های دالان، از جدیدترین: قابلیت‌های جدید و مشکل‌هایی که رفع شده‌اند." },
     en: { title: "Changelog | Dalan" },
   },
 };

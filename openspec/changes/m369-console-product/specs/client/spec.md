@@ -61,11 +61,12 @@ A product told in steps SHALL be one shared part of docs/UI.md ("Scroll story"):
 - **THEN** every step is there with its text and its own picture, and nothing moves by itself
 
 ### Requirement: CLI-200 True words about the console
-Every text about Dalan Console SHALL say only what works today, as the table in this change's design says. The connection for Claude and Codex SHALL be called «اتصال امن» / "Secure Connection". No text SHALL say "VPN", promise full control of the computer or a remote desktop, promise an automatic model for every chat, give a number of threads, or say what Dalan does not offer.
+Every text about Dalan Console SHALL say only what works today, as the table in this change's design says. The connection for Claude and Codex SHALL be called «اتصال امن» / "Secure Connection". No text SHALL say "VPN", promise control of the computer or a remote desktop, say that the terminal must first be turned on (CON-19), promise an automatic model for every chat, give a number of threads, or say what Dalan does not offer.
 
 #### Scenario: Words of the pages
 - **WHEN** the texts of `/console`, the home page, the showcase and `/guide/console` are read in both languages
 - **THEN** none has "VPN", "remote desktop", "full control", «وی‌پی‌ان», «کنترل کامل» or «ریموت دسکتاپ»
+- **AND** none says that the console controls the computer, or that the person turns the terminal on
 
 #### Scenario: The person's own accounts
 - **WHEN** the part about accounts and models is read
@@ -263,6 +264,10 @@ SHALL be able to read every step; only what needs an account (a key, the live bo
 #### Scenario: Online
 - **WHEN** the console site comes online
 - **THEN** the live box shows **Open console**, which opens the console site's address
+
+#### Scenario: Still while it loads
+- **WHEN** the server's settings arrive late on `/guide/console`, `/guide/bot` or `/guide/site`
+- **THEN** nothing on the screen jumps: the page keeps a screen of room until its steps are drawn, so the footer never shows first
 
 #### Scenario: A visitor
 - **WHEN** nobody is logged in and `/guide/console` opens in Persian or English

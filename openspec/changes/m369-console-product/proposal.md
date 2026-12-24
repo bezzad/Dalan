@@ -1,7 +1,5 @@
 # m369: Dalan Console as the third product
 
-Status: plan only
-
 ## Why
 Dalan has three things a person can use: bots, sites and Dalan Console. The site shows only the first two as products. The
 console is a small line on `/guide` and a button in My apps, so a visitor never learns that it exists. The owner approved
@@ -26,5 +24,5 @@ No new setting. `Admin:SiteUrl` (ADM-15) gives the addresses in the sitemap and 
 - `admin`: ADM-15 changes; ADM-35 is new
 
 ## Impact
-The client's public pages and guides, the host's list of client pages, the Admin public pages, docs. No change in the agent or
-the console itself, so no agent release.
+The client's public pages and guides, the host's list of client pages, the Admin public pages, docs. In the agent only two
+colours and arrows of the console's stylesheet (`design.md` section 5), so one automatic agent release.

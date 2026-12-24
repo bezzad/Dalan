@@ -1,5 +1,5 @@
-Thread 1 prepared this change. Threads 2 to 5 build it in this order, each in its own PR. The rules stay `Status: plan only` until
-thread 5: each thread still writes the failing test first, tagged with the rule ID. Read `design.md` before writing any text.
+Thread 1 prepared this change. Threads 2 to 5 build it in this order, each in its own PR: the failing test first, tagged with
+the rule ID. Read `design.md` before writing any text.
 
 ## 1. Base (thread 1)
 - [x] 1.1 Capability table and the real way in (`design.md`)
@@ -29,9 +29,9 @@ Paths: `client`, `tests/client-e2e`, `docs`.
 - [x] 4.3 The third card on `/guide`; `docs/PAGES.md`, `docs/CONSOLE.md` section 1 if a step changed
 
 ## 5. Final review and archive (thread 5)
-- [ ] 5.1 Check each sentence of the pages against `design.md` section 1 and the code of that day (the terminal is on from the start, CON-19: `/console` still says that the person turns it on); no "VPN", no country name in English, nothing about what Dalan does not offer
-- [ ] 5.2 Both languages, both themes, phone 320 and 390px, 740 × 360, desktop; keyboard, screen reader names, reduced motion, nothing from another host
-- [ ] 5.3 Make the pictures again if the console's look changed since they were made
-- [ ] 5.4 Remove `Status: plan only` from the proposal; `scripts/check-rules.sh` is green
+- [x] 5.1 Check each sentence of the pages against `design.md` section 1 and the code of that day (fixed: `/console` said that the person turns the terminal on, the home page that the console controls the computer); no "VPN", no country name in English, nothing about what Dalan does not offer
+- [x] 5.2 Both languages, both themes, phone 320 and 390px, 740 × 360, desktop; keyboard, screen reader names, reduced motion, nothing from another host
+- [x] 5.3 Make the pictures again, with the back arrow and the default account's tick put right (`design.md` section 5)
+- [x] 5.4 Remove `Status: plan only` from the proposal; `scripts/check-rules.sh` is green
 - [ ] 5.5 Check the live site after the deploy: `/console`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, the page source of `/console`
 - [ ] 5.6 Check the milestone number and rule IDs again on fresh main, archive the change

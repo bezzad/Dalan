@@ -22,6 +22,7 @@ class FakeElement {
   set textContent(value: string) { this.children.splice(0, this.children.length, value); }
   get textContent(): string { return this.children.map(child => typeof child === "string" ? child : child.textContent).join(""); }
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+  removeAttribute(name: string): void { this.attributes.delete(name); }
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
   addEventListener(): void {}
   append(...nodes: (FakeElement | string)[]): void { this.children.push(...nodes); }
@@ -143,19 +144,23 @@ test("CLI-200 the words of the page promise only what works, and name the connec
   for (const lang of langs) {
     const text = content(lang).textContent;
     assert.match(text, lang === "fa" ? /اتصال امن/ : /Secure Connection/);
-    assert.doesNotMatch(text, /VPN|remote desktop|full control|manage your computer|always the best|وی‌پی‌ان|کنترل کامل|ریموت دسکتاپ|فیلترشکن/i);
+    assert.doesNotMatch(text, /VPN|remote desktop|full control|manage your computer|controls? your computer|always the best|وی‌پی‌ان|کنترل کامل|کنترل کامپیوتر|ریموت دسکتاپ|فیلترشکن/i);
     // CLI-41: English never names the country.
     if (lang === "en") assert.doesNotMatch(text, /iran|[\u0600-\u06ff]/i);
     // What a person connects is their own.
     const models = byClass(content(lang), "story-step")[1]!.textContent;
     assert.match(models, lang === "fa" ? /حساب‌های Claude و Codex خودتان/ : /your own Claude and Codex accounts/);
     assert.match(models, /Ollama/);
+    // CON-19: the terminal is on from the start; what it asks for is a fresh passkey login.
+    const terminal = byClass(content(lang), "story-step")[6]!.textContent;
+    assert.match(terminal, lang === "fa" ? /کلید عبور/ : /passkey/);
+    assert.doesNotMatch(terminal, /روشن می‌کنید|turn it on/);
   }
 });
 
 test("CLI-43 CLI-44 the page follows the glossary, and no heading or button ends with a full stop", () => {
   const fa = content("fa").textContent;
-  assert.doesNotMatch(fa, /ربات|ایجنت|ادمین|پلن|گفتگو|(?<![\u0600-\u06ff])(?:(?:اپ|لاگ)(?![\u0600-\u06ff])|می )/);
+  assert.doesNotMatch(fa, /تازه|ویترین|پراکسی|پروکسی|ربات|ایجنت|ادمین|پلن|گفتگو|(?<![\u0600-\u06ff])(?:(?:اپ|لاگ)(?![\u0600-\u06ff])|می )/);
   for (const lang of langs) for (const tag of ["h2", "h3", "a"]) for (const element of byTag(content(lang), tag)) {
     assert.doesNotMatch(element.textContent, /[.۔]$/, element.textContent);
   }

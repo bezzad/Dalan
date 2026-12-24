@@ -1,4 +1,4 @@
-// Rules: CLI-203, CLI-41, CLI-44
+// Rules: CLI-203, CLI-41, CLI-43, CLI-44
 // The title and description of each public page, in both languages, and the file the host reads them from.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -20,6 +20,8 @@ test("CLI-203 each public page has a title of its own in each language, and a Pe
     // CLI-41, CLI-44
     assert.doesNotMatch(head.en.title, /iran|[\u0600-\u06ff]/i, path);
     for (const title of [head.fa.title, head.en.title]) assert.doesNotMatch(title, /[.۔]$/, path);
+    // CLI-43: the glossary says «جدید», not «تازه».
+    assert.doesNotMatch(head.fa.title + head.fa.description, /تازه|ویترین/, path);
     if (head.image) assert.ok(existsSync(new URL(`../public${head.image}`, import.meta.url)), head.image);
   }
 });

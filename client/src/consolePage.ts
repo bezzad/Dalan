@@ -97,14 +97,14 @@ export const consoleText: Record<Lang, ConsoleText> = {
           text: "زبانه‌های واقعی ترمینال را در مرورگر باز کنید: گزارش برنامه را بخوانید، آن را دوباره اجرا کنید و تست بگیرید.",
           points: [
             "در Linux، macOS و Windows با کاربر خودتان اجرا می‌شود",
-            "خودتان آن را روشن می‌کنید و با کلید عبور باز می‌شود",
+            "فقط پس از ورود دوباره با کلید عبور باز می‌شود",
             "هوش مصنوعی در پوشه‌های پروژه کار می‌کند و پیش از کار حساس اجازه می‌گیرد",
           ],
         },
         {
           shot: "network", tone: "blue", label: "شبکه و تنظیمات",
           title: "اتصال امن برای Claude و Codex",
-          text: "اگر Claude یا Codex در شبکه‌ی شما باز نمی‌شود، مسیرشان را خودتان تعیین کنید: پراکسی سیستم، لینک اتصال خودتان یا سرور Linux خودتان.",
+          text: "اگر Claude یا Codex در شبکه‌ی شما باز نمی‌شود، مسیرشان را خودتان تعیین کنید: اتصال فعلی سیستم، لینک اتصال خودتان یا سرور Linux خودتان.",
           points: [
             "کنسول سرور شما را از راه SSH آماده می‌کند",
             "بعد از اتصال بررسی می‌کند که Claude و Codex پاسخ می‌دهند",
@@ -225,14 +225,14 @@ export const consoleText: Record<Lang, ConsoleText> = {
           text: "Open real terminal tabs in the browser: read your app's log, start it again and run the tests.",
           points: [
             "Runs as your own user on Linux, macOS and Windows",
-            "You turn it on, and it opens with your passkey",
+            "It opens only after a fresh login with your passkey",
             "The AI works in your project folders and asks before a risky step",
           ],
         },
         {
           shot: "network", tone: "blue", label: "Network and settings",
           title: "Secure Connection for Claude and Codex",
-          text: "If Claude or Codex does not open on your network, choose the way they connect: the system proxy, your own connection link or your own Linux server.",
+          text: "If Claude or Codex does not open on your network, choose the way they connect: the connection your system already has, your own connection link or your own Linux server.",
           points: [
             "The console prepares your server over SSH",
             "Once connected, it checks that Claude and Codex answer",

@@ -233,11 +233,13 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   const body = h("div", { class: "content" });
   const n = (value: number) => language.number(value);
 
+  /** Draws a page that needs the public settings. The page keeps a screen of room until they are here, so the footer never jumps (CLI-162). */
   function withNumbers(draw: (values: PublicNumbers) => void): void {
-    (numbers ??= api.publicSettings()).then(draw, failure => {
+    body.setAttribute("aria-busy", "true");
+    void (numbers ??= api.publicSettings()).then(draw, failure => {
       numbers = null;
       failed(failure);
-    });
+    }).finally(() => body.removeAttribute("aria-busy"));
   }
 
   /** CLI-111: what a setup flow needs. */

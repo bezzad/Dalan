@@ -86,15 +86,12 @@ language and theme. Phone pictures are 780 × 1688 (a 390 × 844 screen), deskto
 
 How to make them again: `docs/CONSOLE-UI.md`, "Product pictures".
 
-## 5. Found on the way, not in this change
+## 5. Found on the way
 
-The console's own Network page still has the word "VPN" in one sentence (`netScope` in `agent/Dalan.Agent/Console/web/i18n.js`,
-both languages) and in two problem texts. The pictures do not show it. Changing it needs an agent release, so it is a separate
-small change if the owner wants it.
+Fixed in the final review, both in the console's `app.css`, with the pictures made again:
+- the tick of the default account in Settings > AI accounts was grey on its brand circle, since `.acct-pick .icon` won (CON-239);
+- in Persian the back arrow of a chat's header pointed the wrong way: the mirror rule left out `#btn-list` (CON-127).
 
-In Settings > AI accounts the tick of the default account is grey on violet and hard to see: `.acct-pick .icon` in the console's
-`app.css` wins over the colour of `.acct-check`. Also an agent change.
-
-On a phone in Persian the back arrow of a chat's header points the wrong way: the mirror rule in `app.css` (`:dir(rtl)
-:is(#set-back, #btn-main, .set-row)`) leaves out `#btn-list`. The same small agent change can fix all three, then the pictures
-are made again.
+Not in this change: the console's own Network page has the word "VPN" in one sentence (`netScope` in
+`agent/Dalan.Agent/Console/web/i18n.js`) and in two problem texts. There it names the VPN of the person's own system, so it is
+true; the site and its pictures do not show it.
