@@ -167,6 +167,7 @@ for (const kind of ["phone", "desktop"] as const) test.describe(kind, () => {
   test("CON-441 a change above the view does not move what is read", async ({ page }) => {
     await openChat(page); await ask(page); await stream(page); await page.waitForTimeout(900);
     await hand(page, touch, -120); await rested(page); await quiet(page);
+    await page.waitForTimeout(400);  // the hand's own timer (REST_MS) is over: only the change itself may put the view right
     const y = () => page.locator("#messages .msg.user").last().evaluate((e) => e.getBoundingClientRect().top);
     const was = await y();
     await page.locator("#messages .msg.user").first().evaluate((e) => { e.style.paddingTop = "150px"; });
