@@ -34,6 +34,8 @@ export const shots = {
     fa: "کنسول‌های من: باز کردن کنسول یا افزودن دستگاه" },
   "ai-accounts": { device: "phone", en: "The Claude and Codex accounts of a console",
     fa: "حساب‌های Claude و Codex یک کنسول" },
+  "add-account": { device: "phone", en: "Adding a Claude account to a console with its token",
+    fa: "افزودن حساب Claude به کنسول با توکن آن" },
   "add-phone": { device: "phone", en: "Adding a phone to a console with a one-time QR code",
     fa: "افزودن گوشی به کنسول با کد QR یک‌بارمصرف" },
   "new-project": { device: "phone", en: "Making the first project: a name, a goal and a folder",

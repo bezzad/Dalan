@@ -40,8 +40,9 @@ export const heads: Record<string, PageHead> = {
     en: { title: "Own domain guide | Dalan" },
   },
   "/guide/console": {
-    fa: { title: "نصب کنسول دالان | راهنما", description: "کنسول دالان را روی Linux، Raspberry Pi، macOS یا Windows نصب کنید و با کلید عبور از گوشی وارد شوید." },
+    fa: { title: "نصب کنسول دالان | راهنما", description: "راهنمای قدم‌به‌قدم و تصویری کنسول دالان: نصب روی Linux، Raspberry Pi، macOS یا Windows، ساخت کلید عبور، افزودن حساب Claude یا Codex، باز کردن روی گوشی و رفع خطاها." },
     en: { title: "Install Dalan Console | Guide" },
+    image: "/console-shots/desktop-threads-fa-light.webp",
   },
   "/guide/login": {
     fa: { title: "راهنمای ورود با دالان | OpenID Connect", description: "ورود با دالان را به برنامه‌ی خود اضافه کنید: شروع سریع، نمونه‌کدهای آماده و مرجع کامل OpenID Connect." },

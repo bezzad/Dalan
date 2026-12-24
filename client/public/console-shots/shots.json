@@ -27,6 +27,8 @@
     "en": "My consoles: open a console or add a device", "fa": "کنسول‌های من: باز کردن کنسول یا افزودن دستگاه" },
   { "name": "ai-accounts", "device": "phone", "width": 780, "height": 1688,
     "en": "The Claude and Codex accounts of a console", "fa": "حساب‌های Claude و Codex یک کنسول" },
+  { "name": "add-account", "device": "phone", "width": 780, "height": 1688,
+    "en": "Adding a Claude account to a console with its token", "fa": "افزودن حساب Claude به کنسول با توکن آن" },
   { "name": "add-phone", "device": "phone", "width": 780, "height": 1688,
     "en": "Adding a phone to a console with a one-time QR code", "fa": "افزودن گوشی به کنسول با کد QR یک‌بارمصرف" },
   { "name": "new-project", "device": "phone", "width": 780, "height": 1688,

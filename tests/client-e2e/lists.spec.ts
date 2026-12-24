@@ -111,10 +111,10 @@ for (const lang of ["en", "fa"] as const) {
     await page.locator("main.wide header button.console-open").click();
     await expect(page).toHaveURL(/\/guide\/console$/);
     const steps = page.locator("ol.flow > li.flow-step");
-    await expect(steps).toHaveCount(6);  // CLI-182: the last step adds a new device
+    await expect(steps).toHaveCount(12);
     await page.locator("#console-name").fill("mypc");
-    await expect(steps.nth(2).locator("code")).toHaveText("dalan console setup --name mypc");
-    await expect(steps.nth(4).locator(".waiting")).toBeVisible();
+    await expect(steps.nth(4).locator(".command-line code")).toHaveText("dalan console setup --name mypc");
+    await expect(steps.nth(6).locator(".waiting")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 
@@ -123,7 +123,7 @@ for (const lang of ["en", "fa"] as const) {
     const steps = page.locator("ol.flow > li.flow-step");
     // `console` is taken by another builder, so the first free one is suggested.
     await expect(page.locator("#console-name")).toHaveValue("shell");
-    await expect(steps.nth(2).locator("code")).toHaveText("dalan console setup --name shell");
+    await expect(steps.nth(4).locator(".command-line code")).toHaveText("dalan console setup --name shell");
     await expect(page.locator(".console-have")).toHaveCount(0);
     expect(await page.locator("#console-name").inputValue()).not.toMatch(/test|pc/);
   });
@@ -135,10 +135,10 @@ for (const lang of ["en", "fa"] as const) {
       const have = page.locator(".console-have");
       await expect(have).toContainText("terminal");
       await expect(page.locator("#console-name")).toHaveValue("terminal");
-      await expect(page.locator("ol.flow > li.flow-step").nth(2).locator("code")).toHaveText("dalan console setup --name terminal");
+      await expect(page.locator("ol.flow > li.flow-step").nth(4).locator(".command-line code")).toHaveText("dalan console setup --name terminal");
       await expect(have.locator("button.primary")).toHaveCount(state === "on" ? 1 : 0);
       await expect(have.locator("a")).toHaveCount(0);
-      if (state === "on") await expect(page.locator("ol.flow > li.flow-step").nth(4).locator(".waiting.ready")).toContainText("terminal", { timeout: 8000 });
+      if (state === "on") await expect(page.locator("ol.flow > li.flow-step").nth(6).locator(".waiting.ready")).toContainText("terminal", { timeout: 8000 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     });
   }

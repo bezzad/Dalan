@@ -8,9 +8,10 @@ Code: `agent/Dalan.Agent/Console/` (its `README.md` has the file and data detail
 
 ## 1. Quick start (Linux, macOS, Windows)
 
-The easy way: on Dalan, **My apps → Console** (`/guide/console`) gives the commands for your system with your key and
-name filled in. On the computer, as your own user (never root or Administrator), in your project's folder. Claude Code
-(and Codex, if you use it) must already be installed and logged in on this computer.
+The easy way: the guide on Dalan (`/guide/console`, also **My apps → Console**) leads from the account to the first chat, with
+the commands for your system and your key and name filled in. On the computer, as your own user (never root or Administrator),
+in your project's folder. Claude Code and Codex may come later: the console offers to install them in Settings > AI accounts
+(CON-281 to CON-283).
 
 Linux, Raspberry Pi and macOS, in a terminal:
 

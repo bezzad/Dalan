@@ -6,7 +6,7 @@ const casesByArea = {
     "console-product-home", "console-product-home-part", "console-product-showcase", "console-product-demo"],
   dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
   auth: ["login", "authorize"],
-  guides: ["guide-index", "bot-guide", "site-guide", "login-guide", "login-examples"],
+  guides: ["guide-index", "bot-guide", "site-guide", "console-guide", "console-guide-pictures", "console-guide-help", "login-guide", "login-examples"],
   chat: ["chat", "chat-offline"],
   console: ["console-account", "console-active", "console-chat", "console-network", "console-network-new", "console-sessions", "console-settings", "gallery-console", "gallery-console-files"],
   gates: ["passkey-login", "passkey-register", "site-offline", "site-missing"],
@@ -19,7 +19,7 @@ const featurePaths = {
   public: /^client\/src\/(public|consolePage|consoleDemo|fromDalan|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
   dashboard: /^client\/src\/(settings\/|(?:admin\w*|appPage|apps|builder|bots|agents|panels|siteStats)\.ts$)/,
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
-  guides: /^client\/src\/(setup\w*|consoleGuide|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,
+  guides: /^client\/src\/(setup\w*|consoleGuide(?:Text)?|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,
   chat: /^client\/src\/(chat\w*|compose|messages|format|viewer|reply\w*)\.ts$/,
   console: /^(?:agent\/Dalan\.Agent\/(?:Console\/web\/|Dalan\.Agent\.csproj$)|tests\/client-e2e\/console\.spec\.ts$)/,
   gates: /^src\/Sites\/Dalan\.Sites\/(Passkeys\/(?:PasskeyPage\.cs|passkey\.js)$|Proxy\/SitePages\.cs$|UiStyles\.cs$|Dalan\.Sites\.csproj$)/,
@@ -42,7 +42,7 @@ export function selectVisualCases(paths, area = "auto") {
         casesByArea[area].forEach(name => cases.add(name));
       }
     }
-    if (path.startsWith("client/public/console-shots/")) cases.add("console-product");
+    if (path.startsWith("client/public/console-shots/")) for (const name of ["console-product", "console-guide-pictures"]) cases.add(name);
     if (path === "client/src/pages.ts" || path === "client/src/consent.ts") {
       for (const name of ["privacy-preferences", "about", "privacy", "faq", "changelog", "contact"]) cases.add(name);
     }

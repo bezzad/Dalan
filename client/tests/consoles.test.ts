@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { consoleSitesOf, devicePageUrl, passkeyLinkCommand } from "../src/consoleGuide.ts";
+import { passkeyLinkCommand } from "../src/appGuide.ts";
+import { consoleSitesOf, devicePageUrl } from "../src/consoleGuide.ts";
+import { consoleGuideText } from "../src/consoleGuideText.ts";
 import { texts } from "../src/i18n.ts";
 import { pageFor } from "../src/pages.ts";
 import { dashboardAddress, dashboardMenu, dashboardTarget, sectionPath, type SettingsUser } from "../src/settings/model.ts";
@@ -51,17 +53,13 @@ test("CLI-181 a console is a site in mode passkey; Add a device opens its device
   }
 });
 
-test("CLI-182 the console guide ends with Add a new device: Settings > Add a device, or dalan passkey link with sudo", () => {
-  const guide = source("../src/consoleGuide.ts");
-  const open = guide.indexOf('t("consoleStepOpen")');
-  const device = guide.indexOf('t("consoleStepDevice")');
-  assert.ok(open > 0 && device > open, "the new step comes after Open the console");
-  assert.match(guide, /command\(passkeyLinkCommand, t\)/);
+test("CLI-182 the console guide teaches a new device: Settings > Devices > Add a device, or dalan passkey link with sudo", () => {
   assert.equal(passkeyLinkCommand, "dalan passkey link");
   for (const lang of ["fa", "en"] as const) {
-    assert.ok(texts[lang].consoleStepDevice.length > 0, lang);
-    assert.match(texts[lang].consoleDeviceNote, lang === "fa" ? /افزودن دستگاه/ : /Add a device/);
-    assert.match(texts[lang].consoleDeviceSudoNote, /sudo/);
+    const { phone } = consoleGuideText[lang]({ windows: false, macos: false });
+    assert.match(phone.text[0]!, lang === "fa" ? /«تنظیمات › دستگاه‌ها».*«افزودن دستگاه».*۵ دقیقه/ : /Settings > Devices.*“Add a device”.*5 minutes/);
+    assert.match(phone.alone, /sudo/);
+    assert.match(consoleGuideText[lang]({ windows: true, macos: false }).phone.alone, /Administrator/);
   }
 });
 

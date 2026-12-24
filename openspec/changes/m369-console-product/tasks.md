@@ -24,12 +24,12 @@ Paths: `client`, `tests/client-e2e`, `docs`.
 
 ## 4. The guide `/guide/console` (thread 4)
 Paths: `client`, `tests/client-e2e`, `docs`.
-- [ ] 4.1 Failing tests for CLI-162 and CLI-180
-- [ ] 4.2 The journey of `design.md` section 2, with the shared flow parts (`flow.ts`, `osPicker.ts`) and the pictures
-- [ ] 4.3 The third card on `/guide`; `docs/PAGES.md`, `docs/CONSOLE.md` section 1 if a step changed
+- [x] 4.1 Failing tests for CLI-162 and CLI-180
+- [x] 4.2 The journey of `design.md` section 2, with the shared flow parts (`flow.ts`, `osPicker.ts`) and the pictures
+- [x] 4.3 The third card on `/guide`; `docs/PAGES.md`, `docs/CONSOLE.md` section 1 if a step changed
 
 ## 5. Final review and archive (thread 5)
-- [ ] 5.1 Check each sentence of the pages against `design.md` section 1 and the code of that day; no "VPN", no country name in English, nothing about what Dalan does not offer
+- [ ] 5.1 Check each sentence of the pages against `design.md` section 1 and the code of that day (the terminal is on from the start, CON-19: `/console` still says that the person turns it on); no "VPN", no country name in English, nothing about what Dalan does not offer
 - [ ] 5.2 Both languages, both themes, phone 320 and 390px, 740 × 360, desktop; keyboard, screen reader names, reduced motion, nothing from another host
 - [ ] 5.3 Make the pictures again if the console's look changed since they were made
 - [ ] 5.4 Remove `Status: plan only` from the proposal; `scripts/check-rules.sh` is green

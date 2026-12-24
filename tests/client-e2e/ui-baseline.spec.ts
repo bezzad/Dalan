@@ -43,6 +43,12 @@ const cases: Example[] = [
   })),
   { name: "bot-guide", path: "/guide/bot", ready: "ol.flow", cookies: { full: "1" } },
   { name: "site-guide", path: "/guide/site", ready: "ol.flow", cookies: { full: "1" } },
+  // CLI-162: the console guide: its first steps, a step with its pictures, and the help after the steps with an entry open.
+  { name: "console-guide", path: "/guide/console", ready: "ol.flow", cookies: { full: "1" }, baselineFile: "client/dist/consoleGuideText.js" },
+  { name: "console-guide-pictures", path: "/guide/console", ready: ".flow-beside", cookies: { guest: "1" }, baselineFile: "client/dist/consoleGuideText.js",
+    center: ".flow-step:nth-child(8) .flow-beside" },
+  { name: "console-guide-help", path: "/guide/console", ready: ".help-item", cookies: { guest: "1" }, baselineFile: "client/dist/consoleGuideText.js",
+    open: ".guide-help:nth-of-type(1) .help-item:nth-of-type(2) summary", center: ".help-item[open]" },
   { name: "login", path: "/dashboard/profile", ready: ".login .card", cookies: { guest: "1" } },
   { name: "authorize", path: "/oauth/authorize", ready: ".consent-page h1" },
   { name: "authorize-app", path: "/oauth/authorize", ready: ".consent-page h1" },
@@ -208,7 +214,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.locator(entry.center).first().evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
         await page.waitForTimeout(500);  // the observer and the cross-fade
       }
-      if (entry.name.startsWith("console-product") || entry.name === "gallery-devices") {
+      if (entry.name.startsWith("console-product") || entry.name === "console-guide-pictures" || entry.name === "gallery-devices") {
         await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".device img")].filter(image => {
           const box = image.getBoundingClientRect();
           return box.width > 0 && box.bottom > 0 && box.top < innerHeight;

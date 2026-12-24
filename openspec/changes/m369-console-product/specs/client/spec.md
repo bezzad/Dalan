@@ -249,9 +249,11 @@ The hero SHALL have only a two-line title naming bots, sites and the console (CL
 
 ### Requirement: CLI-162 The console guide
 My apps SHALL have a **Console** button that opens `/guide/console`, a setup flow (CLI-111) that SHALL lead from the account to
-the first chat in this order: install Dalan (CLI-180); a key and `dalan login`; a name and the one command
-`dalan console setup --name <name>` with Copy; the passkey; a live box with **Open console**; AI accounts; Secure Connection;
-the phone and new devices (CLI-182); the first project and chat. A visitor SHALL log in first (CLI-66).
+a checked installation in this order: the account and the login; the address of the console; install Dalan (CLI-180); a key and
+`dalan login`; the one command `dalan console setup --name <name>` with Copy; the passkey; opening the console, with a live box
+and **Open console**; AI accounts; Secure Connection; the phone and other devices (CLI-182); the first project and chat; the
+check with one message and with the terminal. After the steps SHALL come help for errors and the questions people ask. A visitor
+SHALL be able to read every step; only what needs an account (a key, the live box) SHALL ask for the login or be left out.
 
 #### Scenario: Ready command
 - **GIVEN** a builder named `sara` on the console guide
@@ -262,9 +264,22 @@ the phone and new devices (CLI-182); the first project and chat. A visitor SHALL
 - **WHEN** the console site comes online
 - **THEN** the live box shows **Open console**, which opens the console site's address
 
+#### Scenario: A visitor
+- **WHEN** nobody is logged in and `/guide/console` opens in Persian or English
+- **THEN** all the steps show with their commands, the first step and the key step have a Log in button, there is no live box, and the server is asked for nothing that needs an account
+
+#### Scenario: Not a builder yet
+- **GIVEN** a logged-in user with no verified mobile number
+- **WHEN** `/guide/console` opens
+- **THEN** all the steps show, and the first step has the button that verifies the number
+
+#### Scenario: What each step needs and gives
+- **WHEN** the steps are read in Persian or English
+- **THEN** each says the result to expect, and each step that needs something first says it above its action
+
 #### Scenario: What Dalan does by itself
 - **WHEN** the setup step is read in Persian or English
-- **THEN** it says that this one command keeps the address, starts with the computer and locks the console to it, and it asks for no other command
+- **THEN** it says that this one command keeps the address, starts by itself with the computer and locks the console to it, and it asks for no other command
 
 #### Scenario: Steps that differ by system
 - **GIVEN** Windows is chosen in the system picker
@@ -274,17 +289,49 @@ the phone and new devices (CLI-182); the first project and chat. A visitor SHALL
 
 #### Scenario: Secure Connection is optional
 - **WHEN** the Secure Connection step is read in Persian or English
-- **THEN** its title is «اتصال امن» or "Secure Connection", it says it is needed only when Claude or Codex does not open, and it names Settings > Network
+- **THEN** its title has «اتصال امن» or "Secure Connection", it says it is needed only when Claude or Codex does not open, and it names Settings > Network
 
 #### Scenario: Pictures
-- **WHEN** the passkey, AI accounts, phone and first project steps are open in either language and theme
-- **THEN** each shows its product picture (CLI-198) in that language and theme, with its alt text
+- **WHEN** the passkey, login, AI accounts, Secure Connection, phone, first project and check steps are open in either language and theme
+- **THEN** each shows its product picture (CLI-198) in that language and theme, with its alt text, its fixed size and a lazy load
+
+#### Scenario: Real errors
+- **WHEN** an entry of the error help quotes a message
+- **THEN** that message is, word for word, in the code of the agent or the server that prints it
+
+#### Scenario: One definition of a command
+- **WHEN** My consoles, the site guide, the console guide, the login guide and `/llms.txt` show a command of the `dalan` program that they share
+- **THEN** the client has it in one place (`appGuide.ts`), and `/llms.txt` has the same command
+
+#### Scenario: On a phone
+- **WHEN** the guide is open at 320px, 390px and 740 by 360 in both languages
+- **THEN** nothing scrolls sideways; the picture stands under its text, and beside it on a computer
+
+### Requirement: CLI-164 A console name that is not the user's
+The console guide SHALL suggest the first free of `console`, `shell`, `terminal`, `console2`, `console3`… (SITE-53), never a name made from the user's name, username or account. A user who has a console site (a site with login mode `passkey`) SHALL see it first with its state and **Open console**, and the name field SHALL hold it, so the command on the same computer keeps it (CON-28). No text of the guide SHALL show the user's name.
+
+#### Scenario: New console
+- **GIVEN** a builder named `sara`, no console site, `console` taken by another builder
+- **WHEN** they open the console guide
+- **THEN** the name field holds `shell` and the setup step shows `dalan console setup --name shell`
+
+#### Scenario: Already have one
+- **GIVEN** a builder with the passkey site `terminal`, online
+- **WHEN** they open the console guide
+- **THEN** a card at the top says they already have the console `terminal` with **Open console**, the name field holds `terminal`, and the live box shows it online
+
+### Requirement: CLI-182 The console guide teaches a new device
+The console guide (CLI-162) SHALL have, after the console is open, the step of the phone and other devices: a passkey stays on the device that made it; for another phone or computer, open the console on a device with the passkey, Settings > Devices > "Add a device", and scan the QR (it works 5 minutes once); or on the computer run `dalan passkey link` (it asks for the sudo password).
+
+#### Scenario: The steps
+- **WHEN** a person opens `/guide/console`
+- **THEN** the device step has Settings > Devices > "Add a device", the command `dalan passkey link` and its picture
 
 ### Requirement: CLI-180 The console guide for every system, linked from the guides
 `/guide` SHALL show three equal cards, bots, sites and the console, each to its guide, and the Documentation menu
 of My bots, My apps and Access keys SHALL have the console guide. The console guide's install step SHALL have the
 system picker (CLI-135) with Linux, Raspberry Pi, macOS and Windows, first the browser's own system when it is one of
-them, and each SHALL show its install line (PowerShell on Windows).
+them, and each SHALL show its install line (PowerShell on Windows). No other step SHALL have a picker: they follow this choice.
 
 #### Scenario: From the guide page
 - **WHEN** a visitor opens `/guide`
