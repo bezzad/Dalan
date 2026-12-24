@@ -20,7 +20,7 @@ import { stepper } from "./stepper.ts";
 import type { Language, TextKey } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { evenOddLogos, stripLogos, wordmarkLogos } from "./logos.ts";
-import { about, categoryName, consolePart, privacyPrefs, closing, faqItems, footerLine, hero, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
+import { about, categoryName, consolePart, privacyPrefs, closing, faqItems, footerLine, hero, homeProducts, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type HomeProduct, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
 import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -384,7 +384,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     case "guide": {
       const navigation = { go: context.go, before: closeMenu };
       // CLI-38: the install steps wait until the person picks a plan.
-      // CLI-180: three equal cards. The home page's console card opens its page; here everything opens a guide.
+      // CLI-180: three equal cards. In the footer the console opens its page; here everything opens a guide.
       const planIcons: (keyof typeof icons)[] = ["gate", "globe", "terminal"];
       body.append(h("h2", { class: "title" }, t("guideChoose")), h("div", { class: "choices three" }, ...products[lang].map((product, i) =>
         h("article", {},
@@ -455,9 +455,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     const ticks = (items: Node[][]) => h("ul", { class: "ticks" }, ...items.map(item => h("li", {}, icon("check"), ...item)));
     const featureIcons: (keyof typeof icons)[] = ["home", "shield", "offline"];
     const offerIcons: (keyof typeof icons)[] = ["gate", "shield", "terminal", "globe"];
-    // CLI-104: a colour per card; the products are green, blue and amber, the offers green, amber, violet and blue.
-    const planTones = ["green", "blue", "amber"];
-    const planIcons: (keyof typeof icons)[] = ["gate", "globe", "terminal"];
+    // CLI-104: a colour per card; the product cards are green and blue, the offers green, amber, violet and blue.
+    const planTones = ["green", "blue"];
     const offerTones = ["green", "amber", "violet", "blue"];
     /** CLI-103: a big section title in the display font. */
     const title = (text: string) => h("h2", { class: "landing-title" }, text);
@@ -479,15 +478,15 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("section", { id: "plans", class: "products" },
         label(labels[lang].plans),
         title(labels[lang].plansTitle),
-        h("div", { class: "cards" }, ...products[lang].map((product, i) => productCard(product, planIcons[i]!, planTones[i]!)))),
-      // CLI-201: the console has more to show than a card holds.
-      h("section", { class: "console-part tone-amber" },
-        h("div", { class: "console-part-text" },
-          label(labels[lang].consoleName),
-          title(consolePart[lang].title),
-          ticks(consolePart[lang].points.map(point => [h("span", {}, ...words(lang, point))])),
-          h("div", { class: "row" }, linkButton("/console", consolePart[lang].more, { go: context.go }))),
-        deviceFrame("threads", lang)),
+        h("div", { class: "cards" }, ...homeProducts[lang].map((product, i) => productCard(product, i === 0 ? "gate" : "globe", planTones[i]!))),
+        // CLI-201: the third product; the traffic picture is only for bots and sites.
+        h("div", { class: "console-part tone-amber" },
+          h("div", { class: "console-part-text" },
+            label(labels[lang].consoleName),
+            title(consolePart[lang].title),
+            ticks(consolePart[lang].points.map(point => [h("span", {}, ...words(lang, point))])),
+            h("div", { class: "row" }, linkButton("/console", consolePart[lang].more, { go: context.go }))),
+          deviceFrame("threads", lang))),
       tryPart,
       h("section", { id: "offers", class: "offers" },
         label(labels[lang].offers),
@@ -617,12 +616,12 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
   }
 
   /** A plan: its traffic picture (from, Dalan with its guards, to) and "Get started", which opens its guide. */
-  function productCard(product: Product, name: keyof typeof icons, tone: string): HTMLElement {
+  function productCard(product: HomeProduct, name: keyof typeof icons, tone: string): HTMLElement {
     return h("article", { class: `product tone-${tone}` },
       h("span", { class: "badge-icon" }, icon(name)),
       h("span", { class: "label" }, product.label),
       h("h3", {}, product.title),
-      h("p", {}, ...words(lang, product.text)),
+      h("p", {}, product.text),
       h("figure", { class: "traffic" },
         h("span", { class: "tag" }, product.from),
         h("span", { class: "wire" }),
@@ -636,7 +635,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           h("span", { class: "wire" }),
           h("span", { class: "tag", dir: "ltr" }, branch.via),
           h("span", { class: "wire" }),
-          h("span", { class: "box" }, icon("computer"), h("span", { dir: "auto" }, branch.to))))),
+          h("span", { class: "box" }, icon("computer"), h("span", { dir: "ltr" }, branch.to))))),
         h("span", { class: "frame-label" }, product.frame)),
       link(product.href, labels[lang].getStarted, "button learn"));
   }

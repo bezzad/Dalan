@@ -32,16 +32,16 @@ async function fits(page: Page, part: string): Promise<void> {
 for (const lang of ["en", "fa"] as const) {
   const w = words[lang];
 
-  for (const [width, columns] of [[320, 1], [390, 1], [1280, 3]] as const) {
-    test(`CLI-26 the three products at ${width}px stand in ${columns} column(s), with nothing cut (${lang})`, async ({ page }) => {
+  for (const [width, columns] of [[320, 1], [390, 1], [1280, 2]] as const) {
+    test(`CLI-26 CLI-201 the two product cards at ${width}px stand in ${columns} column(s), then the console part, with nothing cut (${lang})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await open(page, "/", lang);
       const cards = page.locator("#plans .product");
-      await expect(cards).toHaveCount(3);
+      await expect(cards).toHaveCount(2);
       const boxes = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
-      expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(columns === 3 ? 1 : 3);
+      expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(columns === 2 ? 1 : 2);
       expect(new Set(boxes.map(box => Math.round(box.width))).size).toBe(1);
-      if (columns === 3) {
+      if (columns === 2) {
         // The titles, the pictures and the buttons share their lines.
         for (const part of ["h3", ".traffic", "a.button"]) {
           const tops = await cards.locator(part).evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().top)));
@@ -56,6 +56,12 @@ for (const lang of ["en", "fa"] as const) {
         const [a, b] = await split.locator(".box").evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
         if (b) expect(Math.max(a.left, b.left) - Math.min(a.right, b.right)).toBeGreaterThanOrEqual(4);
       }
+      // The console part is the third product: under the cards, on their edges, with the gap of the section.
+      const [list, third] = await Promise.all(["#plans .cards", "#plans > .console-part"].map(name =>
+        page.locator(name).evaluate(item => item.getBoundingClientRect().toJSON())));
+      expect(Math.abs(third.left - list.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(third.right - list.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(third.top - list.bottom - 16)).toBeLessThanOrEqual(1);
       // The phone stays inside its card, with room on both sides.
       const [part, phone] = await Promise.all([".console-part", ".console-part .phone"].map(name =>
         page.locator(name).evaluate(item => item.getBoundingClientRect().toJSON())));
@@ -66,11 +72,9 @@ for (const lang of ["en", "fa"] as const) {
     });
   }
 
-  test(`CLI-109 a click on the console card opens /console (${lang})`, async ({ page }) => {
+  test(`CLI-201 the button of the console part opens /console (${lang})`, async ({ page }) => {
     await open(page, "/", lang);
-    await page.locator("#plans .product").nth(2).locator(".hub").scrollIntoViewIfNeeded();
-    const hub = (await page.locator("#plans .product").nth(2).locator(".hub").boundingBox())!;
-    await page.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
+    await page.locator("#plans .console-part a.button").click();
     await expect(page).toHaveURL(/\/console$/);
   });
 

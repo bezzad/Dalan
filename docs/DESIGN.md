@@ -352,7 +352,7 @@ Version 1 ships a small MCP server and CLI (create bot, token, status). They gro
 - A builder can ask to list a bot with its name, description, icon and category.
 - The admin reviews each entry before it appears.
 
-**Three products** on the site, with the same weight: bots, sites and Dalan Console (`dalan console`: the person's AI assistants and terminal from a browser; `docs/CONSOLE.md`). The home page shows the three, then a part about the console; the showcase ends with the console as Dalan's own product.
+**Three products** on the site: bots, sites and Dalan Console (`dalan console`: the person's AI assistants and terminal from a browser; `docs/CONSOLE.md`). The home page names bots and sites first, each with its traffic picture, and shows the console as the third product (owner, 2026-12-25); the showcase ends with the console as Dalan's own product.
 
 **Landing page.** Three messages, in this order:
 
