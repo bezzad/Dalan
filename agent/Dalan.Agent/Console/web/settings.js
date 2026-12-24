@@ -238,9 +238,10 @@ function planLine(a) {
   const p = planOf(a);
   if (!p) return h("p", { class: "note acct-plan" }, icon("calendar", 16), h("span", {}, t("planNone")));
   const from = S.st?.plan_warn_days ?? 7, warn = from > 0 && p.left <= from, d = planDate(p.day, p.today);
+  const whole = (s) => s.replaceAll(" ", "\u00a0");  // "6 days left" never breaks over two lines
   const words = p.left < 0 ? [t("planEnded"), d]
-    : [warn && t("planSoon"), t(p.next ? "planNext" : "planEnds", { d }), p.left > 1 ? t("planDays", { n: L.num(p.left) }) : t(p.left ? "planDay" : "planToday")];
-  return h("p", { class: "note acct-plan" + (warn ? " warn" : "") }, icon(warn ? "gauge" : "calendar", 16), h("span", {}, [...words, t("planByYou")].filter(Boolean).join(" · ")));
+    : [warn && t("planSoon"), t(p.next ? "planNext" : "planEnds", { d }), whole(p.left > 1 ? t("planDays", { n: L.num(p.left) }) : t(p.left ? "planDay" : "planToday"))];
+  return h("p", { class: "note acct-plan" + (warn ? " warn" : "") }, icon(warn ? "gauge" : "calendar", 16), h("span", {}, [...words, whole(t("planByYou"))].filter(Boolean).join(" · ")));
 }
 /** CON-449: from how many days before the end the cards warn (kept on the PC). */
 function planWarnRow() {

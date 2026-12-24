@@ -394,7 +394,7 @@ const TEXTS = {
     planEnd: "تاریخ پایان پلن", planClear: "پاک کردن تاریخ", planLocal: "به تقویم شمسی: {d}", planRepeat: "تکرار", planRepeat_: "ندارد", planRepeat_month: "ماهانه", planRepeat_year: "سالانه",
     planRepeatNote: "اگر هر بار خودتان تمدید می‌کنید، «ندارد» را انتخاب کنید.", planEnds: "پایان پلن: {d}", planNext: "پایان بعدی طبق تکرار: {d}", planEnded: "پلن تمام شده", planSoon: "نزدیک پایان",
     planToday: "همین امروز", planDay: "۱ روز مانده", planDays: "{n} روز مانده", planByYou: "واردشده توسط شما", planNone: "تاریخ پایان ثبت نشده",
-    planWarn: "هشدار پایان پلن", planWarnNote: "از چند روز مانده به پایان پلن، کارت حساب هشدار بدهد. صفر یعنی خاموش.", daysUnit: "روز",
+    planWarn: "هشدار پایان پلن", planWarnNote: "کارت حساب از این تعداد روز پیش از پایان پلن هشدار می‌دهد. صفر یعنی خاموش.", daysUnit: "روز",
     defaultSet: "اکانت پیش‌فرض: {name}", addAccount: "افزودن حساب هوش مصنوعی", accountName: "نام (شناسه)", accountLabel: "نام نمایشی", accountNote: "توضیحات", token: "توکن",
     tokenNote: "با claude setup-token بسازید؛ فقط روی همین PC نگه داشته می‌شود.", accountAdded: "اکانت اضافه شد.",
     removeAccountAsk: "اکانت {name} حذف شود؟",
