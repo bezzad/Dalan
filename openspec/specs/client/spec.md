@@ -392,7 +392,7 @@ The admin screen SHALL have tabs: settings (grouped by section, each with its va
 - **THEN** the chat shows that the bot is suspended
 
 ### Requirement: CLI-26 Landing page
-A visitor and a logged-in user SHALL see at `/` a landing page in the current theme (CLI-35) that says only what Dalan does, its features and its plans, in this order: a hero with one call; a strip of names; the three products (`#plans`, CLI-109); the console part (CLI-201); "Try it now" (`#try`); what you get (CLI-37); the three messages of DESIGN section 13; a security list; a closing call; a footer. It SHALL NOT show install steps other than the one line of "Try it now", or say "tunnel".
+A visitor and a logged-in user SHALL see at `/` a landing page in the current theme (CLI-35) that says only what Dalan does, its features and its plans, in this order: a hero with one call; a strip of names; the three products (`#plans`, CLI-109, CLI-201); "Try it now" (`#try`); what you get (CLI-37); the three messages of DESIGN section 13; a security list; a closing call; a footer. It SHALL NOT show install steps other than the one line of "Try it now", or say "tunnel".
 
 #### Scenario: Three messages in order
 - **WHEN** the landing texts are read in Persian or English
@@ -409,6 +409,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 #### Scenario: Each plan opens its guide
 - **WHEN** the products are read in Persian or English
 - **THEN** there are three in this order, all built: bots, sites and the console, and they open `/guide/bot`, `/guide/site` and `/console`
+- **AND** only bots and sites have a card with a traffic picture; the console part follows them (CLI-201)
 
 #### Scenario: No install steps
 - **WHEN** the landing page is drawn
@@ -1689,7 +1690,7 @@ Each plan and each "What you get" card SHALL have its own colour (`--tone`): its
 
 #### Scenario: Colours per card
 - **WHEN** the home page opens
-- **THEN** the three product badges have three different colours, and the four "What you get" badges four different colours
+- **THEN** the badges of the two product cards have two different colours, and the four "What you get" badges four different colours
 
 #### Scenario: Hover
 - **WHEN** the pointer is over a plan card
@@ -1741,15 +1742,15 @@ Each row of the Chats list SHALL have a small "Delete chat" button at its end. I
 - **THEN** the client calls `DELETE /api/bots/{bot id}/chat` and the bot is no longer in the list
 
 ### Requirement: CLI-109 A plan card is one link
-Each product card on the home page SHALL be one link: bots and sites to their guide, the console to `/console`. The cursor SHALL be a hand over all of the card, and a click anywhere on it SHALL do what its button does.
+Each product card on the home page SHALL be one link: bots and sites, each to its guide. The cursor SHALL be a hand over all of the card, and a click anywhere on it SHALL do what its button does.
 
 #### Scenario: A click on the picture
 - **WHEN** the visitor clicks the picture in the middle of the Sites card
 - **THEN** the site guide (`/guide/site`) opens
 
 #### Scenario: The console card
-- **WHEN** the visitor clicks anywhere on the console card
-- **THEN** `/console` opens
+- **WHEN** the products section is read
+- **THEN** the console has no such card; its part has one button to `/console` (CLI-201)
 
 ### Requirement: CLI-112 The login card after ngrok
 The login screen SHALL follow ngrok's login card, its principles only (owner, 2026-11-28): the gate and the name above one bordered card; a label over each box with the same space; a password eye and "Forgot password?"; one solid primary button; "or" on a line; the other ways (CLI-36) as equal full-width outline buttons; a footer row to sign up; language and theme in the top corner at the end side. Fonts stay in the page (rule 7).
@@ -1973,7 +1974,7 @@ The texts a beginner reads (landing, about, FAQ, plans, what you get, security l
 
 #### Scenario: Bots and sites
 - **WHEN** the hero, the closing call, the page description and the app manifest are read
-- **THEN** they name bots, sites and the console, not bots alone
+- **THEN** they name both bots and sites, not bots alone, and do not name the console: a new visitor learns Dalan step by step
 
 ### Requirement: CLI-127 The inbox page
 `/dashboard/inbox` (Account group) SHALL list every notice of the user, newest first, with "More": unread ones bold, read ones grey. Each notice SHALL have "Mark read" or "Mark unread" and "Delete". The page SHALL have "Mark all read" and "Clear all"; "Clear all" SHALL ask first. Opening a notice's link SHALL mark it read. The page SHALL say when the inbox is empty.
@@ -2079,7 +2080,7 @@ Wherever a command changes by system (landing install line, `/guide/site` step 1
 - **THEN** Kiri is chosen, no "…" is shown, and the pill shows `kiri build -t dalan <site>/agent.Dockerfile`
 
 ### Requirement: CLI-136 A short hero and a free start
-The hero SHALL have only a two-line title naming bots, sites and the console (CLI-126) and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
+The hero SHALL have only a two-line title naming bots and sites, not the console (CLI-126), and one short line saying Dalan is free (owner, 2026-11-29). Its call and the closing call SHALL say "Get started (free)" («شروع کنید (رایگان)») to everyone, logged in or not, and go to `#plans`, never to the chats. The plans section and its menu link SHALL be labelled "Our products" («محصولات ما»).
 
 #### Scenario: Logged in
 - **GIVEN** a logged-in user
@@ -2088,7 +2089,7 @@ The hero SHALL have only a two-line title naming bots, sites and the console (CL
 
 #### Scenario: Few words
 - **WHEN** the hero is read in Persian or English
-- **THEN** its title has at most nine words and its short line says "free"
+- **THEN** its title has at most seven words and its short line says "free"
 
 ### Requirement: CLI-137 Logos in the strip
 Each name in the strip of names (CLI-105) SHALL have its logo before it, drawn in the page in one colour (rule 7: nothing from another host). The strip SHALL name the apps people write bots for (Telegram, WhatsApp, Discord, Signal, Viber, Messenger), GitHub, ChatGPT and Claude, besides languages and frameworks. No words SHALL stand above the strip (owner, 2026-11-29); its label is only its accessible name.
@@ -2938,11 +2939,12 @@ Every text about Dalan Console SHALL say only what works today, as the table in 
 - **THEN** it says that the person connects their own Claude or Codex account or a local model
 
 ### Requirement: CLI-201 The console on the home page
-After the products, the home page SHALL have a part for Dalan Console: a title, at most three short points, one product picture (CLI-198) in the page's language and theme, and one button to `/console`. The picture SHALL load only when it comes near the screen.
+The home page SHALL show Dalan Console once, as the third product: a part inside the products section (`#plans`), right after the cards of bots and sites, with a title, at most three short points, one product picture (CLI-198) in the page's language and theme, and one button to `/console`. The picture SHALL load only when it comes near the screen.
 
 #### Scenario: The part
 - **WHEN** the home page is drawn in Persian or English
-- **THEN** the part follows the products, has at most three points and one button, and the button opens `/console`
+- **THEN** the part is the last one in the products section, has at most three points and one button, and the button opens `/console`
+- **AND** nothing else in the page's body opens `/console`
 
 #### Scenario: Theme and language
 - **WHEN** the visitor changes the theme or the language

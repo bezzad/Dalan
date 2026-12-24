@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: CLI-26 Landing page
-A visitor and a logged-in user SHALL see at `/` a landing page in the current theme (CLI-35) that says only what Dalan does, its features and its plans, in this order: a hero with one call; a strip of names; the products (`#plans`): bots and sites, each a card with its traffic picture (CLI-109), then the console part (CLI-201); "Try it now" (`#try`); what you get (CLI-37); the three messages of DESIGN section 13; a security list; a closing call; a footer. It SHALL NOT show install steps other than the one line of "Try it now", or say "tunnel".
+A visitor and a logged-in user SHALL see at `/` a landing page in the current theme (CLI-35) that says only what Dalan does, its features and its plans, in this order: a hero with one call; a strip of names; the three products (`#plans`, CLI-109, CLI-201); "Try it now" (`#try`); what you get (CLI-37); the three messages of DESIGN section 13; a security list; a closing call; a footer. It SHALL NOT show install steps other than the one line of "Try it now", or say "tunnel".
 
 #### Scenario: Three messages in order
 - **WHEN** the landing texts are read in Persian or English
@@ -18,7 +18,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 #### Scenario: Each plan opens its guide
 - **WHEN** the products are read in Persian or English
 - **THEN** there are three in this order, all built: bots, sites and the console, and they open `/guide/bot`, `/guide/site` and `/console`
-- **AND** only bots and sites have a card with a traffic picture
+- **AND** only bots and sites have a card with a traffic picture; the console part follows them (CLI-201)
 
 #### Scenario: No install steps
 - **WHEN** the landing page is drawn
