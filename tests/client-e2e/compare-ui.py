@@ -39,8 +39,8 @@ def main(root):
             status = compare(previous, current, diff)
         elif current.exists() and path.name.startswith("gallery-"):
             status = "New gallery"
-        elif current.exists() and path.name.startswith("console-product"):
-            status = "New page"  # /console: main has no such page before m369
+        elif current.exists() and path.name.startswith(("console-product", "console-guide")):
+            status = "New page"  # /console and the steps of /guide/console: main has no such screen before m369
         else:
             status = "Missing capture"
             missing.append(path.as_posix())

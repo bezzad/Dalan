@@ -182,7 +182,7 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   /** One entry of the help or the questions, closed until it is pressed: the title, the message as the program prints it, the answer. */
   const helpItem = (item: HelpItem) => h("details", { class: "prefs-item help-item" },
     h("summary", {}, glyph("chevron"), h("span", {}, h("strong", {}, ...words(lang, item.title)),
-      ...(item.quote ? [h("code", { class: "quote", dir: "ltr" }, item.quote)] : []))),
+      ...(item.quote ? [h("code", { class: "inline help-message", dir: "ltr" }, item.quote)] : []))),
     h("div", { class: "help-body" }, paragraph(item.text),
       ...(item.command === "setup" ? [helpSetupBox] : item.command ? [command(item.command, t)] : [])));
   const { helpTitle, help, questionsTitle, questions } = textNow();

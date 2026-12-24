@@ -126,5 +126,8 @@ for (const lang of ["en", "fa"] as const) {
     await page.keyboard.press("Enter");
     await expect(first).toHaveAttribute("open", "");
     await expect(first.locator("p").first()).toBeVisible();
+    // A message of a program looks like code, never like the green quote of a chat reply.
+    await expect(page.locator(".help-message").first()).toHaveCSS("border-left-width", "1px");
+    await expect(page.locator(".help-message").first()).toHaveCSS("border-right-width", "1px");
   });
 }

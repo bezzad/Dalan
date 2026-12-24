@@ -226,7 +226,7 @@ test("CLI-162 the help and the questions come after the steps, and a quoted mess
       assert.ok(byTag(item, "summary")[0]!.textContent.length > 8);
       assert.ok(byTag(item, "p").some(text => text.textContent.length > 30), byTag(item, "summary")[0]!.textContent);
     }
-    const quotes = byClass(page, "quote").map(quote => quote.textContent);
+    const quotes = byClass(page, "help-message").map(quote => quote.textContent);
     assert.ok(quotes.length >= 8, `${lang}: ${quotes.length} quoted messages`);
     for (const quote of quotes) assert.ok(code.includes(quote), `${lang}: no program prints: ${quote}`);
   }

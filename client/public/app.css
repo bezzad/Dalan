@@ -1484,7 +1484,7 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
 .help-item + .help-item { border-block-start: 1px solid var(--line); }
 .help-item summary { min-height: 44px; }
 .help-item summary > span { min-width: 0; }
-.help-item summary .quote { color: var(--muted); font: var(--text-small)/1.6 var(--code); text-align: start; overflow-wrap: anywhere; }
+.help-item summary .help-message { align-self: flex-start; color: var(--muted); text-align: start; }
 .help-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-block: 0 var(--space-m); padding-inline-start: calc(16px + var(--space-s)); }
 .help-body > p { margin: 0; line-height: 1.7; }
 /* A picker beside its pane on a computer; one under the other on a phone. */
