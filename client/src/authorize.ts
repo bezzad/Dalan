@@ -9,6 +9,7 @@ import { field } from "./field.ts";
 import { glyph } from "./icon.ts";
 import type { TextKey } from "./i18n.ts";
 import { authorizeQuery, consentItems, hostOf, stepParts, stepReason } from "./loginGuide.ts";
+import { wayBack } from "./siteLanguage.ts";
 import { solve } from "./pow.ts";
 import { toast } from "./toast.ts";
 
@@ -52,7 +53,7 @@ export function authorizeScreen(app: App): HTMLElement {
   const card = h("section", { class: "card column consent" }, h("p", { class: "note" }, t("loading")));
   const element = h("main", { class: "consent-page" }, card);
 
-  const leave = (redirect: string) => location.assign(redirect);
+  const leave = (redirect: string) => location.assign(wayBack(redirect, app.language.chosen));
   const show = (result: AuthorizeAnswer) =>
     "redirect" in result ? leave(result.redirect) : "step" in result ? step(result.step) : ask(result.consent);
   const failed = (failure: unknown) => {

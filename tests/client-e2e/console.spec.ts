@@ -660,6 +660,7 @@ for (const language of ["en", "fa"] as const) {
     }, language);
     let made = 0;
     await page.route("**/.dalan/passkey/device", route => {
+      expect(route.request().postDataJSON()).toEqual({ lang: language });  // SITE-75: the link opens in the console's language
       made++;
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ url: `https://mypc.dalans.ir/.dalan/passkey/register#t${made}`, svg: QR, expires_at: new Date(Date.now() + 300_000).toISOString() }) });
     });

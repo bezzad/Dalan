@@ -7,12 +7,13 @@ import { api, type MySites, type Site } from "./api.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { builderStep } from "./builder.ts";
 import { consoleSetupCommand } from "./appGuide.ts";
-import { consoleGuidePath, consoleSitesOf, devicePageUrl } from "./consoleGuide.ts";
+import { consoleGuidePath, consoleSitesOf } from "./consoleGuide.ts";
 import { h } from "./dom.ts";
 import { command } from "./flow.ts";
 import { glyph } from "./icon.ts";
 import { emptyState } from "./listPage.ts";
 import { builderView, type BuilderState } from "./panels.ts";
+import { consoleOpenUrl, devicePageUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
 
 /** CLI-181: how often the list asks again, so "online" follows the agent (as My apps, CLI-39). */
@@ -72,8 +73,8 @@ export function consolesScreen(app: App): Screen {
       // CLI-195: the state is the documented status badge (docs/UI.md "Settings").
       h("span", { class: site.online ? "badge ok" : "badge off" }, t(site.online ? "siteOnline" : "siteOffline"))),
     h("div", { class: "row wrap" },
-      openButton(t("consoleOpen"), site.url, true, "terminal"),
-      openButton(t("addDevice"), devicePageUrl(site.url), false, "plus")),
+      openButton(t("consoleOpen"), consoleOpenUrl(site.url, app.language.current), true, "terminal"),
+      openButton(t("addDevice"), devicePageUrl(site.url, app.language.current), false, "plus")),
     // SITE-62: a console set up before the lock: one more setup on its computer locks it.
     // CLI-195: the sentence, then the command on its own full-width line (docs/UI.md "Note and status boxes").
     ...(site.locked === false ? [h("div", { class: "note-box console-lock", role: "status" },

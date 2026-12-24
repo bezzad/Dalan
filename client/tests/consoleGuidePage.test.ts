@@ -217,7 +217,7 @@ function sources(folder: string, files: RegExp): string {
 }
 
 test("CLI-162 the help and the questions come after the steps, and a quoted message is really in the code", async () => {
-  const code = `${sources("agent/Dalan.Agent", /\.(cs|js)$/)}\n${sources("src/Sites/Dalan.Sites", /\.(cs|js|sh|ps1)$/)}`.replaceAll('\\"', '"');
+  const code = `${sources("agent/Dalan.Agent", /\.(cs|js)$/)}\n${sources("src/Sites/Dalan.Sites", /\.(cs|js|json|sh|ps1)$/)}`.replaceAll('\\"', '"');
   for (const lang of langs) {
     const page = await guide(lang);
     const items = byClass(page, "help-item");

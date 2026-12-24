@@ -13,7 +13,7 @@ import { domainCard } from "./domains.ts";
 import { trafficTable } from "./flow.ts";
 import { docsMenu, runItCard } from "./listPage.ts";
 import { discoveryUrl, loginSwitches, modeFor, passkeyCommands } from "./loginGuide.ts";
-import { devicePageUrl } from "./consoleGuide.ts";
+import { devicePageUrl, siteOpenUrl } from "./siteLanguage.ts";
 import { builderView } from "./panels.ts";
 import { guidePath } from "./setupFlow.ts";
 import { connectBlock, loginRules } from "./oauthCard.ts";
@@ -103,7 +103,7 @@ export function appPageScreen(app: App, name: string): Screen {
       h("div", { class: "line" },
         h("div", { class: "who" },
           h("strong", { dir: "ltr" }, site.name),
-          linkButton(site.url, site.url, { external: true, small: true })),
+          linkButton(siteOpenUrl(site, app.language.current), site.url, { external: true, small: true })),
         state),
       h("p", { class: "note" }, t("appStartCommand")),
       codeBlock(httpCommand([{ port: 3000, name: site.name }]), t));
@@ -231,7 +231,7 @@ export function appPageScreen(app: App, name: string): Screen {
         // CLI-142: a new device comes from the device page (SITE-61): a browser with the passkey shows the QR there; another logs in first.
         ...(loginSwitches(site.login_mode).passkey ? [
           h("div", { class: "row" }, h("button", {
-            type: "button", class: "primary", onclick: () => window.open(devicePageUrl(site.url), "_blank", "noopener"),
+            type: "button", class: "primary", onclick: () => window.open(devicePageUrl(site.url, app.language.current), "_blank", "noopener"),
           }, glyph("plus"), h("span", {}, t("addDevice")))),
           h("p", { class: "note" }, t("addDeviceNote")),
           codeBlock(passkeyCommands(site.name), t)] : []));

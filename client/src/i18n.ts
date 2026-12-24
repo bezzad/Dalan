@@ -2165,6 +2165,12 @@ export class Language {
     return new Intl.DateTimeFormat(this.dateLocale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
   }
 
+  /** CLI-206: the language the person chose on this device, or null: the page starts in Persian for everyone. */
+  get chosen(): Lang | null {
+    const kept = this.storage.getItem(StorageKey);
+    return kept === "fa" || kept === "en" ? kept : null;
+  }
+
   /** Switches to the other language and remembers the choice on this device. */
   toggle(): void {
     this.current = this.current === "fa" ? "en" : "fa";

@@ -470,6 +470,7 @@ export const privacyPrefs: Record<Lang, {
       { title: "تنظیمات شما", text: "انتخاب‌های شما را در همین دستگاه به خاطر می‌سپارد.", keeps: [
         { name: "dalan.theme", what: "پوسته‌ی روشن یا تیره." },
         { name: "dalan.lang", what: "زبان." },
+        { name: "__Secure-dalan_lang", what: "زبان صفحه‌های کلید عبور روی آدرس سایت شما؛ خود سایت آن را دریافت نمی‌کند." },
         { name: "dalan.calendar", what: "تقویم." },
         { name: "dalan.consent", what: "انتخاب شما درباره‌ی کوکی‌ها." },
         { name: "dalan.returning", what: "به خاطر می‌سپارد که قبلاً در این مرورگر وارد شده‌اید تا روش‌های سریع‌تر ورود را اول ببینید." },
@@ -517,6 +518,7 @@ export const privacyPrefs: Record<Lang, {
       { title: "Your preferences", text: "Remembers your choices on this device.", keeps: [
         { name: "dalan.theme", what: "Light or dark theme." },
         { name: "dalan.lang", what: "Language." },
+        { name: "__Secure-dalan_lang", what: "The language of the passkey pages on your site's address; the site itself never gets it." },
         { name: "dalan.calendar", what: "Calendar." },
         { name: "dalan.consent", what: "This cookie choice." },
         { name: "dalan.returning", what: "That you logged in on this browser before, so the faster ways come first." },

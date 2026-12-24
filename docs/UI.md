@@ -207,6 +207,12 @@ After ngrok's login card, its principles only (owner, 2026-11-28).
 - **Footer row** (`.card-foot`, first card only): on `--bg` under a line, "No account yet?" and a small "Sign up with your mobile number" button (opens the SMS login). The development login is a small button in the card; "Home" a small Back button under it.
 - Every icon is drawn in the page (rule 7).
 
+## Passkey pages of a site (SITE-75, SITE-76)
+Served by the site proxy on the site's own host: log in, add a passkey, add a device, bot check.
+- **One language** on a page, never both: `lang` and `dir` on `html`, words from `Passkeys/texts.json`. Latin names (Face ID, Windows Hello, the host) stand in `<bdi>`.
+- **Language button**: the round globe (36px, `title` and `aria-label` in the page's language) in the top corner at the end side, above the card. It changes the words in place; a typed name, the QR and a message stay.
+- **Card** (`page.css` after `tokens.css` and `controls.css`): 26rem, centred, one primary button. A button's words fit one line at 390px and wrap at 320px.
+
 ## Login with Dalan (CLI-97, CLI-190, AUTH-41, AUTH-56)
 - Consent (`/oauth/authorize`) shows the actual return host in the title. For independent apps, show the name, optional description and Dalan-hosted logo above it. The user sees the requested data and separate, initially clear boxes for email and phone when available. Allow is primary. Deny is plain.
 - My apps offers a plain “New login app” action with the key glyph alongside the existing actions, including in the empty state. Registration opens above the lists. Independent apps use a separate `.rows` list of `a.line` links with the logo or apps glyph, name, LTR client ID and type badge. On phones the badge sits below the ID.

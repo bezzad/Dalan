@@ -417,7 +417,8 @@ internal sealed class SiteProxy(
         if (headers.TryGetValue("Cookie", out var cookies))
         {
             var kept = cookies.SelectMany(line => line.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-                .Where(pair => !pair.StartsWith(OwnCookiePrefix, StringComparison.Ordinal))
+                .Where(pair => !pair.StartsWith(OwnCookiePrefix, StringComparison.Ordinal)
+                    && !pair.StartsWith(PageLanguage.CookiePrefix, StringComparison.Ordinal))
                 .ToArray();
             if (kept.Length == 0) headers.Remove("Cookie");
             else headers["Cookie"] = [string.Join("; ", kept)];

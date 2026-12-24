@@ -15,6 +15,7 @@ import { builderView, type BuilderState } from "./panels.ts";
 import { guessDevice, siteName, type Device } from "./setupFlow.ts";
 import { deviceFrame, type ShotName } from "./shots.ts";
 import { words } from "./story.ts";
+import { consoleOpenUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
 
 type T = (key: TextKey) => string;
@@ -35,11 +36,6 @@ export function consoleSiteOf(mine: MySites | null): Site | null {
 /** CLI-181: every console of the user (the sites in mode passkey), for My consoles and the user menu. */
 export function consoleSitesOf(mine: MySites | null): Site[] {
   return mine?.sites.filter(site => site.login_mode === "passkey") ?? [];
-}
-
-/** CLI-181, SITE-61: the device page of a passkey site: a device with the passkey shows the QR for a new device there. */
-export function devicePageUrl(siteUrl: string): string {
-  return `${siteUrl.replace(/\/+$/, "")}/.dalan/passkey/device`;
 }
 
 /** CLI-180, CON-84: the systems of the console guide's picker, like the site guide's; the console runs on each. */
@@ -113,7 +109,7 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
     mine = await api.mySites();
     const site = mine.sites.find(each => each.name === name() && each.online);
     if (!site) return null;
-    return readyView([h("strong", { dir: "ltr" }, site.name), " ", t("isOnline")], openButton(site.url));
+    return readyView([h("strong", { dir: "ltr" }, site.name), " ", t("isOnline")], openButton(consoleOpenUrl(site.url, lang)));
   })] : [];
   const frames = new Map<ShotName, HTMLElement>();
   const withPicture = (shot: ShotName, ...body: (Node | string)[]) => {
@@ -182,7 +178,7 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
   /** One entry of the help or the questions, closed until it is pressed: the title, the message as the program prints it, the answer. */
   const helpItem = (item: HelpItem) => h("details", { class: "prefs-item help-item" },
     h("summary", {}, glyph("chevron"), h("span", {}, h("strong", {}, ...words(lang, item.title)),
-      ...(item.quote ? [h("code", { class: "inline help-message", dir: "ltr" }, item.quote)] : []))),
+      ...(item.quote ? [h("code", { class: "inline help-message", dir: "auto" }, item.quote)] : []))),
     h("div", { class: "help-body" }, paragraph(item.text),
       ...(item.command === "setup" ? [helpSetupBox] : item.command ? [command(item.command, t)] : [])));
   const { helpTitle, help, questionsTitle, questions } = textNow();
@@ -197,7 +193,7 @@ export function consoleFlow(context: ConsoleFlowContext): HTMLElement {
       if (nameInput.value === "console") nameInput.value = have.name;
       haveBox.replaceChildren(h("div", { class: have.online ? "waiting ready console-have" : "waiting console-have", role: "status" },
         readyView([t("consoleHave").replace("{name}", have.name), " ", t(have.online ? "consoleHaveOnline" : "consoleHaveOffline")],
-          have.online ? openButton(have.url) : undefined)));
+          have.online ? openButton(consoleOpenUrl(have.url, lang)) : undefined)));
       return;
     }
     const free = await api.freeSiteNames(consoleNameCandidates()).catch(() => null);

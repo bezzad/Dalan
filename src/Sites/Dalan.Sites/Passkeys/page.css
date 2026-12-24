@@ -1,0 +1,21 @@
+/* The passkey pages (PasskeyPage.cs), after ui/tokens.css and ui/controls.css. The browser tests use the same file. */
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template:auto 1fr/minmax(0,1fr);place-items:center;gap:var(--space-s);min-height:100vh;margin:0;padding:var(--space-m)}
+main{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-m);padding:clamp(var(--space-m),5vw,var(--space-l));max-width:26rem;width:100%;display:grid;gap:var(--space-m);text-align:center;box-shadow:var(--shadow)}
+h1{font-size:1.25rem;margin:0}h2{font-size:1.05rem;margin:0}p{margin:0;line-height:1.8}.quiet{color:var(--muted);font-size:.92rem}
+label{display:grid;gap:var(--field-gap);text-align:start;font-size:.92rem}
+input{font:inherit;font-size:1rem;min-width:0;padding:10px 12px;border-radius:var(--field-radius);border:1px solid var(--control-line);background:var(--surface);color:var(--text)}
+button,a.button{font:inherit;white-space:normal;padding-block:var(--space-s)}button:disabled{opacity:.6;cursor:wait}
+/* SITE-76: the language button, as the header's (docs/UI.md, "Icon"). */
+button.round{justify-self:end;width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;background:transparent;color:var(--muted)}
+button.round:hover{color:var(--text);border-color:var(--brand)}
+button.round svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#error{color:var(--danger);min-height:1.5em}small{color:var(--muted)}
+.second{color:var(--text);text-decoration:none}
+/* SITE-61, SITE-62: the device page. */
+#qr{background:#fff;border-radius:var(--radius-s);padding:var(--space-s);width:min(16rem,100%);justify-self:center}#qr svg{display:block;width:100%;height:auto}
+#left{font-variant-numeric:tabular-nums;direction:ltr}.row{display:flex;gap:var(--space-s);justify-content:center;flex-wrap:wrap}
+section{display:grid;gap:var(--space-s);border-top:1px solid var(--line);padding-top:var(--space-m)}
+#code{font-size:1.25rem;letter-spacing:.3em;text-align:center;direction:ltr}
+#toast{position:fixed;inset-block-end:calc(var(--space-m) + env(safe-area-inset-bottom,0px));inset-inline-end:var(--space-m);max-width:min(24rem,calc(100vw - 2 * var(--space-m)));background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-s);box-shadow:var(--shadow);padding:var(--space-s) var(--space-m);display:flex;gap:var(--space-s);align-items:center;text-align:start;line-height:1.6}
+#toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}#toast[data-kind=ok]::before{background:var(--brand)}#toast[data-kind=error]::before{background:var(--danger)}

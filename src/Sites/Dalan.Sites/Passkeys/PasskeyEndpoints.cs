@@ -21,6 +21,9 @@ internal sealed record PasskeysJson(IEnumerable<PasskeyJson> Passkeys);
 
 internal sealed record RemovedJson(int Removed);
 
+/// <summary>SITE-75: a one-time link in one language, with its QR.</summary>
+internal sealed record DeviceLinkJson(string Url, string Svg);
+
 /// <summary>SITE-63: one of the owner's devices as the console's Settings > Devices shows it.</summary>
 internal sealed record SiteDeviceJson(long Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, bool Current);
 

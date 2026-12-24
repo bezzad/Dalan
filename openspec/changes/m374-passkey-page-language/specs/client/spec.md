@@ -1,12 +1,16 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-206 Links to a console carry the language
-A link or button of Dalan that opens a site in login mode `passkey`, or one of its passkey pages, SHALL carry the language the user sees on Dalan as `lang=fa` or `lang=en` (SITE-75), before any `#`: "Open console" and the app's address (`/.dalan/passkey/open`), "Add a device" (`/.dalan/passkey/device`) and a bot's passkey check (`/.dalan/passkey/bot`). A link to any other site SHALL stay as it is. After Dalan's login for a site, the way back to `/.dalan/callback` SHALL have the language only when the user chose one on Dalan. `/privacy-preferences` SHALL list the cookie `__Secure-dalan_lang`.
+A link or button of Dalan that opens a site in login mode `passkey`, or one of its passkey pages, SHALL carry the language the user sees on Dalan as `lang=fa` or `lang=en` (SITE-75), before any `#`. A link to any other site SHALL stay as it is. After Dalan's login for a site, the way back to `/.dalan/callback` SHALL have the language only when the user chose one on Dalan.
 
 #### Scenario: Open the console
 - **GIVEN** a user who reads Dalan in Persian and has the console `https://mypc.dalans.ir`
 - **WHEN** they press "Open console" in My consoles, the console guide or a chat's header
 - **THEN** `https://mypc.dalans.ir/.dalan/passkey/open?lang=fa` opens in a new tab
+
+#### Scenario: Add a device
+- **WHEN** the same user presses "Add a device"
+- **THEN** `https://mypc.dalans.ir/.dalan/passkey/device?lang=fa` opens
 
 #### Scenario: A one-time link
 - **WHEN** a bot's check leads to `https://mypc.dalans.ir/.dalan/passkey/bot#<token>`
@@ -15,6 +19,10 @@ A link or button of Dalan that opens a site in login mode `passkey`, or one of i
 #### Scenario: Another app
 - **WHEN** the way back of a login is not `/.dalan/callback`
 - **THEN** its address is not changed
+
+#### Scenario: The cookie list
+- **WHEN** `/privacy-preferences` is opened
+- **THEN** it lists the cookie `__Secure-dalan_lang` and what it keeps
 
 ## MODIFIED Requirements
 

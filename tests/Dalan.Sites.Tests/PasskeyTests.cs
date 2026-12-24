@@ -162,7 +162,7 @@ public partial class PasskeyTests(PostgresServer postgres)
         // The session's hours pass; the device mark stays.
         app.Time.Advance(TimeSpan.FromHours(13));
 
-        var page = await visitor.GetAsync("/.dalan/passkey?r=%2Fnotes", Cancel);
+        var page = await OpenAsync(visitor, "/.dalan/passkey?r=%2Fnotes", "en");
 
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         // The page is Dalan's, with a strict policy: only its own script, never in a frame.
@@ -697,7 +697,7 @@ public partial class PasskeyTests(PostgresServer postgres)
         Assert.Equal(1, await AuditCountAsync(app, "site.passkey.link"));
 
         // SITE-56: the add page opens the system window at once; a passkey the browser already has logs in instead.
-        var html = await (await visitor.GetAsync("/.dalan/passkey/register?r=%2Fnotes", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var html = await (await OpenAsync(visitor, "/.dalan/passkey/register?r=%2Fnotes", "en")).Content.ReadAsStringAsync(Cancel);
         Assert.Contains("Add a passkey for this device", html);
         Assert.Contains("""<main data-kind="register" data-mark="0" data-login="1" data-add="1">""", html);
         Assert.DoesNotContain("I have a passkey on another device", html);
@@ -803,7 +803,7 @@ public partial class PasskeyTests(PostgresServer postgres)
         // On a site not in mode passkey (a link from a bot), that refusal (InvalidStateError) has its own message on the page;
         // in mode passkey the page logs in with it instead (SITE-56, tests/client-e2e/passkey.spec.ts).
         await SetModeAsync(owner.Builder, "vault", "off");
-        var page = await (await app.Visitor("vault").GetAsync("/.dalan/passkey/register", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var page = await (await OpenAsync(app.Visitor("vault"), "/.dalan/passkey/register", "en")).Content.ReadAsStringAsync(Cancel);
         Assert.Contains("data-login=\"0\"", page);
         Assert.Contains("\"InvalidStateError\"", page);
         Assert.Contains("This password manager already has a passkey of yours.", page);
@@ -816,10 +816,10 @@ public partial class PasskeyTests(PostgresServer postgres)
         await using var app = await StartAsync(postgres);
         await OwnerAsync(app);
 
-        var add = await (await app.Visitor("vault").GetAsync("/.dalan/passkey/register", Cancel)).Content.ReadAsStringAsync(Cancel);
+        var add = await (await OpenAsync(app.Visitor("vault"), "/.dalan/passkey/register", "en")).Content.ReadAsStringAsync(Cancel);
         var login = await (await app.Visitor("vault").GetAsync("/.dalan/passkey", Cancel)).Content.ReadAsStringAsync(Cancel);
 
-        Assert.Contains("<p id=\"hint\" class=\"translation\" hidden>", add);
+        Assert.Matches("<p id=\"hint\"[^>]* hidden>", add);
         Assert.Contains("Windows Hello", add);
         Assert.Contains("Sign-in options", add);
         Assert.Contains("Edge", add);
@@ -888,7 +888,7 @@ public partial class PasskeyTests(PostgresServer postgres)
 
         var away = await stranger.GetAsync("/.dalan/passkey/device", Cancel);
         var refused = await PostAsync(stranger, "/.dalan/passkey/device", new { });
-        var page = await phone.GetAsync("/.dalan/passkey/device?r=%2F", Cancel);
+        var page = await OpenAsync(phone, "/.dalan/passkey/device?r=%2F", "en");
         var made = await PostAsync(phone, "/.dalan/passkey/device", new { });
 
         Assert.Equal(HttpStatusCode.Redirect, away.StatusCode);

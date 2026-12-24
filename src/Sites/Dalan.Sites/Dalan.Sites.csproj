@@ -16,6 +16,9 @@
     <EmbeddedResource Include="Passkeys/passkey.js" LogicalName="Dalan.Sites.Passkeys.passkey.js" />
     <EmbeddedResource Include="Passkeys/device.js" LogicalName="Dalan.Sites.Passkeys.device.js" />
     <EmbeddedResource Include="Passkeys/bot.js" LogicalName="Dalan.Sites.Passkeys.bot.js" />
+    <EmbeddedResource Include="Passkeys/language.js" LogicalName="Dalan.Sites.Passkeys.language.js" />
+    <EmbeddedResource Include="Passkeys/texts.json" LogicalName="Dalan.Sites.Passkeys.texts.json" />
+    <EmbeddedResource Include="Passkeys/page.css" LogicalName="Dalan.Sites.Passkeys.page.css" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Admin/Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />

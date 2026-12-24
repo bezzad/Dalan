@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: SITE-75 A passkey page is in one language
-Each page under `/.dalan/passkey` (login, add a passkey, add a device, bot check) SHALL be in one language, Persian or English: `lang`, `dir`, every text, label, hint and script message. No text of the other language SHALL be in the answer, also not hidden. The language SHALL be the first of: `lang` in the address, the cookie `__Secure-dalan_lang`, `Accept-Language` (English when its first language is English, else Persian). Only the exact values `fa` and `en` count; any other is ignored. A `GET` under `/.dalan/passkey` with a good `lang` SHALL keep it in that cookie: host-only, `Path=/.dalan`, `Secure`, `HttpOnly`, `SameSite=Lax`, for `Sites:PasskeyDeviceDays`; it never reaches the site. In Persian, Latin names SHALL be isolated.
+Each page under `/.dalan/passkey` (login, add a passkey, add a device, bot check) SHALL be in one language, `fa` or `en`: `lang`, `dir` and every text, with no text of the other one in the answer, also not hidden. The language SHALL be the first of: `lang` in the address, the cookie `__Secure-dalan_lang`, `Accept-Language` (English when it comes first, else Persian). Any other value SHALL be ignored. A `lang` in the address SHALL be kept in the cookie. In Persian, Latin names SHALL be isolated.
 
 #### Scenario: One language
 - **WHEN** any of the four pages is asked in English, and then in Persian
@@ -15,6 +15,10 @@ Each page under `/.dalan/passkey` (login, add a passkey, add a device, bot check
 #### Scenario: Another value
 - **WHEN** `lang` or the cookie is `FA`, `de`, empty, or given twice
 - **THEN** it is ignored, and no cookie is set
+
+#### Scenario: The cookie
+- **WHEN** a `GET` under `/.dalan/passkey` has `lang=fa`
+- **THEN** the answer sets `__Secure-dalan_lang=fa`: host-only, `Path=/.dalan`, `Secure`, `HttpOnly`, `SameSite=Lax`, for `Sites:PasskeyDeviceDays`
 
 #### Scenario: The site never gets the cookie
 - **WHEN** a request to the site holds `__Secure-dalan_lang`
@@ -81,6 +85,6 @@ link in Edge. Other systems and the login page SHALL NOT show it.
 - **WHEN** a browser with no passkey session opens `/.dalan/passkey/device`, or posts to it
 - **THEN** the page goes to `/.dalan/passkey?r=%2F.dalan%2Fpasskey%2Fdevice`; the post gets 401 `passkey_required`
 
-#### Scenario: The audit log
-- **WHEN** the device page makes a link
-- **THEN** the audit log of the link says "device page"
+#### Scenario: The page in two languages
+- **WHEN** the device page opens in Persian or in English
+- **THEN** all its texts are in that one language (SITE-75), and the audit log of its link says "device page"
