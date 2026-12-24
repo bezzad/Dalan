@@ -33,5 +33,5 @@ Paths: `client`, `tests/client-e2e`, `docs`.
 - [x] 5.2 Both languages, both themes, phone 320 and 390px, 740 × 360, desktop; keyboard, screen reader names, reduced motion, nothing from another host
 - [x] 5.3 Make the pictures again, with the back arrow and the default account's tick put right (`design.md` section 5)
 - [x] 5.4 Remove `Status: plan only` from the proposal; `scripts/check-rules.sh` is green
-- [ ] 5.5 Check the live site after the deploy: `/console`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, the page source of `/console`
-- [ ] 5.6 Check the milestone number and rule IDs again on fresh main, archive the change
+- [x] 5.5 Check the live site after the deploy: `/console`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, the page source of `/console`
+- [x] 5.6 Check the milestone number and rule IDs again on fresh main, archive the change
