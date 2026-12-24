@@ -307,7 +307,8 @@ function accountForms() {
   const planSync = () => {
     const p = L.lang === "fa" && planOf({ plan_end: planEnd.value });
     planLocal.textContent = p ? t("planLocal", { d: planDate(p.day, p.today) }) : ""; planLocal.hidden = !p;
-    planRepeat.disabled = !planEnd.value; if (!planEnd.value) planRepeat.value = "";
+    const none = !planEnd.value && !planEnd.validity.badInput;  // a half typed date is empty too, and keeps its repeat
+    planRepeat.disabled = none; if (none) planRepeat.value = "";
   };
   const edit = h("form", { class: "add-form edit-form acct-form", hidden: true, onsubmit: async (e) => {
     e.preventDefault();

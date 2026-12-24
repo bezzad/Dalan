@@ -134,6 +134,10 @@ for (const [lang, engine, name] of [["en", "accounts", "work"], ["fa", "codex-ac
     await card.locator("button.edit-account").click();
     await expect(date).toHaveValue("2027-01-05");
     await expect(repeat).toHaveValue("month");
+    await date.focus();
+    await page.keyboard.press("Backspace");  // one part of the date is empty while the owner types it again
+    await expect(date).toHaveValue("");
+    await expect(repeat).toHaveValue("month");
     await form.locator(".plan-date button").click();
     await expect(date).toHaveValue("");
     await expect(repeat).toHaveValue("");
