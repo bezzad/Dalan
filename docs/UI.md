@@ -51,6 +51,7 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 ## Showcase (CLI-197, CLI-202)
 - Dalan's own product comes last, apart from the customers' work: `.from-dalan`, a block with a 2px tinted border: "From Dalan", the console's name and one line, the window and phone pictures (`.device-pair`), the console preview and one button to `/console`. Under the page's title a small button (`.jump`) scrolls to it.
 - The page title is «نمونه‌کارهای مشتریان ما» / “Built by our customers”; menus and buttons say «نمونه‌کارها» / “Showcase” (CLI-28).
+- While the list loads, `.showcase-catalog` keeps one screen of room (`aria-busy`), so nothing under it jumps.
 - Sites and Games each have one heading over equal cards above bots, in a two-column grid, stacked below 760px. Each `.card` holds a 1088×600 public home page WebP, name, short description and one external `linkButton`: a site shows its host, a game says “Play” / «شروع بازی». Align buttons along the bottom of each row. Keep sign-in integrations in their own section.
 
 ## Cards, forms and lists

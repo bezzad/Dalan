@@ -1803,6 +1803,7 @@ dialog.support-dialog::backdrop { background: transparent; }
 /* CLI-197: previews use the public page width and leave bot filters in their own section. */
 .page .content:has(> .showcase-catalog) { max-width: var(--page-width); }
 .showcase-catalog:empty { display: none; }
+.showcase-catalog[aria-busy="true"] { display: block; min-height: 100dvh; }
 .showcase-catalog { margin-block-end: var(--space-m); }
 .showcase-cards + .showcase-cards { margin-block-start: var(--space-l); }
 .showcase-cards { display: grid; gap: var(--space-m); grid-template-columns: minmax(0, 1fr); }

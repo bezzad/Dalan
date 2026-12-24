@@ -93,6 +93,10 @@ The showcase SHALL have, after the customers' sites, games, bots and integration
 - **WHEN** the visitor presses the button under the page's title
 - **THEN** the page scrolls to the part
 
+#### Scenario: Still while it loads
+- **WHEN** the list of the customers' work arrives late
+- **THEN** nothing on the screen jumps: the list keeps its place from the start
+
 ### Requirement: CLI-205 A preview of the console a visitor can operate
 The showcase's console part SHALL have a preview the visitor operates, in the words of the real console: threads made from one request, each thread's model and why, and the account of the chat. It SHALL use made-up data, say it is a demo, ask the server for nothing, work with touch, keyboard and screen reader, and never move by itself.
 
