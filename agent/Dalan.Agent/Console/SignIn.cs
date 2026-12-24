@@ -83,7 +83,7 @@ static class SignIn
         {
             // as the console's own chats run it: another tool's token in the user settings does not count
             var said = Proc.Run([cfg.Claude, "--settings", "{\"env\":{\"CLAUDE_CODE_OAUTH_TOKEN\":\"\"}}", "auth", "status"], ms, env => Accounts.ChildEnv(env, Accounts.PC, cfg), Paths.User);
-            return J.Obj(said)["loggedIn"] is JsonValue v && v.TryGetValue(out bool on) ? on : null;
+            return J.Obj(said)?["loggedIn"] is JsonValue v && v.TryGetValue(out bool on) ? on : null;
         }
         var codex = cfg.Codex;
         var words = Proc.Run([codex, "login", "status"], ms, env => { Accounts.CodexEnv(env, codex); env["NO_COLOR"] = "1"; }, Paths.User) ?? "";
