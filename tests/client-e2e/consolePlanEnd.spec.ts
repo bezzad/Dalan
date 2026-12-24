@@ -4,13 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Tehran" });  // UTC+3:30: a day counted in UTC is wrong here around midnight
 
+// CON-451: the agent gives these addresses (tests/console checks the defaults); the server of these tests is a fake
+const PAGES = { claude: "https://claude.ai/settings/billing", codex: "https://chatgpt.com/#settings/Billing" };
 type Plan = { plan_end?: string; plan_repeat?: string; has_plan?: boolean };
 async function accounts(page: Page, lang: "en" | "fa", theme: "light" | "dark", plans: Record<string, Plan>, now = "2026-12-14T12:00:00+03:30", warn = 7) {
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
   const acct = (name: string, label: string, note = "") => ({ name, label, added: "2026-12-01", note, ready: true, has_plan: true, plan_end: "", plan_repeat: "", ...plans[name] });
   const state = { accounts: [{ name: "pc", label: "pc", added: "", note: "" }, acct("work", "Work", "main account"), acct("home", "Home")],
-    codex_accounts: [{ name: "pc", label: "pc", added: "", note: "", ready: true }, acct("side", "Side"), acct("team", "Team")], plan_warn_days: warn };
+    codex_accounts: [{ name: "pc", label: "pc", added: "", note: "", ready: true }, acct("side", "Side"), acct("team", "Team")], plan_warn_days: warn, plan_pages: PAGES };
   await page.route("**/console/api/state", async route => {
     const body = await (await route.fetch()).json();
     await route.fulfill({ json: { ...body, ...state, default_account: "work", models: { ...body.models, codex_installed: true }, main_defaults: { ...body.main_defaults, engine: "claude" } } });
@@ -146,8 +148,6 @@ for (const [lang, engine, name] of [["en", "accounts", "work"], ["fa", "codex-ac
     expect(posted.map((p) => [p.plan_end, p.plan_repeat])).toEqual([["2027-01-05", "month"], ["", ""]]);
   });
 }
-
-const PAGES = { claude: "https://claude.ai/settings/billing", codex: "https://chatgpt.com/#settings/Billing" };
 
 for (const [lang, words, help] of [["en", "See the plan on the site", "same account"], ["fa", "دیدن پلن در سایت", "همین حساب"]] as const)
   test(`CON-450 CON-451 a card and its form open the provider's own plan page in a new tab (${lang})`, async ({ page, context }) => {
