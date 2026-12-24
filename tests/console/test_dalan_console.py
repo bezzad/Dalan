@@ -2627,11 +2627,13 @@ serve(d["inbounds"][0]["port"])
         self.run_turn(s)
         first = mine()[-1]
         self.assertEqual((first["token"], first["env_token"]), (TOKEN, TOKEN))
+        before = len(mine())  # 2 when the first message made this chat the main session: its Claude started again (CON-152)
         s.send({"t": "account", "name": "pc"})
         s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc")
         end = time.time() + 10
-        while len(mine()) < 2 and time.time() < end:  # the new process logs itself
+        while len(mine()) <= before and time.time() < end:  # the new process logs itself
             time.sleep(0.05)
+        self.assertGreater(len(mine()), before)
         last = mine()[-1]
         self.assertEqual(last["argv"][last["argv"].index("--resume") + 1], SID)
         self.assertEqual(last["token"], "")
