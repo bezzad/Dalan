@@ -192,6 +192,14 @@ test("CON-457 CON-459 a token pasted in pieces is made whole, a wrong text is sa
   await token.fill(`  ${TOKEN.slice(0, 20)} \u200b${TOKEN.slice(20, 41)}\u00a0 ${TOKEN.slice(41)} `);
   await expect(token).toHaveValue(TOKEN);
   await expect(error).toBeHidden();
+  const paste = (text: string) => token.evaluate((input, text) => {
+    const data = new DataTransfer(); data.setData("text/plain", text);
+    input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+  await paste(`$ claude setup-token\n\nYour token:\n\n${TOKEN.slice(0, 38)}\n${TOKEN.slice(38)}\n\nKeep it safe. Bye.\n$ `);  // the terminal's Copy: the whole screen
+  await expect(token).toHaveValue(TOKEN);
+  await paste(`${TOKEN.slice(0, 38)} ${TOKEN.slice(38, 50)}\r\n\r\n${TOKEN.slice(50)}`);  // never cut short
+  await expect(token).toHaveValue(TOKEN);
   await form(page).locator("button[type=submit]").click();
   await expect(form(page).locator("#name-error")).toBeVisible();  // a space in the id: said here too
   expect(sent).toEqual([]);
@@ -312,6 +320,12 @@ test("CON-458 Cancel ends the sign-in; a failure and a missing Codex are said in
   await form(page).locator("select[name=provider]").selectOption("codex");
   expect(await shownSteps(page)).toEqual(["program", "details", "signin"]);
   await expect(step(page, "program").locator('[data-program="codex"] button.program-install')).toBeVisible();
+});
+
+test("CON-453 CON-459 the gallery shows the first account's parts", async ({ page }) => {
+  await page.goto("/console/#gallery");
+  await expect(page.locator("#gallery-first .guide-steps > li")).toHaveCount(2);
+  await expect(page.locator("#gallery-first .account-ready")).toBeVisible();
 });
 
 test("CON-459 a later account leaves the default: ready, with no first chat", async ({ page }) => {

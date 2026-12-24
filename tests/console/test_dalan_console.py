@@ -6064,6 +6064,7 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             f = TMP / name
             f.write_text(said)
             self.addCleanup(f.unlink, missing_ok=True)
+        PC_CODEX.mkdir(parents=True, exist_ok=True)
         for f in (HOME / ".claude/.credentials.json", PC_CODEX / "auth.json"):
             if f.exists():
                 aside = f.with_name(f.name + ".aside")
@@ -6094,7 +6095,6 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         (TMP / "codex-auth").write_text("odd")
         self.assertEqual(self.signed_in({"claude": None, "codex": None}), {"claude": None, "codex": None})
         # the program's own file is a yes at once
-        PC_CODEX.mkdir(parents=True, exist_ok=True)
         (PC_CODEX / "auth.json").write_text('{"pc": 1}')
         self.addCleanup((PC_CODEX / "auth.json").unlink, missing_ok=True)
         self.assertIs((self.signed_in() or {}).get("codex"), True)
@@ -6104,9 +6104,6 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         conf = PC_CODEX / "config.toml"
         before = conf.read_text() if conf.exists() else None
         conf.write_text('model_provider = "mine"\n')
-        time.sleep(1.5)  # past sign_in_ttl: the older answer is gone
-        self.signed_in()
-        time.sleep(0.5)
         try:
             self.assertEqual(self.signed_in({"claude": None, "codex": None}), {"claude": None, "codex": None})
         finally:
@@ -6121,10 +6118,12 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.sign_ins("in", "out")
         try:
             # this computer is signed in to Claude: it stays the default
+            self.assertEqual(self.signed_in({"claude": True, "codex": False}), {"claude": True, "codex": False})
             _, st = self.post("/api/accounts/add", {"name": "f1", "token": TOKEN})
             self.assertEqual((st["default_account"], st["default_engine"]), ("pc", "claude"))
             # signed out: the first account that works is the default
             (TMP / "claude-auth").write_text("out")
+            self.assertEqual(self.signed_in({"claude": False, "codex": False}), {"claude": False, "codex": False})
             code, st = self.post("/api/accounts/add", {"name": "f2", "token": TOKEN})
             self.assertEqual((code, st["default_account"], st["default_engine"]), (200, "f2", "claude"))
             self.assertNotIn(TOKEN, json.dumps(st))

@@ -18,7 +18,7 @@ if args[:1] == ["update"]:  # CON-284: `claude update`, noted
         f.write(json.dumps({"update": True}) + "\n")
     print("Claude Code is up to date (2.1.332)")
     sys.exit(0)
-if args[:2] == ["auth", "status"]:  # CON-452: as <the log's folder>/claude-auth says: in (also without the file), out, or odd words
+if args[-2:] == ["auth", "status"]:  # CON-452: as <the log's folder>/claude-auth says: in (also without the file), out, or odd words
     try:
         said = open(os.path.join(os.path.dirname(os.environ["FAKE_LOG"]), "claude-auth")).read().strip()
     except OSError:

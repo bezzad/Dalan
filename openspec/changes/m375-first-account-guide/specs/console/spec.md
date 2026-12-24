@@ -86,6 +86,11 @@ browser, and the field SHALL be empty after the add and after Cancel.
 - **WHEN** the user pastes it and presses Add
 - **THEN** the whole token without them reaches the console once
 
+#### Scenario: The whole terminal screen
+- **GIVEN** the terminal's Copy, which takes the whole screen
+- **WHEN** the user pastes it
+- **THEN** only the token is in the field
+
 #### Scenario: A wrong text
 - **WHEN** the user pastes "hello" and presses Add
 - **THEN** the field says it must start with sk-ant-, and nothing is sent
