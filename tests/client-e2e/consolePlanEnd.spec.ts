@@ -36,7 +36,7 @@ test("CON-448 the card shows the date, the days left and who entered it (en)", a
 test("CON-448 the card uses Persian words, digits and the Solar Hijri calendar (fa)", async ({ page }) => {
   await accounts(page, "fa", "dark", { work: { plan_end: "2027-01-05" }, home: { plan_end: "2027-03-25" }, side: { plan_end: "2026-12-13" } });
   await expect(line(page, "work")).toHaveText("پایان پلن: ۱۵ دی · ۲۲ روز مانده · واردشده توسط شما");
-  await expect(line(page, "home")).toHaveText(/^پایان پلن: ۵ فروردین ۱۴۰۶ · ۱۰۱ روز مانده/);
+  await expect(line(page, "home")).toHaveText("پایان پلن: ۵ فروردین ۱۴۰۶ · ۱۰۱ روز مانده · واردشده توسط شما");
   await expect(line(page, "side")).toHaveText("پلن تمام شده · ۲۲ آذر · واردشده توسط شما");
   await expect(line(page, "team")).toHaveText("تاریخ پایان ثبت نشده");
 });
