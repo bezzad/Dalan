@@ -131,6 +131,7 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page.locator(".help-message").first()).toHaveCSS("border-right-width", "1px");
   });
 
+  // The bot and site guides wait the same way (withNumbers), so this one stands for all.
   test(`CLI-162 nothing on the screen jumps while a guide waits for the settings (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {

@@ -22,6 +22,7 @@ class FakeElement {
   set textContent(value: string) { this.children.splice(0, this.children.length, value); }
   get textContent(): string { return this.children.map(child => typeof child === "string" ? child : child.textContent).join(""); }
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+  removeAttribute(name: string): void { this.attributes.delete(name); }
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
   addEventListener(): void {}
   append(...nodes: (FakeElement | string)[]): void { this.children.push(...nodes); }

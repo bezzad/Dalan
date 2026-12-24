@@ -139,7 +139,7 @@ export const products: Record<Lang, Product[]> = {
     { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "برنامه‌ی رابط دالان را روی کامپیوترتان نصب کنید تا همه بتوانند سایت شما را با یک آدرس ثابت باز کنند.", soon: false, href: "/guide/site",
       from: "بازدیدکنندگان", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "کامپیوتر شما", guards: ["آدرس امن (HTTPS)", "آدرس ثابت", "ثبت گزارش ورودها"] },
     // CLI-200: only what the console really does (openspec change m369, design.md section 1).
-    { label: "کنسول", title: "دستیارها و کامپیوترتان، از هر جا", text: "ابزاری بر پایه‌ی هوش مصنوعی برای مدیریت هوشمند دستیارها و کنترل کامپیوترتان از راه دور: از گوشی کار را به Claude یا Codex بسپارید و در ترمینال دستور اجرا کنید.", soon: false, href: "/console",
+    { label: "کنسول", title: "دستیارها و کامپیوترتان، از هر جا", text: "ابزاری بر پایه‌ی هوش مصنوعی برای مدیریت هوشمند دستیارها و کار با کامپیوترتان از راه دور: از گوشی کار را به Claude یا Codex بسپارید و در ترمینال دستور اجرا کنید.", soon: false, href: "/console",
       from: "گوشی شما", branches: [{ via: "کارها", to: "هوش مصنوعی" }, { via: "دستور", to: "ترمینال" }], frame: "کامپیوتر شما", guards: ["ورود با کلید عبور", "آدرس امن (HTTPS)", "قفل به همین کامپیوتر"] },
   ],
   en: [
@@ -147,7 +147,7 @@ export const products: Record<Lang, Product[]> = {
       from: "Verified users", branches: [{ via: "messages", to: "@shop_bot" }, { via: "messages", to: "@game_bot" }], frame: "Your computer · at home", guards: ["Abuse limits", "Robot check before SMS", "Login log"] },
     { label: "Sites", title: "A site on your computer, at a fixed address", text: "Install the Dalan program on your computer to make your site available to everyone at a fixed address.", soon: false, href: "/guide/site",
       from: "Visitors", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "Your computer", guards: ["Safe address (HTTPS)", "Fixed address", "Login log"] },
-    { label: "Console", title: "Your assistants and computer, anywhere", text: "An AI-first tool that manages your AI assistants smartly and controls your computer remotely: hand work to Claude or Codex from your phone and run commands in a terminal.", soon: false, href: "/console",
+    { label: "Console", title: "Your assistants and computer, anywhere", text: "An AI-first tool that manages your AI assistants smartly and lets you work on your computer from anywhere: hand work to Claude or Codex from your phone and run commands in a terminal.", soon: false, href: "/console",
       from: "Your phone", branches: [{ via: "tasks", to: "AI" }, { via: "commands", to: "terminal" }], frame: "Your computer", guards: ["Passkey login", "Safe address (HTTPS)", "Locked to its computer"] },
   ],
 };

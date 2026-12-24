@@ -703,7 +703,7 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 }
 
 /* Product cards with a traffic picture */
-.products { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); }
+.products { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); text-align: center; }
 .products .cards { display: grid; gap: var(--space-m); width: 100%; }
 /* CLI-26: three products in one row, their labels, titles, pictures and buttons on shared lines (subgrid); narrower, one column. */
 .products .cards { max-width: 560px; grid-template-columns: minmax(0, 1fr); }
@@ -1839,6 +1839,8 @@ dialog.support-dialog::backdrop { background: transparent; }
 .page .content:has(> .showcase-catalog) { max-width: var(--page-width); }
 .showcase-catalog:empty { display: none; }
 .showcase-catalog[aria-busy="true"] { display: block; min-height: 100dvh; }
+/* CLI-162: a page that waits for the settings keeps a screen of room too. */
+.page .content[aria-busy="true"] { min-height: 100dvh; }
 .showcase-catalog { margin-block-end: var(--space-m); }
 .showcase-cards + .showcase-cards { margin-block-start: var(--space-l); }
 .showcase-cards { display: grid; gap: var(--space-m); grid-template-columns: minmax(0, 1fr); }
