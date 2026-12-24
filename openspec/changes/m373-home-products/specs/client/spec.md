@@ -59,6 +59,10 @@ Each product card on the home page SHALL be one link: bots and sites, each to it
 - **WHEN** the visitor clicks the picture in the middle of the Sites card
 - **THEN** the site guide (`/guide/site`) opens
 
+#### Scenario: The console card
+- **WHEN** the products section is read
+- **THEN** the console has no such card; its part has one button to `/console` (CLI-201)
+
 ### Requirement: CLI-126 Plain words for beginners
 The texts a beginner reads (landing, about, FAQ, plans, what you get, security list, guide steps, empty states of My bots and My apps, the Login with Dalan switch) SHALL use plain words in Persian and English and SHALL NOT explain how Dalan works inside (no "long polling", "getUpdates", "relay", "tunnel", "public IP", "proxy", "agent" and the like). The developer pages (`/llms.txt`, Bot API reference, code samples, the AI prompt) keep their exact words.
 

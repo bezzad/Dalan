@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { about, botPageUsername, categoryName, closing, faqItems, hero, initial, labels, landing, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type OfferGroup, type PublicNumbers } from "../src/pages.ts";
+import { about, botPageUsername, categoryName, closing, faqItems, hero, homeProducts, initial, labels, landing, offers, products, security, pageFor, privacyPoints, readyPrompt, showcaseStateName, tryNow, type OfferGroup, type PublicNumbers } from "../src/pages.ts";
 import { texts } from "../src/i18n.ts";
 
 const numbers: PublicNumbers = { history_messages: 200, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60,
@@ -25,12 +25,12 @@ test("CLI-26 the landing page has the three messages in order and never says tun
 });
 
 test("CLI-26 the bot card shows users, Dalan and your computer at home", () => {
-  const [en, fa] = [products.en[0]!, products.fa[0]!];
+  const [en, fa] = [homeProducts.en[0]!, homeProducts.fa[0]!];
   assert.match(en.from, /users/i);
   assert.match(en.frame, /your computer/i);
   assert.match(fa.frame, /کامپیوتر شما/);
   // The traffic splits in two below Dalan, like two bots on one computer.
-  for (const product of [...products.en, ...products.fa]) assert.equal(product.branches.length, 2);
+  for (const product of [...homeProducts.en, ...homeProducts.fa]) assert.equal(product.branches.length, 2);
 });
 
 test("CLI-26 the bot card says a Telegram bot moves with no code change, only the address", () => {

@@ -9,7 +9,7 @@ description in `client/src/heads.ts` (CLI-203); the host puts them in the page s
 
 | Address | Page | Notes |
 |---|---|---|
-| `/` | Landing | what Dalan does, the three products (bots, sites, console), a part about the console (CLI-201), "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
+| `/` | Landing | what Dalan does, the products: bots and sites as cards, then the console part (CLI-201), "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
 | `/console` | Dalan Console, the product page: what it does as a scroll story, a real case, safety, the start; its button opens `/guide/console` (CLI-199) | `consolePage.ts`, with `story.ts` and `shots.ts`; the header, the footer |
 | `/showcase` | Showcase | titled “Built by our customers”; equal cards under Sites and Games with local previews, separate sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-197, CLI-192), then admin-approved bots (CLI-28); last, apart from the customers' work, Dalan's own console with real pictures and an operable preview (`fromDalan.ts`, `consoleDemo.ts`, CLI-202, CLI-205) |
 | `/guide` | Guide | three equal cards: bot, site, console (CLI-180); a button to Login with Dalan |

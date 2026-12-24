@@ -705,10 +705,10 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 /* Product cards with a traffic picture */
 .products { display: flex; flex-direction: column; align-items: center; gap: var(--space-m); text-align: center; }
 .products .cards { display: grid; gap: var(--space-m); width: 100%; }
-/* CLI-26: three products in one row, their labels, titles, pictures and buttons on shared lines (subgrid); narrower, one column. */
-.products .cards { max-width: 560px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1000px) {
-  .products .cards { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* CLI-26: bots and sites side by side, their labels, titles, pictures and buttons on shared lines (subgrid); narrower, one column. */
+.products .cards { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 880px) {
+  .products .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .products .cards > .product { display: grid; grid-template-rows: subgrid; grid-row: span 6; justify-items: center; align-items: start; align-content: start; row-gap: var(--space-s); }
 }
 .product { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: var(--space-s); padding: var(--space-l) var(--space-m); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); text-align: center; transition: border-color .3s, background-image .3s; }
@@ -774,13 +774,13 @@ ul.guards li { gap: 6px; }
 ul.ticks.guards li .icon { width: 14px; height: 14px; margin-block-start: calc((1lh - 14px) / 2); }
 .box { display: flex; align-items: center; gap: var(--space-s); padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); font: 13px/1.6 var(--mono); }
 .box .icon { color: var(--tone, var(--brand)); }
-/* In a narrow card (a phone, or three in a row) the two computer boxes keep only their address, so they fit side by side. */
+/* In a narrow card (a phone) the two computer boxes keep only their address, so they fit side by side. */
 @container (max-width: 360px) { .branch .box .icon { display: none; } .branch .box { padding-inline: 4px; } .hub-row { gap: var(--space-s); } }
 @media (max-width: 360px) { .product { padding-inline: 12px; } }
 .product ul.ticks li .icon { color: var(--tone, var(--brand)); }
 
-/* CLI-201: the console part of the home page: the words beside a real picture, framed like the real case of /console. */
-.console-part { display: grid; justify-items: center; gap: var(--space-l); padding: var(--space-l); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); }
+/* CLI-201: the console, the third product of the home page: the words beside a real picture, framed like the real case of /console. */
+.console-part { display: grid; width: 100%; justify-items: center; gap: var(--space-l); padding: var(--space-l); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); text-align: start; }
 .console-part-text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-m); min-width: 0; }
 .console-part .label, .console-part ul.ticks li .icon { color: var(--tone, var(--brand)); }
 .console-part .landing-title { margin: 0; font-size: clamp(28px, 4.4vw, 44px); line-height: 1.25; text-wrap: balance; }
