@@ -185,7 +185,7 @@ export function consoleDemo(lang: Lang, n: (value: number) => string): HTMLEleme
     for (const i of t.tasks.map((_, at) => at).filter(at => stateOf(at) === "working")) done[i]!++;
     draw();
     const all = done.every((_, i) => finished(i));
-    status.textContent = all ? t.result : t.tasks.map((task, i) => `${task.title}: ${t.state[stateOf(i)]}`).join("، ");
+    status.textContent = all ? t.result : t.tasks.map((task, i) => `${task.title}: ${t.state[stateOf(i)]}`).join(lang === "fa" ? "، " : ", ");
     if (all) reset.focus();
   }, "primary");
   const reset: HTMLButtonElement = button(t.reset, () => {

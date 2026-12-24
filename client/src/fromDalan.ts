@@ -20,14 +20,17 @@ const text = {
 export function fromDalanJump(lang: Lang): HTMLElement {
   return h("div", { class: "row" }, h("button", { type: "button", class: "small jump", onclick: () => {
     const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+    const part = document.getElementById(id);
+    // The focus goes along, so Tab and a screen reader continue in the part.
+    part?.focus({ preventScroll: true });
+    part?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
   } }, text[lang].jump));
 }
 
 export function fromDalan(lang: Lang, n: (value: number) => string, go: (path: string) => void): HTMLElement {
   const t = text[lang];
-  return h("section", { id, class: "from-dalan tone-amber" },
-    h("h2", {}, t.title),
+  return h("section", { id, class: "from-dalan tone-amber", tabindex: "-1", "aria-labelledby": `${id}-title` },
+    h("h2", { id: `${id}-title` }, t.title),
     h("h3", {}, ...words(lang, t.name)),
     h("p", {}, ...words(lang, t.line)),
     h("div", { class: "device-pair" }, deviceFrame("desktop-threads", lang), deviceFrame("threads", lang)),

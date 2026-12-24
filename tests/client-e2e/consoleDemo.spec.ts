@@ -81,6 +81,7 @@ for (const lang of ["en", "fa"] as const) {
       await open(page, "/showcase", lang, theme);
       await page.locator("button.jump").click();
       await expect(page.locator(".from-dalan h2")).toBeInViewport();
+      await expect(page.locator(".from-dalan")).toBeFocused();
       const demo = page.locator(".console-demo");
       await demo.scrollIntoViewIfNeeded();
       page.on("request", request => { if (request.url().includes("/api/")) asked.push(request.url()); });
