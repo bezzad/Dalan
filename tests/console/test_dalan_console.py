@@ -5579,6 +5579,46 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             self.assertEqual(self.post("/api/settings", {"plan_warn_days": good})[1]["plan_warn_days"], good)
         self.assertEqual(self.state()["plan_warn_days"], 7)
 
+    # Rule: CON-450
+    def test_only_an_account_with_a_plan_says_so(self):
+        has = lambda st, key: {x["name"]: x.get("has_plan") for x in st[key]}
+        try:
+            self.post("/api/accounts/add", {"name": "ppsub", "token": TOKEN})
+            self.post("/api/accounts/add", {"name": "ppkey", "token": "sk-ant-api03-" + "k" * 40})
+            self.post("/api/codex-accounts/add", {"name": "ppkey", "way": "key", "key": "sk-proj-" + "p" * 30})
+            self.assertEqual(self.sign_in("ppgpt", "ok")["state"], "done")
+            st = self.state()
+            self.assertEqual([has(st, "accounts").get(n) for n in ("ppsub", "ppkey")], [True, False])
+            self.assertEqual([has(st, "codex_accounts").get(n) for n in ("ppgpt", "ppkey")], [True, False])
+            auth = CONSOLE / "codex/ppgpt/auth.json"  # as the real Codex writes it: the mode wins over a key left behind
+            for body, want in (({"auth_mode": "chatgpt", "OPENAI_API_KEY": "sk-old", "tokens": {}}, True), ({"auth_mode": "apikey", "OPENAI_API_KEY": "sk-new"}, False)):
+                auth.write_text(json.dumps(body))
+                st = self.state()
+                self.assertEqual(has(st, "codex_accounts")["ppgpt"], want, body)
+                self.assertNotIn(body["OPENAI_API_KEY"], json.dumps(st))
+        finally:
+            for n in ("ppsub", "ppkey"):
+                self.post("/api/accounts/remove", {"name": n})
+            for n in ("ppgpt", "ppkey"):
+                self.post("/api/codex-accounts/remove", {"name": n})
+
+    # Rule: CON-451
+    def test_the_plan_page_addresses_are_settings_of_the_pc(self):
+        first = {"claude": "https://claude.ai/settings/billing", "codex": "https://chatgpt.com/#settings/Billing"}
+        self.assertEqual(self.state().get("plan_pages"), first)
+        try:
+            self.assertEqual(cli("plan-page", "codex", "https://chatgpt.com/admin/billing")[0], 0)
+            self.assertEqual(self.state()["plan_pages"], {**first, "codex": "https://chatgpt.com/admin/billing"})
+            for bad in ("http://claude.ai/settings/billing", "javascript:alert(1)", "https://me:secret@claude.ai/", "https://", "claude.ai"):
+                self.assertEqual(cli("plan-page", "claude", bad)[0], 1, bad)
+            self.post("/api/settings", {"plan_page_claude": "https://example.org/"})  # never from the page
+            self.assertEqual(self.state()["plan_pages"]["claude"], first["claude"])
+            self.assertEqual(cli("plan-page", "claude", "none")[0], 0)
+            self.assertEqual(self.state()["plan_pages"]["claude"], "")
+        finally:
+            for engine, url in first.items():
+                cli("plan-page", engine, url)
+
     # Rule: CON-32
     def test_one_session_one_account(self):
         a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"

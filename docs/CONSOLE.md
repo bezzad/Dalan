@@ -118,6 +118,13 @@ before the end (the field under the accounts; 0 turns it off). With a repeat the
 (31 January, 28 February, 31 March); that does not say the plan was renewed. A new token for the same name keeps the
 date; removing the account removes it. The PC's own sign-in has no card, so it has no date.
 
+**See the plan on the site (CON-450, CON-451).** The button on an account's card, and in its edit form by the plan end date,
+opens the provider's own plan page in a new tab: Claude's billing settings or ChatGPT's. Read the end date there and type it
+here; the console reads nothing from the page. The site shows whoever is signed in there in your browser, so be signed in
+with the same account; the address holds nothing of the account. An account added with an API key has no plan and no button.
+`dalan console plan-page codex https://chatgpt.com/admin/billing` changes an address (a ChatGPT Business owner's page);
+`none` removes the button.
+
 The second row of the session bar shows the chat's model, like `Opus 5.5` (CON-120): tap it to pick another model for
 this chat only (or for the new one you are about to start). It applies from the next message; an answer that runs now
 is not cut. There is no default model or effort (CON-121, CON-142, CON-419): a new session starts on its engine's strong model (`model_tiers`) with medium effort, you pick another in its chat, and the router selects a thread's setup (CON-401). The console never changes the main session's model by itself, not even for a simple message (CON-418); only a usage limit moves it, below. ⚙︎ Settings → Models has two parts (CON-183): **Parent defaults** (the permissions
@@ -475,6 +482,7 @@ a folder downloads only that folder (CON-106).
 | `memory list [--json]` / `add [--project NAME] TEXT` / `remove ID` / `max N` | The memory (CON-33); `max` sets `memory_chars` |
 | `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
 | `programs` / `installer claude\|codex URL` | Claude Code and Codex here, their versions and installers (CON-281); the installer's address (https or file; CON-282) |
+| `plan-page claude\|codex URL\|none` | The provider's plan page an account's button opens; `none` removes the button (CON-451) |
 | `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's toggles (CON-103) |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
@@ -565,6 +573,7 @@ Defaults:
 | `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |
 | `plan_warn_days` | 7 | Days before a plan's end from which its account card warns, 0 to 60; 0 turns the warning off (CON-449) |
+| `plan_page_claude`, `plan_page_codex` | `https://claude.ai/settings/billing`, `https://chatgpt.com/#settings/Billing` | The provider's plan page an account's button opens (https, no user name or password; empty: no button); only with `plan-page`, never from the page (CON-451) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
 | `thread_engine`, `thread_mode` | claude, acceptEdits | Preferred engine and thread permissions |
 | `route_auto`, `route_missing` | true, standard | Automatic selection and fallback tier |
