@@ -27,7 +27,7 @@ A link or button of Dalan that opens a site in login mode `passkey`, or one of i
 ## MODIFIED Requirements
 
 ### Requirement: CLI-198 Product pictures of the console
-The pictures of Dalan Console on the site SHALL be taken from the real console and Dalan pages with made-up data, in CI, in both languages and both themes. `client/public/console-shots/shots.json` SHALL name each one with its size and alt text; each file SHALL be a local WebP of exactly that size. All together SHALL stay under 5 MB, and one under 200 KB. A picture SHALL show the language of its page only: a passkey page (SITE-75) in English for `en` and in Persian for `fa`. They SHALL show no real person, account, address or project.
+The pictures of Dalan Console on the site SHALL be taken from the real console and Dalan pages with made-up data, in CI, in both languages and both themes. `client/public/console-shots/shots.json` SHALL name each one with its size and alt text; each file SHALL be a local WebP of exactly that size. All together SHALL stay under 5 MB, and one under 200 KB. A passkey page (SITE-75) SHALL be in the picture's language only. They SHALL show no real person, account, address or project.
 
 #### Scenario: Files and list agree
 - **WHEN** the client tests read the folder
