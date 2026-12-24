@@ -366,13 +366,14 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       break;
     }
     case "showcase": {
-      const catalog = h("div", { class: "showcase-catalog" });
+      // CLI-202: the list keeps a screen of room until it is here, so nothing under it jumps.
+      const catalog = h("div", { class: "showcase-catalog", "aria-busy": "true" });
       body.append(h("h2", { class: "title" }, t("showcaseTitle")), fromDalanJump(lang), catalog,
         h("h2", {}, lang === "fa" ? "بات‌ها" : "Bots"));
       showcase(body);
       // CLI-202: Dalan's own product, after the customers' work and apart from it.
       body.append(fromDalan(lang, n, context.go));
-      void showBuilt(catalog, lang, context.go).catch(failed);
+      void showBuilt(catalog, lang, context.go).catch(failed).finally(() => catalog.removeAttribute("aria-busy"));
       break;
     }
     case "notFound":
