@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-104, CLI-109, CLI-126, CLI-136, CLI-200, CLI-201, CLI-202, CLI-205, CLI-41, CLI-44
+// Rules: CLI-26, CLI-109, CLI-126, CLI-136, CLI-200, CLI-201, CLI-202, CLI-205, CLI-41, CLI-44
 // Dalan Console as the third product: on the home page and in the showcase, with the preview a visitor can operate.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -86,48 +86,37 @@ const picturesOf = (root: FakeElement) => byTag(root, "img")
   .map(image => /^\/console-shots\/(.+)-(en|fa)-(light|dark)\.webp$/.exec(image.getAttribute("src") ?? "")).filter(found => found !== null);
 const press = (element: FakeElement) => element.listeners.get("click")!({ preventDefault() {}, stopPropagation() {} });
 
-test("CLI-26 CLI-109 the home page has three products, and the console card opens /console", () => {
+test("CLI-26 CLI-109 only bots and sites have a card with a traffic picture on the home page", () => {
   for (const lang of langs) {
     const plans = byId(content("landing", lang), "plans")!;
     const cards = byClass(plans, "product");
-    assert.equal(cards.length, 3, lang);
-    assert.deepEqual(cards.map(card => byTag(card, "a")[0]!.getAttribute("href")), ["/guide/bot", "/guide/site", "/console"]);
-    for (const card of cards) {
-      assert.equal(byClass(card, "traffic").length, 1, `${lang}: every product has its picture`);
-      assert.equal(byTag(card, "a").length, 1, `${lang}: one link`);
-    }
+    assert.deepEqual(cards.map(card => byTag(card, "a").map(link => link.getAttribute("href"))), [["/guide/bot"], ["/guide/site"]], lang);
+    for (const card of cards) assert.equal(byClass(card, "traffic").length, 1, `${lang}: every card has its picture`);
+    assert.equal(byClass(plans, "traffic").length, 2, lang);
   }
 });
 
-test("CLI-104 the three products have three colours", () => {
-  for (const lang of langs) {
-    const tones = byClass(byId(content("landing", lang), "plans")!, "product").map(card => card.className.split(" ").find(name => name.startsWith("tone-")));
-    assert.equal(new Set(tones).size, 3, `${lang}: ${tones}`);
-  }
-});
-
-test("CLI-136 CLI-126 the hero, the closing call and the page's descriptions name the console too", () => {
-  for (const lang of langs) {
-    const word = lang === "fa" ? /کنسول/ : /console/i;
-    const { title, glow } = pages.hero[lang];
-    assert.match(`${title} ${glow}`, word, lang);
-    assert.ok(`${title} ${glow}`.split(/\s+/).filter(Boolean).length <= 9, `${lang}: a short title`);
-    assert.match(pages.closing[lang].glow, word, lang);
-  }
-  assert.match(heads["/"]!.fa.title, /کنسول/);
-  assert.match(heads["/"]!.fa.description, /کنسول/);
-  assert.match(heads["/"]!.en.title, /console/i);
+test("CLI-136 CLI-126 the hero, the closing call and the page's descriptions name bots and sites, not the console", () => {
+  assert.equal(pages.hero.fa.title, "بات و سایت شما،");
+  assert.equal(pages.hero.en.title, "Your bot and site,");
+  assert.equal(pages.labels.fa.plansTitle, "چه چیزی را می‌خواهید آنلاین کنید؟");
+  assert.equal(pages.labels.en.plansTitle, "What do you want to put online?");
+  assert.equal(heads["/"]!.fa.title, "دالان | بات و سایت روی کامپیوتر خودتان");
+  assert.equal(heads["/"]!.en.title, "Dalan | Bots and sites on your own computer");
+  for (const lang of langs) assert.doesNotMatch(JSON.stringify([pages.hero[lang], pages.closing[lang], heads["/"]]), /کنسول|console/i, lang);
+  assert.match(heads["/"]!.fa.description, /بات یا سایت/);
   const manifest = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8")) as { description: string };
   assert.equal(manifest.description, heads["/"]!.fa.description);
   assert.ok(readFileSync(new URL("../public/index.html", import.meta.url), "utf8").includes(`content="${heads["/"]!.fa.description}"`));
 });
 
-test("CLI-201 a part about the console follows the products: a title, three points at most, one picture, one button", () => {
+test("CLI-201 the console is the third product: one part at the end of the products section, three points at most, one picture, one button", () => {
   for (const lang of langs) {
-    const list = sections(content("landing", lang));
-    const at = list.findIndex(section => section.getAttribute("id") === "plans");
-    const part = list[at + 1]!;
+    const page = content("landing", lang);
+    const part = byId(page, "plans")!.children.at(-1) as FakeElement;
     assert.ok(hasClass(part, "console-part"), `${lang}: ${part.className}`);
+    assert.equal(byClass(page, "console-part").length, 1);
+    assert.equal(byTag(page, "a").filter(link => link.getAttribute("href") === "/console").length, 1, `${lang}: explained once`);
     assert.equal(byTag(part, "h2").length, 1);
     assert.ok(byTag(part, "li").length >= 1 && byTag(part, "li").length <= 3);
     const calls = [...byTag(part, "a"), ...byTag(part, "button")];

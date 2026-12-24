@@ -168,6 +168,7 @@ test("CLI-26 the landing page has the three products and no install steps", () =
     assert.ok(!byTag(content, "pre").length, "no code");
     const plans = all(content).find(element => element.getAttribute("id") === "plans")!;
     assert.deepEqual(hrefs(plans), ["/guide/bot", "/guide/site", "/console"]);
+    assert.equal(byTag(plans, "article").length, 2, "bots and sites have a card; the console is the part after them");
     // Every list of the landing page with icons uses the shared ticks class (the logos of the strip are no icons, CLI-137).
     for (const list of byTag(content, "ul").filter(list => byTag(list, "svg").some(svg => hasClass(svg, "icon")))) assert.ok(hasClass(list, "ticks"), list.className);
   }
@@ -194,7 +195,7 @@ test("CLI-136 the hero says a few words, and its call is \"Get started (free)\" 
   assert.equal(labels.en.start, "Get started (free)");
   assert.equal(labels.fa.start, "شروع کنید (رایگان)");
   for (const lang of ["fa", "en"] as const) {
-    assert.ok(`${hero[lang].title} ${hero[lang].glow}`.split(/\s+/).filter(Boolean).length <= 9, `${lang}: a short title`);
+    assert.ok(`${hero[lang].title} ${hero[lang].glow}`.split(/\s+/).filter(Boolean).length <= 7, `${lang}: a short title`);
     assert.match(hero[lang].text, lang === "en" ? /Free/ : /رایگان/);
     for (const email of [null, "user@example.com"]) {
       const language = new Language({ lang: "", dir: "" }, storage());
@@ -237,7 +238,7 @@ test("CLI-104 each plan and each 'What you get' card has its own colour", () => 
     const content = all(landing(lang)).find(element => hasClass(element, "content"))!;
     const tones = (id: string) => byTag(all(content).find(element => element.getAttribute("id") === id)!, "article")
       .map(card => card.className.split(" ").find(name => name.startsWith("tone-")));
-    for (const [id, count] of [["plans", 3], ["offers", 4]] as const) {
+    for (const [id, count] of [["plans", 2], ["offers", 4]] as const) {
       const found = tones(id);
       assert.equal(found.length, count, id);
       assert.ok(found.every(Boolean), `${id}: every card has a tone`);

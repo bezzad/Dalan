@@ -222,11 +222,11 @@ test("CLI-126 beginner texts use plain words, not how Dalan works inside", () =>
   }
 });
 
-test("CLI-126 the hero and the closing call name bots, sites and the console", () => {
-  assert.match(hero.en.title, /bot, site and console/);
-  assert.match(hero.fa.title, /بات، سایت و کنسول/);
-  assert.match(closing.en.glow, /bot, site or console/);
-  assert.match(closing.fa.glow, /بات، سایت یا کنسول/);
+test("CLI-126 the hero and the closing call name both bots and sites", () => {
+  assert.match(hero.en.title, /bot and site/);
+  assert.match(hero.fa.title, /بات و سایت/);
+  assert.match(closing.en.glow, /bot or site/);
+  assert.match(closing.fa.glow, /بات یا سایت/);
 });
 
 test("CLI-28 the showcase has a page title and a short menu label", () => {
