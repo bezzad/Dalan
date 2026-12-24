@@ -110,6 +110,27 @@ for (const lang of ["en", "fa"] as const) {
     });
   }
 
+  test(`CLI-202 nothing on the screen jumps when the customers' work arrives late (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      const seen = window as unknown as { moved: number };
+      seen.moved = 0;
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) seen.moved += (entry as unknown as { value: number }).value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.route("**/built-with-dalan.json", async route => {
+      await new Promise(done => setTimeout(done, 800));
+      await route.continue();
+    });
+    await open(page, "/showcase", lang);
+    await expect(page.locator(".showcase-catalog .card").first()).toBeVisible();
+    await expect(page.locator(".showcase-catalog")).not.toHaveAttribute("aria-busy");
+    // Two frames, so the browser has reported the last move.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.1);
+  });
+
   test(`CLI-205 the preview works with the keyboard alone, and nothing animates with reduced motion (${lang})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "/showcase", lang);
