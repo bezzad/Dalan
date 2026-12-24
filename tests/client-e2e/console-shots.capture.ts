@@ -104,6 +104,16 @@ const screens: Record<string, (page: Page, lang: Lang) => Promise<void>> = {
   "passkey-register": (page, lang) => gate(page, "passkey-register", lang),
   "my-consoles": async page => { await page.goto("/dashboard/consoles"); await expect(page.locator(".console-row")).toHaveCount(1); },
   "ai-accounts": async page => { await page.goto("/console/#settings/accounts"); await expect(page.locator("#card-accounts .acct-card .meter").nth(5)).toBeAttached(); },
+  "add-account": async (page, lang) => {
+    await page.goto("/console/#settings/accounts");
+    const form = page.locator("#card-accounts .acct-form").first();
+    await page.locator("#card-accounts .add-account").click();
+    await expect(form).toBeVisible();
+    await form.locator("[name=name]").fill("personal");
+    await form.locator("[name=label]").fill(lang === "fa" ? "شخصی" : "Personal");
+    await form.locator("[name=token]").fill("demo-token-of-the-picture");  // a password field: dots
+    await form.evaluate(node => node.scrollIntoView({ block: "center" }));
+  },
   "add-phone": async page => {
     await page.goto("/console/#settings/devices");
     await page.locator("#dev-kind").selectOption("phone");

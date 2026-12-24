@@ -75,7 +75,7 @@ for (const [lang, theme, width] of [["fa", "light", 1440], ["en", "dark", 390]] 
     await page.locator(`header nav.${width < 760 ? "sheet" : "links"} a[href="/guide"]`).click();
 
     const headings = page.locator(".choices article > .card-head");
-    await expect(headings).toHaveCount(2);
+    await expect(headings).toHaveCount(3);  // CLI-180
     for (const heading of await headings.all()) {
       const icon = await heading.locator(".badge-icon").boundingBox();
       const title = await heading.getByRole("heading", { level: 3 }).boundingBox();
@@ -87,7 +87,7 @@ for (const [lang, theme, width] of [["fa", "light", 1440], ["en", "dark", 390]] 
     }
 
     const buttons = page.locator(".choices").getByRole("link", { name: lang === "fa" ? "شروع کنید" : "Get started", exact: true });
-    await expect(buttons).toHaveCount(2);
+    await expect(buttons).toHaveCount(3);
     const reference = await page.evaluate(() => {
       const probe = document.createElement("a");
       probe.className = "button primary";
@@ -98,7 +98,7 @@ for (const [lang, theme, width] of [["fa", "light", 1440], ["en", "dark", 390]] 
       return colors;
     });
 
-    for (const [index, path] of ["/guide/bot", "/guide/site"].entries()) {
+    for (const [index, path] of ["/guide/bot", "/guide/site", "/guide/console"].entries()) {
       const button = buttons.nth(index);
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute("href", path);
