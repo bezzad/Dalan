@@ -1,6 +1,6 @@
 ## 1. Reproduce
 
-- [ ] 1.1 Failing console tests for CON-446 and the changed rules, seen red in pr-checks.
+- [x] 1.1 Failing console tests for CON-446 and the changed rules, seen red in pr-checks.
 
 ## 2. Fix
 

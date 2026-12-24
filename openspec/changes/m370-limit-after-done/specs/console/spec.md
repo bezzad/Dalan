@@ -1,11 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: CON-446 A limit after the task was done pauses the thread
-When a usage limit stops a later turn of a thread whose last task is done (a console message, the owner's message, or a
-background task that woke the engine), the console SHALL keep the rest of that turn as a new task of the thread, paused by
-the limit, with every message the limit swallowed. CON-225 to CON-228, `continue`, `setup` and CON-324 SHALL treat it like
-any paused task. The done task SHALL stay done. A thread whose last task was stopped, cancelled or failed, or that was
-closed, SHALL NOT be paused this way.
+When a usage limit stops a later turn of a thread whose last task is done, whoever started the turn, the console SHALL keep
+it as a new paused task of the thread with the messages the limit swallowed; the done task SHALL stay done. Resume, `continue`,
+`setup` and new tasks SHALL treat it like any paused task. A thread that was closed, or whose last task was stopped, cancelled
+or failed, SHALL NOT be paused this way.
 
 #### Scenario: The PR watch wakes a done thread
 - **GIVEN** the thread "Wall" is done and waits for its pull request, and its account is full until 06:50
@@ -26,6 +25,10 @@ closed, SHALL NOT be paused this way.
 - **WHEN** the owner writes in a done thread and that turn hits the limit
 - **THEN** the thread is paused and answers after the reset
 
+#### Scenario: A background task wakes the engine
+- **WHEN** a background task of a done thread ends and the turn it starts hits the limit
+- **THEN** the thread is paused, the main session hears it, and it goes on after the reset
+
 #### Scenario: Not paused again
 - **GIVEN** a thread the owner or the main session stopped, cancelled or closed
 - **WHEN** a later turn in it hits the limit
@@ -43,7 +46,7 @@ console's rules. The rules SHALL be general and part of the console.
 - **GIVEN** a main session with threads on and an empty console memory
 - **WHEN** the console starts it
 - **THEN** its system prompt holds: only a thread at work takes a new task; an ended thread never does and the task gets
-  a new title; continue only for a stopped or failed task; cancel clears a failed task; stopped threads that never start
+  a new title; continue only for a stopped or failed task or one a limit paused; cancel clears a failed task; stopped threads that never start
   are cancelled and closed; `[[console:remember]]` is not for the console's rules
 
 #### Scenario: No session timers
@@ -72,6 +75,11 @@ that runs a task it SHALL do nothing and say why.
 #### Scenario: Continue on a working thread
 - **WHEN** the main session sends `continue` for a thread that runs a task
 - **THEN** nothing changes and it is told continue is only for a stopped or failed task
+
+#### Scenario: Continue on a paused thread
+- **GIVEN** a thread a limit paused in a project with automatic resume off
+- **WHEN** the main session sends `continue` after the reset
+- **THEN** it goes on once in the same session
 
 ### Requirement: CON-327 The main session hears of a thread's limit, and the card switches it
 When a thread's turn ends on a usage limit, the console SHALL at once tell its main session one line with the thread,
