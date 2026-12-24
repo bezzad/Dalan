@@ -12,7 +12,7 @@ Paths: `client`, `src/Dalan.Host/ClientApp.cs`, `src/Admin/Dalan.Admin/PublicPag
 - [x] 2.3 The fourth header link and the footer's Product column; the header fits at 760px in both languages
 - [x] 2.4 Title, description, canonical address and picture of each public page (CLI-203)
 - [x] 2.5 `/sitemap.xml`, `/robots.txt` (ADM-35), in the host (`PageHeads.cs`) beside the heads they share
-- [ ] 2.7 The console part of `/llms.txt` (ADM-15) and its test: `src/Admin/Dalan.Admin/PublicPages/llms.txt`
+- [x] 2.7 The console part of `/llms.txt` (ADM-15) and its test: `src/Admin/Dalan.Admin/PublicPages/llms.txt`
 - [x] 2.6 `docs/UI.md` ("Header links", "Product pictures", "Scroll story"), the gallery, `docs/PAGES.md`; a visual case `console-product` in `ui-baseline.spec.ts` and `visual-scope.mjs`
 
 ## 3. Home page and showcase (thread 3)

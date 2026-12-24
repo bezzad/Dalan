@@ -149,3 +149,26 @@ A site may be open only to its owner, with a passkey (Face ID, Touch ID, a devic
 - To be sure a request came through your own agent, give the site a secret header in `~/.config/dalan/dalan.json`: `{"name": "shop", "port": 3000, "headers": {"X-App-Key": "@~/.config/shop/key"}}`. The agent adds it to every request and drops a visitor's copy; the value never leaves your computer. Your app refuses a request without it.
 - A network that blocks Dalan: `"proxy": "socks5://127.0.0.1:1080"` in the same file (also http, https, socks4); `dalan status` names the sites this computer does not serve.
 - HTTP with the access key: `PUT /api/sites/<id>/login` with `{"mode":"passkey","fresh":["/admin"]}` (mode `off`, `dalan` or `passkey`); `POST /api/sites/passkeys/links` with `{"site":"shop"}`; `GET` and `DELETE /api/sites/passkeys`; `DELETE /api/sites/passkeys/<passkey id>`.
+
+## Dalan Console
+
+Dalan Console is a web page for the owner's own computer: AI chat with Claude, Codex and local Ollama models, project by project, and a real terminal, from a phone or any browser. It runs on that computer (Linux, Raspberry Pi, macOS, Windows 10 1809 or newer, Windows 11) as part of the `dalan` agent, at `https://<name>.<sites domain>`. What it is: {site}/console. Guide with the commands filled in: {site}/guide/console
+
+- Projects: the main session of a project splits a request into tasks and hands them to threads, each its own Claude or Codex session. Threads of several projects run at the same time.
+- For each thread the console picks the engine, model, effort and account by the kind of task and the free quota. In a chat and in the main session the person picks the model.
+- Accounts: several Claude and Codex accounts of the person side by side, with their 5-hour and weekly limits. A chat can move to another account or engine and keep its conversation. Work that stopped at a usage limit can go on by itself after the reset.
+- Terminal: shell tabs of the computer, as the person's own user, after a fresh passkey login.
+
+Setup, on the computer itself, as the person's own user (never root or Administrator), in the folder of a project:
+
+    curl -fsSL {site}/install.sh | sh              (Windows, in PowerShell: irm {site}/install.ps1 | iex)
+    dalan login <access key>
+    dalan console setup --name <name>
+    dalan status                                   the service and the console site, online or offline
+
+1. `<name>` is 3 to 32 characters of a-z, 0-9 and -. Setup reserves the address, opens it only to the owner's passkey, adds the current folder as a project when there is none yet, and installs the service that keeps the console online. `--no-open` prints the passkey link and leaves the browser closed.
+2. Setup asks for the sudo password (Windows: the Administrator prompt) to lock the console to this computer. Let the person type it.
+3. A person must make the passkey: setup prints a one-time link and a QR; the person opens it and uses a fingerprint, face or PIN. On Windows, Windows Hello needs a Windows PIN first. If the owner has a passkey already, setup may show a six-digit code to approve on a device that has it. An agent gives the link or code to its person only and never puts it in a log or a repository. A new link: `dalan passkey link`
+4. The person opens the address and adds their own AI account in Settings > AI accounts: Claude with the token of `claude setup-token`, Codex with a ChatGPT sign-in or an API key. On Linux and macOS the console installs Claude Code and Codex with one press; on Windows it opens their official download pages.
+5. Secure Connection, when Claude or Codex needs another route: in Settings > Network the person adds the system proxy, their own connection link, or their own Linux server (Debian or Ubuntu) over SSH. Claude Code and Codex use it, and the console checks that they answer.
+6. Another phone or computer: Settings > Devices > Add a device.
