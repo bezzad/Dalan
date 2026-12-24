@@ -27,3 +27,7 @@
 ## 5. Levelwise and the gate
 - [ ] 5.1 Levelwise integrates from the public docs only; every doc gap goes back to 4.2
 - [ ] 5.2 Final report; archive
+
+Open, 2026-12-25: a real login of Levelwise has not run yet (`docs/implementation/levelwise-integration-report.md`). The
+showcase entry of Levelwise (PR 739) says only that it is served through Dalan. AUTH-42 and AUTH-43 in the main spec keep the
+old text until this change is archived.

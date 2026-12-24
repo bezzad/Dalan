@@ -6,3 +6,8 @@
 - [x] 2.1 Browser test at 390 and 320, fa and en, light and dark: one Copy, inside the code block; no `.msg-acts`; the compact line has the database icon and no button
 - [x] 2.2 Remove `msgActs()` and its CSS; the compact line uses `icon("database")`
 - [x] 2.3 docs/CONSOLE-UI.md
+
+## Sync, 2026-12-25
+Merged by PR 514. Archived with `--skip-specs`: the main spec was written by hand on 2026-12-25, because newer milestones changed part of it.
+CON-220, CON-221 and CON-186 went in. In CON-121, CON-181 and CON-183 only the names changed ("Main chat defaults", the box of a main chat):
+the rest of CON-121 is newer (the router, CON-375 and CON-401).

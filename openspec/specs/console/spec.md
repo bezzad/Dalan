@@ -188,17 +188,17 @@ and `list` SHALL print the data folder, so a store of another user or folder is 
 - **THEN** it answers with `restarting: false` and the state read again, and the console keeps running
 
 ### Requirement: CON-36 Select sessions
-Every session card on the Sessions page SHALL have a checkbox in select mode (CON-39). While one or more are selected, a bar at the top SHALL show how many, a "Select all" for the sessions shown, Archive (Unarchive when all selected are archived), Delete and Cancel. Delete SHALL ask once for all the selected sessions.
+Every session card on the Sessions page SHALL have a checkbox in select mode (CON-39). While one or more are selected, a bar at the top SHALL show how many, a "Select all" for the sessions shown, Archive, Delete and Cancel. Archive SHALL take the selected sessions that are not archived; Delete SHALL take only the selected archived sessions (CON-111) and SHALL ask once for all of them.
 
 #### Scenario: Select all and delete
 - **WHEN** the owner ticks "Select all" and presses Delete and confirms once
-- **THEN** every session that was shown is deleted, and the list shows the result
+- **THEN** every archived session that was shown is deleted, the others stay, and the list shows the result
 
 ### Requirement: CON-37 Many sessions in one call
-The console SHALL archive, unarchive or delete many sessions in one call. Archive and unarchive SHALL write the sealed store once. A session that can not be changed (outside the allowed folders, open in the console, busy on the PC) SHALL be named with its reason while the others are done. Each session SHALL be audited (CON-07).
+The console SHALL archive, unarchive or delete many sessions in one call. Archive and unarchive SHALL write the sealed store once. A session that can not be changed (outside the allowed folders, not archived for a delete, open in the console, busy on the PC) SHALL be named with its reason while the others are done. Each session SHALL be audited (CON-07).
 
 #### Scenario: One fails
-- **GIVEN** two sessions in a project and one outside the allowed folders
+- **GIVEN** two archived sessions in a project and one outside the allowed folders
 - **WHEN** the page deletes all three in one call
 - **THEN** the two are gone and the answer names the third with its reason
 
@@ -237,7 +237,7 @@ The Sessions page SHALL have a Select button that turns select mode on and off. 
 - **THEN** the page loads again, with no service worker or cache of the old one left
 
 ### Requirement: CON-41 Every account is listed, and a missing one is explained
-The AI accounts card SHALL list every account of the console's store (`/api/state` `accounts`), the same ones `dalan console accounts list` prints for the same folder. The machine's own sign-in (`pc`) is never a card (CON-302). When no other account exists, the card SHALL say which folder the page reads, so a command that wrote to another folder is easy to see.
+The AI accounts card SHALL list every account of the console's store (`/api/state` `accounts`), the same ones `dalan console accounts list` prints for the same folder. The machine's own sign-in (`pc`) is never a card (CON-302). When no other account exists, the card SHALL say which folder the page reads, so a command that wrote to another folder is easy to see. The card SHALL show no stray text such as "null".
 
 #### Scenario: Accounts added by the terminal
 - **GIVEN** `dalan console accounts add work` ran on the console's folder
@@ -530,13 +530,21 @@ model panel SHALL open above the message box, inside the screen.
 - **AND** Settings stays in the navigation
 
 ### Requirement: CON-69 Independent account usage windows
-The Claude account picker SHALL display each available 5-hour and weekly limit separately with its percentage used and reset time. Missing usage or reset data SHALL be labeled unavailable, independently for each window.
+The Claude account picker SHALL be small enough for a phone: each account SHALL be one compact row with a radio circle,
+its name and its 5-hour and weekly limits side by side, each a thin bar with its percentage used and reset time. Missing
+usage or reset data SHALL be labeled unavailable, independently for each window. The active account SHALL have a filled
+radio circle, a highlighted border and an "Active" tag, and a tap anywhere on a row but its grip (CON-303) SHALL pick that account.
 
 #### Scenario: The weekly quota is exhausted
 - **GIVEN** one account has used zero percent of its 5-hour quota and one hundred percent of its weekly quota
 - **WHEN** the owner opens the account picker
 - **THEN** both percentages and reset times are visible with their respective window labels
 - **AND** the app header shows both percentages, 5-hour first, as `0% · 100%`, never only one as an overall quota
+
+#### Scenario: Which account is active
+- **WHEN** the owner opens the account picker on a 320 px phone
+- **THEN** only the active account is marked Active with a filled circle, and each account row is its name line and one usage line
+- **AND** a tap on another row's usage bars picks that account
 
 ### Requirement: CON-19 The shell is on by default
 The shell SHALL be on after install. ⚙︎ Settings SHALL have a switch that turns it off and on, and `dalan console shell on|off` on the PC SHALL change it too; every change SHALL be audited. The page SHALL get 403 when it tries to change the public address. The shell SHALL never run as root, a new shell SHALL need a fresh login, and it SHALL be a real pseudo terminal with no Claude token in its environment.
@@ -550,7 +558,7 @@ The shell SHALL be on after install. ⚙︎ Settings SHALL have a switch that tu
 - **THEN** it gets 403
 
 ### Requirement: CON-71 Terminal tabs
-The Terminal tab SHALL have a tab bar above the terminal, like a Linux terminal: one tab per shell open on the PC (so a reload or another device shows the same tabs), the shown one marked, a × on each tab that closes its shell, and a + at the end that opens a new shell in a new tab. A shell that ends SHALL close its tab; when the last tab closes, a new shell SHALL open. Shell names SHALL be checked. Hidden tabs' shells SHALL live on until no page watched any shell for `shell_idle` seconds.
+The Terminal tab SHALL have a tab bar above the terminal, like a Linux terminal: one tab per shell open on the PC (so a reload or another device shows the same tabs), the shown one marked, a × on each tab that closes its shell, and a + (CON-233) that opens a new shell in a new tab. A shell that ends SHALL close its tab; when the last tab closes, a new shell SHALL open. Shell names SHALL be checked. Hidden tabs' shells SHALL live on until no page watched any shell for `shell_idle` seconds.
 
 #### Scenario: A new tab
 - **GIVEN** the Terminal tab with one shell
@@ -875,14 +883,14 @@ page open, for `pr_watch_hours` at most. A link `gh` cannot find at its first ch
 
 ### Requirement: CON-93 A badge per pull request
 The chat bar (after the title) and the session's card SHALL show one badge per watched pull request: `PR` and its
-number, then a dot: amber and pulsing for `pending`, green for `success`, red for `failure`, violet for `merged`, grey
-otherwise. Its tooltip SHALL give the title, the state and the failed checks. A merged or closed one SHALL leave after
-`pr_watch_keep` seconds.
+number with a line icon (CON-108): the icon and the border `--warn` for `pending`, `--ok` for `success`, `--danger` for
+`failure`, `--brand` for `merged`, `--muted` otherwise. Its tooltip SHALL give the state and the failed checks (in the chat bar
+also the title). A merged or closed one SHALL leave after `pr_watch_keep` seconds.
 
 #### Scenario: CI passes
 - **GIVEN** a watched pull request 7 in state `pending`
 - **WHEN** all its checks pass
-- **THEN** its badge `PR7` gets a green dot
+- **THEN** its badge `PR7` gets the passed icon and an `--ok` border
 
 #### Scenario: Open it
 - **WHEN** the owner taps the badge in the chat bar
@@ -1010,7 +1018,7 @@ no tool output, at most `carry_max_chars` (its end). Both sessions SHALL show as
 ### Requirement: CON-102 Settings suggest and install token-saving plugins
 Settings SHALL have a Plugins page listing codebase-memory, RTK and caveman (from the `plugins` setting), each as
 installed or not, with an Install button that runs the plugin's own installer from its GitHub, shows its progress and
-its last output lines on failure. The Plugins row SHALL show how many are missing. Nothing installs without a click.
+why it failed (CON-118). The Plugins row SHALL show how many are missing. Nothing installs without a click.
 
 #### Scenario: Missing plugin
 - **GIVEN** RTK is not on the PC
@@ -1022,8 +1030,8 @@ its last output lines on failure. The Plugins row SHALL show how many are missin
 ### Requirement: CON-103 A project turns on OpenSpec and RTK with one button
 Each tool of a project (the `project_tools` setting) SHALL be a toggle in its first folder. Turning it on SHALL first
 get the tool's latest version, then turn it on there. Turning it off SHALL change only that project and SHALL NOT remove
-what the project wrote (`openspec/`). A tool SHALL show on when the folder has it, and the failure's last output lines
-when a command fails.
+what the project wrote (`openspec/`). A tool SHALL show on when the folder has it, and why (CON-118) when a command
+fails.
 
 #### Scenario: Spec-driven project
 - **GIVEN** project x whose folder has no OpenSpec skills
@@ -1146,7 +1154,7 @@ and context7.
 ### Requirement: CON-117 Many plugins fit on a phone's project card
 The project card SHALL show one folded row "Plugins · N of M on". Opened, it SHALL show the tools as small toggle
 chips in two columns, grouped as Design and Code, each green with ✓ when on and grey when off, busy while its job
-runs, with the failure's last lines under the grid. The page SHALL NOT scroll sideways at 390 px.
+runs, with why it failed (CON-118) under the grid. The page SHALL NOT scroll sideways at 390 px.
 
 #### Scenario: Ten plugins on a phone
 - **GIVEN** a project with eleven tools, three on
@@ -1183,7 +1191,7 @@ other chats and new sessions SHALL NOT change.
 - **AND** a new session still starts on the engine's strong model (CON-419)
 
 ### Requirement: CON-121 Defaults for the main session and for threads
-⚙︎ Settings → Models SHALL have two parts, Parent defaults (the permissions of new sessions) and Child threads (the
+⚙︎ Settings → Models SHALL have two parts, Main chat defaults (the permissions of new sessions) and Child threads (the
 `threads` switch, engine and permissions: `thread_engine`, `thread_mode`). There SHALL be no default model or effort for
 sessions or threads: the owner picks a session's model in its chat, and a thread's model and effort come from the task router (CON-375). Both parts SHALL be kept on the PC (CON-142). A chat or thread changes its own model from its bar
 (CON-120).
@@ -1209,6 +1217,11 @@ A task with the title of a thread of the same chat SHALL go to that thread.
 - **WHEN** its answer has `[[console:thread]] {"title": "Fix login", "task": "fix the login page"}`
 - **THEN** the reply is shown without the line, and a new session starts in the same folder with the task
 - **AND** the thread is listed under the chat with the title `Fix login`
+
+#### Scenario: A chat-like task stays with the main session
+- **GIVEN** the project's main session
+- **THEN** its system prompt tells it to hand edits, builds, tests and long research to threads and watch them
+- **AND** to do a task the owner does with it step by step in the chat itself (for example: open Kafka and check that the message arrives)
 
 #### Scenario: The same thread
 - **GIVEN** the chat has the thread `Fix login`
@@ -1673,19 +1686,19 @@ chip SHALL open the threads panel.
 - **THEN** above the message box the folded checklist and a "3 threads" chip show, and a tap on the chip opens the panel
 
 ### Requirement: CON-152 One main session per project
-The console SHALL keep one main session per project. Only it SHALL hand tasks to threads; another chat of the project
-SHALL keep its markers as text and SHALL say so above its messages, with a button that makes it the main session. A project
-with none takes its newest console session that has threads, else its newest one; a new project takes its first chat.
-The home's first message in a project SHALL go to its main session. Older sessions SHALL stay; nothing is deleted.
+The console SHALL keep one main session per project. Only it SHALL hand tasks to threads. A project chat that the owner
+opens new, or writes a message in, SHALL become the project's main session at once, with no question and no note; a
+thread never does. A project with none takes its newest console session that has threads, else its newest one. The
+home's first message in a project SHALL go to its main session. Older sessions SHALL stay; nothing is deleted.
 
 #### Scenario: Two chats in one project
 - **GIVEN** a project whose main session is A
-- **WHEN** a second chat B in the same project answers with a thread marker
-- **THEN** no thread is made for B, A's queue is unchanged, and B shows that it is not the main session
+- **WHEN** the owner opens a second chat B of the project
+- **THEN** B shows no note and no button, and A is still the main session
 
 #### Scenario: The owner picks another one
-- **WHEN** the owner presses "Make it the main session" in B (`POST /api/projects/main`)
-- **THEN** B is the project's main session (its card shows the badge) and from its next answer it hands tasks
+- **WHEN** the owner sends a message in B
+- **THEN** B is the project's main session (its card shows the badge) and that answer already hands tasks to threads
 
 ### Requirement: CON-153 The thread beside its main session on a desktop
 On a screen 1100px wide or more, opening a thread from its main session SHALL show the thread in a second pane beside
@@ -1953,7 +1966,7 @@ project's goal and instructions SHALL go to every session and thread of the proj
 - **THEN** the dialog asks to keep editing, discard or save and close, and closes only after the answer
 
 ### Requirement: CON-169 The terminal page as the approved prototype
-The Terminal tab SHALL be one card: the shell tabs (CON-71), a tool row with the shell's name and the buttons Rename,
+The Terminal tab SHALL be one card: the shell tabs (CON-71), a tool row (CON-234) with the buttons Rename,
 Search, Copy and Clear, the real shell screen, the phone key bar, and a status line with the connection and
 "Ready · N shells". There SHALL be no command box: the owner types in the screen itself (CON-172). There SHALL be no
 command history and no quick command chips. The screen SHALL be light in the light theme and dark in the dark theme.
@@ -1970,7 +1983,7 @@ The shell stays the real one.
 
 #### Scenario: Rename, search, copy, clear
 - **WHEN** the owner renames a shell
-- **THEN** its tab and the tool row show the new name, kept in this browser
+- **THEN** its tab shows the new name, kept in this browser
 - **AND** Search finds lines of the screen and its history and scrolls to them; Copy puts the selection (or all lines) on the clipboard; Clear empties the screen
 
 #### Scenario: Both languages
@@ -2146,7 +2159,7 @@ anything…" in its box. In Persian the tab is «گفت‌وگو».
 #### Scenario: New chat
 - **WHEN** the owner presses New chat at the bottom of the Chat tab's column
 - **THEN** a chat opens in the chats folder with no project, "General chat" under its title and no project gear
-- **AND** a main session's box says "Message the parent session…", a thread's "Message this thread…"
+- **AND** a project's main chat's box says "Message to ArcaneBot project…" (CON-220), a thread's "Message this thread…"
 
 #### Scenario: The main session is not in the Chat tab
 - **GIVEN** a project whose main session is A
@@ -2166,7 +2179,7 @@ It SHALL list no other account; a local model SHALL show its name and no invente
 ### Requirement: CON-183 General and Models as the approved design
 Settings → General's Workspace SHALL hold "Project details" with a small Manage project button, which opens that project
 in Projects (the new project form when there is none), then "Terminal access". There SHALL be no Chat page: its parts
-SHALL be in Models as "Parent defaults" (permissions) and "Child threads", and `#settings/chat` SHALL open Models. The
+SHALL be in Models as "Main chat defaults" (permissions) and "Child threads", and `#settings/chat` SHALL open Models. The
 menu SHALL use the design's icons.
 
 #### Scenario: Manage project
@@ -2201,11 +2214,11 @@ first folder with Claude's CLI at local scope and count as on only after its job
 ### Requirement: CON-186 Chat messages as the approved design
 The first message of each turn SHALL have a heading: a round user mark or a "D" tile, "You" or "Dalan", and its hour. The
 user's words SHALL sit in a framed box and answers SHALL be indented under the heading (not on a phone), in one centred
-column; each answer SHALL have Copy under it.
+column. Copy SHALL be only on code blocks (CON-221), never under an answer.
 
 #### Scenario: A turn
 - **WHEN** the owner sends a message and the answer comes
-- **THEN** "You" with the hour heads the framed message, "Dalan" with the hour heads the answer, and Copy sits under it
+- **THEN** "You" with the hour heads the framed message, "Dalan" with the hour heads the answer, and no Copy sits under it
 
 ### Requirement: CON-187 Appearance and Console page as the approved design
 Appearance SHALL show the theme as three cards with a small picture, an accent grid with Custom, a Custom color box with a
@@ -5294,3 +5307,289 @@ The addresses SHALL be the settings `plan_page_claude` and `plan_page_codex`, wi
 #### Scenario: No address
 - **WHEN** the owner runs `dalan console plan-page claude none`
 - **THEN** no Claude account has the button
+
+### Requirement: CON-88 A session card shows its account
+A session card SHALL show, on its last line (CON-175), the account the session itself runs on, with the account's label in
+its tooltip; `pc` by its engine's name (CON-302). A session with no account of its own SHALL show none, never the default
+account. When the session runs on a local model (an open chat's pick, else its last answer's model), the account SHALL be
+"Local", the model chip that model's name and the card's icon a monitor.
+
+#### Scenario: Own account
+- **GIVEN** a session that last ran on `work` and another with no account of its own
+- **WHEN** the owner opens the Chat tab
+- **THEN** the first card's last line reads `work` and the time, and the second has only the time
+
+#### Scenario: Local model
+- **GIVEN** a session whose last answer came from the local model `gemma4:latest`, on the account `personal`
+- **WHEN** the owner opens the Chat tab
+- **THEN** its model chip reads `gemma4` and its account Local, not `personal`
+
+#### Scenario: Local model before the first answer
+- **GIVEN** an open chat on `personal` that picks the local model `gemma4:latest` and has no answer yet
+- **WHEN** the owner opens the Chat tab
+- **THEN** its model chip reads `gemma4`
+
+### Requirement: CON-89 A session card's rows and action
+A session card's rows (CON-107) SHALL all start at the page's start side in both languages; the title keeps its own
+reading order. Its actions SHALL sit together at the card's bottom end (CON-175), the main one (CON-111) outermost.
+
+#### Scenario: Persian title
+- **GIVEN** a session with a Persian title on the English page
+- **WHEN** the owner opens the Chat tab
+- **THEN** the title and the chips row start at the same left edge, and the actions are at the bottom right
+
+### Requirement: CON-91 Why there is no usage
+An account whose usage cannot be read, with no last good numbers (CON-319), SHALL show the reason as visible text under
+"No usage data", never only in a tooltip. A failed read SHALL name its cause: no answer, or Claude's HTTP code with its
+message.
+
+#### Scenario: An expired token
+- **GIVEN** Claude answers 401 "OAuth token has expired" for the account `friend`
+- **WHEN** the owner opens the account menu on a phone
+- **THEN** the row of `friend` shows "No usage data" and a line with the code 401 and that message
+
+### Requirement: CON-104 A setup picked while answering is kept
+An engine, model, effort or permission mode picked for a chat while it answers SHALL be kept, never refused or dropped. The chat's state SHALL show the kept setup at once, and the chat's next message SHALL run with it; the answer running now SHALL NOT be cut.
+
+#### Scenario: Full access while Claude answers
+- **GIVEN** a chat whose Claude is answering, in "Ask every time"
+- **WHEN** the owner picks Full access for the chat
+- **THEN** the picker stays on Full access, no error is shown, and the next message runs Claude with `--permission-mode bypassPermissions`
+
+### Requirement: CON-107 A session card's rows
+A session card SHALL show, each on its own row: the title on one line, cut with an ellipsis, its full text in a tooltip;
+the last prompt (CON-175); one state word with the chips of the model that really ran, the app and the project; its pull
+requests (CON-93); then its account and time. A value not known for that session SHALL be left out, never taken from a
+default; with no known model the engine's name SHALL show. The short id SHALL NOT show.
+
+#### Scenario: State order
+- **GIVEN** a session that is waiting for an answer and is also archived
+- **THEN** its state is "Waiting on you"; the order is waiting, usage limit, outside the allowed folders, working, active elsewhere, archived, and Ready when none is true
+
+#### Scenario: Codex session
+- **GIVEN** an archived Codex session that ran `gpt-5` on the Codex account `mofid-team`
+- **WHEN** the owner opens the Archived filter
+- **THEN** its card shows the state "Archived", the chip `GPT-5` and the app, and `mofid-team` with the time on its last line
+
+#### Scenario: Unknown account
+- **GIVEN** a session with no account of its own
+- **THEN** its card shows no account, also when there is a default account
+
+### Requirement: CON-108 A pull request badge shows its result in a tooltip
+A pull request badge SHALL show only `PR` and its number with a line icon per state. Its icon and its 1 px border
+SHALL use the same token: `--ok` passed, `--danger` failed, `--warn` running. The result SHALL be in a tooltip shown
+on hover, keyboard focus and tap, not as text on the badge. On a session card a press on the badge SHALL NOT open the
+session.
+
+#### Scenario: Chat bar
+- **GIVEN** an open session with PR 392
+- **THEN** the chat bar's `PR392` badge is a link to the pull request
+
+#### Scenario: Failed checks
+- **GIVEN** a session waiting for an answer with PR 353 failed and PR 392 passed
+- **WHEN** the owner taps `PR353` on its card
+- **THEN** a tooltip says the CI failed, the session does not open, and the badge's border and icon have the same colour
+
+### Requirement: CON-109 The project is a chip of the session card
+A session card's project SHALL be a chip in the chips row (CON-175), never on a row of its own: its icon, then its name, in
+the page's direction. At 320 px the chips SHALL wrap inside the row and a long name SHALL be cut; nothing leaves the card.
+
+#### Scenario: Persian
+- **GIVEN** a session in the project `ایزی‌کالا`
+- **WHEN** the Persian page is 320 px wide
+- **THEN** the chip is in the chips row, its icon at the right of its name, and the page does not scroll sideways
+
+### Requirement: CON-110 A session card shows where the session was made
+The console SHALL record each session it creates. A session created elsewhere after recording began SHALL have a thin
+`--text` border; a Dalan session, or an older one of unknown origin, the normal `--line` border. The origin SHALL NOT be
+guessed. The open session SHALL keep its `--brand` border, with a `--brand` ring outside the `--text` border when it was
+made elsewhere. The origin alone SHALL NOT lock a card.
+
+#### Scenario: Archived
+- **GIVEN** an archived session
+- **THEN** its card has the `--surface-2` background in both themes
+
+#### Scenario: External
+- **GIVEN** a session created by Claude Code outside Dalan after recording began
+- **THEN** its card has the `--text` border and can be opened
+
+### Requirement: CON-111 One main action per card; delete only what is archived
+A session card SHALL have one main action at its end, after Pin and Threads: Archive, or on an archived card Delete, which
+asks first. No card or bar SHALL offer Unarchive or Restore of a session. In select mode, Archive SHALL take the picked
+sessions that are not archived and Delete only the picked archived ones. The console SHALL refuse to delete a session that
+is not archived, one at a time or many at once, so a stale page never deletes a session that came back to the list.
+
+#### Scenario: Stale page
+- **GIVEN** a page that still shows session A archived, while a message brought A back to the list
+- **WHEN** the page asks to delete A
+- **THEN** the console refuses with "not archived" and A stays
+
+### Requirement: CON-112 A message brings an archived session back
+An archived session SHALL open and be read while staying archived. It SHALL leave the archive, keeping its id and
+history, only when the owner's own message to it is taken by the AI. Typing, a message that is refused or fails, and the
+console's own messages (pull request news, a resume after an account switch) SHALL leave it archived.
+
+#### Scenario: Own message
+- **GIVEN** an archived session open in the console
+- **WHEN** the console's pull request news reaches it, then the owner sends "go on" and it is taken
+- **THEN** it stays archived after the news, and after the owner's message it is in the normal list, the same id
+
+### Requirement: CON-118 A failed plugin says why in one line; its output stays in the log
+A failed plugin job SHALL give the page only why (`denied`, `network`, `timeout`, `missing` or `failed`) and the
+folder or program it is about, shown as one short sentence under the chips and in the toast, never the commands or
+their output. Every line a job prints SHALL go to the agent's log. A tool already on the PC SHALL be used when getting
+its latest version fails. Off Windows, `npm install -g` SHALL use `~/.local` when npm's global folder is not the user's.
+
+#### Scenario: npm's global folder is root's
+- **GIVEN** npm's global folder is `/usr/local` (root's) and OpenSpec is not on the PC
+- **WHEN** the owner turns OpenSpec on in project x
+- **THEN** it installs into `~/.local/bin` and OpenSpec shows on
+
+#### Scenario: No permission
+- **GIVEN** a tool whose installer cannot write in `/opt/x`
+- **WHEN** the owner turns it on
+- **THEN** the card and the toast say "No permission to write in /opt/x.", and the installer's lines are only in the log
+
+#### Scenario: No network for an update
+- **GIVEN** OpenSpec is on the PC and the network is down
+- **WHEN** the owner turns OpenSpec on in project x
+- **THEN** the installed OpenSpec is used and OpenSpec shows on
+
+### Requirement: CON-160 The approved look
+The console SHALL use the approved prototype's palette, surfaces, radii, type and density in dark and light, with text and
+accent of readable contrast in both. The accent SHALL be Purple by default; Appearance SHALL offer the approved swatches
+(Persian Blue, Persian Green, Green and others) and a custom colour (CON-187). The brand SHALL be "Dalan Console" with the
+prototype's C mark.
+
+#### Scenario: Dark theme
+- **WHEN** the console opens in the dark theme with the default accent
+- **THEN** its canvas, surfaces, lines, text and accent are the prototype's
+
+### Requirement: CON-220 The message box names the project
+In a project's main chat (and a new chat of a project) the message box SHALL say "Message to <name> project…", in
+Persian «پیام به پروژه‌ی <name>…», with the project's real name isolated in its own direction. A thread SHALL keep
+"Message this thread…" and a general chat "Ask Dalan anything…". No text the owner sees (placeholders, notes, toasts,
+tooltips, labels) SHALL say "parent session": it is the project's main chat («گفت‌وگوی اصلی پروژه»).
+
+#### Scenario: The Dalan project
+- **WHEN** the owner opens the main chat of the project Dalan
+- **THEN** the box says "Message to Dalan project…", in Persian «پیام به پروژه‌ی Dalan…»
+
+#### Scenario: Models
+- **WHEN** the owner opens Settings → Models
+- **THEN** its first part is "Main chat defaults" and no line says "parent session"
+
+### Requirement: CON-221 Copy only on code
+As in the approved prototype, Copy SHALL be only on a code block, inside the code area (CON-30). An answer SHALL have no
+Copy button under it (the mouse toolbar and menu of CON-276 stay). The compact line (CON-99) SHALL be plain muted text with the prototype's line database icon,
+never a button and never a glyph that looks like one.
+
+#### Scenario: An answer, a code block and a compact
+- **GIVEN** a chat with a plain answer, an answer with a code block and a "Chat compacted" line
+- **WHEN** the owner opens it on a phone
+- **THEN** the only Copy is in the code block's head, and the compact line has its database icon and no button
+
+### Requirement: CON-76 Mixed Persian and English in an answer
+Each block of a chat answer (a paragraph, a list, a heading, a table cell) SHALL be right to left when at least a third
+of its words, without inline code, are Persian, else left to right. A list SHALL have one direction for all its items
+and SHALL start at the number written in the answer. In a right-to-left block each run of English words and each
+inline code SHALL be isolated, so it never changes the order of the Persian words around it.
+
+#### Scenario: A Persian list with English starts
+- **GIVEN** an answer "3. **Dalan agent** روی ویندوز نصب می‌شود" and "4. `npm test` را اجرا کن" on an iPhone
+- **WHEN** the console shows it
+- **THEN** the list is right to left, starts at 3, and both numbers are on the right
+- **AND** the bold English words start each line on the right side
+
+#### Scenario: English words in a Persian sentence
+- **WHEN** a Persian paragraph starts with English words or has `code` in it
+- **THEN** the paragraph is right to left and the English words and the code keep their place in the sentence
+
+#### Scenario: An English answer
+- **WHEN** a paragraph is mostly English with one Persian word
+- **THEN** it is left to right
+
+### Requirement: CON-77 Every text of a turn is shown
+Every text block Claude writes in a turn, also between tool calls, SHALL show in the chat in its order: live, after
+the page reconnects, and when the session is opened while the turn runs. The console's backlog SHALL drop streaming
+pieces before texts and tools. A page that missed a dropped event SHALL reload the transcript.
+
+#### Scenario: A long turn while the phone sleeps
+- **GIVEN** a turn with a long text, a tool call and another long text
+- **WHEN** a page joins after the turn
+- **THEN** the backlog holds both texts and the tool call
+- **AND** the pieces of a finished text are gone from the backlog
+
+#### Scenario: Open a running session
+- **WHEN** the owner opens a session while its turn runs
+- **THEN** the transcript call gives the event the transcript ends at, and the page shows every later event from the backlog
+
+#### Scenario: A message sent during the answer
+- **WHEN** the owner sends a message while a text is streaming
+- **THEN** the finished text replaces its streaming box in place, above the owner's message
+
+### Requirement: CON-200 A project's chat stays as it is when the owner comes back to it
+A tap on a project (the Projects list) whose chat is the one open SHALL show that chat again as it is: its messages,
+its live turn, its stream and the text in its box stay, and nothing is read again. When a project's chat gets its id
+(a new chat, or one carried to a new id), the page SHALL read the projects' main sessions from the PC again, so a later
+tap on the project opens this chat, never an empty new one, and never asks to make it the main session.
+
+#### Scenario: Back from the Projects list
+- **GIVEN** the owner in the main session of ArcaneBot, with "draft" typed in the box
+- **WHEN** they open the Projects tab and tap ArcaneBot again
+- **THEN** the same chat shows with the same messages and "draft" in the box, and its history is not read again
+
+#### Scenario: A new chat of the project
+- **GIVEN** a new chat of ArcaneBot that got its id with its first message
+- **WHEN** the owner opens the Projects tab and taps ArcaneBot
+- **THEN** that chat shows with its message, not an empty new chat
+
+### Requirement: CON-229 English words sit on the middle of a control
+In the English page the words of a button, tab, chip and badge SHALL sit on the middle of their box: the capitals of the page font SHALL be centred on the line box within 2% of the font size. The Persian page SHALL keep its own metrics.
+
+#### Scenario: English capitals
+- **WHEN** the console is open in English
+- **THEN** the middle of a capital letter is within 2% of the font size from the middle of its line box
+
+### Requirement: CON-230 A long name never widens a list
+The chat list and the project list SHALL keep one column of the screen's width. A long name SHALL end in an ellipsis, a Latin name in a Persian row SHALL keep its first letters, and no row or button SHALL leave the list or make it scroll sideways.
+
+#### Scenario: A long project name at 320 px
+- **GIVEN** a project whose name is 42 letters
+- **WHEN** the Projects tab is open at 320 px, in either language
+- **THEN** the list does not scroll sideways and every row and its buttons lie inside the list
+
+### Requirement: CON-231 Search and its filters fit
+Search SHALL keep room for its icon on both sides; an empty Search box SHALL take the page's direction so a long placeholder ends in an ellipsis; the app filter SHALL show its selected words whole at 320 px; the model chip's label SHALL take the direction of its own words.
+
+#### Scenario: The chat list at 320 px in Persian
+- **WHEN** the Chat tab is open at 320 px in Persian
+- **THEN** the placeholder never lies under the icon and the app filter shows «همه‌ی برنامه‌ها» whole
+
+### Requirement: CON-233 Terminal tabs are raised and joined to the toolbar
+In the Terminal tab each shell SHALL be a raised tab: no frame while it is not shown, a frame on the sides and top while shown,
+no bottom edge, and the colour of the row under it so both are one piece. A tab SHALL hold a status dot (filled green while
+its stream is open, a ring otherwise), the shell's name and a small ×. The new-shell button SHALL be a square + at the
+start of the row, before the tabs.
+
+#### Scenario: Two shells
+- **GIVEN** two shells are open
+- **WHEN** the owner opens the Terminal tab
+- **THEN** the shown tab touches the folder row below it and has its colour, the other has no frame
+- **AND** the shown tab's dot is filled, the + is a square before the first tab, in both directions
+
+### Requirement: CON-234 The toolbar shows the shells' folder
+The row under the tabs SHALL show a folder icon and the folder the shells start in (`~`), then rename, search, copy and clear
+as icon buttons on one centre line. The shell's own name SHALL be shown in its tab only.
+
+#### Scenario: Rename
+- **WHEN** the owner renames the shell to Build
+- **THEN** the tab says Build and the folder row still says `~`
+
+### Requirement: CON-235 Phone keys are an even grid
+On a touch screen the key bar SHALL be twelve keys in a grid of six equal columns and two rows: Esc, Tab, Shift, Ctrl, ↑, ↓ on
+the first row; Enter, ^C, Paste, Photo, ←, → on the second. Every key SHALL have the same width.
+
+#### Scenario: A phone
+- **WHEN** the owner opens the Terminal tab on a 390 px touch screen
+- **THEN** ↑ and ↓ share the first row, ← and → the second, and all keys are as wide as Esc

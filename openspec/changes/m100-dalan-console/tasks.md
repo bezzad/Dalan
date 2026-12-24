@@ -20,28 +20,28 @@ Each stage is its own milestone and PR. A rule's ID moves to the front of its ti
 
 ## 3. Console core (zero packages)
 - [x] 3.0 The owner's tested C# console as `dalan console` (CON-01, CON-03, CON-04, CON-07, CON-17, CON-19, CON-25 to CON-27): milestone m116; it replaces CON-08 to CON-12, CON-15 and CON-18 (design section 0)
-- [ ] 3.1 Console folder, owner-only modes, README, no leftover temporary file (CON-03, CON-06)
-- [ ] 3.2 Sealed store: AES-GCM, key from DPAPI / Keychain / key file, atomic write, schema and migration (CON-04, CON-05)
-- [ ] 3.3 Audit log in the folder, sealed lines (CON-07)
-- [ ] 3.4 `dalan console`: name the PC site once (done by `dalan console setup`, m117, CON-28), link the PC's bots, `uninstall` removes everything (CON-02, CON-06)
+- [ ] 3.1 Console folder, owner-only modes, README, no leftover temporary file (CON-03, CON-06). Built in m116 (PR #260): folder, modes, no temporary file (CON-03). Missing: README in the folder, `uninstall` (CON-06)
+- [ ] 3.2 Sealed store: AES-GCM, key from DPAPI / Keychain / key file, atomic write, schema and migration (CON-04, CON-05). Built in m116 (PR #260): AES-GCM, DPAPI, key file, atomic write, a newer schema is refused. Missing: Keychain (macOS uses the key file, CON-04), a `*.tmp` of a power cut deleted at start, a test of CON-05
+- [x] 3.3 Audit log in the folder, sealed lines (CON-07): milestone m116, PR #260
+- [ ] 3.4 `dalan console`: name the PC site once (done by `dalan console setup`, m117, CON-28), link the PC's bots, `uninstall` removes everything (CON-02, CON-06). Missing: linking the PC's bots, `uninstall`
 - [x] 3.5 Turn it on from Dalan: the Console guide and one command; the agent serves the console (CON-28, CON-29, CLI-162): milestone m117
 
 ## 4. Console access
 - [x] 4.1 Outer gates: dropped, the tested console's `auth proxy|dalan` instead (CON-25, CON-26, m116)
 - [x] 4.2 Console passkey: dropped (design section 0)
 - [x] 4.3 Console session and recent logins: dropped, the tested console's cookie instead (CON-25)
-- [ ] 4.4 Only a private bot with a passkey; the server sends `console_off`, the agent cuts at once (REL-66, CON-13)
-- [ ] 4.5 Alerts for passkey change and new PC, revoke link (CON-14)
+- [ ] 4.4 Only a private bot with a passkey; the server sends `console_off`, the agent cuts at once (REL-66, CON-13). Missing: `console_off` is in no code
+- [ ] 4.5 Alerts for passkey change and new PC, revoke link (CON-14). Built: the owner hears of a new passkey (SITE-40), the server's door (NTF-18). Missing: the agent never calls it, no `/.console/revoke`
 
 ## 5. Console features
-- [ ] 5.1 SSE with replay of chat events (CON-16); the page and its CSP are the tested console's (CON-25)
+- [x] 5.1 SSE with replay of chat events; the page and its CSP are the tested console's (CON-25): m116 (PR #260) and m156 (PR #373, CON-77). The headers of CON-16 (`Last-Event-ID`, `X-Console`) are replaced by the event number and the CSRF token
 - [x] 5.2 Claude Code chat per project, one token per Claude (CON-17, CON-27): m116
-- [ ] 5.3 Shell: off by default, CLI only, never root, idle close; ConPTY and forkpty by P/Invoke (CON-19 to CON-22)
-- [ ] 5.4 Bot notices: done, waiting for a permission (CON-23)
+- [ ] 5.3 Shell: off by default, CLI only, never root, idle close; ConPTY and forkpty by P/Invoke (CON-19 to CON-22). Built: the shell is on by default since m146 (CON-19), idle close (CON-71), ConPTY and a pty (CON-84), no root on Linux and macOS. Missing: refuse an elevated Windows process, a test of "never root" (CON-20)
+- [ ] 5.4 Bot notices: done, waiting for a permission (CON-23). Missing: not built
 
 ## 6. Security review and release
 - [ ] 6.1 Security review: path traversal, XSS in chat output, auth bypass, CSP, cookie flags, replay (CON-24)
-- [ ] 6.2 Package check: zero packages in the agent; AOT and trim with no warning on every system (CON-01)
+- [x] 6.2 Package check: zero packages in the agent (ARC-06 test); AOT and trim with no warning on every system (CON-01; warnings are errors, `agent-release` builds all six systems): m116, PR #260
 - [ ] 6.3 Beta to about 10 people; stable after zero failures; docs (DESIGN, ARCHITECTURE, PAGES, llms.txt); archive m100
 
 ## 7. Clean up ArcaneBot
