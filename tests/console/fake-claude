@@ -175,7 +175,8 @@ for line in sys.stdin:
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
         continue
     if isinstance(text, str) and (text.startswith("limit notice") or text.startswith("[Console thread] You are a thread") and "hit the wall" in text
-                              or text.startswith("[Console thread] Go on") and "wall again" in text):  # CON-228: a resumed task that hits the limit again
+                              or text.startswith("[Console thread] Go on") and "wall again" in text  # CON-228: a resumed task that hits the limit again
+                              or text.startswith("[Console PR watch]") and "hit the wall" in text):  # CON-446: the watch wakes a done thread at the limit
         # CON-138, CON-139: Claude Code 2.1.337's words when the account is full: a <synthetic> message, then an error result
         out({"type": "assistant", "message": {"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": LIMIT}]},
              "error": "rate_limit", "session_id": sid})
@@ -190,10 +191,16 @@ for line in sys.stdin:
         give = re.search(r"attach (/\S+)", text)  # CON-382: a thread gives a file
         if give and "The thread" not in text and "Attachments" not in text:
             reply += "\n[[console:attachment]] " + json.dumps({"path": give.group(1)})
+        if text.startswith("[Console thread] You are a thread") and (pr := re.search(r"opens pr (\d+)", text)):  # CON-446: it waits for its CI
+            reply += f"\nhttps://github.com/o/r/pull/{pr.group(1)}"
         if "slow work" in text and "The thread" not in text:  # CON-134: a thread that works a while
             time.sleep(4)
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
         out({"type": "result", "subtype": "success", "session_id": sid, "is_error": False, "result": "ok"})
+        if text.startswith("[Console thread] You are a thread") and "background wall" in text:  # CON-446: a background task's end wakes Claude by itself
+            time.sleep(2)
+            out({"type": "assistant", "message": {"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": LIMIT}]}, "error": "rate_limit", "session_id": sid})
+            out({"type": "result", "subtype": "success", "session_id": sid, "is_error": True, "result": LIMIT})
         continue
     if isinstance(text, str) and text.startswith(("[Console PR watch]", "[Console] Attachments")):  # CON-94: the console's message: noted, no tools
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "noted"}]}})

@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
-faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "600")), exit=True)  # the whole run (about 7 minutes now)
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "720")), exit=True)  # the whole run (about 10 minutes now; the CI job ends at 15)
 
 
 def _say_now(add):
@@ -2627,11 +2627,13 @@ serve(d["inbounds"][0]["port"])
         self.run_turn(s)
         first = mine()[-1]
         self.assertEqual((first["token"], first["env_token"]), (TOKEN, TOKEN))
+        before = len(mine())  # 2 when the first message made this chat the main session: its Claude started again (CON-152)
         s.send({"t": "account", "name": "pc"})
         s.until(lambda e: e.get("t") == "state" and e.get("account") == "pc")
         end = time.time() + 10
-        while len(mine()) < 2 and time.time() < end:  # the new process logs itself
+        while len(mine()) <= before and time.time() < end:  # the new process logs itself
             time.sleep(0.05)
+        self.assertGreater(len(mine()), before)
         last = mine()[-1]
         self.assertEqual(last["argv"][last["argv"].index("--resume") + 1], SID)
         self.assertEqual(last["token"], "")
@@ -3369,7 +3371,8 @@ serve(d["inbounds"][0]["port"])
                          "a thread that is still working goes to that thread: use its exact title", "A different topic always gets a new thread",
                          # CON-323: built in, so a console with no memory has them too
                          "Only a thread still at work", "never takes a new task", "Give the task to a new thread with a new title",
-                         "continue is only for a stopped or failed task", "A failed task leaves the queue only by cancel",
+                         "continue is only for a stopped or failed task", "never with a timer or reminder of your session",  # CON-446
+                         "A failed task leaves the queue only by cancel",
                          "cancel it and close its thread", "waits for the owner's answer in its own chat",
                          "The [[console:remember]] line is only for the owner's own rules",
                          "remove the git worktrees and temporary branches you made"):  # CON-328
@@ -4979,6 +4982,191 @@ serve(d["inbounds"][0]["port"])
             time.sleep(8)
             self.assertEqual(self.go_ons(), [])
             self.assertEqual(self.threads_of(main, h)["Wall"]["state"], "cancelled")
+        finally:
+            self.resume_end(s, main)
+
+    # -- CON-446: a limit in a turn after the thread's task was done ---------------------------------------------------------
+    def limited_after_done(self, main, h, s, n, *more, title="Wall", worker="fu"):
+        """`title` ends its task with the pull request n, then the PR watch wakes it and that turn hits the limit."""
+        self.assertEqual(cli("prs", "interval", "1")[0], 0)
+        self.addCleanup(cli, "prs", "interval", "60")
+        self.pr(n, checks=[("build", None)], title="hit the wall")
+        s.send({"t": "send", "id": f"fu{n}", "text": self.say("Go.", self.hand(title, f"worker {worker}{n} opens pr {n}"), *more)})
+        self.wait_threads(main, h, lambda t: t.get(title, {}).get("state") == "done" and [p["state"] for p in t[title]["prs"]] == ["pending"])
+        self.pr(n, checks=[("build", "SUCCESS")], title="hit the wall")
+        return self.wait_threads(main, h, lambda t: t[title]["state"] == "limited")[title]
+
+    # Rule: CON-446
+    # Rule: CON-327
+    def test_a_limit_in_a_turn_after_the_task_was_done_pauses_the_thread_and_it_goes_on_once(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 25), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            wall = self.limited_after_done(main, h, s, 41, self.hand("Slow", "worker fs41 wait 8"), self.hand("Next", "worker fn41", after=["Wall", "Slow"]))
+            self.assertGreaterEqual(datetime.fromisoformat(wall["limited_until"]).timestamp(), int(t0 + 25))  # the card's time
+            self.assertEqual([k["state"] for k in wall["tasks"]], ["done", "limited"])
+            told = self.wait_told('The thread "Wall" hit the usage limit')
+            self.assertIn("goes on by itself after the reset", told[0])
+            self.assertIn('- limited: "Wall"', told[0])
+            # a second message meets the same limit: kept too, and told no second time
+            self.pr(41, checks=[("build", None)], title="hit the wall")
+            self.wait_threads(main, h, lambda t: t["Wall"]["prs"][0]["state"] == "pending")
+            self.pr(41, checks=[("build", "FAILURE")], title="hit the wall")
+            self.wait_threads(main, h, lambda t: t["Wall"]["prs"][0]["state"] == "failure")
+            # the finished prerequisite stays finished: its dependant starts while Wall is paused, once
+            t = self.wait_threads(main, h, lambda t: t["Next"]["state"] == "done")
+            self.assertEqual((t["Wall"]["state"], self.go_ons()), ("limited", []))
+            self.assertLess(time.time(), t0 + 25)
+            USAGE["5h"] = (0, t0 + 25 + 5 * 3600)  # it resets
+            t = self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=45)
+            time.sleep(3)  # more looks: still one continuation
+            self.assertEqual(len(self.go_ons()), 1)
+            self.assertIn("CI passed", self.go_ons()[0])  # what the limit swallowed
+            self.assertIn("CI failed: build", self.go_ons()[0])
+            self.assertEqual((t["Wall"]["sid"], [k["state"] for k in t["Wall"]["tasks"]]), (wall["sid"], ["done", "done"]))
+            self.assertEqual(len(self.thread_starts()), 3)  # Wall, Slow and Next, each once
+            self.assertEqual(len(self.console_told('The thread "Wall" hit the usage limit')), 1)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-446
+    # Rule: CON-228
+    def test_a_pause_after_a_done_task_survives_a_restart(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 18), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            wall = self.limited_after_done(main, h, s, 42)
+            transcript(wall["sid"], WORK, "worker fu42")
+        finally:
+            s.close()
+        self.srv.terminate(); self.srv.wait(10)
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        try:
+            h, _ = self.login()
+            time.sleep(1)
+            self.assertEqual((self.threads_of(main, h)["Wall"]["state"], self.go_ons()), ("limited", []))
+            USAGE["5h"] = (0, t0 + 18 + 5 * 3600)
+            t = self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=45)
+            time.sleep(2)
+            self.assertEqual((len(self.go_ons()), t["Wall"]["sid"]), (1, wall["sid"]))
+            self.assertIn("CI passed", self.go_ons()[0])
+        finally:
+            self.resume_end(None, main)
+
+    # Rule: CON-446
+    # Rule: CON-324
+    def test_with_the_switch_off_a_paused_thread_goes_on_by_continue_and_takes_a_task(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 15), (10, t0 + 86400)
+        work = {"name": "work", "folders": [str(WORK)]}
+        self.post("/api/settings", {"projects": [{**work, "auto_resume": False}]})
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            wall = self.limited_after_done(main, h, s, 43)
+            told = self.wait_told('The thread "Wall" hit the usage limit')
+            self.assertIn("Automatic resume is off", told[0])
+            self.assertNotIn("by itself after the reset", told[0])
+            USAGE["5h"] = (0, t0 + 15 + 5 * 3600)
+            time.sleep(max(0, t0 + 18 - time.time()))
+            self.assertEqual((self.go_ons(), self.threads_of(main, h)["Wall"]["state"]), ([], "limited"))
+            # a new task with its title goes to it, never to "Wall (2)"
+            s.send({"t": "send", "id": "fo43", "text": self.say("More.", self.hand("Wall", "worker fu43 more work"), self.control("Wall", "continue"))})
+            self.wait_told('"Wall" is queued again')
+            t = self.wait_threads(main, h, lambda t: [k["state"] for k in t["Wall"]["tasks"]] == ["done"] * 3, timeout=45)
+            self.assertEqual((set(t), t["Wall"]["sid"]), ({"Wall"}, wall["sid"]))
+            self.assertEqual(len(self.go_ons()), 1)
+            self.assertIn("CI passed", self.go_ons()[0])
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-446
+    def test_the_owners_message_at_the_limit_goes_on_on_the_account_setup_names(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 4 * 3600), (10, t0 + 86400)  # rs1 stays full for hours
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        w = None
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "ow1", "text": self.say("Go.", self.hand("Wall", "worker fo44"))})
+            wall = self.wait_threads(main, h, lambda t: t.get("Wall", {}).get("state") == "done")["Wall"]
+            w, _, _ = self.chat(sid=wall["sid"], account="rs1", engine="claude", model="default")
+            w.until(lambda e: e.get("t") == "state")
+            w.send({"t": "send", "id": "ow2", "text": "limit notice: is the wall blue?"})
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "limited")
+            self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})
+            s.send({"t": "send", "id": "ow3", "text": self.say(self.control("Wall", "setup", account="rs2"))})
+            t = self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=45)
+            self.assertEqual((t["Wall"]["account"], t["Wall"]["sid"], len(self.go_ons())), ("rs2", wall["sid"], 1))
+            self.assertIn("is the wall blue?", self.go_ons()[0])
+        finally:
+            if w is not None:
+                w.close()
+            self.resume_end(s, main)
+            self.post("/api/accounts/remove", {"name": "rs2"})
+            self.post("/api/restart", {})  # forget rs1's "full for hours" in the usage minute cache
+
+    # Rule: CON-446
+    def test_a_background_task_that_wakes_a_done_thread_at_the_limit_pauses_it(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 12), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_thread(main, h, s, self.hand("Wall", "worker fb45 background wall"))
+            self.wait_told('The thread "Wall" hit the usage limit')
+            USAGE["5h"] = (0, t0 + 12 + 5 * 3600)
+            self.wait_threads(main, h, lambda t: t["Wall"]["state"] == "done", timeout=45)
+            time.sleep(2)
+            self.assertEqual(len(self.go_ons()), 1)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-446
+    def test_a_stopped_cancelled_or_closed_thread_is_never_paused_again(self):
+        main = self.resume_setup()
+        t0 = time.time()
+        USAGE["5h"], USAGE["7d"] = (100, t0 + 24), (10, t0 + 86400)
+        s, h, _ = self.chat(sid=main, account="rs1", engine="claude", model="default")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            self.limited_after_done(main, h, s, 46, self.hand("Halt", "worker fh46 wait 60"), self.hand("Shut", "worker fc46"))
+            act = lambda title, action: self.post("/api/threads/control", {"sid": main, "title": title, "action": action})
+            act("Wall", "cancel")  # its pause is dropped; its done task stays done
+            t = self.wait_threads(main, h, lambda t: t["Halt"]["state"] == "working" and t["Halt"]["sid"] and t["Shut"]["state"] == "done")
+            self.assertEqual([k["state"] for k in t["Wall"]["tasks"]], ["done", "cancelled"])
+            act("Halt", "stop")
+            act("Shut", "close")
+            self.wait_threads(main, h, lambda t: t["Halt"]["state"] == "stopped")
+            for title in ("Halt", "Shut"):  # the owner writes in it, at the limit: nothing of it goes on by itself
+                transcript(t[title]["sid"], WORK, title)
+                w, _, _ = self.chat(sid=t[title]["sid"], account="rs1", engine="claude", model="default")
+                w.until(lambda e: e.get("t") == "state")
+                w.send({"t": "send", "id": "nr" + title, "text": "limit notice " + title})
+                w.until(lambda e: e.get("t") == "done")
+                w.close()
+                self.assertIn("Nothing of it goes on by itself", self.wait_told(f'The thread "{title}" hit the usage limit')[0])
+            self.assertLess(time.time(), t0 + 24)
+            USAGE["5h"] = (0, t0 + 24 + 5 * 3600)
+            time.sleep(max(0, t0 + 28 - time.time()))
+            self.assertEqual(self.go_ons(), [])
+            t = self.threads_of(main, h)
+            self.assertEqual({k: v["state"] for k, v in t.items()}, {"Wall": "cancelled", "Halt": "stopped", "Shut": "done"})
         finally:
             self.resume_end(s, main)
 

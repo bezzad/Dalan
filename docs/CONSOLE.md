@@ -149,7 +149,7 @@ settings tasks share one thread, a photo upload task gets its own; a new task on
 that thread (Claude uses the same title), another topic gets a new one. Only a thread at work (running, waiting for an
 answer or a permission, or queued) takes a new task; a done, stopped, failed, cancelled or closed thread never does, because
 opening it again reads its old history and repeats old decisions (CON-323). If the main session still names one, the
-console gives the task to a new thread `Title (2)` and tells it (CON-324). Continue is only for a stopped or failed task;
+console gives the task to a new thread `Title (2)` and tells it (CON-324). Continue is only for a stopped or failed task, or one a limit paused;
 a failed task leaves the queue by Cancel; a stopped task that will not go on is cancelled and its thread closed. These rules
 are built into the console (Claude and Codex), never only in the owner's memory: `[[console:remember]]` is for the owner's
 own rules. Each thread is told to remove the git worktrees and temporary branches it made when its task ends
@@ -315,7 +315,11 @@ After idle time, an account switch or a full account, the whole chat is read aga
   errors show as one red note, never as Claude's answer; they stay out of carries, the other engine's context and a
   thread's result, and `/compact` is told to leave them out. A thread stopped by the limit says "Usage limit reached ·
   resets 14:30" on its card; its main session is not sent the limit text, only one line that the thread hit the limit
-  of its account, with the reset time, once per pause (CON-327).
+  of its account, with the reset time and what comes next, once per pause (CON-327). A limit in a later turn, after the
+  thread's task was done (the PR watch, a background task or your own message woke it), pauses the thread too: the turn is kept
+  as a new task with the messages the limit swallowed and goes on by itself after the reset, or with Continue (CON-446). Not in a
+  thread that was stopped, cancelled or closed: send your message again. The main session is told not to wait with its own timers
+  (CronCreate, ScheduleWakeup), which are lost when a chat nobody watches closes after 30 minutes.
 - **A thread's account** (CON-325 to CON-327, CON-360): a thread prefers its main chat's eligible account when both run the same
   engine (Claude under Claude, Codex under Codex); under a main chat of the other engine it opens on its own engine's
   default account. A thread picked by hand keeps its account. When the owner switches the main chat's account, its
