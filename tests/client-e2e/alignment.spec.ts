@@ -632,9 +632,12 @@ for (const lang of ["en", "fa"] as const) for (const width of [390, 1280]) {
     await expect(dot).toBeVisible();
     await expect(dot).toHaveAttribute("title", /.+/);  // the state in words
     await expect(page.locator("#chat-mark .proj-icon")).toBeVisible();  // the tile is drawn a moment after the title
-    const box = async (s: string) => (await page.locator(s).boundingBox())!;
     const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
-    const [tile, name, d] = [await box("#chat-mark .proj-icon"), await box("#chat-title .title-text"), await box("#chat-state")];
+    // the three boxes in one read: the header is drawn again on each state event, so separate reads can meet a removed part
+    const [tile, name, d] = await page.evaluate(() => ["#chat-mark .proj-icon", "#chat-title .title-text", "#chat-state"].map((s) => {
+      const { x, y, width, height } = document.querySelector(s)!.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
     expect(Math.abs(mid(name) - mid(tile))).toBeLessThanOrEqual(1);
     expect(Math.abs(mid(d) - mid(name))).toBeLessThanOrEqual(1);
     if (lang === "en") { expect(d.x).toBeGreaterThanOrEqual(name.x + name.width - 1); expect(name.x).toBeGreaterThan(tile.x + tile.width - 1); }
