@@ -9,7 +9,7 @@ using static Dalan.Sites.Tests.SitesApp;
 namespace Dalan.Sites.Tests;
 
 /// <summary>SITE-29 to SITE-37, SITE-39 to SITE-42, SITE-54 to SITE-56, AGT-19: a site only its owner opens, with a passkey.</summary>
-public class PasskeyTests(PostgresServer postgres)
+public partial class PasskeyTests(PostgresServer postgres)
 {
     private const string Vault = $"https://vault.{Domain}";
 
