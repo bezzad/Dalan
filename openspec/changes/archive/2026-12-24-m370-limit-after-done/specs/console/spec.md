@@ -58,8 +58,8 @@ console's rules. The rules SHALL be general and part of the console.
 A task (`[[console:thread]]`) whose title names a thread of the main session with no running or queued task SHALL go
 to a new thread titled with the next free `Title (N)` (N from 2), and the main session SHALL be told the new title. Tasks
 of one answer with that title share the new thread. A thread with a running or queued task (also with a question, a
-permission or a limit) takes it as before. `continue` on a thread a limit paused SHALL queue its task to go on; on any other thread
-that runs a task it SHALL do nothing and say why.
+permission or a limit) takes it as before. `continue` SHALL queue a paused task; on any other running task it
+SHALL do nothing and say why.
 
 #### Scenario: A task for a closed thread
 - **GIVEN** the thread `C` was closed
@@ -83,11 +83,9 @@ that runs a task it SHALL do nothing and say why.
 
 ### Requirement: CON-327 The main session hears of a thread's limit, and the card switches it
 When a thread's turn ends on a usage limit, the console SHALL at once tell its main session one line with the thread,
-the account and the reset time, never the limit text, once per pause. The line SHALL say what happens next: it goes on by
-itself after the reset (automatic resume on), it goes on when the account shows room (reset time unknown), it waits for
-`continue` or another account (automatic resume off), or nothing of it goes on (CON-446). The card of a limited, stopped or failed thread
-SHALL have "Switch account and continue": a dialog of its engine's accounts; the pick SHALL move only this thread, kept as
-its own pick, leave the main chat's account and the default as they are, and queue its task to continue.
+the account, the reset time and what really happens next, never the limit text, once per pause. The card of a limited,
+stopped or failed thread SHALL have "Switch account and continue": a dialog of its engine's accounts; the pick SHALL move
+only this thread, kept as its own pick, and queue its task to continue.
 
 #### Scenario: The main session is told
 - **GIVEN** a working thread "Wall" on the account `rs1`
@@ -104,3 +102,5 @@ its own pick, leave the main chat's account and the default as they are, and que
 - **WHEN** the project's automatic resume is off and a thread hits its limit
 - **THEN** the line says automatic resume is off and asks for `continue` after the reset or another account
 - **AND** with it on and a known reset, the line says the thread goes on by itself after the reset
+- **AND** with it on and no known reset, the line says it goes on when the account shows room
+- **AND** when nothing is paused (CON-446), the line says nothing of it goes on by itself
