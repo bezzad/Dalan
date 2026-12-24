@@ -251,7 +251,8 @@ test("CLI-200 CLI-41 CLI-43 CLI-44 CLI-126 CON-38 the words of the guide", async
 test("CLI-162 a command of the dalan program has one definition, and /llms.txt has the same ones", () => {
   const src = new URL("../src/", import.meta.url);
   const written = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".ts") && file !== "appGuide.ts")
-    .flatMap(file => (readFileSync(new URL(file, src), "utf8").match(/["'`][^"'`\n]*dalan (?:login [$<"]|console setup|passkey link|status)/g) ?? []).map(found => `${file}: ${found}`));
+    // A message quoted from a program is no command of ours; the test above holds it to that program's code.
+    .flatMap(file => (readFileSync(new URL(file, src), "utf8").replace(/quote: "[^"\n]*"/g, "").match(/["'`][^"'`\n]*dalan (?:login [$<"]|console setup|passkey link|status)/g) ?? []).map(found => `${file}: ${found}`));
   assert.deepEqual(written, [], "write it once, in appGuide.ts");
   const llms = readFileSync(new URL("../../src/Admin/Dalan.Admin/PublicPages/llms.txt", import.meta.url), "utf8");
   for (const command of ["curl -fsSL {site}/install.sh | sh", "irm {site}/install.ps1 | iex", "dalan login <", "dalan console setup --name <name>", "dalan status", "dalan passkey link", "claude setup-token"]) {

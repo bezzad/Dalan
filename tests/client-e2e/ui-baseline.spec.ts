@@ -48,7 +48,7 @@ const cases: Example[] = [
   { name: "console-guide-pictures", path: "/guide/console", ready: ".flow-beside", cookies: { guest: "1" }, baselineFile: "client/dist/consoleGuideText.js",
     center: ".flow-step:nth-child(8) .flow-beside" },
   { name: "console-guide-help", path: "/guide/console", ready: ".help-item", cookies: { guest: "1" }, baselineFile: "client/dist/consoleGuideText.js",
-    open: ".help-item:nth-of-type(2) summary", center: ".guide-help" },
+    open: ".guide-help:nth-of-type(1) .help-item:nth-of-type(2) summary", center: ".help-item[open]" },
   { name: "login", path: "/dashboard/profile", ready: ".login .card", cookies: { guest: "1" } },
   { name: "authorize", path: "/oauth/authorize", ready: ".consent-page h1" },
   { name: "authorize-app", path: "/oauth/authorize", ready: ".consent-page h1" },
