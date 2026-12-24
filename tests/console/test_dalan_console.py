@@ -5530,6 +5530,55 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertIn('"account_edited"', cli("audit", "200")[1])
         self.post("/api/accounts/remove", {"name": "ed"})
 
+    def check_plan_end(self, api, key):
+        """CON-447: the plan end of one account through its edit request; the account "pl" exists."""
+        plan = lambda st: next((x.get("plan_end"), x.get("plan_repeat"), x["label"]) for x in st[key] if x["name"] == "pl")
+        edit = lambda **body: self.post(f"/api/{api}/edit", {"name": "pl", **body})
+        self.assertEqual(plan(self.state()), ("", "", "Pl"))
+        code, st = edit(plan_end="2027-01-31", plan_repeat="month")
+        self.assertEqual((code, plan(st)), (200, ("2027-01-31", "month", "Pl")))
+        for bad in ({"plan_end": "2027-02-30"}, {"plan_end": "31/01/2027"}, {"plan_end": "1405-10-15"}, {"plan_end": "soon"}, {"plan_repeat": "week"}):
+            self.assertEqual(edit(label="Wrong", **bad)[0], 400, bad)
+        self.assertEqual(plan(self.state()), ("2027-01-31", "month", "Pl"))  # a refused edit changes nothing
+        self.assertEqual(plan(edit(label="New")[1]), ("2027-01-31", "month", "New"))  # not sent: stays
+        self.assertEqual(plan(edit(plan_end="2028-02-29", plan_repeat="year")[1]), ("2028-02-29", "year", "New"))
+        self.assertEqual(plan(edit(plan_repeat="")[1]), ("2028-02-29", "", "New"))
+        edit(plan_repeat="month")
+        self.assertEqual(plan(edit(plan_end="")[1]), ("", "", "New"))  # no date: no repeat
+        self.assertEqual(self.post(f"/api/{api}/edit", {"name": "pc", "plan_end": "2027-01-31"})[0], 400)
+
+    def state(self):
+        return json.loads(self.req("GET", "/api/state", self.login()[0])[2])
+
+    # Rule: CON-447
+    def test_a_claude_account_keeps_its_plan_end_through_a_new_sign_in(self):
+        self.post("/api/accounts/add", {"name": "pl", "label": "Pl", "token": TOKEN})
+        try:
+            self.check_plan_end("accounts", "accounts")
+            self.post("/api/accounts/edit", {"name": "pl", "plan_end": "2027-01-31", "plan_repeat": "year"})
+            _, st = self.post("/api/accounts/add", {"name": "pl", "label": "Again", "token": TOKEN + "x"})
+            a = {x["name"]: x for x in st["accounts"]}["pl"]
+            self.assertEqual((a["plan_end"], a["plan_repeat"], a["label"]), ("2027-01-31", "year", "Again"))
+        finally:
+            self.post("/api/accounts/remove", {"name": "pl"})
+
+    # Rule: CON-447
+    def test_a_codex_account_keeps_its_plan_end(self):
+        self.post("/api/codex-accounts/add", {"name": "pl", "label": "Pl", "way": "key", "key": "sk-proj-" + "p" * 30})
+        try:
+            self.check_plan_end("codex-accounts", "codex_accounts")
+        finally:
+            self.post("/api/codex-accounts/remove", {"name": "pl"})
+
+    # Rule: CON-449
+    def test_the_plan_warning_days_are_checked_and_kept(self):
+        self.assertEqual(self.state().get("plan_warn_days"), 7)
+        for bad in (-1, 61, 1.5, "7"):
+            self.assertEqual(self.post("/api/settings", {"plan_warn_days": bad})[0], 400, bad)
+        for good in (0, 60, 7):
+            self.assertEqual(self.post("/api/settings", {"plan_warn_days": good})[1]["plan_warn_days"], good)
+        self.assertEqual(self.state()["plan_warn_days"], 7)
+
     # Rule: CON-32
     def test_one_session_one_account(self):
         a, b = "a0000000-bbbb-cccc-dddd-eeeeeeeeeeee", "b0000000-bbbb-cccc-dddd-eeeeeeeeeeee"
