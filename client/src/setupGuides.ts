@@ -19,6 +19,7 @@ import {
   botPrompt, botService, devices, follower, guessDevice, guideQuery, keyCommands, sdks, siteCommands, siteName, sitePrompt, tokenCommands,
   type Device, type GuideKind,
 } from "./setupFlow.ts";
+import { siteOpenUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
 
 export interface FlowUser { name: string; username: string | null; builder: BuilderState; admin: boolean; has_phone: boolean }
