@@ -35,7 +35,7 @@ the new csrf token.
 #### Scenario: Signed out during an upload
 - **GIVEN** a photo that is going up
 - **WHEN** the console answers 401
-- **THEN** the page is not reloaded, the tile stays, and the line says "Sign in again" with a button
+- **THEN** the page is not reloaded, the tile stays, and the line says "Sign in again to go on" with a button
 - **AND** after the owner signed in and came back, the photo goes up
 
 #### Scenario: A new csrf token
