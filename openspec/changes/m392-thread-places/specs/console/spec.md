@@ -23,6 +23,10 @@ apart from the running ones, those that wait for work outside (with for what) an
 - **GIVEN** B runs on the only place, A was woken by its CI and C is new
 - **THEN** the queue says running B, ready A and queued C
 
+#### Scenario: Its files
+- **GIVEN** a ready thread that changes `web/` and a more urgent new task on `web/a.css`
+- **THEN** the new task waits for it, for at most `thread_wait_max` seconds (CON-408)
+
 ## MODIFIED Requirements
 
 ### Requirement: CON-404 One resource manager for every project

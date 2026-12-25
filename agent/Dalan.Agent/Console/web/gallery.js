@@ -118,7 +118,8 @@ function renderGallery() {
     // CON-479, CON-480: a thread that waits for work outside, and one whose end is not clear
     card(label("Waiting threads", "تردهای در انتظار"), h("div", { id: "gallery-waits", class: "gallery-threads", inert: true },
       threadCard({ id: "gallery-wait1", state: "outside", waits: "PR #81", title: label("Ship the release", "انتشار نسخه"), tasks: [{ id: "k1", state: "outside" }] }),
-      threadCard({ id: "gallery-wait2", state: "look", title: label("Clean the folder", "مرتب کردن پوشه"), tasks: [{ id: "k2", state: "look" }] }))),
+      threadCard({ id: "gallery-wait2", state: "look", title: label("Clean the folder", "مرتب کردن پوشه"), tasks: [{ id: "k2", state: "look" }] }),
+      threadCard({ id: "gallery-wait3", state: "ready", title: label("Update the docs", "به‌روزرسانی مستندات"), tasks: [{ id: "k3", state: "ready" }] }))),  // CON-484
     // CON-148: the cards under a message, with the approved arrows: a new thread (brand) and one named before (muted)
     card(label("Thread cards", "کارت ترد"), h("div", { class: "gallery-threads" },
       h("div", { class: "msg assistant", dir: "auto" }, label("I split the work into four threads.", "کار را به چهار ترد دادم.")),

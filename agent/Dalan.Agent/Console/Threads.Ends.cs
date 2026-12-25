@@ -12,7 +12,7 @@ static partial class Threads
         "is left, also no open pull request, check, merge or release of it. Do not spend a turn waiting for CI, a merge, a server build or a release. " +
         "No long gh run watch, gh pr checks --watch, sleep or polling loop. When only outside work remains, free your place now by ending your turn with one line " +
         TaskEnd.WaitingMarker + " and a few words for what you wait for, and set no timer: the console watches the pull requests you open and the runs after their " +
-        "merge, and wakes you when they change. Close a pull request you no longer need. With neither line your task is not done.";
+        "merge, and wakes you when they change. For anything else it wakes you from time to time to look once. Close a pull request you no longer need. With neither line your task is not done.";
 
     static readonly string[] WaitFields = ["waits", "wait_told", "background"], DoubtFields = ["wait_told", "unclear", "look"];
     static readonly HashSet<string> Judging = [];  // threads whose ended turn is being judged: still at work for the page
@@ -62,6 +62,7 @@ static partial class Threads
                 var thread = d.O("threads").O(id);
                 var k = TasksOf(thread).First(x => x.Str("id") == task.Str("id"));
                 if (Resting(thread)) QueueWake(thread, k);
+                k.Remove("look_since");  // news: the wait starts again (CON-483)
                 if (k["wake"] is not JsonArray notices) k["wake"] = notices = [];
                 notices.Add((JsonNode)text);
                 thread["updated"] = Sessions.Now;
@@ -81,6 +82,9 @@ static partial class Threads
         thread["state"] = "queued";
     }
 
+    /// <summary>CON-484: a woken task that waits for its place.</summary>
+    static bool Ready(JsonObject k) => k.Str("state") == "queued" && k.ContainsKey("wake_at");
+
     /// <summary>When a thread's last task was over by a done, a cancel or a stop by hand; null when it was not.</summary>
     static double? EndedAt(JsonObject t) => TasksOf(t).LastOrDefault() is { } k
         && (k.Str("state") is "done" or "cancelled" || t.Bool("closed") || (k.Str("state") == "stopped" && k.Str("by").Length > 0)) ? k.Num("ended") : null;
@@ -98,7 +102,7 @@ static partial class Threads
     {
         if (!Resting(Get(id)))
         {
-            if (TasksOf(Get(id)).Any(k => k.Str("state") == "queued" && k.ContainsKey("wake_at"))) return null;
+            if (TasksOf(Get(id)).Any(Ready)) return null;
             return LeaseOf(id);
         }
         cfg = Cfg.Load();
@@ -153,12 +157,15 @@ static partial class Threads
         $"lines at the end: {TaskEnd.DoneMarker} when nothing of it is left, or {TaskEnd.WaitingMarker} and what you wait for.";
 
     /// <summary>CON-479: once per wait, a thread that waits longer than `thread_wait_max` is told to its main session; its paths
-    /// are free then.</summary>
+    /// are free then. CON-483: until then, one that waits for what the console cannot see is woken every `thread_wait_check`
+    /// seconds for one look.</summary>
     public static void WatchWaits(Cfg cfg)
     {
         if (ShuttingDown) return;
         var late = new List<(string Id, string Parent, string Text)>();
+        var looks = new List<string>();
         lock (Gate)
+        {
             foreach (var (id, k) in AllTasks().Where(x => x.Task.Str("state") == "running" && Get(x.Id)?.Str("state") == "outside"
                 && !x.Task.Bool("wait_told") && Sessions.Now - x.Task.Num("waiting_since") >= cfg.ThreadWaitMax).ToList())
             {
@@ -166,6 +173,26 @@ static partial class Threads
                 late.Add((id, Get(id).Str("parent"), $"The thread \"{Get(id).Str("title")}\" still waits for {k.Str("waits")}, for " +
                     $"{Math.Max(1, (long)(Sessions.Now - k.Num("waiting_since")) / 60)} minutes now. It is not done. Look at what it waits for; continue wakes it, cancel drops its task."));
             }
+            foreach (var (id, k) in AllTasks().Where(x => cfg.ThreadWaitCheck > 0 && x.Task.Str("state") == "running" && Get(x.Id)?.Str("state") == "outside"
+                && x.Task.Bool("unseen") && !x.Task.Bool("wait_told") && Sessions.Now - x.Task.Num("started") >= cfg.ThreadWaitCheck).ToList())
+            {
+                Save(id, thread =>
+                {
+                    var task = TasksOf(thread).First(x => x.Str("id") == k.Str("id"));
+                    QueueWake(thread, task);
+                    task["look_since"] = k.Num("waiting_since");  // a look does not start the wait again
+                    task["wake"] = new JsonArray($"{Tag} You wait for {k.Str("waits")}. The console cannot see that. Look once now, with no loop or sleep. " +
+                        $"When it is over, go on with your task; else end your turn again with {TaskEnd.WaitingMarker} and what you wait for.");
+                });
+                looks.Add(id);
+            }
+        }
+        foreach (var id in looks)
+        {
+            Audit.Write("thread_wait_look", ("id", id));
+            Changed(id);
+        }
+        if (looks.Count > 0) Schedule(cfg);
         foreach (var (id, parent, text) in late)
         {
             Audit.Write("thread_wait_long", ("id", id));

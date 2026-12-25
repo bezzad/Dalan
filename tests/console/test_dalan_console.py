@@ -5553,19 +5553,25 @@ serve(d["inbounds"][0]["port"])
             self.resume_end(s, main)
 
     # Rule: CON-479
+    # Rule: CON-408
     def test_a_background_wake_also_waits_for_a_place(self):
         main, s, h = self.ends_setup(thread_max=1)
         try:
             self.play("bg93", {"background": ["build"], "say": "Building.", "then": "Built.\n[[console:done]]"},
                       {"say": "Checked.\n[[console:done]]"})
-            s.send({"t": "send", "id": "bg93", "text": self.say("Go.", self.hand("Build", "worker bg93"),
+            s.send({"t": "send", "id": "bg93", "text": self.say("Go.", self.hand("Build", "worker bg93", touches=["web/"]),
                     self.hand("Busy", "worker busy93 wait 30"))})
             t = self.wait_threads(main, h, lambda t: t.get("Busy", {}).get("state") == "working" and t["Build"]["state"] == "outside")
             sid = t["Build"]["sid"]
             t = self.wait_threads(main, h, lambda t: t["Build"]["state"] in ("done", "ready"))
             self.assertEqual((t["Build"]["state"], len(self.got("bg93"))), ("ready", 1))
+            # CON-408: a more urgent new task on its files does not start in the middle of its work
+            s.send({"t": "send", "id": "same93", "text": self.say("Then.", self.hand("Same files", "worker same93", touches=["web/a.css"], priority="high"))})
+            self.wait_threads(main, h, lambda t: "Same files" in t)
             self.post("/api/threads/control", {"sid": main, "title": "Busy", "action": "cancel"})
-            t = self.wait_threads(main, h, lambda t: t["Build"]["state"] == "done")
+            t = self.wait_threads(main, h, lambda t: t["Build"]["state"] == t["Same files"]["state"] == "done")
+            prompts = [str(x.get("message", {}).get("content", "")) for x in fake_log()]
+            self.assertLess(next(i for i, x in enumerate(prompts) if x == self.got("bg93")[1]), next(i for i, x in enumerate(prompts) if "worker same93" in x and x.startswith("[Console thread] You are")))
             self.assertEqual((t["Build"]["sid"], len(self.got("bg93"))), (sid, 2))
             self.assertIn("background", self.got("bg93")[1])
         finally:

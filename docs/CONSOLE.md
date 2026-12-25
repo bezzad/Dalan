@@ -252,7 +252,11 @@ the merge, no background task. A link it only mentions, and a pull request it cl
 request ends at once. A turn that ends while such work runs outside, or that says `[[console:waiting]]` and for what,
 leaves the thread **Waiting**: not done, no `after` task starts, the main session hears it once. It frees its global and account places
 at once. Workers end the turn instead of polling CI or sleeping. A watch notice queues a continuation in the same
-session. The queue keeps all notices across restarts and checks capacity and path conflicts before sending them.
+session. The queue keeps all notices across restarts and checks capacity and path conflicts before sending them. Until its
+place is free the thread is **Ready** (CON-484): it goes before new tasks of the same priority, and new tasks keep off its
+paths. The queue the main session gets says running, waiting (for what), ready and queued. What the console cannot see, for
+example a site build that no workflow run shows, is looked at from time to time: the thread is woken every
+`thread_wait_check` seconds with one short message, never after `thread_wait_max` (CON-483).
 A waiting thread keeps its `touches` paths for `thread_wait_max`
 (its branch is not merged yet); then the main session is told once that it still waits and the paths are free. The
 console wakes it when the checks of its pull request pass or fail, when it is merged or closed, and when the runs of the
@@ -604,6 +608,7 @@ Defaults:
 | `threads` | true | The main session hands each real task to a thread (CON-122) |
 | `thread_idle` | 900 s | Warn once after this many seconds without worker output. Checked every `resume_tick`. Set to 0 to disable (CON-335) |
 | `thread_wait_max` | 3600 s | How long a thread may wait for work outside before its main session is told once and its paths are free; 1 to 604800 (CON-479) |
+| `thread_wait_check` | 600 s | How often a thread that waits for something the console cannot see is woken for one look, until `thread_wait_max`; 0 disables it, at most 604800 (CON-483) |
 | `thread_max` | 3 | Threads that may work at once; a queued task waits for a place (CON-143) |
 | `network_probe`, `network_interval`, `network_timeout` | HTTPS generate_204 at www.gstatic.com, 10 s, 5 s | Small HEAD through the proxy (must be 2xx), interval and timeout |
 | `network_probe_ai` | claude=https://api.anthropic.com/v1/messages, codex=https://chatgpt.com/backend-api/codex/responses | At most 5 HTTPS addresses, comma separated, that must answer through the route and not refuse it (403, 451) for Connected. `claude=` or `codex=` names the program; without a name an address counts for both. Empty turns this off (CON-437) |

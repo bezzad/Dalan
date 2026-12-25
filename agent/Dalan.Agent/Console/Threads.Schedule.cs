@@ -8,7 +8,7 @@ namespace Dalan.WebConsole;
 static partial class Threads
 {
     static readonly string[] DispatchClears = ["reason", "wait", "wait_why", "reset", "retry_at", "retry", "blocked_by", "avoid", "confirm_room", "next", "limit_told",
-        "waits", "waits_told", "waiting_since", "wait_told", "background", "unclear", "look"];  // CON-479, CON-480
+        "waits", "waits_told", "waiting_since", "wait_told", "unseen", "background", "unclear", "look"];  // CON-479, CON-480
 
     /// <summary>What the scheduler reads about a thread before it takes the lock (session lookups read files).</summary>
     sealed record Look((string Engine, string Account)? Target, string Engine, string Account);
@@ -150,6 +150,8 @@ static partial class Threads
             var states = all.GroupBy(x => x.Task.Str("id")).ToDictionary(g => g.Key, g => g.Count() == 1 ? g.First().Task.Str("state") : "invalid");
             var active = all.Where(x => x.Task.Str("state") == "running").ToList();
             var busy = active.Select(x => x.Id).ToHashSet();
+            // CON-408: a ready thread's work is not merged yet: new tasks keep off its paths for a time. Two ready ones never wait for each other.
+            var ready = all.Where(x => Ready(x.Task) && Sessions.Now - x.Task.Num("wake_at") < cfg.ThreadWaitMax).ToList();
             var (count, paidCount) = Reservations(cfg, pool, now, active);
             var waiters = all.Where(x => x.Task.Str("state") == "queued").SelectMany(x => x.Task.Strings("after")).CountBy(x => x).ToDictionary();
             var heads = all.Where(x => x.Task.Str("state") == "queued" && !busy.Contains(x.Id))
@@ -183,7 +185,7 @@ static partial class Threads
                 if (Time(k.Str("retry_at")) > now) continue;
                 if (Live(id, t.Str("sid"))?.Busy == true) continue;  // the owner talks with it in its chat: the task starts after that turn
                 if (count >= cfg.ThreadSlots) { if (Wait(id, k, "slots")) changes.Add(id); continue; }
-                if (Conflict(t, k, active)) { if (Wait(id, k, "conflict")) changes.Add(id); continue; }
+                if (Conflict(t, k, Ready(k) ? active : active.Concat(ready))) { if (Wait(id, k, "conflict")) changes.Add(id); continue; }
                 if (!CandidateFor(cfg, t, k, look, pool, models, out var match, out var why, k.Bool("confirm_room"), k.Str("avoid")))
                 {
                     if (why == "capacity" ? Wait(id, k, "capacity", pool.NextReset(), pool.Describe()) : Wait(id, k, "refused", null, why)) changes.Add(id);
