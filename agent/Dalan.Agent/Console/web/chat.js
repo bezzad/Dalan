@@ -2308,9 +2308,10 @@ async function packTrip() {
   let id = null;
   if (S.files.length) {
     id = uploadId();
-    const kept = S.files.map(({ name, kind, thumb, image, link, failed, file }) => ({ name, kind, thumb, image, link, failed, file }));
     const waiting = new Set(Object.values(freshTrips()).map((trip) => trip.files));
     try {
+      const kept = await Promise.all(S.files.map(async ({ name, kind, thumb, image, link, failed, file }) =>  // its bytes: WebKit does not always keep a File
+        ({ name, kind, thumb, image, link, failed, file: file && { name: file.name, type: file.type, bytes: await file.arrayBuffer() } })));
       await tripFiles("readwrite", (box) => {
         const keys = box.getAllKeys();
         keys.onsuccess = () => keys.result.filter((k) => k !== id && !waiting.has(k)).forEach((k) => box.delete(k));
@@ -2346,7 +2347,10 @@ async function takeTrip() {
   if (!trip) return null;
   let files = [];
   if (trip.files) {
-    try { files = await tripFiles("readwrite", (box) => { const got = box.get(trip.files); box.delete(trip.files); return got; }) || []; } catch { /* the text still comes back */ }
+    try {
+      files = await tripFiles("readwrite", (box) => { const got = box.get(trip.files); box.delete(trip.files); return got; }) || [];
+      for (const f of files) if (f.file) f.file = new File([f.file.bytes], f.file.name, { type: f.file.type });
+    } catch { /* the text still comes back */ }
   }
   delete trips[tripName()]; store.set("trips", trips);
   return { ...trip, files };
