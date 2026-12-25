@@ -412,7 +412,7 @@ A passkey SHALL be added only with a link from `POST /api/sites/passkeys/links` 
 - **THEN** the registration fails with 400 `link_used_or_expired` and no passkey is saved
 
 ### Requirement: SITE-32 The passkey session
-A login SHALL set the cookie `__Host-dalan_passkey`: host-only, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, alive `Sites:PasskeyLoginHours` (start 12), protected by ASP.NET Core Data Protection, with the site, the passkey and the time of the check. It SHALL count only on its site and only while its passkey exists.
+A login SHALL set the cookie `__Host-dalan_passkey`: host-only, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, alive `Sites:PasskeyLoginHours` (start 24) from the passkey check, however often it is used, protected by ASP.NET Core Data Protection, with the site, the passkey and the time of the check. It SHALL count only on its site and only while its passkey exists.
 
 #### Scenario: The cookie of another site
 - **WHEN** the session cookie of `vault` is sent to `diary`, a site of the same owner
@@ -421,6 +421,11 @@ A login SHALL set the cookie `__Host-dalan_passkey`: host-only, `HttpOnly`, `Sec
 #### Scenario: The cookie
 - **WHEN** a login succeeds
 - **THEN** the `Set-Cookie` of `__Host-dalan_passkey` has `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` and no `Domain`
+
+#### Scenario: A day later
+- **GIVEN** a session that is used all day
+- **WHEN** 24 hours have passed since the passkey check
+- **THEN** it opened the site until then, and the next page load is sent to `/.dalan/passkey`
 
 ### Requirement: SITE-33 Revoke every passkey
 `GET /api/sites/passkeys` SHALL list the caller's passkeys (id, name, created, last used). `DELETE /api/sites/passkeys/{id}` SHALL remove one and `DELETE /api/sites/passkeys` all of them and every unused link. Every session made with a removed passkey SHALL end at once.
