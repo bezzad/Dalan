@@ -327,10 +327,10 @@ createServer((request, response) => {
     response.writeHead(request.method === "POST" && path.endsWith("/domains") ? 201 : 200, { "Content-Type": "application/json" }).end(JSON.stringify(domain));
     return;
   }
-  // ADM-36: the pictures of the public showcase.
-  const showcase = showcasePicture(path);
+  // ADM-41, REL-73: the pictures of the public showcase.
+  const showcase = showcasePicture(path, new URL(request.url, appOrigin).searchParams.get("lang"));
   if (showcase) {
-    response.writeHead(200, { "Content-Type": "image/webp" }).end(showcase);
+    response.writeHead(200, { "Content-Type": showcase.type }).end(showcase.bytes);
     return;
   }
   if (path.startsWith("/api/") && /(^|; )guest=1/.test(request.headers.cookie ?? "")) {

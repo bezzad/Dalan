@@ -1,7 +1,7 @@
-// Rules: CLI-192, CLI-197
+// Rules: CLI-192, CLI-197, CLI-213
 import { expect, test } from "@playwright/test";
 import { builtFixture as item } from "./built-fixture";
-import { showcaseEntries } from "./showcase-fixture.mjs";
+import { showcaseEntries, showcaseListed } from "./showcase-fixture.mjs";
 
 // The app's service worker answers the JSON itself, past page.route.
 test.use({ serviceWorkers: "block" });
@@ -70,7 +70,7 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
       await expect(button).toHaveAttribute("target", "_blank");
       await expect(button).toHaveAttribute("rel", "noopener noreferrer");
       const image = card.locator("img");
-      await expect(image).toHaveAttribute("src", /^\/api\/public\/showcase\/\d+\/picture\?v=\d+$/);
+      await expect(image).toHaveAttribute("src", /^\/api\/public\/showcase\/\d+\/picture\?v=\d+(&lang=(fa|en))?$/);
       await expect(image).toHaveAttribute("alt", /\S/);
       expect(await image.evaluate(async (img: HTMLImageElement) => {
         await img.decode();
@@ -85,7 +85,7 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
 test("CLI-197 a foreign picture or a bad address is not drawn; sign-in apps and bots stay", async ({ page }) => {
   const [site] = showcaseEntries;
   await page.route("**/api/public/showcase", route => route.fulfill({ json: { entries: [
-    { ...site, picture: "//other.example/image.webp" }, { ...site, address: "javascript:alert(1)" }, { ...site, address: "http://plain.example" },
+    { ...site, fa: { ...site.fa, picture: "//other.example/image.webp" }, en: { ...site.en, picture: "//other.example/image.webp" } }, { ...site, address: "javascript:alert(1)" }, { ...site, address: "http://plain.example" },
   ] } }));
   await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [item] }));
   await page.goto("/showcase");
@@ -127,12 +127,66 @@ for (const lang of ["en", "fa"] as const) {
     const card = games.locator("article");
     await expect(card).toHaveCount(1);
     await expect(card.locator(".label, .badge")).toHaveCount(0);
-    await expect(card.locator("img")).toHaveAttribute("src", "/api/public/showcase/3/picture?v=1");
+    await expect(card.locator("img")).toHaveAttribute("src", `/api/public/showcase/3/picture?v=2&lang=${lang}`);
     const play = card.locator("a.button.out");
     await expect(play).toHaveText(fa ? "شروع بازی" : "Play");
     await expect(play).toHaveAttribute("href", "https://valorians.ir");
     await expect(play).toHaveAttribute("rel", "noopener noreferrer");
     await page.setViewportSize({ width: 320, height: 740 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+/** The address and the text of a picture, and that it is loaded. */
+const shown = (image: import("@playwright/test").Locator) => image.evaluate(async (img: HTMLImageElement) => {
+  await img.decode();
+  return { src: img.getAttribute("src"), alt: img.alt };
+});
+
+for (const width of [390, 1280]) {
+  test(`CLI-213 each language has its picture and text, and switching the language moves nothing (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(() => localStorage.setItem("dalan.lang", "fa"));
+    await page.goto("/showcase");
+    const [levelwise, hubertus, valorians] = showcaseEntries;
+    const image = (group: string, at = 0) => page.locator(`.showcase-${group} img`).nth(at);
+    const see = async (lang: "fa" | "en") => {
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      expect(await shown(image("sites"))).toEqual({ src: `/api/public/showcase/1/picture?v=2&lang=${lang}`, alt: levelwise[lang].alt });
+      expect(await shown(image("games"))).toEqual({ src: `/api/public/showcase/3/picture?v=2&lang=${lang}`, alt: valorians[lang].alt });
+      // One picture for both languages, with the text of the page's language.
+      expect(await shown(image("sites", 1))).toEqual({ src: "/api/public/showcase/2/picture?v=1", alt: hubertus[lang].alt });
+      const box = (await image("sites").boundingBox())!;
+      return [Math.round(box.width), Math.round(box.height)];
+    };
+    const before = await see("fa");
+    await page.locator("header.site button.lang").click();
+    expect(await see("en")).toEqual(before);
+    expect(Math.abs(before[1]! - before[0]! * 600 / 1088)).toBeLessThanOrEqual(2);
+  });
+}
+
+test("CLI-213 the picture keeps its room before it is loaded", async ({ page }) => {
+  await page.route("**/api/public/showcase/*/picture*", route => route.abort());
+  await page.goto("/showcase");
+  const box = (await page.locator(".showcase-sites img").first().boundingBox())!;
+  expect(Math.abs(box.height - box.width * 600 / 1088)).toBeLessThanOrEqual(2);
+});
+
+for (const lang of ["fa", "en"] as const) {
+  test(`CLI-213 a bot shows the picture of the page's language, else its icon or first letter (${lang})`, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem("dalan.lang", value), lang);
+    const [weather, , news] = showcaseListed.bots;
+    await page.route("**/api/showcase?*", route => route.fulfill({ json: { categories: ["tools"], bots: [
+      weather, news, { ...news, id: 45, name: "Foreign", fa: { picture: "//other.example/a.png", alt: "x" }, en: { picture: "//other.example/a.png", alt: "x" } },
+    ] } }));
+    await page.goto("/showcase");
+    const faces = page.locator(".bots.showcase .avatar");
+    await expect(faces).toHaveCount(3);
+    await expect(faces.nth(0)).toHaveText("W");
+    await expect(faces.nth(2)).toHaveText("F");
+    expect(await shown(faces.nth(1))).toEqual({ src: `/api/showcase/43/picture?v=1&lang=${lang}`, alt: news[lang].alt });
+    const size = async (at: number) => { const box = (await faces.nth(at).boundingBox())!; return [box.width, box.height]; };
+    expect(await size(1)).toEqual(await size(0));
   });
 }
