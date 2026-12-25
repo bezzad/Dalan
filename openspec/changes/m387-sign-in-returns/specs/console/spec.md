@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CON-474 The end of the sign-in leads to the login
-When the sign-in is over the console's page SHALL go to the passkey page of its own address by itself, once, and come back to the same view after it, whatever the page was doing: a call, a message, an upload, a terminal or an event stream. Only the gate's redirect to that page SHALL count as the end; no answer, a 5xx, an offline computer or a refusal by the console itself SHALL never lead there. The way back SHALL be a path of the same address. A hidden page SHALL wait until it is seen. When only the console's own cookie is over, the page SHALL renew it and go on without loading again. On `localhost`, with no Dalan in front (CON-471), the page SHALL load itself again.
+When the sign-in is over the console's page SHALL go to the passkey page of its own address by itself, once, and come back to the same view after it, whatever it was doing. Only the gate's redirect to that page SHALL count as the end; no answer, a 5xx, an offline computer or a refusal by the console itself SHALL never lead there. The way back SHALL be a path of the same address. A hidden page SHALL wait until it is seen.
 
 #### Scenario: An open chat
 - **GIVEN** an open chat on a phone, with nobody pressing anything
@@ -28,11 +28,6 @@ When the sign-in is over the console's page SHALL go to the passkey page of its 
 - **WHEN** the passkey is cancelled
 - **THEN** the passkey page stays, with no loop
 
-#### Scenario: Only the console's cookie is over
-- **GIVEN** a passkey session that is still good
-- **WHEN** the owner sends a message and the console answers 401
-- **THEN** the page is not loaded again, and the message is taken once
-
 ### Requirement: CON-475 The box survives the login
 When the page goes to the login (CON-474) it SHALL keep the open chat, the typed text, the reply line, the files and a message that is on its way or held (CON-465), and give them back after it. A message on its way SHALL be taken once: it goes again with the same id, and not when the chat already shows it. What was kept SHALL be removed as the page comes back and by Sign out.
 
@@ -52,6 +47,19 @@ When the page goes to the login (CON-474) it SHALL keep the open chat, the typed
 #### Scenario: Files
 - **WHEN** the session ends with a photo in the box, up or still going up
 - **THEN** after the passkey the photo is in the box, goes up if it was not up, and goes with the message
+
+### Requirement: CON-476 The console's own cookie never asks for a passkey
+When only the console's own cookie is over (`cookie_ttl`), the page SHALL renew it and go on without loading again. On `localhost`, with no Dalan in front (CON-471), the page SHALL load itself again and never go to a passkey page.
+
+#### Scenario: Only the console's cookie is over
+- **GIVEN** a passkey session that is still good
+- **WHEN** the owner sends a message and the console answers 401
+- **THEN** the page is not loaded again, and the message is taken once
+
+#### Scenario: With no Dalan
+- **GIVEN** a console opened with `console open`
+- **WHEN** its cookie is over
+- **THEN** the page loads again and shows how to log in
 
 ## MODIFIED Requirements
 

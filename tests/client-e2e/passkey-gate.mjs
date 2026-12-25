@@ -6,9 +6,10 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const worlds = new Map();
 const nameOf = request => /(?:^|; )gate=([\w-]+)/.exec(request.headers.cookie ?? "")?.[1];
 /** out: the passkey session is over; old: only the console's own cookie is; status: every answer is this; slow: ms before the
- *  passkey page; alone: a console with no Dalan (401 for all); mute: a message is taken but its ack is lost; stuck: uploads fail. */
+ *  passkey page; alone: a console with no Dalan (401 for all); mute: a message is taken but its ack is lost; stuck: uploads fail;
+ *  hang: a request is never answered, not even later, like one a phone left behind when it slept. */
 function worldOf(name) {
-  if (!worlds.has(name)) worlds.set(name, { out: false, old: false, status: 0, slow: 0, alone: false, mute: false, stuck: false,
+  if (!worlds.has(name)) worlds.set(name, { out: false, old: false, status: 0, slow: 0, alone: false, mute: false, stuck: false, hang: false,
     csrf: "c1", taken: [], got: [], pages: 0, logins: 0, uploads: 0, returns: [], streams: new Set() });
   return worlds.get(name);
 }
@@ -29,6 +30,7 @@ export function gateAnswer(request, response, path, state) {
       delete change.drop; Object.assign(w, change); json(response, {});
     });
   }
+  if (w.hang) return true;
   if (path === "/.dalan/passkey" && get) {
     if (request.headers["sec-fetch-mode"] === "navigate") { w.pages++; w.returns.push(new URL(request.url, "http://x").searchParams.get("r")); }
     if (!w.slow) return false;

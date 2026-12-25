@@ -1,4 +1,4 @@
-// Rules: CON-466, CON-474, CON-475
+// Rules: CON-466, CON-474, CON-475, CON-476
 // m387: the passkey session ends while the console is open. The gate is the test server's (passkey-gate.mjs) and the login is
 // Dalan's own page and script; only the browser's passkey is a stand-in that always answers (or is always cancelled).
 import { expect, test, type Page } from "@playwright/test";
@@ -95,6 +95,18 @@ test("CON-474 a page in the background waits, and goes to the login when the own
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: false, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await back(page, 5000);
   await opened(page);
+});
+
+test("CON-474 calls that hang after the phone slept do not keep the page from the login", async ({ page }) => {
+  await start(page);
+  await change(page, { out: true, hang: true });
+  await page.locator("#input").fill("are you there?");
+  await submit(page);
+  await page.waitForTimeout(3000);
+  await change(page, { hang: false });
+  await back(page, 25_000);
+  await opened(page);
+  await takenOnce(page, "are you there?");
 });
 
 test("CON-475 typed text comes back to the box of the same chat, and nothing is sent", async ({ page }) => {
@@ -242,7 +254,7 @@ test("CON-474 no connection and a stopped computer are not the end of the sign-i
   await expect(page.locator("#input")).toHaveValue("not lost");
 });
 
-test("CON-474 only the console's own cookie is over: no reload, and the message is taken once", async ({ page }) => {
+test("CON-476 only the console's own cookie is over: no reload, and the message is taken once", async ({ page }) => {
   await start(page);
   await change(page, { old: true });
   await page.locator("#input").fill("after half a day");
@@ -252,7 +264,7 @@ test("CON-474 only the console's own cookie is over: no reload, and the message 
   expect(await world(page)).toMatchObject({ pages: 0, logins: 0 });
 });
 
-test("CON-474 with no Dalan in front the page loads itself again and never asks for a passkey", async ({ page }) => {
+test("CON-476 with no Dalan in front the page loads itself again and never asks for a passkey", async ({ page }) => {
   await start(page);
   await change(page, { alone: true });
   await expect(page.locator("body")).toContainText("console open", { timeout: 20_000 });
