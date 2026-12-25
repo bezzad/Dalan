@@ -53,7 +53,8 @@ step console 'bash tests/delivery/console_smoke_test.sh "$work/console" linux-x6
   DALAN_BIN="$work/agent/dalan" CONSOLE_BIN="$work/console/console" tests/console/run'
 step specs 'npx --yes @fission-ai/openspec@2.1.0 validate --all --strict'
 step rules 'bash scripts/check-rules.sh && bash tests/scripts/check_rules_test.sh && bash tests/delivery/ci_workflow_test.sh &&
-  bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh && bash tests/delivery/pr_merge_test.sh'
+  bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh && bash tests/delivery/pr_merge_test.sh &&
+  bash tests/delivery/console_freeze_test.sh && bash scripts/console-freeze.sh'
 # The agent release (GitHub only, with the secret) also signs the agent files with scripts/sign-agent.sh (DEL-11).
 step deploy-scripts 'bash tests/deploy/deploy_test.sh && bash tests/deploy/agent_deploy_test.sh && bash tests/deploy/setup_test.sh && bash tests/deploy/backup_test.sh &&
   bash tests/deploy/drill_test.sh && bash tests/deploy/pull_deploy_test.sh && bash tests/deploy/units_test.sh && bash tests/deploy/wildcard_cert_test.sh &&

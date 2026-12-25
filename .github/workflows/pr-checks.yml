@@ -44,6 +44,9 @@ jobs:
         run: |
           git diff --name-only origin/main...HEAD | tee changed.txt
           bash scripts/ci-scope.sh < changed.txt | tee -a "$GITHUB_OUTPUT"
+      # DEL-24: here, so a change of the frozen console code stops before any machine builds it.
+      - name: The console's code is frozen
+        run: bash scripts/console-freeze.sh
 
   # Builds once. The tests use these files; nothing builds again.
   build:
@@ -237,6 +240,7 @@ jobs:
           bash tests/delivery/install_script_test.sh
           bash tests/delivery/sign_agent_test.sh
           bash tests/delivery/pr_merge_test.sh
+          bash tests/delivery/console_freeze_test.sh
 
       - name: Deploy script tests
         run: |

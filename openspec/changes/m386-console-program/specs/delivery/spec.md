@@ -81,3 +81,18 @@ For a change of the Agent part `pr-checks` SHALL build the program `console` (CO
 #### Scenario: A change that only the separate console breaks
 - **WHEN** a pull request makes `console` answer another way than `dalan console`
 - **THEN** its job in `pr-checks` fails, and so does **Result**
+
+### Requirement: DEL-24 The console's code is frozen
+`pr-checks` SHALL fail for a pull request that changes the console's code in this repository (`agent/Dalan.Agent/Console/`, `agent/Dalan.Console/`, `tests/console/`; not their `.md` files), before any part is built, and SHALL name the files and the way to lift the freeze. A line `Console-Unfreeze: <why>` in a commit message of the pull request SHALL lift it for that pull request only.
+
+#### Scenario: A usual change
+- **WHEN** a pull request changes `agent/Dalan.Agent/Console/Chat.cs`
+- **THEN** `pr-checks` fails and names the file, and `scripts/pr-merge.sh` does not merge it
+
+#### Scenario: An urgent fix
+- **WHEN** a commit of that pull request has the line `Console-Unfreeze: the terminal does not open`
+- **THEN** the check passes, shows the reason, and asks for the same fix in the console's own repository
+
+#### Scenario: The next pull request
+- **WHEN** that fix is merged and another pull request changes the console with no such line
+- **THEN** `pr-checks` fails
