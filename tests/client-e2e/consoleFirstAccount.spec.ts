@@ -16,7 +16,8 @@ async function open(page: Page, { lang = "en" as Lang, theme = "light" as Theme,
   await page.addInitScript(([l, th]) => { localStorage.setItem("dalan.lang", l); localStorage.setItem("dalan.theme", th); }, [lang, theme]);
   await page.route("**/console/api/state", async route => {
     const body = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...body, signed_in: { claude: false, codex: false }, accounts: [PC], codex_accounts: [{ ...PC, ready: true }], default_account: "pc", default_codex_account: "pc", ...state } });
+    const codex_installed = (programs.codex as { found?: boolean } | undefined)?.found !== false;
+    await route.fulfill({ json: { ...body, models: { ...body.models, codex_installed }, signed_in: { claude: false, codex: false }, accounts: [PC], codex_accounts: [{ ...PC, ready: true }], default_account: "pc", default_codex_account: "pc", ...state } });
   });
   await page.route("**/console/api/programs", route => route.fulfill({ json: { claude: program("claude"), codex: program("codex"), ...programs } }));
   await page.goto(path);
@@ -404,6 +405,7 @@ for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 800]] 
       login = { state: "done", url: "", code: "" };
       await expect(page.locator(".account-ready")).toBeVisible({ timeout: 10000 });
       await inside(".account-ready button");
+      await expect(page.locator(".account-ready button.primary")).toBeVisible();  // the first chat
       await page.locator(".toast").evaluateAll(all => all.forEach(e => e.remove()));
       await shot("ready");
     });
