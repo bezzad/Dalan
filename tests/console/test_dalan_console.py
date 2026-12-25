@@ -508,7 +508,8 @@ if sys.argv[1] == "run":
         self.assertIn(".dalans.ir", turn["no_proxy"].split(","))
         # CON-371: sing-box listens but closes every connection: never Connected, and the reason names the probe's host
         deadline = time.time() + 30
-        while not (st := status())["why"] and time.time() < deadline:
+        # The status is read without a lock, so for one read `why` may be newer than `state` (still "orange", no check yet).
+        while (not (st := status())["why"] or st["state"] == "orange") and time.time() < deadline:
             self.assertNotEqual(st["state"], "green")
             time.sleep(0.3)
         self.assertIn(st["state"], ("blocked", "retrying"))
