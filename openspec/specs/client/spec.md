@@ -448,7 +448,7 @@ The showcase page SHALL be titled “نمونه‌کارهای مشتریان م
 - **THEN** the title is the one above, the header link is the short label, and the header fits its row at 760px
 
 ### Requirement: CLI-29 Showcase form and review
-In "My bots" each bot SHALL have a showcase part: its state (not listed, waiting for review, listed, refused), a form for description and category, an icon picker, and a "leave the showcase" button. It SHALL say that every change waits for review. The admin screen SHALL have a "showcase" tab with the pending entries (icon, name, username, description, category) and approve and refuse buttons.
+In "My bots" each bot SHALL have a showcase part: its state (not listed, waiting for review, listed, refused), a form for description and category, an icon picker, and a "leave the showcase" button. It SHALL say that every change waits for review. The admin's Requests page (CLI-118) SHALL have the pending entries (icon, name, username, description, category) and approve and refuse buttons.
 
 #### Scenario: State names
 - **WHEN** a bot with no entry, a pending, a listed and a refused entry are drawn
@@ -1876,7 +1876,7 @@ Under its cards, the admin Overview (CLI-82) SHALL show "Site statistics" (ADM-2
 - **THEN** the cards are two in a row, the chart fits the width, and nothing scrolls sideways
 
 ### Requirement: CLI-118 One Requests page for the admin
-The admin Requests page SHALL show everything that waits for the admin: first the showcase requests (ADM-13, CLI-29) with Approve and Refuse, or "No new showcase requests"; then, only when there is at least one, the builder requests (AUTH-19), which come only while `Identity:AutoBuilder` is off. There SHALL be no separate Showcase page in the admin menu; `/dashboard/admin/showcase` SHALL open Requests for an admin. The overview's Sites card SHALL not be a link, since sites have no admin page.
+The admin Requests page SHALL show everything that waits for the admin: first the showcase requests (ADM-13, CLI-29) with Approve and Refuse, or "No new showcase requests"; then, only when there is at least one, the builder requests (AUTH-19), which come only while `Identity:AutoBuilder` is off. What is already in the showcase has its own page (CLI-209); each of the two pages SHALL have a button to the other. The overview's Sites card SHALL not be a link, since sites have no admin page.
 
 #### Scenario: No builder requests
 - **GIVEN** `Identity:AutoBuilder` is on and one bot asks for the showcase
@@ -1890,7 +1890,7 @@ The admin Requests page SHALL show everything that waits for the admin: first th
 
 #### Scenario: Old address
 - **WHEN** an admin opens `/dashboard/admin/showcase`
-- **THEN** the address becomes `/dashboard/admin/requests`
+- **THEN** the Showcase page opens, not Requests
 
 ### Requirement: CLI-115 The bot's details
 A press on the bot's icon or name in the chat header SHALL open a dialog with: the bot's icon, large; its name; `@username` and its status (CLI-19) in grey; the QR code of the bot's link (REL-60) on white; the link `{site}/@username` with a Copy button; and a Share button that opens the device's share sheet with the bot's name and link, only where the device has one (Web Share). Esc, ✕ or a press outside SHALL close it, and a new screen closes it too.
@@ -2874,7 +2874,7 @@ My consoles (CLI-181) SHALL show each console's state as the status badge (`.bad
 - **THEN** each state is a badge, the "Add a device" help appears once, and the first row follows the help without a gap
 
 ### Requirement: CLI-197 Public site previews in the showcase
-Published CLI-192 sites SHALL share a “Sites” / “سایت‌ها” heading and games a “Games” / “بازی‌ها” one, apart from bots and sign-in apps. A card SHALL show only a local WebP of the public home page with size and alt text, the name, a short line and one external button (new tab, no referrer or opener): a site's shows its host, a game's “Play” / «شروع بازی». Cards SHALL have no labels, badges or hosting claims.
+The sites of ADM-36 SHALL share a “Sites” / “سایت‌ها” heading and games a “Games” / “بازی‌ها” one, apart from bots and sign-in apps, in the server's order. A card SHALL show only a picture of the public home page from Dalan's own address with size and alt text, the name, a short line and one external button (new tab, no opener): a site shows its address without `https://`, a game “Play” / «شروع بازی». Cards SHALL have no labels, badges or hosting claims, and draw every text as text.
 
 #### Scenario: Two sites with different hosts
 - **WHEN** a visitor opens the showcase in Persian or English in either theme
@@ -2883,10 +2883,10 @@ Published CLI-192 sites SHALL share a “Sites” / “سایت‌ها” headin
 
 #### Scenario: A game
 - **WHEN** a visitor opens the showcase
-- **THEN** Valorians appears under Games with the same card as a site, and its button opens `https://valorians.ir`
+- **THEN** Valorians appears under Games with the same card as a site, and its button opens `https://valorians.ir` with no referrer or opener
 
 #### Scenario: No eligible previews
-- **WHEN** all entries of a kind are unpublished or use remote images
+- **WHEN** there is no entry of a kind
 - **THEN** that section is absent and bots and valid sign-in integrations remain available
 
 ### Requirement: CLI-198 Product pictures of the console
@@ -3078,3 +3078,45 @@ A switch and a radio card SHALL save at once with a toast and go back if the sav
 #### Scenario: Not changed
 - **WHEN** a setting has its default value
 - **THEN** its row has no default line, no "Back to default", no Save and no Cancel
+
+### Requirement: CLI-209 The admin Showcase page
+The admin menu SHALL have Showcase («نمونه‌کارها») at `/dashboard/admin/showcase`, only for an admin. It SHALL show the groups of the public page, Sites, Games and Bots, in the public order. A row SHALL have the picture or icon, the name, the address or @username, a badge on a suspended bot, and its actions: up, down, Edit (a site or a game) and Remove. An empty group SHALL say so in one line.
+
+#### Scenario: Not an admin
+- **WHEN** a user who is not an admin opens the address
+- **THEN** the page says "Not found"
+
+#### Scenario: A phone
+- **WHEN** the page is open at 320px in Persian or English
+- **THEN** nothing scrolls sideways and each row keeps its actions
+
+### Requirement: CLI-210 Moving and removing on the Showcase page
+Up SHALL be off on the first row and down on the last. Each action SHALL be saved at once, draw the list of the answer and end in a toast. After a move the focus SHALL stay on the moved row. Remove SHALL ask first. When the entry is gone, the page SHALL say so and draw the fresh list.
+
+#### Scenario: Move with the keyboard
+- **GIVEN** two sites
+- **WHEN** the admin presses Down on the first one with the keyboard
+- **THEN** it is second, a toast says it is saved, and the focus is on that row
+
+#### Scenario: Removed by another admin
+- **WHEN** the admin moves an entry that is gone
+- **THEN** an error toast says so and the fresh list is drawn
+
+### Requirement: CLI-211 The form of a showcase site or game
+"New site or game" SHALL open a form on the same page: kind, address, a picture, and in Persian and in English the name, the short line and the picture's text; Edit SHALL open it with the entry's values. The browser SHALL draw a chosen picture on a canvas of the public card's size (1088 by 600), show it before it is saved and send that new picture, so no metadata goes with it. A refusal SHALL be told in the page language and the form SHALL keep its values.
+
+#### Scenario: A new site
+- **WHEN** the admin fills the form with a photo of any size and saves
+- **THEN** the picture that is sent is 1088 by 600, the form closes, the site is last in Sites and a toast says it was added
+
+#### Scenario: A refused address
+- **WHEN** the server refuses the address
+- **THEN** an error toast says that the address must start with https and the form keeps every value
+
+### Requirement: CLI-212 Adding the admin's own bot on the Showcase page
+"Add my bot" SHALL open a form with only the admin's own public bots that are not listed (ADM-40), a description and a category. With no such bot it SHALL say so and that another builder's bot comes through its request.
+
+#### Scenario: No own bot left
+- **GIVEN** every own public bot is listed
+- **WHEN** the admin opens "Add my bot"
+- **THEN** one line says there is none, and there is no form to send
