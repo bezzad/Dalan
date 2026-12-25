@@ -106,6 +106,20 @@ Each project has a coloured icon, shown before its name everywhere: chips, sessi
 (CON-72). Press the icon in ⚙︎ Settings → Projects to pick one of 20 icons and 8 colours. A project with no pick shows a
 folder in a colour taken from its name.
 
+**The first account (CON-452 to CON-459).** While this computer is signed in to neither Claude nor Codex and no account was
+added, the home page asks for one, the header says **Add account** in place of the usage rings, and a message opens a
+question instead of an error. All of them open ⚙︎ Settings → AI accounts → Add AI account, which is a guide of numbered steps:
+
+- Claude: run `claude setup-token` in this computer's terminal (**Open the terminal** types it in a new tab, you press
+  Enter), approve in the browser, paste the token. It needs a Pro, Max, Ultra, Team or Enterprise plan. The token lasts one
+  year, is kept on this computer only, and is for nobody else.
+- Codex: name the account, press **Sign in**, copy the one-time code, enter it on the ChatGPT page. The account is added by
+  itself, also when the page was closed in the meantime.
+
+**Not now** hides the welcome in that browser; Add AI account opens the same guide at any time. The first account becomes the
+default when the default was this computer's own sign-in and nobody is signed in there; a later one never changes the default.
+The console's terminal does not use Secure Connection: `claude setup-token` there needs the computer's own way to the internet.
+
 Your normal Claude login on this computer is used ("PC" account). To use another subscription, add an account:
 `claude setup-token | dalan console accounts add work`. Each session runs on its own account (CON-32): inside a chat
 the account button in the app header is that chat's own (CON-119; it shows the account's usage ring); the small list marks the active account with a filled circle and **Active**, and a tap on any row moves only that session to it; it stops and goes on with the
@@ -572,6 +586,7 @@ Defaults:
 | `network_stop_timeout` | 15 s | The wait for the old sing-box or Xray to end before a new one starts (CON-370) |
 | `usage_timeout` | 10 s | One Claude usage read at most, the PC login's refresh included (CON-320) |
 | `codex_usage_timeout`, `codex_usage_ttl` | 15 s, 60 s | One Codex quota read (`codex app-server`) at most, and how long its answer is kept (CON-299, CON-300) |
+| `sign_in_ttl` | 60 s | How long the answer to "is this computer itself signed in to Claude or Codex" is kept, 1 to 3600 (CON-452) |
 | `plan_warn_days` | 7 | Days before a plan's end from which its account card warns, 0 to 60; 0 turns the warning off (CON-449) |
 | `plan_page_claude`, `plan_page_codex` | `https://claude.ai/settings/billing`, `https://chatgpt.com/#settings/Billing` | The provider's plan page an account's button opens (https, no user name or password; empty: no button); only with `plan-page`, never from the page (CON-451) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
@@ -662,7 +677,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 |---|---|
 | GET `/`, `/reauth` | The page (sets the cookie); `/reauth` refreshes the login for the shell |
 | GET `/static/*`, `/manifest.webmanifest`, `/sw.js` | Embedded files |
-| GET `/api/state` | Settings, accounts, projects, shell on or off |
+| GET `/api/state` | Settings, accounts, projects, shell on or off; `signed_in` for `claude` and `codex`: this computer's own sign-in, `null` when not known (CON-452) |
 | GET `/api/build` | The build id (the page reloads on a new build) |
 | GET `/api/sessions` | Recent sessions |
 | GET `/api/threads` | `?sid=`: the main session of a session (itself, or its thread's) and its threads: id, title, task, session, state, last reply, priority, tasks (state, priority, what it waits for), and `thread_max` (CON-124, CON-147) |
@@ -693,7 +708,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/memory`, POST `/api/memory/add`, `/edit`, `/remove` | The memory (CON-33); GET also gives `pending`, the proposals of open chats |
 | POST `/api/memory/answer` | Answer a proposal from the page: `{id, scope: all\|project\|"", project}` (CON-164) |
 | POST `/api/plugins/custom`, `/api/plugins/custom/remove` | Add or edit one of the owner's own plugins (`id` to edit; `project` and `enable` to turn a new one on), or remove one (`id`; CON-185) |
-| GET `/api/programs`, POST `/api/programs/install` | Claude Code and Codex: found, path, version, the installer's line, its job; install one, or update it (`update`; CON-281 to CON-284) |
+| GET `/api/programs`, POST `/api/programs/install` | Claude Code and Codex: found, path, version, `on_path` (a terminal finds it by name), the installer's line, its job; install one, or update it (`update`; CON-281 to CON-284) |
 | GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/projects/tool/action`, `/api/projects/tool/option` | A project tool's own button (`{project, tool, action}`, CON-268) or switch (`{project, tool, option, on}`, CON-269) |
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |

@@ -4253,6 +4253,7 @@ serve(d["inbounds"][0]["port"])
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w7 hit the wall"))
+            default = json.loads(self.req("GET", "/api/state", h)[2])["default_account"]
             self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             for _ in range(100):
                 if told():
@@ -4271,7 +4272,7 @@ serve(d["inbounds"][0]["port"])
             self.assertEqual(len(self.go_ons()), 1)  # it went on once
             self.assertEqual(len(told()), 1)  # told once per pause
             self.assertFalse(self.audit_events("account_switch", sid=[main]))  # the main chat stays on rs1
-            self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")  # CON-95: the default too
+            self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], default)  # CON-95: the default too
             status, res = self.post("/api/threads/control", {"sid": main, "title": "Wall", "action": "account", "account": "nope"})
             self.assertIn("nope", res["said"])
         finally:
@@ -6056,6 +6057,110 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         self.assertEqual((code, st["default_engine"], st["default_codex_account"], st["default_account"]), (200, "claude", "pc", "dw"))
         self.post("/api/settings", {"default_account": "pc"})
         self.post("/api/accounts/remove", {"name": "dw"})
+
+    # -- CON-452, CON-459: is there an AI account to run on; the first one added becomes the default ------------------------
+    def sign_ins(self, claude, codex):
+        """The two programs say in, out or odd; this computer's own sign-in files step aside for the test."""
+        for name, said in (("claude-auth", claude), ("codex-auth", codex)):
+            f = TMP / name
+            f.write_text(said)
+            self.addCleanup(f.unlink, missing_ok=True)
+        PC_CODEX.mkdir(parents=True, exist_ok=True)
+        for f in (HOME / ".claude/.credentials.json", PC_CODEX / "auth.json"):
+            if f.exists():
+                aside = f.with_name(f.name + ".aside")
+                f.rename(aside)
+                self.addCleanup(aside.rename, f)
+        self.post("/api/settings", {"sign_in_ttl": 1})
+        self.addCleanup(self.post, "/api/settings", {"sign_in_ttl": 60})
+
+    def signed_in(self, want=None, timeout=15):
+        """The state's signed_in; with want, waited for (the programs are asked in the background)."""
+        h, _ = self.login()
+        end = time.time() + timeout
+        while True:
+            got = json.loads(self.req("GET", "/api/state", h)[2]).get("signed_in")
+            if want is None or got == want or time.time() > end:
+                return got
+            time.sleep(0.2)
+
+    # Rule: CON-452
+    def test_the_state_says_whether_this_computer_is_signed_in(self):
+        self.sign_ins("out", "out")
+        self.assertEqual(self.signed_in({"claude": False, "codex": False}), {"claude": False, "codex": False})
+        # signed in with no file (a keychain, a key helper): the program itself says so
+        (TMP / "claude-auth").write_text("in")
+        self.assertEqual(self.signed_in({"claude": True, "codex": False}), {"claude": True, "codex": False})
+        # no clear answer is never "signed out"
+        (TMP / "claude-auth").write_text("odd")
+        (TMP / "codex-auth").write_text("odd")
+        self.assertEqual(self.signed_in({"claude": None, "codex": None}), {"claude": None, "codex": None})
+        # the program's own file is a yes at once
+        (PC_CODEX / "auth.json").write_text('{"pc": 1}')
+        self.addCleanup((PC_CODEX / "auth.json").unlink, missing_ok=True)
+        self.assertIs((self.signed_in() or {}).get("codex"), True)
+        # a Codex folder with its own provider needs no sign-in: it cannot be told
+        (PC_CODEX / "auth.json").unlink()
+        (TMP / "codex-auth").write_text("out")
+        conf = PC_CODEX / "config.toml"
+        before = conf.read_text() if conf.exists() else None
+        conf.write_text('model_provider = "mine"\n')
+        try:
+            self.assertEqual(self.signed_in({"claude": None, "codex": None}), {"claude": None, "codex": None})
+        finally:
+            conf.unlink() if before is None else conf.write_text(before)
+
+    # Rule: CON-459
+    def test_the_first_account_becomes_the_default_only_with_no_usable_one(self):
+        def fresh():
+            self.post("/api/settings", {"default_codex_account": "pc"})
+            self.post("/api/settings", {"default_account": "pc"})
+        fresh()
+        self.sign_ins("in", "out")
+        try:
+            # this computer is signed in to Claude: it stays the default
+            self.assertEqual(self.signed_in({"claude": True, "codex": False}), {"claude": True, "codex": False})
+            _, st = self.post("/api/accounts/add", {"name": "f1", "token": TOKEN})
+            self.assertEqual((st["default_account"], st["default_engine"]), ("pc", "claude"))
+            # signed out: the first account that works is the default
+            (TMP / "claude-auth").write_text("out")
+            self.assertEqual(self.signed_in({"claude": False, "codex": False}), {"claude": False, "codex": False})
+            code, st = self.post("/api/accounts/add", {"name": "f2", "token": TOKEN})
+            self.assertEqual((code, st["default_account"], st["default_engine"]), (200, "f2", "claude"))
+            self.assertNotIn(TOKEN, json.dumps(st))
+            # a later one leaves it
+            _, st = self.post("/api/accounts/add", {"name": "f3", "token": TOKEN})
+            self.assertEqual(st["default_account"], "f2")
+            _, st = self.post("/api/codex-accounts/add", {"name": "f4", "way": "key", "key": "sk-proj-" + "f" * 30})
+            self.assertEqual((st["default_engine"], st["default_codex_account"], st["default_account"]), ("claude", "pc", "f2"))
+            # Codex first: the browser's sign-in makes it the default when it ends well, never when it fails
+            fresh()
+            self.assertEqual(self.sign_in("f5", "expired")["state"], "failed")
+            h, _ = self.login()
+            state = lambda: json.loads(self.req("GET", "/api/state", h)[2])
+            self.assertEqual((state()["default_engine"], state()["default_codex_account"]), ("claude", "pc"))
+            self.assertEqual(self.sign_in("f6", "ok")["state"], "done")
+            st = state()
+            self.assertEqual((st["default_engine"], st["default_codex_account"], st["default_account"]), ("codex", "f6", "pc"))
+            # a local model is a default that works without an account
+            fresh()
+            self.post("/api/settings", {"main_model_claude": "ollama:fake-local"})
+            _, st = self.post("/api/accounts/add", {"name": "f7", "token": TOKEN})
+            self.assertEqual(st["default_account"], "pc")
+        finally:
+            self.post("/api/settings", {"main_model_claude": "default"})
+            fresh()
+            for n in ("f1", "f2", "f3", "f7"):
+                self.post("/api/accounts/remove", {"name": n})
+            for n in ("f4", "f6"):
+                self.post("/api/codex-accounts/remove", {"name": n})
+
+    # Rule: CON-456
+    def test_the_programs_say_whether_a_terminal_finds_them(self):
+        h, _ = self.login()
+        got = json.loads(self.req("GET", "/api/programs", h)[2])
+        self.assertIs(got["claude"].get("on_path"), True)
+        self.assertIs(got["codex"].get("on_path"), True)
 
     # Rule: CON-65
     def test_codex_edit_and_remove(self):

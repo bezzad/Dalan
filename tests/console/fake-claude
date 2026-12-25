@@ -18,6 +18,13 @@ if args[:1] == ["update"]:  # CON-284: `claude update`, noted
         f.write(json.dumps({"update": True}) + "\n")
     print("Claude Code is up to date (2.1.332)")
     sys.exit(0)
+if args[-2:] == ["auth", "status"]:  # CON-452: as <the log's folder>/claude-auth says: in (also without the file), out, or odd words
+    try:
+        said = open(os.path.join(os.path.dirname(os.environ["FAKE_LOG"]), "claude-auth")).read().strip()
+    except OSError:
+        said = "in"
+    print("odd words" if said == "odd" else json.dumps({"loggedIn": said == "in", "authMethod": "claude.ai" if said == "in" else "none"}, indent=2))
+    sys.exit(0 if said == "in" else 1)
 if args[:1] == ["plugin"]:  # CON-116: `claude plugin marketplace add|install|update ...`, noted with its folder
     with open(os.environ["FAKE_LOG"], "a") as f:
         f.write(json.dumps({"plugin": args[1:], "cwd": os.getcwd()}) + "\n")
