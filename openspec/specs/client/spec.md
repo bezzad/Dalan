@@ -2204,7 +2204,7 @@ In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see it
 - **THEN** the question names `@mofidbot`, and only after yes is its token replaced
 
 ### Requirement: CLI-145 Changelog
-`/changelog` SHALL be a public page, linked in the Resources column of every public page's footer. The client build SHALL write `changelog.json` from the first-parent history of main, with no person or AI writing it: one entry per main or major release (revision 0, OPS-17), newest first, with its version, the time, the title and the pull request. A docs-only commit SHALL have no entry. A fix SHALL get a "Fix" tag. The file SHALL NOT be part of the service worker's hash (CLI-124).
+`/changelog` SHALL be a public page linked in every public footer. The client build SHALL write `changelog.json` from the first-parent history of main, by no person or AI: one entry per release of revision 0 (OPS-17), newest first, with version, time, title and pull request. A docs-only commit and a console release SHALL have no entry, but SHALL count in the version numbers. A fix SHALL get a "Fix" tag. The file SHALL NOT be in the service worker's hash (CLI-124).
 
 #### Scenario: A release
 - **GIVEN** VERSION holds main `1` and main has 88 code commits since main 1 began
@@ -2254,6 +2254,15 @@ In step 2 of `/guide/bot`, a builder SHALL make a new bot on the page and see it
 - **GIVEN** a commit that changes only server code
 - **WHEN** it is built
 - **THEN** `changelog.json` has a new entry, but the service worker's hash does not change and no open app reloads
+
+#### Scenario: A console release
+- **GIVEN** the release `v1.88.0`; a console release is a commit that changes the console's code (`agent/Dalan.Agent/Console/`, `agent/Dalan.Console/`, `tests/console/`, `tests/Dalan.Console.Tests/`; not their `.md` files) and nothing else but tests and docs, or a pull request on the fixed list of older console releases in `client/src/changelog.ts`
+- **WHEN** the next commit changes only `agent/Dalan.Agent/Console/` and its tests (`v1.89.0`), and the one after it changes the site (`v1.90.0`)
+- **THEN** the changelog lists `v1.90.0` and `v1.88.0`, not `v1.89.0`
+
+#### Scenario: The console and something else
+- **WHEN** a commit changes the console and also the site, the Bot API or the agent outside the console
+- **THEN** it has its entry
 
 ### Requirement: CLI-146 The site guide makes or picks a site
 Step 3 of `/guide/site` SHALL show the list of CLI-147. A builder with no site gets an app name field with a name from the username; "New app" gives an empty field. The run command, the waiting box and the traffic table SHALL follow only the chosen site or the name in the field; a name that breaks SITE-02 SHALL show as `<name>`. A new name needs no step on the page: the agent's first run claims it (SITE-03).
