@@ -83,7 +83,7 @@ public sealed class ConsoleProgramTests : IDisposable
         await stop.CancelAsync();
         await run;
 
-        var hello = JsonDocument.Parse(Read("hello")).RootElement;
+        var hello = JsonElement.Parse(Read("hello"));
         Assert.Equal(["v", "proof", "host"], hello.EnumerateObject().Select(p => p.Name));
         Assert.Equal((1, "mypc.dalans.ir", 4321), (hello.GetProperty("v").GetInt32(), hello.GetProperty("host").GetString(), door.Port));
         Assert.Matches("^[0-9a-f]{64}$", door.Proof);
@@ -242,7 +242,7 @@ public sealed class ConsoleProgramTests : IDisposable
         // The first line names Dalan and the proxy only when there is something to look for.
         var program = Program("""read -r h; echo "$h" > "$D/hello"; exit 0""", update: new ConsoleUpdateSource("https://dalanet.ir", "socks5://h:1"));
         await program.RunAsync(Task.FromResult("h"), Cancel);
-        var update = JsonDocument.Parse(Read("hello")).RootElement.GetProperty("update");
+        var update = JsonElement.Parse(Read("hello")).GetProperty("update");
         Assert.Equal(("https://dalanet.ir", "socks5://h:1"), (update.GetProperty("server").GetString(), update.GetProperty("proxy").GetString()));
     }
 

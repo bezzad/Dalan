@@ -284,7 +284,8 @@ class TheConsoleAlone(unittest.TestCase):
         for why, change in wrong.items():
             for method, path in (("GET", "/"), ("GET", "/api/state"), ("GET", "/static/app.css"), ("POST", "/api/settings")):
                 with self.subTest(why, path=path):
-                    status, _, body = ask(self.port, self.headers(Cookie=cookie, **change), method, path, b"{}" if method == "POST" else None)
+                    # The POST has no body: Windows resets a connection that is closed with an unread one.
+                    status, _, body = ask(self.port, self.headers(Cookie=cookie, **change), method, path)
                     self.assertEqual(status, 401, body[:300])
 
     def test_busy_is_answered(self):
@@ -345,6 +346,12 @@ class TheConsoleEnds(unittest.TestCase):
 
 
 # ---- the test in the place of Dalan's server: `dalan run` and its console ---------------------------------------------
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):  # a `dalan` that was killed hears no answer
+            super().handle_error(request, client_address)
+
+
 class Tunnel(http.server.BaseHTTPRequestHandler):
     """Dalan's half of the tunnel by long polling."""
 
@@ -409,13 +416,13 @@ class Shop(http.server.BaseHTTPRequestHandler):
 
 
 class Dalan:
-    """`dalan run` with a console site as an older `setup` saved it, and the site `shop`."""
+    """`dalan run` (or `start`, the launcher) with a console site as an older `setup` saved it, and the site `shop`."""
 
-    def __init__(self, name):
+    def __init__(self, name, command="run"):
         self.changed, self.waiting, self.answers, self.last = threading.Condition(), [], {}, 0
         self.home = TMP / name
         self.port, _ = prepare(self.home)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tunnel)
+        server = Server(("127.0.0.1", 0), Tunnel)
         server.dalan = self
         shop = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Shop)
         for s in (server, shop):
@@ -424,7 +431,7 @@ class Dalan:
             {"name": "mypc", "port": self.port, "console": True}, {"name": "shop", "port": shop.server_port}]}))
         self.log = self.home.with_suffix(".log")
         with open(self.log, "wb") as log:
-            self.run = subprocess.Popen([*DALAN, "run"], cwd=self.home, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            self.run = subprocess.Popen([*DALAN, command], cwd=self.home, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                         env=env(self.home, DALAN_SERVER=f"http://127.0.0.1:{server.server_port}"))
 
     def request(self, site, path="/", **headers):
@@ -462,8 +469,8 @@ class Dalan:
 
 
 class DalanAndItsConsole(unittest.TestCase):
-    def start(self, name):
-        dalan = Dalan(name)
+    def start(self, name, command="run"):
+        dalan = Dalan(name, command)
         self.addCleanup(dalan.end)
         return dalan
 
@@ -513,6 +520,32 @@ class DalanAndItsConsole(unittest.TestCase):
         self.assertIn(dalan.request("mypc")[0], (200, 502))
         dalan.opens()
         self.assertNotEqual(dalan.console(), first)
+
+    @unittest.skipIf(WINDOWS, "the version that never opens its tunnel is a shell script here")
+    def test_the_launcher_switches_for_the_console_and_goes_back(self):
+        """What the console leaves when it installs an update, then a new version that does not open its tunnel."""
+        dalan = self.start("launched", "start")
+        dalan.opens()
+        first = dalan.console()
+        # macOS gives the folder of the real user, whatever HOME says; there this test runs only on GitHub.
+        versions = Path.home() / "Library/Application Support/dalan/versions" if MAC else next(dalan.home.rglob("versions/current")).parent
+        before = (versions / "current").read_text()
+        bad = versions / "99.0.0" / Path(DALAN[0]).name
+        bad.parent.mkdir()
+        bad.write_text(f"#!/bin/sh\necho x >> '{dalan.home}/bad'\nexec sleep 60\n")
+        bad.chmod(0o755)
+        (versions / "pending").write_text("99.0.0 2\n")
+        kill(first)
+        self.assertTrue(until(30, lambda: b"Going back to" in dalan.log.read_bytes()), dalan.log.read_bytes()[-2000:])
+        self.assertTrue((dalan.home / "bad").exists())
+        dalan.opens()
+        self.assertEqual((versions / "current").read_text(), before)
+        self.assertNotIn(first, processes())
+        console = dalan.console()
+        dalan.run.terminate()
+        self.assertEqual(dalan.run.wait(15), 0)
+        self.assertFalse(listens(dalan.port))
+        self.assertNotIn(console, processes())
 
 
 if __name__ == "__main__":
