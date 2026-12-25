@@ -31,11 +31,16 @@ internal static class AgentDownloads
         ["/agent.Dockerfile"] = ("agent.Dockerfile", "text/plain"),
     };
 
+    /// <summary>AGT-40: the second door, for dalan 3 and newer.</summary>
+    private const string V3Path = "/downloads/v3";
+
     public static void MapAgentDownloads(this IEndpointRouteBuilder endpoints)
     {
         foreach (var (path, (name, contentType)) in Scripts)
-            endpoints.MapGet(path, (IConfiguration configuration) => Script(name, configuration["Admin:SiteUrl"] ?? "", contentType));
-        endpoints.MapGet("/downloads/{file}", (string file, IOptionsMonitor<SitesOptions> options) => Download(file, options.CurrentValue));
+            endpoints.MapGet(path, (IConfiguration configuration, IOptionsMonitor<SitesOptions> options) =>
+                Script(name, configuration["Admin:SiteUrl"] ?? "", options.CurrentValue, contentType));
+        endpoints.MapGet("/downloads/{file}", (string file, IOptionsMonitor<SitesOptions> options) => Download(file, AgentDoors.Old(options.CurrentValue)));
+        endpoints.MapGet(V3Path + "/{file}", (string file, IOptionsMonitor<SitesOptions> options) => Download(file, AgentDoors.V3(options.CurrentValue)));
     }
 
     /// <summary>
@@ -45,27 +50,33 @@ internal static class AgentDownloads
     internal static IResult? OnSitesRoot(PathString path, SitesOptions options)
     {
         if (path.Value is { } value && Scripts.TryGetValue(value, out var script))
-            return Script(script.Name, $"{options.Scheme}://{options.DemoHost}", script.ContentType);
-        return path.StartsWithSegments("/downloads", out var rest) && rest.Value is ['/', .. var file] && !file.Contains('/', StringComparison.Ordinal)
-            ? Download(file, options)
-            : null;
+            return Script(script.Name, $"{options.Scheme}://{options.DemoHost}", options, script.ContentType);
+        if (FileIn(path, V3Path) is { } slim) return Download(slim, AgentDoors.V3(options));
+        return FileIn(path, "/downloads") is { } file ? Download(file, AgentDoors.Old(options)) : null;
     }
 
-    private static IResult Download(string file, SitesOptions options)
+    /// <summary>The file name of a path directly under a door's address; else null.</summary>
+    private static string? FileIn(PathString path, string door) =>
+        path.StartsWithSegments(door, out var rest) && rest.Value is ['/', .. var file] && !file.Contains('/', StringComparison.Ordinal) ? file : null;
+
+    private static IResult Download(string file, string folder)
     {
         file = Aliases.GetValueOrDefault(file, file);
-        var path = Path.Combine(AppContext.BaseDirectory, options.AgentFolder, file);
+        var path = Path.Combine(folder, file);
         return Files.Contains(file) && File.Exists(path)
             ? Results.File(path, "application/octet-stream", file)
             : SitesJson.Error(StatusCodes.Status404NotFound, "file_not_found", "There is no such agent file on this server.");
     }
 
-    /// <summary>The script with the address it downloads from.</summary>
-    private static IResult Script(string name, string url, string contentType)
+    /// <summary>The script with the address it downloads from, and the v3 door's when that is open (AGT-41; empty when not).</summary>
+    private static IResult Script(string name, string url, SitesOptions options, string contentType)
     {
         using var stream = typeof(AgentDownloads).Assembly.GetManifestResourceStream($"Dalan.Sites.Downloads.{name}")
             ?? throw new InvalidOperationException($"{name} is not embedded");
         using var reader = new StreamReader(stream);
-        return Results.Text(reader.ReadToEnd().Replace("__DALAN_URL__", url.TrimEnd('/'), StringComparison.Ordinal), contentType + "; charset=utf-8");
+        url = url.TrimEnd('/');
+        return Results.Text(reader.ReadToEnd()
+            .Replace("__DALAN_V3__", AgentDoors.IsV3Open(options) ? url + V3Path : "", StringComparison.Ordinal)
+            .Replace("__DALAN_URL__", url, StringComparison.Ordinal), contentType + "; charset=utf-8");
     }
 }

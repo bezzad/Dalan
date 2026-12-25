@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # DEL-15: puts the signed agent files of an agent release in the agent folder of the server's running release
-# (Sites:AgentFolder, AGT-10). The site is not restarted: it reads manifest.json on each request. The server's own build
-# (OPS-16) keeps these files in every new release (DEL-11). It waits while the server builds (pull.lock).
+# (Sites:AgentFolder, AGT-10). DEL-25: a release of 3 or higher goes in agent-v3, the second download door (AGT-40), any
+# other in agent; the version in the signed manifest decides, and the other folder is not touched.
+# The site is not restarted: it reads manifest.json on each request. The server's own build (OPS-16) keeps
+# these files in every new release (DEL-11). It waits while the server builds (pull.lock).
 # Run by .github/workflows/agent-release.yml; it never reaches GitHub itself.
 #
 # Usage: deploy/agent-deploy.sh <folder with the dalan-* files, manifest.json and manifest.sig>
@@ -15,6 +17,9 @@ set -euo pipefail
 source="${1:?agent folder}"; source="${source%/}"
 [ -f "$source/manifest.json" ] && [ -f "$source/manifest.sig" ] || { echo "No signed manifest in $source; an agent release is always signed (DEL-11)" >&2; exit 1; }
 ls "$source"/dalan-* > /dev/null 2>&1 || { echo "No agent file in $source" >&2; exit 1; }
+version=$(sed -nE 's/.*"version":"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$source/manifest.json")
+[ -n "$version" ] || { echo "No x.y.z version in $source/manifest.json" >&2; exit 1; }
+folder=agent; [ "${version%%.*}" -lt 3 ] || folder=agent-v3
 host="${DEPLOY_HOST:?DEPLOY_HOST is required}"
 dir="${DEPLOY_DIR:-/opt/dalan}"
 tries="${SSH_TRIES:-5}"
@@ -45,18 +50,19 @@ rsync -a --checksum --compress --delete -e "ssh $ssh_options" "$source/" "$targe
 
 # The new folder is made next to the old one and takes its place; files are never changed in place, because a
 # release shares unchanged files with the one before it (hard links, DEL-04).
-on_server "$dir" "${LOCK_WAIT:-1200}" <<'SH'
+on_server "$dir" "${LOCK_WAIT:-1200}" "$folder" "$version" <<'SH'
 set -euo pipefail
 dir="$1"
 exec 9>"$dir/pull.lock"
 flock -w "$2" 9 || { echo "The server build did not end in $2 seconds" >&2; exit 1; }
 release=$(readlink -f "$dir/current")
 [ -d "$release" ] || { echo "No running release in $dir" >&2; exit 1; }
-rm -rf "$release/agent.new" "$release/agent.old"
-cp -a "$dir/agent-upload" "$release/agent.new"
-chmod 755 "$release/agent.new"/dalan-*
-[ ! -e "$release/agent" ] || mv "$release/agent" "$release/agent.old"
-mv "$release/agent.new" "$release/agent"
-rm -rf "$release/agent.old" "$dir/agent-upload"
-echo "Agent $(sed -E 's/.*"version":"([^"]*)".*/\1/' "$release/agent/manifest.json") is in $release/agent"
+agent="$release/$3"
+rm -rf "$agent.new" "$agent.old"
+cp -a "$dir/agent-upload" "$agent.new"
+chmod 755 "$agent.new"/dalan-*
+[ ! -e "$agent" ] || mv "$agent" "$agent.old"
+mv "$agent.new" "$agent"
+rm -rf "$agent.old" "$dir/agent-upload"
+echo "Agent $4 is in $agent"
 SH

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Rule: AGT-10
 # Rule: AGT-18
-# Rule: AGT-40
+# Rule: AGT-41
 # The one-line install script picks the agent file for the user's system (fake uname and curl, no network).
 set -euo pipefail
 script="$(cd "$(dirname "$0")/../.." && pwd)/src/Sites/Dalan.Sites/Downloads/install.sh"
 fail() { echo "FAIL: $*"; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-# v3: the address of the v3 door as the server writes it (AGT-40), empty while that door is empty.
+# v3: the address of the v3 door as the server writes it (AGT-41), empty while that door is empty.
 v3=""
 # before: a command that runs in the new home folder before the install.
 before=:
@@ -48,7 +48,7 @@ grep -q 'no Dalan agent for FreeBSD amd64' "$tmp/out" || fail "no clear message:
 [ ! -e "$tmp/url" ] && [ ! -e "$tmp/home/.local/bin/dalan" ] || fail "an unknown system downloaded or installed something"
 echo "PASS AGT-10 another system gets a clear message and nothing is installed"
 
-# AGT-40: an installed dalan that writes down each run, and says the version given.
+# AGT-41: an installed dalan that writes down each run, and says the version given.
 has() { echo "mkdir -p .local/bin && printf '#!/bin/sh\necho \"\$*\" >> $tmp/runs\n$1\n' > .local/bin/dalan && chmod +x .local/bin/dalan"; }
 door() { [ "$(cat "$tmp/url")" = "https://dalan.test/downloads/$1dalan-linux-x64" ] || fail "$2: downloaded $(cat "$tmp/url")"; }
 
@@ -59,12 +59,12 @@ for before in : "$(has 'echo dalan 2.224.0')" "$(has 'echo dalan 3.0.0')"; do
   door "" "empty v3 door"
   [ ! -e "$tmp/runs" ] || fail "an empty v3 door asked the installed dalan: $(cat "$tmp/runs")"
 done
-echo "PASS AGT-40 with the v3 door empty the install does what it did before"
+echo "PASS AGT-41 with the v3 door empty the install does what it did before"
 
 v3=https://dalan.test/downloads/v3
 before=:; install Linux x86_64 || fail "a new install with v3 open failed: $(cat "$tmp/out")"
 door v3/ "a new computer"
-for old in 'echo dalan 2.224.0' 'echo dalan 2.224.0+abc' 'echo dalan 0.9.0' 'exit 1' 'echo something else'; do
+for old in 'echo dalan 2.224.0' 'echo dalan 2.224.0+abc' 'echo dalan 0.9.0' 'exit 1' 'exit 0' 'echo something else'; do
   before=$(has "$old"); install Linux x86_64 || fail "install over '$old' failed: $(cat "$tmp/out")"
   door "" "over '$old'"
 done
@@ -72,18 +72,18 @@ for new in 'echo dalan 3.0.0' 'echo dalan 3.12.0+abc' 'echo dalan 10.0.0'; do
   before=$(has "$new"); install Linux x86_64 || fail "install over '$new' failed: $(cat "$tmp/out")"
   door v3/ "over '$new'"
 done
-echo "PASS AGT-40 with v3 open a new computer takes v3, and a dalan older than 3 stays on the old door"
+echo "PASS AGT-41 with v3 open a new computer takes v3, and a dalan older than 3 stays on the old door"
 
 # A dalan that is only on the PATH counts too.
 before="printf '#!/bin/sh\necho dalan 2.224.0\n' > ../bin/dalan && chmod +x ../bin/dalan"
 install Linux x86_64 || fail "install with dalan on the PATH failed: $(cat "$tmp/out")"
 door "" "an old dalan in another folder"
-echo "PASS AGT-40 an old dalan in another folder of the PATH stays on the old door"
+echo "PASS AGT-41 an old dalan in another folder of the PATH stays on the old door"
 
 # install.ps1, run by PowerShell with a fake download. GitHub's Linux machines have pwsh.
 if ! command -v pwsh > /dev/null; then
   [ -z "${GITHUB_ACTIONS:-}" ] || fail "no pwsh on this machine: install.ps1 was not run"
-  echo "SKIP AGT-40 install.ps1 (no pwsh)"
+  echo "SKIP AGT-41 install.ps1 (no pwsh)"
   exit 0
 fi
 cat > "$tmp/fake.ps1" <<'PS'
@@ -111,4 +111,4 @@ windows "$v3" "" v3/
 windows "$v3" 'echo dalan 2.224.0' ""
 windows "$v3" 'exit 1' ""
 windows "$v3" 'echo dalan 3.0.0' v3/
-echo "PASS AGT-40 install.ps1 chooses the door as install.sh does"
+echo "PASS AGT-41 install.ps1 chooses the door as install.sh does"

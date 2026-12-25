@@ -9,7 +9,7 @@ using static Dalan.Sites.Tests.SitesApp;
 
 namespace Dalan.Sites.Tests;
 
-/// <summary>AGT-40: the old download door never changes; the v3 door is a second one, and an empty one means "up to date".</summary>
+/// <summary>AGT-40, AGT-41, SITE-77: the old download door never changes; the v3 door is a second one, and an empty one means "up to date".</summary>
 public sealed class DownloadDoorsTests(PostgresServer postgres) : IDisposable
 {
     private const string Linux = "dalan-linux-x64";
@@ -124,12 +124,12 @@ public sealed class DownloadDoorsTests(PostgresServer postgres) : IDisposable
     }
 
     [Theory]
-    [Trait("Rule", "AGT-40")]
+    [Trait("Rule", "SITE-77")]
     [InlineData(true, "2.224.0", "2.230.0")]
     [InlineData(true, "2.230.0", null)]
     [InlineData(true, "3.0.0", "3.1.0")]
     [InlineData(false, "3.0.0", null)]
-    public async Task AGT40_an_agent_is_offered_the_release_of_its_own_door(bool open, string agent, string? offered)
+    public async Task SITE77_an_agent_is_offered_the_release_of_its_own_door(bool open, string agent, string? offered)
     {
         await ReleaseAsync(Old, "2.230.0");
         if (open) await ReleaseAsync(V3, "3.1.0");
@@ -145,10 +145,10 @@ public sealed class DownloadDoorsTests(PostgresServer postgres) : IDisposable
     }
 
     [Theory]
-    [Trait("Rule", "AGT-40")]
+    [Trait("Rule", "AGT-41")]
     [InlineData("/install.sh", "v3=\"", "\"")]
     [InlineData("/install.ps1", "$v3 = '", "'")]
-    public async Task AGT40_the_install_scripts_name_the_v3_door_only_when_it_is_open(string script, string before, string after)
+    public async Task AGT41_the_install_scripts_name_the_v3_door_only_when_it_is_open(string script, string before, string after)
     {
         await ReleaseAsync(Old, "2.230.0");
         await using var app = await StartAsync();

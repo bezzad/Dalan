@@ -13,7 +13,7 @@
 - **THEN** the new release has the same files in both
 
 ### Requirement: DEL-26 The bridge version is kept in a GitHub Release
-Workflow `agent-keep` SHALL start by itself after each successful agent release (DEL-15). When the released commit has the file `agent/BRIDGE`, it SHALL read the six agent files, `manifest.json` and `manifest.sig` from the site's old door, check the signature with the agent's public key, every hash and that the version is the one of that commit, and keep them in the GitHub Release `agent-v<version>`, not marked as the latest. With no such file it SHALL keep nothing. It SHALL NOT have the signing key or a login to the server.
+Workflow `agent-keep` SHALL start by itself after each successful agent release (DEL-15), with no signing key and no login to the server. When the released commit has the file `agent/BRIDGE`, it SHALL keep the six agent files and their signed manifest, as the site's old door gives them, in the GitHub Release `agent-v<version>`, not marked as the latest, and only when the signature, every hash and the version are right. Else it SHALL keep nothing.
 
 #### Scenario: A normal version
 - **WHEN** an agent release of a commit with no `agent/BRIDGE` ends
