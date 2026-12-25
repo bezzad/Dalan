@@ -10,7 +10,8 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ✅ Static files only by exact embedded name: `..`, `%2e%2e`, unknown: 404 [`test_static_files_and_traversal`]
 - ☑️ Disabled console: 503; `enable` refuses without a secret (proxy auth)
 - ✅ `auth dalan`: wrong forwarded host refused; a site not behind the passkey (no answer, no pass before) refuses everything [`DalanPasskey`]
-- ☑️ `auth dalan`: peer socket must be this OS user's; passkey check once a minute, 10 min grace for no answer, one check at a time
+- ✅ `auth dalan`: every request needs the agent's proof and `X-Dalan-Auth-Time`; the next one after `passkey off`, another program of the same user and a console run by hand get 401; page, files, API, stream, settings and upload work with both [`DalanPasskey`] (CON-85, CON-467)
+- ☑️ `auth dalan`: passkey check once a minute, 10 min grace for no answer, one check at a time
 - ☑️ `owner` pins the gateway's user; `X-Console-Auth-Time` feeds the shell's fresh-login check; `/reauth` sets a new cookie and goes to `#term`
 - ☑️ Auth failures in the audit log at most once a minute (then a count)
 

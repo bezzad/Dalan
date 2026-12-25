@@ -651,6 +651,46 @@ public partial class PasskeyTests(PostgresServer postgres)
         passkey.Dispose();
     }
 
+    [Fact]
+    [Trait("Rule", "SITE-37")]
+    [Trait("Rule", "CON-467")]
+    public async Task CON467_every_kind_of_request_carries_the_passkey_time_and_the_one_after_passkey_off_does_not()
+    {
+        await using var app = await StartAsync(postgres);
+        var owner = await OwnerAsync(app);
+        var (visitor, passkey) = await RegisteredAsync(app, owner);
+        var checkedAt = app.Time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+        // What the console's page sends: the page, a file, an event stream, a POST, an upload.
+        Assert.Equal(checkedAt, await TimeSentAsync(new(HttpMethod.Get, "/")));
+        Assert.Equal(checkedAt, await TimeSentAsync(new(HttpMethod.Get, "/static/app.css")));
+        using var stream = new HttpRequestMessage(HttpMethod.Get, "/sse/chat?sid=1");
+        stream.Headers.Accept.ParseAdd("text/event-stream");
+        Assert.Equal(checkedAt, await TimeSentAsync(stream));
+        Assert.Equal(checkedAt, await TimeSentAsync(new(HttpMethod.Post, "/api/settings") { Content = JsonContent.Create(new { x = 1 }) }));
+        Assert.Equal(checkedAt, await TimeSentAsync(new(HttpMethod.Post, "/api/upload?name=p.png") { Content = new ByteArrayContent(new byte[300_000]) }));
+
+        await PasskeyCommands.RunAsync(app.CreateClient(), owner.Key, CommandLine.Parse(["passkey", "off", "vault"]));
+
+        Assert.Null(await TimeSentAsync(new(HttpMethod.Get, "/")));
+        Assert.Null(await TimeSentAsync(new(HttpMethod.Post, "/api/settings") { Content = JsonContent.Create(new { x = 1 }) }));
+        passkey.Dispose();
+
+        // The passkey time the site gets, or null. The visitor always sends its own, which must never arrive.
+        async Task<string?> TimeSentAsync(HttpRequestMessage message)
+        {
+            message.Headers.Add("X-Dalan-Auth-Time", "1");
+            if (message.Method == HttpMethod.Post) message.Headers.Add("Origin", Vault);
+            var page = visitor.SendAsync(message, Cancel);
+            var request = Assert.Single(await owner.Agent.PollAsync(owner.Session));
+            await owner.Agent.AnswerAsync(owner.Session, request.GetProperty("id").GetInt64(), 200, "ok");
+            Assert.Equal(HttpStatusCode.OK, (await page).StatusCode);
+            return request.GetProperty("headers").TryGetProperty("X-Dalan-Auth-Time", out var sent)
+                ? Assert.Single(sent.EnumerateArray()).GetString()
+                : null;
+        }
+    }
+
     private const string Issuer = "https://dalanet.ir";
 
     /// <summary>
