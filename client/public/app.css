@@ -746,12 +746,17 @@ figure.traffic { max-width: 520px; aspect-ratio: 320 / 210; content-visibility: 
 .flow-picture .gate .door { stroke: none; opacity: 1; }
 .flow-picture .walls { opacity: .7; }
 .flow-picture .faint { opacity: .32; }
-/* The request goes out, the computer wakes, the reply comes back and the receiver answers with a pulse, all in 3.6s. */
-.flow-picture .route { stroke-dasharray: 3 7; opacity: .8; animation: flow-march .46s linear infinite; }
-.flow-picture .request { animation: flow-request 3.6s ease-in-out infinite; }
-.flow-picture .reply { animation: flow-reply 3.6s ease-in-out infinite; }
-.flow-picture .wake { transform-box: fill-box; transform-origin: center; animation: flow-wake 3.6s ease-in-out infinite; }
-.flow-picture .receiver { animation-delay: 1.5s; }
+/* The request goes out, the computer wakes, the reply comes back and the receiver answers with a pulse, all in 3.6s.
+   With reduced motion nothing of it runs, and the whole picture stands still. */
+.flow-picture .route { stroke-dasharray: 3 7; opacity: .8; }
+.flow-picture .wake { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow-picture .route { animation: flow-march .46s linear infinite; }
+  .flow-picture .request { animation: flow-request 3.6s ease-in-out infinite; }
+  .flow-picture .reply { animation: flow-reply 3.6s ease-in-out infinite; }
+  .flow-picture .wake { animation: flow-wake 3.6s ease-in-out infinite; }
+  .flow-picture .receiver { animation-delay: 1.5s; }
+}
 @keyframes flow-march { to { stroke-dashoffset: -10; } }
 @keyframes flow-request {
   0%, 8% { transform: translateX(-22px); opacity: 0; }
@@ -768,7 +773,6 @@ figure.traffic { max-width: 520px; aspect-ratio: 320 / 210; content-visibility: 
   86%, 100% { transform: translateX(-103px); opacity: 0; }
 }
 @keyframes flow-wake { 36%, 51% { transform: none; } 44% { transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) { .flow-picture * { animation: none; } }
 @media (max-width: 360px) { .product { padding-inline: 12px; } }
 
 /* CLI-201: the console, the third product of the home page: the words beside a real picture, framed like the real case of /console. */

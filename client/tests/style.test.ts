@@ -185,7 +185,10 @@ test("CLI-107 the pictures keep their place while loading and rest when far outs
   const figure = /figure\.traffic \{([^}]*)\}/.exec(css)?.[1] ?? "";
   assert.match(figure, /aspect-ratio: 320 \/ 210;/);
   assert.match(figure, /content-visibility: auto;/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.flow-picture \* \{ animation: none; \} \}/);
+  // Every animation of the pictures is inside the block for those who did not ask for reduced motion.
+  const motion = /@media \(prefers-reduced-motion: no-preference\) \{\n( {2}\.flow-picture [^\n]*\n)+\}/.exec(css)?.[0] ?? "";
+  assert.equal(motion.match(/animation: flow-/g)?.length, 4);
+  assert.equal(css.match(/animation: flow-/g)?.length, 4);
 });
 
 test("CLI-105 the strip of names moves slowly with faded edges; still and wrapped with reduced motion", () => {
