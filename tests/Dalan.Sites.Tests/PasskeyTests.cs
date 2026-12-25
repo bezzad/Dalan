@@ -160,7 +160,7 @@ public partial class PasskeyTests(PostgresServer postgres)
         var owner = await OwnerAsync(app);
         var (visitor, passkey) = await RegisteredAsync(app, owner);
         // The session's hours pass; the device mark stays.
-        app.Time.Advance(TimeSpan.FromHours(13));
+        app.Time.Advance(TimeSpan.FromHours(25));
 
         var page = await OpenAsync(visitor, "/.dalan/passkey?r=%2Fnotes", "en");
 
@@ -413,7 +413,7 @@ public partial class PasskeyTests(PostgresServer postgres)
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains($"max-age={12 * 3600}", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"max-age={24 * 3600}", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
         passkey.Dispose();
     }
@@ -459,7 +459,10 @@ public partial class PasskeyTests(PostgresServer postgres)
         var cookies = string.Join(";", request.GetProperty("headers").GetProperty("Cookie").EnumerateArray().Select(c => c.GetString()));
         Assert.Contains("theme=dark", cookies);
         Assert.DoesNotContain("__Host-dalan", cookies);
-        app.Time.Advance(TimeSpan.FromHours(13));
+        // 24 hours from the passkey check, however often it is used: a use never makes it longer.
+        app.Time.Advance(TimeSpan.FromHours(23));
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/.dalan/passkey/devices", Cancel)).StatusCode);
+        app.Time.Advance(TimeSpan.FromMinutes(61));
         var late = await visitor.GetAsync("/", Cancel);
 
         Assert.Equal(HttpStatusCode.Redirect, late.StatusCode);

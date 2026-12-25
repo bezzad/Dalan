@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gateAnswer } from "./passkey-gate.mjs";
 import { report } from "./report.mjs";
 import { showcaseEntries, showcaseListed, showcasePicture } from "./showcase-fixture.mjs";
 
@@ -224,6 +225,7 @@ ${main(t, page)}
 ${passkeyFile({ passkey: "passkey.js", device: "device.js", bot: "bot.js" }[own])}</script></body></html>`);
   return true;
 }
+gateAnswer.next = passkeyAnswer;  // the page itself, after a slow line
 let deviceCodes = 0;
 const challenge = Buffer.from("challenge-challenge-challenge-32").toString("base64url");
 function passkeyAnswer(request, response, path) {
@@ -304,6 +306,7 @@ const visualAnswers = {
 
 createServer((request, response) => {
   const path = new URL(request.url, appOrigin).pathname;
+  if (gateAnswer(request, response, path, consoleAnswers["/console/api/state"])) return;
   if (consoleAnswer(request, response, path)) return;
   if (passkeyAnswer(request, response, path)) return;
   const gate = /^\/ui-gate\/(passkey-login|passkey-register|site-offline|site-missing)\/(en|fa)$/.exec(path);

@@ -554,7 +554,8 @@ None of these is planned work. They are recorded so the design does not block th
 | Proxy login on a site: cookie life, time to log in (`Sites:LoginCookieHours`, `Sites:LoginStateMinutes`) | 24 hours, 10 minutes | Assumed (milestone 39) |
 | Passkey sites: one-time link life (`Sites:PasskeyLinkMinutes`) | 15 minutes, one use | Assumed (milestone 78) |
 | Passkey sites: QR of "Add a device", a link made with the computer's proof, a new computer's code (`Sites:PasskeyQrMinutes`) | 5 minutes, one use | Owner (2026-12-07, m173) |
-| Passkey sites: session life, fresh check for sensitive paths (`Sites:PasskeyLoginHours`, `Sites:PasskeyFreshMinutes`) | 12 hours, 5 minutes | Assumed (milestone 78) |
+| Passkey sites: session life from the passkey check (`Sites:PasskeyLoginHours`) | 24 hours | Owner (2026-12-25, m387) |
+| Passkey sites: fresh check for sensitive paths (`Sites:PasskeyFreshMinutes`) | 5 minutes | Assumed (milestone 78) |
 | Bot passkey (m306): a check opens a locked bot, recovery codes, check link, one-time code (`Relay:BotPasskeyHours`, `Relay:BotRecoveryCodes`, `Sites:BotPasskeyCheckMinutes`, `Sites:BotPasskeyCodeSeconds`) | 12 hours, 10, 5 minutes, 120 seconds | Assumed (milestone 306) |
 | Passkey sites: how old the owner's Dalan login may be for "Add this device" (`Sites:PasskeyAddLoginMinutes`) | 5 minutes | Assumed (milestone 82) |
 | Passkey sites: life of the device mark that asks for the passkey at once (`Sites:PasskeyDeviceDays`) | 400 days | Assumed (milestone 124) |
