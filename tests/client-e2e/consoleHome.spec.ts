@@ -72,8 +72,9 @@ for (const lang of ["en", "fa"] as const) {
         await expect(page.locator(".from-dalan h2")).toBeInViewport();
         await expect(page.locator(".from-dalan")).toBeFocused();
         await expect(page.locator(".from-dalan :is(a, button, input, summary)")).toHaveCount(1);
-        const [part, phone, button] = await Promise.all([".from-dalan", ".from-dalan .phone", ".from-dalan a.button"].map(name =>
-          page.locator(name).evaluate(item => item.getBoundingClientRect().toJSON())));
+        // All in one moment: the page still scrolls smoothly to the part.
+        const [part, phone, button] = await page.evaluate(names => names.map(name => document.querySelector(name)!.getBoundingClientRect().toJSON()),
+          [".from-dalan", ".from-dalan .phone", ".from-dalan a.button"]);
         // Under the picture: the gap of the part and at most the picture's own small margin; after the button: the part's padding.
         expect(button.top - phone.bottom).toBeGreaterThanOrEqual(16);
         expect(button.top - phone.bottom).toBeLessThanOrEqual(64);

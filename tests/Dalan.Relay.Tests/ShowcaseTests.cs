@@ -413,4 +413,43 @@ public class ShowcaseTests(PostgresServer postgres)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    /// <summary>A PNG header of 512 by 512: a picture has a size (ADM-38), an icon needs none.</summary>
+    private static readonly byte[] Square = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, 2, 0, 0, 0, 2, 0];
+
+    [Fact]
+    [Trait("Rule", "REL-73")]
+    public async Task REL73_a_bots_showcase_picture_is_public_only_while_the_bot_is_listed()
+    {
+        await using var world = await StartAsync();
+        var botId = await ListedBotAsync(world, "game_bot");
+        (await IconAsync(world.Builder, botId, Png)).EnsureSuccessStatusCode();
+        var visitor = world.App.CreateClient();
+
+        (await world.Admin.PutAsJsonAsync($"/api/admin/showcase/bots/{botId}/pictures",
+            new { pictures = new { fa = new { data = Square } }, alt_fa = "تصویر بازی", alt_en = "The game" }, Cancel)).EnsureSuccessStatusCode();
+
+        var bot = Assert.Single(await PublicAsync(world.App));
+        var address = bot.GetProperty("en").GetProperty("picture").GetString();
+        Assert.Equal(bot.GetProperty("fa").GetProperty("picture").GetString(), address);
+        Assert.Equal("The game", bot.GetProperty("en").GetProperty("alt").GetString());
+        Assert.Equal("تصویر بازی", bot.GetProperty("fa").GetProperty("alt").GetString());
+        var picture = await visitor.GetAsync(address, Cancel);
+        Assert.Equal("image/png", picture.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", picture.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.True(picture.Headers.CacheControl?.MaxAge <= TimeSpan.FromMinutes(5));
+        Assert.Equal(Square, await picture.Content.ReadAsByteArrayAsync(Cancel));
+        // The bot's own icon is what it was.
+        Assert.Equal(Png, await visitor.GetByteArrayAsync($"/api/bots/{botId}/icon", Cancel));
+
+        (await world.Admin.PostAsJsonAsync($"/api/admin/bots/{botId}/suspend", new { suspended = true }, Cancel)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync(address, Cancel)).StatusCode);
+        (await world.Admin.PostAsJsonAsync($"/api/admin/bots/{botId}/suspend", new { suspended = false }, Cancel)).EnsureSuccessStatusCode();
+
+        // It goes with the builder's own request to leave.
+        (await world.Builder.DeleteAsync($"/api/builder/bots/{botId}/showcase", Cancel)).EnsureSuccessStatusCode();
+        (await AskAsync(world.Builder, botId)).EnsureSuccessStatusCode();
+        (await ReviewAsync(world.Admin, botId, approve: true)).EnsureSuccessStatusCode();
+        Assert.Equal(JsonValueKind.Null, Assert.Single(await PublicAsync(world.App)).GetProperty("fa").ValueKind);
+    }
 }

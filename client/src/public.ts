@@ -4,7 +4,7 @@ import { errorText } from "./app.ts";
 import { showBuilt } from "./built.ts";
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
-import { botFace } from "./icon.ts";
+import { showcaseFace } from "./icon.ts";
 import { gate } from "./logo.ts";
 import { tunnel } from "./tunnel.ts";
 import { hostOf, loginGuideSteps } from "./loginGuide.ts";
@@ -651,8 +651,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           context.go(`/@${bot.username}`);
         },
       },
-      // CLI-50: the bot icon, or the first letter.
-      botFace(bot),
+      // CLI-213: the showcase picture; without one the bot icon, or the first letter (CLI-50).
+      showcaseFace(bot, language.current),
       h("span", { class: "column" },
         h("strong", { dir: "auto" }, bot.name),
         h("span", { dir: "ltr" }, `@${bot.username} · ${categoryName(language.current, bot.category)}`),

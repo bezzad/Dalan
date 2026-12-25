@@ -4,7 +4,7 @@ import type { LoginMode } from "./loginGuide.ts";
 import type { PolicyValues } from "./oauthPolicy.ts";
 import { createCaller } from "./caller.ts";
 import type { Message, Page } from "./messages.ts";
-import type { PublicNumbers, ShowcaseBot } from "./pages.ts";
+import type { PublicNumbers, ShowcaseBot, ShownPicture } from "./pages.ts";
 import type { BuilderBot, BuilderState, NewToken, Setting } from "./panels.ts";
 
 export { ApiError } from "./caller.ts";
@@ -188,19 +188,25 @@ export interface ShowcaseRequest {
   updated_at: string;
 }
 
-/** ADM-36: a site or game of the showcase, in both languages; `picture` is an address of this server. */
+/** ADM-41: one picture for both languages, or one for each. */
+export type PictureSlot = "both" | "fa" | "en";
+
+/** ADM-41: the pictures an entry has from now on, each new (base64) or a present one; an unnamed one is gone. */
+export type PicturesChange = Partial<Record<PictureSlot, { data: string } | { keep: PictureSlot }>>;
+
+/** ADM-36: a site or game of the showcase, in both languages, each with the picture it shows. */
 export interface ShowcaseText { name: string; line: string; alt: string }
 export interface ShowcaseItem {
   id: number;
   kind: "site" | "game";
   address: string;
-  picture: string;
-  fa: ShowcaseText;
-  en: ShowcaseText;
+  fa: ShowcaseText & ShownPicture;
+  en: ShowcaseText & ShownPicture;
+  pictures: PictureSlot[];
 }
 
 /** ADM-39: a listed bot; ADM-40: an own bot that can be added. */
-export type ShowcaseListedBot = Omit<ShowcaseBot, "icon"> & { suspended: boolean };
+export type ShowcaseListedBot = Omit<ShowcaseBot, "icon"> & { suspended: boolean; pictures: PictureSlot[] };
 
 /** ADM-37, ADM-39, ADM-40: the whole showcase, as the admin's page draws it after each change. */
 export interface ShowcaseList {
@@ -211,8 +217,8 @@ export interface ShowcaseList {
   limits: { name: number; text: number; picture_kb: number };
 }
 
-/** ADM-37: no picture keeps the present one. */
-export type ShowcaseDraft = Omit<ShowcaseItem, "id" | "picture"> & { picture: string | null };
+/** ADM-37: no pictures keeps the present ones. */
+export type ShowcaseDraft = Pick<ShowcaseItem, "kind" | "address"> & { fa: ShowcaseText; en: ShowcaseText; pictures: PicturesChange | null };
 
 /** ADM-10 */
 export interface AccessRow {
@@ -851,6 +857,9 @@ export const api = {
   changeShowcaseItem: (id: number, item: ShowcaseDraft) => call<ShowcaseList>("PUT", `/api/admin/showcase/entries/${id}`, item),
   deleteShowcaseItem: (id: number) => call<ShowcaseList>("DELETE", `/api/admin/showcase/entries/${id}`),
   moveShowcase: (what: "entries" | "bots", id: number, up: boolean) => call<ShowcaseList>("POST", `/api/admin/showcase/${what}/${id}/move`, { up }),
+  /** ADM-42 */
+  setBotPictures: (id: number, change: { pictures: PicturesChange | null; alt_fa: string; alt_en: string }) =>
+    call<ShowcaseList>("PUT", `/api/admin/showcase/bots/${id}/pictures`, change),
   addShowcaseBot: (bot_id: number, description: string, category: string) =>
     call<ShowcaseList>("POST", "/api/admin/showcase/bots", { bot_id, description, category }),
   commands: async (botId: number) =>

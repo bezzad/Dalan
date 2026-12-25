@@ -492,6 +492,18 @@ namespace Dalan.Admin.Data.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("picture");
 
+                    b.Property<byte[]>("PictureEn")
+                        .HasColumnType("bytea")
+                        .HasColumnName("picture_en");
+
+                    b.Property<string>("PictureEnType")
+                        .HasColumnType("text")
+                        .HasColumnName("picture_en_type");
+
+                    b.Property<string>("PictureLang")
+                        .HasColumnType("text")
+                        .HasColumnName("picture_lang");
+
                     b.Property<string>("PictureType")
                         .IsRequired()
                         .HasColumnType("text")

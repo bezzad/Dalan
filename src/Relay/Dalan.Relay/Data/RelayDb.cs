@@ -17,6 +17,7 @@ public sealed class RelayDb(DbContextOptions<RelayDb> options) : DbContext(optio
     public DbSet<OutboxEvent> Outbox => Set<OutboxEvent>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
     public DbSet<ShowcaseEntry> Showcase => Set<ShowcaseEntry>();
+    public DbSet<ShowcaseBotPictures> ShowcasePictures => Set<ShowcaseBotPictures>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +67,13 @@ public sealed class RelayDb(DbContextOptions<RelayDb> options) : DbContext(optio
             entry.HasKey(e => e.BotId);
             entry.HasOne<Bot>().WithOne().HasForeignKey<ShowcaseEntry>(e => e.BotId);
             entry.HasIndex(e => e.State);
+        });
+
+        modelBuilder.Entity<ShowcaseBotPictures>(pictures =>
+        {
+            pictures.ToTable("showcase_pictures");
+            pictures.HasKey(p => p.BotId);
+            pictures.HasOne<ShowcaseEntry>().WithOne().HasForeignKey<ShowcaseBotPictures>(p => p.BotId);
         });
 
         modelBuilder.Entity<OutboxEvent>(outbox =>

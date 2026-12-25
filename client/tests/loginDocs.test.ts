@@ -92,4 +92,10 @@ test("CLI-197 the entries moved into the database promise nothing about hosting"
       assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
     }
   }
+  // ADM-41: the English pictures of the entries that have an English version.
+  for (const entry of JSON.parse(read(start + "showcase-en.json"))) {
+    assert.ok(entries.some((each: { address: string }) => each.address === entry.address));
+    assert.equal(read(start + entry.picture).slice(8, 12), "WEBP");
+    assert.doesNotMatch(entry.alt ?? "", /Persian/);
+  }
 });

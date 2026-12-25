@@ -2,6 +2,7 @@ using Dalan.Admin.Contracts;
 using Dalan.Relay.Bots;
 using Dalan.Relay.Builder;
 using Dalan.Relay.ClientApi;
+using Dalan.Relay.Contracts;
 using Dalan.Relay.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -24,12 +25,14 @@ internal sealed record ShowcaseJson(string State, string Description, string Cat
 #pragma warning restore CA1308
 }
 
-internal sealed record PublicBotJson(long Id, string Username, string Name, string Description, string Category, bool Icon, int IconVersion);
+/// <summary>REL-73: <see cref="Fa"/> and <see cref="En"/> are null when the bot has no showcase picture, so its icon shows.</summary>
+internal sealed record PublicBotJson(
+    long Id, string Username, string Name, string Description, string Category, bool Icon, int IconVersion, ShownPicture? Fa, ShownPicture? En);
 
 internal sealed record PublicShowcaseJson(IReadOnlyList<string> Categories, IEnumerable<PublicBotJson> Bots);
 
 /// <summary>
-/// REL-40 to REL-43. The builder part is in the builder group (session, access log, per-user limit, builder check);
+/// REL-40 to REL-43, REL-73. The builder part is in the builder group (session, access log, per-user limit, builder check);
 /// the public part needs no session and knows no caller, so it writes no access log row (design.md, decision 3).
 /// </summary>
 internal static class ShowcaseEndpoints
@@ -47,6 +50,7 @@ internal static class ShowcaseEndpoints
         var showcase = endpoints.MapGroup("/api/showcase");
         showcase.MapGet("", ListAsync);
         showcase.MapGet("/{botId:long}/icon", GetIconAsync);
+        showcase.MapGet("/{botId:long}/picture", GetPictureAsync);
     }
 
     private static async Task<IResult> AskAsync(
@@ -137,9 +141,36 @@ internal static class ShowcaseEndpoints
                 || (x.Entry.Position == null && place == null && x.Bot.Id > after))
             .OrderBy(x => x.Entry.Position).ThenBy(x => x.Bot.Id)
             .Take(limits.ShowcasePageSize)
-            .Select(x => new PublicBotJson(x.Bot.Id, x.Bot.Username, x.Bot.Name, x.Entry.Description, x.Entry.Category, x.Bot.IconType != null, x.Bot.IconType != null ? x.Bot.IconVersion : 0))
+            .Select(x => new
+            {
+                x.Bot.Id, x.Bot.Username, x.Bot.Name, x.Entry.Description, x.Entry.Category,
+                IconVersion = x.Bot.IconType != null ? x.Bot.IconVersion : 0, Icon = x.Bot.IconType != null,
+                Pictures = db.ShowcasePictures.Where(p => p.BotId == x.Bot.Id)
+                    .Select(p => new ShownBotPictures(p.Version, p.BothType != null, p.FaType != null, p.EnType != null, p.AltFa, p.AltEn))
+                    .FirstOrDefault(),
+            })
             .ToListAsync(http.RequestAborted);
-        return ApiJson.Ok(new PublicShowcaseJson(limits.Categories, bots));
+        return ApiJson.Ok(new PublicShowcaseJson(limits.Categories, bots.Select(b => new PublicBotJson(
+            b.Id, b.Username, b.Name, b.Description, b.Category, b.Icon, b.IconVersion,
+            b.Pictures?.For(b.Id, ShowcasePictures.ForFa), b.Pictures?.For(b.Id, ShowcasePictures.ForEn)))));
+    }
+
+    /// <summary>REL-73: the picture a language shows; without a language, the first one.</summary>
+    private static async Task<IResult> GetPictureAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory)
+    {
+        var english = http.Request.Query["lang"] == ShowcasePictures.ForEn;
+        await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        var found = await Listed(db).Where(x => x.Bot.Id == botId)
+            .Join(db.ShowcasePictures.AsNoTracking(), x => x.Bot.Id, p => p.BotId, (x, p) => p)
+            .Select(p => new
+            {
+                Bytes = english ? p.En ?? p.Fa ?? p.Both : p.Fa ?? p.En ?? p.Both,
+                Type = english ? p.EnType ?? p.FaType ?? p.BothType : p.FaType ?? p.EnType ?? p.BothType,
+            })
+            .FirstOrDefaultAsync(http.RequestAborted);
+        return found is { Bytes: { } bytes, Type: { } type }
+            ? BotIconEndpoints.Image(http, bytes, type)
+            : ApiJson.Error(StatusCodes.Status404NotFound, "not_found", "This bot is not in the showcase or has no picture there.");
     }
 
     private static async Task<IResult> GetIconAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory)

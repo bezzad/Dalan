@@ -1,5 +1,5 @@
-// CLI-197: the site and game previews come from the server (ADM-36), where the admin keeps them. CLI-192: the sign-in
-// integrations are a file of the client.
+// CLI-197: the site and game previews come from the server (ADM-36), where the admin keeps them, with a
+// picture for each language (CLI-213). CLI-192: the sign-in integrations are a file of the client.
 import type { ShowcaseItem } from "./api.ts";
 import { linkButton } from "./buttons.ts";
 import { h } from "./dom.ts";
@@ -16,7 +16,8 @@ export async function showBuilt(target: HTMLElement, lang: Lang, go: (href: stri
   const [previewsAnswer, integrationsAnswer] = await Promise.all([fetch("/api/public/showcase"), fetch("/built-with-dalan.json")]);
   const fa = lang === "fa";
   const { entries } = previewsAnswer.ok ? await previewsAnswer.json() as { entries: ShowcaseItem[] } : { entries: [] };
-  const previews = entries.filter(entry => /^https:\/\/[^/]/.test(entry.address) && /^\/api\/public\/showcase\/\d+\/picture\?v=\d+$/.test(entry.picture));
+  const previews = entries.filter(entry => /^https:\/\/[^/]/.test(entry.address)
+    && /^\/api\/public\/showcase\/\d+\/picture\?v=\d+(&lang=(fa|en))?$/.test(entry[lang].picture));
   for (const [kind, title] of [["site", fa ? "سایت‌ها" : "Sites"], ["game", fa ? "بازی‌ها" : "Games"]] as const) {
     const items = previews.filter(entry => entry.kind === kind);
     if (!items.length) continue;
@@ -28,7 +29,7 @@ export async function showBuilt(target: HTMLElement, lang: Lang, go: (href: stri
         // The words of a game's button follow the page's direction; only an address reads left to right.
         if (kind === "game") button.removeAttribute("dir");
         return h("article", { class: "card" },
-          h("img", { src: item.picture, alt: copy.alt, width: "1088", height: "600" }),
+          h("img", { src: copy.picture, alt: copy.alt, width: "1088", height: "600" }),
           h("div", { class: "column" }, h("h3", {}, h("bdi", {}, copy.name)), h("p", {}, copy.line), button));
       })));
   }
