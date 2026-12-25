@@ -2463,6 +2463,11 @@ for (const lang of ["en", "fa"] as const) {
     await expect(panel.locator('[data-state="look"] .dependency-note')).toHaveText(words[1]);
     for (const state of ["outside", "look"]) await expect(panel.locator(`[data-state="${state}"] .thread-card-acts button`)).toHaveCount(3);  // stop, continue, cancel
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    // CON-484: woken while the places are taken: ready, among the queued ones, never as waiting or running
+    await page.evaluate(`S.threads = [{ id: "o3", title: "Woken", sid: "w3", state: "ready", tasks: [{ state: "ready", priority: "normal" }] }, ...S.threads]; drawThreads();`);
+    await expect(panel.locator('.thread-group[data-group="queued"] [data-state="ready"] .dependency-note')).toHaveText(lang === "fa" ? "آماده، منتظر جا" : "Ready, waits for a place");
+    await expect(panel.locator('[data-state="ready"] .thread-card-acts button')).toHaveCount(2);  // priority, cancel
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await page.evaluate(`[unmark("Merged.\\n[[console:waiting]] the release"), unmark("Released.\\n[[console:done]]"),
       reportedTitles('[Console thread] The thread "Ship" waits for the release. It is not done').join()]`)).toEqual(["Merged.", "Released.", "Ship"]);
   });

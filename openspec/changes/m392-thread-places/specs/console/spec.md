@@ -1,3 +1,28 @@
+## ADDED Requirements
+
+### Requirement: CON-483 A wait the console cannot see
+A thread that waits for something no pull request, run or background task of its own shows SHALL be woken every
+`thread_wait_check` seconds (0: never) with one short message that asks it to look once. Such a look SHALL need a place
+like any wake-up (CON-479) and SHALL NOT start the wait again: after `thread_wait_max` the main session hears it once and
+the looks end.
+
+#### Scenario: A site build
+- **GIVEN** a thread whose turn ended with `[[console:waiting]] the site build` and whose runs all passed
+- **WHEN** `thread_wait_check` seconds passed
+- **THEN** it is asked once to look, and when it still waits, again after the same time, with no new report to the main session
+
+#### Scenario: Never for ever
+- **WHEN** it still waits after `thread_wait_max` seconds
+- **THEN** the main session hears it once and the thread is not woken for a look any more
+
+### Requirement: CON-484 A woken thread that waits for a place is ready
+A thread that was woken and waits for a place SHALL show as ready, on its card and in the queue the main session gets,
+apart from the running ones, those that wait for work outside (with for what) and the queued ones.
+
+#### Scenario: Four states
+- **GIVEN** B runs on the only place, A was woken by its CI and C is new
+- **THEN** the queue says running B, ready A and queued C
+
 ## MODIFIED Requirements
 
 ### Requirement: CON-404 One resource manager for every project
