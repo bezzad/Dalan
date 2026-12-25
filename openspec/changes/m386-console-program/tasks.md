@@ -12,4 +12,4 @@
 
 ## 3. Freeze
 
-- [ ] 3.1 The check and how to lift it (DEL-24)
+- [x] 3.1 The check and how to lift it (DEL-24)

@@ -21,7 +21,7 @@ The update is off for everybody: the program has no public key until the console
 
 - `architecture`: ARC-07.
 - `console`: CON-01, CON-80, CON-470, CON-471, CON-472, CON-473.
-- `delivery`: DEL-10, DEL-14, DEL-22, DEL-23.
+- `delivery`: DEL-10, DEL-14, DEL-22, DEL-23, DEL-24.
 
 ## Impact
 

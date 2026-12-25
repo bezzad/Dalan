@@ -58,6 +58,8 @@ The agent for every system is built only by `agent-release` (DEL-15): it starts 
 
 `console-build` (DEL-23) builds the separate `console` for the six systems and runs the contract test with it, by itself for a pull request that changes the console or the contract. It keeps no file.
 
+The console's code is frozen in this repository (DEL-24): `pr-checks` fails when a pull request changes it. An urgent fix lifts that with a line `Console-Unfreeze: <why>` in a commit message; see `docs/CONSOLE.md`, "The freeze".
+
 CI in a private repository (DEL-10, m99): minutes cost money. GitHub Free gives $12 a month, which is 2,000 Linux minutes; a Mac minute costs about 10 Linux minutes, a Windows minute about 2, an ARM Linux minute a bit less than 1, and each job is rounded up to whole minutes. So `pr-checks` is Linux only: about 10 billed minutes for a client change, about 35 for a server change (tests on five machines), about 3 for a change of only docs. Only `agent-release` uses Mac, Windows and ARM machines (about 35 Linux minutes), and only after a merge that changes the agent. The tests artifact (about 200 MB) is deleted at the end of each run; an agent release keeps its files 3 days (GitHub Free stores 500 MB).
 
 `tests/delivery/ci_workflow_test.sh` fails when the two differ, so a new test script or test project goes into both.

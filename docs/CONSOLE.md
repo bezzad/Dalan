@@ -747,6 +747,19 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; run by the agent, the console restarts and the other sites stay online |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
+### The freeze (DEL-24)
+
+The console moves to a repository of its own, so its code is frozen here: `agent/Dalan.Agent/Console/`, `agent/Dalan.Console/`
+and `tests/console/` (not their `.md` files). `pr-checks` fails for a pull request that changes them.
+
+For an urgent fix, lift the freeze for that one pull request: put a line with the reason in one of its commit messages.
+
+```
+Console-Unfreeze: the terminal does not open on Windows
+```
+
+Bring the same fix to the console's own repository too, or its next release loses it. `scripts/console-freeze.sh` is the check.
+
 ## 7. Troubleshooting
 
 | Message | Fix |
