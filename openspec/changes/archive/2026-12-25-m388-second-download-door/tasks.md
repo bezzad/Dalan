@@ -15,4 +15,4 @@
 
 ## 3. Live
 
-- [ ] 3.1 The old door answers byte for byte as before the merge; the empty v3 door gives the same signed release
+- [x] 3.1 The old door answers byte for byte as before the merge; the empty v3 door gives the same signed release
