@@ -197,7 +197,7 @@ dialog.modal form { display: flex; flex-direction: column; gap: var(--console-si
 @media (max-width: 40em) { .top-setup { display: none; } }
 .banner { padding: var(--space-s) var(--space-m); border-bottom: var(--console-border) solid var(--line); background: color-mix(in srgb, var(--warn) 18%, var(--surface)); font-size: var(--console-text-13); }
 .banner.error { background: color-mix(in srgb, var(--bad) 20%, var(--surface)); }
-/* CON-462: a free reset that expires soon: the words, then AI accounts and Close on one line, under the words on a phone */
+/* CON-462: a free reset that expires soon: the words, then AI accounts and Close, on one centre line */
 .reset-notices { border-block-end: var(--console-border) solid var(--line); background: var(--brand-soft); font-size: var(--console-text-13); }
 .reset-notice { display: flex; align-items: center; gap: var(--space-s); padding: var(--console-space-xs) var(--space-m); }
 .reset-notice .icon { flex: none; }
@@ -2144,6 +2144,7 @@ dialog.modal.np-dialog form.np-form { gap: 1.15rem; }
 /* CON-450, CON-463, CON-464: the card's own row of actions about its plan and limits, each as wide as its words; it wraps on a phone */
 .button.out .icon-out { color: var(--muted); }
 .acct-links { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.acct-links .button.small { padding-inline: var(--console-size-10); font-size: var(--console-text-13); }  /* a link and a button of the row look the same */
 .plan-site { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
 .plan-site .note { flex: 1 1 14em; }
 .plan-date { display: flex; align-items: center; gap: var(--space-s); }

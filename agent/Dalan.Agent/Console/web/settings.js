@@ -289,12 +289,13 @@ function resetLine(r) {
   const until = r.expires_at && t(r.count === 1 ? "resetUntil" : "resetOneUntil", { t: whenText(r.expires_at) });
   return h("p", { class: "note acct-plan acct-reset" }, icon("refresh", 16), h("span", {}, [resetCount(r.count), until].filter(Boolean).join(" · ")));
 }
+const resetName = (name) => "\u2068" + codexLabel(name) + "\u2069";  // its own direction: the quotes around a Latin name stay in place in Persian
 const resetRuns = new Set();    // the accounts whose reset runs now, till their usage was read again
 const resetPress = new Map();   // account → the id of a press whose end is not known: the next press is the same request
 const RESET_END = { reset: ["resetDone", "ok"], alreadyRedeemed: ["resetAlready", "ok"], nothingToReset: ["resetNothing", "info"], noCredit: ["resetNone", "error"] };
 /** CON-463: asks, then sends one request for one press; only this button does it. */
 async function useReset(name) {
-  const label = codexLabel(name), pct = (key) => { const n = usedOf(name, key, "codex"); return n == null ? t("usageUnavailable") : L.num(n) + (L.lang === "fa" ? "٪" : "%"); };
+  const label = resetName(name), pct = (key) => { const n = usedOf(name, key, "codex"); return n == null ? t("usageUnavailable") : L.num(n) + (L.lang === "fa" ? "٪" : "%"); };
   if (resetRuns.has(name) || !await ask([t("resetAsk", { name: label }), t("resetAskUsed", { h: pct("five_hour"), w: pct("seven_day") }), t("resetAskUndo")], t("resetUse"), true)) return;
   if (resetRuns.has(name)) return;
   if (!resetPress.has(name)) resetPress.set(name, crypto.randomUUID());
@@ -323,7 +324,7 @@ async function loadResetNotices() {
 function drawResetNotices() {
   const box = $("#reset-notices"); box.hidden = !resetNotices.length;
   box.replaceChildren(...resetNotices.map((n) => h("div", { class: "reset-notice" }, icon("refresh", 16),
-    h("span", { class: "reset-notice-text" }, t(n.count === 1 ? "resetSoon" : "resetSoonMany", { n: L.num(n.count), name: codexLabel(n.name), t: whenText(n.expires_at) })),
+    h("span", { class: "reset-notice-text" }, t(n.count === 1 ? "resetSoon" : "resetSoonMany", { n: L.num(n.count), name: resetName(n.name), t: whenText(n.expires_at) })),
     button({ class: "small", onclick: openAccounts }, t("accounts")),
     iconButton("x", t("close"), async () => {
       resetNotices = resetNotices.filter((x) => x !== n); drawResetNotices();

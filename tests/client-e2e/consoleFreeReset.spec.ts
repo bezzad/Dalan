@@ -66,8 +66,8 @@ for (const [lang, one, count, several] of [["en", "1 free reset · until 11:29",
     }
   });
 
-for (const [lang, words, two, more] of [["en", "You can use a free reset of the Codex account Side until 11:29.", "2 free resets of the Codex account Side expire; use the first by 11:29.", "AI accounts"],
-  ["fa", "بازنشانی رایگان حساب Codex «Side» تا ۱۱:۲۹ منقضی می‌شود.", "۲ بازنشانی رایگان حساب Codex «Side» منقضی می‌شود؛ اولی ۱۱:۲۹.", "اکانت‌های AI"]] as const)
+for (const [lang, words, two, more] of [["en", "You can use a free reset of the Codex account \u2068Side\u2069 until 11:29.", "2 free resets of the Codex account \u2068Side\u2069 expire; use the first by 11:29.", "AI accounts"],
+  ["fa", "بازنشانی رایگان حساب Codex «\u2068Side\u2069» تا ۱۱:۲۹ منقضی می‌شود.", "۲ بازنشانی رایگان حساب Codex «\u2068Side\u2069» منقضی می‌شود؛ اولی ۱۱:۲۹.", "اکانت‌های AI"]] as const)
   test(`CON-462 a notice stays until it is closed and does not come back (${lang})`, async ({ page }) => {
     const fake = await open(page, lang, { notices: [{ name: "side", count: 1, expires_at: TODAY, keys: ["k1"] }] });
     const notice = page.locator("#reset-notices .reset-notice");
@@ -103,8 +103,8 @@ test("CON-462 the hours are a setting", async ({ page }) => {
   await expect(page.locator('#card-accounts input[name="plan_warn_days"]')).toHaveValue("7");
 });
 
-for (const [lang, press, done, parts] of [["en", "Use the free reset", "The limits of Side were reset.", ["Side", "5-hour 62%", "Weekly 40%", "cannot be undone"]],
-  ["fa", "استفاده از بازنشانی رایگان", "سقف مصرف حساب Side بازنشانی شد.", ["Side", "۵ ساعته ۶۲٪", "هفتگی ۴۰٪", "برگشت ندارد"]]] as const)
+for (const [lang, press, done, parts] of [["en", "Use the free reset", "The limits of \u2068Side\u2069 were reset.", ["Side", "5-hour 62%", "Weekly 40%", "cannot be undone"]],
+  ["fa", "استفاده از بازنشانی رایگان", "سقف مصرف حساب \u2068Side\u2069 بازنشانی شد.", ["Side", "۵ ساعته ۶۲٪", "هفتگی ۴۰٪", "برگشت ندارد"]]] as const)
   test(`CON-463 the button asks, sends one request and shows the new numbers (${lang})`, async ({ page }) => {
     let release = () => {};
     const gate = new Promise<void>(r => { release = r; });
@@ -199,12 +199,12 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"] 
         rows: [...document.querySelectorAll("#card-accounts .acct-links")].map(row => {
           const c = row.closest(".acct-card")!, items = [...row.children];
           return { edge: Math.abs(start(items[0]) - start(c.querySelector(".acct-plan")!)), whole: items.every(x => (x as HTMLElement).scrollWidth <= (x as HTMLElement).clientWidth && r(x).left >= r(c).left && r(x).right <= r(c).right),
-            high: items.map(x => r(x).height), n: items.length };
+            high: items.map(x => r(x).height), line: items.every(x => r(x).top === r(items[0]).top), n: items.length };
         }) };
     });
     expect(m.page).toBe(true); expect(m.notice).toBe(true); expect(m.under).toBe(true);
     expect(m.rows.map(x => x.n)).toEqual([2, 2, 1]);  // work: plan, usage; side: plan, use it; team: plan; key: no row
-    for (const x of m.rows) { expect(x.edge).toBeLessThanOrEqual(1); expect(x.whole).toBe(true); for (const high of x.high) expect(high).toBe(32); }
+    for (const x of m.rows) { expect(x.edge).toBeLessThanOrEqual(1); expect(x.whole).toBe(true); for (const high of x.high) expect(high).toBe(32); if (width === 1280) expect(x.line).toBe(true); }
     await card(page, "side").scrollIntoViewIfNeeded();
     await page.locator("#card-accounts .acct-grid").screenshot({ path: shot("cards"), animations: "disabled" });
     await use(page).click();
