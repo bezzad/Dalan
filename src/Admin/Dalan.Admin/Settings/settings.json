@@ -75,7 +75,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "url"
   },
   "Admin:ContactMaxLength": {
     "group": "Admin",
@@ -393,7 +394,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "url"
   },
   "Admin:StatsMaxDays": {
     "group": "Admin",
@@ -423,7 +425,8 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "text"
   },
   "Admin:StatsTopPages": {
     "group": "Admin",
@@ -531,7 +534,8 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "list"
   },
   "Identity:EmailCodeDigits": {
     "group": "Identity",
@@ -1617,7 +1621,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "list"
   },
   "Notification:Push:MaxBodyLength": {
     "group": "Notification",
@@ -1695,7 +1700,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": true
+    "restart": true,
+    "control": "url"
   },
   "Notification:Push:TimeoutSeconds": {
     "group": "Notification",
@@ -1757,7 +1763,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "text"
   },
   "Notification:SmsIr:NoticeParameter": {
     "group": "Notification",
@@ -1771,7 +1778,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "text"
   },
   "Notification:SmsIr:NoticeTemplateId": {
     "group": "Notification",
@@ -1785,7 +1793,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "id"
   },
   "Notification:SmsIr:TemplateId": {
     "group": "Notification",
@@ -1799,7 +1808,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "id"
   },
   "Notification:SmsIr:TimeoutSeconds": {
     "group": "Notification",
@@ -1829,7 +1839,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "email"
   },
   "Notification:Smtp:TimeoutSeconds": {
     "group": "Notification",
@@ -2577,7 +2588,8 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "list"
   },
   "Relay:ShowcasePageSize": {
     "group": "Relay",
@@ -2751,7 +2763,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "text"
   },
   "Sites:AgentUpdateHealthSeconds": {
     "group": "Sites",
@@ -3229,7 +3242,8 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "list"
   },
   "Sites:Scheme": {
     "group": "Sites",
@@ -3243,7 +3257,12 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "choice",
+    "options": [
+      { "value": "https", "name": { "fa": "https", "en": "https" } },
+      { "value": "http", "name": { "fa": "http", "en": "http" } }
+    ]
   },
   "Sites:SessionIdleSeconds": {
     "group": "Sites",
@@ -3305,7 +3324,8 @@
     },
     "unit": "",
     "risky": true,
-    "restart": false
+    "restart": false,
+    "control": "url"
   },
   "Sites:WebSocketPingSeconds": {
     "group": "Sites",
@@ -3413,7 +3433,13 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "flags",
+    "options": [
+      { "value": "username", "name": { "fa": "نام کاربری", "en": "Username" } },
+      { "value": "password", "name": { "fa": "رمز عبور", "en": "Password" } },
+      { "value": "contact", "name": { "fa": "ایمیل یا شماره‌ی موبایل", "en": "Email or mobile number" } }
+    ]
   },
   "Sites:CustomDomainsEnabled": {
     "group": "Sites",
@@ -3505,7 +3531,8 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "list"
   },
   "Sites:CertificateProbe": {
     "group": "Sites",
@@ -3519,6 +3546,7 @@
     },
     "unit": "",
     "risky": false,
-    "restart": false
+    "restart": false,
+    "control": "text"
   }
 }

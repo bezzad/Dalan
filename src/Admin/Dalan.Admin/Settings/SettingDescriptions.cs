@@ -5,9 +5,16 @@ namespace Dalan.Admin.Settings;
 /// <summary>A text in both languages of the panel.</summary>
 public sealed record SettingText(string Fa, string En);
 
-/// <summary>ADM-19: what the panel says about one setting. Min and max only for an amount.</summary>
+/// <summary>ADM-19: one value a setting may have, with its name in the panel.</summary>
+public sealed record SettingOption(string Value, SettingText Name);
+
+/// <summary>
+/// ADM-19: what the panel says about one setting. Min and max only for an amount. Control says how the panel edits a text
+/// (text, url, email, list, choice, flags) or an id; choice and flags have Options. It never changes what the server accepts.
+/// </summary>
 public sealed record SettingDescription(
-    string Group, SettingText Name, SettingText Help, string Unit, int? Min, int? Max, bool Risky, bool Restart);
+    string Group, SettingText Name, SettingText Help, string Unit, int? Min, int? Max, bool Risky, bool Restart,
+    string? Control = null, IReadOnlyList<SettingOption>? Options = null);
 
 /// <summary>ADM-19: settings.json, embedded next to the catalog and keyed by the setting key.</summary>
 public static class SettingDescriptions
