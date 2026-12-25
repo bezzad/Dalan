@@ -148,12 +148,13 @@ public sealed class ConsoleBridgeTests : IDisposable
     [Trait("Rule", "AGT-45")]
     public async Task AGT43_an_idle_console_changes_after_the_copy_and_back_when_the_switch_goes_off()
     {
-        _fetch = _ =>
-        {
-            Install();
-            return Task.FromResult<string?>(Version);
-        };
         var bridge = Bridge();
+        _fetch = async _ =>
+        {
+            await UntilAsync(() => bridge.Open is not null); // a download that ends later than the start
+            Install();
+            return Version;
+        };
 
         await RunAsync(bridge, async () =>
         {
