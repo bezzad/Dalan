@@ -1937,56 +1937,7 @@ dialog.support-dialog::backdrop { background: transparent; }
 .from-dalan h3 { font-size: 24px; }
 .from-dalan p { margin: 0; }
 @media (max-width: 480px) { .from-dalan { padding: 20px 12px; } }
-
-/* CLI-205: the console preview (docs/UI.md, "Console preview"): the console's own parts, in the site's tokens. */
-.console-demo { display: flex; flex-direction: column; align-items: center; gap: var(--space-s); width: 100%; margin-block-start: var(--space-l); }
-.console-demo-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-s); }
-.console-demo-head h3 { margin: 0; }
-.console-badge { padding: 0 8px; border-radius: 8px; background: var(--brand-soft); color: var(--text); font-size: var(--text-small); font-weight: 600; }
-.console-window { width: 100%; border: 1px solid var(--control-line); border-radius: var(--radius-m); background: var(--bg); text-align: start; overflow: hidden; }
-.console-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s); padding: var(--space-s) var(--space-m); border-block-end: 1px solid var(--line); background: var(--surface); }
-.console-project { display: inline-flex; align-items: center; gap: var(--space-s); font-weight: 600; }
-.console-project .icon { width: 18px; height: 18px; color: var(--green); }
-.console-account { gap: var(--space-s); max-width: 100%; }
-.console-account .icon { width: 14px; height: 14px; }
-.console-accounts { display: grid; gap: var(--space-s); padding: var(--space-m); border-block-end: 1px solid var(--line); background: var(--surface-2); }
-.console-accounts .label { margin: 0; }
-.console-account-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding-block: var(--space-s); text-align: start; white-space: normal; }
-.console-account-option[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
-.console-main { display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 760px) { .console-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.console-chat, .console-thread { display: flex; flex-direction: column; gap: var(--space-s); padding: var(--space-m); min-width: 0; }
-.console-thread { border-block-start: 1px solid var(--line); background: var(--surface); }
-@media (min-width: 760px) { .console-thread { border-block-start: 0; border-inline-start: 1px solid var(--line); } }
-.console-bubble { margin: 0; padding: var(--space-s) var(--space-m); border-radius: var(--radius-s); overflow-wrap: anywhere; }
-.page .console-bubble { color: var(--text); }
-.console-bubble.me { align-self: flex-end; max-width: 92%; border: 1px solid var(--line); background: var(--surface-2); }
-.console-bubble.console-result { border: 1px solid var(--brand); background: var(--brand-soft); }
-.console-refs { display: flex; flex-direction: column; gap: var(--space-s); }
-.console-ref { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-s); width: 100%; height: auto; min-height: 44px; padding-block: 6px; text-align: start; white-space: normal; }
-.console-ref[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
-.console-ref-title { flex: 1; min-width: 0; }
-.console-ref-icon { display: grid; }
-.console-ref-icon .icon { width: 18px; height: 18px; }
-.console-state { flex: none; font-size: var(--text-small); color: var(--muted); }
-.console-ref[aria-pressed="true"] .console-state { color: var(--text); }
-.console-thread-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s); }
-.console-thread-head h4 { margin: 0; font-size: 16px; }
-.console-meter { display: flex; align-items: center; gap: var(--space-s); }
-.console-meter progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--brand); }
-.console-demo .row button, .public button.jump { border-radius: 999px; }
-/* .page ol gives a list a start padding; these steps have none. */
-.page ol.console-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.console-steps li { display: flex; align-items: center; gap: var(--space-s); }
-.console-mark { flex: none; width: 14px; height: 14px; border: 2px solid var(--control-line); border-radius: 50%; }
-.console-steps li[data-state="done"] { color: var(--muted); text-decoration: line-through; }
-.console-steps li[data-state="done"] .console-mark { border-color: var(--muted); background: var(--muted); }
-.console-steps li[data-state="running"] { font-weight: 600; }
-.console-steps li[data-state="running"] .console-mark { border-color: var(--brand); border-inline-start-color: transparent; }
-.console-route summary { cursor: pointer; font-weight: 600; }
-.console-route p, .console-thread > .note, .console-chat > .note, .console-waits { margin: 0; }
-.console-ref, .console-bubble.console-result { animation: line-in .3s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .console-ref, .console-bubble.console-result { animation: none; } }
+.public button.jump { border-radius: 999px; }
 
 /* CLI-192: app integrations use the same card header and facts as the dashboard. */
 .built { display: flex; flex-direction: column; gap: var(--space-m); margin-block-start: var(--space-l); }

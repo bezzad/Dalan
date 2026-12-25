@@ -134,9 +134,6 @@ export const glyphs = {
   back: ["M15 6l-6 6l6 6"],
   out: ["M14 4h6v6", "M20 4L10 14", "M18 14v6H4V6h6"],
   globe: ["M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M3 12h18", "M12 3c3 3 3 15 0 18", "M12 3c-3 3-3 15 0 18"],
-  // CLI-205: a thread at work and a stopped one, as the console draws them.
-  pulse: ["M3 12h4l3-7l4 14l3-7h4"],
-  stop: ["M7 7h10v10H7z"],
 } as const;
 
 export type GlyphName = keyof typeof glyphs;

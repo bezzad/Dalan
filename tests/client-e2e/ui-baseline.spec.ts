@@ -29,12 +29,10 @@ const cases: Example[] = [
   { name: "console-product-story", path: "/console", ready: ".story-step", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js",
     motion: true, center: ".story-step:nth-child(3) .story-text" },
   { name: "console-product-case", path: "/console", ready: ".case", cookies: { guest: "1" }, baselineFile: "client/dist/consolePage.js", center: ".case" },
-  // CLI-26, CLI-201, CLI-202, CLI-205: the console on the home page and in the showcase, and its preview after the request is sent.
-  { name: "console-product-home", path: "/", ready: "#plans .product", cookies: { guest: "1" }, baselineFile: "client/dist/consoleDemo.js", center: "#plans .cards" },
-  { name: "console-product-home-part", path: "/", ready: ".console-part", cookies: { guest: "1" }, baselineFile: "client/dist/consoleDemo.js", center: ".console-part" },
-  { name: "console-product-showcase", path: "/showcase", ready: ".from-dalan", cookies: { guest: "1" }, baselineFile: "client/dist/consoleDemo.js", center: ".from-dalan .device-pair" },
-  { name: "console-product-demo", path: "/showcase", ready: ".console-demo", cookies: { guest: "1" }, baselineFile: "client/dist/consoleDemo.js",
-    open: ".console-chat .row > button.primary:not([hidden])", center: ".console-window" },
+  // CLI-26, CLI-201, CLI-202: the console on the home page and in the showcase.
+  { name: "console-product-home", path: "/", ready: "#plans .product", cookies: { guest: "1" }, baselineFile: "client/dist/fromDalan.js", center: "#plans .cards" },
+  { name: "console-product-home-part", path: "/", ready: ".console-part", cookies: { guest: "1" }, baselineFile: "client/dist/fromDalan.js", center: ".console-part" },
+  { name: "console-product-showcase", path: "/showcase", ready: ".from-dalan", cookies: { guest: "1" }, baselineFile: "client/dist/fromDalan.js", center: ".from-dalan .device-pair" },
   { name: "404", path: "/missing-page", ready: ".not-found", status: 404, cookies: { guest: "1" } },
   { name: "guide-index", path: "/guide", ready: ".choices article", cookies: { full: "1" } },
   ...["login-guide", "login-examples"].map(name => ({

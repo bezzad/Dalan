@@ -1,5 +1,5 @@
 // Rules: CLI-26, CLI-107, CLI-109, CLI-126, CLI-136, CLI-200, CLI-201, CLI-202, CLI-205, CLI-41, CLI-44
-// Dalan Console as the third product: on the home page and in the showcase, with the preview a visitor can operate.
+// Dalan Console as the third product: on the home page and in the showcase, with its pictures and one button.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -44,8 +44,7 @@ Object.assign(globalThis, {
     getElementById: (id: string) => shown ? all(shown).find(element => element.getAttribute("id") === id) ?? null : null,
   },
 });
-let asked = 0;
-globalThis.fetch = (async () => { asked++; throw new Error("no network in this test"); }) as typeof fetch;
+globalThis.fetch = (async () => { throw new Error("no network in this test"); }) as typeof fetch;
 
 const { publicScreen } = await import("../src/public.ts");
 const { Language } = await import("../src/i18n.ts");
@@ -60,11 +59,6 @@ function storage() {
 function all(root: FakeElement): FakeElement[] {
   return [root, ...root.children.flatMap(child => typeof child === "string" ? [] : all(child))];
 }
-/** What the person can see: nothing under a hidden element. */
-function visible(root: FakeElement): FakeElement[] {
-  return root.hidden ? [] : [root, ...root.children.flatMap(child => typeof child === "string" ? [] : visible(child))];
-}
-const seenText = (root: FakeElement): string => root.hidden ? "" : root.children.map(child => typeof child === "string" ? child : seenText(child)).join("");
 const byTag = (root: FakeElement, tag: string) => all(root).filter(element => element.tag === tag);
 const hasClass = (element: FakeElement, name: string) => element.className.split(" ").includes(name);
 const byClass = (root: FakeElement, name: string) => all(root).filter(element => hasClass(element, name));
@@ -155,8 +149,8 @@ test("CLI-202 the showcase ends with Dalan's own product, apart from the custome
     assert.equal(byClass(part, "card").length, 0, "not a customer's card");
     assert.deepEqual([...new Set(picturesOf(part).map(picture => picture[1]))], ["desktop-threads", "threads"]);
     const links = byTag(part, "a");
-    assert.equal(links.length, 1);
-    assert.equal(links[0]!.getAttribute("href"), "/console");
+    assert.deepEqual(links.map(link => [link.textContent, link.getAttribute("href")]),
+      [[lang === "fa" ? "اطلاعات بیشتر" : "More information", "/guide/console"]]);
     assert.equal(links[0]!.getAttribute("target"), null, "it stays on the site");
     // A button under the page's title jumps to it, so it is not lost under the customers' work.
     const jump = byTag(page, "button").find(button => hasClass(button, "jump"))!;
@@ -167,122 +161,14 @@ test("CLI-202 the showcase ends with Dalan's own product, apart from the custome
   }
 });
 
-const words = {
-  fa: { demo: /نمایشی/, send: "ارسال درخواست", next: "گام بعد", reset: "از اول", stop: "توقف", resume: "ادامه",
-    working: "در حال کار", blocked: "منتظر پیش‌نیاز", done: "تمام شد", stopped: "متوقف شد", personal: "شخصی", team: "تیم",
-    goesOn: /این سشن با شخصی ادامه می‌دهد/, carried: /به‌صورت متن/, routing: "مسیریابی تسک" },
-  en: { demo: /demo/i, send: "Send the request", next: "Next step", reset: "Start over", stop: "Stop", resume: "Continue",
-    working: "Working", blocked: "Blocked", done: "Done", stopped: "Stopped", personal: "Personal", team: "Team",
-    goesOn: /This session goes on with Personal/, carried: /went as text/, routing: "Task routing" },
-} as const;
-
-function demoOf(lang: Lang) {
-  const demo = byClass(content("showcase", lang), "console-demo")[0]!;
-  assert.ok(demo, `${lang}: a preview`);
-  const button = (name: string) => visible(demo).find(element => element.tag === "button" && element.textContent === name && !element.disabled);
-  const click = (name: string) => {
-    const found = button(name);
-    assert.ok(found, `${lang}: the button "${name}"`);
-    press(found);
-  };
-  const refs = () => visible(demo).filter(element => hasClass(element, "console-ref"));
-  const states = () => refs().map(ref => byClass(ref, "console-state")[0]!.textContent);
-  return { demo, button, click, refs, states, w: words[lang] };
-}
-
-test("CLI-205 the preview says it is a demo, and one request becomes four threads, three at work and one waiting", () => {
+test("CLI-202 CLI-205 the console part has no demo: its button is the only control, right after the pictures", () => {
   for (const lang of langs) {
-    const { demo, click, button, refs, states, w } = demoOf(lang);
-    assert.match(seenText(demo), w.demo);
-    assert.equal(refs().length, 0, "nothing runs before the request is sent");
-    click(w.send);
-    assert.equal(button(w.send), undefined);
-    assert.deepEqual(states(), [w.working, w.working, w.working, w.blocked]);
+    const part = sections(content("showcase", lang)).at(-1)!;
+    assert.deepEqual(byTag(part, "button").map(button => button.textContent), [], lang);
+    assert.deepEqual(part.children.map(child => typeof child === "string" ? child : child.tag), ["h2", "h3", "p", "div", "div"], lang);
+    assert.ok(hasClass(part.children[3] as FakeElement, "device-pair"), lang);
+    assert.doesNotMatch(part.textContent, /نمایشی|خودتان امتحان|demo|try it yourself/i);
   }
-});
-
-test("CLI-205 the threads move step by step; the waiting one starts after the others, and the results come back", () => {
-  for (const lang of langs) {
-    const { demo, click, button, states, w } = demoOf(lang);
-    click(w.send);
-    click(w.next);
-    click(w.next);
-    assert.deepEqual(states(), [w.working, w.working, w.done, w.blocked]);
-    click(w.next);
-    click(w.next);
-    assert.deepEqual(states(), [w.done, w.done, w.done, w.working]);
-    click(w.next);
-    click(w.next);
-    assert.deepEqual(states(), [w.done, w.done, w.done, w.done]);
-    assert.equal(button(w.next), undefined);
-    assert.ok(visible(demo).some(element => hasClass(element, "console-result")), "the results are back in the chat");
-    click(w.reset);
-    assert.deepEqual(states(), []);
-    assert.ok(button(w.send));
-  }
-});
-
-test("CLI-205 a thread shows its model and why, and can be stopped and continued", () => {
-  for (const lang of langs) {
-    const { demo, click, button, refs, states, w } = demoOf(lang);
-    click(w.send);
-    press(refs()[1]!);
-    const detail = () => seenText(byClass(demo, "console-thread")[0]!);
-    assert.match(detail(), /GPT-5\.6-sol/);
-    assert.ok(detail().includes(w.routing), lang);
-    press(refs()[0]!);
-    assert.match(detail(), /Opus 5\.6/);
-    click(w.stop);
-    assert.equal(states()[0], w.stopped);
-    click(w.next);
-    click(w.next);
-    click(w.next);
-    assert.equal(button(w.next), undefined, "only the stopped thread is left, and it does not move on its own");
-    assert.equal(states()[0], w.stopped, "a stopped thread does not move");
-    assert.equal(states()[3], w.blocked);
-    click(w.resume);
-    assert.equal(states()[0], w.working);
-  }
-});
-
-test("CLI-205 the account of the chat can be switched", () => {
-  for (const lang of langs) {
-    const { demo, w } = demoOf(lang);
-    const account = byClass(demo, "console-account")[0]!;
-    const options = () => visible(demo).filter(element => hasClass(element, "console-account-option"));
-    assert.equal(account.getAttribute("aria-expanded"), "false");
-    assert.equal(options().length, 0);
-    press(account);
-    assert.equal(account.getAttribute("aria-expanded"), "true");
-    assert.equal(options().length, 4, "two Claude accounts, one Codex account and one local model");
-    press(options().find(option => option.textContent.includes(w.personal))!);
-    assert.equal(account.getAttribute("aria-expanded"), "false");
-    assert.ok(account.textContent.includes(w.personal));
-    assert.match(seenText(demo), w.goesOn);
-    press(account);
-    press(options().find(option => option.textContent.includes(w.team))!);
-    assert.match(seenText(demo), w.carried);
-  }
-});
-
-test("CLI-205 a screen reader hears the states of the threads in the page's own language", () => {
-  for (const lang of langs) {
-    const { demo, click, w } = demoOf(lang);
-    click(w.send);
-    click(w.next);
-    const status = all(demo).find(element => element.getAttribute("role") === "status")!;
-    assert.equal(status.textContent.split(lang === "fa" ? "، " : ", ").length, 4, `${lang}: ${status.textContent}`);
-  }
-});
-
-test("CLI-205 the preview asks the server for nothing", () => {
-  const { demo, click, w } = demoOf("en");
-  const before = asked;
-  click(w.send);
-  click(w.next);
-  press(byClass(demo, "console-account")[0]!);
-  assert.equal(asked, before);
-  assert.equal(byTag(demo, "input").length + byTag(demo, "a").length + byTag(demo, "img").length, 0);
 });
 
 test("CLI-200 the words of the home page and the showcase promise only what works", () => {
