@@ -76,12 +76,10 @@ A PNG, JPEG, GIF or WebP photo sent from the page (📎, paste, drop) SHALL be m
 - **THEN** that piece is tried again as a failed one (CON-304), and the photo stays in its tile
 
 ### Requirement: CON-304 An upload goes on after a failure
-A file from the message box SHALL go up in pieces of `upload_chunk_kb` (256) with its upload id, offset and size. The console
-SHALL keep an unfinished upload in memory for `upload_keep` seconds (600) and add a whole piece only at its own offset. The
-file SHALL stay in the box until it is sent or the owner presses ✕. A connection problem (no answer, no byte moved for
-`upload_wait` seconds (90), 5xx, an answer of the relay) SHALL be tried again without an end after `upload_backoff` seconds
-(1), doubled up to `upload_backoff_max` (30), with smaller pieces, and at once when the browser is online, the page is visible
-or the chat's stream is back. Only a refusal of the file itself (HTTP 413, or 400 without `retry`) SHALL be final.
+A file from the message box SHALL go up in pieces of `upload_chunk_kb` (256); the console SHALL keep an unfinished upload in
+memory for `upload_keep` seconds (600). The file SHALL stay in the box until it is sent or the owner presses ✕. After a
+connection problem the page SHALL go on from the console's offset, without an end, after `upload_backoff` seconds (1), doubled
+up to `upload_backoff_max` (30). Only a refusal of the file (HTTP 413, or 400 without `retry`) SHALL be final.
 
 #### Scenario: A piece at another offset
 - **WHEN** a piece's offset is not the size the console has
@@ -101,7 +99,8 @@ or the chat's stream is back. Only a refusal of the file itself (HTTP 413, or 40
 - **THEN** the console answers 409 with its offset and the page goes on from that offset
 
 #### Scenario: Many failures
-- **GIVEN** a pasted photo and a connection that fails eight times in a row
+- **GIVEN** a pasted photo and a connection that fails eight times in a row (no answer, no byte moved for `upload_wait`
+  seconds (90), 5xx or a page of the relay)
 - **THEN** the tile stays with its photo and percent, a calm line beside it says "Waiting for the connection" with Try again, and there is no red line and no toast
 - **AND** when the connection is back the photo goes up by itself
 
