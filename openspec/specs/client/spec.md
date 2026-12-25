@@ -399,8 +399,8 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 - **THEN** they are, in this order: run your app from your own computer; real users verified by email or SMS without building a login; keeps working when outside links are down (Persian: when international internet is cut). None says "tunnel"
 
 #### Scenario: Diagram parts
-- **WHEN** the bot card picture is read in Persian or English
-- **THEN** it goes from the users through Dalan to your computer, in plain words (CLI-126)
+- **WHEN** the pictures of the bot and site cards are read in Persian or English
+- **THEN** each says its story in one text alternative, from the users through Dalan to your computer at home and back, and shows no written feature points (CLI-107)
 
 #### Scenario: A Telegram bot moves with no code change
 - **WHEN** the bot card is read in Persian or English
@@ -679,7 +679,7 @@ The site header SHALL link only to Our products, Console, Showcase and Guide, in
 - **THEN** below 760px the header links are hidden and the ☰ button is shown; above it the ☰ button is hidden
 
 #### Scenario: List icons line up
-- **WHEN** a list with tick icons (what you get, security, the guards of a plan) is drawn in Persian or English, at any width
+- **WHEN** a list with tick icons (what you get, security, the console part) is drawn in Persian or English, at any width
 - **THEN** each icon sits in the middle of the first line of its text, by the line height of the font, never by a fixed offset
 
 #### Scenario: No sideways scroll
@@ -1259,7 +1259,7 @@ On public pages, no text other than code SHALL be smaller than `--text-small`: 1
 
 #### Scenario: Nothing below the floor
 - **WHEN** the CSS rules used by public pages are read (code blocks aside)
-- **THEN** no font size is below `--text-small`, and `.label`, `.frame-label`, `ul.guards`, `.branch .box`, `.tag` and `.soon` use the tokens
+- **THEN** no font size is below `--text-small`, and `.label` and `.soon` use the tokens
 
 ### Requirement: CLI-77 Settings area
 The account screen SHALL be a settings area: a side menu and one section per page, each at its own address: `/account/profile`, `/account/security`, `/account/notifications`, `/account/preferences` and `/account/keys` (only an approved builder or an admin). The old `/account/builder` SHALL open My bots (CLI-23). `/account` SHALL open Profile at 760px and wider, and the menu list below. A section page SHALL show a breadcrumb, a title, a description and rows.
@@ -1722,16 +1722,25 @@ The strip of names under the hero SHALL move slowly toward the end side with fad
 - **THEN** the demo's commands and lines are all there at once
 
 ### Requirement: CLI-107 The traffic pictures show the way
-Every line of a plan's traffic picture SHALL be dashed, and its dashes SHALL move the way a request goes: down from the visitors into Dalan, out from the middle of the fork to each branch, and down to the app on the computer. A small arrow at the end of each line SHALL point the same way. With `prefers-reduced-motion` the lines SHALL stand still.
+The bot card and the site card SHALL each have a picture of their own, drawn in the page in the card's colour, that tells its story without written feature points (owner, 2026-12-25). Bots: a phone sends a message through the Dalan gate to the bot on the computer at home, and its reply comes back to the phone. Sites: people around the globe open one fixed address (`mysite.<sites domain>`, the only words in a picture), and the request goes through a lock around the Dalan gate to the computer at home and brings the page back. The dashes of each line SHALL move toward its arrow. The Persian picture SHALL be the mirror of the English one, with the address left to right. Each picture SHALL have one text alternative in the page language, keep its place while the page loads, fit its card from 320px on, and not animate far outside the screen where the browser can skip it. With `prefers-reduced-motion` nothing SHALL move and the whole picture SHALL show.
+
+#### Scenario: A picture per card, no written points
+- **WHEN** the home page opens in English or in Persian
+- **THEN** the two cards have two different pictures with no list; the bot picture has no words and the site picture only the address
+- **AND** each picture has one text alternative in that language
 
 #### Scenario: The way of the traffic
 - **WHEN** the home page opens in English or in Persian
-- **THEN** every line of the plan pictures moves down, the left half of each fork moves left and the right half moves right
+- **THEN** in each picture one line goes from the users through Dalan to the computer and one comes back, a request and a reply travel on them, and the Persian picture is the mirror of the English one
+
+#### Scenario: Narrow phone
+- **WHEN** the home page is 320px wide, in either language
+- **THEN** no part of a picture is outside it, the address is at least 13px (14px in Persian), and the page does not scroll sideways
 
 #### Scenario: Reduced motion
 - **GIVEN** the system asks for reduced motion
 - **WHEN** the home page opens
-- **THEN** no line of the plan pictures moves
+- **THEN** nothing in the pictures moves, and the request, the reply and the page are all visible
 
 ### Requirement: CLI-108 Delete a chat from the list
 Each row of the Chats list SHALL have a small "Delete chat" button at its end. It SHALL ask first, then call REL-58, take the row off the list and show a toast.
