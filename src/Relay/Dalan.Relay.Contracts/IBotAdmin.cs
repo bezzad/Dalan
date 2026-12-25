@@ -10,6 +10,23 @@ public sealed record ShowcaseRequest(
     long BotId, string Username, string Name, long OwnerUserId, bool Suspended, string Description, string Category, bool Icon,
     DateTimeOffset UpdatedAt);
 
+/// <summary>A bot on the admin's Showcase page (ADM-39, ADM-40): a listed one, or an own one that can be added (its texts may be empty).</summary>
+public sealed record ShowcaseBot(long Id, string Username, string Name, string Description, string Category, int IconVersion, bool Suspended);
+
+/// <summary>ADM-39, ADM-40: the listed bots in the public order, the admin's own bots that can be added, and the categories.</summary>
+public sealed record ShowcaseBots(IReadOnlyList<ShowcaseBot> Listed, IReadOnlyList<ShowcaseBot> Own, IReadOnlyList<string> Categories);
+
+public enum ShowcaseAdd
+{
+    Added,
+
+    /// <summary>No description, a too long one, or an unknown category.</summary>
+    BadText,
+
+    /// <summary>Not a public, live, unlisted bot of this owner.</summary>
+    NotFound,
+}
+
 /// <summary>
 /// ADM-26: of the users asked about, who owns a bot (deleted ones too), whose bot ever polled, and whose bot another person chatted with.
 /// </summary>
@@ -41,8 +58,17 @@ public interface IBotAdmin
     /// <summary>ADM-13: pending entries, oldest change first.</summary>
     Task<IReadOnlyList<ShowcaseRequest>> ShowcaseRequestsAsync(int limit, CancellationToken cancellationToken);
 
-    /// <summary>ADM-13: lists or refuses. False when the bot has no entry.</summary>
+    /// <summary>ADM-13: lists or refuses. A bot that had no place goes to the end; a refused one loses its place. False when the bot has no entry.</summary>
     Task<bool> ReviewShowcaseAsync(long botId, bool approve, CancellationToken cancellationToken);
+
+    /// <summary>ADM-39: every listed bot, suspended ones too, and what <paramref name="ownerUserId"/> can add (ADM-40).</summary>
+    Task<ShowcaseBots> ShowcaseBotsAsync(long ownerUserId, CancellationToken cancellationToken);
+
+    /// <summary>ADM-39: changes places with the listed neighbour of this moment. False when the bot is not listed; at an edge nothing changes.</summary>
+    Task<bool> MoveShowcaseAsync(long botId, bool up, CancellationToken cancellationToken);
+
+    /// <summary>ADM-40: lists a bot of <paramref name="ownerUserId"/> at the end, with no review.</summary>
+    Task<ShowcaseAdd> AddToShowcaseAsync(long ownerUserId, long botId, string description, string category, CancellationToken cancellationToken);
 
     /// <summary>ADM-19: all bots, those online now (REL-33), and showcase entries that wait for review.</summary>
     Task<BotCounts> CountAsync(CancellationToken cancellationToken);

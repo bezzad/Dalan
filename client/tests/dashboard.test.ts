@@ -1,4 +1,4 @@
-// Rules: CLI-187, CLI-81, CLI-82, CLI-83, CLI-92, CLI-118, CLI-177
+// Rules: CLI-187, CLI-81, CLI-82, CLI-83, CLI-92, CLI-118, CLI-177, CLI-209, CLI-211
 // The dashboard: groups by role, addresses, the old addresses, "Not found" for admin pages; the admin overview and settings
 // rows; the second factor in the app. The logic is pure; the screens are checked by their source.
 import assert from "node:assert/strict";
@@ -30,11 +30,11 @@ test("CLI-81 a common user: Workspace with Chats, My bots and My apps, and Accou
   assert.equal(ids(dashboardMenu(builder), "admin"), undefined);
 });
 
-test("CLI-81 an admin also has the Admin group with its nine items", () => {
+test("CLI-81 an admin also has the Admin group with its ten items", () => {
   assert.deepEqual(ids(dashboardMenu(admin), "admin"),
-    ["overview", "requests", "users", "adminBots", "messages", "adminSettings", "access", "audit", "backup"]);
+    ["overview", "requests", "adminShowcase", "users", "adminBots", "messages", "adminSettings", "access", "audit", "backup"]);
   assert.deepEqual(sections.filter(section => section.group === "admin").map(section => sectionPath(section.id)), [
-    "/dashboard/admin", "/dashboard/admin/requests", "/dashboard/admin/users", "/dashboard/admin/bots",
+    "/dashboard/admin", "/dashboard/admin/requests", "/dashboard/admin/showcase", "/dashboard/admin/users", "/dashboard/admin/bots",
     "/dashboard/admin/messages", "/dashboard/admin/settings", "/dashboard/admin/access", "/dashboard/admin/audit", "/dashboard/admin/backup"]);
   assert.deepEqual(dashboardTarget("/dashboard/admin/settings", "", admin, true), { section: "adminSettings", path: "/dashboard/admin/settings" });
 });
@@ -104,11 +104,26 @@ test("CLI-118 Requests is one page: the showcase requests, then the builder requ
   const page = source("../src/admin.ts");
   assert.match(page, /Promise\.all\(\[api\.showcaseRequests\(\), api\.builderRequests\(\)\]\)/);
   assert.match(page, /users\.length === 0 \? \[\] : \[h\("h2", \{\}, t\("builderRequests"\)\)/);
-  assert.ok(!sections.some(section => (section.id as string) === "showcase"));
-  // The old address of the showcase review opens Requests; for anyone else it stays "Not found".
-  assert.deepEqual(dashboardTarget("/dashboard/admin/showcase", "", admin, true), { section: "requests", path: "/dashboard/admin/requests" });
-  assert.equal(dashboardTarget("/dashboard/admin/showcase", "", user, true).notFound, true);
   for (const key of ["builderRequests", "adminRequestsHelp", "noShowcaseRequests"] as const) assert.notEqual(texts.fa[key], texts.en[key], key);
+});
+
+test("CLI-209 CLI-118 the showcase has its own admin page, only for an admin, with a button to Requests and back", () => {
+  assert.deepEqual(dashboardTarget("/dashboard/admin/showcase", "", admin, true), { section: "adminShowcase", path: "/dashboard/admin/showcase" });
+  for (const person of [user, builder]) assert.equal(dashboardTarget("/dashboard/admin/showcase", "", person, true).notFound, true);
+  const section = sections.find(each => each.id === ("adminShowcase" as string))!;
+  assert.deepEqual([texts.fa[section.title], texts.en[section.title]], ["نمونه‌کارها", "Showcase"]);
+  assert.match(source("../src/adminShowcase.ts"), /linkButton\(sectionPath\("requests"\)/);
+  assert.match(source("../src/admin.ts"), /linkButton\(sectionPath\("adminShowcase"\)/);
+});
+
+test("CLI-211 a refusal of the showcase form has its own words in both languages", () => {
+  for (const code of ["bad_site_address", "bad_picture", "bad_showcase_text", "showcase_exists"]) {
+    const key = errorText(new ApiError(400, code)) as TextKey;
+    assert.notEqual(key, "failed", code);
+    assert.ok(texts.fa[key] && texts.en[key] && texts.fa[key] !== texts.en[key], code);
+    assert.doesNotMatch(texts.fa[key], /ویترین/);
+  }
+  assert.match(texts.en[errorText(new ApiError(400, "bad_site_address"))], /https/);
 });
 
 const described: Setting = {

@@ -6,6 +6,7 @@ using Dalan.Admin.Settings;
 using Dalan.Admin.Contracts;
 using Dalan.Admin.Data;
 using Dalan.Admin.PublicPages;
+using Dalan.Admin.Showcase;
 using Dalan.Admin.Stats;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,7 @@ public static class AdminService
         services.AddSingleton<SettingsCatalog>();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ViewCounter>();
+        services.AddSingleton<ShowcaseItems>();
         services.AddSingleton<SupportDispatch>();
         services.AddSingleton<SupportChallenges>();
         services.AddSingleton<SupportGuestAccess>();
@@ -50,6 +52,7 @@ public static class AdminService
         endpoints.MapLlmsTxt();
         endpoints.MapContact();
         endpoints.MapStats();
+        endpoints.MapPublicShowcase();
         return endpoints;
     }
 

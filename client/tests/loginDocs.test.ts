@@ -63,7 +63,6 @@ test("CLI-192 showcase entries reference real local files, policies and referenc
   assert.ok(Array.isArray(entries));
   for (const entry of entries) {
     assert.equal(typeof entry.published, "boolean");
-    if (entry.kind === "site" || entry.kind === "game") continue;
     assert.ok(entry.name && entry.host);
     assert.match(entry.logo, /^\/[\w./-]+$/);
     assert.ok(read("../public" + entry.logo).length > 0);
@@ -74,32 +73,23 @@ test("CLI-192 showcase entries reference real local files, policies and referenc
   }
 });
 
-test("CLI-197 the showcase publishes Levelwise and Hubertus Pilates with local previews", () => {
+test("CLI-197 sites and games are not in the client any more: the server gives them (ADM-36)", () => {
   const entries = JSON.parse(read("../public/built-with-dalan.json"));
-  const sites = entries.filter((entry: { kind?: string; published: boolean }) => entry.kind === "site" && entry.published);
-  for (const host of ["levelwise.dalans.ir", "hubertuspilates.ir"]) {
-    assert.equal(sites.filter((site: { host: string }) => site.host === host).length, 1, host);
-  }
-  for (const site of sites) {
-    assert.match(site.image, /^\/showcase\/[\w-]+\.webp$/);
-    assert.equal(read("../dist" + site.image).slice(8, 12), "WEBP");
-    for (const lang of ["en", "fa"]) {
-      const copy = site[lang];
-      assert.ok(copy.name && copy.line && copy.alt);
-      assert.equal("label" in copy, false, site.host + " " + lang);
-      assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
-    }
-  }
+  assert.deepEqual(entries.filter((entry: { kind?: string }) => entry.kind === "site" || entry.kind === "game"), []);
+  assert.match(read("../src/built.ts"), /\/api\/public\/showcase/);
 });
 
-test("CLI-197 the showcase publishes Valorians as a game with a local preview", () => {
-  const entries = JSON.parse(read("../public/built-with-dalan.json"));
-  const games = entries.filter((entry: { kind?: string; published: boolean }) => entry.kind === "game" && entry.published);
-  assert.deepEqual(games.map((game: { host: string }) => game.host), ["valorians.ir"]);
-  assert.equal(read("../dist" + games[0].image).slice(8, 12), "WEBP");
-  for (const lang of ["en", "fa"]) {
-    const copy = games[0][lang];
-    assert.ok(copy.name && copy.line && copy.alt);
-    assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
+test("CLI-197 the entries moved into the database promise nothing about hosting", () => {
+  const start = "../../src/Admin/Dalan.Admin/Showcase/Start/";
+  const entries = JSON.parse(read(start + "showcase.json"));
+  assert.deepEqual(entries.map((entry: { kind: string; address: string }) => [entry.kind, entry.address]),
+    [["site", "https://levelwise.dalans.ir"], ["site", "https://hubertuspilates.ir"], ["game", "https://valorians.ir"]]);
+  for (const entry of entries) {
+    assert.equal(read(start + entry.picture).slice(8, 12), "WEBP");
+    for (const lang of ["en", "fa"]) {
+      const copy = entry[lang];
+      assert.ok(copy.name && copy.line && copy.alt);
+      assert.doesNotMatch(copy.line, /دالان|\bDalan\b/i);
+    }
   }
 });

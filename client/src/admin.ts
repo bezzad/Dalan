@@ -1,4 +1,4 @@
-// The admin pages of the dashboard (CLI-81): overview (CLI-82), requests (showcase and builder, CLI-118), users, bots, contact
+// The admin pages of the dashboard (CLI-81): overview (CLI-82), requests (showcase and builder, CLI-118), the showcase (adminShowcase.ts, CLI-209), users, bots, contact
 // messages (ADM-18), settings (CLI-83, adminSettings.ts), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
 import { backButton, linkButton } from "./buttons.ts";
 import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ShowcaseRequest } from "./api.ts";
@@ -15,10 +15,11 @@ import { showAdminSettings } from "./adminSettings.ts";
 import { utc } from "./panels.ts";
 import { adminDetailPath, sectionPath, type SectionId } from "./settings/model.ts";
 import { supportList, supportThread } from "./support.ts";
+import { adminShowcase } from "./adminShowcase.ts";
 import { agentUpdateCells, backupDetail, backupKept, backupStatus, botCells, restoreAllowed, restoreWord, retentionValue, userCells } from "./adminTables.ts";
 
 /** The admin sections of the dashboard (settings/model.ts). */
-export type AdminSection = Extract<SectionId, "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
+export type AdminSection = Extract<SectionId, "overview" | "requests" | "adminShowcase" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
 
 /** `sub` is the id of one user or bot (CLI-93), or a topic of the settings (CLI-83). */
 export function adminPage(app: App, section: AdminSection, sub?: string): HTMLElement {
@@ -203,6 +204,8 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   async function showRequests(): Promise<void> {
     const [entries, users] = await Promise.all([api.showcaseRequests(), api.builderRequests()]);
     body.replaceChildren(
+      // CLI-209: what is already listed has its own page.
+      h("div", { class: "row wrap list-actions" }, linkButton(sectionPath("adminShowcase"), t("showcase"), { go: app.go, glyph: "star" })),
       h("h2", {}, t("showcase")),
       ...(entries.length === 0 ? [h("p", { class: "note" }, t("noShowcaseRequests"))] : entries.map(showcaseCard)),
       ...(users.length === 0 ? [] : [h("h2", {}, t("builderRequests")), ...users.map(userCard)]));
@@ -410,7 +413,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
   }
 
   const shows: Record<AdminSection, () => void | Promise<void>> = {
-    overview: showOverview, requests: showRequests, users: showUsers, adminBots: showBots,
+    overview: showOverview, requests: showRequests, adminShowcase: () => adminShowcase(app, body), users: showUsers, adminBots: showBots,
     messages: showMessages, adminSettings: () => showAdminSettings(app, sub, body, failed), access: () => showAccess(), audit: showAudit, backup: showBackup,
   };
   const id = sub ? Number(sub) : null;

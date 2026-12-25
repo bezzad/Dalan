@@ -1,3 +1,4 @@
+using Dalan.Relay.Contracts;
 using Dalan.Relay.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -49,7 +50,7 @@ internal static class BotIconEndpoints
         var bytes = await db.Bots.AsNoTracking().Where(b => b.Id == bot.Id).Select(b => b.Icon).FirstOrDefaultAsync(cancellationToken);
         if (bytes is null) return bot;
         // 0 by 0 when the header cannot be read: kept, so the picture is not read again on every request.
-        var size = BotIcons.ImageSize(bytes) ?? (0, 0);
+        var size = Pictures.SizeOf(bytes) ?? (0, 0);
 
         await db.Bots.Where(b => b.Id == bot.Id && b.IconVersion == bot.IconVersion).ExecuteUpdateAsync(set => set
             .SetProperty(b => b.IconWidth, size.Width)

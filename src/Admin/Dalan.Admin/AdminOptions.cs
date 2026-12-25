@@ -57,4 +57,16 @@ public sealed class AdminOptions
 
     /// <summary>ADM-23: different paths kept for one day; a new path past it counts as /other.</summary>
     public int PagePathsPerDay { get; set; }
+
+    /// <summary>ADM-38: the longest name of a site or game in the showcase, in characters.</summary>
+    public int ShowcaseNameMaxLength { get; set; }
+
+    /// <summary>ADM-38: the longest line, picture text and address of a showcase entry, in characters.</summary>
+    public int ShowcaseTextMaxLength { get; set; }
+
+    /// <summary>ADM-38: the largest showcase picture, in KB.</summary>
+    public int ShowcasePictureMaxKb { get; set; }
+
+    /// <summary>ADM-38: the longest side of a showcase picture, in pixels.</summary>
+    public int ShowcasePictureMaxSide { get; set; }
 }

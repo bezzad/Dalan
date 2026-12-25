@@ -17,4 +17,10 @@ public sealed class ShowcaseEntry
     public ShowcaseState State { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
+
+    /// <summary>
+    /// REL-43, ADM-39: the place in the public list, given when the admin approves. It stays while a change waits for review.
+    /// Null: never listed, refused, or approved by an older program; such a listed bot comes last, by id.
+    /// </summary>
+    public int? Position { get; set; }
 }

@@ -438,6 +438,83 @@ namespace Dalan.Admin.Data.Migrations
                     b.ToTable("settings", "admin");
                 });
 
+            modelBuilder.Entity("Dalan.Admin.Showcase.ShowcaseItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<string>("AltEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("alt_en");
+
+                    b.Property<string>("AltFa")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("alt_fa");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LineEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("line_en");
+
+                    b.Property<string>("LineFa")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("line_fa");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameFa")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_fa");
+
+                    b.Property<byte[]>("Picture")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("picture");
+
+                    b.Property<string>("PictureType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("picture_type");
+
+                    b.Property<int>("PictureVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("picture_version");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_showcase_items");
+
+                    b.HasIndex("Address")
+                        .IsUnique()
+                        .HasDatabaseName("ix_showcase_items_address");
+
+                    b.ToTable("showcase_items", "admin");
+                });
+
             modelBuilder.Entity("Dalan.Admin.Stats.PageView", b =>
                 {
                     b.Property<DateOnly>("Day")

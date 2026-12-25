@@ -351,6 +351,7 @@ Version 1 ships a small MCP server and CLI (create bot, token, status). They gro
 - Every bot is private by default and is listed nowhere.
 - A builder can ask to list a bot with its name, description, icon and category.
 - The admin reviews each entry before it appears.
+- The admin orders the list, removes entries, and adds sites, games and their own public bots (m379).
 
 **Three products** on the site: bots, sites and Dalan Console (`dalan console`: the person's AI assistants and terminal from a browser; `docs/CONSOLE.md`). The home page names bots and sites first, each with its traffic picture, and shows the console as the third product (owner, 2026-12-25); the showcase ends with the console as Dalan's own product.
 
@@ -513,6 +514,9 @@ None of these is planned work. They are recorded so the design does not block th
 | Showcase icon | 100 KB, PNG, JPEG or WebP | Assumed (milestone 9) |
 | Showcase categories | games, tools, education, news, shopping, other | Assumed (milestone 9) |
 | Bots per showcase page | 50 | Assumed (milestone 9) |
+| Showcase name of a site or game | 64 characters | Assumed (m379) |
+| Showcase line, picture text and address | 300 characters | Assumed (m379) |
+| Showcase picture | 500 KB, 2400 pixels a side, PNG, JPEG or WebP | Assumed (m379) |
 | A pressed button waits for the bot | 15 seconds | Assumed (milestone 13) |
 | Formatted parts per message | 100 | Assumed (milestone 13, Telegram's limit) |
 | Contact message length | 2000 characters | Assumed (milestone 15) |

@@ -11,7 +11,7 @@ description in `client/src/heads.ts` (CLI-203); the host puts them in the page s
 |---|---|---|
 | `/` | Landing | what Dalan does, the products: bots and sites as cards, then the console part (CLI-201), "Try it" (CLI-26); "Log in" here stays here after the login unless `?next=` asks for an internal path (CLI-63, CLI-186) |
 | `/console` | Dalan Console, the product page: what it does as a scroll story, a real case, safety, the start; its button opens `/guide/console` (CLI-199) | `consolePage.ts`, with `story.ts` and `shots.ts`; the header, the footer |
-| `/showcase` | Showcase | titled “Built by our customers”; equal cards under Sites and Games with local previews, separate sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-197, CLI-192), then admin-approved bots (CLI-28); last, apart from the customers' work, Dalan's own console with real pictures and an operable preview (`fromDalan.ts`, `consoleDemo.ts`, CLI-202, CLI-205) |
+| `/showcase` | Showcase | titled “Built by our customers”; equal cards under Sites and Games, which the admin keeps (`GET /api/public/showcase`, ADM-36), separate sign-in integrations from `client/public/built-with-dalan.json` (`built.ts`, CLI-197, CLI-192), then admin-approved bots in the admin's order (CLI-28); last, apart from the customers' work, Dalan's own console with real pictures and an operable preview (`fromDalan.ts`, `consoleDemo.ts`, CLI-202, CLI-205) |
 | `/guide` | Guide | three equal cards: bot, site, console (CLI-180); a button to Login with Dalan |
 | `/guide/bot` | Bot setup flow; `?bot=<username>` chooses a bot (CLI-147), `?mode=ai` the With AI way (CLI-149) | `setupGuides.ts`, `setupFlow.ts` (CLI-111) |
 | `/guide/site` | Site setup flow; `?site=<name>`, `?mode=ai` as above | needs login and a builder (CLI-66) |
@@ -50,7 +50,8 @@ description in `client/src/heads.ts` (CLI-203); the host puts them in the page s
 | Account | `/dashboard/preferences` | theme, language, calendar | everyone |
 | Building | `/dashboard/keys` | Access keys, the AI prompt (`agents.ts`) and the beta agent switch (CLI-159) | builder or admin |
 | Admin | `/dashboard/admin` | Overview: counts, site statistics, agent updates (CLI-158), own domains with Remove (ADM-33) | admin |
-| Admin | `/dashboard/admin/requests` | showcase requests, then builder requests if any (CLI-118) | admin |
+| Admin | `/dashboard/admin/requests` | a button to Showcase, the showcase requests, then builder requests if any (CLI-118) | admin |
+| Admin | `/dashboard/admin/showcase` | Showcase: the sites, games and bots of the public page in its order; add, edit, move, remove (`adminShowcase.ts`, CLI-209 to CLI-212) | admin |
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
 | Admin | `/dashboard/admin/messages`, `/dashboard/admin/messages/{id}` | support inbox and conversation reply (CLI-177); each bell notice opens its conversation (ADM-34) | admin |
@@ -68,10 +69,11 @@ An admin without 2FA sees only its set-up on admin pages (SEC-15). An admin addr
 ## Old addresses (kept only as redirects, for bookmarks and old links)
 
 `/chats`, `/bots...`, `/apps`, `/account`, `/account/<section>`, `/admin` move into `/dashboard/...` (CLI-81).
-`/account/builder` and `/dashboard/builder` open My bots; `/dashboard/admin/showcase` opens Requests (m56).
+`/account/builder` and `/dashboard/builder` open My bots (m56).
 
 ## Removed (do not bring back)
 
 - Builder ("Developer") page, 2026-11-28 (m56): it only said "your phone is verified". A verified phone is enough to
   build (AUTH-39), so My bots and My apps say what is missing.
-- Admin Showcase page, 2026-11-28 (m56): merged into Requests, which was always empty while auto builder is on.
+- The old admin Showcase page, 2026-11-28 (m56): the review of showcase requests is on Requests. The present Showcase page
+  (m379) is another one: it manages what is already public.

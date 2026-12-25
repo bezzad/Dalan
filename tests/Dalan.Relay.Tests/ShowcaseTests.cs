@@ -333,6 +333,78 @@ public class ShowcaseTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "REL-43")]
+    public async Task REL43_pages_follow_the_admins_order_and_each_bot_comes_once()
+    {
+        await using var world = await StartAsync(("Relay:ShowcasePageSize", "1"));
+        var a = await ListedBotAsync(world, "a_bot");
+        var b = await ListedBotAsync(world, "b_bot");
+        var c = await ListedBotAsync(world, "c_bot");
+        for (var i = 0; i < 2; i++)
+            (await world.Admin.PostAsJsonAsync($"/api/admin/showcase/bots/{c}/move", new { up = true }, Cancel)).EnsureSuccessStatusCode();
+
+        var seen = new List<long>();
+        while (await PublicAsync(world.App, seen.Count == 0 ? "" : $"?after={seen[^1]}") is [var bot]) seen.Add(bot.GetProperty("id").GetInt64());
+
+        Assert.Equal([c, a, b], seen);
+    }
+
+    [Fact]
+    [Trait("Rule", "ADM-13")]
+    public async Task ADM13_a_new_bot_goes_to_the_end_and_a_reviewed_change_keeps_its_place()
+    {
+        await using var world = await StartAsync();
+        var late = await CreateBotAsync(world.Builder, "late_bot");
+        var first = await ListedBotAsync(world, "first_bot");
+        var second = await ListedBotAsync(world, "second_bot");
+        (await AskAsync(world.Builder, late)).EnsureSuccessStatusCode();
+        (await ReviewAsync(world.Admin, late, approve: true)).EnsureSuccessStatusCode();
+        Assert.Equal([first, second, late], await IdsAsync(world.App));
+
+        (await AskAsync(world.Builder, first, description: "A new text")).EnsureSuccessStatusCode();
+        (await ReviewAsync(world.Admin, first, approve: true)).EnsureSuccessStatusCode();
+        Assert.Equal([first, second, late], await IdsAsync(world.App));
+
+        (await ReviewAsync(world.Admin, first, approve: false)).EnsureSuccessStatusCode();
+        Assert.Equal("refused", (await OwnEntryAsync(world.Builder, first))!.Value.GetProperty("state").GetString());
+        (await AskAsync(world.Builder, first)).EnsureSuccessStatusCode();
+        (await ReviewAsync(world.Admin, first, approve: true)).EnsureSuccessStatusCode();
+        Assert.Equal([second, late, first], await IdsAsync(world.App));
+    }
+
+    private static async Task<long[]> IdsAsync(DalanApp app) => [.. (await PublicAsync(app)).Select(b => b.GetProperty("id").GetInt64())];
+
+    [Fact]
+    [Trait("Rule", "REL-43")]
+    public async Task REL43_bots_listed_before_the_order_keep_their_order_by_id()
+    {
+        var database = await postgres.NewEmptyDatabaseAsync();
+        var options = new DbContextOptionsBuilder<RelayDb>()
+            .UseNpgsql(database, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", RelayDb.Schema))
+            .UseSnakeCaseNamingConvention().ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)).Options;
+        await using (var db = new RelayDb(options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261217120000_BotPasskey", Cancel);
+            await db.Database.ExecuteSqlRawAsync("""
+                INSERT INTO relay.bots (username, name, owner_user_id, token_hash, created_at, commands)
+                VALUES ('a_bot', 'A', 1, '\x01', now(), '[]'), ('b_bot', 'B', 1, '\x02', now(), '[]'), ('c_bot', 'C', 1, '\x03', now(), '[]');
+                INSERT INTO relay.showcase (bot_id, description, category, state, updated_at)
+                SELECT id, name, 'games', CASE username WHEN 'b_bot' THEN 0 ELSE 1 END, now() FROM relay.bots ORDER BY id DESC;
+                """, Cancel);
+        }
+
+        await using var after = new RelayDb(options);
+        await after.Database.MigrateAsync(Cancel);
+
+        // Only a listed bot has a place; an old program that knows no place still writes its rows.
+        var placed = await after.Database.SqlQueryRaw<string>(
+            "SELECT b.username AS \"Value\" FROM relay.showcase s JOIN relay.bots b ON b.id = s.bot_id WHERE s.position IS NOT NULL ORDER BY s.position")
+            .ToListAsync(Cancel);
+        Assert.Equal(["a_bot", "c_bot"], placed);
+        await after.Database.ExecuteSqlRawAsync("UPDATE relay.showcase SET state = 1, reviewed_at = now() WHERE position IS NULL", Cancel);
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-43")]
     public async Task REL43_bad_after_gets_400()
     {
         await using var world = await StartAsync();

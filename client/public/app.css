@@ -569,6 +569,16 @@ main.wide .card .row { flex-wrap: wrap; }
 .card.create .fields, .flow-create .fields { display: grid; gap: 12px; }
 .card.create .field, .flow-create .field { display: flex; flex-direction: column; gap: 6px; }
 @media (min-width: 700px) { .card.create .fields, .flow-create .fields { grid-template-columns: 1fr 1fr; } }
+/* CLI-209 to CLI-212: the admin's Showcase page: the picture of a row is a small public card's, the actions stay together. */
+.showcase-group h3, .showcase-form h3 { margin: 0; }
+.settings .showcase-group .rows { margin-block: 0; }
+.showcase-group .thumb { flex: none; width: 73px; height: 40px; border: 1px solid var(--line); border-radius: var(--radius-s); object-fit: cover; }
+.showcase-group .avatar { width: 40px; height: 40px; font-size: 17px; }
+.showcase-group .acts { align-items: center; gap: var(--space-s); }
+.showcase-form select { width: 100%; min-height: 44px; }
+.showcase-picture button { align-self: flex-start; }
+.showcase-preview:empty { display: none; }
+.showcase-preview canvas, .showcase-preview img { display: block; width: 100%; max-width: 360px; height: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
 .flow-create { display: flex; flex-direction: column; gap: 12px; }
 /* CLI-24 and CLI-49: My bots rows open the bot's page; the page head; the icon picker. */
 .bot-list a.line, .app-list a.line { color: inherit; text-decoration: none; flex-wrap: nowrap; }

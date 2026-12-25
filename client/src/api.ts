@@ -188,6 +188,32 @@ export interface ShowcaseRequest {
   updated_at: string;
 }
 
+/** ADM-36: a site or game of the showcase, in both languages; `picture` is an address of this server. */
+export interface ShowcaseText { name: string; line: string; alt: string }
+export interface ShowcaseItem {
+  id: number;
+  kind: "site" | "game";
+  address: string;
+  picture: string;
+  fa: ShowcaseText;
+  en: ShowcaseText;
+}
+
+/** ADM-39: a listed bot; ADM-40: an own bot that can be added. */
+export type ShowcaseListedBot = Omit<ShowcaseBot, "icon"> & { suspended: boolean };
+
+/** ADM-37, ADM-39, ADM-40: the whole showcase, as the admin's page draws it after each change. */
+export interface ShowcaseList {
+  entries: ShowcaseItem[];
+  bots: ShowcaseListedBot[];
+  own_bots: ShowcaseListedBot[];
+  categories: string[];
+  limits: { name: number; text: number; picture_kb: number };
+}
+
+/** ADM-37: no picture keeps the present one. */
+export type ShowcaseDraft = Omit<ShowcaseItem, "id" | "picture"> & { picture: string | null };
+
 /** ADM-10 */
 export interface AccessRow {
   id: number;
@@ -819,6 +845,14 @@ export const api = {
   saveRetention: (retention: Retention) => call<null>("PUT", "/api/admin/backups/retention", retention),
   showcaseRequests: async () => (await call<{ entries: ShowcaseRequest[] }>("GET", "/api/admin/showcase")).entries,
   reviewShowcase: (botId: number, approve: boolean) => call<null>("POST", `/api/admin/showcase/${botId}`, { approve }),
+  /** ADM-37, ADM-39, ADM-40 */
+  showcaseListed: () => call<ShowcaseList>("GET", "/api/admin/showcase/listed"),
+  addShowcaseItem: (item: ShowcaseDraft) => call<ShowcaseList>("POST", "/api/admin/showcase/entries", item),
+  changeShowcaseItem: (id: number, item: ShowcaseDraft) => call<ShowcaseList>("PUT", `/api/admin/showcase/entries/${id}`, item),
+  deleteShowcaseItem: (id: number) => call<ShowcaseList>("DELETE", `/api/admin/showcase/entries/${id}`),
+  moveShowcase: (what: "entries" | "bots", id: number, up: boolean) => call<ShowcaseList>("POST", `/api/admin/showcase/${what}/${id}/move`, { up }),
+  addShowcaseBot: (bot_id: number, description: string, category: string) =>
+    call<ShowcaseList>("POST", "/api/admin/showcase/bots", { bot_id, description, category }),
   commands: async (botId: number) =>
     (await call<{ commands: Command[] }>("GET", `/api/bots/${botId}/commands`)).commands,
 };

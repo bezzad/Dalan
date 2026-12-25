@@ -75,7 +75,7 @@ export const settingTopics: readonly SettingTopic[] = [
       { title: { fa: "دکمه", en: "Buttons" }, keys: ["Relay:MaxKeyboardButtons", "Relay:MaxButtonTextLength", "Relay:MaxButtonUrlLength", "Relay:MaxCallbackDataBytes", "Relay:MaxCallbackAnswerLength", "Relay:CallbackAnswerSeconds"] },
       { title: { fa: "آنلاین بودن بات", en: "Being online" }, keys: ["Relay:BotOnlineSeconds", "Relay:BotSlowSeconds", "Relay:UpdateExpirySeconds"] },
       { title: { fa: "بات قفل‌شده", en: "Locked bots" }, keys: ["Relay:BotPasskeyHours", "Relay:BotRecoveryCodes", "Sites:BotPasskeyCheckMinutes", "Sites:BotPasskeyCodeSeconds"] },
-      { title: { fa: "نمونه‌کارها", en: "Showcase" }, keys: ["Relay:ShowcaseCategories", "Relay:ShowcasePageSize"] },
+      { title: { fa: "نمونه‌کارها", en: "Showcase" }, keys: ["Relay:ShowcaseCategories", "Relay:ShowcasePageSize", "Admin:ShowcaseNameMaxLength", "Admin:ShowcaseTextMaxLength", "Admin:ShowcasePictureMaxKb", "Admin:ShowcasePictureMaxSide"] },
     ],
     advanced: [
       "Relay:LatestCommandWins", "Relay:PollTimeoutDefaultSeconds", "Relay:PollTimeoutMaxSeconds", "Relay:MaxUpdatesPerPoll",

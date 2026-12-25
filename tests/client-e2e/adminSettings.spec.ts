@@ -65,7 +65,7 @@ test("CLI-83 no code key, True or False is on any page of the settings", async (
     expect(text, path).not.toMatch(/\b(true|false|seconds|minutes|days|characters)\b/i);
     shown += await page.locator(".admin-setting").count();
   }
-  expect(shown).toBe(223);
+  expect(shown).toBe(227);
 });
 
 test("CLI-83 the search looks in every topic by name, help and key, and names the topic; Changed only", async ({ page }) => {

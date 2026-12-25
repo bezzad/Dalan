@@ -1,0 +1,47 @@
+[
+  {
+    "kind": "site",
+    "address": "https://levelwise.dalans.ir",
+    "picture": "levelwise.webp",
+    "fa": {
+      "name": "Levelwise",
+      "line": "با نقشه‌های راه برنامه‌نویسی و سؤال‌های واقعی مصاحبه، برای استخدام آماده شوید.",
+      "alt": "صفحهٔ اصلی لول‌وایز با گزینه‌های آزمون و نقشه‌های راه"
+    },
+    "en": {
+      "name": "Levelwise",
+      "line": "Follow a developer roadmap and practise with real interview questions.",
+      "alt": "Levelwise home page with options to take a quiz or explore roadmaps"
+    }
+  },
+  {
+    "kind": "site",
+    "address": "https://hubertuspilates.ir",
+    "picture": "hubertus.webp",
+    "fa": {
+      "name": "هوبرتوس پیلاتس",
+      "line": "با دستگاه‌های پیلاتس هوبرتوس آشنا شوید و مشخصات هر مدل را ببینید.",
+      "alt": "صفحهٔ اصلی هوبرتوس با تصویری از دستگاه‌های ریفورمر در سالن پیلاتس"
+    },
+    "en": {
+      "name": "Hubertus Pilates",
+      "line": "Explore Pilates equipment made by Hubertus and see the details of each model.",
+      "alt": "Hubertus home page showing a studio with wooden Pilates reformers"
+    }
+  },
+  {
+    "kind": "game",
+    "address": "https://valorians.ir",
+    "picture": "valorians.webp",
+    "fa": {
+      "name": "والورینز",
+      "line": "بازی آنلاین و رایگان استراتژی وایکینگ: قبیله‌تان را بسازید، سپاه آموزش دهید و با کلن متحد شوید؛ بدون نصب.",
+      "alt": "صفحهٔ آغاز والورینز با منظرهٔ دهکدهٔ وایکینگی و دکمهٔ شروع بازی"
+    },
+    "en": {
+      "name": "Valorians Legend",
+      "line": "A free online Viking strategy game: build your tribe, train an army and join a clan, with nothing to install.",
+      "alt": "Valorians opening screen with a Viking village and a start button, in Persian"
+    }
+  }
+]

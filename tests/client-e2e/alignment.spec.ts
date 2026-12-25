@@ -1,4 +1,4 @@
-// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196, CLI-197
+// Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196, CLI-197, CLI-209
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
 // Every problem is named, so one run lists them all. Also CON-126: threads live inside their session (a Threads button).
@@ -864,6 +864,20 @@ test.describe("CLI-192 showcase", () => {
   });
 }
 });
+
+for (const lang of ["en", "fa"]) for (const width of [390, 1280]) {
+  test(`CLI-184 CLI-209 the admin showcase rows and their actions align (${lang}, ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(value => localStorage.setItem("dalan.lang", value), lang);
+    await page.context().addCookies([{ name: "persona", value: "admin", url: "http://localhost:4173" }]);
+    await page.goto("/dashboard/admin/showcase");
+    await expect(page.locator(".showcase-group .rows li").first()).toBeVisible();
+    expect(await problems(page, {
+      rows: [".showcase-group", ".showcase-sites-admin .rows li", ".showcase-bots-admin .rows li"],
+      groups: [{ sel: ".showcase-sites-admin li:first-child [data-act]", gaps: true }, { sel: ".showcase-bots-admin li:first-child [data-act]", gaps: true }],
+    })).toEqual([]);
+  });
+}
 
 for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
   test(`CON-127 CON-424 Network badges and actions align in ${lang} ${theme}`, async ({ page }) => {

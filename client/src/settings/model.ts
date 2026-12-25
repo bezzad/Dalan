@@ -9,7 +9,7 @@ import { topicHead } from "./topics.ts";
 export type SectionId =
   | "chats" | "bots" | "apps" | "consoles"
   | "profile" | "security" | "inbox" | "notifications" | "preferences" | "keys"
-  | "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup";
+  | "overview" | "requests" | "adminShowcase" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup";
 export type GroupId = "workspace" | "account" | "building" | "admin";
 
 export interface Section {
@@ -45,6 +45,7 @@ export const sections: readonly Section[] = [
   { id: "keys", group: "building", glyph: "key", title: "sectionKeys", help: "aiAgentsNote" },
   { id: "overview", group: "admin", glyph: "grid", title: "adminOverview", help: "adminOverviewHelp" },
   { id: "requests", group: "admin", glyph: "inbox", title: "tabRequests", help: "adminRequestsHelp" },
+  { id: "adminShowcase", group: "admin", glyph: "star", title: "showcase", help: "adminShowcaseHelp" },
   { id: "users", group: "admin", glyph: "users", title: "tabUsers", help: "adminUsersHelp" },
   { id: "adminBots", group: "admin", glyph: "bots", title: "tabBots", help: "adminBotsHelp" },
   { id: "messages", group: "admin", glyph: "mail", title: "tabMessages", help: "adminMessagesHelp" },
@@ -60,7 +61,7 @@ export const dashboardPath = "/dashboard";
 
 /** The last part of each admin address; the overview is `/dashboard/admin` itself. */
 const adminSlugs: Partial<Record<SectionId, string>> = {
-  requests: "requests", users: "users", adminBots: "bots", messages: "messages", adminSettings: "settings", access: "access", audit: "audit", backup: "backup",
+  requests: "requests", adminShowcase: "showcase", users: "users", adminBots: "bots", messages: "messages", adminSettings: "settings", access: "access", audit: "audit", backup: "backup",
 };
 
 /** The address of a section: `/dashboard/profile`, `/dashboard/chats`, `/dashboard/admin/settings`. */
@@ -117,8 +118,6 @@ export function dashboardTarget(path: string, search: string, user: SettingsUser
   // CLI-23: someone who is not a builder yet sees the next step on My bots.
   const toBots: Target = { section: "bots", path: sectionPath("bots") };
   if (path === `${dashboardPath}/builder`) return toBots;
-  // CLI-118: the showcase review is part of Requests now.
-  if (path === `${dashboardPath}/admin/showcase` && user.admin) return { section: "requests", path: sectionPath("requests") };
   const found = sections.find(section => sectionPath(section.id) === path);
   if (found) {
     if (visible(found, user)) return { section: found.id, path };

@@ -10,6 +10,7 @@
     <EmbeddedResource Include="PublicPages/llms.txt" LogicalName="Dalan.Admin.llms.txt" />
     <EmbeddedResource Include="Contact/Audio/*.pcm" LogicalName="Dalan.Support.Audio.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Settings/settings.json" LogicalName="Dalan.Admin.settings.json" />
+    <EmbeddedResource Include="Showcase/Start/*" LogicalName="Dalan.Admin.Showcase.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Dalan.Admin.Contracts/Dalan.Admin.Contracts.csproj" />

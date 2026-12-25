@@ -1,6 +1,7 @@
 // Rules: CLI-192, CLI-197
 import { expect, test } from "@playwright/test";
 import { builtFixture as item } from "./built-fixture";
+import { showcaseEntries } from "./showcase-fixture.mjs";
 
 // The app's service worker answers the JSON itself, past page.route.
 test.use({ serviceWorkers: "block" });
@@ -69,7 +70,7 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
       await expect(button).toHaveAttribute("target", "_blank");
       await expect(button).toHaveAttribute("rel", "noopener noreferrer");
       const image = card.locator("img");
-      await expect(image).toHaveAttribute("src", /^\/showcase\/[\w-]+\.webp$/);
+      await expect(image).toHaveAttribute("src", /^\/api\/public\/showcase\/\d+\/picture\?v=\d+$/);
       await expect(image).toHaveAttribute("alt", /\S/);
       expect(await image.evaluate(async (img: HTMLImageElement) => {
         await img.decode();
@@ -81,15 +82,30 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
   });
 }
 
-test("CLI-197 hides drafts and remote previews without hiding sign-in apps or bots", async ({ page }) => {
-  await page.route("**/built-with-dalan.json", async route => {
-    const [site] = await (await route.fetch()).json();
-    await route.fulfill({ json: [{ ...site, published: false }, { ...site, image: "//other.example/image.webp" }, item] });
-  });
+test("CLI-197 a foreign picture or a bad address is not drawn; sign-in apps and bots stay", async ({ page }) => {
+  const [site] = showcaseEntries;
+  await page.route("**/api/public/showcase", route => route.fulfill({ json: { entries: [
+    { ...site, picture: "//other.example/image.webp" }, { ...site, address: "javascript:alert(1)" }, { ...site, address: "http://plain.example" },
+  ] } }));
+  await page.route("**/built-with-dalan.json", route => route.fulfill({ json: [item] }));
   await page.goto("/showcase");
   await expect(page.locator(".built article")).toHaveCount(1);
   await expect(page.locator(".showcase li").first()).toBeVisible();
   await expect(page.locator(".showcase-sites")).toHaveCount(0);
+});
+
+test("CLI-197 the cards follow the server's order, and a text is never HTML", async ({ page }) => {
+  const [first, second] = showcaseEntries;
+  const markup = "<img src=x onerror=alert(1)><b>Name</b>";
+  await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
+  await page.route("**/api/public/showcase", route => route.fulfill({ json: { entries: [
+    { ...second, en: { ...second.en, name: markup, line: markup } }, first,
+  ] } }));
+  await page.goto("/showcase");
+  const cards = page.locator(".showcase-sites article");
+  await expect(cards.locator("h3")).toHaveText([markup, first.en.name]);
+  await expect(cards.first().locator("img")).toHaveCount(1);
+  await expect(cards.locator("h3 b, p b")).toHaveCount(0);
 });
 
 for (const lang of ["en", "fa"] as const) {
@@ -111,7 +127,7 @@ for (const lang of ["en", "fa"] as const) {
     const card = games.locator("article");
     await expect(card).toHaveCount(1);
     await expect(card.locator(".label, .badge")).toHaveCount(0);
-    await expect(card.locator("img")).toHaveAttribute("src", "/showcase/valorians.webp");
+    await expect(card.locator("img")).toHaveAttribute("src", "/api/public/showcase/3/picture?v=1");
     const play = card.locator("a.button.out");
     await expect(play).toHaveText(fa ? "شروع بازی" : "Play");
     await expect(play).toHaveAttribute("href", "https://valorians.ir");
