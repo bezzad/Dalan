@@ -2451,11 +2451,14 @@ serve(d["inbounds"][0]["port"])
 
     # -- CON-92..94: the PR watch ------------------------------------------------------------------------------------
     @staticmethod
-    def pr(n, state="OPEN", checks=(), title="Add a thing"):
+    def pr_text(n, state="OPEN", checks=(), title="Add a thing"):
         rollup = [{"__typename": "CheckRun", "name": name, "status": "COMPLETED" if c else "IN_PROGRESS", "conclusion": c or ""}
                   for name, c in checks]
-        (GH / f"o_r_{n}.json").write_text(json.dumps({"number": n, "title": title, "state": state, "url": f"https://github.com/o/r/pull/{n}",
-                                                      "statusCheckRollup": rollup}))
+        return json.dumps({"number": n, "title": title, "state": state, "url": f"https://github.com/o/r/pull/{n}", "statusCheckRollup": rollup,
+                           "mergeCommit": {"oid": f"5ha{n}"} if state == "MERGED" else None})
+
+    def pr(self, n, **more):
+        (GH / f"o_r_{n}.json").write_text(self.pr_text(n, **more))
 
     def session_prs(self, sid):
         h, _ = self.login()
@@ -5179,6 +5182,259 @@ serve(d["inbounds"][0]["port"])
             self.assertEqual(self.go_ons(), [])
             t = self.threads_of(main, h)
             self.assertEqual({k: v["state"] for k, v in t.items()}, {"Wall": "cancelled", "Halt": "stopped", "Shut": "done"})
+        finally:
+            self.resume_end(s, main)
+
+    # -- CON-478..482: a thread is done only on its real end --------------------------------------------------------------
+    @staticmethod
+    def play(worker, *turns):
+        """What the thread `worker` does, turn by turn (see `play` in fake-claude)."""
+        (TMP / "plays").mkdir(exist_ok=True)
+        (TMP / f"plays/{worker}.json").write_text(json.dumps(turns))
+
+    @staticmethod
+    def got(worker):
+        try:
+            return [json.loads(x) for x in (TMP / f"plays/{worker}.got").read_text().splitlines()]
+        except OSError:
+            return []
+
+    def wait_got(self, worker, n, timeout=20):
+        end = time.time() + timeout
+        while time.time() < end:
+            if len(self.got(worker)) >= n:
+                return self.got(worker)
+            time.sleep(0.1)
+        raise AssertionError(f"{worker} was told {len(self.got(worker))} times, not {n}: {self.got(worker)}")
+
+    @staticmethod
+    def runs(n, *all_runs):
+        """The runs of the merge commit of pull request n, newest first: (id, name, conclusion or None)."""
+        return str(GH / f"runs_5ha{n}.json"), json.dumps([{"databaseId": i, "workflowName": name, "event": "push", "status": "completed" if c else "in_progress",
+                                                           "conclusion": c or "", "url": f"https://github.com/o/r/actions/runs/{i}"} for i, name, c in all_runs])
+
+    def set_runs(self, n, *all_runs):
+        path, text = self.runs(n, *all_runs)
+        Path(path).write_text(text)
+
+    def ends_setup(self, **settings):
+        main = self.resume_setup()
+        self.assertEqual(self.post("/api/settings", {"thread_engine": "claude", "resume_tick": 1, **settings})[0], 200)
+        self.assertEqual(cli("prs", "interval", "1")[0], 0)
+        self.addCleanup(cli, "prs", "interval", "60")
+        s, h, _ = self.chat(sid=main, account="pc", engine="claude", model="default")
+        s.until(lambda e: e.get("t") == "state")
+        return main, s, h
+
+    def turn_over(self, main, h, title, timeout=20):
+        """The thread's state once its turn is over."""
+        return self.wait_threads(main, h, lambda t: t.get(title, {}).get("state") not in (None, "queued", "blocked", "starting", "working"), timeout)[title]
+
+    def restart_server(self):
+        self.srv.terminate(); self.srv.wait(10)
+        type(self).srv = subprocess.Popen([*CMD, "serve"], env=ENV, stdout=self.srv_log, stderr=subprocess.STDOUT, text=True)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                return
+            except OSError:
+                time.sleep(0.05)
+
+    # Rule: CON-478
+    # Rule: CON-479
+    # Rule: CON-481
+    # Rule: CON-482
+    def test_an_unfinished_thread_never_frees_the_task_after_it(self):
+        """The real case of 2026-12-25: a turn that ends with an open pull request, then a release that fails after the merge."""
+        main, s, h = self.ends_setup()
+        release = lambda i, c: self.runs(81, (i, "release", c), (5, "nightly", "success"))
+        running = dict([release(11, None)])
+        try:
+            self.pr(81, checks=[("build", None)])
+            self.play("re81",
+                {"create": 81, "say": "The pull request is not merged yet. I wait for its CI."},
+                {"write": {str(GH / "o_r_81.json"): self.pr_text(81, state="MERGED"), **running}, "say": "Merged.\n[[console:waiting]] the release"},
+                {"write": dict([release(12, None)]), "say": "I started it again.\n[[console:waiting]] the second attempt of the release"},
+                {"say": "Released.\n[[console:done]]"})
+            s.send({"t": "send", "id": "re1", "text": self.say("Go.", self.hand("Ship", "worker re81"), self.hand("After", "worker rf81", after=["Ship"]))})
+            ship = self.turn_over(main, h, "Ship")
+            self.assertEqual((ship["state"], self.threads_of(main, h)["After"]["state"]), ("outside", "blocked"))
+            self.assertIn("PR #81", ship["waits"])
+            told = self.wait_told('The thread "Ship" waits')
+            self.assertIn("not done", told[0])
+            self.assertIn('- waiting: "Ship"', told[0])
+            # its checks pass: it is woken, merges, and waits for the release
+            self.pr(81, checks=[("build", "SUCCESS")])
+            self.assertIn("CI passed", self.wait_got("re81", 2)[1])
+            ship = self.wait_threads(main, h, lambda t: t["Ship"]["state"] == "outside" and t["Ship"]["waits"] == "the release")["Ship"]
+            time.sleep(2.5)  # a merge it made itself is no news to it
+            self.assertEqual(len(self.got("re81")), 2)
+            # the release fails: the thread and the main session hear it, and it is still not done
+            self.set_runs(81, (11, "release", "failure"), (5, "nightly", "success"))
+            woken = self.wait_got("re81", 3)[2]
+            self.assertIn("release", woken)
+            self.assertIn("https://github.com/o/r/actions/runs/11", woken)
+            self.assertNotIn("nightly", woken)
+            self.assertIn("actions/runs/11", self.wait_told("failed after the merge")[0])
+            self.wait_threads(main, h, lambda t: t["Ship"]["state"] == "outside" and "second attempt" in t["Ship"]["waits"])
+            self.assertEqual((self.threads_of(main, h)["After"]["state"], len(self.thread_starts())), ("blocked", 1))
+            # a later attempt passes and the thread says done: only now the next task starts
+            self.set_runs(81, (12, "release", "success"), (11, "release", "failure"), (5, "nightly", "success"))
+            self.assertIn("passed", self.wait_got("re81", 4)[3])
+            t = self.wait_threads(main, h, lambda t: t["Ship"]["state"] == "done" and t["After"]["state"] == "done")
+            self.assertEqual([k["state"] for k in t["Ship"]["tasks"]], ["done"])
+            self.assertNotIn("[[console", t["Ship"]["summary"])
+            time.sleep(2.5)
+            self.assertEqual((len(self.got("re81")), len(self.console_told('The thread "Ship" is done'))), (4, 1))
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-478
+    # Rule: CON-482
+    def test_a_study_ends_at_once_and_a_late_notice_reopens_nothing(self):
+        main, s, h = self.ends_setup()
+        try:
+            self.pr(82, checks=[("build", None)])
+            self.pr(83, checks=[("build", "FAILURE")])
+            self.play("st82", {"say": "I read https://github.com/o/r/pull/82 for you: it is fine.\n[[console:done]]"})
+            self.play("cl83", {"create": 83, "write": {str(GH / "o_r_83.json"): self.pr_text(83, state="CLOSED")}, "say": "Not needed: I closed it.\n[[console:done]]"})
+            s.send({"t": "send", "id": "st1", "text": self.say("Go.", self.hand("Study", "worker st82"), self.hand("Drop", "worker cl83"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Study", {}).get("state") == "done" and t.get("Drop", {}).get("state") == "done", timeout=20)
+            self.assertEqual(t["Study"]["summary"], "I read https://github.com/o/r/pull/82 for you: it is fine.")
+            self.wait_told('The thread "Study" is done')
+            time.sleep(1.5)
+            self.pr(82, checks=[("build", "FAILURE")])  # an old notice after the end: no turn, no second report
+            time.sleep(3)
+            self.assertEqual((len(self.got("st82")), len(self.got("cl83"))), (1, 1))
+            self.assertEqual(self.threads_of(main, h)["Study"]["state"], "done")
+            self.assertEqual(len(self.console_told('The thread "Study"')), 1)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-480
+    def test_an_unclear_end_is_asked_once_and_then_needs_a_look(self):
+        main, s, h = self.ends_setup()
+        try:
+            self.pr(84, checks=[("build", "SUCCESS")])
+            self.play("un84", {"say": "I looked at it."}, {"say": "As I said."}, {"say": "It is all finished.\n[[console:done]]"})
+            self.play("gr84", {"create": 84, "say": "All green.\n[[console:done]]"}, {"write": {str(GH / "o_r_84.json"): self.pr_text(84, state="CLOSED")}, "say": "Closed.\n[[console:done]]"})
+            s.send({"t": "send", "id": "un1", "text": self.say("Go.", self.hand("Vague", "worker un84"), self.hand("Next", "worker ux84", after=["Vague"]), self.hand("Green", "worker gr84"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Vague", {}).get("state") in ("look", "done") and t.get("Green", {}).get("state") == "done")
+            self.assertEqual((t["Vague"]["state"], t["Next"]["state"]), ("look", "blocked"))
+            self.assertIn("[[console:done]]", self.got("un84")[1])  # the one question, short: never the whole task again
+            self.assertLess(len(self.got("un84")[1]), 700)
+            self.assertIn("PR #84", self.got("gr84")[1])  # said done with its own pull request open
+            self.assertIn("needs a look", self.wait_told('The thread "Vague" needs a look')[0])
+            time.sleep(3)
+            self.assertEqual((len(self.got("un84")), len(self.console_told('The thread "Vague"'))), (2, 1))  # no loop
+            s.send({"t": "send", "id": "un2", "text": self.say("Go on.", self.control("Vague", "continue"))})
+            self.wait_threads(main, h, lambda t: t["Vague"]["state"] == "done" and t["Next"]["state"] == "done")
+            self.assertEqual(len(self.got("un84")), 3)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-479
+    # Rule: CON-146
+    def test_a_waiting_thread_survives_a_restart(self):
+        main, s, h = self.ends_setup()
+        try:
+            self.pr(85, checks=[("build", None)])
+            merged = {str(GH / "o_r_85.json"): self.pr_text(85, state="MERGED"), **dict([self.runs(85, (21, "deploy", "success"))])}
+            self.play("rs85", {"create": 85, "say": "Opened.\n[[console:waiting]] the CI of PR 85"}, {"write": merged, "say": "Merged and live.\n[[console:done]]"})
+            s.send({"t": "send", "id": "rs1", "text": self.say("Go.", self.hand("Wait", "worker rs85"), self.hand("Next", "worker rn85", after=["Wait"]))})
+            wait = self.turn_over(main, h, "Wait")
+            self.assertEqual((wait["state"], wait["waits"]), ("outside", "the CI of PR 85"))
+            transcript(wait["sid"], WORK, "worker rs85")
+            s.close()
+            self.restart_server()
+            h, _ = self.login()
+            time.sleep(1.5)
+            t = self.threads_of(main, h)
+            self.assertEqual((t["Wait"]["state"], t["Wait"]["waits"], t["Next"]["state"], len(self.got("rs85"))), ("outside", "the CI of PR 85", "blocked", 1))
+            self.pr(85, checks=[("build", "SUCCESS")])
+            t = self.wait_threads(main, h, lambda t: t["Wait"]["state"] == "done" and t["Next"]["state"] == "done")
+            self.assertEqual((t["Wait"]["sid"], len(self.got("rs85"))), (wait["sid"], 2))
+        finally:
+            self.resume_end(None, main)
+
+    # Rule: CON-478
+    # Rule: CON-479
+    # Rule: CON-481
+    def test_a_codex_thread_waits_and_ends_the_same_way(self):
+        main, s, h = self.ends_setup()
+        try:
+            self.pr(86, checks=[("build", None)])
+            merged = {str(GH / "o_r_86.json"): self.pr_text(86, state="MERGED"), **dict([self.runs(86, (31, "deploy", "success"))])}
+            self.play("cx86", {"create": 86, "say": "Opened it, now CI runs."}, {"write": merged, "say": "Merged and live.\n[[console:done]]"})
+            s.send({"t": "send", "id": "cx1", "text": self.say("Go.", self.hand("Codex ship", "keep me worker cx86", engine="codex"), self.hand("Next", "worker cn86", after=["Codex ship"]))})
+            ship = self.turn_over(main, h, "Codex ship")
+            self.assertEqual((ship["engine"], ship["state"]), ("codex", "outside"))
+            self.assertIn("PR #86", ship["waits"])
+            self.pr(86, checks=[("build", "SUCCESS")])
+            self.wait_threads(main, h, lambda t: t["Codex ship"]["state"] == "done" and t["Next"]["state"] == "done")
+            self.assertIn("CI passed", self.got("cx86")[1])
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-478
+    def test_a_gh_that_does_not_answer_is_never_done(self):
+        main, s, h = self.ends_setup()
+        down = GH / "down"
+        try:
+            down.write_text("")
+            self.play("gh87", {"create": 87, "say": "Merged.\n[[console:done]]"}, {"say": "Yes.\n[[console:done]]"})
+            s.send({"t": "send", "id": "gh1", "text": self.say("Go.", self.hand("Blind", "worker gh87"))})
+            self.assertEqual(self.turn_over(main, h, "Blind")["state"], "outside")
+            time.sleep(2.5)
+            self.assertEqual((self.threads_of(main, h)["Blind"]["state"], len(self.got("gh87"))), ("outside", 1))
+            self.pr(87, state="MERGED")
+            self.set_runs(87, (41, "deploy", "success"))
+            down.unlink()
+            self.wait_threads(main, h, lambda t: t["Blind"]["state"] == "done")
+        finally:
+            down.unlink(missing_ok=True)
+            self.resume_end(s, main)
+
+    # Rule: CON-479
+    # Rule: CON-143
+    # Rule: CON-408
+    def test_a_waiting_thread_holds_no_place_and_keeps_its_paths_for_a_time(self):
+        main, s, h = self.ends_setup(thread_max=1, thread_wait_max=8)
+        try:
+            self.play("wt88", {"say": "Sent.\n[[console:waiting]] the printer"}, {"say": "Still.\n[[console:waiting]] the printer"}, {"say": "Printed.\n[[console:done]]"})
+            s.send({"t": "send", "id": "wt1", "text": self.say("Go.", self.hand("Print", "worker wt88", touches=["web/"]), self.hand("Same files", "worker wa88", touches=["web/a.css"]),
+                                                               self.hand("Free", "worker wb88", touches=["docs/"]))})
+            t = self.wait_threads(main, h, lambda t: t.get("Free", {}).get("state") == "done")
+            self.assertEqual((t["Print"]["state"], t["Print"]["waits"], t["Same files"]["state"]), ("outside", "the printer", "queued"))
+            t = self.wait_threads(main, h, lambda t: t["Same files"]["state"] == "done")  # after thread_wait_max its paths are free
+            self.assertEqual(t["Print"]["state"], "outside")
+            self.wait_told('The thread "Print" still waits')
+            act = lambda action: self.post("/api/threads/control", {"sid": main, "title": "Print", "action": action})
+            act("continue")
+            self.wait_got("wt88", 2)
+            self.wait_threads(main, h, lambda t: t["Print"]["state"] == "outside")
+            act("stop")
+            self.wait_threads(main, h, lambda t: t["Print"]["state"] == "stopped")
+            act("continue")
+            self.wait_threads(main, h, lambda t: t["Print"]["state"] == "done")
+            self.assertEqual(len(self.console_told('The thread "Print" still waits')), 1)
+        finally:
+            self.post("/api/settings", {"thread_wait_max": 3600})
+            self.resume_end(s, main)
+
+    # Rule: CON-478
+    # Rule: CON-479
+    def test_a_background_task_keeps_its_thread_waiting(self):
+        main, s, h = self.ends_setup()
+        try:
+            self.play("bg89", {"background": ["build the app"], "say": "It builds.", "then": "Built.\n[[console:done]]"})
+            s.send({"t": "send", "id": "bg1", "text": self.say("Go.", self.hand("Build", "worker bg89"))})
+            t = self.turn_over(main, h, "Build")
+            self.assertEqual(t["state"], "outside")
+            self.assertIn("build the app", t["waits"])
+            t = self.wait_threads(main, h, lambda t: t["Build"]["state"] == "done")
+            self.assertEqual(t["Build"]["summary"], "Built.")
+            self.assertEqual(len(self.got("bg89")), 1)
         finally:
             self.resume_end(s, main)
 
