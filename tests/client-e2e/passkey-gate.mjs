@@ -45,7 +45,7 @@ export function gateAnswer(request, response, path, state) {
   if (w.status) { response.writeHead(w.status, { "Content-Type": "text/html" }).end("<p>site_offline</p>"); return true; }
   if (w.alone) return json(response, { error: "log in on this computer: console open" }, 401);
   if (w.out) {
-    if (!get) return json(response, { error: "passkey_required" }, 401);
+    if (!get) { response.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Dalan-Error": "passkey_required", "Cache-Control": "no-store" }).end("<p>passkey_required</p>"); return true; }
     response.writeHead(302, { Location: "/.dalan/passkey?r=" + encodeURIComponent(request.url), "Cache-Control": "no-store" }).end();
     return true;
   }

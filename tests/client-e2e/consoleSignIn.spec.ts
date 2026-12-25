@@ -203,6 +203,13 @@ test("CON-474 a stream that drops as the sign-in ends leads to the login", async
   await opened(page);
 });
 
+test("CON-474 a call refused on the way to the login says so in words", async ({ page }) => {
+  await start(page, { hash: "#settings/general", chat: false });
+  await change(page, { out: true, slow: 2000 });
+  expect(await page.evaluate(`api("/api/prefs", {}).catch(e => e.message)`)).toBe("Sign in again to go on");
+  await back(page);
+});
+
 test("CON-474 a Settings page comes back after the login", async ({ page }) => {
   await start(page, { hash: "#settings/general", chat: false });
   await expect(page.locator("#card-general")).toBeVisible();
