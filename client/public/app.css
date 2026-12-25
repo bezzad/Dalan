@@ -1232,9 +1232,9 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 /* CLI-83, CLI-207, CLI-208: the admin settings: topics in one card, then a topic's groups, each a title over a card of rows.
    A row has the name and help at the start and its control at the end; a list takes the whole width under them. */
 .settings-find { display: flex; flex-wrap: wrap; gap: var(--space-s); }
-.settings-find input { flex: 1 1 200px; }
+.settings-find input { flex: 1 1 200px; border-color: var(--control-line); }
 .settings-find button { flex: none; }
-.settings .topic-list { margin-block: -8px; }
+.settings .topic-list { margin-block: -12px; }
 .topic-list a.line { flex-wrap: nowrap; color: inherit; }
 .topic-list a.line:hover strong { color: var(--brand); }
 .topic-list .who { min-width: 0; }
@@ -1243,7 +1243,9 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 [dir="rtl"] .topic-list a.line > .glyph { scale: -1 1; }
 .topic-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-s); background: var(--brand-soft); color: var(--brand); }
 .topic-icon .glyph { width: 20px; height: 20px; }
+.to-topics { align-self: flex-start; }
 .setting-group { display: flex; flex-direction: column; gap: var(--space-s); }
+.setting-group { margin-block-start: var(--space-s); }
 .setting-group + .setting-group, .setting-advanced { margin-block-start: var(--space-m); }
 .setting-group > h2, .setting-advanced > summary { color: var(--muted); font-size: 14px; font-weight: 600; }
 .setting-advanced > summary { display: flex; align-items: center; gap: var(--space-s); min-height: var(--control); cursor: pointer; list-style: none; }
@@ -1269,13 +1271,14 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 .setting-row.admin-setting:is(.is-list, .is-flags) { grid-template-columns: minmax(0, 1fr); }
 .admin-setting:is(.is-number, .is-id) .control { align-items: flex-end; }
 .admin-setting:is(.is-number, .is-id) .control > :is(.amount, input) { inline-size: 180px; }
+.admin-setting .control .error { color: var(--danger); }
 .setting-default { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s) 12px; }
 .setting-default .note { min-width: 0; overflow-wrap: anywhere; }
 .setting-flags { display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-m); }
 /* A number and its unit in one box (amountField). The focus ring is the box's. */
 .amount { display: flex; align-items: center; min-height: var(--control); border: 1px solid var(--control-line); border-radius: var(--field-radius); background: var(--surface); cursor: text; }
 .setting-row .control .amount { font-size: inherit; }
-.amount input, .admin-setting .control .amount input:not([type="checkbox"], [type="radio"]) { flex: 1; min-width: 0; min-height: 0; padding-block: 0; border: 0; background: none; outline: none; font-variant-numeric: tabular-nums; }
+.amount input, .admin-setting .control .amount input:not([type="checkbox"], [type="radio"]) { flex: 1; min-width: 0; min-height: 0; padding-block: 0; border: 0; background: none; outline: none; }
 .amount .unit { flex: none; padding-inline-end: 12px; color: var(--muted); font-size: 14px; }
 .amount:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* Words as chips with a remove button each, then the field that adds one (chipsField). */
@@ -1291,6 +1294,10 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 @media (max-width: 759px) {
   /* The header's Back does this on a phone. */
   .to-topics { display: none; }
+  /* The number of changed settings goes under the text, so a topic keeps its whole width at 320px. */
+  .topic-list a.line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-s) 12px; }
+  .topic-list a.line > .glyph { grid-area: 1 / 3; }
+  .topic-list .badge { grid-column: 2; justify-self: start; }
   .setting-row.admin-setting:not(.is-switch) { grid-template-columns: minmax(0, 1fr); }
   .admin-setting:is(.is-number, .is-id) .control { align-items: flex-start; }
   .card.setting-list { padding-inline: var(--space-m); }

@@ -129,6 +129,7 @@ test("CLI-207 CLI-208 a number: page digits, both digit kinds, the range, Save a
 
   await input.fill("99");
   await expect(digits.locator(".error")).toHaveText("یک عدد از ۴ تا ۱۰ وارد کنید.");
+  await expect(digits.locator(".error")).toHaveCSS("color", await digits.locator(".amount").evaluate(el => getComputedStyle(el).borderTopColor));
   await expect(digits.getByRole("button", { name: "ذخیره" })).toBeDisabled();
   await input.press("Enter");
   await input.fill("abc");
@@ -208,6 +209,11 @@ for (const lang of ["en", "fa"] as const) {
             const all = [...list.children].map(el => box(el));
             for (const r of all) if (off(r.left, all[0]!.left) || off(r.right, all[0]!.right)) out.push(`row edges ${r.left}..${r.right}`);
           }
+          // The words of a topic keep the most of its row, also beside "1 changed"; Back is as wide as its words.
+          for (const line of document.querySelectorAll(".topic-list a.line"))
+            if (box(line.querySelector(".who")!).width < box(line).width * .55) out.push(`${line.textContent}: no room for its words`);
+          const back = document.querySelector(".to-topics");
+          if (back && box(back).width > 200) out.push("Back is as wide as the page");
           for (const each of document.querySelectorAll(".admin-setting")) {
             const name = each.querySelector("h3")!.textContent!;
             const outer = box(each);

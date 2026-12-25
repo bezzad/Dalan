@@ -68,7 +68,8 @@ const cases: Example[] = [
   { name: "admin-settings-topic", path: "/dashboard/admin/settings/accounts", ready: ".setting-list", cookies: { persona: "admin" },
     before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
   { name: "admin-settings-chips", path: "/dashboard/admin/settings/accounts", ready: ".chips-field", cookies: { persona: "admin" },
-    fill: [".setting-group:nth-of-type(2) .is-number input", "5"], scroll: ".setting-advanced", baselineFile: "client/dist/adminSettings.js" },
+    fill: [".setting-group:nth-of-type(2) .is-number input", "5"], center: ".chips-field",
+    before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
   { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
     cookies: { guest: "1" }, before: { path: "/guide/bot", ready: ".public h2" } },
   { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
@@ -164,6 +165,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       const hasFixture = beforeRoot && (
         (entry.name.startsWith("console-network") && existsSync(join(beforeRoot, "agent/Dalan.Agent/Console/web/network.js"))) ||
         (appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ||
+        (entry.name.startsWith("admin-settings") && existsSync(join(beforeRoot, "client/dist/adminSettings.js"))) ||
         (entry.name.startsWith("support-") && existsSync(join(beforeRoot, "client/dist/support.js"))) ||
         (entry.name.startsWith("login-") && existsSync(join(beforeRoot, "client/dist/loginReference.js")))
       );
@@ -217,7 +219,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       if (!before && entry.name === "dashboard-create-login") {
         await page.locator(".login-app-form").evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
       }
-      if (entry.center) {
+      if (!before && entry.center) {
         await page.locator(entry.center).first().evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
         await page.waitForTimeout(500);  // the observer and the cross-fade
       }
