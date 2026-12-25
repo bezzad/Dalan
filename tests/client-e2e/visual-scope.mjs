@@ -16,7 +16,7 @@ const casesByArea = {
 
 // Client modules outside these feature groups can affect more than one surface.
 const featurePaths = {
-  public: /^client\/src\/(public|consolePage|consoleDemo|fromDalan|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
+  public: /^client\/src\/(public|flowPicture|consolePage|consoleDemo|fromDalan|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
   dashboard: /^client\/src\/(settings\/|(?:admin\w*|appPage|apps|builder|bots|agents|panels|siteStats)\.ts$)/,
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
   guides: /^client\/src\/(setup\w*|consoleGuide(?:Text)?|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,

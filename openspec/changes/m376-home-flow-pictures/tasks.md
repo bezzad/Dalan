@@ -4,5 +4,5 @@
 
 ## 2. Build
 
-- [ ] 2.1 `flowPicture.ts` and its styles; the old picture's code, data and styles removed
-- [ ] 2.2 docs/UI.md, docs/DESIGN.md
+- [x] 2.1 `flowPicture.ts` and its styles; the old picture's code, data and styles removed
+- [x] 2.2 docs/UI.md

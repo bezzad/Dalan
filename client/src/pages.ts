@@ -129,26 +129,24 @@ export interface Product {
   href: "/guide/bot" | "/guide/site" | "/console";
 }
 
-/** A product with a traffic picture. `branches`: the traffic splits in two below Dalan; `frame` names the place both branches run in. */
-export interface HomeProduct extends Product {
-  from: string; guards: string[];
-  branches: { via: string; to: string }[]; frame: string;
-}
-
-/** CLI-26: the product cards of the home page, bots and sites, and the words of their traffic pictures. */
-export const homeProducts: Record<Lang, HomeProduct[]> = {
+/** CLI-26: the product cards of the home page, bots and sites. */
+export const homeProducts: Record<Lang, Product[]> = {
   fa: [
-    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "بات روی کامپیوتر شما اجرا می‌شود و به پیام‌های کاربران در دالان پاسخ می‌دهد. می‌توانید بات تلگرام خود را بدون تغییر در کد روی دالان اجرا کنید. کافی است آدرس سرور را به آدرس دالان تغییر دهید.", soon: false, href: "/guide/bot",
-      from: "کاربران تأییدشده", branches: [{ via: "پیام", to: "@shop_bot" }, { via: "پیام", to: "@game_bot" }], frame: "کامپیوتر شما · در خانه", guards: ["جلوگیری از سوءاستفاده", "بررسی امنیتی پیش از ارسال پیامک", "ثبت گزارش ورودها"] },
-    { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "برنامه‌ی رابط دالان را روی کامپیوترتان نصب کنید تا همه بتوانند سایت شما را با یک آدرس ثابت باز کنند.", soon: false, href: "/guide/site",
-      from: "بازدیدکنندگان", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "کامپیوتر شما", guards: ["آدرس امن (HTTPS)", "آدرس ثابت", "ثبت گزارش ورودها"] },
+    { label: "بات", title: "مسیری امن میان کاربران و بات شما", text: "بات روی کامپیوتر شما اجرا می‌شود و به پیام‌های کاربران در دالان پاسخ می‌دهد. می‌توانید بات تلگرام خود را بدون تغییر در کد روی دالان اجرا کنید. کافی است آدرس سرور را به آدرس دالان تغییر دهید.", soon: false, href: "/guide/bot" },
+    { label: "سایت‌ها", title: "سایت روی کامپیوتر شما، با یک آدرس ثابت", text: "برنامه‌ی رابط دالان را روی کامپیوترتان نصب کنید تا همه بتوانند سایت شما را با یک آدرس ثابت باز کنند.", soon: false, href: "/guide/site" },
   ],
   en: [
-    { label: "Bots", title: "A passage between users and your bot", text: "Your bot runs on your computer and replies to messages in Dalan. You can run your Telegram bot on Dalan with no code change. Just use Dalan's server address.", soon: false, href: "/guide/bot",
-      from: "Verified users", branches: [{ via: "messages", to: "@shop_bot" }, { via: "messages", to: "@game_bot" }], frame: "Your computer · at home", guards: ["Abuse limits", "Robot check before SMS", "Login log"] },
-    { label: "Sites", title: "A site on your computer, at a fixed address", text: "Install the Dalan program on your computer to make your site available to everyone at a fixed address.", soon: false, href: "/guide/site",
-      from: "Visitors", branches: [{ via: "/", to: "localhost:3000" }, { via: "/api", to: "localhost:8080" }], frame: "Your computer", guards: ["Safe address (HTTPS)", "Fixed address", "Login log"] },
+    { label: "Bots", title: "A passage between users and your bot", text: "Your bot runs on your computer and replies to messages in Dalan. You can run your Telegram bot on Dalan with no code change. Just use Dalan's server address.", soon: false, href: "/guide/bot" },
+    { label: "Sites", title: "A site on your computer, at a fixed address", text: "Install the Dalan program on your computer to make your site available to everyone at a fixed address.", soon: false, href: "/guide/site" },
   ],
+};
+
+/** CLI-107: what the picture of each card says to a screen reader. */
+export const pictureTexts: Record<Lang, { bot: string; site: string }> = {
+  fa: { bot: "پیام کاربر از دالان به بات روی کامپیوتر خانه می‌رسد و پاسخ از همان راه برمی‌گردد.",
+    site: "کاربران از سراسر جهان با یک آدرس ثابت و از راه امن دالان، سایت روی کامپیوتر خانه را باز می‌کنند." },
+  en: { bot: "A phone sends a message through Dalan to the bot on your home computer. Its reply returns through Dalan.",
+    site: "Visitors worldwide open one fixed address. Dalan securely serves the site from your home computer." },
 };
 
 /** All the products, for the guide page (CLI-180) and the footer; all are built (CLI-39). The home page tells the console with `consolePart`. */
