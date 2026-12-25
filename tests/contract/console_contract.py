@@ -126,18 +126,18 @@ class PasskeyPage(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
 
-def trust(crt, on):
-    """.NET reads SSL_CERT_FILE on Linux only: the computer itself has to trust the test's certificate on the others."""
+def trust(crt):
+    """.NET reads SSL_CERT_FILE on Linux only: the computer itself has to trust the test's certificate on the others.
+    GitHub throws that computer away after the job, so nothing is taken back (macOS would ask on its screen first)."""
     if not (WINDOWS or MAC):
         return
     if os.environ.get("GITHUB_ACTIONS") != "true":
         sys.exit("On macOS and Windows this test changes the trusted certificates: it runs only on GitHub.")
     if WINDOWS:
-        command = ["certutil", "-addstore", "-f", "Root", str(crt)] if on else ["certutil", "-delstore", "Root", "dalan-contract-test"]
+        command = ["certutil", "-addstore", "-f", "Root", str(crt)]
     else:
-        command = ["sudo", "security", *(["add-trusted-cert", "-d", "-r", "trustRoot", "-k", "/Library/Keychains/System.keychain"]
-                                         if on else ["remove-trusted-cert", "-d"]), str(crt)]
-    subprocess.run(command, check=on, capture_output=True, timeout=60)
+        command = ["sudo", "security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", "/Library/Keychains/System.keychain", str(crt)]
+    subprocess.run(command, check=True, capture_output=True, timeout=60)
 
 
 def setUpModule():
@@ -147,8 +147,7 @@ def setUpModule():
                    "basicConstraints=critical,CA:true\nkeyUsage=critical,digitalSignature,keyCertSign\nextendedKeyUsage=serverAuth\n")
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "2", "-config", str(cnf), "-keyout", str(key), "-out", str(crt)],
                    check=True, capture_output=True, timeout=60)
-    trust(crt, True)
-    unittest.addModuleCleanup(trust, crt, False)
+    trust(crt)
     page = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PasskeyPage)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(crt, key)
