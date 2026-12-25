@@ -1,4 +1,4 @@
-// Rules: CLI-71, CLI-48, CLI-13, CLI-07, CLI-58, CLI-76, CLI-94, CLI-103, CLI-104, CLI-105, CLI-175, CLI-179
+// Rules: CLI-71, CLI-48, CLI-13, CLI-07, CLI-58, CLI-76, CLI-94, CLI-103, CLI-104, CLI-105, CLI-107, CLI-175, CLI-179
 // Reads the style sheet: message sizes like Telegram Desktop, and button colours readable in both themes.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -125,7 +125,7 @@ test("CLI-76 section labels and small text on public pages are readable, with to
   const fa = tokens(":lang(fa)", shared);
   assert.equal(fa.get("--text-label"), "15px");
   assert.equal(fa.get("--text-small"), "14px");
-  for (const selector of [".label", ".soon", ".tag", ".frame-label", "ul.guards", ".branch .box"]) {
+  for (const selector of [".label", ".soon"]) {
     const start = css.indexOf(`\n${selector} {`);
     assert.ok(start >= 0, selector);
     const rule = css.slice(start, css.indexOf("}", start));
@@ -176,9 +176,19 @@ test("CLI-104 a card's colour drives its badge, label and picture; hover tints t
   assert.equal(new Set(tones).size, tones.length);
   for (const tone of tones) assert.ok(canonical.get(`--${tone}`));
   assert.match(css, /\.badge-icon \{[^}]*color: var\(--tone, var\(--brand\)\)/);
-  assert.match(css, /\.wire \{[^}]*var\(--tone, var\(--brand\)\)/);
+  assert.match(css, /\.flow-picture \{[^}]*color: var\(--tone\)/);
   assert.match(css, /\.product:hover \{[^}]*color-mix\(in srgb, var\(--tone/);
   assert.match(css, /\.product:hover a\.button \{[^}]*background: var\(--text\)/);
+});
+
+test("CLI-107 the pictures keep their place while loading and rest when far outside the screen", () => {
+  const figure = /figure\.traffic \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(figure, /aspect-ratio: 320 \/ 210;/);
+  assert.match(figure, /content-visibility: auto;/);
+  // Every animation of the pictures is inside the block for those who did not ask for reduced motion.
+  const motion = /@media \(prefers-reduced-motion: no-preference\) \{\n( {2}\.flow-picture [^\n]*\n)+\}/.exec(css)?.[0] ?? "";
+  assert.equal(motion.match(/animation: flow-/g)?.length, 4);
+  assert.equal(css.match(/animation: flow-/g)?.length, 4);
 });
 
 test("CLI-105 the strip of names moves slowly with faded edges; still and wrapped with reduced motion", () => {

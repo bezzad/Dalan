@@ -1,4 +1,4 @@
-// Rules: CLI-26, CLI-109, CLI-126, CLI-136, CLI-200, CLI-201, CLI-202, CLI-205, CLI-41, CLI-44
+// Rules: CLI-26, CLI-107, CLI-109, CLI-126, CLI-136, CLI-200, CLI-201, CLI-202, CLI-205, CLI-41, CLI-44
 // Dalan Console as the third product: on the home page and in the showcase, with the preview a visitor can operate.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -94,6 +94,24 @@ test("CLI-26 CLI-109 only bots and sites have a card with a traffic picture on t
     for (const card of cards) assert.equal(byClass(card, "traffic").length, 1, `${lang}: every card has its picture`);
     assert.equal(byClass(plans, "traffic").length, 2, lang);
   }
+});
+
+test("CLI-107 CLI-26 each card has a picture of its own, with no written points and one text alternative", () => {
+  const spoken: string[] = [];
+  for (const lang of langs) {
+    const figures = byClass(byId(content("landing", lang), "plans")!, "traffic");
+    for (const figure of figures) assert.deepEqual(byTag(figure, "li").map(item => item.textContent), [], `${lang}: no written points`);
+    // The bot picture has no words; the site picture only its address (the domain comes with the settings).
+    assert.deepEqual(figures.map(figure => figure.textContent), ["", "mysite"], lang);
+    const pictures = figures.map(figure => all(figure).filter(element => element.getAttribute("role") === "img"));
+    assert.deepEqual(pictures.map(found => found.length), [1, 1], `${lang}: one picture, one text alternative`);
+    const names = pictures.map(found => found[0]!.getAttribute("aria-label") ?? "");
+    for (const name of names) assert.match(name, lang === "fa" ? /دالان.*کامپیوتر خانه/ : /Dalan.*home computer/);
+    spoken.push(...names);
+    const shapes = (root: FakeElement) => all(root).map(element => element.getAttribute("d")).join();
+    assert.notEqual(shapes(figures[0]!), shapes(figures[1]!), `${lang}: two different pictures`);
+  }
+  assert.equal(new Set(spoken).size, 4);
 });
 
 test("CLI-136 CLI-126 the hero, the closing call and the page's descriptions name bots and sites, not the console", () => {

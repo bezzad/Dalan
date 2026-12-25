@@ -349,8 +349,7 @@ form.compose { align-items: flex-end; }
 form.compose > button { flex: none; min-height: var(--compose-row); }
 form.compose > button.mic { display: inline-flex; align-items: center; justify-content: center; }
 form.compose > button.mic .icon { width: 20px; height: 20px; }
-/* CLI-86 and CLI-87: the box grows to --compose-max-height, then scrolls; the expand button sits in its corner. Its own class:
-   ".box" is the landing page's diagram box (mono font, border), which must not reach the message box. */
+/* CLI-86 and CLI-87: the box grows to --compose-max-height, then scrolls; the expand button sits in its corner. */
 form.compose .compose-box { position: relative; flex: 1; min-width: 0; display: flex; }
 form.compose textarea { min-height: var(--compose-row); padding-block: calc((var(--compose-row) - 2px - 24px) / 2); line-height: 24px; max-height: var(--compose-max-height); overflow-y: auto; }
 form.compose .compose-box button.expand { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; min-height: 28px; width: 28px; padding: 0; border: 0; background: var(--surface); color: var(--muted); }
@@ -731,53 +730,50 @@ a.button:hover, .public button:hover { border-color: var(--brand); }
 /* CLI-109: the whole card is its "Get started" link: a click anywhere on it opens the plan's guide. */
 .product a.button.learn::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; }
 .traffic { display: flex; flex-direction: column; align-items: center; margin: var(--space-m) 0 0; width: 100%; container-type: inline-size; }
-.tag { padding: 2px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: var(--text-small)/1.7 var(--mono); color: var(--text); }
-/* CLI-107: the traffic runs along the lines like ngrok's pictures: the dashes march from the visitors through Dalan
-   to the app on your computer, and a small arrow at the end of each line points the way. */
-.wire {
-  position: relative; width: 2px; height: 32px;
-  background: repeating-linear-gradient(to bottom, var(--tone, var(--brand)) 0 6px, transparent 6px 11px) 0 0 / 2px 11px;
-  animation: march-down .7s linear infinite;
+/* CLI-107: the picture of a card, on a 320 by 210 grid. The figure keeps its place while the page loads; far outside the
+   screen the browser neither draws nor moves it. */
+figure.traffic { max-width: 520px; aspect-ratio: 320 / 210; content-visibility: auto; }
+.flow-picture { display: block; width: 100%; color: var(--tone); fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+[dir="rtl"] .flow-picture .scene { transform: translateX(320px) scaleX(-1); }
+.flow-picture text { direction: ltr; font: 600 15px var(--code); fill: var(--text); stroke: none; }
+@container (max-width: 300px) { .flow-picture text { font-size: 18px; } }
+.flow-picture .paper { fill: var(--surface); }
+.flow-picture .tint { fill: color-mix(in srgb, currentColor 10%, var(--surface)); }
+.flow-picture .ink { fill: currentColor; stroke: none; }
+.flow-picture .on-ink { stroke: var(--surface); }
+.flow-picture .tile { fill: var(--logo-tile); stroke: none; }
+.flow-picture .gate { color: var(--on-logo-tile); }
+.flow-picture .gate .door { stroke: none; opacity: 1; }
+.flow-picture .walls { opacity: .7; }
+.flow-picture .faint { opacity: .32; }
+/* The request goes out, the computer wakes, the reply comes back and the receiver answers with a pulse, all in 3.6s.
+   With reduced motion nothing of it runs, and the whole picture stands still. */
+.flow-picture .route { stroke-dasharray: 3 7; opacity: .8; }
+.flow-picture .wake { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow-picture .route { animation: flow-march .46s linear infinite; }
+  .flow-picture .request { animation: flow-request 3.6s ease-in-out infinite; }
+  .flow-picture .reply { animation: flow-reply 3.6s ease-in-out infinite; }
+  .flow-picture .wake { animation: flow-wake 3.6s ease-in-out infinite; }
+  .flow-picture .receiver { animation-delay: 1.5s; }
 }
-.wire::after {
-  content: ""; position: absolute; bottom: -4px; inset-inline-start: -4px;
-  border-inline: 5px solid transparent; border-block-start: 6px solid var(--tone, var(--brand));
+@keyframes flow-march { to { stroke-dashoffset: -10; } }
+@keyframes flow-request {
+  0%, 8% { transform: translateX(-22px); opacity: 0; }
+  16% { transform: none; opacity: 1; }
+  28% { transform: translateX(46px); }
+  40% { transform: translateX(92px); opacity: 1; }
+  46%, 100% { transform: translateX(103px); opacity: 0; }
 }
-@keyframes march-down { to { background-position: 0 11px; } }
-/* The traffic splits in two below Dalan (owner, 2026-11-18), like ngrok's gateway picture. */
-.split { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; width: 100%; padding-block-end: 22px; }
-/* CLI-107: from the middle out: each half of the fork marches toward its own branch. */
-.split .fork { position: absolute; top: 0; inset-inline: calc(25% - 2px); display: flex; height: 2px; }
-.split .fork i {
-  flex: 1;
-  background: repeating-linear-gradient(to right, var(--tone, var(--brand)) 0 6px, transparent 6px 11px) 0 0 / 11px 2px;
-  animation: march-right .7s linear infinite;
+@keyframes flow-reply {
+  0%, 47% { transform: translateX(18px); opacity: 0; }
+  55% { transform: none; opacity: 1; }
+  67% { transform: translateX(-46px); }
+  79% { transform: translateX(-92px); opacity: 1; }
+  86%, 100% { transform: translateX(-103px); opacity: 0; }
 }
-.split .fork i:first-child { animation-name: march-left; }
-[dir="rtl"] .split .fork i:first-child { animation-name: march-right; }
-[dir="rtl"] .split .fork i:last-child { animation-name: march-left; }
-@keyframes march-right { to { background-position: 11px 0; } }
-@keyframes march-left { to { background-position: -11px 0; } }
-@media (prefers-reduced-motion: reduce) { [dir] .split .fork i:nth-child(n) { animation: none; } }
-.split::after { content: ""; position: absolute; inset-inline: 0; bottom: 8px; height: 76px; border: 1px solid color-mix(in srgb, var(--tone, var(--brand)) 25%, transparent); border-radius: 14px; pointer-events: none; }
-.branch { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.branch .box { position: relative; z-index: 1; max-width: 100%; padding: 8px 10px; font-size: var(--text-small); }
-.frame-label { margin-block-start: -20px; padding: 0 8px; background: var(--surface); color: var(--muted); font: var(--text-small)/1.6 var(--mono); position: relative; z-index: 1; }
-.hub { animation: pulse 2.4s ease-out infinite; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(63 208 168 / .45); } 70% { box-shadow: 0 0 0 14px rgb(63 208 168 / 0); } 100% { box-shadow: 0 0 0 0 rgb(63 208 168 / 0); } }
-@media (prefers-reduced-motion: reduce) { .wire, .hub { animation: none; } }
-.hub-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-m); width: 100%; }
-.hub { grid-column: 2; display: grid; place-items: center; width: 72px; height: 72px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--text); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tone, var(--brand)) 16%, transparent); }
-.hub .icon { width: 34px; height: 34px; }
-ul.guards { grid-column: 3; gap: 4px; font: var(--text-small)/1.5 var(--mono); color: var(--muted); text-align: start; }
-ul.guards li { gap: 6px; }
-ul.ticks.guards li .icon { width: 14px; height: 14px; margin-block-start: calc((1lh - 14px) / 2); }
-.box { display: flex; align-items: center; gap: var(--space-s); padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); font: 13px/1.6 var(--mono); }
-.box .icon { color: var(--tone, var(--brand)); }
-/* In a narrow card (a phone) the two computer boxes keep only their address, so they fit side by side. */
-@container (max-width: 360px) { .branch .box .icon { display: none; } .branch .box { padding-inline: 4px; } .hub-row { gap: var(--space-s); } }
+@keyframes flow-wake { 36%, 51% { transform: none; } 44% { transform: scale(1.12); } }
 @media (max-width: 360px) { .product { padding-inline: 12px; } }
-.product ul.ticks li .icon { color: var(--tone, var(--brand)); }
 
 /* CLI-201: the console, the third product of the home page: the words beside a real picture, framed like the real case of /console. */
 .console-part { display: grid; width: 100%; justify-items: center; gap: var(--space-l); padding: var(--space-l); border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); text-align: start; }

@@ -14,13 +14,14 @@ import { consoleFlow, consoleGuidePath } from "./consoleGuide.ts";
 import { consolePage } from "./consolePage.ts";
 import { fromDalan, fromDalanJump } from "./fromDalan.ts";
 import { deviceFrame } from "./shots.ts";
+import { botPicture, sitePicture } from "./flowPicture.ts";
 import { words } from "./story.ts";
 import { domainFlow } from "./domains.ts";
 import { stepper } from "./stepper.ts";
 import type { Language, TextKey } from "./i18n.ts";
 import { themeButton, type Theme } from "./theme.ts";
 import { evenOddLogos, stripLogos, wordmarkLogos } from "./logos.ts";
-import { about, categoryName, consolePart, privacyPrefs, closing, faqItems, footerLine, hero, homeProducts, initial, labels, landing, offers, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type HomeProduct, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
+import { about, categoryName, consolePart, privacyPrefs, closing, faqItems, footerLine, hero, homeProducts, initial, labels, landing, offers, pictureTexts, privacyPoints, products, security, demoSite, stripLabel, stripNames, tryNow, type Product, type PublicNumbers, type ShowcaseBot } from "./pages.ts";
 import { commandPill, osPicker } from "./osPicker.ts";
 import { devices, guessDevice, siteCommands } from "./setupFlow.ts";
 import { toast } from "./toast.ts";
@@ -60,7 +61,6 @@ export type GuideUser = { name: string; username: string | null; builder: Builde
 const icons = {
   phone: ["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M11 18h2"],
   gate: ["M4 21V10a8 8 0 0 1 16 0v11", "M9 21v-6a3 3 0 0 1 6 0v6", "M2 21h20"],
-  computer: ["M3 4h18v12H3z", "M8 20h8", "M12 16v4"],
   home: ["M3 11l9-8 9 8", "M5 10v10h14V10", "M10 20v-5h4v5"],
   shield: ["M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", "M9 12l2 2 4-4"],
   offline: ["M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M3 12h18", "M4 4l16 16"],
@@ -468,6 +468,8 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       label(tryNow[lang].label),
       h("h2", { class: "landing-title" }, tryNow[lang].title, h("br"), h("em", {}, tryNow[lang].glow)),
       h("p", {}, tryNow[lang].text));
+    const site = sitePicture(pictureTexts[lang].site);
+    const pictures = [botPicture(pictureTexts[lang].bot), site.element];
     target.append(
       h("section", { class: "hero" },
         h("h2", {}, hero[lang].title, h("br"), h("span", { class: "accent" }, hero[lang].glow)),
@@ -478,7 +480,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("section", { id: "plans", class: "products" },
         label(labels[lang].plans),
         title(labels[lang].plansTitle),
-        h("div", { class: "cards" }, ...homeProducts[lang].map((product, i) => productCard(product, i === 0 ? "gate" : "globe", planTones[i]!))),
+        h("div", { class: "cards" }, ...homeProducts[lang].map((product, i) => productCard(product, i === 0 ? "gate" : "globe", planTones[i]!, pictures[i]!))),
         // CLI-201: the third product; the traffic picture is only for bots and sites.
         h("div", { class: "console-part tone-amber" },
           h("div", { class: "console-part-text" },
@@ -511,7 +513,10 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       link("/guide/site", tryNow[lang].site, "button arrow"), link("/guide/bot", tryNow[lang].bot, "button arrow"));
     for (const a of links.children) a.append(icon("arrow"));
     tryPart.append(links);
-    (numbers ??= api.publicSettings()).then(values => links.before(installLine(values.site_url), demo(values)), () => numbers = null);
+    (numbers ??= api.publicSettings()).then(values => {
+      site.address(demoHost(values));
+      links.before(installLine(values.site_url), demo(values));
+    }, () => numbers = null);
   }
 
   /** CLI-26, CLI-135: the install line: a round button per system (this visitor's chosen first), then the command and Copy. */
@@ -528,16 +533,19 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
     return h("div", { class: "install" }, systems, line);
   }
 
+  /** The address of the example site, `mysite.<sites domain>`. */
+  function demoHost(values: PublicNumbers): string {
+    return `mysite.${values.sites_domain || new URL(values.site_url).host}`;
+  }
+
   /**
    * CLI-106: the live demo, drawn in the page (no video, rule 7): a browser shows the site at its public address, and the
    * terminal beside it types the commands that put it online, then logs each page the visitor opens in that browser.
    */
   function demo(values: PublicNumbers): HTMLElement {
-    const site = new URL(values.site_url);
-    const domain = values.sites_domain || site.host;
     // Built from parts: the built client names no host of its own (CLI-03).
     const local = "http" + "://localhost:3000";
-    const address = `${site.protocol}//mysite.${domain}`;
+    const address = `${new URL(values.site_url).protocol}//${demoHost(values)}`;
     const still = matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     // Left to right inside; the terminal box itself follows the page, so it sits at the end corner in both languages.
     const screen = h("pre", { dir: "ltr" });
@@ -615,28 +623,14 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
       h("div", { class: "terminal" }, h("div", { class: "bar", "aria-hidden": "true" }, h("i"), h("i"), h("i")), screen));
   }
 
-  /** A plan: its traffic picture (from, Dalan with its guards, to) and "Get started", which opens its guide. */
-  function productCard(product: HomeProduct, name: keyof typeof icons, tone: string): HTMLElement {
+  /** A plan: its traffic picture (CLI-107) and "Get started", which opens its guide. */
+  function productCard(product: Product, name: keyof typeof icons, tone: string, picture: SVGElement): HTMLElement {
     return h("article", { class: `product tone-${tone}` },
       h("span", { class: "badge-icon" }, icon(name)),
       h("span", { class: "label" }, product.label),
       h("h3", {}, product.title),
       h("p", {}, product.text),
-      h("figure", { class: "traffic" },
-        h("span", { class: "tag" }, product.from),
-        h("span", { class: "wire" }),
-        h("div", { class: "hub-row" },
-          h("span", { class: "hub" }, icon("gate")),
-          h("ul", { class: "guards ticks" }, ...product.guards.map(guard => h("li", {}, icon("check"), h("span", {}, guard))))),
-        h("span", { class: "wire" }),
-        // CLI-107: the fork carries the traffic from the middle out to both branches.
-        h("div", { class: "split" }, h("span", { class: "fork", "aria-hidden": "true" }, h("i"), h("i")),
-          ...product.branches.map(branch => h("div", { class: "branch" },
-          h("span", { class: "wire" }),
-          h("span", { class: "tag", dir: "ltr" }, branch.via),
-          h("span", { class: "wire" }),
-          h("span", { class: "box" }, icon("computer"), h("span", { dir: "ltr" }, branch.to))))),
-        h("span", { class: "frame-label" }, product.frame)),
+      h("figure", { class: "traffic" }, picture),
       link(product.href, labels[lang].getStarted, "button learn"));
   }
 
