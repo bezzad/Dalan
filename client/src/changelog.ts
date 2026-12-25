@@ -39,6 +39,18 @@ export function isDocsOnly(files: readonly string[]): boolean {
   return files.length > 0 && files.every(file => /^(openspec|docs)\//.test(file) || file.endsWith(".md"));
 }
 
+const consoleCode = /^(agent\/Dalan\.Agent\/Console|agent\/Dalan\.Console|tests\/console|tests\/Dalan\.Console\.Tests)\/.*(?<!\.md)$/;
+
+// CLI-145: the older console releases that isConsoleOnly cannot see, by pull request number: they also changed a few
+// shared files. The list is closed: the console now has its own repository and its own list of changes.
+const consoleReleases = new Set([260, 264, 269, 315, 333, 337, 373, 395, 423, 464, 649, 665, 788]);
+
+/** CLI-145: a commit that changed the console's code and nothing else but tests and docs. */
+export function isConsoleOnly(files: readonly string[]): boolean {
+  return files.some(file => consoleCode.test(file))
+    && files.every(file => consoleCode.test(file) || /^(tests|openspec|docs)\//.test(file) || file.endsWith(".md"));
+}
+
 /**
  * OPS-17: the version of each commit (oldest first), v<main>.<major>.<revision>, as deploy/version.sh gives it. A new
  * main (the first number in VERSION) starts at <main>.0.0; a code commit adds 1 to major and sets revision to 0; a
@@ -63,7 +75,7 @@ export function versions(commits: readonly Commit[]): string[] {
 
 /**
  * CLI-145: the main and major releases (revision 0), newest first. A docs-only commit has no entry: its change is
- * a revision of the release before it.
+ * a revision of the release before it. A console release has no entry either; it still counts in the versions.
  */
 export function changelogEntries(commits: readonly Commit[]): ChangelogEntry[] {
   const numbers = versions(commits);
@@ -77,7 +89,7 @@ export function changelogEntries(commits: readonly Commit[]): ChangelogEntry[] {
     const title = (match ? match[1]! : shown).replace(/[I]ran(ian)?/gi, "the country");
     const entry: ChangelogEntry = { version, date: commit.date, title, fix: isFix(title) };
     if (match) entry.pr = Number(match[2]);
-    return [entry];
+    return isConsoleOnly(commit.files) || consoleReleases.has(entry.pr ?? 0) ? [] : [entry];
   });
   return entries.reverse();
 }
