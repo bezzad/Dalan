@@ -85,7 +85,7 @@ function accountReady(provider, name, label = "", note = "") {
     h("div", { class: "actions start" }, first
       ? button({ class: "primary", onclick: () => { close(); goHome(); $("#input").focus(); } }, t("firstChat"))
       : button({ onclick: close }, t("close"))));
-  ready.querySelector("h3").focus();
+  toBox(ready);
 }
 /** Claude reads the new account's usage: a refused token (401) shows there first, so the box says it and leads back. */
 function readyCheck() {
@@ -101,7 +101,7 @@ function readyCheck() {
       showAdd("claude");
       f.name.value = a.name; f.label.value = a.label; f.note.value = a.note; f.token.focus();
     } }, t("tokenAgain"))));
-  ready.querySelector("h3").focus();
+  toBox(ready);
 }
 
 /* ---- CON-456: the terminal's part of the Claude steps ---- */

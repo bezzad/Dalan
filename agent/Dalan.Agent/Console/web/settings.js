@@ -286,13 +286,15 @@ const TOKEN_RE = /^sk-ant-[\w-]{20,}$/;
 const cleanToken = (text) => text.replace(/[\s\p{Cf}]+/gu, "").replace(/[\u2010-\u2015\u2212]/g, "-");
 /** The add form is built once and keeps what is typed through every redraw; a new language builds it again. */
 function dropAccountForms() { if (acctForms) { clearTimeout(acctForms.login.timer); acctForms.login.job = null; } acctForms = null; }
+/** Moves to the title of a form or box of the guide: its top at the top of the page, and a reader starts there. */
+function toBox(box) { box.querySelector("h3").focus({ preventScroll: true }); box.scrollIntoView({ block: "start" }); }
 /** Opens the add form at its title, as it was left; engine: the picked one. */
 function showAdd(engine) {
   const { add, edit, login, ready } = accountForms();
-  if (!login.hidden && engine !== "claude") { login.querySelector("h3").focus(); return; }  // a sign-in is waiting: go on with it
+  if (!login.hidden && engine !== "claude") { toBox(login); return; }  // a sign-in is waiting: go on with it
   edit.hidden = ready.hidden = true; add.hidden = false;
   if (engine) add.elements.provider.value = engine;
-  add.sync(); add.querySelector("h3").focus();
+  add.sync(); toBox(add);
 }
 function accountForms() {
   if (acctForms) return acctForms;
@@ -496,7 +498,7 @@ function showLogin(who, r) {
       catch (e) { toast(e.message, "error"); again.disabled = false; }
     } }, t("tryAgain"));
     login.replaceChildren(title(t("codexNotDone")), h("p", { dir: "auto" }, why), h("div", { class: "actions start" }, again, button({ onclick: end }, t("close"))));
-    login.querySelector("h3").focus();
+    toBox(login);
   };
   const said = (st) => /expired|timed? ?out/i.test(st.error || "") ? t("codexExpired") : t("codexLoginFailed", { why: (st.error || "").replace(/^error:\s*/i, "") });
   if (r.state === "failed" || !r.url || !r.code) { if (r.state !== "failed") post("cancel").catch(() => {}); fail(said(r)); return; }
@@ -522,7 +524,7 @@ function showLogin(who, r) {
   };
   login.timer = setTimeout(login.poll, 3000);
   renderAccounts();
-  login.querySelector("h3").focus();
+  toBox(login);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && acctForms?.login.job) acctForms.login.poll(); });  // back from the sign-in page
 /** The sign-in ended well: the console has saved the account. */
@@ -600,7 +602,8 @@ function drawPrograms() {
   if (home) { const c = S.programs?.claude?.found === false ? programCard("claude") : null; home.replaceChildren(...[c].filter(Boolean)); home.hidden = !c; drawIcons(home); }
   const list = $("#acct-programs");
   if (list) {
-    const parts = ["claude", "codex"].filter((id) => S.programs?.[id] && (S.programs[id].found || (id === "claude" && accountForms().add.hidden))).map((id) => programCard(id));
+    const open = !accountForms().add.hidden;  // CON-456: the first account's steps stand alone; a missing program is one of them
+    const parts = ["claude", "codex"].filter((id) => S.programs?.[id] && !(open && noAccount()) && (S.programs[id].found || (id === "claude" && !open))).map((id) => programCard(id));
     list.replaceChildren(...parts); list.hidden = !parts.length; drawIcons(list);
   }
   if (!acctForms) return;

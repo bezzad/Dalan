@@ -23,7 +23,9 @@ async function open(page: Page, { lang = "en" as Lang, theme = "light" as Theme,
 }
 const form = (page: Page) => page.locator("#card-accounts form.add-form:not(.edit-form)");
 const step = (page: Page, name: string) => form(page).locator(`ol.guide-steps > li[data-step="${name}"]`);
-const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".scroll, .view, #view-settings")].every(e => e.scrollWidth <= e.clientWidth + 1));
+/** What is wider than its own room: [] when nothing scrolls sideways. */
+const wide = (page: Page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll("#home, #view-settings, #card-accounts, #view-term")]
+  .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => `${e.id || e.tagName}: ${e.scrollWidth} in ${e.clientWidth}`));
 /** The numbers a person sees before the shown steps, as the page's counter gives them: 1..n without a gap. */
 const shownSteps = (page: Page) => form(page).locator("ol.guide-steps > li:visible").evaluateAll(all => all.map(e => (e as HTMLElement).dataset.step));
 
@@ -102,14 +104,14 @@ test("CON-454 the header says Add account and opens the guide, never an empty pa
   const box = (await button.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
-  const brand = (await page.locator(".brand").boundingBox())!;
+  const brand = (await page.locator("a.brand").boundingBox())!;
   expect(brand.x + brand.width).toBeLessThanOrEqual(box.x);
   await button.click();
   await expect(page.locator("#usage-pop")).toBeHidden();
   await expect(page).toHaveURL(/#settings\/accounts$/);
   await expect(form(page)).toBeVisible();
   await expect(form(page).locator(".set-group-title")).toBeFocused();  // a screen reader starts at the guide's title
-  expect(await fits(page)).toBe(true);
+  expect(await wide(page)).toEqual([]);
 });
 
 test("CON-455 a message with no account asks for one, keeps the text and starts no chat", async ({ page }) => {
@@ -260,7 +262,7 @@ test("CON-458 CON-459 the Codex steps: the code, the page waits, an expired code
   await expect(form(page).locator("button[type=submit]")).toHaveText("Sign in");
   await form(page).locator("input[name=name]").fill("side");
   await form(page).locator("button[type=submit]").click();
-  const box = page.locator("#card-accounts .login-box");
+  const box = page.locator("#card-accounts .login-box:not(.account-ready)");
   await expect(box.locator(".login-code")).toHaveText("ABCD-12345");
   await expect(box.locator("ol.guide-steps > li")).toHaveCount(3);
   await expect(box.locator("a.button")).toHaveAttribute("href", "https://auth.example.test/codex/device");
@@ -300,7 +302,7 @@ test("CON-458 Cancel ends the sign-in; a failure and a missing Codex are said in
     await form(page).locator("button[type=submit]").click();
   };
   await start();
-  const box = page.locator("#card-accounts .login-box");
+  const box = page.locator("#card-accounts .login-box:not(.account-ready)");
   await box.locator("button", { hasText: "Cancel" }).click();
   await expect(box).toBeHidden();
   expect(cancels).toEqual([{ name: "side" }]);
@@ -356,13 +358,15 @@ for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 800]] 
         const out = await page.locator(sel).evaluateAll(all => all.filter(e => (e as HTMLElement).offsetParent).map(e => ({ r: e.getBoundingClientRect(), s: e.textContent }))
           .filter(({ r }) => r.left < -0.5 || r.right > innerWidth + 0.5 || r.height < 24).map(({ r, s }) => `${s}: ${r.left}..${r.right} h${r.height}`));
         expect(out).toEqual([]);
-        expect(await fits(page)).toBe(true);
+        expect(await wide(page)).toEqual([]);
       };
       const state: Record<string, unknown> = { shell_enabled: true };
       await open(page, { lang, theme, state });
       await expect(page.locator("#welcome")).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("dir", lang === "fa" ? "rtl" : "ltr");
       await inside("#welcome button, #btn-usage");
+      const seen = await page.locator('#welcome button[data-engine="codex"]').evaluate(e => e.getBoundingClientRect().bottom <= document.querySelector("#home")!.getBoundingClientRect().bottom + 0.5);
+      expect(seen).toBe(true);  // both choices show without a scroll
       await shot("welcome");
 
       await page.locator('#welcome button[data-engine="claude"]').click();
@@ -370,11 +374,19 @@ for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 800]] 
       await inside("#card-accounts form button, #card-accounts form input, #card-accounts form select, #card-accounts form code");
       const unnamed = await form(page).evaluate(f => [...f.querySelectorAll<HTMLElement>("input, select, button")].filter(e => e.offsetParent && !((e as HTMLInputElement).labels?.length || e.getAttribute("aria-label") || e.textContent!.trim())).length);
       expect(unnamed).toBe(0);
+      const title = await form(page).locator(".set-group-title").evaluate(e => { const v = document.querySelector("#view-settings")!.getBoundingClientRect(), r = e.getBoundingClientRect(); return r.top - v.top; });
+      expect(title).toBeGreaterThanOrEqual(0);
+      expect(title).toBeLessThan(height / 3);  // the steps start at the top of the screen
       await shot("claude");
       await step(page, "details").scrollIntoViewIfNeeded();
       await form(page).locator("button[type=submit]").scrollIntoViewIfNeeded();
       await shot("claude-end");
-      if (width === 390) await page.locator("#card-accounts").screenshot({ path: `test-results/session-card/first-claude-all-${lang}-${theme}.png`, animations: "disabled" });
+      if (width === 390) {  // all the steps in one picture
+        await page.setViewportSize({ width, height: 1500 });
+        await form(page).evaluate(f => f.scrollIntoView({ block: "start" }));
+        await shot("claude-all");
+        await page.setViewportSize({ width, height });
+      }
 
       await page.route("**/console/api/codex-accounts/add", route => route.fulfill({ json: { state: "waiting", url: "https://auth.example.test/codex/device", code: "ABCD-12345" } }));
       let login: object = { state: "waiting", url: "https://auth.example.test/codex/device", code: "ABCD-12345" };
@@ -386,8 +398,7 @@ for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 800]] 
       await form(page).locator("button[type=submit]").click();
       await expect(page.locator(".login-box .login-code")).toBeVisible();
       await inside(".login-box button, .login-box a.button, .login-box .login-code");
-      await page.locator(".login-box").scrollIntoViewIfNeeded();
-      await shot("codex-code");
+            await shot("codex-code");
 
       Object.assign(state, { codex_accounts: [{ ...PC, ready: true }, { ...PC, name: "work", label: lang === "fa" ? "کار" : "Work", ready: true }], default_codex_account: "work", default_engine: "codex", main_defaults: { engine: "codex" } });
       login = { state: "done", url: "", code: "" };

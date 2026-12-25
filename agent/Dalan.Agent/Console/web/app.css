@@ -2362,6 +2362,17 @@ dialog.files-sheet { padding: var(--space-m); }
 .usage-btn.add-first, :root[dir="rtl"] .usage-btn.add-first { flex: none; padding-inline: var(--console-size-14); border-color: var(--control-line); color: var(--text); font-weight: 600; }
 @media (max-width: 22.5em) { .usage-btn.add-first, :root[dir="rtl"] .usage-btn.add-first { padding-inline: var(--console-size-10); } }
 
+@media (max-height: 30em) {  /* a phone on its side: both choices show without a scroll */
+  .home.first-run { gap: var(--space-s); padding-block: var(--space-s); }
+  .home.first-run .chat-empty { gap: var(--console-space-xs); }
+  .home.first-run .chat-empty-icon { display: none; }
+  .home.first-run .chat-empty .note { max-inline-size: none; font-size: var(--console-text-13); }
+  .home.first-run > .welcome { max-inline-size: var(--console-size-640); }
+  .welcome > .set-list { flex-direction: row; }
+  .welcome .set-row { flex: 1 1 0; min-inline-size: 0; min-block-size: 3.5rem; padding-block: var(--space-s); }
+}
+:is(.acct-form, .login-box) { scroll-margin-block-start: var(--space-m); }
+
 .guide-steps { --step-mark: 1.75rem; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .guide-steps > li { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-s); min-inline-size: 0; padding-inline-start: calc(var(--step-mark) + var(--console-space-sm)); padding-block-end: var(--console-size-24); counter-increment: step; }
 .guide-steps > li[hidden] { display: none; }

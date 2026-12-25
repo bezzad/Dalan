@@ -4253,6 +4253,7 @@ serve(d["inbounds"][0]["port"])
         try:
             s.until(lambda e: e.get("t") == "state")
             self.limited_thread(main, h, s, self.hand("Wall", "worker w7 hit the wall"))
+            default = json.loads(self.req("GET", "/api/state", h)[2])["default_account"]
             self.post("/api/accounts/add", {"name": "rs2", "token": TOKEN2})  # only now: at the limit no account had room, so it paused (CON-410)
             for _ in range(100):
                 if told():
@@ -4271,7 +4272,7 @@ serve(d["inbounds"][0]["port"])
             self.assertEqual(len(self.go_ons()), 1)  # it went on once
             self.assertEqual(len(told()), 1)  # told once per pause
             self.assertFalse(self.audit_events("account_switch", sid=[main]))  # the main chat stays on rs1
-            self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], "pc")  # CON-95: the default too
+            self.assertEqual(json.loads(self.req("GET", "/api/state", h)[2])["default_account"], default)  # CON-95: the default too
             status, res = self.post("/api/threads/control", {"sid": main, "title": "Wall", "action": "account", "account": "nope"})
             self.assertIn("nope", res["said"])
         finally:
