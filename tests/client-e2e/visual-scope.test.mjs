@@ -27,7 +27,7 @@ test("explicit area scopes shared CSS and multiple feature changes combine", () 
 });
 
 test("public guide index is captured for public page edits and requested guide reviews", () => {
-  assert.deepEqual(selectVisualCases(["client/src/public.ts"]), ["404", "console-product", "console-product-case", "console-product-demo", "console-product-home",
+  assert.deepEqual(selectVisualCases(["client/src/public.ts"]), ["404", "console-product", "console-product-case", "console-product-home",
     "console-product-home-part", "console-product-showcase", "console-product-story", "guide-index", "home"]);
   assert.ok(selectVisualCases(["client/src/consolePage.ts"]).includes("console-product-story"));
   assert.ok(selectVisualCases(["client/public/console-shots/chat-en-dark.webp"]).includes("console-product"));

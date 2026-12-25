@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 
 const casesByArea = {
   public: ["home", "404", "guide-index", "console-product", "console-product-story", "console-product-case",
-    "console-product-home", "console-product-home-part", "console-product-showcase", "console-product-demo"],
+    "console-product-home", "console-product-home-part", "console-product-showcase"],
   dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users", "admin-settings", "admin-settings-topic", "admin-settings-chips"],
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide", "console-guide", "console-guide-pictures", "console-guide-help", "login-guide", "login-examples"],
@@ -16,7 +16,7 @@ const casesByArea = {
 
 // Client modules outside these feature groups can affect more than one surface.
 const featurePaths = {
-  public: /^client\/src\/(public|flowPicture|consolePage|consoleDemo|fromDalan|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
+  public: /^client\/src\/(public|flowPicture|consolePage|fromDalan|shots|story|pages|consent|changelog|tunnel|logos)\.ts$/,
   dashboard: /^client\/src\/(settings\/|(?:admin\w*|appPage|apps|builder|bots|agents|panels|siteStats)\.ts$)/,
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
   guides: /^client\/src\/(setup\w*|consoleGuide(?:Text)?|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,

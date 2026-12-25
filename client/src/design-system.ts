@@ -1,6 +1,5 @@
 import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
-import { consoleDemo } from "./consoleDemo.ts";
 import { pageDigits } from "./digits.ts";
 import { h } from "./dom.ts";
 import { amountField, chipsField, field, switchInput } from "./field.ts";
@@ -124,8 +123,6 @@ function start(): void {
           stepNote("needs", word("You need", "پیش‌نیاز"), [word("A folder on the computer", "یک پوشه روی کامپیوتر")]),
           h("p", {}, word("Do one thing here.", "در اینجا یک کار انجام دهید.")),
           stepNote("result", word("You should see", "نتیجه"), [word("The new project", "پروژه‌ی جدید")]))),
-        // CLI-205: the preview of the console a visitor operates (the showcase).
-        section(word("Console preview", "نمایش نمونه‌ی کنسول"), consoleDemo(language.current, value => language.number(value))),
         section(word("Notifications", "اعلان‌ها"),
           h("div", { class: "row wrap" },
             smallButton(word("Success", "موفقیت"), notify),

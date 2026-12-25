@@ -374,7 +374,7 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
         h("h2", {}, lang === "fa" ? "بات‌ها" : "Bots"));
       showcase(body);
       // CLI-202: Dalan's own product, after the customers' work and apart from it.
-      body.append(fromDalan(lang, n, context.go));
+      body.append(fromDalan(lang, context.go));
       void showBuilt(catalog, lang, context.go).catch(failed).finally(() => catalog.removeAttribute("aria-busy"));
       break;
     }
