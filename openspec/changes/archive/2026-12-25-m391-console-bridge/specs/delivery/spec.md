@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: DEL-09 Installs take nothing from a foreign host
-`install.sh`, `install.ps1` and `dalan.mjs` (the files a user runs) SHALL name no host except the Dalan address given to them (`__DALAN_URL__`, `DALAN_URL`): no GitHub, npm, NuGet, CDN or any other address. The agent SHALL have no default server except `dalanet.ir`. It SHALL download from one other place only: the console from its signed releases on GitHub, and only for a user who has a console and with the switch on (AGT-42, AGT-45). The server's own setup (`deploy/install.sh`) MAY reach foreign hosts once, and the milestone summary SHALL list them.
+`install.sh`, `install.ps1` and `dalan.mjs` (the files a user runs) SHALL name no host except the Dalan address given to them (`__DALAN_URL__`, `DALAN_URL`). The agent SHALL have no default server except `dalanet.ir`. It SHALL download from one other place only: the console's signed releases on GitHub, for a user with a console and the switch on (AGT-42, AGT-45). The server's own setup (`deploy/install.sh`) MAY reach foreign hosts once, and the milestone summary SHALL list them.
 
 #### Scenario: User scripts
 - **WHEN** the three files are scanned for `http://` and `https://` addresses
