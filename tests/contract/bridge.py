@@ -5,6 +5,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,11 +29,12 @@ SID = "11111111-2222-4333-8444-555555555555"
 TOKEN = "sk-ant-oat01-" + "x" * 40  # no real one
 LOCK = "a-tunnel-token-of-the-test"
 QUIET = 600     # seconds: the console is idle this long after its last use (auto_update_quiet)
+RUN = re.compile(r'dalan(\.exe)?"? run\b')  # the launcher's child
 READY_WAIT = 60  # seconds: AGT-43, the default
 
 
 def said(*command, home, stdin=None):
-    r = subprocess.run(command, env=contract.env(home), input=stdin, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(command, env=contract.env(home), input=stdin, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     if r.returncode:
         raise AssertionError(f"{command[1:]} ended with {r.returncode}: {(r.stdout + r.stderr)[:500]}")
     return r.stdout.strip()
@@ -253,7 +255,7 @@ class TheBridge(unittest.TestCase):
         new.parent.mkdir()
         shutil.copy2(DALAN[0], new)
         (c.data / "versions" / "current").write_text(BRIDGE_VERSION + "\n")
-        kill(next(pid for pid, command in below(c.run.pid).items() if command.rstrip().endswith(" run")))
+        kill(next(pid for pid, command in below(c.run.pid).items() if RUN.search(command)))
         self.assertEqual(c.serves(BRIDGE_VERSION, cookie), before)
         somebody = Prober(c.port)
         self.addCleanup(somebody.over.set)

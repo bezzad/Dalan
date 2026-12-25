@@ -10,6 +10,8 @@ try
 {
     if (args is ["console", "setup", .. var setupArgs]) return await SetupAsync(setupArgs);
     if (args is ["console", "proof", .. var proofArgs]) return ConsoleProof.Run(proofArgs, Console.Out);
+    if (args is ["console", "outside", .. var outsideArgs])  // AGT-45
+        return OutsideCommand.Run(outsideArgs, ConfigFile.Default(), new BridgeNotes(BridgeNotes.DefaultFolder), Console.Out);
 
     var command = CommandLine.Parse(args);
     var file = command.Config is { Length: > 0 } path ? new ConfigFile(path) : ConfigFile.Default();
@@ -242,9 +244,12 @@ static async Task<int> RunAsync(Command command, AgentConfig config, IReadOnlyLi
     // AGT-38: the console site's program. Its end for an update (CON-53) ends this process too, with that code (AGT-39).
     var consoleSite = sites.FirstOrDefault(s => s.Console == true);
     int? ending = null;
-    var console = consoleSite is null ? null : new ConsoleProgram(Environment.ProcessPath!, ["console"], config.ConsoleTimes ?? new(), Console.Out, Console.Error)
+    // AGT-43: the console inside this file, or the one of its own repository (a file of the console's versions folder).
+    var outside = config.ConsoleOutsideOptions ?? new();
+    ConsoleProgram Start(string? path) => new(path ?? Environment.ProcessPath!, path is null ? ["console"] : [], config.ConsoleTimes ?? new(), Console.Out, Console.Error)
     {
-        Update = launched ? new ConsoleUpdateSource(server, config.Proxy) : null,
+        Trial = path is null ? null : new(outside.ReadyWait, outside.Crashes),
+        Update = path is null && launched ? new ConsoleUpdateSource(server, config.Proxy) : null,
         EndsDalan = _ =>
         {
             ending = launched ? ConsoleUpdate.ExitCode(folder, AgentVersion.Current) : null;
@@ -252,13 +257,31 @@ static async Task<int> RunAsync(Command command, AgentConfig config, IReadOnlyLi
             return ending is not null;
         },
     };
+    ConsoleBridge? console = null;
     var client = new TunnelClient(http, config.Key, TunnelClient.RealWebSocketVia(AgentProxy.Of(config)), local, Console.Out)
     {
         OpenBrowser = opener ? BrowserOpener.OpenReal : null,
         Login = command.Login,
         AddedHeaders = LocalHeaders.Of(sites, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
-        Console = console is null ? null : (consoleSite!.Name, () => console.Open),
+        Console = consoleSite is null ? null : (consoleSite.Name, () => console?.Open),
     };
+    var notes = new BridgeNotes(BridgeNotes.DefaultFolder);
+    var slim = new SlimUpdate(http, folder, Path.GetFileName(Environment.ProcessPath!), client.Version, notes, outside, () => client.LastRequestAt,
+        async () => console is { Outgrown: true } && !await console.BusyAsync(stop.Token), stop.Cancel, Console.Out);
+    var switchedOn = ConsoleBridge.IsOn(file, ConsoleBridge.OnByDefault);
+    // Without a console site it only waits to become slim, which needs the launcher.
+    if (consoleSite is not null || launched)
+        console = new ConsoleBridge(consoleSite is null ? null : Start, () => switchedOn = ConsoleBridge.IsOn(file, switchedOn), notes, outside,
+            ConsoleReleases.DefaultFolder, Console.Out)
+        {
+            Fetch = async (than, cancel) =>
+            {
+                using var web = ConsoleReleases.Client(outside, config);
+                return await new ConsoleReleases(web, ConsoleReleases.DefaultFolder, outside, console!.Say).FetchAsync(than, cancel);
+            },
+            Slim = cancel => launched ? slim.CheckAsync(cancel) : Task.CompletedTask,
+            Backup = ConsoleEntry.Backup,
+        };
     var updater = new Updater(http, folder, Path.GetFileName(Environment.ProcessPath!), Console.Out);
     AutoUpdate? auto = null;
     if (launched)
@@ -309,5 +332,5 @@ static async Task<int> RunAsync(Command command, AgentConfig config, IReadOnlyLi
         await consoleRun;
     }
 
-    return ending ?? (auto?.Ready == true ? Launcher.UpdateExitCode : 0);
+    return ending ?? (auto?.Ready == true || slim.Ready ? Launcher.UpdateExitCode : 0);
 }

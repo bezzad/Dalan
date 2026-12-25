@@ -3,8 +3,9 @@ using System.Text.Json;
 
 namespace Dalan.Agent;
 
-/// <summary>DEL-11: the agent's version and the SHA-256 (hex) of each agent file, as scripts/sign-agent.sh writes it.</summary>
-public sealed record ReleaseManifestJson(string Version, Dictionary<string, string> Files);
+/// <summary>DEL-11: the agent's version and the SHA-256 (hex) of each agent file, as scripts/sign-agent.sh writes it. AGT-42: the
+/// console's releases have the same, and <see cref="Contract"/>, the contract the console speaks.</summary>
+public sealed record ReleaseManifestJson(string Version, Dictionary<string, string> Files, int Contract = 0);
 
 /// <summary>
 /// DEL-11: checks a release manifest with our own public key (no code-signing certificate, decision 6 of m100). The private

@@ -543,6 +543,7 @@ a folder downloads only that folder (CON-106).
 | `audit [N]` | The last N audit lines (default 50) |
 | `sessions SID... [--json]` | How the Sessions page shows these sessions |
 | `sessions archive SID on\|off` | Archive or unarchive a session |
+| `outside` / `outside on` / `off` | The console from its own repository in place of the one inside `dalan` (AGT-45, docs/CONSOLE-CONTRACT.md): what runs; on or off for this computer. Off by default |
 | `wipe` | Delete the console's whole folder (settings, accounts, key, log) |
 
 ## 3. Settings

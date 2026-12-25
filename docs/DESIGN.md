@@ -409,7 +409,7 @@ These facts shaped the design. Several were learned the hard way by the partner 
 **Filtered or foreign services to avoid at runtime**
 
 - `api.telegram.org` and `*.workers.dev` are filtered in Iran.
-- Fonts, scripts and other assets must be self-hosted. A page must never wait on a foreign host.
+- Fonts, scripts and other assets must be self-hosted. A page must never wait on a foreign host. (A program on the user's own computer is not part of the running product: `dalan` may get the console from its signed releases on GitHub, AGT-42; with GitHub closed the one inside it works.)
 - The SMS provider must be domestic.
 
 **HTTPS certificates**

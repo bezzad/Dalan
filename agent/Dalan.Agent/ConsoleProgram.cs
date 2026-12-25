@@ -26,6 +26,10 @@ public sealed record ConsoleAsk(int V, string Ask);
 /// <summary>One line of the console's stdout that is an event.</summary>
 public sealed record ConsoleEvent(int V = 0, string? Event = null, int Port = 0, string? Version = null, bool Busy = false);
 
+/// <summary>AGT-43: a console that must prove itself: the seconds it gets to say <c>ready</c>, and the crashes in short runs one
+/// after another that are too many.</summary>
+public sealed record ConsoleTrial(int ReadyWait, int Crashes);
+
 /// <summary>The answer of <c>console prepare --json</c>.</summary>
 public sealed record ConsolePrepared(int V = 0, int Port = 0, string? Project = null);
 
@@ -66,26 +70,37 @@ public sealed class ConsoleProgram(string file, IReadOnlyList<string> command, C
 
     public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
 
-    /// <summary>Keeps the console running until <paramref name="stop"/>, once <paramref name="host"/> (the site's host) is known.</summary>
-    public async Task RunAsync(Task<string> host, CancellationToken stop)
+    /// <summary>AGT-43: set for the outside console: <see cref="RunAsync"/> gives it up when it does not hold (null: never).</summary>
+    public ConsoleTrial? Trial { get; init; }
+
+    /// <summary>Told the console's version each time it is ready.</summary>
+    public Action<string>? OnReady { get; set; }
+
+    /// <summary>Keeps the console running until <paramref name="stop"/>, once <paramref name="host"/> (the site's host) is known.
+    /// False only with a <see cref="Trial"/> that failed: a start without <c>ready</c>, or too many crashes.</summary>
+    public async Task<bool> RunAsync(Task<string> host, CancellationToken stop)
     {
         try
         {
             var name = await host.WaitAsync(stop);
             var wait = Seconds(times.FirstWait);
+            var crashes = 0;
             while (true)
             {
                 var started = Stopwatch.GetTimestamp();
-                var code = await RunOnceAsync(name, stop);
-                if (stop.IsCancellationRequested || code == 0) return;
+                var (code, ready) = await RunOnceAsync(name, stop);
+                if (stop.IsCancellationRequested) return true;
+                if (Trial is not null && (!ready || code == CannotStart)) return false;
+                if (code == 0) return true;
                 if (code == CannotStart)
                 {
                     output.WriteLine("The console did not start (see above).");
-                    return;
+                    return true;
                 }
 
-                if (EndsDalan(code)) return;
-                if (Stopwatch.GetElapsedTime(started) >= GoodRun) wait = Seconds(times.FirstWait);
+                if (EndsDalan(code)) return true;
+                if (Stopwatch.GetElapsedTime(started) >= GoodRun) (wait, crashes) = (Seconds(times.FirstWait), 0);
+                if (++crashes >= Trial?.Crashes) return false;
                 output.WriteLine($"The console stopped with exit code {code}. Starting it again in {wait.TotalSeconds:0} s.");
                 await Delay(wait, stop);
                 wait = wait * 2 < Seconds(times.MaxWait) ? wait * 2 : Seconds(times.MaxWait);
@@ -93,12 +108,13 @@ public sealed class ConsoleProgram(string file, IReadOnlyList<string> command, C
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            // dalan stops.
+            return true; // dalan stops, or changes the console.
         }
     }
 
-    /// <summary>One run of the console: its exit code. A stop closes its stdin, then ends what is left of it.</summary>
-    private async Task<int> RunOnceAsync(string host, CancellationToken stop)
+    /// <summary>One run of the console: its exit code, and whether it was ever ready. A stop closes its stdin, then ends what is
+    /// left of it; a console on trial that is not ready in time serves nobody and is ended at once.</summary>
+    private async Task<(int Code, bool Ready)> RunOnceAsync(string host, CancellationToken stop)
     {
         var proof = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         using var process = new Process { StartInfo = Info(["start", "--tunnel"], stdin: true) };
@@ -109,16 +125,25 @@ public sealed class ConsoleProgram(string file, IReadOnlyList<string> command, C
         catch (Exception exception) when (exception is Win32Exception or IOException)
         {
             errors.WriteLine($"error: {exception.Message}");
-            return CannotStart;
+            return (CannotStart, false);
         }
 
         _process = process;
-        var wrong = false; // it speaks another contract
+        var (wrong, ready) = (false, false); // wrong: it speaks another contract
+        using var ending = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        if (Trial is { } trial) ending.CancelAfter(Seconds(trial.ReadyWait));
         var reading = Task.WhenAll(
             LinesAsync(process.StandardOutput, line =>
             {
                 if (Event(line) is not { } said) Log(output, line);
-                else if (said is { Event: "ready", V: Contract, Port: > 0 and < 65536 }) _open = new Door(said.Port, proof);
+                else if (said is { Event: "ready", V: Contract, Port: > 0 and < 65536 })
+                {
+                    if (ending.IsCancellationRequested) return; // too late: it is being ended
+                    if (!stop.IsCancellationRequested) ending.CancelAfter(Timeout.InfiniteTimeSpan);
+                    ready = true;
+                    _open = new Door(said.Port, proof);
+                    OnReady?.Invoke(said.Version ?? "");
+                }
                 else if (said.Event == "ready")
                 {
                     wrong = true;
@@ -132,11 +157,12 @@ public sealed class ConsoleProgram(string file, IReadOnlyList<string> command, C
         Say(process, JsonSerializer.Serialize(new ConsoleHello(Contract, proof, host, Update), AgentJson.Default.ConsoleHello));
         try
         {
-            await process.WaitForExitAsync(stop);
+            await process.WaitForExitAsync(ending.Token);
         }
         catch (OperationCanceledException)
         {
             _open = null;
+            if (!ready && !stop.IsCancellationRequested) Kill(process);
             await EndAsync(process);
         }
         finally
@@ -148,7 +174,7 @@ public sealed class ConsoleProgram(string file, IReadOnlyList<string> command, C
 
         // The last lines of its log; a program it left behind may still hold its stderr, so not for long.
         await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None));
-        return wrong ? CannotStart : process.HasExited ? process.ExitCode : 0;
+        return (wrong ? CannotStart : process.HasExited ? process.ExitCode : 0, ready);
 
         // The proof never reaches a log, whatever the console prints.
         void Log(TextWriter log, string line)
