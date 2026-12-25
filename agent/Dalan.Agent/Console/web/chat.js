@@ -2175,11 +2175,12 @@ function goHeld() {
 /** Another chat opens: nothing goes there. */
 function leaveHeld() {
   if (!S.held?.here) return;
-  hold(false); Object.assign(S.held, { key: unsentKey(S), text: input.value, files: S.files });
+  hold(false); Object.assign(S.held, { key: unsentKey(S), text: input.value, files: S.files.slice(), reply: S.reply });
 }
 function resumeHeld() {
   const p = S.held; if (!p || p.here || p.key !== unsentKey(S)) return;
   if (input.value !== p.text || S.files.length !== p.files.length || S.files.some((f, i) => f !== p.files[i])) { S.held = null; return; }
+  S.reply = p.reply; drawReply();
   hold(true); goHeld();
 }
 /** The console refused a message: a file it no longer has (restarted, or after an hour) goes up again from the page, and the
@@ -2192,6 +2193,7 @@ async function upAgain(p) {
   }
   if (!gone.length || S.pending || S.held || p.key !== unsentKey(S) || input.value !== p.typed) return;
   for (const f of gone) { f.image = f.link = null; sendUp(f); }
+  S.reply = p.reply; drawReply();
   S.held = {}; hold(true);
 }
 
@@ -2200,7 +2202,7 @@ const unsentKey = (s) => s.id || s.sid || "new:" + s.cwd;
 /** The text and photos stay; the send button waits for the console's ack. The typed text is kept in the browser too. */
 function sendMessage(text, images) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  S.pending = { id, text, images, typed: input.value, files: S.files.slice(), key: unsentKey(S), tries: 0 };
+  S.pending = { id, text, images, typed: input.value, files: S.files.slice(), reply: S.reply, key: unsentKey(S), tries: 0 };
   store.set("unsent", { key: S.pending.key, text: input.value, sent: text });
   sendPending();
 }
