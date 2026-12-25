@@ -60,8 +60,8 @@ A passkey stays on the device that made it (unless your password manager syncs i
 
 Logging in to Dalan alone never adds a passkey to a console that has one (SITE-60).
 
-By hand, the same is: `projects add`, `auth dalan`, `url https://mypc.dalans.ir`, `enable`, `serve`, and in a second
-terminal `dalan http 8792 --name mypc` and `dalan passkey on mypc`. `dalan console health --live` checks that your
+`setup` is the only way to run the console behind Dalan: `dalan console serve` in one terminal and `dalan http 8792` in
+another no longer work together (CON-85). `dalan console health --live` checks that your
 the AI works with the console.
 
 The navigation has four tabs (CON-154): **Projects** (each project with its active threads; a tap opens its main
@@ -498,7 +498,7 @@ a folder downloads only that folder (CON-106).
 | Command | What it does |
 |---|---|
 | `setup [--name NAME] [--no-service] [--no-open]` | Everything of section 1 in one step (every system) |
-| `serve` | Run the console's web server (loopback only; refuses root) |
+| `serve` | Run the console's web server in its own process, only for `auth proxy` (loopback only; refuses root) |
 | `init` | Make the gateway secret and print it, once (only for `auth proxy`) |
 | `enable` / `disable` | Turn the console on or off. Off: every request gets 503 |
 | `info [--json]` | On or off, the local address and the public URL |
@@ -630,20 +630,21 @@ Defaults:
 The console listens on loopback only, so the only way in from outside is the Dalan agent on the same computer.
 
 - **`auth dalan`** (for Dalan users): the site is locked with `dalan passkey on <site>` ("Only me, with my
-  passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks three things:
-  the request comes from the local agent (CON-85: the agent adds a secret it makes at each start and keeps only in
-  memory; on Linux a console run by hand in its own process is also taken from a socket of this same OS user,
-  `/proc/net/tcp`), it was forwarded for
-  `public_url`'s host, and `public_url` still sends a visitor to the passkey page (it asks Dalan, cached briefly).
-  If someone turns the passkey off, the console stops letting anyone in.
+  passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks four things on
+  every request: it comes from the local agent (CON-85: the agent adds a secret it makes at each start and keeps only in
+  memory, and sends it to exactly 127.0.0.1, AGT-37), it was forwarded for `public_url`'s host, it carries
+  `X-Dalan-Auth-Time`, which Dalan sets only on a passkey visit (CON-467, SITE-37), and `public_url` still sends a visitor
+  to the passkey page (it asks Dalan, cached briefly). If someone turns the passkey off, the very next request gets 401.
+  A bad program of your own OS user can still read your files; no local lock stops that fully.
 - **`auth proxy`** (for another gateway): the gateway sends the secret of `dalan console init` in `X-Console-Auth`
   and the user in `X-Console-User`, optionally the passkey time in `X-Console-Auth-Time`.
 
 After that check the page gets a signed cookie `ac_session` (HttpOnly, SameSite=Strict, Secure on https) and every
 POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line). A page load keeps the cookie's nonce, so open pages (another tab, the thread pane) keep their token; a refused request is read first, so the relay never shows HTTP 502 (CON-199).
 
-`auth dalan` works the same on Linux, macOS and Windows when the agent runs the console (`dalan console setup`). Run
-by hand (`dalan console serve` and `dalan http` in two processes), it works on Linux only; elsewhere use `setup`.
+`auth dalan` works the same on Linux, macOS and Windows, and only when the agent runs the console itself (`dalan console
+setup`). A console run by hand (`dalan console serve`) refuses every request there; use `setup`, or `auth proxy` with a
+gateway of your own.
 
 ## 5. Security
 
@@ -739,7 +740,8 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | Message | Fix |
 |---|---|
 | 503 "the web console is off" | `dalan console enable` |
-| "not from the local Dalan agent" | The console was run by hand on macOS or Windows, or by another user: use `dalan console setup` as the same user |
+| "not from the local Dalan agent" | The console was run by hand (`dalan console serve`): stop it and use `dalan console setup` |
+| "no passkey check from Dalan" | The site is not behind the passkey: `dalan passkey on <site>` |
 | "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |
 | "public_url … passkey" | `dalan passkey on <site>` |
 | "refusing to run as root" | Run as your own user |
