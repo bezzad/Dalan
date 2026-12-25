@@ -90,7 +90,7 @@ Every call under `/api/admin/` SHALL need a session (AUTH-03) of a user who is a
 - **THEN** the answer is 200 and the access log has a row for this user and `203.0.113.7`
 
 ### Requirement: ADM-06 List the settings
-`GET /api/admin/settings` SHALL list every editable setting with `key` (like `Relay:MaxTextLength`), `value`, `start` (from the file and environment), `changed`, `kind` (`number`, `switch`, `text`) and `restart` (read only at start). Editable SHALL be every leaf under `Admin`, `Identity`, `Relay` and `Notification`, plus `Dalan:IpRequestLimit` and `Dalan:IpLimitWindowSeconds`. Secrets and start-only safety settings SHALL NOT be listed (the list is in design.md, decision 4).
+`GET /api/admin/settings` SHALL list each editable setting with `key`, `value`, `start` (file and environment), `changed`, `kind` (`number`, `switch`, `text`) and `restart` (read only at start). `changed` SHALL be true only when value and `start` differ by kind (a switch: `true` or `false`). Editable: every leaf under `Admin`, `Identity`, `Relay`, `Notification` and `Sites`, plus `Dalan:IpRequestLimit` and `Dalan:IpLimitWindowSeconds`. Secrets and start-only safety settings SHALL NOT show.
 
 #### Scenario: Limits are listed
 - **WHEN** an admin lists the settings
@@ -104,6 +104,11 @@ Every call under `/api/admin/` SHALL need a session (AUTH-03) of a user who is a
 #### Scenario: Start-only setting
 - **WHEN** an admin lists the settings
 - **THEN** `Notification:Push:Workers` has `restart` true and `Relay:MaxTextLength` has `restart` false
+
+#### Scenario: The start value set again is not a change
+- **GIVEN** `Identity:AutoBuilder` starts on, and `Relay:MaxTextLength` starts at 4096
+- **WHEN** an admin sets the first to `true` and the second to `4096`
+- **THEN** both have `changed` false, and the first has value and start `true`
 
 ### Requirement: ADM-07 Change a setting
 `PUT /api/admin/settings/{key}` with `{"value"}` SHALL store the value in `admin.settings` and answer the entry. A stored value SHALL win over the file and environment, SHALL work without a restart (except `restart` settings) and SHALL hold after a restart. A number is a whole number from 1 to 2147483647, a switch `true` or `false`, a text at most `Admin:MaxSettingLength` (start 1000) characters; else 400 `bad_value`. A key not listed in ADM-06 SHALL get 404 `setting_not_found`.
@@ -325,7 +330,7 @@ The admin Messages page SHALL list conversations newest activity first with subj
 - **THEN** the endpoint returns 403 and changes no state
 
 ### Requirement: ADM-19 Described settings with ranges
-`GET /api/admin/settings` SHALL give, with each setting, its group, name and help in Persian and English, its unit, its `min` and `max` for a number, and `risky`, from a description file kept with the settings catalog. A setting with no description SHALL still be listed, with its key as the name. `PUT` of a number outside its range SHALL get 400 `out_of_range` and change nothing. `GET /api/admin/overview` SHALL give the counts of CLI-82. Both SHALL need an admin (ADM-05).
+`GET /api/admin/settings` SHALL give each setting's group, name and help in Persian and English, unit, `min` and `max` of a number, `risky`, and `control`: `text`, `url`, `email`, `list`, `choice` or `flags` (with `options`) for a text, `id` for an id number. A setting with no description SHALL show its key as the name. `PUT` of a number outside its range SHALL get 400 `out_of_range` and change nothing. `GET /api/admin/overview` SHALL give the counts of CLI-82. Both need an admin (ADM-05).
 
 #### Scenario: Described
 - **WHEN** an admin reads the settings
@@ -339,6 +344,10 @@ The admin Messages page SHALL list conversations newest activity first with subj
 #### Scenario: Every key described
 - **WHEN** the tests list the catalog's keys
 - **THEN** each has a description, or the test names the missing ones
+
+#### Scenario: Controls
+- **WHEN** an admin reads the settings
+- **THEN** `Identity:DeleteConfirmWords` has control `list`, and `Identity:SignupFields` has control `flags` with the options `username`, `password` and `contact`, named in both languages
 
 ### Requirement: ADM-20 One user or bot for the admin
 `GET /api/admin/users/{id}` SHALL give `{"user", "bots"}`: the user as in ADM-11 and every bot they own as in ADM-12. `GET /api/admin/bots/{id}` SHALL give `{"bot", "owner"}`: the bot as in ADM-12 and its owner as in ADM-11. Unknown ids get 404 `user_not_found` or `bot_not_found`. Each call is in the access log, like every admin call.
