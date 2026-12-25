@@ -169,6 +169,10 @@ class Computer(contract.Dalan):
         with open(self.log, "wb") as log:
             self.run = subprocess.Popen([self.program, "start"], cwd=self.home, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=contract.env(self.home, DALAN_SERVER=self.server))
 
+    def forgotten(self):
+        """The fake server holds the last poll of an ended `dalan` for a second: a request asked now would be lost with it."""
+        time.sleep(1.5)
+
     def end(self):
         if self.run is None or self.run.poll() is not None:
             return
@@ -180,6 +184,7 @@ class Computer(contract.Dalan):
             self.run.wait(30)
         except subprocess.TimeoutExpired:
             self.run.kill()
+        self.forgotten()
 
     def logged(self, text, seconds=60, after=0):
         if not until(seconds, lambda: text.encode() in self.log.read_bytes()[after:]):
@@ -256,6 +261,7 @@ class TheBridge(unittest.TestCase):
         shutil.copy2(DALAN[0], new)
         (c.data / "versions" / "current").write_text(BRIDGE_VERSION + "\n")
         kill(next(pid for pid, command in below(c.run.pid).items() if RUN.search(command)))
+        c.forgotten()
         self.assertEqual(c.serves(BRIDGE_VERSION, cookie), before)
         somebody = Prober(c.port)
         self.addCleanup(somebody.over.set)
@@ -322,8 +328,9 @@ class TheBridge(unittest.TestCase):
                 hub.mode = mode
                 c.logged(line)
                 self.assertTrue(c.serves(BRIDGE_VERSION, cookie)["session"])
-                self.assertNotIn(OUTSIDE, c.outside())
+                self.assertFalse((c.data / "console-versions" / OUTSIDE / ("console.exe" if WINDOWS else "console")).exists())
                 self.assertNotIn("current", c.outside())
+                self.assertTrue(until(20, lambda: OUTSIDE not in c.outside()), "the refused download stays")
         hub.mode = "good"
         c.logged("is downloaded and checked", 120)
         self.assertEqual(c.outside(), sorted([OUTSIDE, "current"]))
