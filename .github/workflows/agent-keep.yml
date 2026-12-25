@@ -21,7 +21,13 @@ concurrency:
 jobs:
   keep:
     name: Keep the bridge
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    # Only a release of this repository's own main: a pull request from a fork can also bring a run named agent-release, from
+    # a branch named main, and its code must never run here.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -31,6 +37,9 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0 # DEL-16: deploy/version.sh counts the agent's commits of main.
+          persist-credentials: false
+      - name: The commit is on main
+        run: git merge-base --is-ancestor HEAD origin/main
       - name: Keep the bridge
         env:
           GH_TOKEN: ${{ github.token }}

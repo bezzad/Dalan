@@ -62,9 +62,10 @@ site 2.1.0; refused "another version"
 echo 3 > "$repo/agent/VERSION"; commit; site 3.0.0; refused "a 3.x marked as the bridge"
 echo "PASS DEL-26 a changed, missing or unsigned file, or another version, is never kept"
 
-# The workflow: after each good agent release, from main, with no secret.
+# The workflow: after each good agent release, only of this repository's main (never a fork's run), with no secret.
 for line in 'workflow_run:' 'workflows: [agent-release]' 'types: [completed]' 'branches: [main]' "github.event.workflow_run.conclusion == 'success'" \
-            'contents: write' 'bash scripts/keep-bridge.sh'; do
+            'github.event.workflow_run.head_repository.full_name == github.repository' "github.event.workflow_run.event == 'push'" \
+            'persist-credentials: false' 'git merge-base --is-ancestor HEAD origin/main' 'contents: write' 'bash scripts/keep-bridge.sh'; do
   grep -qF -- "$line" "$workflow" || fail "agent-keep has no: $line"
 done
 grep -q 'secrets\.' "$workflow" && fail "agent-keep reads a secret"
