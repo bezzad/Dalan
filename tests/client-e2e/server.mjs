@@ -183,7 +183,9 @@ function consoleAnswer(request, response, path) {
   if (path.startsWith("/console/api/")) { response.writeHead(200, { "Content-Type": "application/json" }).end("{}"); return true; }
   const name = path === "/console/" ? "index.html" : path.replace("/console/static/", "");
   const shared = ["tokens.css", "controls.css"].includes(name);
-  const file = normalize(join(shared ? join(uiRoot, "ui") : consoleWeb, name));
+  // The console's own copy; an older tree (the screenshots of main) took the site's.
+  const styles = [join(consoleWeb, "../ui"), join(uiRoot, "ui")].find(folder => existsSync(folder));
+  const file = normalize(join(shared ? styles : consoleWeb, name));
   if ((!shared && !file.startsWith(consoleWeb)) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404).end(); return true; }
   let body = readFileSync(file);
   if (name === "index.html") {

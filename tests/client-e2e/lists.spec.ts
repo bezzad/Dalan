@@ -112,6 +112,8 @@ for (const lang of ["en", "fa"] as const) {
     await expect(page).toHaveURL(/\/guide\/console$/);
     const steps = page.locator("ol.flow > li.flow-step");
     await expect(steps).toHaveCount(12);
+    // The suggested name comes from the server and fills the box; type only after it.
+    await expect(page.locator("#console-name")).toHaveValue("shell");
     await page.locator("#console-name").fill("mypc");
     await expect(steps.nth(4).locator(".command-line code")).toHaveText("dalan console setup --name mypc");
     await expect(steps.nth(6).locator(".waiting")).toBeVisible();

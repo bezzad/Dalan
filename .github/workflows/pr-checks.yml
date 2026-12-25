@@ -127,6 +127,34 @@ jobs:
         if: ${{ !cancelled() && steps.agent.outcome == 'success' }}
         run: DALAN_BIN="$PWD/agent-out/dalan" tests/console/run
 
+  # CON-470, DEL-23: the program `console` alone, in place of `dalan console`: the contract test and all of tests/console.
+  console:
+    name: Separate console (Native AOT, linux-x64) and its tests
+    needs: scope
+    if: needs.scope.outputs.agent == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Console and agent with Native AOT (linux-x64)
+        id: programs
+        run: |
+          bash tests/delivery/console_smoke_test.sh console-out linux-x64
+          bash tests/delivery/agent_smoke_test.sh agent-out linux-x64
+      - name: Contract test
+        run: bash tests/contract/console_contract.sh agent-out/dalan console-out/console
+      - name: Console tests
+        if: ${{ !cancelled() && steps.programs.outcome == 'success' }}
+        run: DALAN_BIN="$PWD/agent-out/dalan" CONSOLE_BIN="$PWD/console-out/console" tests/console/run
+
   # One machine for each group of scripts/ci-scope.sh (only the groups the changed parts need).
   test:
     needs: [scope, build]
@@ -291,7 +319,7 @@ jobs:
   # DEL-17: always runs; fails when a part that ran failed or was cancelled. A skipped part was not needed.
   result:
     name: Result
-    needs: [scope, build, agent, test, checks, e2e, docker]
+    needs: [scope, build, agent, console, test, checks, e2e, docker]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

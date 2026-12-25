@@ -2,10 +2,12 @@
 # Black-box tests of `dalan console` (a fake claude, temp folders; nothing real is touched).
 # The console refuses root, so run this as a normal user. DALAN_BIN names a built agent; without it, this builds one
 # (not Native AOT: the same code, faster) into out/console-test/.
+# CON-470: with CONSOLE_BIN, the program `console` takes the place of `dalan console`, and its tests without Dalan run too.
 set -e
 cd "$(dirname "$0")/../.."
 if [ -z "$DALAN_BIN" ]; then
   dotnet publish agent/Dalan.Agent -c Release -p:PublishAot=false -o out/console-test --nologo -v q
   export DALAN_BIN="$PWD/out/console-test/dalan"
 fi
+if [ -n "$CONSOLE_BIN" ]; then python3 tests/console/alone_test.py; fi
 exec python3 -m unittest discover -s tests/console -v "$@"

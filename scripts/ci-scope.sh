@@ -31,17 +31,17 @@ while IFS= read -r file; do
 done
 $any || { web=true server=true agent=true; }
 
-# Each group is one machine; Identity, Relay and Sites (about 2 minutes each) run alone.
+# Each group is one machine; Identity, Relay and Sites take about 2 minutes each, the others seconds.
 # tests/delivery/ci_workflow_test.sh fails when a test project is in no group.
-all_groups=("Dalan.Identity.Tests" "Dalan.Relay.Tests" "Dalan.Admin.Tests Dalan.Architecture.Tests Dalan.Telegram.Tests"
-            "Dalan.Host.Tests" "Dalan.Sites.Tests")
+all_groups=("Dalan.Identity.Tests" "Dalan.Relay.Tests" "Dalan.Admin.Tests Dalan.Telegram.Tests" "Dalan.Host.Tests"
+            "Dalan.Sites.Tests Dalan.Console.Tests Dalan.Architecture.Tests")
 groups=()
 if $server; then
   groups=("${all_groups[@]}")
 else
-  # The server embeds the client; the Sites tests test the agent.
+  # The server embeds the client; the Sites tests test the agent, the Architecture tests its boundary with the console.
   $web && groups+=("Dalan.Host.Tests")
-  $agent && groups+=("Dalan.Sites.Tests")
+  $agent && groups+=("${all_groups[4]}")
 fi
 # The group of each changed test project that is not run already.
 for project in "${changed_tests[@]}"; do

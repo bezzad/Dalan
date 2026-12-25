@@ -639,6 +639,14 @@ The console listens on loopback only, so the only way in from outside is the Dal
 - **`auth proxy`** (for another gateway): the gateway sends the secret of `dalan console init` in `X-Console-Auth`
   and the user in `X-Console-User`, optionally the passkey time in `X-Console-Auth-Time`.
 
+- **`auth local`** (CON-471, only in the separate program `console`, section 6): only a browser on this computer. `console open`
+  prints a link that works once, for `open_ttl` seconds (60), and opens it; then the cookie. Any `X-Forwarded-*`,
+  `Forwarded`, `Via` or `X-Dalan-*` header, any `Host` but `localhost` and `127.0.0.1`, and a request of another page get 401, so
+  a tunnel to the port opens nothing. Another user of this computer could read the link from the browser's command line at
+  that moment; it still works only once.
+
+One way in is on at a time: `prepare` (Dalan's setup) sets `dalan`, and `local` is off.
+
 After that check the page gets a signed cookie `ac_session` (HttpOnly, SameSite=Strict, Secure on https) and every
 POST needs its CSRF token in `X-CSRF` and a same-origin `Origin`. Refused requests are audited (a burst as one line). A page load keeps the cookie's nonce, so open pages (another tab, the thread pane) keep their token; a refused request is read first, so the relay never shows HTTP 502 (CON-199).
 
@@ -678,6 +686,10 @@ gateway of your own.
 phone ──https──> Dalan (passkey gate) ──tunnel──> dalan agent ──http──> 127.0.0.1:8792 dalan console ──> claude / codex / shell
 ```
 
+- **A program of its own** (CON-470): `agent/Dalan.Console` builds `console` from the same code, with nothing of Dalan's
+  (ARC-07). It is not offered to users yet. Without Dalan: `console start` runs it and starts it again after a crash, then
+  `console open` logs in. It has its own launcher (CON-472, `<local app data>/dalan/console-versions`) and its own signed
+  update (CON-473), which is off while it has no public key.
 - A small HTTP/1.1 server of its own (`Http.cs`). The page reads by SSE and writes by POST, because the tunnel
   carries no WebSocket.
 - Claude runs as `claude -p --input-format stream-json --output-format stream-json`; the console passes the

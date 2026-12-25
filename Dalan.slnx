@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/agent/">
     <Project Path="agent/Dalan.Agent/Dalan.Agent.csproj" />
+    <Project Path="agent/Dalan.Console/Dalan.Console.csproj" />
   </Folder>
   <Folder Name="/client/">
     <Project Path="client/examples/sign-in-with-dalan/aspnet/DalanLoginExample.csproj" />
@@ -22,6 +23,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Dalan.Admin.Tests/Dalan.Admin.Tests.csproj" />
     <Project Path="tests/Dalan.Architecture.Tests/Dalan.Architecture.Tests.csproj" />
+    <Project Path="tests/Dalan.Console.Tests/Dalan.Console.Tests.csproj" />
     <Project Path="tests/Dalan.Host.Tests/Dalan.Host.Tests.csproj" />
     <Project Path="tests/Dalan.Identity.Tests/Dalan.Identity.Tests.csproj" />
     <Project Path="tests/Dalan.Relay.Tests/Dalan.Relay.Tests.csproj" />

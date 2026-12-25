@@ -59,6 +59,8 @@ src/
   Sites/Dalan.Sites(.Contracts)
   Plugins/Dalan.Telegram
 agent/Dalan.Agent                     the program on the home computer (Native AOT, stands alone: ARC-06)
+agent/Dalan.Agent/Console             the console's code; the agent names it only in ConsoleEntry.cs (ARC-07)
+agent/Dalan.Console                   the same console as a program of its own, `console`, with nothing of Dalan's (CON-470)
 tests/                                one test project per area
 client/                               PWA, plain TypeScript
 deploy/                               deploy.sh, server setup, systemd units, Caddyfile, backup, drill (docs/SERVER.md)
@@ -261,6 +263,7 @@ Dependency rules (enforced by architecture tests, see `openspec/specs/architectu
 | 98 | 2026-12-25 | A showcase picture for each language (m383, ADM-41, ADM-42, REL-73): an entry has one picture for both languages or one for each; the server gives each language the address of its own, else of the other one. `admin.showcase_items.picture` always holds a picture (`picture_lang` says whose), so an older program still works; `picture_en` is the second. The admin's picture of a bot is in `relay.showcase_pictures`, apart from the bot's own icon, and goes with its showcase entry. A change names every picture it wants, new or kept, so switching between one and two is one save. |
 | 99 | 2026-12-25 | The console's own lock needs the agent's proof and the passkey time on every request (m384, CON-85, CON-467, AGT-37): no Linux exception for the same OS user, the agent connects to exactly 127.0.0.1 for the console, and `dalan passkey off` closes the next request. A console run by hand (`serve`) works only with `auth proxy` |
 | 100 | 2026-12-25 | The console is a child process of `dalan run`, still from the same file (m385, AGT-38, AGT-39, CON-468, CON-469, DEL-22): the two talk only through contract v1 (docs/CONSOLE-CONTRACT.md): stdin, stdout events, headers, exit codes. The first step to a console of its own; not a second service, because that needs more work on each system and breaks the launcher's rollback |
+| 101 | 2026-12-25 | The console also builds as a program of its own (m386, ARC-07, CON-470 to CON-473, DEL-23): `agent/Dalan.Console` compiles the console's code with its own launcher, signed update and login for this computer only. The agent names the console in one file. The folder does not move now: it moves once, to its own repository. The update stays off until that repository and its key exist |
 
 ## 11. Client address and access log
 

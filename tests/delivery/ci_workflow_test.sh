@@ -13,6 +13,7 @@
 # Rule: DEL-20
 # Rule: DEL-21
 # Rule: DEL-22
+# Rule: DEL-23
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps by itself for each pull request.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -180,7 +181,7 @@ tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(tests client/examples/sign-in-with-dalan/node/server.ts)" = '["Dalan.Host.Tests","Dalan.Identity.Tests"]' ] ||
   fail "a docs example does not run its tests: $(tests client/examples/sign-in-with-dalan/node/server.ts)"
 [ "$(parts agent/Dalan.Agent/Updater.cs)" = "web=false server=false agent=true " ] || fail "agent only: $(parts agent/Dalan.Agent/Updater.cs)"
-[ "$(tests agent/Dalan.Agent/Updater.cs)" = '["Dalan.Sites.Tests"]' ] || fail "agent only tests: $(tests agent/Dalan.Agent/Updater.cs)"
+[ "$(tests agent/Dalan.Agent/Updater.cs)" = '["Dalan.Sites.Tests Dalan.Console.Tests Dalan.Architecture.Tests"]' ] || fail "agent only tests: $(tests agent/Dalan.Agent/Updater.cs)"
 [ "$(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)" = "web=false server=true agent=false " ] || fail "server: $(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)"
 [ "$(tests src/Relay/Dalan.Relay/Bots/BotEndpoints.cs | jq length)" = 5 ] || fail "a server change does not run every test group"
 [ "$(parts docs/UI.md openspec/specs/client/spec.md README.md)" = "web=false server=false agent=false " ] || fail "docs only runs a part"
@@ -194,7 +195,7 @@ job build | grep -qF 'npm test' || fail "a pull request with code does not run t
 [ "$(parts tests/Dalan.Identity.Tests/SessionTests.cs)" = "web=false server=false agent=false " ] || fail "a test only change is a part"
 [ "$(tests tests/Dalan.Identity.Tests/SessionTests.cs)" = '["Dalan.Identity.Tests"]' ] || fail "test only: $(tests tests/Dalan.Identity.Tests/SessionTests.cs)"
 [ "$(built tests/Dalan.Identity.Tests/SessionTests.cs)" = true ] || fail "a test only change is not built"
-[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Admin.Tests Dalan.Architecture.Tests Dalan.Telegram.Tests"]' ] ||
+[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Admin.Tests Dalan.Telegram.Tests"]' ] ||
   fail "a Relay test change does not run the Telegram tests: $(tests tests/Dalan.Relay.Tests/RelayApp.cs)"
 [ "$(tests client/src/a.ts tests/Dalan.Host.Tests/a.cs)" = '["Dalan.Host.Tests"]' ] || fail "a test group runs twice"
 [ "$(tests tests/Shared/DalanApp.cs | jq length)" = 5 ] || fail "a change of the shared test code does not run every group"
@@ -214,10 +215,25 @@ awk '/^    steps: &build/ { on = 1 } on && /upload-artifact/ { exit } on' "$rele
   fail "agent-release does not run the contract test before it keeps the file"
 echo "PASS DEL-22 the contract test runs in pr-checks and in the agent release"
 
+# DEL-23: the separate console: all its tests on Linux x64 in pr-checks, its file and the contract on the other systems.
+separate="$root/.github/workflows/console-build.yml"
+job console | grep -qxF "    if: needs.scope.outputs.agent == 'true'" || fail "the separate console does not follow the agent"
+job console | grep -qF 'bash tests/contract/console_contract.sh agent-out/dalan console-out/console' || fail "pr-checks does not run the contract test with the separate console"
+job console | grep -qF 'CONSOLE_BIN="$PWD/console-out/console" tests/console/run' || fail "pr-checks does not run the console tests with the separate console"
+on_block "$separate" | grep -qxF '  pull_request:' || fail "console-build does not start by itself"
+for path in 'agent/Dalan.Console/**' 'agent/Dalan.Agent/Console/**' 'tests/contract/**'; do
+  on_block "$separate" | grep -qF "'$path'" || fail "console-build does not start for $path"
+done
+grep -qF 'include: ${{ fromJSON(needs.plan.outputs.systems) }}' "$separate" || fail "console-build does not build the systems of agent-systems.json"
+grep -qF 'bash tests/contract/console_contract.sh agent-out/dalan console-out/console' "$separate" || fail "console-build does not run the contract test"
+grep -qE 'secrets\.|upload-artifact' "$separate" && fail "console-build reads a secret or keeps a file"
+[ "$(parts agent/Dalan.Console/Launcher.cs)" = "web=false server=false agent=true " ] || fail "the separate console is not Agent"
+echo "PASS DEL-23 the separate console is built and tested by itself"
+
 # DEL-20: the agent is built on its own machine next to the build; packages and the browser come from a cache.
 job build | grep -qF 'agent_smoke_test.sh' && fail "the build waits for the agent"
 job agent | grep -qxF '    needs: scope' || fail "the agent job waits for another job"
-for name in build agent; do
+for name in build agent console; do
   job "$name" | grep -qF 'path: ~/.nuget/packages' || fail "the $name job has no NuGet cache"
 done
 job e2e | grep -qF 'path: ~/.cache/ms-playwright' || fail "the browser tests have no browser cache"
@@ -225,7 +241,7 @@ job e2e | grep -qF 'cache: npm' || fail "the browser tests have no npm cache"
 echo "PASS DEL-20 the agent builds in parallel and the jobs use caches"
 
 # DEL-17: one result job reads every part.
-job result | grep -qxF '    needs: [scope, build, agent, test, checks, e2e, docker]' || fail "the result does not read every part"
+job result | grep -qxF '    needs: [scope, build, agent, console, test, checks, e2e, docker]' || fail "the result does not read every part"
 job result | grep -qxF '    if: always()' || fail "the result does not always run"
 result=$(job result | sed -n '/^        run: |/,$p' | sed '1d; s/^          //')
 check() { NEEDS="$1" bash -euo pipefail -c "$result" > /dev/null 2>&1; }
