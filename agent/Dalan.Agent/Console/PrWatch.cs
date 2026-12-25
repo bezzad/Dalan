@@ -11,7 +11,6 @@ static partial class PrWatch
 {
     public const string Mark = "[Console PR watch]";
     static readonly string[] Told = ["success", "failure", "merged", "closed"];
-    static readonly string[] Bad = ["FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE", "ERROR"];
 
     [GeneratedRegex(@"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")]
     private static partial Regex Link();
@@ -168,9 +167,9 @@ static partial class PrWatch
             {
                 if (!p.ContainsKey("merged_seen")) p["merged_seen"] = Sessions.Now;
                 var text = Proc.Run([cfg.Gh, "run", "list", "--repo", repo, "--commit", p.Str("sha"), "--limit", "50", "--json", "databaseId,attempt,workflowName,status,conclusion,event,url"], 30000);
-                if (RunsOf(text) is { } runs) { p["runs"] = runs; p.Remove("runs_error"); }
+                if (TaskEnd.RunsOf(text) is { } runs) { p["runs"] = runs; p.Remove("runs_error"); }
                 else p["runs_error"] = true;
-                rerun = Verdict([p]) == "pending" && p.Str("runs_said").Length > 0;
+                rerun = TaskEnd.Verdict([p]) == "pending" && p.Str("runs_said").Length > 0;
             }
             if (J.Dump(p) == before && !again && !rerun) return p;
             p["seen"] = Sessions.Now;
@@ -183,36 +182,6 @@ static partial class PrWatch
             });
             return p;
         }
-    }
-
-    // ---- CON-481: the runs of a merge commit --------------------------------------------------------------------------
-
-    /// <summary>The newest run of each workflow of a commit from `gh run list` (newest first), without scheduled ones; null when
-    /// gh gave no list.</summary>
-    internal static JsonArray? RunsOf(string? text)
-    {
-        JsonArray? list;
-        try { list = JsonNode.Parse(text ?? "") as JsonArray; }
-        catch (System.Text.Json.JsonException) { return null; }
-        if (list == null) return null;
-        return new JsonArray(list.OfType<JsonObject>().Where(r => r.Str("event") != "schedule").OrderByDescending(r => r.Long("databaseId")).DistinctBy(r => r.Str("workflowName"))
-            .Select(r => (JsonNode?)new JsonObject
-            {
-                ["name"] = r.Str("workflowName"), ["id"] = r.Long("databaseId"), ["attempt"] = r.Long("attempt"), ["url"] = r.Str("url"),
-                ["state"] = r.Str("status") != "completed" ? "pending" : Bad.Contains(r.Str("conclusion").ToUpperInvariant()) ? "failure" : "success",
-            }).ToArray());
-    }
-
-    /// <summary>The runs that count over a task's merged pull requests: the newest of each workflow, so the merge that fixed a
-    /// failed one replaces it.</summary>
-    static List<JsonObject> Counting(IEnumerable<JsonObject> merged) => merged.SelectMany(p => p.A("runs").OfType<JsonObject>().Select(r => (Repo: p.Str("repo"), Run: r)))
-        .OrderByDescending(x => x.Run.Long("id")).DistinctBy(x => (x.Repo, x.Run.Str("name"))).Select(x => x.Run).ToList();
-
-    /// <summary>Over the merged pull requests of a task: failure, pending, success, or none (no run started).</summary>
-    internal static string Verdict(IReadOnlyList<JsonObject> merged)
-    {
-        var runs = Counting(merged);
-        return runs.Any(r => r.Str("state") == "failure") ? "failure" : runs.Any(r => r.Str("state") == "pending") ? "pending" : runs.Count > 0 ? "success" : "none";
     }
 
     /// <summary>CON-481: does nothing more come after this merge? Unknown (gh gave no answer) and too fresh are no.</summary>
@@ -228,7 +197,7 @@ static partial class PrWatch
     {
         if (!Settled(p, cfg.PrWatchInterval)) return ("", "", "");
         var mine = p.A("runs").OfType<JsonObject>().Select(r => r.Long("id")).ToHashSet();
-        var runs = Counting(Own(p.Str("task")).Select(x => x.P).Where(x => x.Str("state") == "merged")).Where(r => mine.Contains(r.Long("id"))).ToList();
+        var runs = TaskEnd.Counting(Own(p.Str("task")).Select(x => x.P).Where(x => x.Str("state") == "merged")).Where(r => mine.Contains(r.Long("id"))).ToList();
         if (mine.Count > 0 && runs.Count == 0) return ("", "", "");  // a later merge of the task replaced them all
         var failed = runs.Where(r => r.Str("state") == "failure").ToList();
         if (failed.Count == 0 && runs.Any(r => r.Str("state") == "pending")) return ("", "", "");
@@ -276,7 +245,7 @@ static partial class PrWatch
                 default: waits.Add($"the checks of {name}"); break;
             }
         }
-        foreach (var r in Counting(own.Where(p => p.Str("state") == "merged")))
+        foreach (var r in TaskEnd.Counting(own.Where(p => p.Str("state") == "merged")))
             if (r.Str("state") == "failure") trouble.Add($"the run \"{r.Str("name")}\" failed after the merge: {r.Str("url")}");
             else if (r.Str("state") == "pending") waits.Add($"the run \"{r.Str("name")}\" after the merge");
         return (waits, trouble);
@@ -319,11 +288,11 @@ static partial class PrWatch
             var name = c.Str("name") is { Length: > 0 } nm ? nm : c.Str("context");
             if (c.Str("__typename") == "StatusContext")
             {
-                if (Bad.Contains(c.Str("state"))) failed.Add(name);
+                if (TaskEnd.Bad.Contains(c.Str("state"))) failed.Add(name);
                 else if (c.Str("state") is "PENDING" or "EXPECTED") pending++;
             }
             else if (c.Str("status") != "COMPLETED") pending++;
-            else if (Bad.Contains(c.Str("conclusion"))) failed.Add(name);
+            else if (TaskEnd.Bad.Contains(c.Str("conclusion"))) failed.Add(name);
         }
         var state = o.Str("state") switch
         {

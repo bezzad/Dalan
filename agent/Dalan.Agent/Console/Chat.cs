@@ -119,7 +119,7 @@ sealed partial class Chat : Hub
     bool codexLead;           // CON-311: this chat's Codex was told it is the orchestrator
     bool threadTurn, asked;   // CON-123, CON-125: a thread's turn runs; its reply asked the owner
     bool selfTurn;            // CON-446: this turn of a thread Claude started by itself (a background task ended)
-    Threads.End ended;        // CON-478, CON-479: what the thread's last reply said about its end
+    TaskEnd.End ended;        // CON-478, CON-479: what the thread's last reply said about its end
     IReadOnlyList<string> background = [];  // CON-479: the live background tasks of this Claude
     readonly HashSet<string> creates = new();  // CON-478: this turn's tool calls that make a pull request
     string turnText = "";     // CON-446: the message this turn answers: a limit may swallow it
@@ -628,7 +628,7 @@ sealed partial class Chat : Hub
                         {
                             (text, var q) = Threads.TakeAsk(text);
                             asked |= q;
-                            (text, var end) = Threads.TakeEnd(text);
+                            (text, var end) = TaskEnd.Take(text);
                             if (!attachmentReceipt || end.Said) ended = end;  // CON-478: the last reply counts
                         }
                         text = Files.HideWorkingPaths(text);
@@ -1790,7 +1790,7 @@ sealed partial class Chat : Hub
                 {
                     (reply, var q) = Threads.TakeAsk(reply);
                     asked |= q;
-                    (reply, var end) = Threads.TakeEnd(reply);
+                    (reply, var end) = TaskEnd.Take(reply);
                     if (!attachmentReceipt || end.Said) ended = end;  // CON-478
                 }
                 reply = Files.HideWorkingPaths(reply);

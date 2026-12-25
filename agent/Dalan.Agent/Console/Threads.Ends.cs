@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Dalan.WebConsole;
 
@@ -8,36 +7,11 @@ namespace Dalan.WebConsole;
 /// is then `look` ("Needs a look"). In both the task stays `running` in the store, as with a limit, so no `after` is freed.</summary>
 static partial class Threads
 {
-    public const string DoneMarker = "[[console:done]]";
-    public const string WaitingMarker = "[[console:waiting]]";
-
     /// <summary>CON-478, CON-479: how a thread ends a turn (in every dispatch).</summary>
-    public const string EndRule = "Your task is done only when you say so: end your last reply with " + DoneMarker + " on its own line when nothing of it " +
+    public const string EndRule = "Your task is done only when you say so: end your last reply with " + TaskEnd.DoneMarker + " on its own line when nothing of it " +
         "is left, also no open pull request, check, merge or release of it. While something outside is still open, end your turn with one line " +
-        WaitingMarker + " and a few words for what you wait for, and set no timer: the console watches the pull requests you open and the runs after their " +
+        TaskEnd.WaitingMarker + " and a few words for what you wait for, and set no timer: the console watches the pull requests you open and the runs after their " +
         "merge, and wakes you when they change. Close a pull request you no longer need. With neither line your task is not done.";
-
-    /// <summary>What a thread's last reply said about its end: done, or what it waits for ("" when it said neither).</summary>
-    public readonly record struct End(bool Done, string? For)
-    {
-        public string Waits => For ?? "";
-        public bool Said => Done || Waits.Length > 0;
-    }
-
-    [GeneratedRegex(@"^[ \t]*\[\[console:done\]\][ \t]*", RegexOptions.Multiline)]
-    private static partial Regex DoneRe();
-
-    [GeneratedRegex(@"^[ \t]*\[\[console:waiting\]\][ \t]*(?:for[ \t]+)?(.*?)[ \t.]*\r?$\n?", RegexOptions.Multiline)]
-    private static partial Regex WaitingRe();
-
-    /// <summary>The reply without its end line, and what it said (waiting wins: one of the two is not over).</summary>
-    public static (string Text, End End) TakeEnd(string text)
-    {
-        var waits = WaitingRe().Matches(text).LastOrDefault() is { } m ? m.Groups[1].Value is { Length: > 0 } what ? Cut(what, 200) : "work outside" : null;
-        var done = DoneRe().IsMatch(text);
-        if (waits == null && !done) return (text, default);
-        return (DoneRe().Replace(WaitingRe().Replace(text, ""), "").Trim(), new End(done && waits == null, waits));
-    }
 
     static readonly string[] WaitFields = ["waits", "wait_told", "background"], DoubtFields = ["wait_told", "unclear", "look"];
     static readonly HashSet<string> Judging = [];  // threads whose ended turn is being judged: still at work for the page
@@ -121,7 +95,7 @@ static partial class Threads
 
     /// <summary>The words of the one question after an unclear end (CON-480).</summary>
     static string Question(string why) => $"{Tag} Your turn ended, but your task is not done: {why}. If work is left, go on with it now. Else answer with one of these " +
-        $"lines at the end: {DoneMarker} when nothing of it is left, or {WaitingMarker} and what you wait for.";
+        $"lines at the end: {TaskEnd.DoneMarker} when nothing of it is left, or {TaskEnd.WaitingMarker} and what you wait for.";
 
     /// <summary>CON-479: once per wait, a thread that waits longer than `thread_wait_max` is told to its main session; its paths
     /// are free then.</summary>

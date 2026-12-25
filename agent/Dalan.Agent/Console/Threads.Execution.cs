@@ -245,7 +245,7 @@ static partial class Threads
     /// `message` is what the turn answered, when it was not its task (CON-446); `end` is what its last reply said about its end
     /// and `background` its session's live background tasks (CON-478, CON-479).</summary>
     public static void TurnEnded(Cfg cfg, string id, string reply, bool asked, bool error, string lease,
-        string? until = null, string? reason = null, (string Engine, string Account)? worker = null, long tokens = 0, string marks = "", string files = "", string refused = "", string message = "", End end = default, IReadOnlyList<string>? background = null)
+        string? until = null, string? reason = null, (string Engine, string Account)? worker = null, long tokens = 0, string marks = "", string files = "", string refused = "", string message = "", TaskEnd.End end = default, IReadOnlyList<string>? background = null)
     {
         if (ShuttingDown) return;
         lock (Gate) Judging.Add(id);
@@ -259,7 +259,7 @@ static partial class Threads
     }
 
     static void Judge(Cfg cfg, string id, string reply, bool asked, bool error, string lease, string? until, string? reason,
-        (string Engine, string Account)? worker, long tokens, string marks, string files, string refused, string message, End end, IReadOnlyList<string> background)
+        (string Engine, string Account)? worker, long tokens, string marks, string files, string refused, string message, TaskEnd.End end, IReadOnlyList<string> background)
     {
         string parent, title, result = "", pause = "", state = "", ask = "", sid;
         bool first = false, retry = false, escalated = false, quiet = false;
