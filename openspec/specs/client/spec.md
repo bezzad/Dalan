@@ -2974,11 +2974,15 @@ The home page SHALL show Dalan Console once, as the third product: a part inside
 - **THEN** the picture changes to the one of that theme and language, and the page does not move
 
 ### Requirement: CLI-202 The console in the showcase
-The showcase SHALL have, after the customers' sites, games, bots and integrations, the part "From Dalan" («از خود دالان») with Dalan Console: a phone and a desktop picture (CLI-198), its name, one line, the preview (CLI-205) and one button to `/console`. It SHALL NOT look like a customer's card: the button stays on the site. Under the page's title a button SHALL jump to the part.
+The showcase SHALL have, after the customers' sites, games, bots and integrations, the part "From Dalan" («از خود دالان») with Dalan Console: a phone and a desktop picture (CLI-198), its name, one line and, under the picture, one button «اطلاعات بیشتر» / "More information" to `/guide/console`. The part SHALL have no demo. It SHALL NOT look like a customer's card: the button stays on the site. Under the page's title a button SHALL jump to the part.
 
 #### Scenario: Its place
 - **WHEN** a visitor opens the showcase in Persian or English
-- **THEN** the part is the last one, under its own title, and its button opens `/console` in the same tab
+- **THEN** the part is the last one, under its own title, and its button opens `/guide/console` in the same tab
+
+#### Scenario: Only the picture and the button
+- **WHEN** the part is drawn at 320px, 390px or on a desktop, in both languages and themes
+- **THEN** the button is its only control and stands right under the picture, with no empty room between them or after it
 
 #### Scenario: Not lost under the customers' work
 - **WHEN** the visitor presses the button under the page's title
@@ -2987,29 +2991,6 @@ The showcase SHALL have, after the customers' sites, games, bots and integration
 #### Scenario: Still while it loads
 - **WHEN** the list of the customers' work arrives late
 - **THEN** nothing on the screen jumps: the list keeps its place from the start
-
-### Requirement: CLI-205 A preview of the console a visitor can operate
-The showcase's console part SHALL have a preview the visitor operates, in the words of the real console: threads made from one request, each thread's model and why, and the account of the chat. It SHALL use made-up data, say it is a demo, ask the server for nothing, work with touch, keyboard and screen reader, and never move by itself.
-
-#### Scenario: One request, four threads
-- **WHEN** the visitor sends the request
-- **THEN** three threads work and the fourth waits for them
-
-#### Scenario: Step by step
-- **WHEN** the visitor goes on step by step until the end
-- **THEN** the fourth thread starts after the three are done, and the chat says that the results are back
-
-#### Scenario: Stop and continue
-- **WHEN** the visitor stops a thread and goes on
-- **THEN** it does not move, the one that waits for it stays waiting, and "Continue" starts it again
-
-#### Scenario: Another account
-- **WHEN** the visitor opens the account button and picks another account
-- **THEN** the button shows that account and the chat says that it goes on there, or that it moved as text to Codex
-
-#### Scenario: Keyboard, touch and reduced motion
-- **WHEN** the preview is used with the keyboard or by touch at 320px, with reduced motion
-- **THEN** every step can be done, nothing animates and the page does not scroll sideways
 
 ### Requirement: CLI-203 A title and description of each public page
 The HTML of each public page (`/`, `/console`, `/showcase`, `/guide` and its guides, `/faq`, `/about`, `/contact`, `/privacy`, `/changelog`) SHALL have its own Persian title and description, a canonical address and the `og:` title, description, address and picture, all from `Admin:SiteUrl` and the site's own files. The client SHALL set the title of the page in the page's language on each move. Any other page SHALL keep today's title.
