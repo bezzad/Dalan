@@ -593,8 +593,8 @@
       "en": "Account delete confirm words"
     },
     "help": {
-      "fa": "واژه‌های مجاز برای تأیید حذف حساب را با ویرگول انگلیسی جدا کنید. بزرگی و کوچکی حروف لاتین مهم نیست.",
-      "en": "Words a user must type to delete the own account, comma separated. Case does not matter."
+      "fa": "واژه‌های مجاز برای تأیید حذف حساب. بزرگی و کوچکی حروف لاتین مهم نیست.",
+      "en": "Words a user must type to delete the own account. Case does not matter."
     },
     "unit": "",
     "risky": false,
@@ -960,8 +960,8 @@
       "en": "Login with Dalan step rounds"
     },
     "help": {
-      "fa": "اگر کاربر پس از این تعداد تلاش نتواند مرحله‌ای مانند تأیید ایمیل یا شماره‌ی موبایل را در یک درخواست ورود کامل کند، برنامه خطای access_denied دریافت می‌کند.",
-      "en": "When a missing step (email or phone proof) of one login request fails this many times, the app gets access_denied."
+      "fa": "اگر کاربر پس از این تعداد تلاش نتواند مرحله‌ای مانند تأیید ایمیل یا شماره‌ی موبایل را در یک درخواست ورود کامل کند، آن ورود رد می‌شود.",
+      "en": "When a missing step (email or phone proof) of one login request fails this many times, the login is refused."
     },
     "unit": "",
     "min": 1,
@@ -992,8 +992,8 @@
       "en": "Login with Dalan refresh token life"
     },
     "help": {
-      "fa": "برنامه‌ای با دسترسی offline_access تا این مدت پس از ورود می‌تواند توکن جدید بگیرد. تمدید توکن این مهلت را افزایش نمی‌دهد. پس از آن کاربر باید دوباره وارد شود.",
-      "en": "An app with offline_access may get new tokens for this long after the login. A refresh never makes it longer; after it the person logs in again."
+      "fa": "برنامه‌ای که اجازه‌ی تمدید دسترسی دارد تا این مدت پس از ورود می‌تواند توکن جدید بگیرد. تمدید توکن این مهلت را افزایش نمی‌دهد. پس از آن کاربر باید دوباره وارد شود.",
+      "en": "An app that may refresh its access may get new tokens for this long after the login. A refresh never makes it longer; after it the person logs in again."
     },
     "unit": "days",
     "min": 1,
@@ -1137,7 +1137,7 @@
     },
     "help": {
       "fa": "سقف درخواست‌های هر نشانی IP در یک دقیقه برای مجوز ورود، توکن، اطلاعات کاربر، ابطال و خروج. درخواست‌های اضافی پاسخ 429 می‌گیرند.",
-      "en": "The most calls per minute from one IP address to the Login with Dalan doors (authorize, token, userinfo, revoke and logout). Over it the answer is 429."
+      "en": "The most calls per minute from one IP address to Login with Dalan (login permission, token, user details, revoke and logout). Over it the answer is 429."
     },
     "unit": "requests",
     "min": 1,
@@ -1153,7 +1153,7 @@
     },
     "help": {
       "fa": "تعداد نتایج اخیر درخواست‌های مجوز و توکن که برای صاحب برنامه نگهداری می‌شوند. رمز و توکن ذخیره نمی‌شوند.",
-      "en": "How many recent authorize and token results the owner can see for each app. Secrets and tokens are excluded."
+      "en": "How many recent permission and token results the owner can see for each app. Secrets and tokens are excluded."
     },
     "unit": "",
     "min": 1,
@@ -1680,8 +1680,8 @@
       "en": "Push service hosts"
     },
     "help": {
-      "fa": "نام میزبان‌های سرویس اعلان را با ویرگول انگلیسی جدا کنید. با حذف هر میزبان، دستگاه‌های متصل به آن دیگر اعلان دریافت نمی‌کنند.",
-      "en": "Hosts of the push services, comma separated. A missing host stops notifications on those devices."
+      "fa": "نام میزبان‌های سرویس اعلان. با حذف هر میزبان، دستگاه‌های متصل به آن دیگر اعلان دریافت نمی‌کنند.",
+      "en": "Hosts of the push services. A missing host stops notifications on those devices."
     },
     "unit": "",
     "risky": true,
@@ -2647,8 +2647,8 @@
       "en": "Showcase categories"
     },
     "help": {
-      "fa": "کلید دسته‌های نمونه‌کارها، جداشده با ویرگول.",
-      "en": "Category keys of the showcase, comma separated."
+      "fa": "کلید دسته‌های نمونه‌کارها.",
+      "en": "Category keys of the showcase."
     },
     "unit": "",
     "risky": false,
@@ -3301,8 +3301,8 @@
       "en": "Reserved site names"
     },
     "help": {
-      "fa": "نام‌هایی که کسی نمی‌تواند بگیرد، جداشده با ویرگول.",
-      "en": "Names nobody may take, comma separated."
+      "fa": "نام‌هایی که کسی نمی‌تواند بگیرد.",
+      "en": "Names nobody may take."
     },
     "unit": "",
     "risky": false,
@@ -3492,8 +3492,8 @@
       "en": "Sign-up fields"
     },
     "help": {
-      "fa": "اطلاعات لازم برای حساب جدید در اولین ورود با کد. مقادیر username، password و contact را با ویرگول انگلیسی جدا کنید. اگر این کادر خالی باشد، فقط نام درخواست می‌شود.",
-      "en": "What a new account gives at its first code login, comma separated: username, password, contact. Empty means only the name."
+      "fa": "اطلاعاتی که حساب جدید در اولین ورود با کد وارد می‌کند. اگر هیچ‌کدام انتخاب نشود، فقط نام درخواست می‌شود.",
+      "en": "What a new account gives at its first code login. With none chosen, only the name."
     },
     "unit": "",
     "risky": false,
@@ -3590,8 +3590,8 @@
       "en": "DNS servers for checks"
     },
     "help": {
-      "fa": "نشانی سرورهای DNS را با ویرگول انگلیسی جدا کنید (مانند 8.8.8.8,1.1.1.1). اگر این کادر خالی باشد، از DNS خود سرور استفاده می‌شود.",
-      "en": "DNS servers for the domain checks, comma separated (for example 8.8.8.8,1.1.1.1). Empty: the server's own."
+      "fa": "نشانی سرورهای DNS برای بررسی دامنه‌ها (مانند 8.8.8.8). اگر فهرست خالی باشد، از DNS خود سرور استفاده می‌شود.",
+      "en": "DNS servers for the domain checks (for example 8.8.8.8). Empty: the server's own."
     },
     "unit": "",
     "risky": false,

@@ -13,7 +13,7 @@ import { settingTopics, topicKeys, topicViews, viewSettings } from "../src/setti
 import { persianUnits, unitName } from "../src/settings/units.ts";
 
 type Words = { fa: string; en: string };
-type Description = { unit: string; help: Words; control?: string; options?: { value: string; name: Words }[] };
+type Description = { unit: string; help: Words; options?: { value: string; name: Words }[] };
 const described = JSON.parse(readFileSync(new URL("../../src/Admin/Dalan.Admin/Settings/settings.json", import.meta.url), "utf8")) as Record<string, Description>;
 const make = (key: string, more: Partial<Setting> = {}): Setting => ({ key, value: "5", start: "5", changed: false, kind: "number", restart: false, ...more });
 
@@ -79,7 +79,7 @@ const helpsWith = (words: (key: string) => RegExp | null): string[] => Object.en
 });
 
 test("CLI-207 no help asks to separate with a comma: a list has chips and flags have check boxes", () => {
-  assert.deepEqual(helpsWith(() => /comma|ویرگول/i), []);
+  assert.deepEqual(helpsWith(() => /\bcommas?\b|ویرگول/i), []);
 });
 
 test("CLI-207 no help names a stored value that its control shows in words", () => {
