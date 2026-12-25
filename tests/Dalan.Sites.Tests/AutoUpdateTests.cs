@@ -365,7 +365,7 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
                 time.Advance(wait);
                 return Task.CompletedTask;
             },
-            MayRestart = () => ++asked > 2,   // Claude works, then the owner types, then all is idle
+            MayRestart = () => Task.FromResult(++asked > 2),   // Claude works, then the owner types, then all is idle
         };
 
         await auto.OnUpdateAsync(new AgentUpdate("1.120.0", null, 120, 45), Cancel);

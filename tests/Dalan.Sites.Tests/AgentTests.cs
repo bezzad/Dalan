@@ -278,7 +278,7 @@ public class AgentTests(PostgresServer postgres)
             },
         };
         using var local = new LocalForwarder(handler);
-        var added = ConsoleSetup.WithProof([], [new("mypc", port, null, true), new("shop", port)]);
+        var added = new Dictionary<string, KeyValuePair<string, string>[]> { ["mypc"] = [new(ConsoleProgram.ProofHeader, "p")] };
 
         var toConsole = await ForwardAsync("mypc");
         var otherGotFromConsole = otherGot.Count;
@@ -290,7 +290,7 @@ public class AgentTests(PostgresServer postgres)
         Assert.Contains($"Host: localhost:{port}", Assert.Single(consoleGot), StringComparison.Ordinal);
         // AGT-07: an ordinary site stays on localhost, and never carries the proof.
         Assert.Equal("other", toShop);
-        Assert.DoesNotContain(Dalan.WebConsole.AgentProof.Header, Assert.Single(otherGot), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(ConsoleProgram.ProofHeader, Assert.Single(otherGot), StringComparison.OrdinalIgnoreCase);
 
         async Task<string> ForwardAsync(string site)
         {

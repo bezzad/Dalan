@@ -34,7 +34,7 @@ again after a restart or a new login.
 
 `setup` keeps the site `mypc`, sets it to "only me, with my passkey", turns the console on with `auth dalan` and the
 site's address, adds the current folder as a project when there is none, saves `mypc` as the console site and
-installs the Dalan service. The service runs the console inside the agent (CON-29): no `dalan console serve`, no
+installs the Dalan service. The service runs the console as its own process under `dalan run` (CON-29, [CONSOLE-CONTRACT.md](CONSOLE-CONTRACT.md)): no `dalan console serve`, no
 second terminal, and it starts again after a restart. With no passkey yet, it prints a one-time link with steps and opens it in the browser on a desktop
 (AGT-34; `--no-open` skips that). Make the passkey there, or open the link on your phone. On Windows pick "Windows
 Hello"; with no Windows PIN that choice is missing (Settings > Accounts > Sign-in options > PIN). Then open `https://mypc.dalans.ir`, and install it as an app from the browser menu. Run `setup` again
@@ -631,8 +631,8 @@ The console listens on loopback only, so the only way in from outside is the Dal
 
 - **`auth dalan`** (for Dalan users): the site is locked with `dalan passkey on <site>` ("Only me, with my
   passkey"). Dalan checks the passkey before any request reaches the computer. The console then checks four things on
-  every request: it comes from the local agent (CON-85: the agent adds a secret it makes at each start and keeps only in
-  memory, and sends it to exactly 127.0.0.1, AGT-37), it was forwarded for `public_url`'s host, it carries
+  every request: it comes from the local agent (CON-85: `X-Tunnel-Proof`, a secret the agent makes at each start of the
+  console, keeps only in memory and sends to exactly 127.0.0.1, AGT-37), it was forwarded for `public_url`'s host, it carries
   `X-Dalan-Auth-Time`, which Dalan sets only on a passkey visit (CON-467, SITE-37), and `public_url` still sends a visitor
   to the passkey page (it asks Dalan, cached briefly). If someone turns the passkey off, the very next request gets 401.
   A bad program of your own OS user can still read your files; no local lock stops that fully.
@@ -732,7 +732,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/programs`, POST `/api/programs/install` | Claude Code and Codex: found, path, version, `on_path` (a terminal finds it by name), the installer's line, its job; install one, or update it (`update`; CON-281 to CON-284) |
 | GET `/api/plugins`, POST `/api/plugins/install`, `/api/projects/tool` | Plugins and project tools: installed or on, their jobs; install one, or turn a project's tool on or off (`on`; CON-102, CON-103) |
 | POST `/api/projects/tool/action`, `/api/projects/tool/option` | A project tool's own button (`{project, tool, action}`, CON-268) or switch (`{project, tool, option, on}`, CON-269) |
-| POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; under the service the console restarts |
+| POST `/api/restart` | ⚙︎ Restart (CON-35): read the store again; run by the agent, the console restarts and the other sites stay online |
 | POST, GET `/api/update` | ⚙︎ Check for update (CON-53): start the agent's checked update (409 when run by hand); its step |
 
 ## 7. Troubleshooting
@@ -740,6 +740,7 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | Message | Fix |
 |---|---|
 | 503 "the web console is off" | `dalan console enable` |
+| "The console stopped with exit code …" (the agent's log) | The console ended by itself; the agent starts it again after the pause it names, and the other sites stay online. If it comes back again and again, read the lines before it |
 | "not from the local Dalan agent" | The console was run by hand (`dalan console serve`): stop it and use `dalan console setup` |
 | "no passkey check from Dalan" | The site is not behind the passkey: `dalan passkey on <site>` |
 | "not forwarded by Dalan for public_url" | `dalan console url` must be the exact address you open |

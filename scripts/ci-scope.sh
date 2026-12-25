@@ -19,7 +19,9 @@ while IFS= read -r file; do
     # CLI-191: the examples of the docs run in the Identity tests too.
     client/examples/*) web=true; changed_tests+=(Dalan.Identity.Tests) ;;
     client/*|ui/*|tests/client-e2e/*|VERSION) web=true ;;
-    agent/*|tests/console/*) agent=true ;;
+    agent/*|tests/console/*|tests/contract/*) agent=true ;;
+    # DEL-22: the sites service is the other side of what the contract test checks.
+    src/Sites/*) server=true agent=true ;;
     # Relay's test app is also compiled into the Telegram tests.
     tests/Dalan.Relay.Tests/*) changed_tests+=(Dalan.Relay.Tests Dalan.Telegram.Tests) ;;
     tests/Dalan.*.Tests/*) project="${file#tests/}"; changed_tests+=("${project%%/*}") ;;
