@@ -23,7 +23,7 @@ The card of a Claude account with a subscription plan SHALL have a button, in on
 ## ADDED Requirements
 
 ### Requirement: CON-477 The installed console copies the address of Claude's usage page
-When the console runs as an installed app (`display-mode: standalone`, or iOS's `navigator.standalone`), the button of CON-464 SHALL be "Copy link": it copies the address in `usage_page_claude` as it is, says so in a toast, and SHALL never open the page. A short note beside it SHALL say where to open the address: Safari on an iPhone or iPad, the browser on any other system. When the copy fails, an error toast SHALL say so and the address SHALL show in the card, selected, left to right, for the owner to copy.
+In the console installed as an app the button of CON-464 SHALL be "Copy link": it copies the address in `usage_page_claude` as it is and SHALL never open the page. A note beside it SHALL say where to open the address: Safari on an iPhone or iPad, the browser elsewhere. When the copy fails, the address SHALL show in the card, left to right, for the owner to copy.
 
 #### Scenario: On an iPhone
 - **GIVEN** the console opened from an iPhone's home screen

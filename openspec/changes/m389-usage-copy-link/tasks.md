@@ -4,5 +4,5 @@
 
 ## 2. Build
 
-- [ ] 2.1 The copy button, its note and the address, texts, gallery
-- [ ] 2.2 docs/CONSOLE.md, docs/CONSOLE-UI.md, docs/UI.md
+- [x] 2.1 The copy button, its note and the address, texts, gallery
+- [x] 2.2 docs/CONSOLE.md, docs/CONSOLE-UI.md, docs/UI.md
