@@ -46,7 +46,7 @@ test("shared translations and public copy include the affected website screens",
 });
 
 test("console changes include the component gallery and keep the affected area scoped", () => {
-  const console = ["console-account", "console-active", "console-chat", "console-network", "console-network-new", "console-sessions", "console-settings", "gallery-console", "gallery-console-files"];
+  const console = ["console-account", "console-active", "console-attach", "console-chat", "console-network", "console-network-new", "console-sessions", "console-settings", "gallery-console", "gallery-console-attach", "gallery-console-files"];
   assert.deepEqual(selectVisualCases(["agent/Dalan.Agent/Console/web/console-controls.css", "tests/client-e2e/console.spec.ts"]), console);
   assert.deepEqual(selectVisualCases([], "console"), console);
 });

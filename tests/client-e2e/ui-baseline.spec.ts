@@ -11,7 +11,7 @@ const capture = process.env.DALAN_UI_CAPTURE;
 const selected = new Set((process.env.DALAN_UI_CASES ?? "").split(","));
 const beforeRoot = process.env.DALAN_UI_SOURCE;
 const source = process.env.DALAN_UI_REVISION ?? "working-tree";
-type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; motion?: boolean; center?: string; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; fill?: [string, string]; scroll?: string; activeConsole?: boolean; sessions?: boolean };
+type Example = { name: string; path: string; ready: string; cookies?: Record<string, string>; status?: number; gate?: boolean; motion?: boolean; center?: string; settings?: boolean; baselineFile?: string; before?: { path: string; ready: string }; open?: string; fill?: [string, string]; scroll?: string; activeConsole?: boolean; attach?: boolean; sessions?: boolean };
 
 const cases: Example[] = [
   { name: "built", path: "/showcase", ready: ".built article", cookies: { guest: "1" },
@@ -82,6 +82,7 @@ const cases: Example[] = [
   { name: "console-chat", path: "/console/", ready: "#home h1" },
   { name: "console-account", path: "/console/", ready: "#home h1", activeConsole: true, open: "#btn-usage" },
   { name: "console-active", path: "/console/", ready: "#home h1", activeConsole: true },
+  { name: "console-attach", path: "/console/", ready: "#home h1", activeConsole: true, attach: true },  // CON-304: a photo that waits for the connection
   { name: "console-sessions", path: "/console/#sessions", ready: "#sessions .sess", sessions: true, open: "#btn-archived" },
   { name: "console-network", path: "/console/#settings/network", ready: "#network-list .net-row, #network-list, #network-scan",  // the second: the single connection of main before m329
     before: { path: "/console/#settings", ready: "#set-home" } },
@@ -91,6 +92,8 @@ const cases: Example[] = [
   { name: "console-settings", path: "/console/", ready: "#view-settings", settings: true },
   { name: "gallery-console-files", path: "/console/#gallery", ready: "#gallery-files .file-card",
     baselineFile: "agent/Dalan.Agent/Console/web/files.js", scroll: "#gallery-files" },
+  { name: "gallery-console-attach", path: "/console/#gallery", ready: "#gallery-files",
+    before: { path: "/console/#gallery", ready: "#gallery-files" }, scroll: "#gallery-attach" },
   { name: "gallery-console", path: "/console/#gallery", ready: "#view-gallery .card",
     baselineFile: "agent/Dalan.Agent/Console/web/gallery.js", open: "#gallery-toggle" },
   ...["passkey-login", "passkey-register", "site-offline", "site-missing"].map(name => ({
@@ -213,6 +216,15 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         });
       }
       if (entry.activeConsole) await page.waitForFunction("S.usage.some(a => a.name === 'work')");
+      if (entry.attach) {
+        await page.route("**/console/api/upload**", route => {
+          const q = new URL(route.request().url()).searchParams;
+          return q.get("offset") === "0" ? route.fulfill({ json: { offset: Math.round(Number(q.get("total")) * 0.4) } }) : route.abort("failed");
+        });
+        await page.locator("#file").setInputFiles(join(process.cwd(), "../../client/public/console-shots/chat-fa-light.webp"));
+        await expect(page.locator("#attach .tile .pct")).toContainText(lang === "fa" ? "۴۰" : "40");
+        if (!beforeRoot) await expect(page.locator("#attach .attach-state")).toBeVisible();
+      }
       if (!before && entry.open) await page.locator(entry.open).click();
       if (!before && entry.fill) await page.locator(entry.fill[0]).fill(entry.fill[1]);
       if (!before && entry.scroll) await page.locator(entry.scroll).scrollIntoViewIfNeeded();
