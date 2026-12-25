@@ -90,25 +90,59 @@ test("CLI-106 with reduced motion the demo is all there at once; in Persian it i
 });
 
 for (const lang of ["en", "fa"] as const) {
-  test(`CLI-107 the traffic marches from the visitors down to the computer, and out from the middle of the fork (${lang})`, async ({ page }) => {
+  test(`CLI-107 each picture goes from the users through Dalan to the computer and back, mirrored in Persian (${lang})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, lang);
-    const names = (selector: string) => page.locator(selector).evaluateAll(items => items.map(item => getComputedStyle(item).animationName));
-    const wires = await names("#plans .wire");
-    expect(wires.length).toBeGreaterThan(8);
-    expect(new Set(wires)).toEqual(new Set(["march-down"]));
-    // The half of the fork on the left marches left, the half on the right marches right, in both languages.
-    for (const card of await page.locator("#plans .fork").all()) {
-      const halves = await card.locator("i").evaluateAll(items => items.map(item => ({ left: item.getBoundingClientRect().left, name: getComputedStyle(item).animationName })));
-      const [left, right] = [...halves].sort((a, b) => a.left - b.left);
-      expect([left!.name, right!.name]).toEqual(["march-left", "march-right"]);
+    const pictures = page.locator("#plans .flow-picture");
+    await expect(pictures).toHaveCount(2);
+    await expect(page.locator("#plans .product li")).toHaveCount(0);
+    for (const picture of await pictures.all()) {
+      const middle = (part: string) => picture.locator(part).evaluate(item => { const box = item.getBoundingClientRect(); return box.left + box.width / 2; });
+      const places = [await middle(".users"), await middle(".request"), await middle(".gate"), await middle(".reply"), await middle(".home")];
+      expect(places).toEqual([...places].sort((a, b) => lang === "en" ? a - b : b - a));
+      await expect(picture.locator(".lane")).toHaveCount(2);
     }
+    await expect(pictures.nth(0).locator("text")).toHaveCount(0);
+    await expect(pictures.nth(1).locator("text")).toHaveText(/^mysite\.localhost:\d+$/);
   });
+
+  for (const width of [320, 390]) {
+    test(`CLI-107 at ${width}px nothing is outside a picture and the address can be read (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await open(page, lang);
+      const address = page.locator("#plans .flow-picture text");
+      await expect(address).toHaveText(/^mysite\.localhost:\d+$/);
+      for (const picture of await page.locator("#plans .flow-picture").all()) {
+        await picture.scrollIntoViewIfNeeded();
+        expect(await picture.evaluate(svg => {
+          const frame = svg.getBoundingClientRect();
+          return [...svg.querySelectorAll("path, rect, circle, ellipse, text")].filter(part => {
+            const box = part.getBoundingClientRect();
+            return box.left < frame.left - 1 || box.right > frame.right + 1 || box.top < frame.top - 1 || box.bottom > frame.bottom + 1;
+          }).map(part => part.outerHTML);
+        })).toEqual([]);
+      }
+      // The words stay inside their pill, and are never smaller than the small text of the page (CLI-76).
+      const [size, inside] = await address.evaluate(text => {
+        const svg = (text as SVGTextElement).ownerSVGElement!;
+        const [box, pill] = [text.getBoundingClientRect(), text.previousElementSibling!.getBoundingClientRect()];
+        return [parseFloat(getComputedStyle(text).fontSize) * svg.getBoundingClientRect().width / 320, box.left >= pill.left && box.right <= pill.right] as const;
+      });
+      expect(size).toBeGreaterThanOrEqual(lang === "fa" ? 14 : 13);
+      expect(inside).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  }
 }
 
-test("CLI-107 with reduced motion the lines stand still", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("CLI-107 the message, the reply and the lines move; with reduced motion all stand still and show", async ({ page }) => {
   await open(page, "en");
-  expect(new Set(await page.locator("#plans .wire, #plans .fork i").evaluateAll(items => items.map(item => getComputedStyle(item).animationName)))).toEqual(new Set(["none"]));
+  const moving = () => page.locator("#plans .flow-picture *").evaluateAll(items => items.map(item => getComputedStyle(item).animationName).filter(name => name !== "none"));
+  expect(new Set(await moving())).toEqual(new Set(["flow-march", "flow-request", "flow-reply", "flow-wake"]));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await moving()).toEqual([]);
+  expect(await page.locator("#plans .flow-picture :is(.request, .reply, .wake)").evaluateAll(items => items.map(item => getComputedStyle(item).opacity))).toEqual(Array(8).fill("1"));
 });
 
 test("CLI-109 a click anywhere on a plan card opens its guide, with a hand cursor", async ({ page }) => {
@@ -117,9 +151,9 @@ test("CLI-109 a click anywhere on a plan card opens its guide, with a hand curso
   expect(await card.evaluate(element => getComputedStyle(element).cursor)).toBe("pointer");
   // The picture in the middle of the card, not the button.
   // The link covers the picture, so the click goes to a point, not to the picture's element.
-  await card.locator(".hub").scrollIntoViewIfNeeded();
-  const hub = (await card.locator(".hub").boundingBox())!;
-  await page.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
+  await card.locator(".flow-picture").scrollIntoViewIfNeeded();
+  const picture = (await card.locator(".flow-picture").boundingBox())!;
+  await page.mouse.click(picture.x + picture.width / 2, picture.y + picture.height / 2);
   await expect(page).toHaveURL(/\/guide\/site$/);
 });
 

@@ -48,14 +48,6 @@ for (const lang of ["en", "fa"] as const) {
           expect(new Set(tops).size, part).toBe(1);
         }
       }
-      for (const box of await page.locator("#plans .box").all()) {
-        expect(await box.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-      }
-      // The two boxes of a picture never touch.
-      for (const split of await cards.locator(".split").all()) {
-        const [a, b] = await split.locator(".box").evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
-        if (b) expect(Math.max(a.left, b.left) - Math.min(a.right, b.right)).toBeGreaterThanOrEqual(4);
-      }
       // The console part is the third product: under the cards, on their edges, with the gap of the section.
       const [list, third] = await Promise.all(["#plans .cards", "#plans > .console-part"].map(name =>
         page.locator(name).evaluate(item => item.getBoundingClientRect().toJSON())));
