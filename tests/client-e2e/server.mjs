@@ -8,6 +8,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { report } from "./report.mjs";
+import { showcaseEntries, showcaseListed, showcasePicture } from "./showcase-fixture.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const uiRoot = process.env.DALAN_UI_SOURCE ?? join(here, "../..");
@@ -21,6 +22,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 // Served here, not by page.route: WebKit sends some of these calls past the route.
 const user = { id: 1, name: "Test", username: "test", email: "test@example.com", has_password: true, has_phone: true, admin: false, builder: "approved", has_github: false };
 const answers = {
+  "/api/public/showcase": { entries: showcaseEntries },
   "/api/me": user,
   "/api/public/settings": { history_messages: 100, history_days: 30, access_log_days: 180, file_days: 30, update_expiry_seconds: 60, site_url: appOrigin, bot_api_url: appOrigin, contact_max_length: 2000, version: "v1.2.3" },
   "/api/account/keys": { keys: [] },
@@ -291,6 +293,7 @@ const visualAnswers = {
   "/api/admin/funnel": { steps: [{ step: "joined", users: 4 }, { step: "phone", users: 2 }], stuck: null },
   "/api/admin/settings": adminSettings(),
   "/api/admin/showcase": { entries: [] },
+  "/api/admin/showcase/listed": showcaseListed,
   "/api/admin/contact": { rows: [] },
   "/api/admin/audit": { rows: [] },
   "/api/admin/access-log": { rows: [] },
@@ -322,6 +325,12 @@ createServer((request, response) => {
   const domain = domainAnswer(request, path);
   if (domain) {
     response.writeHead(request.method === "POST" && path.endsWith("/domains") ? 201 : 200, { "Content-Type": "application/json" }).end(JSON.stringify(domain));
+    return;
+  }
+  // ADM-36: the pictures of the public showcase.
+  const showcase = showcasePicture(path);
+  if (showcase) {
+    response.writeHead(200, { "Content-Type": "image/webp" }).end(showcase);
     return;
   }
   if (path.startsWith("/api/") && /(^|; )guest=1/.test(request.headers.cookie ?? "")) {

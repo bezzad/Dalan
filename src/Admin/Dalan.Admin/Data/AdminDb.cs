@@ -2,6 +2,7 @@ using Dalan.Admin.AccessLog;
 using Dalan.Admin.Audit;
 using Dalan.Admin.Contact;
 using Dalan.Admin.Settings;
+using Dalan.Admin.Showcase;
 using Dalan.Admin.Stats;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,7 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
     public DbSet<SupportJob> SupportJobs => Set<SupportJob>();
     public DbSet<PageView> PageViews => Set<PageView>();
     public DbSet<SiteDay> SiteDays => Set<SiteDay>();
+    public DbSet<ShowcaseItem> ShowcaseItems => Set<ShowcaseItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -102,6 +104,14 @@ public sealed class AdminDb(DbContextOptions<AdminDb> options) : DbContext(optio
         {
             day.ToTable("site_days");
             day.HasKey(d => d.Day);
+        });
+
+        // ADM-36: the sites and games of the showcase.
+        modelBuilder.Entity<ShowcaseItem>(item =>
+        {
+            item.ToTable("showcase_items");
+            item.Property(i => i.Kind).HasConversion<string>();
+            item.HasIndex(i => i.Address).IsUnique();
         });
     }
 }

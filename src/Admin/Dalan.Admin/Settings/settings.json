@@ -366,6 +366,70 @@
     "risky": false,
     "restart": false
   },
+  "Admin:ShowcaseNameMaxLength": {
+    "group": "Admin",
+    "name": {
+      "fa": "طول نام در نمونه‌کارها",
+      "en": "Showcase name length"
+    },
+    "help": {
+      "fa": "بیشترین طول نام یک سایت یا بازی در نمونه‌کارها.",
+      "en": "The longest name of a site or game in the showcase."
+    },
+    "unit": "characters",
+    "min": 10,
+    "max": 200,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:ShowcaseTextMaxLength": {
+    "group": "Admin",
+    "name": {
+      "fa": "طول متن در نمونه‌کارها",
+      "en": "Showcase text length"
+    },
+    "help": {
+      "fa": "بیشترین طول توضیح کوتاه، متن تصویر و نشانی یک سایت یا بازی در نمونه‌کارها.",
+      "en": "The longest short line, picture text and address of a site or game in the showcase."
+    },
+    "unit": "characters",
+    "min": 100,
+    "max": 2000,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:ShowcasePictureMaxKb": {
+    "group": "Admin",
+    "name": {
+      "fa": "حجم تصویر در نمونه‌کارها",
+      "en": "Showcase picture size"
+    },
+    "help": {
+      "fa": "بیشترین حجم تصویر یک سایت یا بازی در نمونه‌کارها.",
+      "en": "The largest picture of a site or game in the showcase."
+    },
+    "unit": "KB",
+    "min": 50,
+    "max": 5000,
+    "risky": false,
+    "restart": false
+  },
+  "Admin:ShowcasePictureMaxSide": {
+    "group": "Admin",
+    "name": {
+      "fa": "ابعاد تصویر در نمونه‌کارها",
+      "en": "Showcase picture side"
+    },
+    "help": {
+      "fa": "بیشترین طول و عرض تصویر یک سایت یا بازی در نمونه‌کارها. تصویر کارت ۱۰۸۸ در ۶۰۰ است.",
+      "en": "The longest side of a showcase picture. The card's picture is 1088 by 600."
+    },
+    "unit": "pixels",
+    "min": 1088,
+    "max": 10000,
+    "risky": false,
+    "restart": false
+  },
   "Admin:PageSize": {
     "group": "Admin",
     "name": {

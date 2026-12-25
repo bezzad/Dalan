@@ -115,7 +115,7 @@ for (const lang of ["en", "fa"] as const) {
         for (const entry of list.getEntries()) seen.moved += (entry as unknown as { value: number }).value;
       }).observe({ type: "layout-shift", buffered: true });
     });
-    await page.route("**/built-with-dalan.json", async route => {
+    await page.route("**/api/public/showcase", async route => {
       await new Promise(done => setTimeout(done, 800));
       await route.continue();
     });

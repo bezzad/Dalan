@@ -70,6 +70,11 @@ const cases: Example[] = [
   { name: "admin-settings-chips", path: "/dashboard/admin/settings/accounts", ready: ".chips-field", cookies: { persona: "admin" },
     fill: [".setting-group:nth-of-type(2) .is-number input", "5"], center: ".chips-field",
     before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
+  // CLI-209 to CLI-211: the admin's list of the showcase, and the form of a new site.
+  { name: "admin-showcase", path: "/dashboard/admin/showcase", ready: ".showcase-group .rows li", cookies: { persona: "admin" },
+    before: { path: "/dashboard/admin/requests", ready: ".admin h2" } },
+  { name: "admin-showcase-form", path: "/dashboard/admin/showcase", ready: ".showcase-group .rows li", cookies: { persona: "admin" },
+    open: ".list-actions button.new", before: { path: "/dashboard/admin/requests", ready: ".admin h2" } },
   { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
     cookies: { guest: "1" }, before: { path: "/guide/bot", ready: ".public h2" } },
   { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
@@ -105,7 +110,7 @@ test.describe.configure({ mode: "parallel" });
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
   if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
-      entry.name.startsWith("dashboard-login") || entry.name.startsWith("admin-settings") || entry.name.startsWith("login-") || entry.name === "built" ||
+      entry.name.startsWith("dashboard-login") || entry.name.startsWith("admin-settings") || entry.name.startsWith("admin-showcase") || entry.name.startsWith("login-") || entry.name === "built" ||
       ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }
@@ -166,6 +171,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         (entry.name.startsWith("console-network") && existsSync(join(beforeRoot, "agent/Dalan.Agent/Console/web/network.js"))) ||
         (appScreen && existsSync(join(beforeRoot, "client/dist/loginApps.js"))) ||
         (entry.name.startsWith("admin-settings") && existsSync(join(beforeRoot, "client/dist/adminSettings.js"))) ||
+        (entry.name.startsWith("admin-showcase") && existsSync(join(beforeRoot, "client/dist/adminShowcase.js"))) ||
         (entry.name.startsWith("support-") && existsSync(join(beforeRoot, "client/dist/support.js"))) ||
         (entry.name.startsWith("login-") && existsSync(join(beforeRoot, "client/dist/loginReference.js")))
       );

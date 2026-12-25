@@ -110,6 +110,8 @@ export const glyphs = {
   minus: ["M5 12h14"],
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
   down: ["M6 9l6 6l6-6"],
+  // CLI-210: a row of an ordered list goes up.
+  up: ["M6 15l6-6l6 6"],
   // CLI-111: the setup flows: Copy, a tick, and one plain picture per device (never a brand's mark).
   copy: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
   tick: ["M5 12l5 5l9-10"],

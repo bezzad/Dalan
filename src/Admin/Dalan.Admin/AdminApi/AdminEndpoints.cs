@@ -5,6 +5,7 @@ using Dalan.Admin.Contracts;
 using Dalan.Admin.ServerBackups;
 using Dalan.Admin.Data;
 using Dalan.Admin.Settings;
+using Dalan.Admin.Showcase;
 using Dalan.Identity.Contracts;
 using Dalan.Relay.Contracts;
 using Dalan.Sites.Contracts;
@@ -97,6 +98,7 @@ internal static class AdminEndpoints
         admin.MapPost("/agent-updates/{version}/public", MakeAgentVersionPublicAsync);
         admin.MapGet("/showcase", ShowcaseAsync);
         admin.MapPost("/showcase/{botId:long}", ReviewShowcaseAsync);
+        admin.MapShowcase();
         admin.MapBackups();
     }
 

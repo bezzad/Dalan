@@ -6,7 +6,7 @@ export const persianUnits: Record<string, string> = {
   characters: "نویسه", digits: "رقم", tries: "تلاش", passes: "دور", rows: "ردیف", keys: "کلید", codes: "کد", steps: "گام",
   devices: "دستگاه", bots: "بات", sites: "سایت", demos: "پیوند", messages: "پیام", updates: "به‌روزرسانی", events: "رویداد",
   buttons: "دکمه", commands: "فرمان", connections: "اتصال", parts: "بخش", requests: "درخواست", addresses: "نشانی", pages: "صفحه",
-  percent: "درصد", reports: "گزارش", alerts: "هشدار", columns: "ستون",
+  percent: "درصد", reports: "گزارش", alerts: "هشدار", columns: "ستون", pixels: "پیکسل",
 };
 
 export function unitName(unit: string, lang: Lang): string {

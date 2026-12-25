@@ -119,7 +119,7 @@ internal static class ShowcaseEndpoints
         return icon is null ? BotIconEndpoints.NotFound() : BotIconEndpoints.Image(http, icon.Icon!, icon.IconType!);
     }
 
-    /// <summary>REL-43.</summary>
+    /// <summary>REL-43: in the admin's order (ADM-39). "after" is the last bot the visitor has; the list goes on behind its place.</summary>
     private static async Task<IResult> ListAsync(HttpContext http, IDbContextFactory<RelayDb> dbFactory, IOptionsMonitor<RelayOptions> options)
     {
         if (!ApiJson.TryReadNumber(http.Request.Query, "after", out var after, out var error)) return ApiJson.BadRequest(error);
@@ -127,9 +127,15 @@ internal static class ShowcaseEndpoints
         var limits = options.CurrentValue;
 
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
+        // A bot with no place comes after every place, by id; so does what follows it.
+        var place = after is null ? null
+            : await db.Showcase.AsNoTracking().Where(e => e.BotId == after).Select(e => e.Position).FirstOrDefaultAsync(http.RequestAborted);
         var bots = await Listed(db)
-            .Where(x => (after == null || x.Bot.Id > after) && (category == "" || x.Entry.Category == category))
-            .OrderBy(x => x.Bot.Id)
+            .Where(x => category == "" || x.Entry.Category == category)
+            .Where(x => after == null
+                || (place != null && (x.Entry.Position == null || x.Entry.Position > place))
+                || (x.Entry.Position == null && place == null && x.Bot.Id > after))
+            .OrderBy(x => x.Entry.Position).ThenBy(x => x.Bot.Id)
             .Take(limits.ShowcasePageSize)
             .Select(x => new PublicBotJson(x.Bot.Id, x.Bot.Username, x.Bot.Name, x.Entry.Description, x.Entry.Category, x.Bot.IconType != null, x.Bot.IconType != null ? x.Bot.IconVersion : 0))
             .ToListAsync(http.RequestAborted);

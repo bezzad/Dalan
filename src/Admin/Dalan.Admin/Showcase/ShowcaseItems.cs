@@ -1,0 +1,159 @@
+using Dalan.Admin.Data;
+using Dalan.Relay.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
+
+namespace Dalan.Admin.Showcase;
+
+internal sealed record ShowcaseText(string? Name, string? Line, string? Alt);
+
+/// <summary>ADM-37: what the admin sends. No picture on a change keeps the present one.</summary>
+internal sealed record ShowcaseItemRequest(string? Kind, string? Address, ShowcaseText? Fa, ShowcaseText? En, byte[]? Picture);
+
+/// <summary>ADM-36: as visitors and the admin read it. <see cref="Picture"/> is an address on this server.</summary>
+internal sealed record ShowcaseItemJson(long Id, ShowcaseKind Kind, string Address, string Picture, ShowcaseText Fa, ShowcaseText En);
+
+internal enum ShowcaseOutcome
+{
+    Done,
+    NotFound,
+    BadAddress,
+    BadPicture,
+    BadText,
+    Exists,
+}
+
+/// <summary>ADM-36 to ADM-38: the sites and games of the showcase. Each change holds the table, so places never clash.</summary>
+internal sealed class ShowcaseItems(IDbContextFactory<AdminDb> dbFactory, IOptionsMonitor<AdminOptions> options)
+{
+    public async Task<IReadOnlyList<ShowcaseItemJson>> ListAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.ShowcaseItems.AsNoTracking().OrderBy(i => i.Position).ThenBy(i => i.Id)
+            .Select(i => new ShowcaseItemJson(i.Id, i.Kind, i.Address, "/api/public/showcase/" + i.Id + "/picture?v=" + i.PictureVersion,
+                new ShowcaseText(i.NameFa, i.LineFa, i.AltFa), new ShowcaseText(i.NameEn, i.LineEn, i.AltEn)))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(byte[] Bytes, string Type)?> PictureAsync(long id, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var found = await db.ShowcaseItems.AsNoTracking().Where(i => i.Id == id)
+            .Select(i => new { i.Picture, i.PictureType }).FirstOrDefaultAsync(cancellationToken);
+        return found is null ? null : (found.Picture, found.PictureType);
+    }
+
+    /// <summary>Adds (<paramref name="id"/> null) or changes an entry. The address is the checked one, for the audit log.</summary>
+    public async Task<(ShowcaseOutcome Outcome, long Id, string Address)> SaveAsync(long? id, ShowcaseItemRequest? request, CancellationToken cancellationToken)
+    {
+        var limits = options.CurrentValue;
+        if (Address(request?.Address, limits.ShowcaseTextMaxLength) is not { } address) return (ShowcaseOutcome.BadAddress, 0, "");
+        if (!Enum.TryParse<ShowcaseKind>(request?.Kind, ignoreCase: true, out var kind) || !Enum.IsDefined(kind)
+            || Text(request?.Fa, limits) is not { } fa || Text(request?.En, limits) is not { } en)
+            return (ShowcaseOutcome.BadText, 0, "");
+
+        var picture = request?.Picture;
+        var type = picture is null ? null : PictureType(picture, limits);
+        if (picture is null ? id is null : type is null) return (ShowcaseOutcome.BadPicture, 0, "");
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, cancellationToken);
+        if (await db.ShowcaseItems.AnyAsync(i => i.Address == address && i.Id != id, cancellationToken)) return (ShowcaseOutcome.Exists, 0, "");
+
+        var item = id is null ? null : await db.ShowcaseItems.FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+        if (id is not null && item is null) return (ShowcaseOutcome.NotFound, 0, "");
+        if (item is null || item.Kind != kind)
+        {
+            var last = await db.ShowcaseItems.Where(i => i.Kind == kind).MaxAsync(i => (int?)i.Position, cancellationToken) ?? 0;
+            if (item is null)
+            {
+                item = new ShowcaseItem
+                {
+                    Address = address, NameFa = "", LineFa = "", AltFa = "", NameEn = "", LineEn = "", AltEn = "", Picture = [], PictureType = "",
+                };
+                db.ShowcaseItems.Add(item);
+            }
+
+            item.Kind = kind;
+            item.Position = last + 1;
+        }
+
+        item.Address = address;
+        (item.NameFa, item.LineFa, item.AltFa) = fa;
+        (item.NameEn, item.LineEn, item.AltEn) = en;
+        if (picture is not null && type is not null)
+        {
+            (item.Picture, item.PictureType) = (picture, type);
+            item.PictureVersion++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (ShowcaseOutcome.Done, item.Id, address);
+    }
+
+    /// <summary>ADM-37: changes places with the neighbour of this moment, so a stale page can only move by one. The address, or null when it is gone.</summary>
+    public async Task<string?> MoveAsync(long id, bool up, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockAsync(db, cancellationToken);
+        var places = await db.ShowcaseItems.AsNoTracking().OrderBy(i => i.Position).ThenBy(i => i.Id)
+            .Select(i => new { i.Id, i.Kind, i.Address }).ToListAsync(cancellationToken);
+        if (places.Find(i => i.Id == id) is not { } moved) return null;
+
+        var group = places.Where(i => i.Kind == moved.Kind).ToList();
+        var at = group.IndexOf(moved);
+        var to = up ? at - 1 : at + 1;
+        if (to >= 0 && to < group.Count) (group[at], group[to]) = (group[to], group[at]);
+        for (var i = 0; i < group.Count; i++)
+        {
+            var (item, position) = (group[i].Id, i + 1);
+            await db.ShowcaseItems.Where(s => s.Id == item && s.Position != position)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.Position, position), cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return moved.Address;
+    }
+
+    /// <summary>The address of the removed entry, or null when it was already gone.</summary>
+    public async Task<string?> RemoveAsync(long id, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var address = await db.ShowcaseItems.Where(i => i.Id == id).Select(i => i.Address).FirstOrDefaultAsync(cancellationToken);
+        return address is not null && await db.ShowcaseItems.Where(i => i.Id == id).ExecuteDeleteAsync(cancellationToken) > 0 ? address : null;
+    }
+
+    private static async Task<IDbContextTransaction> LockAsync(AdminDb db, CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE admin.showcase_items IN SHARE ROW EXCLUSIVE MODE", cancellationToken);
+        return transaction;
+    }
+
+    /// <summary>ADM-38: https, a host name with a dot, no user or password; without the slash of an empty path, so one site is one address.</summary>
+    private static string? Address(string? text, int maxLength)
+    {
+        if (!Uri.TryCreate(text?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+            || uri.UserInfo.Length > 0 || uri.HostNameType != UriHostNameType.Dns || !uri.Host.Trim('.').Contains('.', StringComparison.Ordinal))
+            return null;
+        var address = uri.PathAndQuery == "/" && uri.Fragment.Length == 0 ? uri.GetLeftPart(UriPartial.Authority) : uri.AbsoluteUri;
+        return address.Length <= maxLength ? address : null;
+    }
+
+    private static (string Name, string Line, string Alt)? Text(ShowcaseText? text, AdminOptions limits)
+    {
+        var (name, line, alt) = (text?.Name?.Trim() ?? "", text?.Line?.Trim() ?? "", text?.Alt?.Trim() ?? "");
+        return name.Length > 0 && name.Length <= limits.ShowcaseNameMaxLength && Fits(line) && Fits(alt) ? (name, line, alt) : null;
+
+        bool Fits(string value) => value.Length > 0 && value.Length <= limits.ShowcaseTextMaxLength;
+    }
+
+    /// <summary>ADM-38: the type from the bytes; null when it is no PNG, JPEG or WebP, or is over a limit.</summary>
+    private static string? PictureType(byte[] picture, AdminOptions limits) =>
+        picture.Length <= limits.ShowcasePictureMaxKb * 1024L && Pictures.SizeOf(picture) is { } size
+            && size.Width <= limits.ShowcasePictureMaxSide && size.Height <= limits.ShowcasePictureMaxSide
+            ? Pictures.TypeOf(picture)
+            : null;
+}

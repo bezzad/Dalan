@@ -4,12 +4,15 @@ using Dalan.Relay.Data;
 using Dalan.Relay.Live;
 using Dalan.Relay.Showcase;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 
 namespace Dalan.Relay.Bots;
 
-/// <summary>ADM-12 and REL-38: what the admin door asks of Relay.</summary>
+/// <summary>ADM-12, ADM-13, ADM-39, ADM-40 and REL-38: what the admin door asks of Relay.</summary>
 internal sealed class BotAdmin(
-    IDbContextFactory<RelayDb> dbFactory, SuspendedBots suspendedBots, IMessageNotifier notifier, BotPresence presence, TimeProvider time)
+    IDbContextFactory<RelayDb> dbFactory, SuspendedBots suspendedBots, IMessageNotifier notifier, BotPresence presence, TimeProvider time,
+    IOptionsMonitor<RelayOptions> options)
     : IBotAdmin
 {
     public async Task<IReadOnlyList<AdminBot>> SearchAsync(
@@ -83,11 +86,101 @@ internal sealed class BotAdmin(
 
     public async Task<bool> ReviewShowcaseAsync(long botId, bool approve, CancellationToken cancellationToken)
     {
-        var state = approve ? ShowcaseState.Listed : ShowcaseState.Refused;
-        var at = time.GetUtcNow();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Showcase.Where(e => e.BotId == botId)
-            .ExecuteUpdateAsync(set => set.SetProperty(e => e.State, state).SetProperty(e => e.ReviewedAt, at), cancellationToken) > 0;
+        await using var transaction = await LockShowcaseAsync(db, cancellationToken);
+        var entry = await db.Showcase.FirstOrDefaultAsync(e => e.BotId == botId, cancellationToken);
+        if (entry is null) return false;
+        await SetStateAsync(db, entry, approve ? ShowcaseState.Listed : ShowcaseState.Refused, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<ShowcaseBots> ShowcaseBotsAsync(long ownerUserId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var listed = await db.Showcase.AsNoTracking().Where(e => e.State == ShowcaseState.Listed)
+            .Join(db.Bots, e => e.BotId, b => b.Id, (e, b) => new { Entry = e, Bot = b })
+            .OrderBy(x => x.Entry.Position).ThenBy(x => x.Entry.BotId)
+            .Select(x => new ShowcaseBot(x.Bot.Id, x.Bot.Username, x.Bot.Name, x.Entry.Description, x.Entry.Category,
+                x.Bot.IconType != null ? x.Bot.IconVersion : 0, x.Bot.SuspendedAt != null))
+            .ToListAsync(cancellationToken);
+        var own = await Addable(db, ownerUserId).OrderBy(b => b.Id)
+            .Select(b => new ShowcaseBot(b.Id, b.Username, b.Name,
+                db.Showcase.Where(e => e.BotId == b.Id).Select(e => e.Description).FirstOrDefault() ?? "",
+                db.Showcase.Where(e => e.BotId == b.Id).Select(e => e.Category).FirstOrDefault() ?? "",
+                b.IconType != null ? b.IconVersion : 0, false))
+            .ToListAsync(cancellationToken);
+        return new ShowcaseBots(listed, own, options.CurrentValue.Categories);
+    }
+
+    public async Task<bool> MoveShowcaseAsync(long botId, bool up, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockShowcaseAsync(db, cancellationToken);
+        // REL-43: PostgreSQL puts a row with no place last. A row that waits for a review keeps its place among the others.
+        var entries = await db.Showcase.Where(e => e.State == ShowcaseState.Listed || e.Position != null)
+            .OrderBy(e => e.Position).ThenBy(e => e.BotId).ToListAsync(cancellationToken);
+        for (var i = 0; i < entries.Count; i++) entries[i].Position = i + 1;
+        var listed = entries.Where(e => e.State == ShowcaseState.Listed).ToList();
+        var at = listed.FindIndex(e => e.BotId == botId);
+        if (at < 0) return false;
+
+        var to = up ? at - 1 : at + 1;
+        if (to >= 0 && to < listed.Count) (listed[at].Position, listed[to].Position) = (listed[to].Position, listed[at].Position);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<ShowcaseAdd> AddToShowcaseAsync(
+        long ownerUserId, long botId, string description, string category, CancellationToken cancellationToken)
+    {
+        var limits = options.CurrentValue;
+        if (description.Length == 0 || description.Length > limits.MaxBotDescriptionLength || !limits.Categories.Contains(category))
+            return ShowcaseAdd.BadText;
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockShowcaseAsync(db, cancellationToken);
+        if (!await Addable(db, ownerUserId).AnyAsync(b => b.Id == botId, cancellationToken)) return ShowcaseAdd.NotFound;
+
+        var entry = await db.Showcase.FirstOrDefaultAsync(e => e.BotId == botId, cancellationToken);
+        if (entry is null)
+        {
+            entry = new ShowcaseEntry { BotId = botId, Description = description, Category = category };
+            db.Showcase.Add(entry);
+        }
+
+        entry.Description = description;
+        entry.Category = category;
+        entry.UpdatedAt = time.GetUtcNow();
+        entry.Position = null;
+        await SetStateAsync(db, entry, ShowcaseState.Listed, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ShowcaseAdd.Added;
+    }
+
+    /// <summary>ADM-40: public, live bots of this owner that are not listed.</summary>
+    private static IQueryable<Bot> Addable(RelayDb db, long ownerUserId) => db.Bots.AsNoTracking()
+        .Where(b => b.OwnerUserId == ownerUserId && !b.Private && b.SuspendedAt == null && b.DeletedAt == null
+            && !db.Showcase.Any(e => e.BotId == b.Id && e.State == ShowcaseState.Listed));
+
+    /// <summary>Lists (at the end, or in the place it still has) or refuses (its place is gone).</summary>
+    private async Task SetStateAsync(RelayDb db, ShowcaseEntry entry, ShowcaseState state, CancellationToken cancellationToken)
+    {
+        entry.State = state;
+        entry.ReviewedAt = time.GetUtcNow();
+        entry.Position = state == ShowcaseState.Listed
+            ? entry.Position ?? (await db.Showcase.MaxAsync(e => e.Position, cancellationToken) ?? 0) + 1
+            : null;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>One change of the list at a time, so two admins never give two bots one place. Readers do not wait.</summary>
+    private static async Task<IDbContextTransaction> LockShowcaseAsync(RelayDb db, CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE relay.showcase IN SHARE ROW EXCLUSIVE MODE", cancellationToken);
+        return transaction;
     }
 
     public async Task<BotCounts> CountAsync(CancellationToken cancellationToken)

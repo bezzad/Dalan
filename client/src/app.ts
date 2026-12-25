@@ -115,6 +115,11 @@ export function errorText(error: unknown): TextKey {
     case "bad_proof": return "badDeleteProof";
     case "admin_delete": return "adminDelete";
     case "bad_address": return "badAddress";
+    // ADM-38
+    case "bad_site_address": return "showcaseAddressBad";
+    case "bad_picture": return "showcasePictureBad";
+    case "bad_showcase_text": return "showcaseTextBad";
+    case "showcase_exists": return "showcaseExists";
     case "too_many_addresses": return "tooManyAddresses";
     case "key_address_refused": return "keyAddressRefused";
     case "merge_needed": return "mergeNeeded";
