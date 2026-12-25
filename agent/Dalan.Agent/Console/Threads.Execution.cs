@@ -323,7 +323,7 @@ static partial class Threads
                         x["waits_told"] = waits;
                         x["waiting_since"] = Sessions.Now;
                         if (local) x["background"] = true; else x.Remove("background");
-                        foreach (var name in new[] { "wait_told", "unclear", "look" }) x.Remove(name);
+                        foreach (var name in DoubtFields) x.Remove(name);
                     });
                     result = $"waits for {waits}. It is not done; it goes on by itself.";
                 }

@@ -466,7 +466,7 @@ static partial class Threads
                     if (state == "working" && Resting(t) && TasksOf(x).FirstOrDefault(k => k.Str("state") == "running") is { } woken)
                     {
                         woken["started"] = Sessions.Now;  // CON-479: the wait is no work
-                        foreach (var name in new[] { "waits", "wait_told", "background" }) woken.Remove(name);
+                        foreach (var name in WaitFields) woken.Remove(name);
                     }
                     if (summary != null) x["summary"] = summary.Length > 400 ? summary[..400] + "…" : summary;
                     if (until != null) x["until"] = until; else x.Remove("until");

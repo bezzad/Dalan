@@ -137,6 +137,7 @@ static partial class PrWatch
         }
     }
 
+    static readonly string[] Fields = ["state", "title", "failed", "error", "sha", "merged_seen", "runs", "runs_error", "seen"];  // what a look writes
     static readonly object Reading = new();  // one gh read at a time: an older answer never replaces a newer one
 
     static JsonObject? Entry(string sid, string repo, long n) =>
@@ -175,7 +176,7 @@ static partial class PrWatch
             p["seen"] = Sessions.Now;
             Change(sid, repo, n, x =>
             {
-                foreach (var name in new[] { "state", "title", "failed", "error", "sha", "merged_seen", "runs", "runs_error", "seen" })
+                foreach (var name in Fields)
                     if (p[name] is { } v) x[name] = v.DeepClone(); else x.Remove(name);
                 if (again) x["said"] = "";
                 if (rerun) x["runs_said"] = "";

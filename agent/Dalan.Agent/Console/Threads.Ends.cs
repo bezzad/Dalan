@@ -39,6 +39,7 @@ static partial class Threads
         return (DoneRe().Replace(WaitingRe().Replace(text, ""), "").Trim(), new End(done && waits == null, waits));
     }
 
+    static readonly string[] WaitFields = ["waits", "wait_told", "background"], DoubtFields = ["wait_told", "unclear", "look"];
     static readonly HashSet<string> Judging = [];  // threads whose ended turn is being judged: still at work for the page
 
     /// <summary>The thread waits for work outside or needs a look: it holds its task, not a place.</summary>
