@@ -214,6 +214,8 @@ for (const lang of ["en", "fa"] as const) {
             if (box(line.querySelector(".who")!).width < box(line).width * .55) out.push(`${line.textContent}: no room for its words`);
           const back = document.querySelector(".to-topics");
           if (back && box(back).width > 200) out.push("Back is as wide as the page");
+          for (const input of document.querySelectorAll(".chips-add input"))
+            if (getComputedStyle(input).direction !== document.documentElement.dir) out.push("the empty chip field is not in the page's direction");
           for (const each of document.querySelectorAll(".admin-setting")) {
             const name = each.querySelector("h3")!.textContent!;
             const outer = box(each);

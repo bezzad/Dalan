@@ -1291,6 +1291,8 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 .chip button .glyph { width: 14px; height: 14px; }
 .chips-add { max-width: 360px; }
 .chips-add input { flex: 1; }
+/* dir="auto" is left to right while the field is empty; its placeholder follows the page. */
+.chips-add input:placeholder-shown { direction: inherit; }
 @media (max-width: 759px) {
   /* The header's Back does this on a phone. */
   .to-topics { display: none; }
