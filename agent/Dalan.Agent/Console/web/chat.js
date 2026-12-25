@@ -1776,8 +1776,8 @@ function fileTile(f) {
   return f.el = h("span", { class: "chip file-chip" + refused, dir: "ltr", title: f.name },
     pct || fileIcon({ name: f.name, kind: f.kind }, 16), h("span", { class: "file-name" }, f.name), drop);
 }
-/** CON-304: a refused file's own line: its name and the reason. */
-const refusedLine = (f) => h("p", { class: "note bad upload-failed", dir: "auto" }, t("uploadGaveUp", { name: f.name }), " ", h("bdi", {}, f.failed));
+/** CON-304: a refused file's own line: its name and the reason, in the page's direction (a Latin name comes first). */
+const refusedLine = (f) => h("p", { class: "note bad upload-failed" }, t("uploadGaveUp", { name: f.name }), " ", h("bdi", {}, f.failed));
 /** CON-304, CON-466: beside the tiles, so nothing moves: why the files wait ("net" or "signIn") and the one thing to press. */
 function waitLine(why) {
   return h("div", { class: "attach-state" }, h("span", { class: "attach-why" }, icon(why === "net" ? "clock" : "lock", 16), t(why === "net" ? "connWait" : "signInWait")),

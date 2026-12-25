@@ -402,11 +402,13 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) for (con
   });
 }
 
-test("CON-304 the gallery shows the files of the message box in each state", async ({ page }) => {
+for (const lang of ["en", "fa"]) test(`CON-304 the gallery shows the files of the message box in each state (${lang})`, async ({ page }) => {
+  await page.addInitScript(l => localStorage.setItem("dalan.lang", l), lang);
   await page.goto("/console/#gallery");
   const box = page.locator("#gallery-attach");
   await expect(box.locator(".attach-state")).toHaveCount(2);  // the connection, the sign-in
   await expect(box.locator(".attach-held")).toHaveCount(1);
   await expect(box.locator(".tile.refused")).toHaveCount(1);
   await expect(box.locator(".note.bad")).toHaveCount(1);
+  await expect(box.locator(".note.bad")).toHaveCSS("direction", lang === "fa" ? "rtl" : "ltr");  // a Latin file name first never turns the Persian line
 });
