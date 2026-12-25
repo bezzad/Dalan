@@ -77,31 +77,42 @@ public class ConsoleSystemsTests
 
     [Fact]
     [Trait("Rule", "CON-85")]
-    public void CON82_only_the_console_site_gets_the_agents_proof_and_a_guess_is_not_it()
+    public void CON85_only_the_proof_that_dalan_gave_holds_and_a_console_with_none_refuses_all()
     {
-        var mine = new Dictionary<string, KeyValuePair<string, string>[]>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["mypc"] = [new("X-App-Key", "k")],
-        };
-        SiteEntry[] sites = [new("shop", 3000), new("mypc", 8792, null, true)];
-
-        var set = ConsoleSetup.WithProof(mine, sites);
-
-        Assert.False(set.ContainsKey("shop"));
-        Assert.Equal(["X-App-Key", AgentProof.Header], set["mypc"].Select(h => h.Key));
-        var proof = set["MYPC"].Single(h => h.Key == AgentProof.Header).Value;
-        Assert.True(AgentProof.Holds(proof));
-        Assert.Equal(64, proof.Length);
-        Assert.False(AgentProof.Holds("guess"));
-        Assert.False(AgentProof.Holds(""));
+        Assert.False(AgentProof.Holds(""));  // `dalan console serve` by hand
         Assert.False(AgentProof.Holds(new string('0', 64)));
+        try
+        {
+            AgentProof.Secret = new string('a', 64);
+            Assert.True(AgentProof.Holds(new string('a', 64)));
+            Assert.False(AgentProof.Holds("guess"));
+            Assert.False(AgentProof.Holds(""));
+            Assert.False(AgentProof.Holds(new string('0', 64)));
+        }
+        finally
+        {
+            AgentProof.Secret = "";
+        }
+
+        Assert.Equal(ConsoleProgram.ProofHeader, AgentProof.Header);
+        // CON-85, AGT-20: no site's own headers may name it.
+        Assert.Throws<AgentStopException>(() => LocalHeaders.Of([new SiteEntry("shop", 3000, new() { ["x-tunnel-proof"] = "p" })], ""));
     }
 
     [Fact]
     [Trait("Rule", "CON-463")]
     public void CON463_behind_dalan_a_reset_needs_the_agents_proof()
     {
-        Assert.True(AgentProof.FromPage("dalan", AgentProof.Secret));
+        try
+        {
+            AgentProof.Secret = new string('a', 64);
+            Assert.True(AgentProof.FromPage("dalan", AgentProof.Secret));
+        }
+        finally
+        {
+            AgentProof.Secret = "";
+        }
+
         Assert.False(AgentProof.FromPage("dalan", ""));  // another program of this computer, with a cookie it made itself
         Assert.False(AgentProof.FromPage("dalan", new string('0', 64)));
         Assert.True(AgentProof.FromPage("proxy", ""));  // the gateway's own secret was checked already

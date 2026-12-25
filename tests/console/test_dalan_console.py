@@ -7405,11 +7405,11 @@ class DalanPasskey(unittest.TestCase):
         for method, path, body, _, more in self.every_kind(h):
             with self.subTest(path=path):
                 self.refused(self.console.direct(method, path, body, more=more), "not from the local Dalan agent")
-        self.refused(self.console.direct(more={"X-Dalan-Console-Agent": "0" * 64}), "not from the local Dalan agent")
+        self.refused(self.console.direct(more={"X-Tunnel-Proof": "0" * 64}), "not from the local Dalan agent")
 
     # Rule: CON-85
     def test_a_visitors_own_proof_is_replaced(self):
-        self.assertEqual(self.console.ask(more={"X-Dalan-Console-Agent": "guess"})[0], 200)
+        self.assertEqual(self.console.ask(more={"X-Tunnel-Proof": "guess"})[0], 200)
 
     # Rule: CON-467
     def test_the_next_request_after_passkey_off_is_refused(self):

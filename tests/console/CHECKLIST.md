@@ -11,6 +11,8 @@ What the page and the PC see in `dalan console` (from the owner's tested console
 - ☑️ Disabled console: 503; `enable` refuses without a secret (proxy auth)
 - ✅ `auth dalan`: wrong forwarded host refused; a site not behind the passkey (no answer, no pass before) refuses everything [`DalanPasskey`]
 - ✅ `auth dalan`: every request needs the agent's proof and `X-Dalan-Auth-Time`; the next one after `passkey off`, another program of the same user and a console run by hand get 401; page, files, API, stream, settings and upload work with both [`DalanPasskey`] (CON-85, CON-467)
+- ✅ Contract v1 with `dalan`: first line, events, 401 for anything missing, no orphan, no proof in a log [`tests/contract/console_contract.sh`] (CON-468)
+- ✅ The port first: a second console never removes a live one's `runtime/` files [`PortFirst`] (CON-469)
 - ☑️ `auth dalan`: passkey check once a minute, 10 min grace for no answer, one check at a time
 - ☑️ `owner` pins the gateway's user; `X-Console-Auth-Time` feeds the shell's fresh-login check; `/reauth` sets a new cookie and goes to `#term`
 - ☑️ Auth failures in the audit log at most once a minute (then a count)
