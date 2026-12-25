@@ -46,7 +46,7 @@ async function api(path, body, again = false) {
   const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (loginGone(r, path)) {  // login expired (here or at the gateway)
     if (!again && await stillSignedIn()) return api(path, body, true);
-    throw r.redirected ? new Error(t("signInWait")) : callError(r, data);
+    throw r.redirected || data.error === "passkey_required" ? new Error(t("signInWait")) : callError(r, data);
   }
   if (r.status === 403 && body && !again && await freshCsrf() === "new") return api(path, body, true);
   if (S.signedOut) freshCsrf().then(() => retryNow());  // CON-466: signed in again in another tab
