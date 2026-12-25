@@ -48,6 +48,29 @@ test("CLI-145 the changelog lists only main and major releases, newest first; do
   assert.deepEqual(entries.map(entry => entry.pr), [undefined, 6, 5, undefined]);
 });
 
+test("CLI-145 a console release has no entry, and the other versions stay the same", () => {
+  const entries = changelogEntries([
+    commit("Set VERSION", ["VERSION"], "1"),
+    commit("Console: a button (#900)", ["agent/Dalan.Agent/Console/Api.cs", "tests/console/test_dalan_console.py", "tests/client-e2e/a.spec.ts", "docs/CONSOLE.md"]),
+    commit("The console program (#901)", ["agent/Dalan.Console/Main.cs", "tests/Dalan.Console.Tests/LauncherTests.cs"]),
+    commit("dalan console: the first console (#260)", ["agent/Dalan.Agent/Program.cs"]),
+    commit("Console: and the site (#902)", ["agent/Dalan.Agent/Console/Api.cs", "client/src/apps.ts"]),
+    commit("Console: and the agent (#903)", ["agent/Dalan.Agent/Console/Api.cs", "agent/Dalan.Agent/Program.cs"]),
+    commit("A site test (#904)", ["tests/client-e2e/a.spec.ts"]),
+  ]);
+  assert.deepEqual(entries.map(entry => [entry.version, entry.pr]), [["v1.6.0", 904], ["v1.5.0", 903], ["v1.4.0", 902], ["v1.0.0", undefined]]);
+});
+
+test("CLI-145 in the real history the console releases are gone and the rest keep their versions", t => {
+  let commits: ReturnType<typeof readCommits>;
+  try { commits = readCommits(new URL("../../", import.meta.url).pathname); } catch { return t.skip("no code history here"); }
+  const entries = changelogEntries(commits);
+  const version = (pr: number) => entries.find(entry => entry.pr === pr)?.version;
+  if (!commits.some(commit => commit.title.endsWith("(#798)"))) return t.skip("the history is not complete here");
+  for (const pr of [260, 264, 415, 665, 788, 794, 798]) assert.equal(version(pr), undefined, `#${pr} is listed`);
+  assert.deepEqual([262, 275, 276, 790].map(version), ["v1.114.0", "v1.123.0", "v1.124.0", "v1.443.0"]);
+});
+
 test("CLI-145 only fix words tag an entry as a fix", () => {
   for (const title of ["Fix bot icon editor: picture blocked by the CSP", "m37: owner's fixes: long press", "Header on top: header taps no longer open the plan card",
     "install.sh keeps symlinks: the server's npm was broken", "Revert the new login", "A bug in the inbox"]) assert.equal(isFix(title), true, title);
