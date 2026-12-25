@@ -250,8 +250,10 @@ A worker can signal `[[console:blocked]] assertion` for repeated related failure
 and nothing known is open: no checklist step, no pull request it opened itself, no failed or running check or run after
 the merge, no background task. A link it only mentions, and a pull request it closed, hold nothing; a study with no pull
 request ends at once. A turn that ends while such work runs outside, or that says `[[console:waiting]]` and for what,
-leaves the thread **Waiting**: not done, no `after` task starts, the main session hears it once. It holds no place of
-`thread_max` (it does no work, and one place may be all there is) and keeps its `touches` paths for `thread_wait_max`
+leaves the thread **Waiting**: not done, no `after` task starts, the main session hears it once. It frees its global and account places
+at once. Workers end the turn instead of polling CI or sleeping. A watch notice queues a continuation in the same
+session. The queue keeps all notices across restarts and checks capacity and path conflicts before sending them.
+A waiting thread keeps its `touches` paths for `thread_wait_max`
 (its branch is not merged yet); then the main session is told once that it still waits and the paths are free. The
 console wakes it when the checks of its pull request pass or fail, when it is merged or closed, and when the runs of the
 merge commit (any workflow, read with `gh run list --commit`; scheduled ones do not count) are all green or one failed; a

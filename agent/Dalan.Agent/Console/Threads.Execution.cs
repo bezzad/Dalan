@@ -94,6 +94,12 @@ static partial class Threads
                 var text = (first ? $"{Tag} You are a thread (a worker) of the main session of this project. Your task:\n"
                     : task.Bool("resume") ? $"{Tag} Go on with your task where you stopped; check what was already done before you repeat a step:\n"
                     : $"{Tag} A new task from the main session:\n") + Assignment(id, t, task);
+                if (task.Strings("wake") is { Count: > 0 } notices)
+                {
+                    var news = string.Join("\n\n", notices);
+                    text = !first && task.ContainsKey("wake_at") && !task.ContainsKey("transfer") && !task.ContainsKey("missed")
+                        ? news : text + "\n\n" + news;
+                }
                 if (first)
                 {
                     text += $"\n\nDo the whole task. When you need the owner's answer, ask it and put {Ask} on its own last line. When you are done, say in a few lines what you did. {CleanupRule}";
@@ -288,11 +294,17 @@ static partial class Threads
                     task["started"] = Sessions.Now;
                     if (reply.Length > 0) task["checkpoint"] = Cut(reply, 2000);
                     if (!error && !asked && until == null) task["result"] = Cut(reply, 2000);
-                    if (until == null) task.Remove("missed");  // this turn had them in its session
+                    if (until == null)
+                    {
+                        task.Remove("missed");
+                        task.Remove("wake");
+                    }
+                    task.Remove("wake_at");
                 });
             if (until != null)
             {
-                var task = Paused(id, k, message, worker);
+                // A failed wake already has its notices saved for the retry.
+                var task = Paused(id, k, k?.ContainsKey("wake") == true ? "" : message, worker);
                 first = t.Long("resume_tries") == 0 && t.Str("state") != "limited" && task?.Bool("limit_told") != true;  // CON-327: once per pause
                 if (first && task != null) SaveTask(id, task.Str("id"), x => x["limit_told"] = true);
                 // CON-446: with nothing to go on the thread keeps how it ended

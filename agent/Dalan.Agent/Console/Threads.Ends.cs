@@ -9,7 +9,8 @@ static partial class Threads
 {
     /// <summary>CON-478, CON-479: how a thread ends a turn (in every dispatch).</summary>
     public const string EndRule = "Your task is done only when you say so: end your last reply with " + TaskEnd.DoneMarker + " on its own line when nothing of it " +
-        "is left, also no open pull request, check, merge or release of it. While something outside is still open, end your turn with one line " +
+        "is left, also no open pull request, check, merge or release of it. Do not spend a turn waiting for CI, a merge, a server build or a release. " +
+        "No long gh run watch, gh pr checks --watch, sleep or polling loop. When only outside work remains, free your place now by ending your turn with one line " +
         TaskEnd.WaitingMarker + " and a few words for what you wait for, and set no timer: the console watches the pull requests you open and the runs after their " +
         "merge, and wakes you when they change. Close a pull request you no longer need. With neither line your task is not done.";
 
@@ -35,19 +36,49 @@ static partial class Threads
         lock (Gate) return TasksOf(Get(id)).FirstOrDefault(k => k.Str("state") == "running")?.Str("id");
     }
 
-    /// <summary>CON-482: may the PR watch tell this session of a link it has since `added`? True: now. False: later (its turn
-    /// runs, it waits for an answer or for its place). Null: never, its task was over when the link was already known.</summary>
-    internal static bool? MayTell(string sid, double added)
+    internal enum Delivery { Direct, Later, Stale, Saved }
+
+    /// <summary>CON-479, CON-482: a watch notice for a resting worker goes through the queue. Save it together with
+    /// the watch acknowledgement so a restart cannot lose it. A second notice joins the same pending dispatch.</summary>
+    internal static Delivery WatchNotice(Cfg cfg, string sid, double added, string text, Action<JsonObject> acknowledge)
     {
-        if (OfSid(Sessions.Latest(sid)) is not { } id) return true;
+        if (OfSid(Sessions.Latest(sid)) is not { } id) return Delivery.Direct;
         lock (Gate)
         {
-            if (Get(id) is not { } t) return true;
+            if (Get(id) is not { } t) return Delivery.Direct;
+            if (ShuttingDown || Judging.Contains(id)) return Delivery.Later;
             var tasks = TasksOf(t).ToList();
-            if (tasks.Any(k => k.Str("state") == "running")) return !Judging.Contains(id) && (Resting(t) || t.Str("state") == "limited");
-            if (tasks.Any(k => k.Str("state") == "queued")) return false;
-            return EndedAt(t) is { } ended && added <= ended ? null : true;
+            var task = tasks.FirstOrDefault(k => k.Str("state") == "running");
+            if (task == null)
+            {
+                task = tasks.FirstOrDefault(k => k.Str("state") == "queued");
+                if (task == null) return EndedAt(t) is { } ended && added <= ended ? Delivery.Stale : Delivery.Direct;
+                if (!task.Bool("resume")) return Delivery.Later;
+            }
+            else if (!Resting(t) && t.Str("state") != "limited") return Delivery.Later;
+
+            Store.Update(d =>
+            {
+                var thread = d.O("threads").O(id);
+                var k = TasksOf(thread).First(x => x.Str("id") == task.Str("id"));
+                if (Resting(thread)) QueueWake(thread, k);
+                if (k["wake"] is not JsonArray notices) k["wake"] = notices = [];
+                notices.Add((JsonNode)text);
+                thread["updated"] = Sessions.Now;
+                acknowledge(d);
+            });
         }
+        Changed(id);
+        Schedule(cfg);
+        return Delivery.Saved;
+    }
+
+    static void QueueWake(JsonObject thread, JsonObject task)
+    {
+        task["state"] = "queued";
+        task["resume"] = true;
+        task["wake_at"] = Sessions.Now;  // age from this wake, so repeated waits cannot outrank older ready work forever
+        thread["state"] = "queued";
     }
 
     /// <summary>When a thread's last task was over by a done, a cancel or a stop by hand; null when it was not.</summary>
@@ -61,16 +92,40 @@ static partial class Threads
         lock (Gate) return Get(id) is { } t && EndedAt(t) is { } ended && added <= ended;
     }
 
-    /// <summary>CON-479: a background task ended and Claude goes on by itself: a waiting thread works again. The lease of its
-    /// task ("" when it runs none).</summary>
-    public static string WokeUp(string id)
+    /// <summary>CON-479: Claude starts a turn on its own when a background task ends. Keep the existing lease
+    /// only if its place is available. Null tells the chat to interrupt that turn and let the queue resume it.</summary>
+    public static string? WokeUp(Cfg cfg, string id)
     {
-        string lease;
+        if (!Resting(Get(id)))
+        {
+            if (TasksOf(Get(id)).Any(k => k.Str("state") == "queued" && k.ContainsKey("wake_at"))) return null;
+            return LeaseOf(id);
+        }
+        cfg = Cfg.Load();
+        var pool = QuotaPool.Snapshot(cfg, Routing.Catalog(cfg, cacheSec: (int)cfg.Raw.Long("route_catalog_cache")));
+        string? lease;
         lock (Gate)
         {
             lease = LeaseOf(id);
-            if (lease.Length == 0 || !Resting(Get(id))) return lease;
-            Note(id, "working", publish: false);
+            if (Get(id) is not { } t || !Resting(t) || lease.Length == 0) return lease;
+            var task = TasksOf(t).First(k => k.Str("lease") == lease);
+            var active = AllTasks().Where(x => x.Id != id && x.Task.Str("state") == "running").ToList();
+            var (count, paid) = Reservations(cfg, pool, DateTimeOffset.Now, active);
+            var spec = TaskSpec.FromJson(task["spec"]);
+            var model = new Candidate(task.Str("model"), task.Str("engine"), task.Str("effort"));
+            var room = task.Bool("free") || paid < pool.Limit && pool.Eligible(model, task.Str("account"), "", true, false,
+                spec.Workload == "large" || spec.Scope == "large", false).Any();
+            if (count < cfg.ThreadSlots && room && !Conflict(t, task, active)) Note(id, "working", publish: false);
+            else
+            {
+                Save(id, thread =>
+                {
+                    var k = TasksOf(thread).First(x => x.Str("id") == task.Str("id"));
+                    QueueWake(thread, k);
+                    k["wake"] = new JsonArray("Your background work ended. Check its result and continue your task.");
+                });
+                lease = null;
+            }
         }
         Changed(id);
         return lease;

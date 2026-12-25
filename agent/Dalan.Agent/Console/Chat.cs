@@ -118,6 +118,7 @@ sealed partial class Chat : Hub
     bool orchestrator;        // CON-122: this Claude was told it is the orchestrator (threads on, not a thread)
     bool codexLead;           // CON-311: this chat's Codex was told it is the orchestrator
     bool threadTurn, asked;   // CON-123, CON-125: a thread's turn runs; its reply asked the owner
+    bool deferredWake;  // CON-479: interrupting an unsolicited turn until the queue can give it a place
     bool selfTurn;            // CON-446: this turn of a thread Claude started by itself (a background task ended)
     TaskEnd.Ending ended;        // CON-478, CON-479: what the thread's last reply said about its end
     IReadOnlyList<string> background = [];  // CON-479: the live background tasks of this Claude
@@ -531,7 +532,13 @@ sealed partial class Chat : Hub
             {
                 (selfTurn, asked, lastReply, marks, turnText, ended) = (true, false, "", "", "", default);
                 ClearFileResults();
-                lease = Threads.WokeUp(ThreadId);
+                if (Threads.WokeUp(cfg, ThreadId) is not { } dispatch)
+                {
+                    deferredWake = true;
+                    Interrupt("thread queue");
+                    return;
+                }
+                lease = dispatch;
             }
             Emit(State(true));
         }
@@ -701,6 +708,7 @@ sealed partial class Chat : Hub
     void OnResult(JsonObject o)
     {
         Busy = false;
+        if (deferredWake) { deferredWake = false; Resume.Poke(); }
         lastTurn = Sessions.Now;
         compactWhy = null;
         var w = o.O("modelUsage").Select(kv => kv.Value.Long("contextWindow")).DefaultIfEmpty(0).Max();

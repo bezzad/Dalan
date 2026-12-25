@@ -120,18 +120,23 @@ static partial class PrWatch
                     continue;
                 }
                 if (fresh && !own && state is "success" or "failure") Change(sid, repo, n, x => x["said"] = state);  // the AI just saw it: no message for the first look
-                var may = Threads.MayTell(sid, p.Num("added"));  // CON-482; then as the store has it: the end of a turn reads it too
-                if (may == false || Entry(sid, repo, n) is not { } last) continue;
+                if (Entry(sid, repo, n) is not { } last) continue;
                 state = last.Str("state");
                 var news = Told.Contains(state) && last.Str("said") != state ? Message(repo, n, last.Str("title"), state, last.A("failed")) : "";
                 var (runs, key, bad) = own && state == "merged" && news.Length == 0 ? RunsNews(cfg, last) : ("", "", "");
                 if (news.Length + runs.Length == 0) continue;
-                if (may == null) Change(sid, repo, n, x => x["said"] = state);
-                else if (Chat.Tell(cfg, sid, news.Length > 0 ? news : runs))
+                var text = news.Length > 0 ? news : runs;
+                void Acknowledge(JsonObject x) { if (news.Length > 0) x["said"] = state; else x["runs_said"] = key; }
+                var delivery = Threads.WatchNotice(cfg, sid, p.Num("added"), text, d =>
+                    Acknowledge(d.O("pr_watch").A(sid).OfType<JsonObject>().First(x => x.Str("repo") == repo && x.Long("n") == n)));
+                if (delivery == Threads.Delivery.Later) continue;
+                if (delivery == Threads.Delivery.Saved) Chat.Notice(sid, Event(sid));
+                else
                 {
-                    Change(sid, repo, n, x => { if (news.Length > 0) x["said"] = state; else x["runs_said"] = key; });
-                    if (bad.Length > 0) Threads.RunFailed(cfg, sid, bad);
+                    if (delivery == Threads.Delivery.Direct && !Chat.Tell(cfg, sid, text)) continue;
+                    Change(sid, repo, n, Acknowledge);
                 }
+                if (bad.Length > 0 && delivery != Threads.Delivery.Stale) Threads.RunFailed(cfg, sid, bad);
             }
         }
     }
