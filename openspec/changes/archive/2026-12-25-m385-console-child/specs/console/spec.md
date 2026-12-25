@@ -75,8 +75,8 @@ and `list` SHALL print the data folder, so a store of another user or folder is 
 The agent SHALL make a random secret at each start of the console, keep it only in memory, give it to the console
 only through its stdin (AGT-38), and add it as the header `X-Tunnel-Proof` to every request it forwards to its
 console site (replacing one a visitor sent); it SHALL add it to no other site. With `auth dalan`, only a loopback
-request with that header SHALL count as from the local agent, on every system. So a console run by hand in its own
-process (`dalan console serve`), which has no secret, SHALL refuse every request there.
+request with that header SHALL count as from the local agent, on every system. A console run by hand has no secret
+and SHALL refuse every request.
 
 #### Scenario: A visitor's own header
 - **WHEN** a visitor sends `X-Tunnel-Proof: guess`

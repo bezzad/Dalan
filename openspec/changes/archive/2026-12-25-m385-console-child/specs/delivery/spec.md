@@ -18,7 +18,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: DEL-14 Checks by changed area
-`pr-checks` SHALL run only the parts the branch changes against main: Web (`client/`, `ui/`, `tests/client-e2e/`, `VERSION`), Server (`src/`, .NET tests and build files), Agent (`agent/`, `tests/console/`, `tests/contract/`, and `src/Sites/` too, for the contract test of DEL-22), and always Specs and scripts. Docs, scripts and other workflows add no part; any other file SHALL run every part. A change of a .NET test project with no other part SHALL run only that project's group (Relay's test app also runs the Telegram tests).
+`pr-checks` SHALL run only the parts the branch changes against main: Web (`client/`, `ui/`, `tests/client-e2e/`, `VERSION`), Server (`src/`, .NET tests and build files), Agent (`agent/`, `tests/console/`, `tests/contract/`, and `src/Sites/` too: DEL-22), and always Specs and scripts. Docs, scripts and other workflows add no part; any other file SHALL run every part. A change of a .NET test project with no other part SHALL run only that project's group (Relay also runs Telegram's).
 
 #### Scenario: Only the client
 - **WHEN** `pr-checks` runs for a branch that changes only `client/src/pages/not-found.ts`
