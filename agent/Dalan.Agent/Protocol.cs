@@ -87,10 +87,13 @@ public sealed record SiteEntry(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Host = null);
 
 /// <summary>AGT-02: the config file. AGT-22: <see cref="Proxy"/>, the proxy to reach Dalan through (http://, socks5://).
-/// AGT-39: <see cref="ConsoleTimes"/>.</summary>
+/// AGT-39: <see cref="ConsoleTimes"/>. AGT-45: <see cref="ConsoleOutside"/>, the switch of the console from its own repository (null:
+/// this version's default), and <see cref="ConsoleOutsideOptions"/>.</summary>
 public sealed record AgentConfig(
     string? Server, string? Key, List<SiteEntry> Sites, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Proxy = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ConsoleTimes? ConsoleTimes = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ConsoleTimes? ConsoleTimes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ConsoleOutside = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OutsideOptions? ConsoleOutsideOptions = null)
 {
     public static AgentConfig Empty => new(null, null, []);
 }

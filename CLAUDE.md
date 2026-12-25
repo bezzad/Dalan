@@ -69,7 +69,7 @@ openspec/                          specs and changes
 4. Every limit, expiry, size and domain is configuration the admin can change. Never hard-code. Starting values: `docs/DESIGN.md` section 18; use them as defaults without asking (owner, 2026-11-16) and list every new setting in the milestone summary.
 5. A bot never receives a user's phone number.
 6. Production: one self-contained binary under systemd, built by the server itself from main (`dalan-pull.timer`, OPS-16). Only as a fallback: a deploy over SSH from the owner's PC or from a CI run started by hand. No Docker on the Iran server (Docker is fine locally).
-7. The running product loads nothing from a foreign host: no CDN fonts, scripts or analytics.
+7. The running product loads nothing from a foreign host: the server, every page of the site and the gate pages make no request to one (no CDN fonts, scripts or analytics). A program a person installs on their own computer is not part of the running product: `dalan run` gets the console from the signed releases of `github.com/bezzad/console`, on that computer only, and only for a person who uses the console (AGT-42; off by default, AGT-45). `dalan` itself still comes only from Dalan (AGT-10, AGT-26, AGT-29).
 8. Security from day one: slow password hashing, hashed bot tokens, rate limits on every public endpoint, proof of work before each SMS, audit log.
 9. Spec first: change the rule in an OpenSpec change, owner reviews, write the failing test (tag it with the rule ID), then the code. Archive the change when the milestone is done.
 10. Always use the latest stable version of every tool and package; check the real version, do not trust memory.

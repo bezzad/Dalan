@@ -10,6 +10,12 @@ public sealed class Updater(HttpClient server, string folder, string fileName, T
 {
     public string PublicKey { get; init; } = ReleaseManifest.PublicKey;
 
+    /// <summary>AGT-40: the download door this updater asks.</summary>
+    public string Door { get; init; } = "/downloads/";
+
+    /// <summary>AGT-44: false for a release that is not for this computer now; it then counts as not newer.</summary>
+    public Func<string, bool> Wanted { get; init; } = _ => true;
+
     /// <summary>AGT-28: the last download failed a check (signature, missing file, hash): a <c>failure</c>, not "nothing newer".</summary>
     public bool Failed { get; private set; }
 
@@ -33,8 +39,8 @@ public sealed class Updater(HttpClient server, string folder, string fileName, T
         Failed = false;
         Progress?.Invoke("checking", "", -1);
         Say("Reading the newest release from Dalan ...");
-        var manifest = await server.GetByteArrayAsync("/downloads/manifest.json", cancellationToken);
-        var signature = await server.GetByteArrayAsync("/downloads/manifest.sig", cancellationToken);
+        var manifest = await server.GetByteArrayAsync($"{Door}manifest.json", cancellationToken);
+        var signature = await server.GetByteArrayAsync($"{Door}manifest.sig", cancellationToken);
         if (ReleaseManifest.Verify(manifest, signature, PublicKey) is not { } release)
         {
             Say("The release's signature is wrong: nothing was installed.");
@@ -42,7 +48,7 @@ public sealed class Updater(HttpClient server, string folder, string fileName, T
             return null;
         }
 
-        if (!AgentVersion.IsOlder(current, release.Version))
+        if (!AgentVersion.IsOlder(current, release.Version) || !Wanted(release.Version))
         {
             Say($"Already up to date: version {AgentVersion.Of(current)} is the newest.");
             return null;
@@ -60,7 +66,7 @@ public sealed class Updater(HttpClient server, string folder, string fileName, T
         var file = Path.Combine(folder, Launcher.Safe(release.Version), fileName);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var download = file + ".download";
-        using (var response = await server.GetAsync($"/downloads/{FileName}", HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+        using (var response = await server.GetAsync($"{Door}{FileName}", HttpCompletionOption.ResponseHeadersRead, cancellationToken))
         {
             response.EnsureSuccessStatusCode();
             await using var stream = File.Create(download);

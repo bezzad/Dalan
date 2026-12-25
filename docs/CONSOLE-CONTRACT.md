@@ -50,3 +50,14 @@ A new field is optional and an old one is never removed. A side that sees anothe
 ## Times
 
 Seconds. `dalan.json`: `"console_times": {"first_wait": 1, "max_wait": 30, "stop_wait": 8, "busy_wait": 15}`, the pause before a new start and its most, the time to end, the time to answer `ask` (no answer is busy). The console: `port_wait` 15 (a port still in use), `stop_wait` 8 (its chats' time to close). Keep `stop_wait` under 10: the launcher ends everything then.
+
+## The console from outside (AGT-42 to AGT-45)
+
+`console_outside` in `dalan.json` turns it on; without it, it is off. Then `dalan run`:
+
+1. reads `latest/download/manifest.json` and `.sig` of `github.com/bezzad/console`, checks one of the console's two keys, a higher full version and `contract`, downloads this system's file, checks its SHA-256 and runs `console version`. Nothing else is ever run. Closed: again after `retry_wait`.
+2. waits until the running console is not `busy`, ends it, copies `store`, `key` and `audit.sealed` to `before-outside` in the console's folder, and starts `console-versions/<version>/console start --tunnel` with a new proof.
+3. goes back to the console inside it when there is no `ready` in `ready_wait`, or `crashes` crashes in short runs, and leaves that version alone for `failed_wait`.
+4. looks at the v3 door for a `dalan` 3.x while the outside console is ready.
+
+`console_outside_options` (seconds): `address`, `retry_wait` 3600, `download_wait` 600, `version_wait` 30, `ready_wait` 60, `crashes` 3, `failed_wait` 86400, `check_wait` 30. `dalan console outside` shows the state, `dalan console outside on` and `off` are the switch. The notes are in `console-bridge`, next to `versions`.

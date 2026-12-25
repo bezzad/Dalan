@@ -7704,6 +7704,12 @@ class ConsoleBehindDalan:
             subprocess.run([*CMD, *args], env=self.env, capture_output=True, check=True)
         self.agent = subprocess.Popen([BIN, "run"], env=self.env, cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait_port(self.port)
+        # The port opens a moment before the console's "ready" reaches the agent, which answers 502 itself until then (AGT-38).
+        end = time.monotonic() + 20
+        while self.ask()[0] == 502:
+            if time.monotonic() > end:
+                raise AssertionError("the agent never opened the console's site")
+            time.sleep(0.05)
 
     def close(self):
         self.agent.terminate()
