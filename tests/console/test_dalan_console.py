@@ -7451,6 +7451,41 @@ class DalanPasskey(unittest.TestCase):
             srv.wait(10)
 
 
+class PortFirst(unittest.TestCase):
+    """A second console on the same folder and port changes nothing of the first one's."""
+
+    # Rule: CON-469
+    def test_a_second_console_never_removes_the_files_of_a_running_one(self):
+        env, port = {**ENV, "DALAN_CONSOLE_HOME": str(TMP / "port-first")}, free_port()
+        for args in (["init"], ["enable"], ["port", str(port)]):
+            subprocess.run([*CMD, *args], env=env, capture_output=True, check=True)
+        first = subprocess.Popen([*CMD, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            wait_port(port)
+            live = TMP / "port-first" / "runtime" / "settings-live.json"  # what a running Claude reads (its account's token)
+            live.parent.mkdir(exist_ok=True)
+            live.write_text("{}")
+            second = subprocess.run([*CMD, "serve"], env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(second.returncode, 2, second.stdout + second.stderr)
+            self.assertIn("cannot listen", second.stderr)
+            self.assertTrue(live.exists(), "the second console removed a live file")
+        finally:
+            first.terminate()
+            first.wait(10)
+        # Its own old files go once it has the port.
+        third = subprocess.Popen([*CMD, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            wait_port(port)
+            for _ in range(100):
+                if not live.exists():
+                    break
+                time.sleep(0.05)
+            self.assertFalse(live.exists())
+        finally:
+            third.terminate()
+            third.wait(10)
+
+
 class Setup(unittest.TestCase):
     """`dalan console setup` against a fake Dalan, then `dalan run` serving the console (CON-28, CON-29)."""
 

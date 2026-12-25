@@ -12,6 +12,7 @@
 # Rule: DEL-19
 # Rule: DEL-20
 # Rule: DEL-21
+# Rule: DEL-22
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps by itself for each pull request.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -203,7 +204,15 @@ job build | grep -qF 'npm test' || fail "a pull request with code does not run t
 [ "$(parts .github/workflows/pr-checks.yml)" = "web=true server=true agent=true " ] || fail "a change of pr-checks does not run every part"
 [ "$(parts scripts/publish.sh)" = "web=false server=true agent=false " ] || fail "a change of the release build is not Server"
 [ "$(parts tests/console/test_dalan_console.py)" = "web=false server=false agent=true " ] || fail "the console tests are not Agent"
+[ "$(parts tests/contract/console_contract.py)" = "web=false server=false agent=true " ] || fail "the contract test is not Agent"
+[ "$(parts src/Sites/Dalan.Sites/Proxy/SiteProxy.cs)" = "web=false server=true agent=true " ] || fail "a change of the sites service does not run the contract test"
 echo "PASS DEL-14 pr-checks runs only the changed parts"
+
+# DEL-22: the contract test runs by itself: for each pull request with an agent, and on every system of the release that runs its file.
+job agent | grep -qF 'bash tests/contract/console_contract.sh agent-out/dalan "agent-out/dalan console"' || fail "pr-checks does not run the contract test"
+awk '/^    steps: &build/ { on = 1 } on && /upload-artifact/ { exit } on' "$release" | grep -qF 'bash tests/contract/console_contract.sh' ||
+  fail "agent-release does not run the contract test before it keeps the file"
+echo "PASS DEL-22 the contract test runs in pr-checks and in the agent release"
 
 # DEL-20: the agent is built on its own machine next to the build; packages and the browser come from a cache.
 job build | grep -qF 'agent_smoke_test.sh' && fail "the build waits for the agent"
