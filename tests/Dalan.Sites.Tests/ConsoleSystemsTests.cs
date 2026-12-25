@@ -96,4 +96,14 @@ public class ConsoleSystemsTests
         Assert.False(AgentProof.Holds(""));
         Assert.False(AgentProof.Holds(new string('0', 64)));
     }
+
+    [Fact]
+    [Trait("Rule", "CON-463")]
+    public void CON463_behind_dalan_a_reset_needs_the_agents_proof()
+    {
+        Assert.True(AgentProof.FromPage("dalan", AgentProof.Secret));
+        Assert.False(AgentProof.FromPage("dalan", ""));  // another program of this computer, with a cookie it made itself
+        Assert.False(AgentProof.FromPage("dalan", new string('0', 64)));
+        Assert.True(AgentProof.FromPage("proxy", ""));  // the gateway's own secret was checked already
+    }
 }

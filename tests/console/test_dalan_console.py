@@ -23,6 +23,7 @@ import time
 import unittest
 import urllib.parse
 import urllib.request
+import uuid
 import zipfile
 import zlib
 from pathlib import Path
@@ -6314,6 +6315,284 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             self.post("/api/settings", {"codex_usage_timeout": 15})
             for n in ("qh", "qs", "qn"):
                 self.post("/api/codex-accounts/remove", {"name": n})
+
+    # -- CON-460 to CON-463: the free resets of a Codex account; the fake Codex, never a real reset -------------------------------------
+    CONSUME = "account/rateLimitResetCredit/consume"
+
+    def with_resets(self, count, credits, used=62, **more):
+        """A quota.json: 5 hours at `used`, the week at 40, and the free resets as Codex gives them."""
+        w = self.window
+        result = {"rateLimitsByLimitId": {"codex": {"primary": w(300, used, 2000000000), "secondary": w(10080, 40, 2000500000)}}}
+        if count != "none":
+            result["rateLimitResetCredits"] = {"availableCount": count, "credits": credits}
+        return {"result": result, **more}
+
+    @staticmethod
+    def credit(cid, at, **more):
+        return {"id": cid, "resetType": "codexRateLimits", "status": "available", "grantedAt": 1781654400, "expiresAt": at, "title": "Private title", "description": None, **more}
+
+    def codex_account(self, name):
+        self.assertEqual(self.post("/api/codex-accounts/add", {"name": name, "way": "key", "key": "sk-proj-" + (name * 30)[:30]})[0], 200)
+        self.addCleanup(self.post, "/api/codex-accounts/remove", {"name": name})
+
+    def consumed(self):
+        """The params of every consume the fake Codex got."""
+        return [x["params"] for x in codex_log() if x.get("rpc") == self.CONSUME]
+
+    def notices(self):
+        status, _, data = self.req("GET", "/api/codex-resets", self.login()[0])
+        self.assertEqual(status, 200, data)
+        return json.loads(data)["notices"]
+
+    # Rule: CON-460
+    def test_the_codex_read_keeps_the_free_resets(self):
+        self.codex_account("rs")
+        now = int(time.time())
+        first = now + 7200
+        self.quota("rs", self.with_resets(2, [self.credit("RateLimitResetCredit_b", now + 90000), self.credit("RateLimitResetCredit_a", first),
+                                              self.credit("gone", now + 60, status="redeemed"), self.credit("odd", now + 70, resetType="unknown"),
+                                              self.credit("old", now - 60), "not an object", {"id": 5}]))
+        (TMP / "codex.log").write_text("")
+        got = self.codex_usage()["rs"]
+        self.assertEqual(got.get("resets", {}).get("count"), 2)
+        self.assertEqual(datetime.fromisoformat(got["resets"]["expires_at"]).timestamp(), first)
+        self.assertEqual(set(got["resets"]), {"count", "expires_at", "redeem"})
+        self.assertIs(got["resets"]["redeem"], True)
+        self.assertEqual((got["five_hour"]["used"], got["seven_day"]["used"]), (62, 40))
+        for secret in ("RateLimitResetCredit", "Private title"):
+            self.assertNotIn(secret, json.dumps(got))
+        reads = [x["params"] for x in codex_log() if x.get("rpc") == "account/rateLimits/read" and x["home"].endswith("/rs")]
+        self.assertEqual(reads, [{"excludeResetCreditDetails": True}, {"excludeResetCreditDetails": False}])
+        self.assertEqual(self.consumed(), [])  # looking never uses one
+
+    # Rule: CON-460
+    def test_missing_or_odd_free_resets_never_break_the_quota(self):
+        self.codex_account("rs")
+        now = int(time.time())
+        reads = lambda: len([x for x in codex_log() if x.get("rpc") == "account/rateLimits/read" and x["home"].endswith("/rs")])
+        for count, credits in (("none", None), (0, []), (None, None), ("2", None), (-1, None), (1.5, None)):
+            self.quota("rs", self.with_resets(count, credits))
+            (TMP / "codex.log").write_text("")
+            got = self.codex_usage()["rs"]
+            self.assertNotIn("resets", got, count)
+            self.assertEqual((got["five_hour"]["used"], reads()), (62, 1), count)
+        for credits in (None, [], [self.credit("x", None)], [self.credit("x", "soon")], [self.credit("x", 10 ** 17)], "odd"):
+            self.quota("rs", self.with_resets(1, credits))
+            got = self.codex_usage()["rs"]
+            self.assertEqual((got.get("resets"), got["five_hour"]["used"]), ({"count": 1, "redeem": True}, 62), credits)
+        good = [self.credit("x", now + 7200)]
+        self.quota("rs", self.with_resets(1, good, details="error"))
+        self.assertEqual(self.codex_usage()["rs"]["resets"], {"count": 1, "redeem": True})
+        self.post("/api/settings", {"codex_usage_timeout": 3})
+        try:
+            self.quota("rs", self.with_resets(1, good, details="hang"))
+            got = self.codex_usage()["rs"]
+            self.assertEqual((got["resets"], got["seven_day"]["used"], "stale" in got), ({"count": 1, "redeem": True}, 40, False))
+            # old numbers say nothing about the resets of now
+            self.quota("rs", self.with_resets(1, good))
+            self.assertIn("expires_at", self.codex_usage()["rs"]["resets"])
+            self.quota("rs", {"mode": "hang"})
+            got = self.codex_usage()["rs"]
+            self.assertEqual((got["stale"], got["five_hour"]["used"], "resets" in got), (True, 62, False))
+        finally:
+            self.post("/api/settings", {"codex_usage_timeout": 15})
+        # an expiry that passes takes the line away and is read again
+        self.quota("rs", self.with_resets(1, [self.credit("x", int(time.time()) + 3)]))
+        self.assertIn("resets", self.codex_usage()["rs"])
+        self.quota("rs", self.with_resets(0, []))
+        time.sleep(3.5)
+        self.assertNotIn("resets", self.codex_usage(fresh=False)["rs"])
+
+    # Rule: CON-462
+    def test_a_free_reset_is_told_once_before_it_expires(self):
+        st = self.state()
+        self.assertEqual(st.get("codex_reset_notice"), 24)
+        for bad in (-1, 721, 1.5, "24"):
+            self.assertEqual(self.post("/api/settings", {"codex_reset_notice": bad})[0], 400, bad)
+        self.codex_account("rs")
+        now = int(time.time())
+        self.addCleanup(self.post, "/api/settings", {"codex_reset_notice": 24, "codex_reset_check": 900})
+        self.assertEqual(self.post("/api/settings", {"codex_reset_check": 60})[0], 200)
+        mine = lambda: [n for n in self.notices() if n["name"] == "rs"]
+        self.quota("rs", self.with_resets(3, [self.credit("a", now + 30 * 3600), self.credit("b", now + 20 * 3600), self.credit("c", now + 10 * 3600)]))
+        self.codex_usage()
+        got = mine()
+        self.assertEqual(len(got), 1)
+        self.assertEqual((got[0]["count"], datetime.fromisoformat(got[0]["expires_at"]).timestamp()), (2, now + 10 * 3600))
+        self.assertEqual(len(got[0]["keys"]), 2)
+        self.assertEqual(mine(), got)  # until it is closed
+        self.assertEqual(self.post("/api/codex-resets/seen", {"keys": got[0]["keys"]})[0], 200)
+        self.assertEqual(mine(), [])
+        # kept on the PC, also after a reload; the third reset has its own notice when its time comes
+        self.post("/api/restart", {})
+        self.codex_usage()
+        self.assertEqual(mine(), [])
+        self.assertEqual(self.post("/api/settings", {"codex_reset_notice": 40})[1]["codex_reset_notice"], 40)
+        got = mine()
+        self.assertEqual([(n["count"], len(n["keys"])) for n in got], [(1, 1)])
+        self.assertEqual(self.post("/api/codex-resets/seen", {"keys": "x"})[0], 400)
+        self.assertEqual(self.post("/api/codex-resets/seen", {"keys": ["never-given"]})[0], 200)
+        self.assertEqual(mine(), got)
+        # 0: no notice and no read for it
+        self.post("/api/settings", {"codex_reset_notice": 0})
+        (TMP / "codex.log").write_text("")
+        self.assertEqual(self.notices(), [])
+        self.assertEqual(codex_log(), [])
+        self.assertEqual(self.consumed(), [])
+
+    # Rule: CON-462
+    def test_the_notice_reads_the_quota_only_now_and_then(self):
+        self.codex_account("rs")
+        self.quota("rs", self.with_resets(1, [self.credit("n", int(time.time()) + 3600)]))
+        self.assertEqual([n["name"] for n in self.notices() if n["name"] == "rs"], ["rs"])  # read for it, with no menu open
+        (TMP / "codex.log").write_text("")
+        self.notices(); self.notices()
+        self.assertEqual([x for x in codex_log() if x.get("rpc") and x["home"].endswith("/rs")], [])
+
+    def use_reset(self, name, press, **more):
+        status, r = self.post("/api/codex-accounts/reset", {"name": name, "press": press, "confirm": True, **more})
+        self.assertEqual(status, 200, r)
+        return r
+
+    # Rule: CON-463
+    def test_one_press_uses_one_free_reset(self):
+        self.codex_account("rs")
+        now = int(time.time())
+        two = [self.credit("a", now + 7200), self.credit("b", now + 9000)]
+        self.quota("rs", self.with_resets(2, two, after=self.with_resets(1, two[1:], used=0)["result"]))
+        self.assertEqual(self.codex_usage()["rs"]["resets"]["count"], 2)
+        press = str(uuid.uuid4())
+        (TMP / "codex.log").write_text("")
+        self.assertEqual(self.use_reset("rs", press), {"outcome": "reset"})
+        self.assertEqual(self.consumed(), [{"idempotencyKey": press}])
+        rows = [x for x in codex_log() if x.get("rpc") == self.CONSUME]
+        self.assertTrue(rows[0]["home"].endswith("/codex/rs"))  # on the account's own sign-in
+        for _ in range(40):  # the old numbers are gone at once, read again on the next look
+            got = self.codex_usage(fresh=False)["rs"]
+            if "error" not in got:
+                break
+            time.sleep(0.25)
+        self.assertEqual((got["five_hour"]["used"], got["resets"]["count"]), (0, 1))
+        # the same request again (a relay's retry): the same key, never a new one
+        self.quota("rs", self.with_resets(1, two[1:], consume="alreadyRedeemed"))
+        self.assertEqual(self.use_reset("rs", press), {"outcome": "alreadyRedeemed"})
+        self.assertEqual([c["idempotencyKey"] for c in self.consumed()], [press, press])
+        self.assertIn('"codex_reset"', cli("audit", "50")[1])
+        self.assertNotIn(press, cli("audit", "50")[1])
+
+    # Rule: CON-463
+    def test_an_unknown_end_keeps_its_key(self):
+        self.codex_account("rs")
+        good = [self.credit("a", int(time.time()) + 7200)]
+        presses = [str(uuid.uuid4()) for _ in range(5)]
+        self.post("/api/settings", {"codex_usage_timeout": 3})
+        try:
+            (TMP / "codex.log").write_text("")
+            for n, said in enumerate(("hang", "error", "a new word")):
+                self.quota("rs", self.with_resets(1, good, consume=said))
+                r = self.use_reset("rs", presses[n])
+                self.assertEqual(r["outcome"], "unknown", said)
+                self.assertNotIn("chatgpt.com", json.dumps(r))  # never Codex's own message
+                self.post("/api/restart", {})
+            self.quota("rs", self.with_resets(1, good, consume="nothingToReset"))
+            self.assertEqual(self.use_reset("rs", presses[3]), {"outcome": "nothingToReset"})
+            self.assertEqual([c["idempotencyKey"] for c in self.consumed()], [presses[0]] * 4)
+            self.quota("rs", self.with_resets(1, good, consume="noCredit"))  # the end was known: a new press, a new key
+            self.assertEqual(self.use_reset("rs", presses[4]), {"outcome": "noCredit"})
+            self.assertEqual(self.consumed()[-1]["idempotencyKey"], presses[4])
+        finally:
+            self.post("/api/settings", {"codex_usage_timeout": 15})
+
+    # Rule: CON-463
+    def test_two_presses_at_once_send_one_consume(self):
+        self.codex_account("rs")
+        self.quota("rs", self.with_resets(2, None, consume_delay=2))
+        (TMP / "codex.log").write_text("")
+        got = []
+        th = threading.Thread(target=lambda: got.append(self.use_reset("rs", str(uuid.uuid4()))))
+        th.start()
+        end = time.time() + 10
+        while not self.consumed() and time.time() < end:
+            time.sleep(0.05)
+        self.assertEqual(self.use_reset("rs", str(uuid.uuid4())), {"outcome": "busy"})
+        th.join()
+        self.assertEqual((got, len(self.consumed())), ([{"outcome": "reset"}], 1))
+
+    # Rule: CON-463
+    def test_only_the_signed_in_page_with_a_confirm_uses_a_reset(self):
+        self.codex_account("rs")
+        self.quota("rs", self.with_resets(1, [self.credit("a", int(time.time()) + 7200)]))
+        (TMP / "codex.log").write_text("")
+        path, press = "/api/codex-accounts/reset", str(uuid.uuid4())
+        body = {"name": "rs", "press": press, "confirm": True}
+        h, csrf = self.login()
+        self.assertEqual(self.post(path, body, h, "wrong")[0], 403)
+        self.assertEqual(self.post(path, body, self.gw(), csrf)[0], 401)
+        self.assertEqual(self.post(path, body, {"Cookie": h["Cookie"]}, csrf)[0], 401)
+        for bad in ({"confirm": False}, {"confirm": "true"}, {"press": ""}, {"press": "x"}, {"name": "nobody"}, {"name": "pc"}):
+            self.assertEqual(self.post(path, {**body, **bad})[0], 400, bad)
+        self.assertEqual(self.req("GET", path + "?name=rs&confirm=true&press=" + press, h)[0], 404)
+        # what a main session writes never uses one
+        lines = [f"[[console:{word}]] " + json.dumps(body) for word in ("reset", "redeem", "limit-reset")]
+        s, _, _ = self.chat(cwd=str(WORK), project="work", account="pc", engine="claude")
+        try:
+            s.until(lambda e: e.get("t") == "state")
+            s.send({"t": "send", "id": "r1", "text": self.say("Now.", *lines, self.control("rs", "reset"))})
+            s.until(lambda e: e.get("t") == "done")
+            time.sleep(1)
+        finally:
+            s.send({"t": "close"}); s.close()
+        self.assertEqual(self.consumed(), [])
+
+    # Rule: CON-463
+    # Rule: CON-464
+    def test_nothing_else_in_the_agent_can_use_a_reset(self):
+        code = {f.name: f.read_text() for f in (HERE.parent.parent / "agent").rglob("*") if f.suffix in (".cs", ".js") and not {"bin", "obj", "vendor"} & set(f.parts)}
+        have = lambda text: sorted(n for n, c in code.items() if text in c)
+        self.assertEqual(have(self.CONSUME), ["CodexResets.cs"])
+        self.assertEqual(have("CodexResets.Redeem("), ["Api.cs"])
+        self.assertEqual(code["Api.cs"].count("CodexResets.Redeem("), 1)
+        for claude in ("cedar_ember", "resets_left", "reset_rate_limits", "limit-reset"):  # nothing of Claude's offer
+            self.assertEqual(have(claude), [], claude)
+
+    # Rule: CON-463
+    def test_an_older_codex_has_no_reset_to_press(self):
+        self.codex_account("rs")
+        self.quota("rs", self.with_resets(1, None))
+        old = TMP / "codex-old"
+        touch = lambda: os.utime(TMP / "bin" / "codex")  # another Codex was installed: its file is new
+        old.write_text(""); touch()
+        try:
+            self.assertEqual(self.codex_usage()["rs"]["resets"], {"count": 1, "redeem": False})
+            (TMP / "codex.log").write_text("")
+            self.assertEqual(self.use_reset("rs", str(uuid.uuid4())), {"outcome": "refused", "why": "unsupported"})
+            self.assertEqual(codex_log(), [])
+        finally:
+            old.unlink(); touch()
+        self.assertIs(self.codex_usage()["rs"]["resets"]["redeem"], True)
+        # the method is there and refuses the request: not a success, and the next press is the same request
+        press = str(uuid.uuid4())
+        self.quota("rs", self.with_resets(1, None, consume="refused"))
+        self.assertEqual(self.use_reset("rs", press)["outcome"], "refused")
+        self.quota("rs", self.with_resets(1, None))
+        self.assertEqual(self.use_reset("rs", str(uuid.uuid4())), {"outcome": "reset"})
+        self.assertEqual(self.consumed()[-1]["idempotencyKey"], press)
+
+    # Rule: CON-464
+    def test_claudes_usage_page_is_a_setting_of_the_pc(self):
+        first = "https://claude.ai/settings/usage"
+        self.assertEqual(self.state().get("usage_page_claude"), first)
+        try:
+            self.assertEqual(cli("usage-page", "claude", "https://claude.ai/new-usage")[0], 0)
+            self.assertEqual(self.state()["usage_page_claude"], "https://claude.ai/new-usage")
+            for bad in ("http://claude.ai/settings/usage", "javascript:alert(1)", "https://me:secret@claude.ai/", "claude.ai"):
+                self.assertEqual(cli("usage-page", "claude", bad)[0], 1, bad)
+            self.post("/api/settings", {"usage_page_claude": "https://example.org/"})  # never from the page
+            self.assertEqual(self.state()["usage_page_claude"], "https://claude.ai/new-usage")
+            self.assertEqual(cli("usage-page", "claude", "none")[0], 0)
+            self.assertEqual(self.state()["usage_page_claude"], "")
+        finally:
+            cli("usage-page", "claude", first)
 
     # Rule: CON-35
     def test_cli_account_shows_and_restart_reloads(self):
