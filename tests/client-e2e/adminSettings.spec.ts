@@ -175,6 +175,7 @@ test("CLI-208 a risky setting asks with both values in words, a switch too; Canc
   expect(sent).toEqual([]);
   await own.click();
   await question.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator(".toast.ok")).toBeVisible();
   await expect(own).not.toBeChecked();
   expect(sent).toEqual([{ method: "PUT", key: "Sites:CustomDomainsEnabled", value: "false" }]);
 

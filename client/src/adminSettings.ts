@@ -103,8 +103,8 @@ function settingRow(app: App, setting: Setting, failed: Failed): HTMLElement {
     if (busy) return false;
     busy = true;
     try {
-      const question = () => `${t("riskyConfirm")}\n${fill(t("settingFromTo"), { name, old: whole(setting.value), new: whole(value ?? setting.start) })}`;
-      if (setting.risky && !await ask(t, question(), "goOn", true)) return false;
+      const change = fill(t("settingFromTo"), { name, old: whole(setting.value), new: whole(value ?? setting.start) });
+      if (setting.risky && !await ask(t, `${t("riskyConfirm")}\n${change}`, "goOn", true)) return false;
       row.setAttribute("aria-busy", "true");
       const saved = value === null ? await api.resetSetting(setting.key) : await api.setSetting(setting.key, value);
       const typing = row.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement;
