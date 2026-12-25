@@ -197,14 +197,14 @@ echo "PASS OPS-24 after the move, status and finish still run and the other step
 
 # Rule: DEL-25
 # cutover takes the signed agent files of both doors to the new server, before the old one stops. Here the fake ssh runs the
-# commands that name agent-v3, each server in a folder of its own.
+# commands of the copy (they read where current points), each server in a folder of its own.
 cat > "$tmp/bin/ssh" <<SH
 #!/bin/bash
 target="\$1"; shift; cmd="\$*"
 server="$tmp/\${target#root@}"
 echo "\$target \$cmd" | tr '\n' ' ' >> "$tmp/ssh.log"; echo >> "$tmp/ssh.log"
 case "\$cmd" in
-  *agent-v3*) exec bash -c "\${cmd//\/opt\/dalan/\$server}" ;;
+  *'readlink -f /opt/dalan/current'*) exec bash -c "\${cmd//\/opt\/dalan/\$server}" ;;
   *'cat /home/deploy/.ssh/authorized_keys'*) echo 'ssh-ed25519 AAAA ci-deploy' ;;
   *'cat > /var/backups'*) cat > /dev/null ;;
   *backup.sh*) echo dalan-2026-11-29-2000.tar.gz ;;
