@@ -3033,7 +3033,7 @@ A link or button of Dalan that opens a site in login mode `passkey`, or one of i
 - **THEN** it lists the cookie `__Secure-dalan_lang` and what it keeps
 
 ### Requirement: CLI-207 A control for each kind of setting
-An admin setting SHALL have the control of its kind (ADM-19): on/off one switch; an amount a number field with its unit in the page language, for Persian and Latin digits, its range shown only while the entry differs or is wrong; `list` chips to remove and a field to add; `choice` radio cards; `flags` check boxes; an address, an email and a code left to right. A list SHALL be saved in its stored form. No raw `True` or `False` SHALL show.
+An admin setting SHALL have the control of its kind (ADM-19): on/off one switch; an amount a number field with its unit in the page language, for Persian and Latin digits, its range shown only while the entry differs or is wrong; `list` chips to remove and a field to add; `choice` radio cards; `flags` check boxes; an address, an email and a code left to right. A list SHALL be saved in its stored form. No raw `True` or `False` SHALL show, and no help SHALL ask for a raw value.
 
 #### Scenario: A number in Persian
 - **GIVEN** the page is Persian and "Access log kept for" is 180 days
@@ -3044,6 +3044,10 @@ An admin setting SHALL have the control of its kind (ADM-19): on/off one switch;
 - **GIVEN** the words `DELETE,حذف`
 - **WHEN** the admin adds "remove", removes "DELETE" and saves
 - **THEN** `حذف,remove` is sent
+
+#### Scenario: Help in plain words
+- **WHEN** the tests read the help of every setting in both languages
+- **THEN** none says to separate with a comma, names a stored value that its control shows in words, or holds an internal code such as `access_denied`
 
 ### Requirement: CLI-208 Save, default and risky settings
 A switch and a radio card SHALL save at once with a toast and go back if the save fails. For the other kinds Save and Cancel SHALL show only while the entry differs from the saved value; Enter SHALL save; Save SHALL be off for a wrong entry. A changed setting SHALL show its default in words and a small "Back to default" button. Before a risky setting is saved or put back, a question SHALL show its name with the old and the new value in words; "Cancel" SHALL leave the saved value.
