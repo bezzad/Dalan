@@ -45,7 +45,8 @@ def _say_now(add):
 unittest.TextTestResult.addFailure = _say_now(unittest.TextTestResult.addFailure)
 unittest.TextTestResult.addError = _say_now(unittest.TextTestResult.addError)
 BIN = os.environ.get("DALAN_BIN") or str(HERE.parent.parent / "out/dalan")
-CMD = [BIN, "console"]
+# CON-470: the program `console` in place of `dalan console`; `dalan run` and `dalan console setup` stay BIN's
+CMD = [os.environ["CONSOLE_BIN"]] if os.environ.get("CONSOLE_BIN") else [BIN, "console"]
 TMP = Path(tempfile.mkdtemp())
 HOME = TMP / "home"
 CONSOLE = HOME / ".config/dalan/console"

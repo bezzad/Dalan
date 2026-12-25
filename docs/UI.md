@@ -4,7 +4,7 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 
 ## Foundations
 
-- `ui/tokens.css` defines semantic colors, type, spacing, control sizes, corner radii and shadows. `ui/controls.css` supplies shared controls. The client copies both files into its build, the agent embeds both in its Native AOT executable, and standalone site pages include the needed CSS in their HTML.
+- `ui/tokens.css` defines semantic colors, type, spacing, control sizes, corner radii and shadows. `ui/controls.css` supplies shared controls. The client copies both files into its build, the console has its own copy of both in `agent/Dalan.Agent/Console/ui` (ARC-07), and standalone site pages include the needed CSS in their HTML.
 - Use `--bg` for the canvas, `--surface` for panels and `--surface-2` for inset surfaces. Use `--line` for decoration and `--control-line` where a boundary identifies a control. Use `--brand` for the main action or focus, `--brand-soft` for selection, and `--danger` for error or destructive actions. Keep signal colors paired with a label or icon.
 - An explicit theme sets `color-scheme`. With no override, colors follow the device. Changing a semantic color means editing its one `light-dark()` declaration and checking both themes. Browser theme-color metadata uses the same canvas colors.
 - Base spacing is 8, 16, 32 and 64px. Standard controls are 40px, compact actions 32px, header icon buttons 36px and composer rows 44px. Keep feature-specific measurements in the surface stylesheet where their use is visible.

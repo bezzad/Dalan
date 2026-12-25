@@ -49,12 +49,14 @@ The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs eve
 |---|---|---|
 | Web | `client/`, `ui/`, `tests/client-e2e/`, `VERSION` | client check, build and tests, browser tests, `Dalan.Host.Tests` |
 | Server | `src/`, `tests/Dalan.*`, `Dalan.slnx`, `global.json`, `Dockerfile`, `scripts/publish.sh` | every .NET test (5 machines), release smoke test, browser tests, Docker image |
-| Agent | `agent/`, `tests/console/`, `tests/contract/`, `src/Sites/` | linux-x64 agent, `dalan console` tests, the contract test, `Dalan.Sites.Tests` |
+| Agent | `agent/`, `tests/console/`, `tests/contract/`, `src/Sites/` | linux-x64 agent, `dalan console` tests, the contract test; the same with the separate `console` (CON-470); `Dalan.Sites.Tests`, `Dalan.Console.Tests`, `Dalan.Architecture.Tests` |
 | Specs and scripts | always | OpenSpec, rule check, delivery and deploy script tests, proxy test (and the client tests when no other part runs) |
 
 Docs, `deploy/`, other scripts and other workflows add no part; any other file runs every part. Read only the last job, **Result** (DEL-17): it is green when every part that ran passed. Merge with `scripts/pr-merge.sh <pr>`: it merges only when the latest `pr-checks` run of the head commit finished green. The advisory `ui-test` workflow is separate and does not block a merge.
 
 The agent for every system is built only by `agent-release` (DEL-15): it starts by itself when a merge to main changes `agent/` (not `.md`), builds the six files each on its own system (macOS arm64 on an Intel Mac, which checks its CPU but cannot run it: GitHub's arm64 Macs often give no machine, DEL-21), builds a failed or stuck one once more (macOS on `macos-15-intel`), runs the contract test of `dalan` and the console on each system that can run its file (DEL-22), signs them and puts them in the server's agent folder, and tags `agent-vX.Y.0`. Its version is its own (DEL-16): `agent/VERSION` (2) and the number of merges that changed the agent. The site's version (`v1.N.M`) does not wait for it.
+
+`console-build` (DEL-23) builds the separate `console` for the six systems and runs the contract test with it, by itself for a pull request that changes the console or the contract. It keeps no file.
 
 CI in a private repository (DEL-10, m99): minutes cost money. GitHub Free gives $12 a month, which is 2,000 Linux minutes; a Mac minute costs about 10 Linux minutes, a Windows minute about 2, an ARM Linux minute a bit less than 1, and each job is rounded up to whole minutes. So `pr-checks` is Linux only: about 10 billed minutes for a client change, about 35 for a server change (tests on five machines), about 3 for a change of only docs. Only `agent-release` uses Mac, Windows and ARM machines (about 35 Linux minutes), and only after a merge that changes the agent. The tests artifact (about 200 MB) is deleted at the end of each run; an agent release keeps its files 3 days (GitHub Free stores 500 MB).
 

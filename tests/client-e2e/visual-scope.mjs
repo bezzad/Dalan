@@ -21,7 +21,7 @@ const featurePaths = {
   auth: /^client\/src\/(login|authorize|next|totp)\.ts$/,
   guides: /^client\/src\/(setup\w*|consoleGuide(?:Text)?|loginGuide|loginDocs|loginReference|flow|osPicker)\.ts$/,
   chat: /^client\/src\/(chat\w*|compose|messages|format|viewer|reply\w*)\.ts$/,
-  console: /^(?:agent\/Dalan\.Agent\/(?:Console\/web\/|Dalan\.Agent\.csproj$)|tests\/client-e2e\/console\.spec\.ts$)/,
+  console: /^(?:agent\/Dalan\.Agent\/(?:Console\/(?:web|ui)\/|Dalan\.Agent\.csproj$)|tests\/client-e2e\/console\.spec\.ts$)/,
   gates: /^src\/Sites\/Dalan\.Sites\/(Passkeys\/(?:PasskeyPage\.cs|passkey\.js|language\.js|page\.css|texts\.json)$|Proxy\/SitePages\.cs$|UiStyles\.cs$|Dalan\.Sites\.csproj$)/,
   support: /^client\/src\/support(?:Search)?\.ts$/,
   gallery: /^client\/src\/design-system\.ts$/,

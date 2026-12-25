@@ -47,6 +47,10 @@ step release 'bash scripts/publish.sh "$work/out" && bash tests/delivery/release
 # AGT-01: the agent is one native file. The files for the other systems come only from agent-release (DEL-15).
 step agent 'bash tests/delivery/agent_smoke_test.sh "$work/agent" linux-x64'
 step contract 'bash tests/contract/console_contract.sh "$work/agent/dalan" "$work/agent/dalan console"'
+# CON-470: the program `console` in place of `dalan console`.
+step console 'bash tests/delivery/console_smoke_test.sh "$work/console" linux-x64 &&
+  bash tests/contract/console_contract.sh "$work/agent/dalan" "$work/console/console" &&
+  DALAN_BIN="$work/agent/dalan" CONSOLE_BIN="$work/console/console" tests/console/run'
 step specs 'npx --yes @fission-ai/openspec@2.1.0 validate --all --strict'
 step rules 'bash scripts/check-rules.sh && bash tests/scripts/check_rules_test.sh && bash tests/delivery/ci_workflow_test.sh &&
   bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh && bash tests/delivery/pr_merge_test.sh'

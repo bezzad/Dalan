@@ -8,6 +8,7 @@ on:
       - 'ui/**'
       - 'client/**'
       - 'agent/Dalan.Agent/Console/web/**'
+      - 'agent/Dalan.Agent/Console/ui/**'
       - 'agent/Dalan.Agent/Dalan.Agent.csproj'
       - 'src/Dalan.Host/ClientApp.cs'
       - 'src/Sites/Dalan.Sites/**'

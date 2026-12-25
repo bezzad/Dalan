@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Only the console: not one project of Dalan (ARC-07). -->
+    <ProjectReference Include="../../agent/Dalan.Console/Dalan.Console.csproj" />
+  </ItemGroup>
+</Project>

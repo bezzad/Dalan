@@ -275,9 +275,9 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
     }
 
     /// <summary>CON-53: the console's Check for update: each step it reports, the exit code it asks for, the step it ends with.</summary>
-    private async Task<(Dalan.WebConsole.UpdateStep End, List<Dalan.WebConsole.UpdateStep> Steps, int? Exit)> ConsoleUpdateAsync(DalanApp app, string running)
+    private async Task<(UpdateProgress End, List<UpdateProgress> Steps, int? Exit)> ConsoleUpdateAsync(DalanApp app, string running)
     {
-        var steps = new List<Dalan.WebConsole.UpdateStep>();
+        var steps = new List<UpdateProgress>();
         int? exit = null;
         var end = await ConsoleUpdate.RunAsync(Updater(app), _versions, running, steps.Add, code => exit = code, Cancel);
         return (end, steps, exit);
@@ -292,7 +292,7 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
 
         var (end, steps, exit) = await ConsoleUpdateAsync(app, "2.5.0");
 
-        Assert.Equal(new Dalan.WebConsole.UpdateStep("ready", "2.5.0", "2.6.0"), end);
+        Assert.Equal(new UpdateProgress("ready", "2.5.0", "2.6.0"), end);
         Assert.Equal(Launcher.UpdateExitCode, exit);
         Assert.Equal("2.6.0", Launcher.ReadPending(_versions)?.Version);
         Assert.Equal(["checking", "downloading", "verifying"], steps.Select(s => s.State).Distinct());
@@ -310,7 +310,7 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
 
         var (end, _, exit) = await ConsoleUpdateAsync(app, "2.5.0");
 
-        Assert.Equal(new Dalan.WebConsole.UpdateStep("ready", "2.5.0", "2.6.0"), end);
+        Assert.Equal(new UpdateProgress("ready", "2.5.0", "2.6.0"), end);
         Assert.Equal(ConsoleUpdate.RestartCode, exit);
         Assert.False(Directory.Exists(Path.Combine(_versions, "2.6.0")));   // nothing downloaded again (AGT-32)
         Assert.Null(Launcher.ReadPending(_versions));
@@ -325,7 +325,7 @@ public sealed class AutoUpdateTests(PostgresServer postgres) : IDisposable
 
         var (end, _, exit) = await ConsoleUpdateAsync(app, "2.6.0");
 
-        Assert.Equal(new Dalan.WebConsole.UpdateStep("current", "2.6.0", "2.6.0"), end);
+        Assert.Equal(new UpdateProgress("current", "2.6.0", "2.6.0"), end);
         Assert.Null(exit);
     }
 

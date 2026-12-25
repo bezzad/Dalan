@@ -1,10 +1,12 @@
 # The contract between `dalan` and the console, version 1
 
-`dalan run` starts the console as a child process and knows nothing else of it (AGT-38, AGT-39, CON-468). Today both are the same file, so "the console" is `dalan console`; later it may be a file of its own. `tests/contract/console_contract.sh <dalan> <console>` tests both sides from outside (DEL-22).
+`dalan run` starts the console as a child process and knows nothing else of it (AGT-38, AGT-39, CON-468). For users both are still the same file, so "the console" is `dalan console`. The console is also a program of its own, `console` (CON-470), with the same commands; CI tests `dalan` with both. `tests/contract/console_contract.sh <dalan> <console>` tests both sides from outside (DEL-22).
 
 ```
 dalan start → dalan run → <console> start --tunnel
 ```
+
+With `console` its launcher stands in between (CON-472): `console start --tunnel` starts `console run --tunnel`, passes the lines of stdin and stdout on, and ends with its exit code.
 
 ## Prepare
 
@@ -16,8 +18,8 @@ dalan start → dalan run → <console> start --tunnel
 
 | Where | What |
 |---|---|
-| stdin, first line | `{"v":1,"proof":"<64 hex digits: 256 random bits>","host":"mypc.dalans.ir"}`. New for each start. Any other line: exit code 2 |
-| … optional field | `"update":{"server":"https://dalanet.ir","proxy":"socks5://…"}`: the console may update `dalan` (under the launcher only) |
+| stdin, first line | `{"v":1,"proof":"<64 hex digits: 256 random bits>","host":"mypc.dalans.ir"}`. New for each start (only the console's own launcher gives it a second time, to the version it switches to). Any other line: exit code 2 |
+| … optional field | `"update":{"server":"https://dalanet.ir","proxy":"socks5://…"}`: the console may update `dalan` (under the launcher only). `console` ignores it: it has an update of its own (CON-473) |
 | stdin, later lines | `{"v":1,"ask":"busy"}`: must an update wait? An unknown line is ignored |
 | stdin open | `dalan` lives. When it closes the console says `stopped`, frees its port at once and ends with 0 |
 | stdout | `{"v":1,"event":"ready","port":8792,"version":"…"}`: requests may come. `{"v":1,"event":"stopped"}`: no more requests. `{"v":1,"event":"busy","busy":true}`: the answer to `ask`. Any other line is a log line |
