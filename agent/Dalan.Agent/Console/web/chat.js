@@ -2293,13 +2293,17 @@ function tripName() {
   return tab + (PANE ? ":" + PANE : "");
 }
 const tripFiles = (mode, run) => new Promise((ok, fail) => {
+  setTimeout(() => fail(new Error("storage")), 5000);  // a phone's storage may not answer at all
   const open = indexedDB.open("console-trip", 1);
   open.onupgradeneeded = () => open.result.createObjectStore("files");
   open.onerror = () => fail(open.error);
   open.onsuccess = () => {
-    const db = open.result, tx = db.transaction("files", mode), got = run(tx.objectStore("files"));
-    tx.oncomplete = () => { db.close(); ok(got.result); };
-    tx.onabort = () => { db.close(); fail(tx.error); };
+    const db = open.result;
+    try {
+      const tx = db.transaction("files", mode), got = run(tx.objectStore("files"));
+      tx.oncomplete = () => { db.close(); ok(got.result); };
+      tx.onabort = () => { db.close(); fail(tx.error); };
+    } catch (e) { db.close(); fail(e); }
   };
 });
 /** False when the files cannot be kept: then the page stays and its box says so (CON-466). */

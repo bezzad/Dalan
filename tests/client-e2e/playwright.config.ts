@@ -14,6 +14,6 @@ export default defineConfig({
     // TEMPORARY (m387): how WebKit, the iPhone's engine, meets the end of the sign-in. Removed before the merge.
     { name: "webkit", testMatch: "consoleSignIn.spec.ts", use: { ...devices["iPhone 15"] } },
     // PW_CHROMIUM: a Chromium already on the machine, for a run without the download (CI downloads its own).
-    { name: "chromium", testMatch: ["consoleSignIn.spec.ts", "consoleUpload.spec.ts"], use: { ...devices["Desktop Chrome"], launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {} } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {} } },
   ],
 });
