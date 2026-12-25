@@ -1829,7 +1829,11 @@ one view at a time with Back.
 The console SHALL keep each thread's steps from its own to-do list (Claude's TodoWrite, Codex's todo_list), cleared
 for a new task, and show them under its card and on top of its own chat with "N of M steps" and the percent: done
 struck through, running turning, pending an empty circle (CON-287), then Show more. A turn that ends with open steps
-SHALL NOT end the task: the thread is told to go on, at most twice per task, then it waits like a question. A turn that waits for work outside (CON-479) keeps its open steps.
+SHALL NOT end the task: the thread is told to go on, at most twice per task, then it waits like a question.
+
+#### Scenario: Waiting with open steps
+- **WHEN** a thread waits for work outside (CON-479)
+- **THEN** it keeps its open steps
 
 #### Scenario: Live steps
 - **GIVEN** a thread's chat with 1 of 3 steps done
@@ -4658,8 +4662,13 @@ or an unknown title SHALL be refused when handed (CON-144).
 
 ### Requirement: CON-408 No parallel edits of the same files
 Two tasks in the same folder whose `touches` overlap (one path is a prefix of the other, `.` is all) SHALL never run at
-the same time; a task with no `touches` SHALL not wait for this; the later one SHALL wait with the reason. A thread that waits for work outside (CON-479) SHALL keep its paths for at most `thread_wait_max` seconds. Each thread SHALL be told to work in its own git worktree and branch
+the same time; a task with no `touches` SHALL not wait for this; the later one SHALL wait with the reason.
+Each thread SHALL be told to work in its own git worktree and branch
 from the fresh main branch, never to switch branches in the shared folder, and to rebase before it merges.
+
+#### Scenario: Waiting with reserved paths
+- **WHEN** a thread waits for work outside (CON-479)
+- **THEN** it keeps its paths for at most `thread_wait_max` seconds
 
 #### Scenario: Same file
 - **GIVEN** `A` touches `src/app.cs` and works
