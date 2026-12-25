@@ -7186,41 +7186,6 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
             save({"models_off": {"claude": [], "codex": []}, "engines_off": [], "claude_models": [], "codex_models": ["gpt-5.6-sol", "gpt-5.6-astra", "gpt-5.6-luna"]})
 
 
-class DalanPasskey(unittest.TestCase):
-    """auth dalan: no header from the gateway; the forwarded host must be public_url's and the site must still send a
-    visitor to the passkey page. An address that does not answer, with no pass before, refuses everything."""
-
-    # Rule: CON-26
-    def test_refuses_without_a_passkey_site(self):
-        env = {**ENV, "DALAN_CONSOLE_HOME": str(TMP / "dalan")}
-        port = free_port()
-        for args in (["auth", "dalan"], ["enable"], ["port", str(port)], ["url", "https://console.invalid"]):
-            subprocess.run([*CMD, *args], env=env, capture_output=True, check=True)
-        srv = subprocess.Popen([*CMD, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        try:
-            for _ in range(100):
-                try:
-                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-                    break
-                except OSError:
-                    time.sleep(0.05)
-
-            def get(host):
-                c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
-                c.request("GET", "/", headers={"X-Forwarded-Host": host, "X-Forwarded-Proto": "http"})
-                r = c.getresponse()
-                return r.status, json.loads(r.read())["error"]
-            status, why = get("evil.example")
-            self.assertEqual(status, 401)
-            self.assertIn("not forwarded by Dalan", why)
-            status, why = get("console.invalid")
-            self.assertEqual(status, 401)
-            self.assertIn("not behind Dalan's passkey", why)
-        finally:
-            srv.terminate()
-            srv.wait(10)
-
-
 class FakeDalan(http.server.BaseHTTPRequestHandler):
     """The few Dalan routes `dalan console setup` calls (SITE-24, SITE-29, SITE-31); anything else (the tunnel) hangs."""
     names = []
@@ -7280,6 +7245,212 @@ class FakeDalan(http.server.BaseHTTPRequestHandler):
         self.answer(503, {"error": "busy", "message": "busy"})
 
 
+class FakeTunnel(FakeDalan):
+    """Dalan's half of the tunnel by long polling: what `ask` puts in goes to the agent, its answers come back by id."""
+
+    def do_POST(self):
+        body, t = self.body(), self.server.tunnel
+        if self.path == "/api/tunnel/sessions":
+            return self.answer(200, {"session": "s1", "sites": [{"name": "mypc", "url": t.url}], "max_body_mb": 10, "stream_chunk_kb": 64})
+        with t.changed:
+            wanted = body.get("id") in t.answers
+            if wanted:
+                t.answers[body["id"]].append(body)
+                t.changed.notify_all()
+        self.answer(200 if wanted else 410, {})  # 410: the visitor is gone, so the agent stops a stream
+
+    def do_GET(self):
+        if "/requests" not in self.path:
+            return self.answer(404, {"error": "none", "message": "none"})  # no WebSocket here
+        t = self.server.tunnel
+        with t.changed:
+            t.changed.wait_for(lambda: t.waiting, 1)
+            now, t.waiting = t.waiting, []
+        self.answer(200, {"requests": now})
+
+    def do_DELETE(self):
+        self.answer(200, {})
+
+
+class ConsoleBehindDalan:
+    """The built agent serving its console site (CON-29), with Dalan's side here: `ask` is a visitor's request as the
+    server sends it on, `direct` is another program of this same OS user on the console's port."""
+
+    def __init__(self, name, url, **env):
+        self.url, self.host = url, url.removeprefix("https://")
+        self.changed, self.waiting, self.answers, self.last = threading.Condition(), [], {}, 0
+        self.dalan = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeTunnel)
+        self.dalan.tunnel = self
+        threading.Thread(target=self.dalan.serve_forever, daemon=True).start()
+        self.port, home = free_port(), TMP / name
+        home.mkdir()
+        (home / "dalan.json").write_text(json.dumps({"server": None, "key": "dalan_test", "sites": [{"name": "mypc", "port": self.port, "console": True}]}))
+        self.env = {**ENV, "HOME": str(home), "DALAN_CONFIG": str(home / "dalan.json"), "DALAN_SERVER": f"http://127.0.0.1:{self.dalan.server_port}",
+                    "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost", **env}
+        for args in (["auth", "dalan"], ["enable"], ["port", str(self.port)], ["url", url]):
+            subprocess.run([*CMD, *args], env=self.env, capture_output=True, check=True)
+        self.agent = subprocess.Popen([BIN, "run"], env=self.env, cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait_port(self.port)
+
+    def close(self):
+        self.agent.terminate()
+        self.agent.wait(10)
+        self.dalan.shutdown()
+
+    def headers(self, host=None, at="now", more=None):
+        """What the server adds to a visitor's request; at=None: the site is not behind the passkey any more (SITE-37)."""
+        h = {"X-Forwarded-Host": host or self.host, "X-Forwarded-Proto": "https", **(more or {})}
+        if at is not None:
+            h["X-Dalan-Auth-Time"] = str(int(time.time())) if at == "now" else at
+        return h
+
+    def ask(self, method="GET", path="/", body=None, whole=True, **headers):
+        with self.changed:
+            self.last += 1
+            i, self.answers[self.last] = self.last, []
+            self.waiting.append({"id": i, "site": "mypc", "method": method, "path": path, "headers": {k: [v] for k, v in self.headers(**headers).items()},
+                                 "body": None if body is None else base64.b64encode(body).decode()})
+            self.changed.notify_all()
+            got = self.answers[i]
+            done = self.changed.wait_for(lambda: got and (not got[-1].get("more") or not whole and any(m.get("body") for m in got)), 30)
+            del self.answers[i]
+        if not done:
+            raise AssertionError(f"no answer to {method} {path}")
+        return got[0]["status"], {k.lower(): v[0] for k, v in got[0]["headers"].items()}, b"".join(base64.b64decode(m.get("body") or "") for m in got)
+
+    def direct(self, method="GET", path="/", body=None, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        c.request(method, path, body=body, headers=self.headers(**headers))
+        r = c.getresponse()
+        try:
+            return r.status, {k.lower(): v for k, v in r.getheaders()}, r.read(4096)
+        finally:
+            c.close()
+
+
+def wait_port(port):
+    for _ in range(200):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            return
+        except OSError:
+            time.sleep(0.05)
+    raise AssertionError(f"nothing listens on {port}")
+
+
+class PasskeyPage(http.server.BaseHTTPRequestHandler):
+    """The console's public address: a visitor with no login is sent to the passkey page (SITE-29)."""
+
+    def log_message(self, *a):
+        pass
+
+    def do_HEAD(self):
+        self.send_response(302)
+        self.send_header("Location", "/.dalan/passkey?r=%2F")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+class DalanPasskey(unittest.TestCase):
+    """auth dalan: only the local agent, only for public_url's host, only after a passkey, and only while the site sends a
+    visitor to the passkey page."""
+
+    @classmethod
+    def setUpClass(cls):
+        crt, key = TMP / "public.crt", TMP / "public.key"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                        "-keyout", str(key), "-out", str(crt)], check=True, capture_output=True, timeout=30)
+        cls.public = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PasskeyPage)
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(crt, key)
+        cls.public.socket = tls.wrap_socket(cls.public.socket, server_side=True)
+        threading.Thread(target=cls.public.serve_forever, daemon=True).start()
+        cls.console = ConsoleBehindDalan("behind-dalan", f"https://localhost:{cls.public.server_port}", SSL_CERT_FILE=str(crt))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.console.close()
+        cls.public.shutdown()
+
+    def login(self):
+        status, h, body = self.console.ask()
+        self.assertEqual(status, 200, body[:300])
+        cookie = {"Cookie": h["set-cookie"].split(";")[0]}
+        status, _, body = self.console.ask(path="/api/state", more=cookie)
+        self.assertEqual(status, 200, body[:300])
+        return {**cookie, "X-CSRF": json.loads(body)["csrf"], "Origin": self.console.url}
+
+    def every_kind(self, h):
+        """One request of every kind the page makes: (method, path, body, whole, headers)."""
+        return [("GET", "/", None, True, {}), ("GET", "/static/app.css", None, True, {}), ("GET", "/manifest.webmanifest", None, True, {}),
+                ("GET", "/api/state", None, True, h), ("GET", "/sse/chat?sid=" + SID_OUT, None, False, h),
+                ("POST", "/api/settings", b"{}", True, h),
+                ("POST", "/api/upload?name=p.png", b"\x89PNG\r\n\x1a\n" + b"\0" * 64, True, h)]
+
+    def refused(self, answer, why):
+        status, _, body = answer
+        self.assertEqual((status, why in body.decode(errors="replace")), (401, True), body[:300])
+
+    # Rule: CON-26 CON-29 CON-467
+    def test_the_owner_with_the_passkey_uses_everything(self):
+        h = self.login()
+        for method, path, body, whole, more in self.every_kind(h):
+            with self.subTest(path=path):
+                status, _, got = self.console.ask(method, path, body, whole, more=more)
+                self.assertEqual(status, 200, got[:300])
+
+    # Rule: CON-85
+    def test_a_program_of_the_same_user_without_the_agents_proof_is_refused(self):
+        h = self.login()
+        for method, path, body, _, more in self.every_kind(h):
+            with self.subTest(path=path):
+                self.refused(self.console.direct(method, path, body, more=more), "not from the local Dalan agent")
+        self.refused(self.console.direct(more={"X-Dalan-Console-Agent": "0" * 64}), "not from the local Dalan agent")
+
+    # Rule: CON-85
+    def test_a_visitors_own_proof_is_replaced(self):
+        self.assertEqual(self.console.ask(more={"X-Dalan-Console-Agent": "guess"})[0], 200)
+
+    # Rule: CON-467
+    def test_the_next_request_after_passkey_off_is_refused(self):
+        h = self.login()  # a good cookie, and the public address said "passkey" a moment ago
+        for method, path, body, whole, more in self.every_kind(h):
+            with self.subTest(path=path):
+                self.refused(self.console.ask(method, path, body, whole, at=None, more=more), "passkey")
+        for bad in ("", "0", "-5", "yes", "1.5"):
+            with self.subTest(time=bad):
+                self.refused(self.console.ask(at=bad), "passkey")
+
+    # Rule: CON-26
+    def test_another_host_is_refused(self):
+        self.refused(self.console.ask(host="evil.example"), "not forwarded by Dalan")
+
+    # Rule: CON-26
+    def test_an_address_that_does_not_answer_refuses_everything(self):
+        console = ConsoleBehindDalan("no-answer", "https://console.invalid")
+        try:
+            self.refused(console.ask(), "not behind Dalan's passkey")
+        finally:
+            console.close()
+
+    # Rule: CON-85
+    def test_a_console_run_by_hand_refuses_everything(self):
+        env = {**self.console.env, "DALAN_CONSOLE_HOME": str(TMP / "by-hand")}
+        port = free_port()
+        for args in (["auth", "dalan"], ["enable"], ["port", str(port)], ["url", self.console.url]):
+            subprocess.run([*CMD, *args], env=env, capture_output=True, check=True)
+        srv = subprocess.Popen([*CMD, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            wait_port(port)
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+            c.request("GET", "/", headers=self.console.headers())
+            r = c.getresponse()
+            self.refused((r.status, {}, r.read()), "not from the local Dalan agent")
+        finally:
+            srv.terminate()
+            srv.wait(10)
+
+
 class Setup(unittest.TestCase):
     """`dalan console setup` against a fake Dalan, then `dalan run` serving the console (CON-28, CON-29)."""
 
@@ -7336,10 +7507,10 @@ class Setup(unittest.TestCase):
                 except OSError:
                     time.sleep(0.1)
             c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
-            c.request("GET", "/", headers={"X-Forwarded-Host": "evil.example"})
+            c.request("GET", "/", headers={"X-Forwarded-Host": "mypc.sites.test"})
             r = c.getresponse()
             self.assertEqual(r.status, 401)
-            self.assertIn("not forwarded by Dalan", json.loads(r.read())["error"])
+            self.assertIn("not from the local Dalan agent", json.loads(r.read())["error"])  # CON-85: it answers, but only its agent gets in
         finally:
             agent.terminate()
             agent.wait(10)

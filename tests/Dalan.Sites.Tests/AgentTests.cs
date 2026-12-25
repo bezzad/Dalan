@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text;
 using Dalan.Agent;
 using Dalan.Sites.Tunnel;
 using Dalan.Testing;
@@ -248,6 +250,74 @@ public class AgentTests(PostgresServer postgres)
         Assert.Equal(200, only.Status);
         Assert.False(only.More);
         Assert.Equal("hello", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(only.Body!)));
+    }
+
+    [Fact]
+    [Trait("Rule", "AGT-37")]
+    public async Task AGT37_a_program_on_ipv6_loopback_never_gets_a_console_request()
+    {
+        // The console on 127.0.0.1, another program on [::1] with the same port, on a computer where "localhost" is ::1 first.
+        using var console = new TcpListener(IPAddress.Loopback, 0);
+        console.Start();
+        var port = ((IPEndPoint)console.LocalEndpoint).Port;
+        using var other = new TcpListener(IPAddress.IPv6Loopback, port);
+        other.Start();
+        var (consoleGot, otherGot) = (new List<string>(), new List<string>());
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        _ = AnswerAsync(console, "console", consoleGot, stop.Token);
+        _ = AnswerAsync(other, "other", otherGot, stop.Token);
+        using var handler = new SocketsHttpHandler
+        {
+            UseProxy = false,
+            ConnectCallback = async (context, token) =>
+            {
+                var address = context.DnsEndPoint.Host == "localhost" ? IPAddress.IPv6Loopback : IPAddress.Parse(context.DnsEndPoint.Host);
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+                await socket.ConnectAsync(address, context.DnsEndPoint.Port, token);
+                return new NetworkStream(socket, ownsSocket: true);
+            },
+        };
+        using var local = new LocalForwarder(handler);
+        var added = ConsoleSetup.WithProof([], [new("mypc", port, null, true), new("shop", port)]);
+
+        var toConsole = await ForwardAsync("mypc");
+        var otherGotFromConsole = otherGot.Count;
+        var toShop = await ForwardAsync("shop");
+        await stop.CancelAsync();
+
+        Assert.Equal("console", toConsole);
+        Assert.Equal(0, otherGotFromConsole);
+        Assert.Contains($"Host: localhost:{port}", Assert.Single(consoleGot), StringComparison.Ordinal);
+        // AGT-07: an ordinary site stays on localhost, and never carries the proof.
+        Assert.Equal("other", toShop);
+        Assert.DoesNotContain(Dalan.WebConsole.AgentProof.Header, Assert.Single(otherGot), StringComparison.OrdinalIgnoreCase);
+
+        async Task<string> ForwardAsync(string site)
+        {
+            var body = "";
+            await local.ForwardAsync(new Dalan.Agent.TunnelRequest(7, site, "GET", "/", [], null), port, 1024 * 1024, 64 * 1024, (message, _, _) =>
+            {
+                body += Encoding.UTF8.GetString(Convert.FromBase64String(message.Body ?? ""));
+                return Task.FromResult(true);
+            }, Cancel, added.GetValueOrDefault(site));
+            return body;
+        }
+    }
+
+    /// <summary>A small HTTP server: keeps the head of each request it gets and answers with <paramref name="text"/>.</summary>
+    private static async Task AnswerAsync(TcpListener listener, string text, List<string> got, CancellationToken stop)
+    {
+        while (true)
+        {
+            using var client = await listener.AcceptTcpClientAsync(stop);
+            await using var stream = client.GetStream();
+            var head = "";
+            var buffer = new byte[4096];
+            while (!head.Contains("\r\n\r\n", StringComparison.Ordinal) && await stream.ReadAsync(buffer, stop) is > 0 and var read)
+                head += Encoding.ASCII.GetString(buffer, 0, read);
+            lock (got) got.Add(head);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {text.Length}\r\nConnection: close\r\n\r\n{text}"), stop);
+        }
     }
 
     [Fact]
