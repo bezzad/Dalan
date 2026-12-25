@@ -154,7 +154,7 @@ Users' sites live on their own registered domain (ours: `dalans.ir`), never unde
 
 Limit: Let's Encrypt gives about 50 new certificates per registered domain per week, so about 50 new site names a week. After buying the sites domain, ask for it on the Public Suffix List (https://github.com/publicsuffix/list), so a site cannot set cookies for the other sites. Before the domain is ready, test with sslip.io: `SITES_DOMAIN=203-0-113-10.sslip.io` gives `name.203-0-113-10.sslip.io` (it needs foreign DNS, so not for the drill).
 
-The agent files come with each deploy (`/opt/dalan/current/agent`, DEL-08); `/downloads/<file>` serves them.
+The agent files come with each deploy (`/opt/dalan/current/agent`, DEL-08); `/downloads/<file>` serves them. A second download door, `/downloads/v3/<file>`, is for `dalan` 3 and newer (AGT-40): its folder is `/opt/dalan/current/agent-v3`. While that has no `manifest.json` the door is empty and answers with the files of `/downloads`, which a program reads as "up to date". The old door stays on 2.x for ever: an installed `dalan` reads only that one.
 
 ### One certificate for every site (OPS-18, optional)
 
@@ -221,7 +221,7 @@ The fallback, over SSH with `deploy/deploy.sh`: it sends the release with `rsync
 - From your computer, when the server cannot reach GitHub: `bash scripts/build-release.sh out`, then `DEPLOY_HOST=root@<server> SYSTEMCTL=systemctl bash deploy/deploy.sh out manual-<name> "$(bash deploy/version.sh . HEAD)"` (on main, with its whole history) and `ssh root@<server> chown -R deploy:deploy /opt/dalan/releases`.
   A release with no signed agent files keeps the server's ones (DEL-06).
 
-The agent (`dalan`) for every system comes only from workflow `agent-release` (DEL-15): it starts by itself after a merge to main that changes `agent/`, and by hand (Actions, `agent-release`, "Run workflow" on `main`). It builds the six files, signs them and puts them in the running release's agent folder with `deploy/agent-deploy.sh` (no restart; it waits while the server builds), then tags `agent-vX.Y.0`. The server's own builds keep every agent file and the manifest. It needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
+The agent (`dalan`) for every system comes only from workflow `agent-release` (DEL-15): it starts by itself after a merge to main that changes `agent/`, and by hand (Actions, `agent-release`, "Run workflow" on `main`). It builds the six files, signs them and puts them in the running release's agent folder with `deploy/agent-deploy.sh` (no restart; it waits while the server builds), then tags `agent-vX.Y.0`. A release of 3 or higher goes in `agent-v3`, any other in `agent`; the signed version decides (DEL-25). The server's own builds keep every file and manifest of both folders. After each release workflow `agent-keep` starts by itself: when the commit has the file `agent/BRIDGE` (the last full 2.x, with the console inside) it keeps the signed files in the GitHub Release `agent-v<version>` (DEL-26); for any other version it does nothing. `agent-release` needs these repository secrets (Settings, Secrets and variables, Actions; before m99 they were in the environment `production`, which a private repository on GitHub Free ignores):
 
 | Secret | Value |
 |---|---|
@@ -330,10 +330,12 @@ Done once, 2026-11-30: webdade (80.244.7.112, hardware fault at the host) to an 
 **From GitHub, when the old server still runs (OPS-24).** Workflow `server-move` (Actions, server-move, Run workflow; the old server is the one in `DEPLOY_HOST`) does the steps below except DNS and secrets. Before it: the public key of `SERVER_ROOT_SSH_KEY` in `/root/.ssh/authorized_keys` on the new server (`ssh-copy-id -i <key>.pub root@<new>`), TCP 22, 80, 443 open in its firewall, and the output of `ssh-keyscan <new>` added under the old lines of `DEPLOY_KNOWN_HOSTS`. Then three runs, each with `new_server` = the new address:
 
 1. `prepare`: `install.sh` on the new server with the old deploy key and the old GitHub key (GitHub needs no new deploy key), then its first build. The old server runs on.
-2. `cutover`: the old server stops (Dalan and its build timer), makes a last backup, which is restored on the new one; `install.sh` runs again. Then every A record at ArvanCloud in the site domain and the sites domain that holds the old address gets the new one (`ARVAN_API_KEY` needs DNS access to both domains), and `finish` runs. If a step fails before that, the old server starts again. A few minutes down.
+2. `cutover`: the signed agent files of both download doors go to the new server (DEL-25); then the old server stops (Dalan and its build timer), makes a last backup, which is restored on the new one; `install.sh` runs again. Then every A record at ArvanCloud in the site domain and the sites domain that holds the old address gets the new one (`ARVAN_API_KEY` needs DNS access to both domains), and `finish` runs. If a step fails before that, the old server starts again. A few minutes down.
 3. `finish` (only after moving DNS records by hand): checks the domains point to the new server, restarts Caddy there for the certificates, checks the site.
 
 With your own backup file instead (no login to the old server): `install` (it prints the new server's GitHub key: add it as a deploy key, read-only), wait for the first build (`curl -s http://127.0.0.1:5000/health` on the new server), restore the backup there (`scp` it to `/var/backups/dalan/`, then `/opt/dalan/tools/restore.sh <name>`), then `dns`. What the old server got after your backup is not moved.
+
+The signed agent files are in no backup. When the old server is gone, put them on the new one after its first build: the newest agent with a run of `agent-release` (Run workflow on `main`), and, once `dalan` 3 is out, the bridge for the old door with `gh release download agent-v<bridge version> -D bridge && DEPLOY_HOST=deploy@<new> bash deploy/agent-deploy.sh bridge`.
 
 Last, set `DEPLOY_HOST` to `deploy@<new>`. The rest by hand:
 

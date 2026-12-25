@@ -56,6 +56,8 @@ Docs, `deploy/`, other scripts and other workflows add no part; any other file r
 
 The agent for every system is built only by `agent-release` (DEL-15): it starts by itself when a merge to main changes `agent/` (not `.md`), builds the six files each on its own system (macOS arm64 on an Intel Mac, which checks its CPU but cannot run it: GitHub's arm64 Macs often give no machine, DEL-21), builds a failed or stuck one once more (macOS on `macos-15-intel`), runs the contract test of `dalan` and the console on each system that can run its file (DEL-22), signs them and puts them in the server's agent folder, and tags `agent-vX.Y.0`. Its version is its own (DEL-16): `agent/VERSION` (2) and the number of merges that changed the agent. The site's version (`v1.N.M`) does not wait for it.
 
+`agent-keep` (DEL-26) starts by itself after each `agent-release` and keeps the files of the bridge version (a commit with `agent/BRIDGE`) in a GitHub Release; for any other version it ends at once.
+
 `console-build` (DEL-23) builds the separate `console` for the six systems and runs the contract test with it, by itself for a pull request that changes the console or the contract. It keeps no file.
 
 The console's code is frozen in this repository (DEL-24): `pr-checks` fails when a pull request changes it. An urgent fix lifts that with a line `Console-Unfreeze: <why>` in a commit message; see `docs/CONSOLE.md`, "The freeze".

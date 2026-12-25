@@ -111,7 +111,7 @@ internal static class TunnelEndpoints
                 settings.AgentUpdateHealthSeconds), SitesJson.Options, statusCode: StatusCodes.Status426UpgradeRequired);
         }
 
-        var latest = build || body.Version is null ? null : AgentReleases.Latest(settings);
+        var latest = build || body.Version is null ? null : AgentReleases.Latest(settings, body.Version);
         // ADM-31: a halted version is not offered. ADM-32: a beta user gets every release; anyone else only a public one.
         var beta = await reports.IsBetaAsync(UserId(http), http.RequestAborted);
         if (latest is not null && (await reports.IsHaltedAsync(latest, http.RequestAborted)

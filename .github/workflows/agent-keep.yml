@@ -1,0 +1,49 @@
+name: agent-keep
+
+# DEL-26: after each agent release (DEL-15), keeps the files of the bridge version (a commit with the file agent/BRIDGE) in
+# a GitHub Release. For any other version it ends at once. "Run workflow" on main checks that the site gives the signed
+# files of the newest agent, and keeps them only for the bridge. Not a job of agent-release.yml: a change of that file
+# starts an agent release. It has no signing key and no login to the server.
+on:
+  workflow_run:
+    workflows: [agent-release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-keep
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    name: Keep the bridge
+    # Only a release of this repository's own main: a pull request from a fork can also bring a run named agent-release, from
+    # a branch named main, and its code must never run here.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # the GitHub Release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0 # DEL-16: deploy/version.sh counts the agent's commits of main.
+          persist-credentials: false
+      - name: The commit is on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Keep the bridge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CHECK: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          SITE_URL: https://${{ vars.SITE_DOMAIN || 'dalanet.ir' }}
+        run: bash scripts/keep-bridge.sh "$SITE_URL"

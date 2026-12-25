@@ -79,9 +79,12 @@ previous=$(remote "readlink '$dir/current' || true")
 echo "Uploading $version"
 remote "mkdir -p '$release'"
 upload "$source" "$release" "$previous"
-# DEL-06: a release with no signed agent files (built on the owner's computer) keeps the running release's ones (DEL-11).
+# DEL-06: a release with no signed agent files (built on the owner's computer) keeps the running release's ones (DEL-11),
+# each download door on its own (DEL-25).
 if [ -n "$previous" ]; then
-  remote "if [ -f '$previous/agent/manifest.json' ] && [ ! -f '$release/agent/manifest.json' ]; then rm -rf '$release/agent' && cp -al '$previous/agent' '$release/agent'; fi"
+  for folder in agent agent-v3; do
+    remote "if [ -f '$previous/$folder/manifest.json' ] && [ ! -f '$release/$folder/manifest.json' ]; then rm -rf '$release/$folder' && cp -al '$previous/$folder' '$release/$folder'; fi"
+  done
 fi
 remote "printf 'Dalan__Version=%s\nDalan__Commit=%s\n' '$shown' '$version' > '$release/version.env'"
 

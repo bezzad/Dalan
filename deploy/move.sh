@@ -3,10 +3,10 @@
 # Usage: deploy/move.sh prepare|cutover|install|dns|finish|status root@<old> root@<new> <site domain> <api domain>
 #   prepare  install.sh on the new server with the old server's deploy key and GitHub key (GitHub knows that one, so no
 #            new deploy key), then the new server's first build of main. The old server keeps running.
-#   cutover  the old server stops (its build and Dalan) and makes a last backup; it is restored on the new server and
-#            install.sh runs again there. With ARVAN_API_KEY, every A record of the site domain and SITES_DOMAIN at
-#            ArvanCloud that holds the old address then gets the new one, and finish runs. If a step fails, Dalan on the
-#            old server starts again.
+#   cutover  the signed agent files go to the new server (DEL-25); the old server stops (its build and Dalan) and makes a
+#            last backup; it is restored on the new server and install.sh runs again there. With ARVAN_API_KEY, every A
+#            record of the site domain and SITES_DOMAIN at ArvanCloud that holds the old address then gets the new one, and
+#            finish runs. If a step fails, Dalan on the old server starts again.
 #   install  without the old server (the owner restores his own backup): install.sh on the new server with the deploy key
 #            in DEPLOY_PUB, then its first build starts. Prints the new GitHub key for the owner to add.
 #   dns      without the old server: the A records that hold the old address move to the new one, then finish.
@@ -87,6 +87,26 @@ finish() {
   echo
   echo "Done: https://$site runs on $address. Set DEPLOY_HOST to deploy@$address (docs/SERVER.md section 4)."
 }
+# DEL-25: the signed files of both download doors, from the old server's running release to the new one's. They are in no
+# backup, and main cannot build an old version again. All or nothing: they take their place only when every file is there.
+copy_agent_files() {
+  local folders
+  folders=$(ssh "$old" 'cd "$(readlink -f /opt/dalan/current)" && for folder in agent agent-v3; do [ ! -f "$folder/manifest.json" ] || printf "%s " "$folder"; done')
+  [[ "$folders" =~ ^((agent|agent-v3)\ )*$ ]] || fail "No agent folders from $old: '$folders'"
+  if [ -z "$folders" ]; then echo "No signed agent files on $old"; return 0; fi
+  echo "The signed agent files: $folders"
+  # The build's lock: the new server's own build reads these folders.
+  ssh "$old" "tar -C \"\$(readlink -f /opt/dalan/current)\" -cf - $folders" | ssh "$new" 'set -e
+    exec 9< /opt/dalan/pull.lock; flock -w 1200 9
+    release=$(readlink -f /opt/dalan/current); part="$release/agent-move"
+    rm -rf "$part"; mkdir "$part"
+    tar -C "$part" --no-same-owner -xf -
+    chown -R deploy:deploy "$part"
+    for folder in agent agent-v3; do
+      if [ -f "$part/$folder/manifest.json" ]; then rm -rf "$release/$folder"; mv "$part/$folder" "$release/$folder"; fi
+    done
+    rm -rf "$part"'
+}
 install_dalan() { bash "${INSTALL_SH:-$here/install.sh}" "$new" "$site" "$api" "$work/deploy.pub"; }
 
 case "$step" in
@@ -114,6 +134,7 @@ case "$step" in
     ssh "$new" 'test -e /opt/dalan/current' || fail "$new has no release yet: run this workflow with step prepare first"
     [ -z "${ARVAN_API_KEY:-}" ] || dns_check
     deploy_key
+    copy_agent_files
     echo "The old server stops"
     old_stopped=1
     ssh "$old" 'systemctl disable --now dalan-pull.timer && systemctl stop dalan-pull.service dalan.service'

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dalan.Sites.Downloads;
 
 namespace Dalan.Sites.Tunnel;
 
@@ -8,10 +9,13 @@ namespace Dalan.Sites.Tunnel;
 /// </summary>
 internal static class AgentReleases
 {
-    /// <summary>The version the manifest of the agent files names, or null when there is no signed release.</summary>
-    public static string? Latest(SitesOptions options)
+    /// <summary>The first version with a download door of its own (AGT-40).</summary>
+    private static readonly Version V3 = new(3, 0);
+
+    /// <summary>The version the manifest of the agent's own door names (SITE-77), or null when there is no signed release.</summary>
+    public static string? Latest(SitesOptions options, string agentVersion)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, options.AgentFolder, "manifest.json");
+        var path = Path.Combine(Parse(agentVersion) >= V3 ? AgentDoors.V3(options) : AgentDoors.Old(options), "manifest.json");
         try
         {
             using var manifest = JsonDocument.Parse(File.ReadAllBytes(path));

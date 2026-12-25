@@ -15,8 +15,20 @@ esac
 
 dir="${DALAN_INSTALL:-$HOME/.local/bin}"
 mkdir -p "$dir"
+url="__DALAN_URL__/downloads/$file"
+# AGT-41: the address for dalan 3 and newer, empty while there is none. A dalan older than 3 (or one that does not say its
+# version) first gets the last full version above, which moves its console before the next step.
+v3="__DALAN_V3__"
+if [ -n "$v3" ]; then
+  installed=$(command -v "$dir/dalan" || command -v dalan || true)
+  version=new
+  [ -z "$installed" ] || version=$("$installed" version 2>/dev/null </dev/null) || version=old
+  case "$version" in
+    new | "dalan "[3-9].* | "dalan "[1-9][0-9]*.*) url="$v3/$file" ;;
+  esac
+fi
 echo "Downloading $file"
-curl -fSL --progress-bar -o "$dir/dalan.new" "__DALAN_URL__/downloads/$file" \
+curl -fSL --progress-bar -o "$dir/dalan.new" "$url" \
   || { rm -f "$dir/dalan.new"; echo "This server has no agent for $(uname -s) $(uname -m) yet." >&2; exit 1; }
 chmod +x "$dir/dalan.new"
 mv -f "$dir/dalan.new" "$dir/dalan"

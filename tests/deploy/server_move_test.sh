@@ -194,3 +194,61 @@ grep -qF 'ci-ssh root@203.0.113.10' "$tmp/out" || fail "status did not reach the
 for step in prepare cutover install dns; do guard_run "$step" && fail "$step ran though the move is done"; done
 grep -qF 'the move is done' "$tmp/out" || fail "no reason for a refused step"
 echo "PASS OPS-24 after the move, status and finish still run and the other steps stop"
+
+# Rule: DEL-25
+# cutover takes the signed agent files of both doors to the new server, before the old one stops. Here the fake ssh runs the
+# commands of the copy (they read where current points), each server in a folder of its own.
+cat > "$tmp/bin/ssh" <<SH
+#!/bin/bash
+target="\$1"; shift; cmd="\$*"
+server="$tmp/\${target#root@}"
+echo "\$target \$cmd" | tr '\n' ' ' >> "$tmp/ssh.log"; echo >> "$tmp/ssh.log"
+case "\$cmd" in
+  *'readlink -f /opt/dalan/current'*) exec bash -c "\${cmd//\/opt\/dalan/\$server}" ;;
+  *'cat /home/deploy/.ssh/authorized_keys'*) echo 'ssh-ed25519 AAAA ci-deploy' ;;
+  *'cat > /var/backups'*) cat > /dev/null ;;
+  *backup.sh*) echo dalan-2026-11-29-2000.tar.gz ;;
+  *'cat /var/backups/dalan/'*) echo archive ;;
+esac
+exit 0
+SH
+printf '#!/bin/sh\necho "$*" >> %s/chown.log\n' "$tmp" > "$tmp/bin/chown"; chmod +x "$tmp/bin/chown"
+servers() {
+  rm -rf "$tmp/198.51.100.1" "$tmp/203.0.113.10" "$tmp/chown.log"
+  for ip in 198.51.100.1 203.0.113.10; do
+    mkdir -p "$tmp/$ip/releases/r/agent"; ln -s "$tmp/$ip/releases/r" "$tmp/$ip/current"; : > "$tmp/$ip/pull.lock"
+  done
+  echo own > "$tmp/203.0.113.10/current/agent/dalan-linux-x64"
+  for door in agent:2.230.0 agent-v3:3.0.0; do
+    mkdir -p "$tmp/198.51.100.1/current/${door%:*}"
+    echo "signed ${door#*:}" > "$tmp/198.51.100.1/current/${door%:*}/dalan-linux-x64"
+    echo "{\"version\":\"${door#*:}\"}" > "$tmp/198.51.100.1/current/${door%:*}/manifest.json"
+    echo sig > "$tmp/198.51.100.1/current/${door%:*}/manifest.sig"
+  done
+}
+servers
+run cutover || fail "cutover with agent files failed: $(cat "$tmp/out")"
+for folder in agent agent-v3; do
+  diff -r "$tmp/198.51.100.1/current/$folder" "$tmp/203.0.113.10/current/$folder" > "$tmp/diff" 2>&1 || fail "$folder did not reach the new server: $(cat "$tmp/diff")"
+done
+[ "$(ls -A "$tmp/203.0.113.10/releases/r" | tr '\n' ' ')" = "agent agent-v3 " ] || fail "the copy left something: $(ls -A "$tmp/203.0.113.10/releases/r")"
+grep -q 'deploy:deploy' "$tmp/chown.log" || fail "the files are not the deploy user's: the next build could not replace them"
+[ "$(grep -n 'agent-v3' "$tmp/ssh.log" | tail -n 1 | cut -d: -f1)" -lt "$(order 'systemctl stop dalan-pull.service dalan.service')" ] || fail "the old server stopped before the copy"
+echo "PASS OPS-24 DEL-25 cutover takes the signed files of both doors, before the old server stops"
+
+servers; rm -rf "$tmp/198.51.100.1/releases/r/agent-v3"
+run cutover || fail "cutover with an empty v3 door failed: $(cat "$tmp/out")"
+grep -q 2.230.0 "$tmp/203.0.113.10/current/agent/manifest.json" || fail "the old door did not reach the new server"
+[ ! -e "$tmp/203.0.113.10/current/agent-v3" ] || fail "an empty v3 door is not empty after the move"
+rm -rf "$tmp/198.51.100.1/releases/r/agent"/manifest.*
+run cutover || fail "cutover with no signed files failed: $(cat "$tmp/out")"
+echo "PASS OPS-24 DEL-25 an empty v3 door stays empty; no signed files is no error"
+
+# The copy breaks half way: nothing is stopped and nothing is replaced.
+servers
+printf '#!/bin/bash\ncase "$*" in *-cf*) %s "$@" | head -c 700; exit 1 ;; esac\nexec %s "$@"\n' "$(command -v tar)" "$(command -v tar)" > "$tmp/bin/tar"; chmod +x "$tmp/bin/tar"
+run cutover && fail "a broken copy passed"
+rm "$tmp/bin/tar"
+grep -q '^root@198.51.100.1 systemctl' "$tmp/ssh.log" && fail "the old server stopped though the copy broke"
+[ "$(cat "$tmp/203.0.113.10/current/agent/dalan-linux-x64")" = own ] && [ ! -e "$tmp/203.0.113.10/current/agent-v3" ] || fail "a broken copy changed the new server"
+echo "PASS OPS-24 DEL-25 a broken copy stops the move before anything changed"
