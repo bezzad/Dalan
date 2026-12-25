@@ -94,6 +94,12 @@ static partial class Threads
                 var text = (first ? $"{Tag} You are a thread (a worker) of the main session of this project. Your task:\n"
                     : task.Bool("resume") ? $"{Tag} Go on with your task where you stopped; check what was already done before you repeat a step:\n"
                     : $"{Tag} A new task from the main session:\n") + Assignment(id, t, task);
+                if (task.Strings("wake") is { Count: > 0 } notices)
+                {
+                    var news = string.Join("\n\n", notices);
+                    text = !first && task.ContainsKey("wake_at") && !task.ContainsKey("transfer") && !task.ContainsKey("missed")
+                        ? news : text + "\n\n" + news;
+                }
                 if (first)
                 {
                     text += $"\n\nDo the whole task. When you need the owner's answer, ask it and put {Ask} on its own last line. When you are done, say in a few lines what you did. {CleanupRule}";
@@ -288,11 +294,17 @@ static partial class Threads
                     task["started"] = Sessions.Now;
                     if (reply.Length > 0) task["checkpoint"] = Cut(reply, 2000);
                     if (!error && !asked && until == null) task["result"] = Cut(reply, 2000);
-                    if (until == null) task.Remove("missed");  // this turn had them in its session
+                    if (until == null)
+                    {
+                        task.Remove("missed");
+                        task.Remove("wake");
+                    }
+                    task.Remove("wake_at");
                 });
             if (until != null)
             {
-                var task = Paused(id, k, message, worker);
+                // A failed wake already has its notices saved for the retry.
+                var task = Paused(id, k, k?.ContainsKey("wake") == true ? "" : message, worker);
                 first = t.Long("resume_tries") == 0 && t.Str("state") != "limited" && task?.Bool("limit_told") != true;  // CON-327: once per pause
                 if (first && task != null) SaveTask(id, task.Str("id"), x => x["limit_told"] = true);
                 // CON-446: with nothing to go on the thread keeps how it ended
@@ -307,6 +319,7 @@ static partial class Threads
                 var judged = k != null && !error && !asked;
                 var (waits, trouble, local) = judged && refused.Length == 0 && Failure(marks, reply) == null
                     ? StillOpen(k!.Str("id"), end.Done, background) : ("", "", false);
+                var seen = waits;
                 if (judged && end.Waits.Length > 0 && refused.Length == 0 && Failure(marks, reply) == null) waits = end.Waits;
                 var issue = !judged || waits.Length > 0 ? ""
                     : refused.Length > 0 ? "the console did not accept " + refused  // CON-430: the thread had its tries
@@ -314,14 +327,16 @@ static partial class Threads
                 if (issue.Length > 0) (error, reason) = (true, issue);
                 if (waits.Length > 0)  // CON-479
                 {
-                    quiet = k!.Str("waits_told") == waits;
+                    var unseen = seen.Length == 0 && trouble.Length == 0;  // CON-483
+                    quiet = k!.Str("waits_told") == waits || k!.ContainsKey("look_since");
                     state = "outside";
                     SaveTask(id, k!.Str("id"), x =>
                     {
                         if (TaskSpec.FromJson(x["spec"]).Tdd) x["phase"] = TaskGraph.Phase(x.Str("phase"), marks + "\n" + reply);
                         x["waits"] = waits;
                         x["waits_told"] = waits;
-                        x["waiting_since"] = Sessions.Now;
+                        x["waiting_since"] = x.Num("look_since", Sessions.Now);
+                        if (unseen) x["unseen"] = true; else x.Remove("unseen");
                         if (local) x["background"] = true; else x.Remove("background");
                         foreach (var name in DoubtFields) x.Remove(name);
                     });
@@ -343,6 +358,7 @@ static partial class Threads
                     }
                     result = $"needs a look: {why}. It is not done. Read its reply, then send continue, or cancel its task.";
                 }
+                if (k?.ContainsKey("look_since") == true) SaveTask(id, k.Str("id"), x => x.Remove("look_since"));
                 if (!retry && ask.Length == 0) Note(id, state.Length > 0 ? state : error ? "failed" : asked ? "question" : "done", reply, reason: reason, publish: false);
                 if (ResumeKeys.Any(t.ContainsKey)) Save(id, x => { foreach (var name in ResumeKeys) x.Remove(name); });  // CON-228
                 if (result.Length == 0)

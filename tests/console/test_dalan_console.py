@@ -5427,6 +5427,156 @@ serve(d["inbounds"][0]["port"])
             self.post("/api/settings", {"thread_wait_max": 3600})
             self.resume_end(s, main)
 
+    # Rule: CON-404
+    # Rule: CON-405
+    # Rule: CON-406
+    # Rule: CON-479
+    def test_waiting_yields_the_mid_account_and_waking_needs_it_back(self):
+        main, s, h = self.ends_setup(thread_max=3, quota_fresh=600, resume_tick=60)
+        try:
+            USAGE["5h"] = (65, time.time() + 3600)
+            self.post("/api/usage/refresh", {})
+            self.pr(90, checks=[("build", None)])
+            self.play("yield90", {"create": 90, "say": "Waiting.\n[[console:waiting]] CI"},
+                      {"say": "Closed.\n[[console:done]]"})
+            hand = lambda title, task: self.hand(title, task, account="rs1", engine="claude")
+            s.send({"t": "send", "id": "yield90", "text": self.say("Go.", hand("Ship", "worker yield90"),
+                    hand("Busy", "worker busy90 wait 30"), hand("New", "worker new90"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Busy", {}).get("state") == "working" and t["Ship"]["state"] == "outside")
+            self.assertEqual((t["Ship"]["account"], t["Busy"]["account"], t["New"]["state"]), ("rs1", "rs1", "queued"))
+            sid = t["Ship"]["sid"]
+            self.pr(90, checks=[("build", "SUCCESS")])
+            t = self.wait_threads(main, h, lambda t: t["Ship"]["route"]["wait"] or t["Ship"]["state"] in ("done", "look"))
+            self.assertEqual((t["Ship"]["state"], [k["state"] for k in t["Ship"]["tasks"]], t["New"]["state"], t["Ship"]["route"]["wait"]),
+                             ("ready", ["ready"], "queued", "capacity"))  # CON-484
+            self.assertIn("rs1: mid (1 running)", t["Ship"]["route"]["wait_why"])
+            s.send({"t": "send", "id": "ask90", "text": self.say("Look.", self.control("Busy", "continue"))})
+            queue = self.wait_told('"Busy" is working')[0]
+            self.assertIn('- running: "Busy"', queue)
+            self.assertIn('- ready: "Ship" (normal), woken, waits for a place: no account has room', queue)
+            self.assertIn('- queued: "New" (normal)', queue)
+            self.assertNotIn("- waiting:", queue)  # nothing waits for work outside
+            self.pr(90, state="CLOSED")
+            self.wait_threads(main, h, lambda t: any(p["said"] == "closed" for p in t["Ship"]["prs"]))
+            self.assertEqual(len(self.got("yield90")), 1)
+            self.post("/api/threads/control", {"sid": main, "title": "Busy", "action": "cancel"})
+            t = self.wait_threads(main, h, lambda t: t["Ship"]["state"] == t["New"]["state"] == "done")
+            self.assertEqual(t["Ship"]["sid"], sid)
+            first, notice = self.got("yield90")
+            self.assertIn("CI passed", notice)
+            self.assertIn("closed without a merge", notice)
+            prompts = [str(x.get("message", {}).get("content", "")) for x in fake_log()]
+            self.assertLess(next(i for i, x in enumerate(prompts) if "CI passed" in x),
+                            next(i for i, x in enumerate(prompts) if x.startswith("[Console thread] You are") and "worker new90" in x))
+            for word in ("gh run watch", "gh pr checks --watch", "sleep", "poll", "[[console:waiting]]"):
+                self.assertIn(word, first)
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-146
+    # Rule: CON-479
+    def test_a_wake_waits_for_the_global_place_across_restart(self):
+        main, s, h = self.ends_setup(thread_max=1)
+        try:
+            self.pr(91, checks=[("build", None)])
+            self.play("wake91", {"create": 91, "say": "Waiting.\n[[console:waiting]] CI"},
+                      {"write": {str(GH / "o_r_91.json"): self.pr_text(91, state="CLOSED")}, "say": "Closed.\n[[console:done]]"})
+            s.send({"t": "send", "id": "wake91", "text": self.say("Go.", self.hand("Ship", "worker wake91"),
+                    self.hand("Busy", "worker busy91 wait 30"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Busy", {}).get("state") == "working" and t["Ship"]["state"] == "outside")
+            sid = t["Ship"]["sid"]
+            transcript(sid, WORK, "worker wake91")
+            self.pr(91, checks=[("build", "SUCCESS")])
+            t = self.wait_threads(main, h, lambda t: t["Ship"]["route"]["wait"] or t["Ship"]["state"] in ("done", "look"))
+            self.assertEqual((t["Ship"]["state"], t["Ship"]["route"]["wait"], len(self.got("wake91"))), ("ready", "slots", 1))
+            transcript(t["Busy"]["sid"], WORK, "worker busy91")
+            s.close()
+            self.restart_server()
+            h, _ = self.login()
+            t = self.wait_threads(main, h, lambda t: t["Ship"]["state"] == "done")
+            self.assertEqual((t["Ship"]["sid"], t["Busy"]["state"]), (sid, "stopped"))
+            self.assertEqual(len(self.got("wake91")), 2)
+            self.assertEqual(self.got("wake91")[1].count("CI passed"), 1)
+        finally:
+            self.resume_end(None, main)
+
+    # Rule: CON-404
+    # Rule: CON-479
+    def test_a_wake_keeps_its_notice_when_the_pinned_account_filled(self):
+        main, s, h = self.ends_setup(quota_fresh=600)
+        try:
+            USAGE["5h"] = (65, time.time() + 3600)
+            self.post("/api/usage/refresh", {})
+            self.pr(92, checks=[("build", None)])
+            self.play("full92", {"create": 92, "say": "Waiting.\n[[console:waiting]] CI"},
+                      {"write": {str(GH / "o_r_92.json"): self.pr_text(92, state="CLOSED")}, "say": "Closed.\n[[console:done]]"})
+            s.send({"t": "send", "id": "full92", "text": self.say("Go.", self.hand("Ship", "worker full92", account="rs1", engine="claude"))})
+            self.assertEqual(self.turn_over(main, h, "Ship")["state"], "outside")
+            USAGE["5h"] = (100, time.time() + 3600)
+            self.post("/api/usage/refresh", {})
+            self.pr(92, checks=[("build", "FAILURE")])
+            t = self.wait_threads(main, h, lambda t: t["Ship"]["route"]["wait"] or t["Ship"]["state"] in ("done", "look"))
+            self.assertEqual((t["Ship"]["state"], t["Ship"]["route"]["wait"], len(self.got("full92"))), ("ready", "capacity", 1))
+            self.assertIn("rs1: full", t["Ship"]["route"]["wait_why"])
+            USAGE["5h"] = (65, time.time() + 3600)
+            self.post("/api/usage/refresh", {})
+            self.wait_threads(main, h, lambda t: t["Ship"]["state"] == "done")
+            self.assertIn("CI failed", self.got("full92")[1])
+        finally:
+            self.resume_end(s, main)
+
+    # Rule: CON-483
+    def test_a_wait_the_console_cannot_see_is_looked_at_from_time_to_time(self):
+        main, s, h = self.ends_setup(thread_wait_check=2, thread_wait_max=9)
+        try:
+            self.pr(94, checks=[("build", None)])
+            self.play("site94", {"say": "Merged.\n[[console:waiting]] the site build"}, {"say": "Not yet.\n[[console:waiting]] the build of the site"},
+                      {"say": "It is live.\n[[console:done]]"})
+            self.play("never94", *[{"say": f"No {n}.\n[[console:waiting]] the printer, look {n}"} for n in range(20)])
+            self.play("ci94", {"create": 94, "say": "Opened.\n[[console:waiting]] CI"})
+            s.send({"t": "send", "id": "look94", "text": self.say("Go.", self.hand("Site", "worker site94"), self.hand("Never", "worker never94"), self.hand("Seen", "worker ci94"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Site", {}).get("state") == "done")
+            self.assertEqual(len(self.got("site94")), 3)
+            self.assertIn("the site build", self.got("site94")[1])
+            self.assertIn("[[console:waiting]]", self.got("site94")[1])
+            self.assertLess(len(self.got("site94")[1]), 600)  # one short look, never the whole task again
+            self.assertEqual(len(self.console_told('The thread "Site" waits')), 1)
+            self.wait_told('The thread "Never" still waits')  # the looks do not start the wait again
+            looks = len(self.got("never94"))
+            self.assertTrue(3 <= looks <= 6, looks)
+            time.sleep(4)
+            t = self.threads_of(main, h)
+            self.assertEqual((len(self.got("never94")), t["Never"]["state"]), (looks, "outside"))  # never for ever
+            self.assertEqual((len(self.got("ci94")), t["Seen"]["state"]), (1, "outside"))  # its checks are watched: no looks
+        finally:
+            self.post("/api/settings", {"thread_wait_check": 600, "thread_wait_max": 3600})
+            self.resume_end(s, main)
+
+    # Rule: CON-479
+    # Rule: CON-408
+    def test_a_background_wake_also_waits_for_a_place(self):
+        main, s, h = self.ends_setup(thread_max=1)
+        try:
+            self.play("bg93", {"background": ["build"], "say": "Building.", "then": "Built.\n[[console:done]]"},
+                      {"say": "Checked.\n[[console:done]]"})
+            s.send({"t": "send", "id": "bg93", "text": self.say("Go.", self.hand("Build", "worker bg93", touches=["web/"]),
+                    self.hand("Busy", "worker busy93 wait 30"))})
+            t = self.wait_threads(main, h, lambda t: t.get("Busy", {}).get("state") == "working" and t["Build"]["state"] == "outside")
+            sid = t["Build"]["sid"]
+            t = self.wait_threads(main, h, lambda t: t["Build"]["state"] in ("done", "ready"))
+            self.assertEqual((t["Build"]["state"], len(self.got("bg93"))), ("ready", 1))
+            # CON-408: a more urgent new task on its files does not start in the middle of its work
+            s.send({"t": "send", "id": "same93", "text": self.say("Then.", self.hand("Same files", "worker same93", touches=["web/a.css"], priority="high"))})
+            self.wait_threads(main, h, lambda t: "Same files" in t)
+            self.post("/api/threads/control", {"sid": main, "title": "Busy", "action": "cancel"})
+            t = self.wait_threads(main, h, lambda t: t["Build"]["state"] == t["Same files"]["state"] == "done")
+            prompts = [str(x.get("message", {}).get("content", "")) for x in fake_log()]
+            self.assertLess(next(i for i, x in enumerate(prompts) if x == self.got("bg93")[1]), next(i for i, x in enumerate(prompts) if "worker same93" in x and x.startswith("[Console thread] You are")))
+            self.assertEqual((t["Build"]["sid"], len(self.got("bg93"))), (sid, 2))
+            self.assertIn("background", self.got("bg93")[1])
+        finally:
+            self.resume_end(s, main)
+
     # Rule: CON-478
     # Rule: CON-479
     def test_a_background_task_keeps_its_thread_waiting(self):

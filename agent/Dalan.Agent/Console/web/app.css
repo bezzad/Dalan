@@ -312,7 +312,7 @@ dialog.threads-sheet:not([open]) { display: none; }
 .threads-n:empty { display: none; }
 .gallery-threads { display: grid; gap: var(--space-s); }
 .thread-state { flex: none; display: inline-flex; align-items: center; gap: var(--console-space-xs); color: var(--muted); font-size: var(--console-text-12); }
-.thread-state.working, .thread-state.starting { color: var(--brand); }
+.thread-state.working, .thread-state.starting, .thread-state.ready { color: var(--brand); }
 .thread-state.question, .thread-state.waiting, .thread-state.inactive, .thread-state.outside, .thread-state.look { color: var(--warn); }
 .thread-state.failed, .thread-state.limited { color: var(--bad); }
 .thread-state.blocked { color: var(--warn); }  /* CON-144: waits for a prerequisite */
@@ -1284,6 +1284,7 @@ input[type="color"].accent-custom { appearance: none; -webkit-appearance: none; 
 .task-mark.done { background: var(--muted); color: var(--surface); }
 .task-mark.running { border: var(--task-ring) solid var(--line); border-block-start-color: var(--brand); }
 .task-mark.queued { border: var(--task-ring) dashed var(--muted); }
+.task-mark.ready { border: var(--task-ring) dashed var(--brand); }  /* CON-484 */
 .task-mark:is(.blocked, .outside, .look) { color: var(--warn); }
 .task-mark.failed { color: var(--bad); }
 @media (prefers-reduced-motion: no-preference) { .task-mark.running { animation: task-turn 1s linear infinite; } }

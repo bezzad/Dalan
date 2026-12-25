@@ -922,7 +922,9 @@ static partial class Threads
                 var title = t.Str("title");
                 lines.Add(Blocker(k) is { } w ? $"- blocked: \"{title}\" ({k.Str("priority")}), waits for \"{w.Title}\""
                     + (w.State is "failed" or "cancelled" or "unknown" ? $" ({w.State}: blocked until replanned or unblocked)" : "")
-                    : k.Str("wait") is "capacity" or "refused" or "conflict" ? $"- waiting: \"{title}\" ({k.Str("priority")}), {WaitText(k)}"
+                    : Ready(k) ? $"- ready: \"{title}\" ({k.Str("priority")}), woken, waits for a place"  // CON-484
+                        + (k.Str("wait") is "capacity" or "refused" or "conflict" ? $": {WaitText(k)}" : "")
+                    : k.Str("wait") is "capacity" or "refused" or "conflict" ? $"- queued: \"{title}\" ({k.Str("priority")}), {WaitText(k)}"
                     : $"- next: \"{title}\" ({k.Str("priority")})");
             }
             foreach (var (_, t, k) in mine.Where(x => x.Task.Str("state") is "stopped" or "failed"))
@@ -1065,7 +1067,7 @@ static partial class Threads
         Save(id, x =>
         {
             var task = TasksOf(x).First(a => a.Str("id") == k.Str("id"));
-            task["state"] = "queued"; task["resume"] = true; task.Remove("ended"); task.Remove("by");
+            task["state"] = "queued"; task["resume"] = true; task.Remove("ended"); task.Remove("by"); task.Remove("look_since");
             x["state"] = "queued";
             foreach (var r in ResumeKeys) x.Remove(r);
             x.Remove("until");
@@ -1239,7 +1241,7 @@ static partial class Threads
         var waiting = tasks.FirstOrDefault(k => k.Str("state") == "queued");
         if (run != null || state is "working" or "waiting") state = ActiveState(id, t);
         if (run == null && state == "starting") state = "stopped";
-        if (run == null && waiting != null) state = WaitsFor(waiting) != null ? "blocked" : "queued";
+        if (run == null && waiting != null) state = WaitsFor(waiting) != null ? "blocked" : Ready(waiting) ? "ready" : "queued";
         else if (run == null && tasks.LastOrDefault()?.Str("state") is ("cancelled" or "stopped" or "failed") and var last) state = last;
         return new JsonObject
         {
@@ -1250,7 +1252,7 @@ static partial class Threads
             ["tasks"] = new JsonArray(tasks.Select(k => (JsonNode?)new JsonObject
             {
                 ["id"] = k.Str("id"), ["task"] = Cut(Files.HideWorkingPaths(k.Str("task")), 300), ["priority"] = k.Str("priority"), ["created"] = k.Long("created"),
-                ["state"] = k == run ? TaskState(state) : k.Str("state") == "queued" && WaitsFor(k) != null ? "blocked" : k.Str("state"), ["waits_for"] = k.Str("state") == "queued" ? WaitsFor(k) : null,
+                ["state"] = k == run ? TaskState(state) : k.Str("state") == "queued" && WaitsFor(k) != null ? "blocked" : Ready(k) ? "ready" : k.Str("state"), ["waits_for"] = k.Str("state") == "queued" ? WaitsFor(k) : null,
             }).ToArray()),
             ["limited_until"] = state == "limited" && t.Str("until").Length > 0 ? t.Str("until") : null,  // CON-139
             ["resume_next"] = state == "limited" && t.Str("resume_next").Length > 0 && !t.Bool("resume_held") ? t.Str("resume_next") : null,  // CON-228: when the console looks again
@@ -1308,7 +1310,7 @@ static partial class Threads
             var said = t.Str("summary").ReplaceLineEndings(" ");
             var state = t.Str("state") is "limited" or "failed" ? "stopped" : t.Str("state");  // CON-138: no limit or error text
             if (state == "stopped") said = "";
-            state = state switch { "outside" => "waiting, not done", "look" => "needs a look, not done", _ => state };  // CON-479, CON-480
+            state = state switch { "outside" => "waiting, not done", "ready" => "ready, waits for a place", "look" => "needs a look, not done", _ => state };  // CON-479, CON-480
             return $"- \"{t.Str("title")}\" ({state}){(said.Length > 0 ? ": " + (said.Length > 200 ? said[..200] + "…" : said) : "")}";
         });
         var all = string.Join("\n", lines);
