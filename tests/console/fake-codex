@@ -77,6 +77,14 @@ if "login" in sys.argv[1:2]:
         time.sleep(0.05)
     sys.exit(1)
 
+if sys.argv[1:3] == ["app-server", "generate-json-schema"]:  # CON-463: its own schema; <the log's folder>/codex-old: one without the method
+    old = os.path.exists(os.path.join(os.path.dirname(os.environ["FAKE_CODEX_LOG"]), "codex-old"))
+    methods = ["account/rateLimits/read"] + ([] if old else ["account/rateLimitResetCredit/consume"])
+    folder = sys.argv[sys.argv.index("--out") + 1]
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, "ClientRequest.json"), "w").write(json.dumps({"oneOf": [{"properties": {"method": {"enum": [m]}}} for m in methods]}, indent=2))
+    sys.exit(0)
+
 if "app-server" in sys.argv[1:2]:  # CON-299: the quota read, one JSON object per line; what it does is in <home>/quota.json
     folder = home or os.path.expanduser("~/.codex")
     try:
@@ -116,9 +124,31 @@ if "app-server" in sys.argv[1:2]:  # CON-299: the quota read, one JSON object pe
                 out({"id": m["id"], "error": {"code": -32601, "message": "Method not found"}})
             elif mode == "signedout":
                 out({"id": m["id"], "error": {"code": -32603, "message": "codex account authentication required to read rate limits"}})
-            else:
+            elif (m.get("params") or {}).get("excludeResetCreditDetails"):
                 time.sleep(conf.get("delay", 0))
+                result = json.loads(json.dumps(conf["result"]))
+                if isinstance(result.get("rateLimitResetCredits"), dict):  # CON-460: as the real one: the count only
+                    result["rateLimitResetCredits"]["credits"] = None
+                out({"id": m["id"], "result": result})
+            elif conf.get("details") == "hang":
+                time.sleep(600)
+            elif conf.get("details") == "error":
+                out({"id": m["id"], "error": {"code": -32603, "message": "the details are not available"}})
+            else:
                 out({"id": m["id"], "result": conf["result"]})
+        elif m.get("method") == "account/rateLimitResetCredit/consume":  # CON-463: never a real one: it says what quota.json says
+            said = conf.get("consume", "reset")
+            time.sleep(conf.get("consume_delay", 0))
+            if said == "hang":
+                time.sleep(600)
+            elif said == "error":
+                out({"id": m["id"], "error": {"code": -32603, "message": "error sending request for url (https://chatgpt.com/secret)"}})
+            elif said == "refused":
+                out({"id": m["id"], "error": {"code": -32600, "message": "Invalid request: unknown variant"}})
+            else:
+                if said == "reset" and "after" in conf:
+                    json.dump({**conf, "result": conf["after"]}, open(os.path.join(folder, "quota.json"), "w"))
+                out({"id": m["id"], "result": {"outcome": said}})
         else:
             out({"id": m.get("id"), "error": {"code": -32601, "message": "Method not found"}})
     sys.exit(0)
