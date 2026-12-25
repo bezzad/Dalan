@@ -1722,7 +1722,12 @@ The strip of names under the hero SHALL move slowly toward the end side with fad
 - **THEN** the demo's commands and lines are all there at once
 
 ### Requirement: CLI-107 The traffic pictures show the way
-The bot card and the site card SHALL each have a picture of their own, drawn in the page in the card's colour, that tells its story without written feature points (owner, 2026-12-25). Bots: a phone sends a message through the Dalan gate to the bot on the computer at home, and its reply comes back to the phone. Sites: people around the globe open one fixed address (`mysite.<sites domain>`, the only words in a picture), and the request goes through a lock around the Dalan gate to the computer at home and brings the page back. The dashes of each line SHALL move toward its arrow. The Persian picture SHALL be the mirror of the English one, with the address left to right. Each picture SHALL have one text alternative in the page language, keep its place while the page loads, fit its card from 320px on, and not animate far outside the screen where the browser can skip it. With `prefers-reduced-motion` nothing SHALL move and the whole picture SHALL show.
+Each of the bot and site cards SHALL have its own picture, in the card's colour, that tells its story without written feature points (owner, 2026-12-25). Dashes SHALL move toward their arrow; Persian SHALL mirror English. Each picture SHALL have one text alternative in the page language, keep its place while the page loads, fit its card from 320px on, and rest far outside the screen where the browser can. With `prefers-reduced-motion` nothing SHALL move.
+
+#### Scenario: The two stories
+- **WHEN** the home page is drawn
+- **THEN** the bot picture shows a phone, the Dalan gate and the bot on the computer at home, with a message going there and its reply coming back
+- **AND** the site picture shows people around the globe, one fixed address (`mysite.<sites domain>`), a lock around the gate and the site on the computer at home, with a request going there and the page coming back
 
 #### Scenario: A picture per card, no written points
 - **WHEN** the home page opens in English or in Persian
