@@ -367,7 +367,7 @@ Workflow `server-setup` SHALL run `deploy/install.sh` on a GitHub runner after a
 - **THEN** it fails and says where the public key goes, or to put the new `ssh-keyscan` output in `DEPLOY_KNOWN_HOSTS`
 
 ### Requirement: OPS-24 Move to a new server from GitHub
-Workflow `server-move` SHALL run only by hand, one run at a time with the deploy, with the new server's IPv4 address and one step: `prepare`, `cutover`, `install`, `dns`, `finish` or `status` (`deploy/move.sh`; `status` shows the new server's release, build log and `/health`). It SHALL log in as root to the old server (in `DEPLOY_HOST`) and the new one with `SERVER_ROOT_SSH_KEY` and only host keys pinned in `DEPLOY_KNOWN_HOSTS`.
+Workflow `server-move` SHALL run only by hand, one run at a time with the deploy, with the new server's IPv4 address and one step: `prepare`, `cutover`, `install`, `dns`, `finish` or `status` (`deploy/move.sh`; `status` shows the new server's release, build log and `/health`). It SHALL log in as root to the old server (in `DEPLOY_HOST`) and the new one with `SERVER_ROOT_SSH_KEY` and only host keys pinned in `DEPLOY_KNOWN_HOSTS`. `cutover` SHALL first copy both signed agent folders (DEL-25).
 
 #### Scenario: Prepare
 - **WHEN** the owner runs the workflow with step `prepare`
@@ -411,6 +411,11 @@ Workflow `server-move` SHALL run only by hand, one run at a time with the deploy
 - **GIVEN** `DEPLOY_HOST` is already the new server
 - **WHEN** the owner runs step `status` or `finish` with that address
 - **THEN** the step runs; `prepare`, `cutover`, `install` and `dns` stop and say the move is done
+
+#### Scenario: Cutover takes the signed agent files
+- **GIVEN** the old server has signed files in `agent` and `agent-v3`, and the new one only its own build of the Linux agent
+- **WHEN** step `cutover` runs
+- **THEN** the new server's running release has the same files in both folders, copied before Dalan stops on the old server; when the copy breaks, the run fails, the old server is not stopped and the new server's folders are as before
 
 ### Requirement: OPS-25 Delete and keep backups
 `deploy/prune.sh` SHALL run as root (`dalan-prune.path` and after each backup). It SHALL remove each `requests/delete-<name>` and delete that archive when the name is an archive name and it is a plain file. Then it SHALL keep, in the folder and in `uploads` each, the newest N archives or those of the last D days, as the first line of `requests/retention` says (`count N` or `days D`), else `days BACKUP_KEEP_DAYS` (start 14). The newest archive of the folder SHALL always stay.
