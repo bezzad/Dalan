@@ -12,7 +12,8 @@ import { dashboardTarget, topicPath, type SettingsUser } from "../src/settings/m
 import { settingTopics, topicKeys, topicViews, viewSettings } from "../src/settings/topics.ts";
 import { persianUnits, unitName } from "../src/settings/units.ts";
 
-type Description = { unit: string; help: { en: string } };
+type Words = { fa: string; en: string };
+type Description = { unit: string; help: Words; options?: { value: string; name: Words }[] };
 const described = JSON.parse(readFileSync(new URL("../../src/Admin/Dalan.Admin/Settings/settings.json", import.meta.url), "utf8")) as Record<string, Description>;
 const make = (key: string, more: Partial<Setting> = {}): Setting => ({ key, value: "5", start: "5", changed: false, kind: "number", restart: false, ...more });
 
@@ -69,6 +70,28 @@ test("CLI-207 every unit has a Persian word; English keeps the unit", () => {
   assert.deepEqual(units.filter(unit => !(unit in persianUnits)), []);
   for (const unit of units) assert.match(unitName(unit, "fa"), /^[\u0600-\u06FF\u200c]+$/, unit);
   assert.equal(unitName("days", "en"), "days");
+});
+
+/** The settings whose help, in one of the languages, has one of these words. */
+const helpsWith = (words: (key: string) => RegExp | null): string[] => Object.entries(described).flatMap(([key, each]) => {
+  const wrong = words(key);
+  return wrong ? (["fa", "en"] as const).filter(lang => wrong.test(each.help[lang])).map(lang => `${key} ${lang}`) : [];
+});
+
+test("CLI-207 no help asks to separate with a comma: a list has chips and flags have check boxes", () => {
+  assert.deepEqual(helpsWith(() => /\bcommas?\b|ویرگول/i), []);
+});
+
+test("CLI-207 no help names a stored value that its control shows in words", () => {
+  assert.deepEqual(helpsWith(() => /\b(true|false)\b/i), []);
+  assert.deepEqual(helpsWith(key => {
+    const hidden = (described[key]!.options ?? []).filter(option => option.name.en !== option.value).map(option => option.value);
+    return hidden.length ? new RegExp(`\\b(${hidden.join("|")})\\b`) : null;
+  }), []);
+});
+
+test("CLI-207 no help holds an internal code", () => {
+  assert.deepEqual(helpsWith(() => /[a-z]_[a-z]|\b(userinfo|authorize)\b/i), []);
 });
 
 test("CLI-25 CLI-207 a number takes both digit kinds and must be in its range", () => {
