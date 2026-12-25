@@ -239,6 +239,7 @@ jobs:
           bash tests/delivery/ci_workflow_test.sh
           bash tests/delivery/install_script_test.sh
           bash tests/delivery/sign_agent_test.sh
+          bash tests/delivery/keep_bridge_test.sh
           bash tests/delivery/pr_merge_test.sh
           bash tests/delivery/console_freeze_test.sh
 

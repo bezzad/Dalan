@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rule: DEL-15
 # Rule: DEL-16
+# Rule: DEL-25
 # deploy/agent-deploy.sh with a fake server folder, and the agent's own version from deploy/version.sh.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -35,6 +36,23 @@ grep -qx site "$tmp/server/releases/b/Dalan.Host" || fail "the site changed"
 grep -q 'Agent 2.4.0' <<< "$out" || fail "it does not say the version: $out"
 [ ! -e "$tmp/server/agent-upload" ] || fail "the upload folder stays"
 echo "PASS DEL-15 the signed agent files replace the running release's agent folder, and nothing else"
+
+# DEL-25: a release of 3 or higher has a folder of its own; each door's release leaves the other one alone.
+release="$tmp/server/releases/b"
+(cd "$release/agent" && sha256sum ./*) > "$tmp/old.sums"
+mkdir "$tmp/files3"; echo slim > "$tmp/files3/dalan-linux-x64"; echo sig3 > "$tmp/files3/manifest.sig"
+echo '{"version":"3.0.0","files":{}}' > "$tmp/files3/manifest.json"
+bash "$script" "$tmp/files3" > /dev/null || fail "a 3.x release failed"
+grep -qx slim "$release/agent-v3/dalan-linux-x64" 2>/dev/null || fail "3.0.0 is not in agent-v3"
+(cd "$release/agent" && sha256sum --quiet -c "$tmp/old.sums" && [ "$(ls | wc -l)" = 4 ]) || fail "a 3.x release changed the old door"
+bash "$script" "$tmp/files" > /dev/null || fail "a 2.x release after 3.0.0 failed"
+grep -qx slim "$release/agent-v3/dalan-linux-x64" || fail "a 2.x release changed the v3 door"
+for version in 3 v3.0.0 '' latest; do
+  echo "{\"version\":\"$version\",\"files\":{}}" > "$tmp/files3/manifest.json"
+  bash "$script" "$tmp/files3" > /dev/null 2>&1 && fail "a manifest with version '$version' was sent"
+done
+(cd "$release/agent" && sha256sum --quiet -c "$tmp/old.sums") || fail "a manifest with no version changed the old door"
+echo "PASS DEL-25 a 3.x release goes in agent-v3, any other in agent, and neither touches the other"
 
 # It waits while the server builds (pull.lock), and gives up after LOCK_WAIT.
 exec 8>"$tmp/server/pull.lock"; flock 8

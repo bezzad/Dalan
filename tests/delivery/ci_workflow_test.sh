@@ -98,7 +98,8 @@ for wf in "$root"/.github/workflows/*.yml; do
     grep -qE '^  (push|pull_request|schedule):' <<< "$t" && fail "server-move starts by itself"
     continue
   fi
-  grep -qE '^  (push|pull_request):' <<< "$t" || fail "workflow $name runs only by hand"
+  # agent-keep starts after each agent-release (DEL-26).
+  grep -qE '^  (push|pull_request|workflow_run):' <<< "$t" || fail "workflow $name runs only by hand"
 done
 grep -qE '^  push:' <<< "$(on_block "$release")" || fail "agent-release does not start after a merge"
 grep -qE '^  push:' <<< "$(on_block "$root/.github/workflows/server-setup.yml")" || fail "server-setup does not start after a merge"

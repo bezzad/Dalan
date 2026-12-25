@@ -176,6 +176,28 @@ bash "$script" > /dev/null || fail "the run after a signed release failed"
 cmp -s "$DEPLOY_DIR/releases/old/agent/manifest.sig" "$DEPLOY_DIR/releases/$sha/agent/manifest.sig" || fail "the signature was not kept"
 echo "PASS DEL-11 a server build keeps the signed agent files of the running release"
 
+# Rule: DEL-25 a server build keeps the v3 folder too, even when it builds a Linux agent for it.
+mkdir -p "$DEPLOY_DIR/releases/old/agent-v3/left"
+echo "signed slim" > "$DEPLOY_DIR/releases/old/agent-v3/dalan-linux-x64"
+echo '{"version":"3.0.0"}' > "$DEPLOY_DIR/releases/old/agent-v3/manifest.json"
+echo sig3 > "$DEPLOY_DIR/releases/old/agent-v3/manifest.sig"
+cp "$work/scripts/build-release.sh" "$tmp/build-release.sh"
+echo 'mkdir -p "$1/agent-v3" && echo own > "$1/agent-v3/dalan-linux-x64"; rm -rf "$1/agent"' >> "$work/scripts/build-release.sh"
+commit "with a v3 door"; git -C "$work" push -q "$DALAN_REPO" main
+sha=$(git -C "$work" rev-parse HEAD | cut -c1-12)
+bash "$script" > /dev/null || fail "the run with a v3 door failed"
+for file in dalan-linux-x64 manifest.json manifest.sig; do
+  for folder in agent agent-v3; do
+    cmp -s "$DEPLOY_DIR/releases/old/$folder/$file" "$DEPLOY_DIR/releases/$sha/$folder/$file" || fail "$folder/$file was not kept"
+  done
+done
+[ ! -e "$DEPLOY_DIR/releases/$sha/agent-v3/left" ] || fail "a folder left in agent-v3 was copied"
+cp "$tmp/build-release.sh" "$work/scripts/build-release.sh"
+echo "PASS DEL-25 a server build keeps the signed files of both doors"
+
+# The server's own Linux agent goes in the folder of agent/VERSION.
+grep -qF 'agent/VERSION' "$root/scripts/build-release.sh" || fail "build-release.sh does not read agent/VERSION"
+
 # Rule: OPS-29 a merge that changes only the agent, its console tests or the workflows is not built; the next site commit is.
 cp "$script" "$work/deploy/pull-deploy.sh"
 commit "site before agent"; git -C "$work" push -q "$DALAN_REPO" main

@@ -66,6 +66,16 @@ bash "$deploy" "$tmp/pkg" s3 >/dev/null || fail "deploy with new signed agent fi
 grep -q 2.2.0 "$tmp/server/releases/s3/agent/manifest.json" || fail "new signed agent files were replaced by the old ones"
 echo "PASS DEL-06 the signed agent files stay"
 
+# Rule: DEL-25 the v3 folder stays in the same way, on its own
+mkdir -p "$tmp/pkg/agent-v3" && echo slim > "$tmp/pkg/agent-v3/dalan-linux-x64" && echo '{"version":"3.0.0"}' > "$tmp/pkg/agent-v3/manifest.json"
+bash "$deploy" "$tmp/pkg" s4 >/dev/null || fail "deploy with a v3 folder failed"
+rm -rf "$tmp/pkg/agent" "$tmp/pkg/agent-v3"
+bash "$deploy" "$tmp/pkg" s5 >/dev/null || fail "deploy with no agent folder failed"
+grep -q 2.2.0 "$tmp/server/releases/s5/agent/manifest.json" || fail "the old door did not stay"
+grep -q 3.0.0 "$tmp/server/releases/s5/agent-v3/manifest.json" 2>/dev/null || fail "the v3 door did not stay"
+grep -qx slim "$tmp/server/releases/s5/agent-v3/dalan-linux-x64" || fail "the v3 agent did not stay"
+echo "PASS DEL-25 a release from another computer keeps both doors"
+
 # Rule: DEL-05 keep the newest releases
 setup
 touch "$tmp/ready"
