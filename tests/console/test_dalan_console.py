@@ -6570,12 +6570,12 @@ echo "npm ERR! code EACCES" >&2; echo "npm ERR! path {root}/lib/node_modules/x" 
         finally:
             old.unlink(); touch()
         self.assertIs(self.codex_usage()["rs"]["resets"]["redeem"], True)
-        # the method is there and refuses the request: nothing was used, and the next press has its own key
-        self.quota("rs", self.with_resets(1, None, consume="refused"))
-        self.assertEqual(self.use_reset("rs", str(uuid.uuid4()))["outcome"], "refused")
-        self.quota("rs", self.with_resets(1, None))
+        # the method is there and refuses the request: not a success, and the next press is the same request
         press = str(uuid.uuid4())
-        self.assertEqual(self.use_reset("rs", press), {"outcome": "reset"})
+        self.quota("rs", self.with_resets(1, None, consume="refused"))
+        self.assertEqual(self.use_reset("rs", press)["outcome"], "refused")
+        self.quota("rs", self.with_resets(1, None))
+        self.assertEqual(self.use_reset("rs", str(uuid.uuid4())), {"outcome": "reset"})
         self.assertEqual(self.consumed()[-1]["idempotencyKey"], press)
 
     # Rule: CON-464

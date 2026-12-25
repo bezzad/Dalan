@@ -132,6 +132,19 @@ before the end (the field under the accounts; 0 turns it off). With a repeat the
 (31 January, 28 February, 31 March); that does not say the plan was renewed. A new token for the same name keeps the
 date; removing the account removes it. The PC's own sign-in has no card, so it has no date.
 
+**Free resets of Codex (CON-460 to CON-463).** Sometimes Codex gives an account a free reset of its limits, with an expiry.
+The account's card then shows one line, like "1 free reset · until 11:29" ("one until …" with several); with none, or when
+Codex does not say, nothing shows. From `codex_reset_notice` hours before the expiry (a field under the accounts; 0 turns it
+off) a notice shows on every page of the open console until you close it; closed once, it does not come back on any device.
+**Use the free reset** asks first and cannot be undone. Only your press in the page does it: no timer, thread or main session.
+When the result is not known (no answer in time), press again: the same request is repeated, so a second reset is not used.
+A Codex without this function shows the count and no button. Behind Dalan's login the press works only through the agent's own site.
+The console reads the count of an account signed in with ChatGPT from `codex app-server`; an API key has none.
+
+**Claude's usage page (CON-464).** A Claude account's card has a button that opens Claude's own usage settings in a new tab. If
+Claude offers you a reset, you see and use it there; the console reads and uses no offer of Claude.
+`dalan console usage-page claude URL` changes the address, `none` removes the button.
+
 **See the plan on the site (CON-450, CON-451).** The button on an account's card, and in its edit form by the plan end date,
 opens the provider's own plan page in a new tab: Claude's billing settings or ChatGPT's. Read the end date there and type it
 here; the console reads nothing from the page. The site shows whoever is signed in there in your browser, so be signed in
@@ -497,6 +510,7 @@ a folder downloads only that folder (CON-106).
 | `prs` / `prs on` / `off` / `interval N` | The pull requests the console watches (CON-92); on or off; seconds between checks |
 | `programs` / `installer claude\|codex URL` | Claude Code and Codex here, their versions and installers (CON-281); the installer's address (https or file; CON-282) |
 | `plan-page claude\|codex URL\|none` | The provider's plan page an account's button opens; `none` removes the button (CON-451) |
+| `usage-page claude URL\|none` | Claude's own usage page an account's button opens; `none` removes the button (CON-464) |
 | `plugins` / `plugins set JSON` / `plugins tools JSON` | The plugins Settings suggest and their installers (CON-102); a project's toggles (CON-103) |
 | `shell on` / `off` | The 🐚 Shell tab (a real shell, not limited to the project folders). On by default; also ⚙︎ Settings › App |
 | `auth proxy` / `dalan` | Who gets in (section 4) |
@@ -589,6 +603,9 @@ Defaults:
 | `sign_in_ttl` | 60 s | How long the answer to "is this computer itself signed in to Claude or Codex" is kept, 1 to 3600 (CON-452) |
 | `plan_warn_days` | 7 | Days before a plan's end from which its account card warns, 0 to 60; 0 turns the warning off (CON-449) |
 | `plan_page_claude`, `plan_page_codex` | `https://claude.ai/settings/billing`, `https://chatgpt.com/#settings/Billing` | The provider's plan page an account's button opens (https, no user name or password; empty: no button); only with `plan-page`, never from the page (CON-451) |
+| `usage_page_claude` | `https://claude.ai/settings/usage` | Claude's usage page an account's button opens; the rules of `plan_page_claude`, only with `usage-page` (CON-464) |
+| `codex_reset_notice` | 24 h | Hours before a free Codex reset expires from which the console shows a notice, 0 to 720; 0 turns it off (CON-462) |
+| `codex_reset_check` | 900 s | At most one quota read in this time for that notice, 60 to 86400; also how long "can this Codex use a reset" is kept (CON-462, CON-463) |
 | `resume_tick`, `resume_delay`, `resume_backoff`, `resume_tries` | 60 s, 60 s, 60 s, 5 | The resume scheduler's look, the wait after a window resets, the first wait after a try that did not work, the tries before it waits for the owner (CON-226, CON-228) |
 | `thread_engine`, `thread_mode` | claude, acceptEdits | Preferred engine and thread permissions |
 | `route_auto`, `route_missing` | true, standard | Automatic selection and fallback tier |
@@ -686,7 +703,9 @@ All need the gate of section 4; POSTs also need the cookie and `X-CSRF`.
 | GET `/api/history` | A session's visible conversation; for a running session also `seq` and `run`, the event it ends at (CON-77) |
 | GET `/api/usage` | Account limits and usage; `at` is when they were read, `stale` with `why` when only the last good read is known (CON-319) |
 | POST `/api/usage/refresh` | Every Claude and Codex account read again now, at once, each within its timeout (CON-320): `{claude, codex}` in the shapes of the two reads |
-| GET `/api/codex-usage` | Each Codex account's 5-hour and weekly quota from `codex app-server` (CON-299, CON-300): `{name, five_hour, seven_day}` as `{used, resets_at}`, or a short `error` code; `stale` with `at` when only the last good read is known; `fresh=1` reads again |
+| GET `/api/codex-usage` | Each Codex account's 5-hour and weekly quota from `codex app-server` (CON-299, CON-300): `{name, five_hour, seven_day}` as `{used, resets_at}`, or a short `error` code; `stale` with `at` when only the last good read is known; `fresh=1` reads again; `resets` `{count, expires_at?, redeem}` with free resets (CON-460) |
+| GET `/api/codex-resets` | The free resets that expire soon and whose notice is not closed (CON-462): `notices` of `{name, count, expires_at, keys}`. POST `/api/codex-resets/seen` `{keys}` closes them |
+| POST `/api/codex-accounts/reset` | Uses one free reset (CON-463): `{name, press, confirm: true}`, `press` a UUID, the same for a retry; `outcome` is `reset`, `alreadyRedeemed`, `nothingToReset`, `noCredit`, `busy`, `refused` or `unknown`. Only from the page |
 | GET `/api/usage/history` | Token history (CON-73): `days` 1, 7, 30 or 90, `engine` all, claude or codex, `source` all or one app (CON-131); totals by kind, per engine, per model, per app, per day, and the chart's series |
 | GET `/api/health` | Claude version check (`?live=1` for a live test) |
 | GET `/api/audit` | The last audit lines |

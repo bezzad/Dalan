@@ -66,7 +66,7 @@ for (const [lang, one, count, several] of [["en", "1 free reset · until 11:29",
     }
   });
 
-for (const [lang, words, two, more] of [["en", "A free reset of the Codex account Side expires at 11:29.", "2 free resets of the Codex account Side expire, the first at 11:29.", "AI accounts"],
+for (const [lang, words, two, more] of [["en", "You can use a free reset of the Codex account Side until 11:29.", "2 free resets of the Codex account Side expire; use the first by 11:29.", "AI accounts"],
   ["fa", "بازنشانی رایگان حساب Codex «Side» تا ۱۱:۲۹ منقضی می‌شود.", "۲ بازنشانی رایگان حساب Codex «Side» منقضی می‌شود؛ اولی ۱۱:۲۹.", "اکانت‌های AI"]] as const)
   test(`CON-462 a notice stays until it is closed and does not come back (${lang})`, async ({ page }) => {
     const fake = await open(page, lang, { notices: [{ name: "side", count: 1, expires_at: TODAY, keys: ["k1"] }] });
@@ -152,7 +152,7 @@ test("CON-463 a retry after an unknown end is the same request, and each end has
   await go({ outcome: "busy" }, /already running/i, "info");
   const press = fake.posts.map(p => p.body.press);
   expect(new Set(press.slice(0, 4)).size).toBe(1);
-  expect(new Set(press.slice(3)).size).toBe(5);
+  expect(new Set(press.slice(3)).size).toBe(4);  // refused and busy did not end it: the last two are one press
 });
 
 test("CON-463 a Codex that cannot use a reset has no button", async ({ page }) => {
