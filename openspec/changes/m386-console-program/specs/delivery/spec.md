@@ -15,6 +15,10 @@
 - **WHEN** the agent release runs
 - **THEN** the agent is built on Mac, Windows and ARM machines, and `pr-checks` never starts one
 
+#### Scenario: The tests file
+- **WHEN** the test jobs end, passed or failed
+- **THEN** the run's `tests` artifact is deleted
+
 ### Requirement: DEL-14 Checks by changed area
 `pr-checks` SHALL run only the parts the branch changes against main: Web (`client/`, `ui/`, `tests/client-e2e/`, `VERSION`), Server (`src/`, .NET tests and build files), Agent (`agent/`, `tests/console/`, `tests/contract/`, and `src/Sites/` too: DEL-22), and always Specs and scripts. Docs, scripts and other workflows add no part; any other file SHALL run every part. A change of a .NET test project with no other part SHALL run only that project's group (Relay also runs Telegram's).
 
