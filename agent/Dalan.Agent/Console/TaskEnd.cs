@@ -13,7 +13,7 @@ public static partial class TaskEnd
     internal static readonly string[] Bad = ["FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE", "ERROR"];  // CON-92: GitHub's words for a check that did not pass
 
     /// <summary>What a thread's last reply said about its end: done, or what it waits for ("" when it said neither).</summary>
-    public readonly record struct End(bool Done, string? For)
+    public readonly record struct Ending(bool Done, string? For)
     {
         public string Waits => For ?? "";
         public bool Said => Done || Waits.Length > 0;
@@ -26,12 +26,12 @@ public static partial class TaskEnd
     private static partial Regex WaitingRe();
 
     /// <summary>The reply without its end line, and what it said (waiting wins: one of the two is not over).</summary>
-    public static (string Text, End End) Take(string text)
+    public static (string Text, Ending End) Take(string text)
     {
         var waits = WaitingRe().Matches(text).LastOrDefault() is { } m ? m.Groups[1].Value is { Length: > 0 } what ? Routing.Cut(what, 200) : "work outside" : null;
         var done = DoneRe().IsMatch(text);
         if (waits == null && !done) return (text, default);
-        return (DoneRe().Replace(WaitingRe().Replace(text, ""), "").Trim(), new End(done && waits == null, waits));
+        return (DoneRe().Replace(WaitingRe().Replace(text, ""), "").Trim(), new Ending(done && waits == null, waits));
     }
 
     // ---- CON-481: the runs of a merge commit --------------------------------------------------------------------------
