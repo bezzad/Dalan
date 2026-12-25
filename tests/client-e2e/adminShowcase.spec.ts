@@ -302,8 +302,9 @@ test("CLI-214 from two to one asks which stays; Cancel keeps both, and nothing i
   expect(await sources(page)).toEqual(both);
   await choice(page, "one").click();
   await box.getByRole("button", { name: "English" }).click();
+  // The radio is checked from the press on; the picture follows the answer.
+  await expect.poll(() => sources(page)).toEqual([both[1]]);
   await expect(choice(page, "one")).toBeChecked();
-  expect(await sources(page)).toEqual([both[1]]);
   expect(server.calls).toEqual([]);
   await page.locator(".showcase-form button[type=submit]").click();
   await expect(page.locator(".showcase-form")).toHaveCount(0);
