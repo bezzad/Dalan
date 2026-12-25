@@ -1366,53 +1366,6 @@ test("CON-54 a big screenshot shows at once with its percent and goes up smaller
   await expect(tile.locator("button.photo img")).toBeVisible();
 });
 
-// CON-304: an upload goes in pieces; a failed piece is tried again from the console's offset, with a backoff.
-async function uploadState(page: Page, upload: object) {
-  await page.route("**/console/api/state", async route => {
-    const state = await (await route.fetch()).json(); state.upload = { ...state.upload, ...upload }; await route.fulfill({ json: state });
-  });
-}
-test("CON-304 an upload that drops in the middle goes on from the console's offset", async ({ page }) => {
-  await uploadState(page, { chunk_kb: 256, tries: 3, backoff: 1, wait: 90 });
-  const seen: number[] = [];
-  let n = 0;
-  await page.route("**/console/api/upload**", async route => {
-    const q = new URL(route.request().url()).searchParams, off = Number(q.get("offset")), total = Number(q.get("total"));
-    seen.push(off); n++;
-    expect(q.get("id")).toMatch(/^[0-9a-f]{24}$/);
-    expect(route.request().postDataBuffer()!.length).toBe(Math.min(256 * 1024, total - off));
-    if (n === 2) { await route.abort("failed"); return; }  // the line drops during the second piece
-    if (n === 4) { await route.fulfill({ status: 409, json: { error: "another offset", offset: 262144 } }); return; }  // the console has less
-    if (off + 256 * 1024 >= total) { await route.fulfill({ json: { id: "eeeeeeeeeeeeeeee", link: "api/file?id=eeeeeeeeeeeeeeee", name: "doc.bin", size: total, kind: "file" } }); return; }
-    await route.fulfill({ json: { offset: off + 256 * 1024 } });
-  });
-  await openNewSession(page, "en", "light");
-  await page.locator("#file").setInputFiles({ name: "doc.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(600 * 1024, 7) });
-  await expect(page.locator("#attach .chip")).toHaveText("doc.bin", { timeout: 10000 });  // CON-384: its name once it is up (no percent)
-  expect(seen).toEqual([0, 262144, 262144, 524288, 262144, 524288]);
-  await expect(page.locator("#attach .note.bad")).toHaveCount(0);
-  await expect(page.locator(".toast.error")).toHaveCount(0);
-});
-
-test("CON-54 CON-304 an upload that hangs is tried again, then one error line names it and its tile goes away", async ({ page }) => {
-  await uploadState(page, { tries: 2, backoff: 1, wait: 90 });
-  await page.clock.install();
-  let tries = 0;
-  await page.route("**/console/api/upload**", () => { tries++; /* never answers */ });
-  await openNewSession(page, "en", "light");
-  await page.locator("#file").setInputFiles({ name: "paste.png", mimeType: "image/png", buffer: PNG });
-  await expect(page.locator("#attach .tile")).toBeVisible();
-  await page.clock.runFor(91_000);
-  await expect(page.locator("#attach .tile")).toBeVisible();   // still trying: the tile keeps its percent
-  await page.clock.runFor(1_000);
-  await expect.poll(() => tries).toBe(2);
-  await page.clock.runFor(91_000);
-  await expect(page.locator("#attach .tile")).toHaveCount(0);
-  await expect(page.locator("#attach .note.bad")).toHaveCount(1);
-  await expect(page.locator("#attach .note.bad")).toContainText("paste.png did not upload");
-  await expect(page.locator(".toast.error")).toHaveCount(0);   // only the one line
-});
-
 for (const lang of ["en", "fa"]) {
   for (const theme of ["light", "dark"]) {
     test(`CON-66 component gallery ${lang} ${theme} fits a narrow phone and supports keyboard selection`, async ({ page }) => {

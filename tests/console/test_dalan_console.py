@@ -2247,7 +2247,10 @@ serve(d["inbounds"][0]["port"])
         st, _, d = piece(800, doc[800:], fid, "a.pdf")
         self.assertEqual((st, self.req("GET", "/" + json.loads(d)["link"], h)[2]), (200, doc))
         # a bad id or a piece past the end
-        self.assertEqual(piece(0, b"x", "nope")[0], 400)
+        st, _, d = piece(0, b"x", "nope")
+        self.assertEqual((st, json.loads(d).get("retry")), (400, None))  # a refusal: never tried again
+        st, _, d = piece(0, b"x", os.urandom(12).hex(), "setup.exe")
+        self.assertEqual((st, json.loads(d)["reason"]), (400, "type"))
         self.assertEqual(self.req("POST", f"/api/upload?id={os.urandom(12).hex()}&offset=10&total=5", H, b"xx")[0], 400)
 
     # Rule: CON-306 CON-304
@@ -2276,6 +2279,7 @@ serve(d["inbounds"][0]["port"])
             sock.close()
             self.assertLess(time.time() - t0, 10)
             self.assertTrue(answer.startswith(b"HTTP/1.1 400"), answer[:80])
+            self.assertEqual(json.loads(answer.split(b"\r\n\r\n", 1)[1]), {"error": "upload cut short", "retry": True})  # the line's fault, not the file's
             # the page tries again from where it was; the console has only the first piece and says so
             st, _, d = piece(2200, doc[2200:3000])
             self.assertEqual((st, json.loads(d)["offset"]), (409, 1500))
@@ -2290,7 +2294,11 @@ serve(d["inbounds"][0]["port"])
         h, csrf = self.login()
         _, _, data = self.req("GET", "/api/state", h)
         st = json.loads(data)
-        self.assertEqual(st["upload"], {"chunk_kb": 256, "tries": 5, "backoff": 1, "wait": 90, "max_files": 10})
+        self.assertEqual(st["upload"], {"chunk_kb": 256, "tries": 5, "backoff": 1, "backoff_max": 30, "wait": 90, "max_files": 10, "max_mb": 20})
+        self.assertEqual(self.post("/api/settings", {"upload_backoff_max": 0}, h, csrf)[0], 400)
+        status, r = self.post("/api/settings", {"upload_backoff_max": 45}, h, csrf)
+        self.assertEqual((status, r["upload"]["backoff_max"]), (200, 45))
+        self.post("/api/settings", {"upload_backoff_max": 30}, h, csrf)
         self.assertEqual(st["account_order"], {"claude": [], "codex": [], "local": []})
         status, r = self.post("/api/settings", {"account_order": {"claude": ["work", "gone", "work"]}}, h, csrf)
         self.assertEqual((status, r["account_order"]), (200, {"claude": ["work", "gone"], "codex": [], "local": []}))
