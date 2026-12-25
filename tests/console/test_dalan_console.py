@@ -30,7 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # a hung run prints where every thread waits and ends, instead of eating the CI job's whole time
-faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "720")), exit=True)  # the whole run (about 10 minutes now; the CI job ends at 15)
+faulthandler.dump_traceback_later(int(os.environ.get("CONSOLE_TEST_TIMEOUT", "900")), exit=True)  # the whole run (about 12 minutes now; the CI job ends at 20)
 
 
 def _say_now(add):
@@ -5002,12 +5002,17 @@ serve(d["inbounds"][0]["port"])
 
     # -- CON-446: a limit in a turn after the thread's task was done ---------------------------------------------------------
     def limited_after_done(self, main, h, s, n, *more, title="Wall", worker="fu"):
-        """`title` ends its task with the pull request n, then the PR watch wakes it and that turn hits the limit."""
+        """`title` ends its task; then the owner has the pull request n shown in its chat, the PR watch wakes it and that turn hits the limit."""
         self.assertEqual(cli("prs", "interval", "1")[0], 0)
         self.addCleanup(cli, "prs", "interval", "60")
         self.pr(n, checks=[("build", None)], title="hit the wall")
-        s.send({"t": "send", "id": f"fu{n}", "text": self.say("Go.", self.hand(title, f"worker {worker}{n} opens pr {n}"), *more)})
-        self.wait_threads(main, h, lambda t: t.get(title, {}).get("state") == "done" and [p["state"] for p in t[title]["prs"]] == ["pending"])
+        s.send({"t": "send", "id": f"fu{n}", "text": self.say("Go.", self.hand(title, f"worker {worker}{n}"), *more)})
+        sid = self.wait_threads(main, h, lambda t: t.get(title, {}).get("state") == "done")[title]["sid"]
+        w, _, _ = self.chat(sid=sid, account="rs1", engine="claude", model="default")
+        w.until(lambda e: e.get("t") == "state" and not e.get("busy"))
+        w.send({"t": "send", "id": f"pl{n}", "text": f"say https://github.com/o/r/pull/{n}"})
+        self.wait_threads(main, h, lambda t: [p["state"] for p in t[title]["prs"]] == ["pending"])
+        w.close()
         self.pr(n, checks=[("build", "SUCCESS")], title="hit the wall")
         return self.wait_threads(main, h, lambda t: t[title]["state"] == "limited")[title]
 
@@ -5275,7 +5280,7 @@ serve(d["inbounds"][0]["port"])
             self.assertIn("release", woken)
             self.assertIn("https://github.com/o/r/actions/runs/11", woken)
             self.assertNotIn("nightly", woken)
-            self.assertIn("actions/runs/11", self.wait_told("failed after the merge")[0])
+            self.assertIn("actions/runs/11", self.wait_told('A problem in the thread "Ship"')[0])
             self.wait_threads(main, h, lambda t: t["Ship"]["state"] == "outside" and "second attempt" in t["Ship"]["waits"])
             self.assertEqual((self.threads_of(main, h)["After"]["state"], len(self.thread_starts())), ("blocked", 1))
             # a later attempt passes and the thread says done: only now the next task starts

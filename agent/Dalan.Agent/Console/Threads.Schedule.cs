@@ -7,7 +7,8 @@ namespace Dalan.WebConsole;
 /// task turns running with a new lease, so it is never given twice), then started outside the lock.</summary>
 static partial class Threads
 {
-    static readonly string[] DispatchClears = ["reason", "wait", "wait_why", "reset", "retry_at", "retry", "blocked_by", "avoid", "confirm_room", "next", "limit_told"];
+    static readonly string[] DispatchClears = ["reason", "wait", "wait_why", "reset", "retry_at", "retry", "blocked_by", "avoid", "confirm_room", "next", "limit_told",
+        "waits", "waits_told", "waiting_since", "wait_told", "background", "unclear", "look"];  // CON-479, CON-480
 
     /// <summary>What the scheduler reads about a thread before it takes the lock (session lookups read files).</summary>
     sealed record Look((string Engine, string Account)? Target, string Engine, string Account, bool Busy);
@@ -30,8 +31,8 @@ static partial class Threads
         return [.. models, Routing.Named(cfg, engine.Length > 0 ? engine : Accounts.EngineOf(cfg, named, cfg.ThreadEngine), named, models.Count)];
     }
 
-    /// <summary>A thread that waits for the owner (a question) or for a reset holds its task, not a place.</summary>
-    static bool Occupied(JsonObject? t) => t?.Str("state") is not ("limited" or "question");
+    /// <summary>A thread that waits for the owner (a question), a reset or work outside (CON-479) holds its task, not a place.</summary>
+    static bool Occupied(JsonObject? t) => t?.Str("state") is not ("limited" or "question" or "outside" or "look");
 
     /// <summary>CON-408: the paths a task changes ([] when it does not say: it overlaps nothing).</summary>
     static IReadOnlyList<string> PathsOf(JsonObject task) => TaskSpec.FromJson(task["spec"]).Touches;
@@ -40,7 +41,7 @@ static partial class Threads
     static bool Conflict(JsonObject t, JsonObject k, IEnumerable<(string Id, JsonObject Task)> active)
     {
         var paths = PathsOf(k);
-        return paths.Count > 0 && active.Any(x => Get(x.Id) is { } other && Occupied(other) && other.Str("cwd") == t.Str("cwd")
+        return paths.Count > 0 && active.Any(x => Get(x.Id) is { } other && KeepsPaths(other, x.Task) && other.Str("cwd") == t.Str("cwd")
             && Routing.Overlap(paths, PathsOf(x.Task)));
     }
 

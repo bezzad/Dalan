@@ -247,5 +247,7 @@ if "slow work" in prompt:  # CON-134: a turn that works a while
     time.sleep(4)
 said = re.findall(r"(?m)^say (.*)$", prompt)  # CON-311: "say a\\nb" answers those lines, as the fake claude does
 text = said[-1].replace("\\n", "\n") if said else give_over(prompt) or "codex ok"
+if "[Console thread]" in prompt and "The thread" not in prompt and not re.search(r"\[\[console:(question|blocked|done|waiting)", text):
+    text += "\n[[console:done]]"  # CON-478: a thread says it itself
 print(json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": text}}), flush=True)
 print(json.dumps({"type": "turn.completed"}), flush=True)
