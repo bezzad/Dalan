@@ -1,0 +1,84 @@
+name: bridge-test
+
+# DEL-27: from the real `dalan` 2.217.0 over the bridge (the `dalan` of this pull request) to the newest released console of
+# github.com/bezzad/console and back, on each system of .github/agent-systems.json whose file runs there. It starts by itself
+# for a pull request that changes the agent's own code or this test; no secret, and no file is kept.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'agent/Dalan.Agent/*.cs'
+      - 'agent/Dalan.Agent/*.csproj'
+      - 'tests/contract/**'
+      - '.github/agent-systems.json'
+      - '.github/workflows/bridge-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bridge-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  OLD: 2.217.0
+
+jobs:
+  plan:
+    name: Systems
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: echo "systems=$(jq -c 'map(select(.cross != true))' .github/agent-systems.json)" >> "$GITHUB_OUTPUT"
+
+  bridge:
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.systems) }}
+    name: bridge (${{ matrix.rid }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: The old dalan, built before
+        id: old
+        uses: actions/cache@v6
+        with:
+          path: old-out
+          key: dalan-${{ env.OLD }}-${{ matrix.rid }}
+      - if: steps.old.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: agent-v${{ env.OLD }}
+          path: old
+      - name: The old dalan
+        if: steps.old.outputs.cache-hit != 'true'
+        shell: bash
+        run: DALAN_AGENT_VERSION="$OLD" bash old/tests/delivery/agent_smoke_test.sh "$PWD/old-out" ${{ matrix.rid }} && rm -rf old
+      # The console's versions start at 2.230: this one is older, as every bridge must be.
+      - name: The bridge
+        shell: bash
+        run: DALAN_AGENT_VERSION=2.229.0 bash tests/delivery/agent_smoke_test.sh agent-out ${{ matrix.rid }}
+      - name: The newest released console
+        shell: bash
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          mkdir release && cd release
+          for name in manifest.json manifest.sig "${FILE/dalan/console}"; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$name" "https://github.com/bezzad/console/releases/latest/download/$name"
+          done
+      - name: Bridge test
+        shell: bash
+        run: bash tests/contract/bridge.sh old-out/dalan agent-out/dalan release

@@ -14,6 +14,7 @@
 # Rule: DEL-21
 # Rule: DEL-22
 # Rule: DEL-23
+# Rule: DEL-27
 # The gate is scripts/ci.sh on the owner's computer; the GitHub workflow runs the same steps by itself for each pull request.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -230,6 +231,17 @@ grep -qF 'bash tests/contract/console_contract.sh agent-out/dalan console-out/co
 grep -qE 'secrets\.|upload-artifact' "$separate" && fail "console-build reads a secret or keeps a file"
 [ "$(parts agent/Dalan.Console/Launcher.cs)" = "web=false server=false agent=true " ] || fail "the separate console is not Agent"
 echo "PASS DEL-23 the separate console is built and tested by itself"
+
+# DEL-27: the bridge from 2.217.0 to the released console is tested by itself, on every system whose file runs there.
+bridge="$root/.github/workflows/bridge-test.yml"
+on_block "$bridge" | grep -qxF '  pull_request:' || fail "bridge-test does not start by itself"
+for path in 'agent/Dalan.Agent/*.cs' 'tests/contract/**'; do
+  on_block "$bridge" | grep -qF "'$path'" || fail "bridge-test does not start for $path"
+done
+grep -qF "map(select(.cross != true))" "$bridge" || fail "bridge-test does not take the systems of agent-systems.json that run their file"
+grep -qF 'bash tests/contract/bridge.sh old-out/dalan agent-out/dalan release' "$bridge" || fail "bridge-test does not run the bridge test"
+grep -qE 'secrets\.|upload-artifact' "$bridge" && fail "bridge-test reads a secret or keeps a file"
+echo "PASS DEL-27 the bridge test runs by itself on every system"
 
 # DEL-20: the agent is built on its own machine next to the build; packages and the browser come from a cache.
 job build | grep -qF 'agent_smoke_test.sh' && fail "the build waits for the agent"
