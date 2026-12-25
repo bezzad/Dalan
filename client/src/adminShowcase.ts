@@ -1,4 +1,4 @@
-// The admin's Showcase page (CLI-209 to CLI-212): the public groups in the public order, each row with its actions, and the
+// The admin's Showcase page (CLI-209 to CLI-212, CLI-214): the public groups in the public order, each row with its actions, and the
 // forms of a site or game and of the admin's own bot. The server keeps the order and answers each change with the fresh list
 // (ADM-37), so a stale page never overwrites another admin's work.
 import { smallButton, linkButton } from "./buttons.ts";
@@ -8,51 +8,12 @@ import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
 import { field } from "./field.ts";
 import type { TextKey } from "./i18n.ts";
-import { botFace, firstThatFits, glyph } from "./icon.ts";
+import { glyph, showcaseFace } from "./icon.ts";
 import { newButton } from "./listPage.ts";
 import { categoryName, type Lang } from "./pages.ts";
 import { sectionPath } from "./settings/model.ts";
+import { botPicture, cardPicture, pictureFields } from "./showcasePictures.ts";
 import { toast } from "./toast.ts";
-
-/** CLI-211: the size of a card's picture on the public page. */
-export const cardPicture = { width: 1088, height: 600 };
-
-/** The part of a picture that fills the card: as wide or as high as it can be, from the middle, and from the top of a long page. */
-export function cardCrop(width: number, height: number): { x: number; y: number; width: number; height: number } {
-  const scale = Math.max(cardPicture.width / width, cardPicture.height / height);
-  const [w, tall] = [cardPicture.width / scale, cardPicture.height / scale];
-  return { x: (width - w) / 2, y: 0, width: w, height: tall };
-}
-
-/** CLI-211: draws a picked file again as the card's picture, so only pixels are sent. Null when it is no picture or cannot fit `maxKb`. */
-async function drawnPicture(file: Blob, maxKb: number): Promise<{ canvas: HTMLCanvasElement; blob: Blob } | null> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    return null;
-  }
-  const canvas = h("canvas", { width: String(cardPicture.width), height: String(cardPicture.height) });
-  const context = canvas.getContext("2d")!;
-  const part = cardCrop(bitmap.width, bitmap.height);
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.imageSmoothingQuality = "high";
-  context.drawImage(bitmap, part.x, part.y, part.width, part.height, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const encode = (type: string) => (quality: number) => new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("no image")), type, quality));
-  // A browser that cannot write WebP gives another type; then a JPEG.
-  const webp = await firstThatFits(encode("image/webp"), maxKb * 1024);
-  const blob = webp?.type === "image/webp" ? webp : await firstThatFits(encode("image/jpeg"), maxKb * 1024);
-  return blob && { canvas, blob };
-}
-
-const base64 = async (blob: Blob): Promise<string> => {
-  let text = "";
-  for (const byte of new Uint8Array(await blob.arrayBuffer())) text += String.fromCharCode(byte);
-  return btoa(text);
-};
 
 export async function adminShowcase(app: App, body: HTMLElement): Promise<void> {
   const t = app.language.t.bind(app.language);
@@ -81,7 +42,7 @@ export async function adminShowcase(app: App, body: HTMLElement): Promise<void> 
     return last;
   }
 
-  interface Row { key: string; name: string; face: HTMLElement; note: string; suspended: boolean; move: (up: boolean) => Promise<ShowcaseList>; edit?: () => void; remove: () => void }
+  interface Row { key: string; name: string; face: HTMLElement; note: string; suspended: boolean; move: (up: boolean) => Promise<ShowcaseList>; edit?: () => void; picture?: () => void; remove: () => void }
 
   /** A row of a group; `first` and `last` turn off the button that has nowhere to go. */
   function rowOf(row: Row, first: boolean, final: boolean): HTMLElement {
@@ -105,6 +66,7 @@ export async function adminShowcase(app: App, body: HTMLElement): Promise<void> 
         ...(row.suspended ? [h("span", { class: "badge off" }, t("suspended"))] : []),
         h("div", { class: "row acts" }, mover(true, first), mover(false, final),
           ...(row.edit ? [act("edit", smallButton(t("showcaseEdit"), row.edit))] : []),
+          ...(row.picture ? [act("picture", smallButton(t("showcasePictureButton"), row.picture))] : []),
           act("remove", smallButton(t("showcaseRemove"), row.remove, "danger")))));
   }
 
@@ -121,14 +83,15 @@ export async function adminShowcase(app: App, body: HTMLElement): Promise<void> 
 
   const itemRow = (item: ShowcaseItem): Row => ({
     key: `entry-${item.id}`, name: item[lang].name, suspended: false, note: item.address.replace(/^https:\/\//, ""),
-    face: h("img", { class: "thumb", src: item.picture, alt: "", loading: "lazy" }),
+    face: h("img", { class: "thumb", src: item[lang].picture, alt: "", loading: "lazy" }),
     move: up => api.moveShowcase("entries", item.id, up),
     edit: () => openItem(item),
     remove: () => void remove("showcaseRemoveItem", item[lang].name, () => api.deleteShowcaseItem(item.id)),
   });
   const botRow = (bot: ShowcaseListedBot): Row => ({
-    key: `bot-${bot.id}`, name: bot.name, face: botFace(bot), note: `@${bot.username}`, suspended: bot.suspended,
+    key: `bot-${bot.id}`, name: bot.name, face: showcaseFace(bot, lang), note: `@${bot.username}`, suspended: bot.suspended,
     move: up => api.moveShowcase("bots", bot.id, up),
+    picture: () => openBotPicture(bot),
     // ADM-39: the refusal of the review, so the builder sees the true state.
     remove: () => void remove("showcaseRemoveBot", bot.name, async () => {
       await api.reviewShowcase(bot.id, false);
@@ -194,42 +157,50 @@ export async function adminShowcase(app: App, body: HTMLElement): Promise<void> 
     const read = (each: Lang) => Object.fromEntries(
       inputs.filter(entry => entry.each === each).map(entry => [entry.part, entry.input.value.trim()])) as unknown as ShowcaseText;
 
-    // SEC-04: the page's policy shows no blob: picture, so a new one is shown as the canvas it was drawn on.
-    let picture: Blob | null = null;
-    const preview = h("div", { class: "showcase-preview" }, ...(item ? [h("img", { src: item.picture, alt: "" })] : []));
-    const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true, "aria-label": t("showcasePick") });
-    // The browser's own file button speaks the browser's language, not the page's.
-    const pick = h("button", { type: "button", id: id("pick"), "aria-label": `${t("showcasePick")}: ${t("showcasePicture")}`, onclick: () => file.click() }, t("showcasePick"));
-    file.addEventListener("change", async () => {
-      const picked = file.files?.[0];
-      if (!picked) return;
-      const drawn = await drawnPicture(picked, list.limits.picture_kb);
-      if (!drawn) {
-        file.value = "";
-        toast(t("showcasePictureBad"), "error");
-        return;
-      }
-      picture = drawn.blob;
-      preview.replaceChildren(drawn.canvas);
-    });
-
+    const pictures = pictureFields(t, { entry: item, size: cardPicture, maxKb: list.limits.picture_kb, label: "showcasePicture", help: "showcasePictureHelp" });
     open(item ? "showcaseEditTitle" : "showcaseNew", [
       h("div", { class: "fields" }, field(kind.id, t("showcaseKind"), kind), field(address.id, t("showcaseAddress"), address)),
-      h("div", { class: "field showcase-picture" }, h("label", { for: pick.id }, t("showcasePicture")), preview, pick, file, h("p", { class: "note" }, t("showcasePictureHelp"))),
+      pictures.element,
       // The two languages of one text side by side on a computer.
       h("div", { class: "fields" }, ...(["name", "line", "alt"] as const).flatMap(part =>
         inputs.filter(entry => entry.part === part).map(entry => field(entry.input.id, entry.label, entry.input)))),
       h("p", { class: "note" }, t("showcaseAltHelp")),
     ], async () => {
-      if (!item && !picture) {
+      if (pictures.empty()) {
         toast(t("showcasePictureBad"), "error");
         return null;
       }
       const draft = {
         kind: kind.value as ShowcaseItem["kind"], address: address.value.trim(), fa: read("fa"), en: read("en"),
-        picture: picture ? await base64(picture) : null,
+        pictures: await pictures.change(),
       };
       return item ? { run: () => api.changeShowcaseItem(item.id, draft), done: "saved" } : { run: () => api.addShowcaseItem(draft), done: "showcaseAdded" };
+    });
+  }
+
+  /** CLI-214, ADM-42: the bot's picture in the public list; its own icon stays. */
+  function openBotPicture(bot: ShowcaseListedBot): void {
+    const alts = (["fa", "en"] as const).map(each => {
+      const input = h("textarea", { id: `showcase-${each}_alt`, name: `${each}_alt`, rows: "2", dir: each === "fa" ? "rtl" : "ltr", lang: each,
+        maxlength: String(list.limits.text) });
+      input.value = bot[each]?.alt ?? "";
+      return { each, input, label: `${t("showcaseAlt")} (${t(each === "fa" ? "showcaseInFa" : "showcaseInEn")})` };
+    });
+    const texts = h("div", { class: "column" }, h("div", { class: "fields" }, ...alts.map(alt => field(alt.input.id, alt.label, alt.input))),
+      h("p", { class: "note" }, t("showcaseAltHelp")));
+    // A text belongs to a picture.
+    const update = () => {
+      texts.hidden = pictures.empty();
+      for (const { input } of alts) input.required = !texts.hidden;
+    };
+    const pictures = pictureFields(t, {
+      entry: bot, size: botPicture, maxKb: list.limits.picture_kb, label: "showcasePictureButton", help: "showcaseBotPictureHelp", none: "showcaseBotNoPicture", onchange: update,
+    });
+    update();
+    open("showcaseBotPicture", [h("p", {}, h("bdi", {}, bot.name)), pictures.element, texts], async () => {
+      const [fa, en] = alts.map(alt => alt.input.value.trim());
+      const change = { pictures: await pictures.change(), alt_fa: fa!, alt_en: en! };
+      return { run: () => api.setBotPictures(bot.id, change), done: "saved" };
     });
   }
 

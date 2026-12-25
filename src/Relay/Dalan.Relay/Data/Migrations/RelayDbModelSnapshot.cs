@@ -293,6 +293,56 @@ namespace Dalan.Relay.Data.Migrations
                     b.ToTable("outbox", "relay");
                 });
 
+            modelBuilder.Entity("Dalan.Relay.Showcase.ShowcaseBotPictures", b =>
+                {
+                    b.Property<long>("BotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bot_id");
+
+                    b.Property<string>("AltEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("alt_en");
+
+                    b.Property<string>("AltFa")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("alt_fa");
+
+                    b.Property<byte[]>("Both")
+                        .HasColumnType("bytea")
+                        .HasColumnName("both");
+
+                    b.Property<string>("BothType")
+                        .HasColumnType("text")
+                        .HasColumnName("both_type");
+
+                    b.Property<byte[]>("En")
+                        .HasColumnType("bytea")
+                        .HasColumnName("en");
+
+                    b.Property<string>("EnType")
+                        .HasColumnType("text")
+                        .HasColumnName("en_type");
+
+                    b.Property<byte[]>("Fa")
+                        .HasColumnType("bytea")
+                        .HasColumnName("fa");
+
+                    b.Property<string>("FaType")
+                        .HasColumnType("text")
+                        .HasColumnName("fa_type");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("BotId")
+                        .HasName("pk_showcase_pictures");
+
+                    b.ToTable("showcase_pictures", "relay");
+                });
+
             modelBuilder.Entity("Dalan.Relay.Showcase.ShowcaseEntry", b =>
                 {
                     b.Property<long>("BotId")
@@ -669,6 +719,16 @@ namespace Dalan.Relay.Data.Migrations
 
                     b.Navigation("Content")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Dalan.Relay.Showcase.ShowcaseBotPictures", b =>
+                {
+                    b.HasOne("Dalan.Relay.Showcase.ShowcaseEntry", null)
+                        .WithOne()
+                        .HasForeignKey("Dalan.Relay.Showcase.ShowcaseBotPictures", "BotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_showcase_pictures_showcase_bot_id");
                 });
 
             modelBuilder.Entity("Dalan.Relay.Showcase.ShowcaseEntry", b =>

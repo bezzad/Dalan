@@ -73,6 +73,9 @@ const cases: Example[] = [
     before: { path: "/dashboard/admin/requests", ready: ".admin h2" } },
   { name: "admin-showcase-form", path: "/dashboard/admin/showcase", ready: ".showcase-group .rows li", cookies: { persona: "admin" },
     open: ".list-actions button.new", before: { path: "/dashboard/admin/requests", ready: ".admin h2" } },
+  // CLI-214: an entry with a picture for each language.
+  { name: "admin-showcase-pictures", path: "/dashboard/admin/showcase", ready: ".showcase-group .rows li", cookies: { persona: "admin" },
+    open: ".showcase-games-admin [data-act=edit]", center: ".showcase-pictures", before: { path: "/dashboard/admin/requests", ready: ".admin h2" } },
   { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
     cookies: { guest: "1" }, before: { path: "/guide/bot", ready: ".public h2" } },
   { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",

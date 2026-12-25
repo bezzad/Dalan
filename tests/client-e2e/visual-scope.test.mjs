@@ -7,7 +7,7 @@ test("login app changes include consent and ordinary dashboard changes stay scop
     assert.ok(selectVisualCases(["client/src/loginApps.ts"]).includes(screen));
   assert.ok(selectVisualCases(["client/src/authorize.ts"]).includes("authorize-app"));
   assert.ok(selectVisualCases(["client/src/oauthCard.ts"]).includes("dashboard-login"));
-  for (const screen of ["admin-showcase", "admin-showcase-form"])
+  for (const screen of ["admin-showcase", "admin-showcase-form", "admin-showcase-pictures"])
     assert.ok(selectVisualCases(["client/src/adminShowcase.ts"]).includes(screen));
   assert.deepEqual(selectVisualCases(["client/src/settings/preferences.ts", "client/src/admin.ts"]),
     ["admin-settings", "admin-settings-chips", "admin-settings-topic", "admin-users", "dashboard-apps", "dashboard-preferences"]);

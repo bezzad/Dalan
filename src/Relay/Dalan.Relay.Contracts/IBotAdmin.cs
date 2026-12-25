@@ -10,8 +10,13 @@ public sealed record ShowcaseRequest(
     long BotId, string Username, string Name, long OwnerUserId, bool Suspended, string Description, string Category, bool Icon,
     DateTimeOffset UpdatedAt);
 
-/// <summary>A bot on the admin's Showcase page (ADM-39, ADM-40): a listed one, or an own one that can be added (its texts may be empty).</summary>
-public sealed record ShowcaseBot(long Id, string Username, string Name, string Description, string Category, int IconVersion, bool Suspended);
+/// <summary>
+/// A bot on the admin's Showcase page (ADM-39, ADM-40): a listed one, or an own one that can be added (its texts may be empty).
+/// ADM-42: what each language shows, null with no showcase picture, and the names of the present pictures.
+/// </summary>
+public sealed record ShowcaseBot(
+    long Id, string Username, string Name, string Description, string Category, int IconVersion, bool Suspended,
+    ShownPicture? Fa, ShownPicture? En, IReadOnlyList<string> Pictures);
 
 /// <summary>ADM-39, ADM-40: the listed bots in the public order, the admin's own bots that can be added, and the categories.</summary>
 public sealed record ShowcaseBots(IReadOnlyList<ShowcaseBot> Listed, IReadOnlyList<ShowcaseBot> Own, IReadOnlyList<string> Categories);
@@ -25,6 +30,19 @@ public enum ShowcaseAdd
 
     /// <summary>Not a public, live, unlisted bot of this owner.</summary>
     NotFound,
+}
+
+/// <summary>ADM-42: the limits of ADM-38; Admin owns the settings.</summary>
+public sealed record ShowcasePictureLimits(int MaxKb, int MaxSide, int AltMaxLength);
+
+public enum ShowcaseSet
+{
+    Done,
+
+    /// <summary>The bot is not listed.</summary>
+    NotFound,
+    BadPicture,
+    BadText,
 }
 
 /// <summary>
@@ -69,6 +87,10 @@ public interface IBotAdmin
 
     /// <summary>ADM-40: lists a bot of <paramref name="ownerUserId"/> at the end, with no review.</summary>
     Task<ShowcaseAdd> AddToShowcaseAsync(long ownerUserId, long botId, string description, string category, CancellationToken cancellationToken);
+
+    /// <summary>ADM-42: the showcase pictures of a listed bot and their texts. No change of the pictures keeps the present ones; the bot's own icon stays.</summary>
+    Task<ShowcaseSet> SetShowcasePicturesAsync(
+        long botId, PicturesChange? pictures, string altFa, string altEn, ShowcasePictureLimits limits, CancellationToken cancellationToken);
 
     /// <summary>ADM-19: all bots, those online now (REL-33), and showcase entries that wait for review.</summary>
     Task<BotCounts> CountAsync(CancellationToken cancellationToken);

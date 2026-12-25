@@ -28,6 +28,10 @@ public static class Pictures
         return size is { Item1: > 0, Item2: > 0 } ? (size.Value.Item1, size.Value.Item2) : null;
     }
 
+    /// <summary>ADM-38, ADM-41, ADM-42: the type of a showcase picture; null when it is no PNG, JPEG or WebP, or is over a limit.</summary>
+    public static string? TypeWithin(byte[] picture, int maxKb, int maxSide) =>
+        picture.Length <= maxKb * 1024L && SizeOf(picture) is { } size && size.Width <= maxSide && size.Height <= maxSide ? TypeOf(picture) : null;
+
     private static int Be32(ReadOnlySpan<byte> b) => (b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3];
 
     private static (int, int)? JpegSize(ReadOnlySpan<byte> b)

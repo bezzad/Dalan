@@ -52,7 +52,7 @@ export function selectVisualCases(paths, area = "auto") {
       cases.add("dashboard-create-login");
       cases.add("dashboard-login-app");
     }
-    if (path === "client/src/adminShowcase.ts") for (const name of ["admin-showcase", "admin-showcase-form"]) cases.add(name);
+    if (/^client\/src\/(adminShowcase|showcasePictures)\.ts$/.test(path)) for (const name of ["admin-showcase", "admin-showcase-form", "admin-showcase-pictures"]) cases.add(name);
     if (/^client\/(src\/built\.ts|public\/built-with-dalan\.json)$/.test(path)) cases.add("built");
     const feature = Object.keys(featurePaths).find(key => featurePaths[key].test(path));
     if (feature) {

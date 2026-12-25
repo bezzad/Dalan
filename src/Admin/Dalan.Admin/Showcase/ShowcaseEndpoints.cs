@@ -17,13 +17,16 @@ internal sealed record PublicShowcaseResponse(IEnumerable<ShowcaseItemJson> Entr
 
 internal sealed record ShowcaseLimits(int Name, int Text, int PictureKb);
 
+/// <summary>ADM-42: no pictures keeps the present ones; an empty change takes them away.</summary>
+internal sealed record BotPicturesRequest(PicturesChange? Pictures, string? AltFa, string? AltEn);
+
 /// <summary>ADM-37, ADM-39, ADM-40: the whole showcase as the admin's page draws it.</summary>
 internal sealed record ListedResponse(
     IEnumerable<ShowcaseItemJson> Entries, IEnumerable<ShowcaseBot> Bots, IEnumerable<ShowcaseBot> OwnBots, IEnumerable<string> Categories,
     ShowcaseLimits Limits);
 
 /// <summary>
-/// ADM-36 to ADM-40. The public part needs no session and knows no caller, so it writes no access log row (like REL-43).
+/// ADM-36 to ADM-42. The public part needs no session and knows no caller, so it writes no access log row (like REL-43).
 /// Every change answers with the fresh list, so a page never goes on with a stale one.
 /// </summary>
 internal static class ShowcaseEndpoints
@@ -50,11 +53,12 @@ internal static class ShowcaseEndpoints
         showcase.MapDelete("/entries/{id:long}", RemoveAsync);
         showcase.MapPost("/bots", AddBotAsync);
         showcase.MapPost("/bots/{botId:long}/move", MoveBotAsync);
+        showcase.MapPut("/bots/{botId:long}/pictures", SetBotPicturesAsync);
     }
 
     private static async Task<IResult> PictureAsync(long id, HttpContext http, ShowcaseItems items)
     {
-        if (await items.PictureAsync(id, http.RequestAborted) is not { } picture) return NotFound();
+        if (await items.PictureAsync(id, http.Request.Query["lang"], http.RequestAborted) is not { } picture) return NotFound();
         http.Response.Headers.CacheControl = "public, max-age=300";
         return Results.Bytes(picture.Bytes, picture.Type);
     }
@@ -81,9 +85,7 @@ internal static class ShowcaseEndpoints
             case ShowcaseOutcome.BadAddress:
                 return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_site_address",
                     $"The address must be a full one like https://example.ir, with https and at most {limits.ShowcaseTextMaxLength} characters.");
-            case ShowcaseOutcome.BadPicture:
-                return AdminJson.Error(StatusCodes.Status400BadRequest, "bad_picture",
-                    $"The picture must be a PNG, JPEG or WebP of at most {limits.ShowcasePictureMaxKb} KB and {limits.ShowcasePictureMaxSide} pixels a side.");
+            case ShowcaseOutcome.BadPicture: return BadPicture(limits);
             case ShowcaseOutcome.BadText:
                 return BadText($"Send \"kind\" (site or game) and, in \"fa\" and \"en\", a \"name\" of 1 to {limits.ShowcaseNameMaxLength} characters and a \"line\" and an \"alt\" of 1 to {limits.ShowcaseTextMaxLength}.");
         }
@@ -131,6 +133,24 @@ internal static class ShowcaseEndpoints
         await audit.RecordAsync(AdminFilter.UserId(http), "showcase.move", BotTarget(botId), Way(up), http.RequestAborted);
         return await ListedAsync(http, items, bots, options);
     }
+
+    /// <summary>ADM-42: the picture of the public list only; Relay keeps it, and the bot's own icon stays.</summary>
+    private static async Task<IResult> SetBotPicturesAsync(
+        long botId, HttpContext http, ShowcaseItems items, IBotAdmin bots, IAuditLog audit, IOptionsMonitor<AdminOptions> options)
+    {
+        var limits = options.CurrentValue;
+        if (await AdminJson.ReadAsync<BotPicturesRequest>(http) is not { } request) return AdminJson.BadRequest("Send \"pictures\", \"alt_fa\" and \"alt_en\".");
+        var set = await bots.SetShowcasePicturesAsync(botId, request.Pictures, request.AltFa?.Trim() ?? "", request.AltEn?.Trim() ?? "",
+            new ShowcasePictureLimits(limits.ShowcasePictureMaxKb, limits.ShowcasePictureMaxSide, limits.ShowcaseTextMaxLength), http.RequestAborted);
+        if (set == ShowcaseSet.NotFound) return NotFound();
+        if (set == ShowcaseSet.BadPicture) return BadPicture(limits);
+        if (set == ShowcaseSet.BadText) return BadText($"A picture needs an \"alt_fa\" and an \"alt_en\" of 1 to {limits.ShowcaseTextMaxLength} characters.");
+        await audit.RecordAsync(AdminFilter.UserId(http), "showcase.edit", BotTarget(botId), "pictures", http.RequestAborted);
+        return await ListedAsync(http, items, bots, options);
+    }
+
+    private static IResult BadPicture(AdminOptions limits) => AdminJson.Error(StatusCodes.Status400BadRequest, "bad_picture",
+        $"Send at least one picture: a PNG, JPEG or WebP of at most {limits.ShowcasePictureMaxKb} KB and {limits.ShowcasePictureMaxSide} pixels a side.");
 
     private static IResult NotFound() => AdminJson.NotFound("showcase_not_found", "This entry is not in the showcase.");
 

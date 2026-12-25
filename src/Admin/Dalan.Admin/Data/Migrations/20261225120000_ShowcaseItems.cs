@@ -71,10 +71,10 @@ namespace Dalan.Admin.Data.Migrations
             migrationBuilder.DropTable(name: "showcase_items", schema: "admin");
         }
 
-        private static string Quoted(JsonElement entry, string name) =>
+        internal static string Quoted(JsonElement entry, string name) =>
             "'" + entry.GetProperty(name).GetString().Replace("'", "''", StringComparison.Ordinal) + "'";
 
-        private static byte[] Start(string file)
+        internal static byte[] Start(string file)
         {
             using var stream = typeof(ShowcaseItems).Assembly.GetManifestResourceStream("Dalan.Admin.Showcase." + file)
                 ?? throw new InvalidOperationException($"{file} is not in the program.");

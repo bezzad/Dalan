@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace Dalan.Relay.Bots;
 
-/// <summary>ADM-12, ADM-13, ADM-39, ADM-40 and REL-38: what the admin door asks of Relay.</summary>
+/// <summary>ADM-12, ADM-13, ADM-39, ADM-40, ADM-42 and REL-38: what the admin door asks of Relay.</summary>
 internal sealed class BotAdmin(
     IDbContextFactory<RelayDb> dbFactory, SuspendedBots suspendedBots, IMessageNotifier notifier, BotPresence presence, TimeProvider time,
     IOptionsMonitor<RelayOptions> options)
@@ -101,16 +101,65 @@ internal sealed class BotAdmin(
         var listed = await db.Showcase.AsNoTracking().Where(e => e.State == ShowcaseState.Listed)
             .Join(db.Bots, e => e.BotId, b => b.Id, (e, b) => new { Entry = e, Bot = b })
             .OrderBy(x => x.Entry.Position).ThenBy(x => x.Entry.BotId)
-            .Select(x => new ShowcaseBot(x.Bot.Id, x.Bot.Username, x.Bot.Name, x.Entry.Description, x.Entry.Category,
-                x.Bot.IconType != null ? x.Bot.IconVersion : 0, x.Bot.SuspendedAt != null))
+            .Select(x => new
+            {
+                x.Bot.Id, x.Bot.Username, x.Bot.Name, x.Entry.Description, x.Entry.Category,
+                IconVersion = x.Bot.IconType != null ? x.Bot.IconVersion : 0, Suspended = x.Bot.SuspendedAt != null,
+                Pictures = db.ShowcasePictures.Where(p => p.BotId == x.Bot.Id)
+                    .Select(p => new ShownBotPictures(p.Version, p.BothType != null, p.FaType != null, p.EnType != null, p.AltFa, p.AltEn))
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
         var own = await Addable(db, ownerUserId).OrderBy(b => b.Id)
             .Select(b => new ShowcaseBot(b.Id, b.Username, b.Name,
                 db.Showcase.Where(e => e.BotId == b.Id).Select(e => e.Description).FirstOrDefault() ?? "",
                 db.Showcase.Where(e => e.BotId == b.Id).Select(e => e.Category).FirstOrDefault() ?? "",
-                b.IconType != null ? b.IconVersion : 0, false))
+                b.IconType != null ? b.IconVersion : 0, false, null, null, Array.Empty<string>()))
             .ToListAsync(cancellationToken);
-        return new ShowcaseBots(listed, own, options.CurrentValue.Categories);
+        return new ShowcaseBots(
+            [.. listed.Select(b => new ShowcaseBot(b.Id, b.Username, b.Name, b.Description, b.Category, b.IconVersion, b.Suspended,
+                b.Pictures?.For(b.Id, ShowcasePictures.ForFa), b.Pictures?.For(b.Id, ShowcasePictures.ForEn), b.Pictures?.Present ?? []))],
+            own, options.CurrentValue.Categories);
+    }
+
+    public async Task<ShowcaseSet> SetShowcasePicturesAsync(
+        long botId, PicturesChange? pictures, string altFa, string altEn, ShowcasePictureLimits limits, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LockShowcaseAsync(db, cancellationToken);
+        if (!await db.Showcase.AnyAsync(e => e.BotId == botId && e.State == ShowcaseState.Listed, cancellationToken)) return ShowcaseSet.NotFound;
+
+        var row = await db.ShowcasePictures.FirstOrDefaultAsync(p => p.BotId == botId, cancellationToken);
+        var present = row is null
+            ? ShowcasePictures.None
+            : new ShowcasePictures(Picture(row.Both, row.BothType), Picture(row.Fa, row.FaType), Picture(row.En, row.EnType));
+        var after = pictures is null ? present : present.After(pictures, limits.MaxKb, limits.MaxSide);
+        if (after is null) return ShowcaseSet.BadPicture;
+        if (after.IsEmpty) (altFa, altEn) = ("", "");
+        else if (!Fits(altFa) || !Fits(altEn)) return ShowcaseSet.BadText;
+
+        if (row is null)
+        {
+            row = new ShowcaseBotPictures { BotId = botId };
+            db.ShowcasePictures.Add(row);
+        }
+
+        (row.AltFa, row.AltEn) = (altFa, altEn);
+        if (pictures is not null)
+        {
+            (row.Both, row.BothType) = (after.Both?.Bytes, after.Both?.Type);
+            (row.Fa, row.FaType) = (after.Fa?.Bytes, after.Fa?.Type);
+            (row.En, row.EnType) = (after.En?.Bytes, after.En?.Type);
+            row.Version++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ShowcaseSet.Done;
+
+        bool Fits(string alt) => alt.Length > 0 && alt.Length <= limits.AltMaxLength;
+
+        static ShowcasePicture? Picture(byte[]? bytes, string? type) => bytes is null || type is null ? null : new ShowcasePicture(bytes, type);
     }
 
     public async Task<bool> MoveShowcaseAsync(long botId, bool up, CancellationToken cancellationToken)

@@ -1,7 +1,7 @@
 // CLI-50: bot icons. The round face (the icon, or the first letter), and the square drawn on the device before upload.
 import { drawRect, type Crop, type Size } from "./crop.ts";
 import { h } from "./dom.ts";
-import { initial } from "./pages.ts";
+import { initial, type Lang, type ShowcaseBot } from "./pages.ts";
 
 /** The address of a bot's icon (REL-51); the version makes a changed icon a new address. Null when the bot has none. */
 export function botIconUrl(botId: number, iconVersion: number | undefined): string | null {
@@ -15,6 +15,15 @@ export function botFace(bot: { id: number; name: string; icon_version?: number }
   if (!url) return letter();
   const image: HTMLImageElement = h("img", { class: "avatar", src: url, alt: "", loading: "lazy" });
   image.addEventListener("error", () => image.replaceWith(letter()));
+  return image;
+}
+
+/** CLI-213: a bot's face in the showcase: the admin's picture for the page's language (REL-73), else the bot's own icon or letter. */
+export function showcaseFace(bot: Pick<ShowcaseBot, "id" | "name" | "icon_version" | Lang>, lang: Lang): HTMLElement {
+  const shown = bot[lang];
+  if (!shown || !/^\/api\/showcase\/\d+\/picture\?v=\d+(&lang=(fa|en))?$/.test(shown.picture)) return botFace(bot);
+  const image = h("img", { class: "avatar", src: shown.picture, alt: shown.alt, loading: "lazy" });
+  image.addEventListener("error", () => image.replaceWith(botFace(bot)));
   return image;
 }
 

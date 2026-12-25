@@ -36,6 +36,19 @@ export async function ask(t: Translate, text: string, yes: TextKey, danger = fal
   return await answer === "yes";
 }
 
+/** CLI-214: asks which one of `options` it is, each a button with its words. Cancel, Esc and a press outside answer null. */
+export async function choose<K extends TextKey>(t: Translate, text: string, options: readonly K[]): Promise<K | null> {
+  const cancel = h("button", { type: "submit", value: "" }, t("cancel"));
+  const dialog = h("dialog", { class: "modal ask", role: "alertdialog", "aria-modal": "true", "aria-label": text },
+    h("form", { method: "dialog" }, h("p", {}, text), h("div", { class: "row end wrap" }, cancel,
+      ...options.map(option => h("button", { type: "submit", value: option }, t(option))))));
+  outsideCloses(dialog);
+  const answer = show(dialog);
+  cancel.focus();
+  const chosen = await answer;
+  return options.find(option => option === chosen) ?? null;
+}
+
 /** Shows `text` with one Close button, as a bot's answer with show_alert (CLI-13). */
 export async function tell(t: Translate, text: string): Promise<void> {
   const close = h("button", { type: "submit", class: "primary" }, t("close"));

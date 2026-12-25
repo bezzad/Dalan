@@ -361,6 +361,9 @@ export interface ShowcaseEntry {
   icon: boolean;
 }
 
+/** ADM-41, REL-73: the picture a language shows, an address of this server, with its text. */
+export interface ShownPicture { picture: string; alt: string }
+
 /** REL-43: a bot of the public showcase. */
 export interface ShowcaseBot {
   id: number;
@@ -371,6 +374,9 @@ export interface ShowcaseBot {
   icon: boolean;
   /** REL-51 */
   icon_version: number;
+  /** REL-73: null with no showcase picture; then the bot's icon shows. */
+  fa: ShownPicture | null;
+  en: ShownPicture | null;
 }
 
 const stateNames: Record<Lang, Record<ShowcaseState | "none", string>> = {

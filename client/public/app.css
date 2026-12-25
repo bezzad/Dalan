@@ -576,7 +576,10 @@ main.wide .card .row { flex-wrap: wrap; }
 .showcase-group .avatar { width: 40px; height: 40px; font-size: 17px; }
 .showcase-group .acts { align-items: center; gap: var(--space-s); }
 .showcase-form select { width: 100%; min-height: 44px; }
-.showcase-picture button { align-self: flex-start; }
+/* CLI-214: the one or two pictures of a form; their places start on one line. */
+.showcase-pictures { gap: 12px; }
+.showcase-pictures .fields { align-items: start; }
+.showcase-pictures .row { align-items: center; }
 .showcase-preview:empty { display: none; }
 .showcase-preview canvas, .showcase-preview img { display: block; width: 100%; max-width: 360px; height: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
 .flow-create { display: flex; flex-direction: column; gap: 12px; }
