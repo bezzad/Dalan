@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const casesByArea = {
   public: ["home", "404", "guide-index", "console-product", "console-product-story", "console-product-case",
     "console-product-home", "console-product-home-part", "console-product-showcase", "console-product-demo"],
-  dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
+  dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users", "admin-settings", "admin-settings-topic", "admin-settings-chips"],
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide", "console-guide", "console-guide-pictures", "console-guide-help", "login-guide", "login-examples"],
   chat: ["chat", "chat-offline"],
@@ -52,8 +52,6 @@ export function selectVisualCases(paths, area = "auto") {
       cases.add("dashboard-create-login");
       cases.add("dashboard-login-app");
     }
-    if (/^client\/src\/(adminSettings|field|settings\/(topics|units))\.ts$/.test(path))
-      for (const name of ["admin-settings", "admin-settings-topic", "admin-settings-chips"]) cases.add(name);
     if (/^client\/(src\/built\.ts|public\/built-with-dalan\.json)$/.test(path)) cases.add("built");
     const feature = Object.keys(featurePaths).find(key => featurePaths[key].test(path));
     if (feature) {
