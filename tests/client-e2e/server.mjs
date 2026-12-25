@@ -2,6 +2,7 @@
 // - the app (http://localhost:APP_PORT): client/dist (and index.html for a few app pages) and harness.html, which sets a cookie and localStorage like a logged-in page;
 // - the view host (http://127.0.0.1:VIEW_PORT): only GET /v/report, the sample report with the SEC-16 headers.
 // Plain Node, no packages.
+import { adminSettings, savedSetting } from "./settings-fixture.mjs";
 import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
@@ -288,7 +289,7 @@ const visualAnswers = {
   "/api/admin/agent-updates": { versions: [] },
   "/api/admin/stats": { time_zone: "UTC", today: "2026-12-03", days: [{ day: "2026-12-03", ...counts }], totals: { day: null, ...counts }, top_pages: [{ path: "/", views: 24 }] },
   "/api/admin/funnel": { steps: [{ step: "joined", users: 4 }, { step: "phone", users: 2 }], stuck: null },
-  "/api/admin/settings": { settings: [] },
+  "/api/admin/settings": adminSettings(),
   "/api/admin/showcase": { entries: [] },
   "/api/admin/contact": { rows: [] },
   "/api/admin/audit": { rows: [] },
@@ -372,6 +373,17 @@ createServer((request, response) => {
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
       consent: { url: "https://mysite.example", name: user.name, username: user.username, scopes: ["profile"], ask_email: true, email: user.email },
     }));
+    return;
+  }
+  // CLI-207, CLI-208: a saved setting, or its default back.
+  const settingKey = /^\/api\/admin\/settings\/(.+)$/.exec(path)?.[1];
+  if (settingKey) {
+    let text = "";
+    request.on("data", chunk => { text += chunk; });
+    request.on("end", () => {
+      const saved = savedSetting(decodeURIComponent(settingKey), request.method === "PUT" ? JSON.parse(text).value : null);
+      response.writeHead(saved ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(saved ?? { error: "setting_not_found" }));
+    });
     return;
   }
   if (path.startsWith("/api/")) {

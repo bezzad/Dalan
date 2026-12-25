@@ -8,7 +8,7 @@ test("login app changes include consent and ordinary dashboard changes stay scop
   assert.ok(selectVisualCases(["client/src/authorize.ts"]).includes("authorize-app"));
   assert.ok(selectVisualCases(["client/src/oauthCard.ts"]).includes("dashboard-login"));
   assert.deepEqual(selectVisualCases(["client/src/settings/preferences.ts", "client/src/admin.ts"]),
-    ["admin-users", "dashboard-apps", "dashboard-preferences"]);
+    ["admin-settings", "admin-settings-chips", "admin-settings-topic", "admin-users", "dashboard-apps", "dashboard-preferences"]);
 });
 
 test("shared tokens select one representative per surface and docs select none", () => {
@@ -18,7 +18,7 @@ test("shared tokens select one representative per surface and docs select none",
 
 test("explicit area scopes shared CSS and multiple feature changes combine", () => {
   assert.deepEqual(selectVisualCases(["client/public/app.css"], "dashboard"),
-    ["dashboard-apps", "dashboard-preferences", "admin-users"]);
+    ["dashboard-apps", "dashboard-preferences", "admin-users", "admin-settings", "admin-settings-topic", "admin-settings-chips"]);
   assert.deepEqual(selectVisualCases(["client/src/login.ts", "client/src/chat.ts"]),
     ["authorize", "chat", "chat-offline", "login"]);
   assert.throws(() => selectVisualCases([], "typo"), /Unknown UI area/);

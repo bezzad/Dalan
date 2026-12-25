@@ -66,6 +66,30 @@ public class SettingDescriptionTests
     }
 
     [Fact]
+    [Trait("Rule", "ADM-19")]
+    public void ADM19_every_text_and_id_has_a_control_that_fits_its_value()
+    {
+        var errors = new List<string>();
+        foreach (var entry in Catalog())
+        {
+            string[] allowed = entry.Kind switch
+            {
+                SettingKind.Text => ["text", "url", "email", "list", "choice", "flags"],
+                SettingKind.Number when NoRange.Contains(entry.Key) => ["id"],
+                _ => [],
+            };
+            if (allowed.Length == 0 ? entry.Control is not null : !allowed.Contains(entry.Control))
+                errors.Add($"{entry.Key}: control {entry.Control ?? "(none)"}");
+            var options = (entry.Options ?? []).Select(option => option.Value).ToList();
+            if (options.Count > 0 != (entry.Control is "choice" or "flags")) errors.Add($"{entry.Key}: options only for choice and flags");
+            var values = entry.Control == "flags" ? entry.Start.Split(',') : [entry.Start];
+            if (options.Count > 0 && values.Except(options).Any()) errors.Add($"{entry.Key}: {entry.Start} is not one of the options");
+        }
+
+        Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
+    }
+
+    [Fact]
     [Trait("Rule", "CLI-43")]
     public void CLI43_setting_texts_say_the_glossary_word_for_the_showcase()
     {

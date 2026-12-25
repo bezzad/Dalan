@@ -54,7 +54,7 @@ description in `client/src/heads.ts` (CLI-203); the host puts them in the page s
 | Admin | `/dashboard/admin/users`, `/users/<id>` | users table, one user | admin |
 | Admin | `/dashboard/admin/bots`, `/bots/<id>` | bots table, one bot | admin |
 | Admin | `/dashboard/admin/messages`, `/dashboard/admin/messages/{id}` | support inbox and conversation reply (CLI-177); each bell notice opens its conversation (ADM-34) | admin |
-| Admin | `/dashboard/admin/settings` | every setting (CLI-83) | admin |
+| Admin | `/dashboard/admin/settings`, `/settings/<topic>` | the topics and a search over every setting; one topic (`adminSettings.ts`, `settings/topics.ts`, CLI-83) | admin |
 | Admin | `/dashboard/admin/access`, `/audit`, `/backup` | access log, audit log, backups (download, restore, delete, what the daily backup keeps) | admin |
 
 An admin without 2FA sees only its set-up on admin pages (SEC-15). An admin address for anyone else is "Not found".

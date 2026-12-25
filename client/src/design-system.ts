@@ -1,15 +1,18 @@
 import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { consoleDemo } from "./consoleDemo.ts";
+import { pageDigits } from "./digits.ts";
 import { h } from "./dom.ts";
-import { field } from "./field.ts";
+import { amountField, chipsField, field, switchInput } from "./field.ts";
 import { besidePicture, pendingStatus, readyView, stepNote } from "./flow.ts";
 import { choiceCard } from "./oauthCard.ts";
 import { Language } from "./i18n.ts";
 import { docsMenu, emptyState } from "./listPage.ts";
 import { keepMenusInside } from "./menuFit.ts";
 import { headerTools, siteBrand } from "./public.ts";
+import { listWords } from "./panels.ts";
 import { badge, methodCard, settingRow } from "./settings/row.ts";
+import { unitName } from "./settings/units.ts";
 import { deviceFrame } from "./shots.ts";
 import { scrollStory } from "./story.ts";
 import { dataTable } from "./table.ts";
@@ -52,6 +55,11 @@ function start(): void {
     const invalid = h("input", { id: "gallery-email", type: "email", value: "invalid", "aria-invalid": "true",
       "aria-describedby": "gallery-email-error", dir: "ltr" });
     const disabled = h("input", { id: "gallery-disabled", value: word("Read only", "فقط خواندنی"), disabled: true });
+    // CLI-207: the controls of the admin settings.
+    const chips = chipsField({ words: ["DELETE", "حذف"], split: listWords, label: t("settingAddWord"), add: t("settingAdd"),
+      remove: value => t("settingRemoveWord").replace("{word}", value), onchange: () => {} });
+    const amount = (value: string, wrong: boolean) => amountField(h("input", { type: "text", inputmode: "numeric", "aria-label": word("Kept for", "مدت نگهداری"),
+      value: pageDigits(value, language.current), "aria-invalid": String(wrong) }), unitName("days", language.current));
     const docs = docsMenu("apps", t, () => toast(word("Guide selected.", "راهنما انتخاب شد."), "info"));
     const heading = word("Sample workspace", "فضای کار نمونه");
 
@@ -83,6 +91,10 @@ function start(): void {
             field(invalid.id, t("email"), invalid), h("p", { id: "gallery-email-error", class: "error" },
               word("Enter a valid email address.", "نشانی ایمیل معتبری وارد کنید.")),
             field(disabled.id, word("Unavailable", "در دسترس نیست"), disabled)),
+          settingRow(word("Switch", "سوییچ"), word("Saves at once", "همان لحظه ذخیره می‌شود"),
+            switchInput(word("On", "روشن"), true), switchInput(word("Off", "خاموش"), false), switchInput(word("Read only", "فقط خواندنی"), false, true)),
+          settingRow(word("Amount", "مقدار"), word("A number with its unit, then a wrong one", "عدد با واحدش، و یک عدد نادرست"), amount("180", false), amount("5", true)),
+          settingRow(word("List of words", "فهرست کلمه‌ها"), word("Each word can be removed", "هر کلمه را می‌توان حذف کرد"), chips.element),
           // CLI-190: choice cards: one chosen, one plain, one this server cannot do (its reason under it).
           settingRow(t("authReqTitle"), t("authReqHelp"), h("div", { class: "radio-cards choices", role: "radiogroup", "aria-label": t("authReqTitle") },
             choiceCard("gallery-method", "ANY", true, t("methAny"), t("methAnyNote"), null, notify),

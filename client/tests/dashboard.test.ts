@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { texts, type TextKey } from "../src/i18n.ts";
 import { glyphs } from "../src/icon.ts";
 import { dashboardRedirect, pageFor } from "../src/pages.ts";
-import { settingGroups, settingMatches, settingName, type Setting } from "../src/panels.ts";
+import { settingMatches, settingName, type Setting } from "../src/panels.ts";
 import { dashboardAddress, dashboardMenu, dashboardTarget, sectionPath, sections, type SettingsUser } from "../src/settings/model.ts";
 import { isTotpStep, recoveryFile, totpTicketIn } from "../src/totp.ts";
 import { ApiError } from "../src/caller.ts";
@@ -127,21 +127,6 @@ test("CLI-83 a setting shows its name in the page language; one without a descri
 test("CLI-83 the search keeps rows whose name, key or help has the words", () => {
   for (const words of ["log", "LOG", "retention", "نگهداری", "kept", ""]) assert.ok(settingMatches(described, words), words);
   assert.ok(!settingMatches(described, "sms"));
-});
-
-test("CLI-83 settings are grouped by service in a fixed order", () => {
-  const make = (key: string, group?: string): Setting => ({ key, value: "", start: "", changed: false, kind: "text", restart: false, ...(group ? { group } : {}) });
-  const groups = settingGroups([make("Admin:A", "Admin"), make("Sites:B", "Sites"), make("Identity:C", "Identity"), make("Relay:D")]);
-  assert.deepEqual(groups.map(([name]) => name), ["Identity", "Relay", "Sites", "Admin"]);
-});
-
-test("CLI-83 a row: range, Changed with Reset, Needs restart, a primary Save only when changed, a risky question", () => {
-  const admin = source("../src/admin.ts");
-  assert.match(admin, /save\.classList\.toggle\("primary", changed\)/);
-  assert.match(admin, /if \(setting\.risky && !await ask\(t, `\$\{t\("riskyConfirm"\)\}\\n\$\{setting\.value \|\| "—"\} → \$\{value\}`, "goOn", true\)\) return;/);
-  assert.match(admin, /setting\.changed \? \[h\("span", \{ class: "badge off", title: setting\.start \}/);
-  assert.match(admin, /setting\.restart \? \[h\("span", \{ class: "badge off" \}, t\("afterRestart"\)\)\]/);
-  assert.match(admin, /api\.resetSetting\(setting\.key\)/);
 });
 
 test("CLI-92 a login that needs the code asks for it; GitHub comes back with ?totp=", () => {

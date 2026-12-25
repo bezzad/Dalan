@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const casesByArea = {
   public: ["home", "404", "guide-index", "console-product", "console-product-story", "console-product-case",
     "console-product-home", "console-product-home-part", "console-product-showcase", "console-product-demo"],
-  dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users"],
+  dashboard: ["dashboard-apps", "dashboard-preferences", "admin-users", "admin-settings", "admin-settings-topic", "admin-settings-chips"],
   auth: ["login", "authorize"],
   guides: ["guide-index", "bot-guide", "site-guide", "console-guide", "console-guide-pictures", "console-guide-help", "login-guide", "login-examples"],
   chat: ["chat", "chat-offline"],

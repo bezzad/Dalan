@@ -1,5 +1,5 @@
 // The admin pages of the dashboard (CLI-81): overview (CLI-82), requests (showcase and builder, CLI-118), users, bots, contact
-// messages (ADM-18), settings (CLI-83), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
+// messages (ADM-18), settings (CLI-83, adminSettings.ts), the access log, the audit log and the backups (CLI-99). The server still checks every call (SEC-14).
 import { backButton, linkButton } from "./buttons.ts";
 import { ApiError, api, type AccessRow, type AdminBot, type Backup, type AdminOverview, type AdminUser, type ShowcaseRequest } from "./api.ts";
 import { errorText, type App } from "./app.ts";
@@ -11,7 +11,8 @@ import { siteStatsSection } from "./siteStats.ts";
 import { adminDomainsSection } from "./domains.ts";
 import type { TextKey } from "./i18n.ts";
 import { categoryName, initial } from "./pages.ts";
-import { cleanValue, settingGroups, settingMatches, settingName, utc, type Setting } from "./panels.ts";
+import { showAdminSettings } from "./adminSettings.ts";
+import { utc } from "./panels.ts";
 import { adminDetailPath, sectionPath, type SectionId } from "./settings/model.ts";
 import { supportList, supportThread } from "./support.ts";
 import { agentUpdateCells, backupDetail, backupKept, backupStatus, botCells, restoreAllowed, restoreWord, retentionValue, userCells } from "./adminTables.ts";
@@ -19,7 +20,7 @@ import { agentUpdateCells, backupDetail, backupKept, backupStatus, botCells, res
 /** The admin sections of the dashboard (settings/model.ts). */
 export type AdminSection = Extract<SectionId, "overview" | "requests" | "users" | "adminBots" | "messages" | "adminSettings" | "access" | "audit" | "backup">;
 
-/** `sub` is the id of one user or bot (CLI-93). */
+/** `sub` is the id of one user or bot (CLI-93), or a topic of the settings (CLI-83). */
 export function adminPage(app: App, section: AdminSection, sub?: string): HTMLElement {
   const t = app.language.t.bind(app.language);
   const lang = app.language.current;
@@ -99,66 +100,6 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
     }
     load().catch(failed);
     return section;
-  }
-
-  // ---- settings (CLI-83, ADM-19) ----
-  function settingRow(setting: Setting): HTMLElement {
-    const number = setting.kind === "number";
-    const input = setting.kind === "switch"
-      ? h("select", { "aria-label": settingName(setting, lang) }, h("option", { value: "true" }, t("on")), h("option", { value: "false" }, t("off")))
-      : h("input", {
-        type: number ? "number" : "text", dir: "ltr", "aria-label": settingName(setting, lang), value: setting.value,
-        ...(number && setting.min !== undefined && setting.min !== null ? { min: String(setting.min) } : {}),
-        ...(number && setting.max !== undefined && setting.max !== null ? { max: String(setting.max) } : {}),
-      });
-    input.value = setting.value;
-    // A row's Save is primary only while its value changed (CLI-77).
-    const save = h("button", { type: "submit" }, t("save"));
-    const check = () => {
-      const changed = input.value !== setting.value;
-      save.disabled = !changed || cleanValue(setting.kind, input.value) === null;
-      save.classList.toggle("primary", changed);
-    };
-    input.addEventListener("input", check);
-    input.addEventListener("change", check);
-    check();
-    const replace = (next: Setting) => row.replaceWith(settingRow(next));
-    const range = number && (setting.min ?? null) !== null && (setting.max ?? null) !== null ? `${setting.min} – ${setting.max}` : "";
-    const row = h("form", {
-      class: "setting-row admin-setting",
-      onsubmit: async event => {
-        event.preventDefault();
-        const value = cleanValue(setting.kind, input.value);
-        if (value === null) return;
-        // A risky setting asks first, with the old and the new value.
-        if (setting.risky && !await ask(t, `${t("riskyConfirm")}\n${setting.value || "—"} → ${value}`, "goOn", true)) return;
-        api.setSetting(setting.key, value).then(replace, failed);
-      },
-    },
-    h("div", { class: "what" },
-      h("h3", { dir: "auto" }, settingName(setting, lang)),
-      ...(setting.help ? [h("p", { class: "note", dir: "auto" }, setting.help[lang] ?? setting.help.en ?? "")] : []),
-      h("code", { class: "key", dir: "ltr" }, setting.key),
-      h("div", { class: "row wrap badges" },
-        ...(setting.changed ? [h("span", { class: "badge off", title: setting.start }, `${t("changed")} · ${t("startValue")} ${setting.start || "—"}`)] : []),
-        ...(setting.restart ? [h("span", { class: "badge off" }, t("afterRestart"))] : []))),
-    h("div", { class: "control" },
-      h("div", { class: "row" }, input, ...(setting.unit ? [h("span", { class: "note" }, setting.unit)] : [])),
-      ...(range ? [h("span", { class: "note", dir: "ltr" }, range)] : []),
-      h("div", { class: "row" }, save,
-        ...(setting.changed ? [h("button", { type: "button", onclick: () => api.resetSetting(setting.key).then(replace, failed) }, t("reset"))] : []))));
-    return row;
-  }
-
-  async function showSettings(): Promise<void> {
-    const all = await api.adminSettings();
-    const find = h("input", { type: "search", placeholder: t("settingSearch"), "aria-label": t("settingSearch") });
-    const groups = h("div", { class: "column" });
-    const draw = () => groups.replaceChildren(...settingGroups(all.filter(setting => settingMatches(setting, find.value))).map(([name, list]) =>
-      h("section", { class: "card" }, h("h2", { dir: "ltr" }, name), h("div", { class: "rows" }, ...list.map(settingRow)))));
-    find.addEventListener("input", draw);
-    draw();
-    body.replaceChildren(find, groups);
   }
 
   // ---- users and bots: tables of everyone, a page at a time, and a page for each (CLI-93, ADM-11, ADM-12, ADM-20) ----
@@ -470,7 +411,7 @@ export function adminPage(app: App, section: AdminSection, sub?: string): HTMLEl
 
   const shows: Record<AdminSection, () => void | Promise<void>> = {
     overview: showOverview, requests: showRequests, users: showUsers, adminBots: showBots,
-    messages: showMessages, adminSettings: showSettings, access: () => showAccess(), audit: showAudit, backup: showBackup,
+    messages: showMessages, adminSettings: () => showAdminSettings(app, sub, body, failed), access: () => showAccess(), audit: showAudit, backup: showBackup,
   };
   const id = sub ? Number(sub) : null;
   const show = id && section === "users" ? () => showUser(id) : id && section === "adminBots" ? () => showBot(id) : shows[section];

@@ -64,6 +64,61 @@ public class SettingsTests(PostgresServer postgres)
         Assert.False((await admin.SettingAsync("Relay:MaxTextLength")).GetProperty("restart").GetBoolean());
     }
 
+    [Theory]
+    [Trait("Rule", "ADM-06")]
+    [InlineData("Identity:AutoBuilder", "true")]
+    [InlineData("Relay:MaxTextLength", "4096")]
+    [InlineData("Admin:StatsTimeZone", "Asia/Tehran")]
+    public async Task ADM06_the_start_value_set_again_is_not_a_change(string key, string start)
+    {
+        // The file has JSON true, which .NET reads as "True"; the panel stores "true".
+        await using var app = await AdminApp.StartAsync(postgres, (key, start == "true" ? "True" : start));
+        var (admin, _) = await app.AdminAsync();
+
+        (await admin.SetAsync(key, start)).EnsureSuccessStatusCode();
+        var entry = await admin.SettingAsync(key);
+
+        Assert.Equal(start, entry.GetProperty("value").GetString());
+        Assert.Equal(start, entry.GetProperty("start").GetString());
+        Assert.False(entry.GetProperty("changed").GetBoolean());
+    }
+
+    [Fact]
+    [Trait("Rule", "ADM-06")]
+    public async Task ADM06_a_switch_is_true_or_false_and_a_real_change_is_marked()
+    {
+        await using var app = await AdminApp.StartAsync(postgres, ("Identity:AutoBuilder", "True"));
+        var (admin, _) = await app.AdminAsync();
+
+        var before = await admin.SettingAsync("Identity:AutoBuilder");
+        var after = await (await admin.SetAsync("Identity:AutoBuilder", "false")).JsonAsync();
+
+        Assert.Equal("true", before.GetProperty("value").GetString());
+        Assert.False(before.GetProperty("changed").GetBoolean());
+        Assert.Equal("false", after.GetProperty("value").GetString());
+        Assert.Equal("true", after.GetProperty("default").GetString());
+        Assert.True(after.GetProperty("changed").GetBoolean());
+    }
+
+    [Fact]
+    [Trait("Rule", "ADM-19")]
+    public async Task ADM19_a_setting_says_its_control_and_options()
+    {
+        await using var app = await AdminApp.StartAsync(postgres);
+        var (admin, _) = await app.AdminAsync();
+
+        var words = await admin.SettingAsync("Identity:DeleteConfirmWords");
+        var fields = await admin.SettingAsync("Identity:SignupFields");
+
+        Assert.True(words.TryGetProperty("control", out var list), "no control in the answer");
+        Assert.Equal("list", list.GetString());
+        Assert.Equal("flags", fields.GetProperty("control").GetString());
+        Assert.Equal(["username", "password", "contact"],
+            fields.GetProperty("options").EnumerateArray().Select(option => option.GetProperty("value").GetString()));
+        Assert.All(fields.GetProperty("options").EnumerateArray(), option =>
+            Assert.False(string.IsNullOrWhiteSpace(option.GetProperty("name").GetProperty("fa").GetString())));
+    }
+
     [Fact]
     [Trait("Rule", "ADM-07")]
     public async Task ADM07_change_takes_effect_at_once()

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ApiError } from "../src/caller.ts";
 import { errorText } from "../src/app.ts";
 import { texts } from "../src/i18n.ts";
-import { asksBeforePrivate, botByUsername, takeSaved, siteChoices, builderView, keysShown, TokenHandOver, cleanValue, groupSettings, utc, type Setting } from "../src/panels.ts";
+import { asksBeforePrivate, botByUsername, takeSaved, siteChoices, builderView, keysShown, TokenHandOver, cleanValue, utc } from "../src/panels.ts";
 
 test("CLI-23 a verified phone builds with no request: the phone note, the refused note or the bots", () => {
   // AUTH-39: the server makes every verified phone a builder. A phone that is not one (the admin turned
@@ -77,15 +77,6 @@ test("CLI-49 the page finds its bot by username, without regard to case", () => 
   const bots = [{ id: 4, username: "mofidbot" }, { id: 9, username: "Other_Bot" }];
   assert.equal(botByUsername(bots, "other_bot")?.id, 9);
   assert.equal(botByUsername(bots, "nobody_bot"), null);
-});
-
-test("CLI-25 settings are grouped by section", () => {
-  const setting = (key: string): Setting => ({ key, value: "1", start: "1", changed: false, kind: "number", restart: false });
-
-  const groups = groupSettings([setting("Relay:MaxTextLength"), setting("Admin:PageSize"), setting("Relay:BotOnlineSeconds")]);
-
-  assert.deepEqual(groups.map(([name, list]) => [name, list.map(s => s.key)]),
-    [["Admin", ["Admin:PageSize"]], ["Relay", ["Relay:MaxTextLength", "Relay:BotOnlineSeconds"]]]);
 });
 
 test("CLI-25 a value is checked by its kind before it is sent", () => {
