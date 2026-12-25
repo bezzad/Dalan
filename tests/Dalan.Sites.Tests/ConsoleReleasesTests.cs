@@ -83,7 +83,7 @@ public sealed class ConsoleReleasesTests : IDisposable
         Assert.Equal("2.240.0", ConsoleReleases.Installed(_folder));
         var file = ConsoleReleases.FileOf(_folder, "2.240.0");
         Assert.Equal("console 2.240.0", await File.ReadAllTextAsync(file, Cancel));
-        Assert.True(File.GetUnixFileMode(file).HasFlag(UnixFileMode.UserExecute));
+        if (!OperatingSystem.IsWindows()) Assert.True(File.GetUnixFileMode(file).HasFlag(UnixFileMode.UserExecute));
         Assert.Equal([file], Directory.EnumerateFiles(Path.GetDirectoryName(file)!));
         Assert.Empty(_said);
     }
