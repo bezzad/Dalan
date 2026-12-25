@@ -49,7 +49,7 @@ Notices (CON-136, CON-138, CON-139): Claude's usage-limit or API error message i
 Thread status (CON-333 to CON-335) uses the existing `threadCard()`, `threadWord()` and `.dependency-note`.
 Only a live worker appears under Running. Starting stays under Queued. The Waiting group distinguishes permission,
 question, usage limit with reset time and no recent output. It also holds the threads that are not done yet (CON-479,
-CON-480): Waiting (`outside`, `clock` icon, muted) with what it waits for in its `.dependency-note`, and Needs a look
+CON-480): Waiting (`outside`, `clock` icon, `--warn`) with what it waits for in its `.dependency-note`, and Needs a look
 (`look`, `chat-wait` icon, `--warn`); both have Continue beside Stop and Cancel, and are in the gallery. The task strip uses the matching static icon during a
 wait. Reports share the live reference buttons, including reports delivered together.
 
