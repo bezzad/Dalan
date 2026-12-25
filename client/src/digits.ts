@@ -15,3 +15,8 @@ export function phoneNumber(text: string): string {
   const mobile = /^(?:\+98|0098|98|0)?(9\d{9})$/.exec(latin.replace(/[\s\-().]/g, ""));
   return mobile ? "0" + mobile[1] : latin;
 }
+
+/** CLI-207: a whole number as the page writes it, with no separators: Persian digits in Persian. The entry accepts both. */
+export function pageDigits(text: string, lang: "fa" | "en"): string {
+  return lang === "fa" ? text.replace(/[0-9]/g, digit => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!) : text;
+}

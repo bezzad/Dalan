@@ -62,6 +62,13 @@ const cases: Example[] = [
   { name: "dashboard-login", path: "/dashboard/apps/mysite", ready: ".login-site", cookies: { full: "1" } },
   { name: "dashboard-preferences", path: "/dashboard/preferences", ready: ".radio-card" },
   { name: "admin-users", path: "/dashboard/admin/users", ready: "table.admin-table tbody tr", cookies: { persona: "admin" } },
+  // CLI-83, CLI-207: the topics, a topic with switches and numbers, and its chips with a wrong number above them.
+  { name: "admin-settings", path: "/dashboard/admin/settings", ready: ".topic-list", cookies: { persona: "admin" },
+    before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
+  { name: "admin-settings-topic", path: "/dashboard/admin/settings/accounts", ready: ".setting-list", cookies: { persona: "admin" },
+    before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
+  { name: "admin-settings-chips", path: "/dashboard/admin/settings/accounts", ready: ".chips-field", cookies: { persona: "admin" },
+    fill: [".setting-group:nth-of-type(2) .is-number input", "5"], scroll: ".setting-advanced", baselineFile: "client/dist/adminSettings.js" },
   { name: "support-widget", path: "/guide/bot", ready: ".support-launch", open: ".support-launch",
     cookies: { guest: "1" }, before: { path: "/guide/bot", ready: ".public h2" } },
   { name: "support-admin", path: "/dashboard/admin/messages/8", ready: ".support-thread .messages",
@@ -97,7 +104,7 @@ test.describe.configure({ mode: "parallel" });
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
   if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
-      entry.name.startsWith("dashboard-login") || entry.name.startsWith("login-") || entry.name === "built" ||
+      entry.name.startsWith("dashboard-login") || entry.name.startsWith("admin-settings") || entry.name.startsWith("login-") || entry.name === "built" ||
       ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
   }

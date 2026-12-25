@@ -1,6 +1,7 @@
 // CLI-131, CLI-132: the cookie pill and the privacy preferences page. Dalan keeps only what it needs to work (the audit is
 // in openspec change m70), so the choice changes nothing today; it is kept so that a later optional item starts off.
 import { h } from "./dom.ts";
+import { switchInput } from "./field.ts";
 import { glyph } from "./icon.ts";
 import type { Lang, LangStorage } from "./i18n.ts";
 import { privacyPrefs } from "./pages.ts";
@@ -64,15 +65,11 @@ export function cookieNotice(consent: Consent, lang: Lang, go: (path: string) =>
   return pill;
 }
 
-/** CLI-132: a switch drawn from a checkbox (`role="switch"`). Both switches of the page are read-only today. */
-function switchBox(label: string, checked: boolean): HTMLInputElement {
-  return h("input", { type: "checkbox", role: "switch", class: "switch", "aria-label": label, checked, disabled: true });
-}
-
 /** CLI-132: the body of `/privacy-preferences`. `privacyLink` is the link to `/privacy`. */
 export function privacyPreferences(consent: Consent, lang: Lang, privacyLink: (label: string) => HTMLElement): HTMLElement[] {
   const words = privacyPrefs[lang];
-  const optional = switchBox(words.optional, consent.choice === "all");
+  // Both switches of the page are read-only today.
+  const optional = switchInput(words.optional, consent.choice === "all", true);
   const choose = (choice: ConsentChoice) => () => {
     consent.choose(choice);
     optional.checked = choice === "all";
@@ -98,7 +95,7 @@ export function privacyPreferences(consent: Consent, lang: Lang, privacyLink: (l
           h("button", { type: "button", class: "small", onclick: choose("all") }, words.acceptAll))),
       h("div", { class: "prefs-group" },
         h("div", { class: "prefs-row" }, h("h3", {}, words.required),
-          h("label", { class: "always" }, h("span", {}, words.alwaysOn), switchBox(words.required, true))),
+          h("label", { class: "always" }, h("span", {}, words.alwaysOn), switchInput(words.required, true, true))),
         ...required),
       h("div", { class: "prefs-group" },
         h("div", { class: "prefs-row" }, h("h3", {}, words.optional), optional),

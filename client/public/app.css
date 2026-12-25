@@ -1229,11 +1229,72 @@ button.card.stat { display: flex; flex-direction: column; align-items: flex-star
 .funnel .name, .funnel .count, .funnel .drop { position: relative; }
 .funnel .count { font-weight: 600; font-variant-numeric: tabular-nums; }
 .funnel .drop { text-align: end; font-variant-numeric: tabular-nums; }
-/* CLI-83: a setting row shows its key small and grey under its name. */
-.admin-setting .key { font-size: var(--text-small); color: var(--muted); overflow-wrap: anywhere; }
-.admin-setting .badges:empty { display: none; }
-/* The unit stays beside its input. */
-main.wide .card .admin-setting .control .row:first-child { flex-wrap: nowrap; align-items: center; }
+/* CLI-83, CLI-207, CLI-208: the admin settings: topics in one card, then a topic's groups, each a title over a card of rows.
+   A row has the name and help at the start and its control at the end; a list takes the whole width under them. */
+.settings-find { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.settings-find input { flex: 1 1 200px; }
+.settings-find button { flex: none; }
+.settings .topic-list { margin-block: -8px; }
+.topic-list a.line { flex-wrap: nowrap; color: inherit; }
+.topic-list a.line:hover strong { color: var(--brand); }
+.topic-list .who { min-width: 0; }
+.topic-list .badge { flex: none; }
+.topic-list a.line > .glyph { flex: none; width: 18px; height: 18px; color: var(--muted); }
+[dir="rtl"] .topic-list a.line > .glyph { scale: -1 1; }
+.topic-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-s); background: var(--brand-soft); color: var(--brand); }
+.topic-icon .glyph { width: 20px; height: 20px; }
+.setting-group { display: flex; flex-direction: column; gap: var(--space-s); }
+.setting-group + .setting-group, .setting-advanced { margin-block-start: var(--space-m); }
+.setting-group > h2, .setting-advanced > summary { color: var(--muted); font-size: 14px; font-weight: 600; }
+.setting-advanced > summary { display: flex; align-items: center; gap: var(--space-s); min-height: var(--control); cursor: pointer; list-style: none; }
+.setting-advanced > summary::-webkit-details-marker { display: none; }
+.setting-advanced > summary .glyph { width: 16px; height: 16px; transition: rotate .15s; }
+[dir="rtl"] .setting-advanced > summary .glyph { scale: -1 1; }
+.setting-advanced[open] > summary .glyph { rotate: 90deg; }
+[dir="rtl"] .setting-advanced[open] > summary .glyph { rotate: -90deg; }
+@media (prefers-reduced-motion: reduce) { .setting-advanced > summary .glyph { transition: none; } }
+.card.setting-list { gap: 0; padding-block: 0; }
+.setting-list > .setting-row:first-child { border-block-start: 0; }
+.setting-row.admin-setting { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--space-s) var(--space-l); align-items: start; }
+.setting-row.admin-setting:focus { outline: none; }
+.setting-row.admin-setting[aria-busy="true"] { opacity: .6; pointer-events: none; }
+.admin-setting .what { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.admin-setting .what h3 { font-size: 15px; }
+.admin-setting .what h3 label { font-size: inherit; cursor: pointer; }
+.admin-setting .control { align-items: stretch; }
+.admin-setting .control input:not([type="checkbox"], [type="radio"]) { max-width: none; min-height: var(--control); border-color: var(--control-line); }
+.admin-setting .control [aria-invalid="true"], .amount:has([aria-invalid="true"]) { border-color: var(--danger) !important; }
+.setting-row.admin-setting.is-switch { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-m); }
+.admin-setting.is-switch .control { min-height: calc(1lh + 2px); justify-content: center; }
+.setting-row.admin-setting:is(.is-list, .is-flags) { grid-template-columns: minmax(0, 1fr); }
+.admin-setting:is(.is-number, .is-id) .control { align-items: flex-end; }
+.admin-setting:is(.is-number, .is-id) .control > :is(.amount, input) { inline-size: 180px; }
+.setting-default { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s) 12px; }
+.setting-default .note { min-width: 0; overflow-wrap: anywhere; }
+.setting-flags { display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-m); }
+/* A number and its unit in one box (amountField). The focus ring is the box's. */
+.amount { display: flex; align-items: center; min-height: var(--control); border: 1px solid var(--control-line); border-radius: var(--field-radius); background: var(--surface); cursor: text; }
+.setting-row .control .amount { font-size: inherit; }
+.amount input, .admin-setting .control .amount input:not([type="checkbox"], [type="radio"]) { flex: 1; min-width: 0; min-height: 0; padding-block: 0; border: 0; background: none; outline: none; font-variant-numeric: tabular-nums; }
+.amount .unit { flex: none; padding-inline-end: 12px; color: var(--muted); font-size: 14px; }
+.amount:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Words as chips with a remove button each, then the field that adds one (chipsField). */
+.chips-field { display: flex; flex-direction: column; gap: var(--space-s); min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-s); margin: 0; padding: 0; list-style: none; }
+.chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; min-height: var(--control-s); padding-inline-start: 12px; border: 1px solid var(--control-line); border-radius: 999px; background: var(--surface-2); font-size: 14px; }
+.chip bdi { min-width: 0; overflow-wrap: anywhere; }
+.chip button { flex: none; width: 32px; min-height: 30px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); }
+.chip button:hover { color: var(--danger); }
+.chip button .glyph { width: 14px; height: 14px; }
+.chips-add { max-width: 360px; }
+.chips-add input { flex: 1; }
+@media (max-width: 759px) {
+  /* The header's Back does this on a phone. */
+  .to-topics { display: none; }
+  .setting-row.admin-setting:not(.is-switch) { grid-template-columns: minmax(0, 1fr); }
+  .admin-setting:is(.is-number, .is-id) .control { align-items: flex-start; }
+  .card.setting-list { padding-inline: var(--space-m); }
+}
 /* CLI-92: the QR on a white square (readable in the dark theme too), the secret and the recovery codes. */
 .totp .qr { width: 200px; padding: 8px; border-radius: var(--radius-s); background: #fff; }
 .totp .qr svg { display: block; width: 100%; height: auto; }
@@ -1663,14 +1724,15 @@ input.unverified { border-color: var(--danger); color: var(--danger); }
 }
 @media (prefers-reduced-motion: reduce) { .prefs-item summary .glyph { transition: none; } }
 
-/* CLI-132: a switch drawn from a checkbox; both on this page are read-only. */
+/* CLI-132, CLI-207: a switch drawn from a checkbox (switchInput); a read-only one has no hand cursor. */
 input.switch {
-  appearance: none; flex: none; width: 36px; height: 20px; min-height: 0; margin: 0; border-radius: 999px; cursor: not-allowed;
+  appearance: none; flex: none; width: 36px; height: 20px; min-height: 0; margin: 0; border-radius: 999px; cursor: pointer;
   background: var(--control-line) radial-gradient(circle at 10px 50%, #fff 6px, transparent 6.5px) no-repeat;
 }
 input.switch:checked { background: var(--brand) radial-gradient(circle at calc(100% - 10px) 50%, #fff 6px, transparent 6.5px) no-repeat; }
 [dir="rtl"] input.switch { background: var(--control-line) radial-gradient(circle at calc(100% - 10px) 50%, #fff 6px, transparent 6.5px) no-repeat; }
 [dir="rtl"] input.switch:checked { background: var(--brand) radial-gradient(circle at 10px 50%, #fff 6px, transparent 6.5px) no-repeat; }
+input.switch:disabled { cursor: not-allowed; }
 input.switch:disabled:not(:checked) { opacity: .6; }
 /* CLI-145: the changelog: one row per release, the version and time on top in mono, a Fix tag, then the title. */
 ol.changelog { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }

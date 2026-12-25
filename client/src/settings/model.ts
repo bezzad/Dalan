@@ -4,6 +4,7 @@ import type { GlyphName } from "../icon.ts";
 import type { TextKey } from "../i18n.ts";
 import { isAppId } from "../oauthApps.ts";
 import { builderView, keysShown, type BuilderState } from "../panels.ts";
+import { topicHead } from "./topics.ts";
 
 export type SectionId =
   | "chats" | "bots" | "apps" | "consoles"
@@ -76,6 +77,11 @@ export function adminDetailPath(section: "users" | "adminBots" | "messages", id:
   return `${sectionPath(section)}/${id}`;
 }
 
+/** CLI-83: the address of one topic of the admin settings. */
+export function topicPath(id: string): string {
+  return `${sectionPath("adminSettings")}/${id}`;
+}
+
 /** CLI-81: what a user may see. The menu only hides; the server still refuses (SEC-14). */
 function visible(section: Section, user: SettingsUser): boolean {
   if (isAdminSection(section)) return user.admin;
@@ -98,7 +104,7 @@ export interface Target {
   path: string;
   /** CLI-81: an admin address for a user who is not an admin, or an address that does not exist. */
   notFound?: boolean;
-  /** Inside My bots: "new" or a bot's username (CLI-49); inside My apps: a site name or an independent client id (CLI-140); in the admin Users or Bots: the id (CLI-93). */
+  /** Inside My bots: "new" or a bot's username (CLI-49); inside My apps: a site name or an independent client id (CLI-140); in the admin Users or Bots: the id (CLI-93); in the admin settings: the topic (CLI-83). */
   sub?: string;
 }
 
@@ -122,6 +128,9 @@ export function dashboardTarget(path: string, search: string, user: SettingsUser
   // CLI-93: a user's or a bot's page in the admin dashboard; the same "Not found" as every admin address for anyone else.
   const detail = /^\/dashboard\/admin\/(users|bots|messages)\/([1-9][0-9]*)$/.exec(path);
   if (detail) return user.admin ? { section: detail[1] === "bots" ? "adminBots" : detail[1] === "messages" ? "messages" : "users", path, sub: detail[2]! } : { section: null, path, notFound: true };
+  // CLI-83: a topic of the admin settings.
+  const topic = topicHead(/^\/dashboard\/admin\/settings\/([a-z-]+)$/.exec(path)?.[1]);
+  if (topic && user.admin) return { section: "adminSettings", path, sub: topic.id };
   const bot = /^\/dashboard\/bots\/(new|[A-Za-z][A-Za-z0-9_]*)$/.exec(path)?.[1];
   if (bot) return builderView(user) === "bots" ? { section: "bots", path, sub: bot } : toBots;
   // CLI-140, CLI-190: keep the case of the client id and the existing SITE-01 name restrictions.

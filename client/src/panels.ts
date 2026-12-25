@@ -1,6 +1,8 @@
 // Pure logic of the account, builder and admin screens (CLI-23 to CLI-25), kept apart so tests run without a browser.
 
+import { latinDigits } from "./digits.ts";
 import type { ShowcaseEntry } from "./pages.ts";
+import { unitName } from "./settings/units.ts";
 
 export type BuilderState = "none" | "requested" | "approved" | "refused";
 
@@ -92,6 +94,8 @@ export function botByUsername<T extends { username: string }>(bots: T[], usernam
 }
 
 export type SettingKind = "number" | "switch" | "text";
+/** ADM-19: how the page edits a text, or a number that is an id. */
+export type SettingControl = "text" | "url" | "email" | "list" | "choice" | "flags" | "id";
 
 export interface Setting {
   key: string;
@@ -108,6 +112,9 @@ export interface Setting {
   min?: number | null;
   max?: number | null;
   risky?: boolean;
+  control?: SettingControl | null;
+  /** The values of a `choice` or `flags`. */
+  options?: { value: string; name: Record<"fa" | "en", string> }[] | null;
 }
 
 /** CLI-83: the readable name in the page language, else the key. */
@@ -123,28 +130,6 @@ export function settingMatches(setting: Setting, words: string): boolean {
     .some(text => text?.toLowerCase().includes(query));
 }
 
-/** CLI-83: settings by service (ADM-19 `group`, else the key's first part), the services in a fixed order, then any other. */
-export function settingGroups(settings: Setting[]): [string, Setting[]][] {
-  const order = ["Identity", "Relay", "Notification", "Sites", "Admin", "Dalan"];
-  const groups = new Map<string, Setting[]>();
-  for (const setting of settings) {
-    const group = setting.group || setting.key.split(":")[0]!;
-    groups.set(group, [...(groups.get(group) ?? []), setting]);
-  }
-  const rank = (name: string) => order.includes(name) ? order.indexOf(name) : order.length;
-  return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
-}
-
-/** CLI-25: settings grouped by their first part ("Relay:MaxTextLength" is in "Relay"), groups in name order. */
-export function groupSettings(settings: Setting[]): [string, Setting[]][] {
-  const groups = new Map<string, Setting[]>();
-  for (const setting of settings) {
-    const group = setting.key.split(":")[0]!;
-    groups.set(group, [...(groups.get(group) ?? []), setting]);
-  }
-  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-}
-
 /** CLI-25: the value as the server stores it, or null when it does not fit the kind (same rule as ADM-07). */
 export function cleanValue(kind: SettingKind, text: string): string | null {
   const value = text.trim();
@@ -156,6 +141,55 @@ export function cleanValue(kind: SettingKind, text: string): string | null {
     default:
       return text;
   }
+}
+
+/** CLI-207: the words of a stored list (`a,b`); a person may also type the Persian comma. */
+export function listWords(text: string): string[] {
+  return text.split(/[,،]/).map(word => word.trim()).filter(Boolean);
+}
+
+/**
+ * CLI-207: what the person entered, as the server stores it; null when it is wrong. An amount takes Persian and Latin digits
+ * and must be in its range (the server checks it again, ADM-19).
+ */
+export function settingEntry(setting: Setting, text: string): string | null {
+  if (setting.kind === "number") {
+    const value = cleanValue("number", latinDigits(text));
+    return value !== null && Number(value) >= (setting.min ?? 1) && Number(value) <= (setting.max ?? 2147483647) ? value : null;
+  }
+  return setting.control === "list" || setting.control === "flags" ? listWords(text).join(",") : text.trim();
+}
+
+/** CLI-208: whether an entry differs from the saved value; a wrong entry differs unless it is the saved text itself. */
+export function settingDiffers(setting: Setting, text: string): boolean {
+  if (setting.kind === "number") return (settingEntry(setting, text) ?? latinDigits(text)) !== setting.value;
+  return settingEntry(setting, text) !== settingEntry(setting, setting.value);
+}
+
+/** CLI-207: the choices of a `flags` setting as it is stored: in the order of its options, then words the page does not know. */
+export function flagsValue(setting: Setting, chosen: readonly string[]): string {
+  const known = (setting.options ?? []).map(option => option.value);
+  return [...known.filter(value => chosen.includes(value)), ...chosen.filter(value => !known.includes(value))].join(",");
+}
+
+/** English for one of a unit: "1 day", "1 try", "1 address". */
+function oneUnit(unit: string): string {
+  return unit.replace(/ies$/, "y").replace(/sses$/, "ss").replace(/([^s])s$/, "$1");
+}
+
+/** CLI-207, CLI-208: a value in words of the page language: On, "180 days", "a, b"; never True, False or a comma-joined text. */
+export function settingWords(setting: Setting, value: string, lang: "fa" | "en", words: { on: string; off: string; empty: string },
+  number: (value: number) => string): string {
+  if (setting.kind === "switch") return value.toLowerCase() === "true" ? words.on : words.off;
+  if (value === "") return words.empty;
+  if (setting.kind === "number") {
+    if (setting.control === "id" || !Number.isInteger(Number(value))) return value;
+    const unit = unitName(setting.unit ?? "", lang);
+    return `${number(Number(value))} ${lang === "en" && value === "1" ? oneUnit(unit) : unit}`.trim();
+  }
+  const name = (word: string) => setting.options?.find(option => option.value === word)?.name[lang] ?? word;
+  if (setting.control === "list" || setting.control === "flags") return listWords(value).map(name).join(lang === "fa" ? "، " : ", ");
+  return name(value);
 }
 
 /** CLI-25: an access log time in UTC, for a letter to the police, like "2026-11-17 12:00:05 UTC". */

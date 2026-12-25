@@ -11,6 +11,11 @@ test("login app changes include consent and ordinary dashboard changes stay scop
     ["admin-users", "dashboard-apps", "dashboard-preferences"]);
 });
 
+test("the admin settings page has its own pictures", () => {
+  for (const path of ["client/src/adminSettings.ts", "client/src/settings/topics.ts", "client/src/field.ts"])
+    for (const name of ["admin-settings", "admin-settings-topic", "admin-settings-chips"]) assert.ok(selectVisualCases([path]).includes(name), path);
+});
+
 test("shared tokens select one representative per surface and docs select none", () => {
   assert.equal(selectVisualCases(["ui/tokens.css"]).length, 8);
   assert.deepEqual(selectVisualCases(["docs/UI.md", "src/Dalan.Host/Program.cs"]), []);

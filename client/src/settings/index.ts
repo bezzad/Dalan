@@ -21,6 +21,7 @@ import { notificationsSection } from "./notifications.ts";
 import { preferencesSection } from "./preferences.ts";
 import { profileSection } from "./profile.ts";
 import { securitySection } from "./security.ts";
+import { topicHead } from "./topics.ts";
 import { totpCard } from "./totpCard.ts";
 
 type AccountSection = Extract<SectionId, "profile" | "security" | "inbox" | "notifications" | "preferences" | "keys">;
@@ -57,6 +58,10 @@ export function dashboardScreen(app: App): Screen {
   if (target.path !== location.pathname) history.replaceState(null, "", target.path + (target.section === "security" ? location.search : ""));
   const current = sections.find(section => section.id === target.section) ?? null;
 
+  // CLI-83: a topic of the admin settings has its own title, and Back to the list of topics.
+  const topic = current?.id === "adminSettings" ? topicHead(target.sub) : undefined;
+  const lang = app.language.current;
+
   const link = (path: string, ...children: (Node | string)[]) => h("a", {
     class: "nav",
     href: path,
@@ -89,15 +94,18 @@ export function dashboardScreen(app: App): Screen {
     ? h("section", { class: "page" }, h("h2", { class: "head" }, t("notFoundTitle")), h("p", { class: "note" }, t("notFoundText")))
     : inner ? h("section", { class: "page workspace" }, inner.element)
     : current && h("section", { class: "page" },
-      h("nav", { class: "crumbs", "aria-label": "breadcrumb" }, t("dashboard"), h("span", { "aria-hidden": "true" }, " › "), t(current.title)),
-      h("h2", { class: "head" }, t(current.title)),
-      ...(current.help ? [h("p", { class: "note" }, t(current.help))] : []),
+      h("nav", { class: "crumbs", "aria-label": "breadcrumb" }, t("dashboard"), h("span", { "aria-hidden": "true" }, " › "), t(current.title),
+        ...(topic ? [h("span", { "aria-hidden": "true" }, " › "), topic.name[lang]] : [])),
+      ...(topic ? [backButton(t(current.title), () => app.go(sectionPath(current.id)), true, "to-topics")] : []),
+      h("h2", { class: "head" }, topic ? topic.name[lang] : t(current.title)),
+      ...(topic ? [h("p", { class: "note" }, topic.help[lang])] : current.help ? [h("p", { class: "note" }, t(current.help))] : []),
       pageBody(current.id));
 
   const open = page !== null;
   const element = h("main", { class: open ? "wide settings dashboard" : "wide settings dashboard menu-only" },
     h("header", {},
-      ...(open ? [backButton(t("dashboard"), () => app.go(dashboardPath), true, "to-menu")] : []),
+      ...(open ? [topic ? backButton(t("tabSettings"), () => app.go(sectionPath("adminSettings")), true, "to-menu")
+        : backButton(t("dashboard"), () => app.go(dashboardPath), true, "to-menu")] : []),
       h("h1", {}, t("dashboard"))),
     h("div", { class: "scroller" }, h("div", { class: "settings-body" }, menu, ...(page ? [page] : []))));
   return { ...inner, element };

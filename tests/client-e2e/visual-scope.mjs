@@ -52,6 +52,8 @@ export function selectVisualCases(paths, area = "auto") {
       cases.add("dashboard-create-login");
       cases.add("dashboard-login-app");
     }
+    if (/^client\/src\/(adminSettings|field|settings\/(topics|units))\.ts$/.test(path))
+      for (const name of ["admin-settings", "admin-settings-topic", "admin-settings-chips"]) cases.add(name);
     if (/^client\/(src\/built\.ts|public\/built-with-dalan\.json)$/.test(path)) cases.add("built");
     const feature = Object.keys(featurePaths).find(key => featurePaths[key].test(path));
     if (feature) {
