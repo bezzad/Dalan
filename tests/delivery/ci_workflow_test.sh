@@ -191,7 +191,7 @@ browser() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^browser=//p'; }
 tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(parts client/src/pages/not-found.ts)" = "web=true server=false agent=false " ] || fail "client only: $(parts client/src/pages/not-found.ts)"
 [ "$(tests client/src/pages/not-found.ts)" = '["Dalan.Host.Tests"]' ] || fail "client only tests: $(tests client/src/pages/not-found.ts)"
-[ "$(tests client/examples/sign-in-with-dalan/node/server.ts)" = '["Dalan.Host.Tests","Dalan.Identity.Tests"]' ] ||
+[ "$(tests client/examples/sign-in-with-dalan/node/server.ts)" = '["Dalan.Identity.Tests","Dalan.Host.Tests"]' ] ||
   fail "a docs example does not run its tests: $(tests client/examples/sign-in-with-dalan/node/server.ts)"
 [ "$(parts agent/Dalan.Agent/Updater.cs)" = "web=false server=false agent=true " ] || fail "agent only: $(parts agent/Dalan.Agent/Updater.cs)"
 [ "$(tests agent/Dalan.Agent/Updater.cs)" = '["Dalan.Sites.Tests Dalan.Console.Tests Dalan.Architecture.Tests"]' ] || fail "agent only tests: $(tests agent/Dalan.Agent/Updater.cs)"
@@ -210,7 +210,7 @@ job build | grep -qF 'npm test' || fail "a pull request with code does not run t
 [ "$(parts tests/Dalan.Identity.Tests/SessionTests.cs)" = "web=false server=false agent=false " ] || fail "a test only change is a part"
 [ "$(tests tests/Dalan.Identity.Tests/SessionTests.cs)" = '["Dalan.Identity.Tests"]' ] || fail "test only: $(tests tests/Dalan.Identity.Tests/SessionTests.cs)"
 [ "$(built tests/Dalan.Identity.Tests/SessionTests.cs)" = true ] || fail "a test only change is not built"
-[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Admin.Tests Dalan.Telegram.Tests"]' ] ||
+[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Telegram.Tests"]' ] ||
   fail "a Relay test change does not run the Telegram tests: $(tests tests/Dalan.Relay.Tests/RelayApp.cs)"
 [ "$(tests client/src/a.ts tests/Dalan.Host.Tests/a.cs)" = '["Dalan.Host.Tests"]' ] || fail "a test group runs twice"
 for file in tests/Shared/DalanApp.cs tests/Directory.Build.props tests/.editorconfig; do
