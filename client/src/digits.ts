@@ -6,8 +6,8 @@ export function latinDigits(text: string): string {
 }
 
 /**
- * CLI-60: a +98 mobile written in any usual way (+98 914 914 9202, 0098-914…, (0914) 914 9202, 9149149202,
- * Persian digits) becomes 09149149202. Any other text only gets Latin digits, so the server says what is wrong.
+ * CLI-60: a +98 mobile written in any usual way (+98 912 345 6789, 0098-912…, (0912) 345 6789, 9123456789,
+ * Persian digits) becomes 09123456789. Any other text only gets Latin digits, so the server says what is wrong.
  */
 export function phoneNumber(text: string): string {
   // Copied numbers often hold invisible direction marks.

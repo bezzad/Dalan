@@ -2,7 +2,7 @@
 
 ## Why
 
-The owner (2026-11-24): `+98 914 914 9202` is refused; only `09…` without spaces works. People copy numbers from contacts with `+98`, spaces and dashes.
+The owner (2026-11-24): `+98 912 345 6789` is refused; only `09…` without spaces works. People copy numbers from contacts with `+98`, spaces and dashes.
 
 ## What Changes
 
