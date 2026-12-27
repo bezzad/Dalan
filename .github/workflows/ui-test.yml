@@ -11,7 +11,11 @@ on:
       - 'agent/Dalan.Agent/Console/ui/**'
       - 'agent/Dalan.Agent/Dalan.Agent.csproj'
       - 'src/Dalan.Host/ClientApp.cs'
-      - 'src/Sites/Dalan.Sites/**'
+      # The gate pages (visual-scope.mjs), not the rest of the sites service
+      - 'src/Sites/Dalan.Sites/Passkeys/**'
+      - 'src/Sites/Dalan.Sites/Proxy/SitePages.cs'
+      - 'src/Sites/Dalan.Sites/UiStyles.cs'
+      - 'src/Sites/Dalan.Sites/Dalan.Sites.csproj'
       - 'tests/client-e2e/**'
       - '.github/workflows/ui-test.yml'
   workflow_dispatch:

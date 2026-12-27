@@ -12,6 +12,7 @@ on:
       - 'agent/Dalan.Agent/Console/**'
       - '!agent/**/*.md'
       - 'tests/contract/**'
+      - '!tests/contract/bridge.*'
       - 'tests/delivery/console_smoke_test.sh'
       - '.github/agent-systems.json'
       - '.github/workflows/console-build.yml'

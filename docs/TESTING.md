@@ -47,10 +47,14 @@ The gate is `scripts/ci.sh` on the owner's computer (rule `DEL-01`): it runs eve
 
 | Part | Files | Runs |
 |---|---|---|
-| Web | `client/`, `ui/`, `tests/client-e2e/`, `VERSION` | client check, build and tests, browser tests, `Dalan.Host.Tests` |
-| Server | `src/`, `tests/Dalan.*`, `Dalan.slnx`, `global.json`, `Dockerfile`, `scripts/publish.sh` | every .NET test (5 machines), release smoke test, browser tests, Docker image |
-| Agent | `agent/`, `tests/console/`, `tests/contract/`, `src/Sites/` | linux-x64 agent, `dalan console` tests, the contract test; the same with the separate `console` (CON-470); `Dalan.Sites.Tests`, `Dalan.Console.Tests`, `Dalan.Architecture.Tests` |
-| Specs and scripts | always | OpenSpec, rule check, delivery and deploy script tests, proxy test (and the client tests when no other part runs) |
+| Site: Web | `client/`, `ui/`, `VERSION` | client check, build and tests, browser tests, `Dalan.Host.Tests` (for `ui/` also `Dalan.Sites.Tests`: the gate pages embed it) |
+| Site: Server | `src/`, `Dalan.slnx`, `Dockerfile`, `scripts/publish.sh` | every .NET test but `Dalan.Console.Tests` (5 machines), release smoke test, browser tests, Docker image |
+| SDK: Agent | `agent/`, `tests/console/`, `tests/contract/` (not `bridge.*`) | linux-x64 agent, `dalan console` tests, the contract test; the same with the separate `console` (CON-470); for `agent/` also `Dalan.Sites.Tests`, `Dalan.Console.Tests`, `Dalan.Architecture.Tests` |
+| Both | `global.json`, `Directory.*` | Server, Agent and every .NET test |
+| Only tests | `tests/Dalan.*.Tests/`, `tests/client-e2e/` | that .NET test project (Relay also Telegram), or the browser tests |
+| Specs and scripts | always | OpenSpec, rule check, delivery and deploy script tests, proxy test (and the client tests when nothing is built) |
+
+A change of only the site starts no job of the SDK, and the other way round. The `build` job compiles only the .NET test projects that run, each with what it uses. `Dalan.Sites.Tests` is in both parts on purpose: it runs the agent's code (compiled as usual, no Native AOT) against the real server, so it finds a break of the tunnel from either side. A change of `pr-checks.yml` or `scripts/ci-scope.sh` runs every part.
 
 Docs, `deploy/`, other scripts and other workflows add no part; any other file runs every part. Read only the last job, **Result** (DEL-17): it is green when every part that ran passed. Merge with `scripts/pr-merge.sh <pr>`: it merges only when the latest `pr-checks` run of the head commit finished green. The advisory `ui-test` workflow is separate and does not block a merge.
 
