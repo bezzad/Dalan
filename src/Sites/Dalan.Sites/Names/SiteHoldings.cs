@@ -31,6 +31,13 @@ internal sealed class SiteHoldings(IDbContextFactory<SitesDb> dbFactory, TimePro
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Sites.Where(s => s.OwnerUserId == fromUserId)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.OwnerUserId, intoUserId), cancellationToken);
+        // SITE-25: the kept account's admins heard of these names already.
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO sites.site_notices (owner_user_id, name)
+            SELECT {intoUserId}, name FROM sites.site_notices WHERE owner_user_id = {fromUserId}
+            ON CONFLICT DO NOTHING
+            """, cancellationToken);
         await PasskeyStore.UserMergedAsync(db, fromUserId, intoUserId, cancellationToken);
         await db.Demos.Where(d => d.OwnerUserId == fromUserId)
             .ExecuteUpdateAsync(set => set.SetProperty(d => d.OwnerUserId, intoUserId), cancellationToken);
