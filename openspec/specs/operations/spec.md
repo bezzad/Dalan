@@ -483,16 +483,21 @@ Every deploy of the site SHALL give the shown version of OPS-17, worked out by `
 - **THEN** it passes `deploy/version.sh` of the commit to `deploy.sh`
 
 ### Requirement: OPS-29 No site build for an agent-only merge
-`deploy/pull-deploy.sh` SHALL NOT build or deploy a commit of main whose changes since the running release are only
-under `agent/`, `tests/console/` or `.github/`; it SHALL write the commit to `pull-skipped` and not look at it again.
-The next commit that changes anything else SHALL be built and deployed as usual. The agent release (DEL-15) SHALL wait
-for a running server build as long as `deploy/agent-deploy.sh` waits for its lock.
+If only `agent/`, `.github/`, `openspec/`, `docs/` or `tests/` changed since the running release, the server SHALL record `pull-skipped` and skip build and deploy. Exceptions are `docs/UI.md`, `docs/PAGES.md` and both build smoke scripts in `tests/delivery/`. These inputs, paths outside the list and unknown bases SHALL trigger a site build with full history (OPS-17). The agent release SHALL wait for the build lock as long as `deploy/agent-deploy.sh` allows (DEL-15).
 
 #### Scenario: An agent-only merge
 - **GIVEN** the running release is the commit before
 - **WHEN** a merge changes only `agent/Dalan.Agent/Updater.cs`
 - **THEN** the server does not build or restart the site, and the journal says it skipped the commit
 
+#### Scenario: SDK work with specs, docs and tests
+- **WHEN** an agent merge includes its OpenSpec change, guide and tests, followed by a docs-only commit
+- **THEN** neither commit builds the site or changes the live version
+
 #### Scenario: Then a site change
 - **WHEN** the next merge changes the site
-- **THEN** it is built and deployed with everything since the running release
+- **THEN** it is built and deployed with everything since the running release, counting skipped commits
+
+#### Scenario: Site inputs and unknown files
+- **WHEN** a change includes a site file, a script used by the build, a guide read by client tests or an unknown path
+- **THEN** the server builds the site

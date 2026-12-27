@@ -6,4 +6,4 @@
 
 - [x] 2.1 Reuse the selected door's signed files and keep the first Linux build and standalone fallback.
 - [x] 2.2 Skip changes outside site inputs, compare against the running release and update the server guide.
-- [ ] 2.3 Verify the pull deploy and related checks in GitHub CI.
+- [x] 2.3 Verify the pull deploy and related checks in GitHub CI.

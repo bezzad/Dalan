@@ -384,7 +384,7 @@ For a change of the Agent part `pr-checks` SHALL build the program `console` (CO
 - **THEN** `pr-checks` fails
 
 ### Requirement: DEL-25 Each door has its own folder on the server
-`deploy/agent-deploy.sh` SHALL put a signed release of version 3 or higher in the running release's `agent-v3` folder and any other in `agent` (AGT-40), and SHALL NOT touch the other one. A manifest with no x.y.z version SHALL stop it. The server's own build (OPS-16) and a release from another computer (DEL-06) SHALL keep both folders, each as DEL-11 says. The Linux agent of the server's own build SHALL go in the folder of the version in `agent/VERSION`.
+`deploy/agent-deploy.sh` SHALL require x.y.z in the signed manifest and update only `agent-v3` for 3 or higher, `agent` otherwise (AGT-40). Server and fallback deploys SHALL keep both signed sets (DEL-11). For the door selected by `agent/VERSION`, the server SHALL reuse signed files without building the agent and build Linux x64 only before its first signed release. The standalone fallback SHALL always build Linux x64 (DEL-06).
 
 #### Scenario: A 3.x release
 - **WHEN** the agent release sends 3.0.0
@@ -393,7 +393,16 @@ For a change of the Agent part `pr-checks` SHALL build the program `console` (CO
 #### Scenario: A site build
 - **GIVEN** the running release has signed files in `agent` and `agent-v3`
 - **WHEN** the server builds and deploys a new main
-- **THEN** the new release has the same files in both
+- **THEN** the new release has the same files in both and the server builds no agent
+
+#### Scenario: First release for a door
+- **GIVEN** the selected folder has no signed release, even if the other folder has one
+- **WHEN** the server builds the site
+- **THEN** it builds Linux x64 for the selected folder and keeps the other folder's files
+
+#### Scenario: Fallback build
+- **WHEN** another computer builds the release without the server's current folder
+- **THEN** it includes a Linux x64 agent for the selected door
 
 ### Requirement: DEL-26 The bridge version is kept in a GitHub Release
 Workflow `agent-keep` SHALL start by itself after each successful agent release (DEL-15) of this repository's main, with no signing key and no login to the server. When the released commit has the file `agent/BRIDGE`, it SHALL keep the six agent files and their signed manifest, as the site's old door gives them, in the GitHub Release `agent-v<version>`, not marked as the latest, and only when the signature, every hash and the version are right. Else it SHALL keep nothing.
