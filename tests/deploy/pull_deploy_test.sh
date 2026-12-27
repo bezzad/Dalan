@@ -2,6 +2,8 @@
 # Rules: OPS-16, OPS-17
 # Rule: DEL-08
 # Rule: DEL-11
+# Rule: DEL-25
+# Rule: DEL-06
 # Rule: OPS-23
 # Rule: OPS-27
 # Rule: OPS-29
@@ -164,6 +166,30 @@ grep -qF 'tests/delivery/release_smoke_test.sh' "$root/scripts/build-release.sh"
 grep -qF '/ready' "$root/deploy/deploy.sh" || fail "no /ready check after the switch"
 echo "PASS OPS-16 every minute; /health before the switch, /ready after it"
 
+# Exercise the real build decision. Stand in for the expensive commands and record each call.
+cp "$root/scripts/build-release.sh" "$work/scripts/"
+mkdir -p "$work/agent" "$work/client" "$work/tests/delivery"
+echo 2 > "$work/agent/VERSION"
+echo 'mkdir -p "$1" && touch "$1/Dalan.Host"' > "$work/scripts/publish.sh"
+printf '#!/bin/bash\necho "$*" >> "$DEPLOY_DIR/steps"\n' > "$tmp/bin/npm"
+chmod +x "$tmp/bin/npm"
+echo 'test -f "$1/Dalan.Host" && echo health >> "$DEPLOY_DIR/steps"' > "$work/tests/delivery/release_smoke_test.sh"
+cat > "$work/tests/delivery/agent_smoke_test.sh" <<'SH'
+echo agent >> "$DEPLOY_DIR/steps"
+mkdir -p "$1" && echo linux > "$1/dalan"
+SH
+touch "$work/client/package.json"
+site_steps=$(printf 'run check\ntest\nhealth')
+failures=0
+expect_steps() {
+  actual=$(cat "$DEPLOY_DIR/steps")
+  if [ "$actual" != "$2" ]; then
+    echo "FAIL $1: expected [${2//$'\n'/,}], got [${actual//$'\n'/,}]"
+    failures=$((failures + 1))
+  fi
+  : > "$DEPLOY_DIR/steps"
+}
+
 # Rule: DEL-11 a running release with a signed manifest keeps its signed agent files; the server's own Linux build never replaces them.
 echo "signed linux" > "$DEPLOY_DIR/releases/old/agent/dalan-linux-x64"
 echo '{"version":"1"}' > "$DEPLOY_DIR/releases/old/agent/manifest.json"
@@ -174,15 +200,23 @@ sha=$(git -C "$work" rev-parse HEAD | cut -c1-12)
 bash "$script" > /dev/null || fail "the run after a signed release failed"
 [ "$(cat "$DEPLOY_DIR/releases/$sha/agent/dalan-linux-x64")" = "signed linux" ] || fail "the server's build replaced the signed Linux agent"
 cmp -s "$DEPLOY_DIR/releases/old/agent/manifest.sig" "$DEPLOY_DIR/releases/$sha/agent/manifest.sig" || fail "the signature was not kept"
+expect_steps "DEL-25 signed agent" "$site_steps"
 echo "PASS DEL-11 a server build keeps the signed agent files of the running release"
 
-# Rule: DEL-25 a server build keeps the v3 folder too, even when it builds a Linux agent for it.
+# Rule: DEL-25 a signed old door does not suppress the first Linux build for the new door.
+echo 3 > "$work/agent/VERSION"
+commit "first v3"; git -C "$work" push -q "$DALAN_REPO" main
+sha=$(git -C "$work" rev-parse HEAD | cut -c1-12)
+bash "$script" > /dev/null || fail "the first v3 build failed"
+expect_steps "DEL-25 first v3" "$site_steps"$'\nagent'
+grep -qx linux "$DEPLOY_DIR/releases/$sha/agent-v3/dalan-linux-x64" || fail "no Linux agent at the new door"
+grep -qx 'signed linux' "$DEPLOY_DIR/releases/$sha/agent/dalan-linux-x64" || fail "lost the signed old door"
+
+# Rule: DEL-25 a server build keeps both signed folders without building either agent.
 mkdir -p "$DEPLOY_DIR/releases/old/agent-v3/left"
 echo "signed slim" > "$DEPLOY_DIR/releases/old/agent-v3/dalan-linux-x64"
 echo '{"version":"3.0.0"}' > "$DEPLOY_DIR/releases/old/agent-v3/manifest.json"
 echo sig3 > "$DEPLOY_DIR/releases/old/agent-v3/manifest.sig"
-cp "$work/scripts/build-release.sh" "$tmp/build-release.sh"
-echo 'mkdir -p "$1/agent-v3" && echo own > "$1/agent-v3/dalan-linux-x64"; rm -rf "$1/agent"' >> "$work/scripts/build-release.sh"
 commit "with a v3 door"; git -C "$work" push -q "$DALAN_REPO" main
 sha=$(git -C "$work" rev-parse HEAD | cut -c1-12)
 bash "$script" > /dev/null || fail "the run with a v3 door failed"
@@ -192,11 +226,13 @@ for file in dalan-linux-x64 manifest.json manifest.sig; do
   done
 done
 [ ! -e "$DEPLOY_DIR/releases/$sha/agent-v3/left" ] || fail "a folder left in agent-v3 was copied"
-cp "$tmp/build-release.sh" "$work/scripts/build-release.sh"
+expect_steps "DEL-25 signed v3" "$site_steps"
 echo "PASS DEL-25 a server build keeps the signed files of both doors"
 
-# The server's own Linux agent goes in the folder of agent/VERSION.
-grep -qF 'agent/VERSION' "$root/scripts/build-release.sh" || fail "build-release.sh does not read agent/VERSION"
+# Rule: DEL-06 a standalone build always includes Linux, even with DEPLOY_DIR set.
+bash "$work/scripts/build-release.sh" "$tmp/manual" || fail "standalone build failed"
+expect_steps "DEL-06 standalone" "$site_steps"$'\nagent'
+grep -qx linux "$tmp/manual/agent-v3/dalan-linux-x64" || fail "no Linux agent in standalone build"
 
 # Rule: OPS-29 a merge that changes only the agent, its console tests or the workflows is not built; the next site commit is.
 cp "$script" "$work/deploy/pull-deploy.sh"
@@ -214,7 +250,42 @@ grep -q '^Skipped' <<< "$out" || fail "the skip is not in the journal: $out"
 : > "$tmp/git.log"
 bash "$script" > /dev/null || fail "the run after a skip failed"
 grep -q fetch "$tmp/git.log" && fail "a skipped commit was fetched again: $(cat "$tmp/git.log")"
-echo d > "$work/agent/Dalan.Agent/Updater.cs"; commit "agent and site"; git -C "$work" push -q "$DALAN_REPO" main
+# Rule: OPS-29 SDK merges often include a proposal, a guide and tests outside tests/console.
+: > "$DEPLOY_DIR/steps"
+mkdir -p "$work/openspec/changes/sdk" "$work/docs" "$work/tests/contract"
+echo d > "$work/agent/Dalan.Agent/Updater.cs"
+echo plan > "$work/openspec/changes/sdk/proposal.md"
+echo guide > "$work/docs/CONSOLE.md"
+docs_commit tests/contract/bridge.py "SDK with specs, docs and tests"
+git -C "$work" push -q "$DALAN_REPO" main
+bash "$script" > /dev/null || fail "the SDK merge failed"
+expect_steps "OPS-29 SDK with specs, docs and tests" ""
+docs_commit docs/SERVER.md "docs only"
+git -C "$work" push -q "$DALAN_REPO" main
+bash "$script" > /dev/null || fail "the docs merge failed"
+expect_steps "OPS-29 docs only" ""
+[ "$failures" = 0 ] || fail "$failures unexpected build sequences"
+[ "$(deploys)" = "$before" ] || fail "a skipped merge deployed the site"
+[ "$(shown)" = v2.6.1 ] || fail "skipped commits counted as $(shown)"
+docs_commit src/Site.cs "site after SDK"; git -C "$work" push -q "$DALAN_REPO" main
 bash "$script" > /dev/null || fail "the site commit after the agent failed"
 [ "$(deploys)" = $((before + 1)) ] || fail "a commit that changes the site and the agent was not deployed"
-echo "PASS OPS-29 an agent-only merge does not build the site; the next site commit does"
+[ "$(tail -1 "$DEPLOY_DIR/versions.log")" = v2.7.0 ] || fail "the site version missed skipped commits"
+echo "PASS OPS-29 OPS-17 skipped merges count in the next site release"
+
+# Compare each input with a fresh running base. The last move removes a site input.
+for file in deploy/tool.sh scripts/tool.sh ui/tokens.css client/src/app.ts docs/UI.md docs/PAGES.md \
+            tests/delivery/release_smoke_test.sh tests/delivery/agent_smoke_test.sh unknown docs/moved.md; do
+  ln -sfn "$DEPLOY_DIR/releases/$(git -C "$work" rev-parse HEAD | cut -c1-12)" "$DEPLOY_DIR/current"
+  if [ "$file" = docs/moved.md ]; then
+    git -C "$work" mv src/Site.cs "$file"
+  else
+    mkdir -p "$work/$(dirname "$file")"
+    echo "# changed" >> "$work/$file"
+  fi
+  git -C "$work" add -A; git -C "$work" -c user.name=t -c user.email=t@t commit -qm "$file"
+  git -C "$work" push -q "$DALAN_REPO" main
+  bash "$script" > /dev/null || fail "deploy failed for $file"
+  [ -d "$DEPLOY_DIR/releases/$(git -C "$work" rev-parse HEAD | cut -c1-12)" ] || fail "skipped $file"
+done
+echo "PASS OPS-29 site inputs, unknown files and moves out of the site build the site"
