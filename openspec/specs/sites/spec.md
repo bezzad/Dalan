@@ -307,7 +307,7 @@ The agent SHALL be able to send an answer in parts (`more: true` until the last)
 - **THEN** the answer is 409 `name_taken`
 
 ### Requirement: SITE-25 The admin hears of each new site
-Any builder MAY make a permanent site (owner, 2026-11-27: for now, with no approval). Each new site name, by a first claim (SITE-03) or a reserve (SITE-24), and each new demo link (SITE-18) SHALL add a notice (NTF-12) for every admin: the site or demo address, the builder's name and id, and a link to the builder's admin page (CLI-93), so the admin can check it and delete the site or suspend the user (owner, 2026-11-28: demos too). A reconnect to an own name or a live demo SHALL NOT.
+Any builder MAY make a permanent site, with no approval. Each new site name, by a claim (SITE-03) or a reserve (SITE-24), and each new demo link (SITE-18) SHALL add a notice (NTF-12) for every admin to check it: its address, the builder's name and id, and a link to the builder's admin page (CLI-93). A reconnect to an own name or a live demo SHALL NOT. A builder SHALL give at most one notice for a site name, ever; another builder who makes that name gives one again.
 
 #### Scenario: Reserve
 - **WHEN** user 7 reserves `shop`
@@ -320,6 +320,25 @@ Any builder MAY make a permanent site (owner, 2026-11-27: for now, with no appro
 #### Scenario: New demo
 - **WHEN** user 7's agent opens a new demo
 - **THEN** each admin's inbox has a notice with `<demo host>/<id>/`, user 7's name and the link `/dashboard/admin/users/7`; opening the same live demo again adds none
+
+#### Scenario: Deleted and made again
+- **GIVEN** user 7 made `shop` and then deleted it
+- **WHEN** user 7's agent connects with `shop` again, also after a server restart
+- **THEN** the site is made and no new notice is added
+
+#### Scenario: Another builder takes the name
+- **GIVEN** user 7 deleted `shop`
+- **WHEN** user 8 reserves `shop`
+- **THEN** each admin's inbox has one new notice with user 8's name
+
+#### Scenario: Two claims at once
+- **WHEN** two claims of `shop` by user 7 arrive at the same moment
+- **THEN** each admin's inbox has one notice
+
+#### Scenario: Sites made before
+- **GIVEN** user 7 had `shop` before this rule
+- **WHEN** they delete it and make it again
+- **THEN** no notice is added
 
 ### Requirement: SITE-26 Login on the proxy
 A site owner MAY require Dalan login on the proxy (in My apps, or `dalan http --login`). Then a visitor with no login cookie SHALL be sent through AUTH-41 (Dalan's own client) and back to `/.dalan/callback` on the site host, which sets a host-only cookie (HttpOnly, Secure, `Sites:LoginCookieHours`, start 24). Each request SHALL reach the site with `X-Dalan-User` (AUTH-43 `sub`) and `X-Dalan-Name`; the visitor's own headers of these names SHALL be dropped. `/.dalan/logout` SHALL end it.
