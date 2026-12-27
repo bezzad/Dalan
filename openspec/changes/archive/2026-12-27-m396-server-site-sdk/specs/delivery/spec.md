@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: DEL-25 Each door has its own folder on the server
-`deploy/agent-deploy.sh` SHALL put a signed release of version 3 or higher in the running release's `agent-v3` folder and any other in `agent` (AGT-40), and SHALL NOT touch the other one. A manifest with no x.y.z version SHALL stop it. The server's own build (OPS-16) and a release from another computer (DEL-06) SHALL keep both folders, each as DEL-11 says. For the folder selected by `agent/VERSION`, the server SHALL reuse the signed files without building the agent. Before its first signed release, the server SHALL build Linux x64 for that folder (DEL-08). The standalone fallback build (DEL-06) SHALL still build Linux x64.
+`deploy/agent-deploy.sh` SHALL require x.y.z in the signed manifest and update only `agent-v3` for 3 or higher, `agent` otherwise (AGT-40). Server and fallback deploys SHALL keep both signed sets (DEL-11). For the door selected by `agent/VERSION`, the server SHALL reuse signed files without building the agent and build Linux x64 only before its first signed release. The standalone fallback SHALL always build Linux x64 (DEL-06).
 
 #### Scenario: A 3.x release
 - **WHEN** the agent release sends 3.0.0
