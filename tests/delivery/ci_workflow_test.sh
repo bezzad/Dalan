@@ -28,7 +28,7 @@ tmp_both=$(mktemp); trap 'rm -f "$tmp_both"' EXIT
 
 [ -f "$local_ci" ] || fail "scripts/ci.sh is missing"
 # The steps both must run, word for word.
-for gate in 'npm ci' 'npm run check' 'npm run build' 'npm test' 'dotnet build Dalan.slnx -c Release' \
+for gate in 'npm ci' 'npm run check' 'npm run build' 'npm test' \
             'openspec@2.1.0 validate --all --strict' 'docker build'; do
   grep -qF "$gate" "$ci" || fail "the workflow does not run: $gate"
   grep -qF "$gate" "$local_ci" || fail "scripts/ci.sh does not run: $gate"
@@ -48,6 +48,13 @@ for project in "$root"/tests/Dalan.*.Tests; do
   : | bash "$scope" | grep '^tests=' | grep -qE "[\" ]$name[\" ]" || fail "pr-checks does not test $name"
   grep -qF "tests/$name/$name.csproj" "$root/Dalan.slnx" || fail "Dalan.slnx (scripts/ci.sh) does not test $name"
 done
+# pr-checks compiles only the test projects that run (DEL-14), ci.sh the solution. So each project of the solution must be a
+# test project or used by one, or pr-checks would never compile it.
+grep -qF 'dotnet build Dalan.slnx -c Release' "$local_ci" || fail "scripts/ci.sh does not build the solution"
+while IFS= read -r project; do
+  case "$project" in tests/Dalan.*.Tests/*) continue ;; esac
+  git -C "$root" grep -qF "/$(basename "$project")\"" -- 'src/*.csproj' 'tests/Dalan.*.Tests/*.csproj' || fail "no test project uses $project, so pr-checks does not build it"
+done < <(sed -nE 's/.*<Project Path="([^"]+)".*/\1/p' "$root/Dalan.slnx")
 grep -qF 'dotnet test' "$local_ci" || fail "scripts/ci.sh does not run the .NET tests"
 grep -q 'continue-on-error' "$ci" && fail "a CI step may not ignore its failure"
 grep -qx 'set -euo pipefail' "$local_ci" || fail "scripts/ci.sh does not stop on errors"
@@ -168,24 +175,30 @@ echo "PASS DEL-10 pr-checks uses Linux only"
 # DEL-14: each job runs for its parts only.
 job build | grep -qxF "    if: needs.scope.outputs.build == 'true'" || fail "the build does not follow the parts"
 job agent | grep -qxF "    if: needs.scope.outputs.agent == 'true'" || fail "the agent is built when the agent did not change"
+job build | grep -qF 'TESTS: ${{ needs.scope.outputs.tests }}' && job build | grep -qF 'dotnet build "tests/$project" -c Release' ||
+  fail "the build does not compile only the test projects that run"
+job build | grep -qF 'Dalan.slnx' && fail "the build compiles the whole solution"
 job build | grep -qF "if: needs.scope.outputs.server == 'true'" || fail "the release smoke test runs when the server did not change"
 job test | grep -qF 'projects: ${{ fromJSON(needs.scope.outputs.tests) }}' || fail "the tests do not follow the parts"
-job e2e | grep -qxF "    if: needs.scope.outputs.web == 'true' || needs.scope.outputs.server == 'true'" || fail "the browser tests do not follow the parts"
+job e2e | grep -qxF "    if: needs.scope.outputs.browser == 'true'" || fail "the browser tests do not follow the parts"
 job docker | grep -qxF "    if: needs.scope.outputs.server == 'true'" || fail "the Docker image does not follow the server"
 job checks | grep -qxF '    needs: scope' || fail "the checks do not run always"
 job checks | grep -qF "if: needs.scope.outputs.build != 'true'" || fail "a run with no other part does not run the client tests"
 job scope | grep -qF 'bash scripts/ci-scope.sh' || fail "the scope job does not use scripts/ci-scope.sh"
-parts() { printf '%s\n' "$@" | bash "$scope" | grep -vE '^(tests|build)=' | tr '\n' ' '; }
+parts() { printf '%s\n' "$@" | bash "$scope" | grep -vE '^(tests|build|browser)=' | tr '\n' ' '; }
 built() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^build=//p'; }
+browser() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^browser=//p'; }
 tests() { printf '%s\n' "$@" | bash "$scope" | sed -n 's/^tests=//p'; }
 [ "$(parts client/src/pages/not-found.ts)" = "web=true server=false agent=false " ] || fail "client only: $(parts client/src/pages/not-found.ts)"
 [ "$(tests client/src/pages/not-found.ts)" = '["Dalan.Host.Tests"]' ] || fail "client only tests: $(tests client/src/pages/not-found.ts)"
-[ "$(tests client/examples/sign-in-with-dalan/node/server.ts)" = '["Dalan.Host.Tests","Dalan.Identity.Tests"]' ] ||
+[ "$(tests client/examples/sign-in-with-dalan/node/server.ts)" = '["Dalan.Identity.Tests","Dalan.Host.Tests"]' ] ||
   fail "a docs example does not run its tests: $(tests client/examples/sign-in-with-dalan/node/server.ts)"
 [ "$(parts agent/Dalan.Agent/Updater.cs)" = "web=false server=false agent=true " ] || fail "agent only: $(parts agent/Dalan.Agent/Updater.cs)"
 [ "$(tests agent/Dalan.Agent/Updater.cs)" = '["Dalan.Sites.Tests Dalan.Console.Tests Dalan.Architecture.Tests"]' ] || fail "agent only tests: $(tests agent/Dalan.Agent/Updater.cs)"
 [ "$(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)" = "web=false server=true agent=false " ] || fail "server: $(parts src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)"
-[ "$(tests src/Relay/Dalan.Relay/Bots/BotEndpoints.cs | jq length)" = 5 ] || fail "a server change does not run every test group"
+server_tests='["Dalan.Identity.Tests","Dalan.Relay.Tests","Dalan.Admin.Tests Dalan.Telegram.Tests","Dalan.Host.Tests","Dalan.Sites.Tests Dalan.Architecture.Tests"]'
+all_tests="${server_tests/Dalan.Sites.Tests /Dalan.Sites.Tests Dalan.Console.Tests }"
+[ "$(tests src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)" = "$server_tests" ] || fail "server tests: $(tests src/Relay/Dalan.Relay/Bots/BotEndpoints.cs)"
 [ "$(parts docs/UI.md openspec/specs/client/spec.md README.md)" = "web=false server=false agent=false " ] || fail "docs only runs a part"
 [ "$(tests docs/UI.md)" = '[]' ] || fail "docs only runs .NET tests"
 [ "$(built docs/UI.md)" = false ] || fail "docs only builds"
@@ -197,10 +210,12 @@ job build | grep -qF 'npm test' || fail "a pull request with code does not run t
 [ "$(parts tests/Dalan.Identity.Tests/SessionTests.cs)" = "web=false server=false agent=false " ] || fail "a test only change is a part"
 [ "$(tests tests/Dalan.Identity.Tests/SessionTests.cs)" = '["Dalan.Identity.Tests"]' ] || fail "test only: $(tests tests/Dalan.Identity.Tests/SessionTests.cs)"
 [ "$(built tests/Dalan.Identity.Tests/SessionTests.cs)" = true ] || fail "a test only change is not built"
-[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Admin.Tests Dalan.Telegram.Tests"]' ] ||
+[ "$(tests tests/Dalan.Relay.Tests/RelayApp.cs)" = '["Dalan.Relay.Tests","Dalan.Telegram.Tests"]' ] ||
   fail "a Relay test change does not run the Telegram tests: $(tests tests/Dalan.Relay.Tests/RelayApp.cs)"
 [ "$(tests client/src/a.ts tests/Dalan.Host.Tests/a.cs)" = '["Dalan.Host.Tests"]' ] || fail "a test group runs twice"
-[ "$(tests tests/Shared/DalanApp.cs | jq length)" = 5 ] || fail "a change of the shared test code does not run every group"
+for file in tests/Shared/DalanApp.cs tests/Directory.Build.props tests/.editorconfig; do
+  [ "$(parts "$file")$(tests "$file")" = "web=false server=false agent=false $all_tests" ] || fail "$file: $(parts "$file")$(tests "$file")"
+done
 [ "$(parts deploy/deploy.sh tests/deploy/deploy_test.sh .github/workflows/ui-test.yml)" = "web=false server=false agent=false " ] || fail "scripts only runs a part"
 [ "$(parts nuget.config)" = "web=true server=true agent=true " ] || fail "an unknown file does not run every part"
 [ "$(parts)" = "web=true server=true agent=true " ] || fail "a run on main itself does not run every part"
@@ -208,13 +223,47 @@ job build | grep -qF 'npm test' || fail "a pull request with code does not run t
 [ "$(parts scripts/publish.sh)" = "web=false server=true agent=false " ] || fail "a change of the release build is not Server"
 [ "$(parts tests/console/test_dalan_console.py)" = "web=false server=false agent=true " ] || fail "the console tests are not Agent"
 [ "$(parts tests/contract/console_contract.py)" = "web=false server=false agent=true " ] || fail "the contract test is not Agent"
-[ "$(parts src/Sites/Dalan.Sites/Proxy/SiteProxy.cs)" = "web=false server=true agent=true " ] || fail "a change of the sites service does not run the contract test"
+# The site and the SDK (the agent) do not start each other's jobs.
+for file in src/Sites/Dalan.Sites/Proxy/SiteProxy.cs src/Sites/Dalan.Sites/Downloads/AgentDownloads.cs src/Sites/Dalan.Sites.Contracts/ISiteDirectory.cs; do
+  [ "$(parts "$file")" = "web=false server=true agent=false " ] || fail "a change of the sites service builds the agent: $(parts "$file")"
+  [ "$(tests "$file")" = "$server_tests" ] || fail "sites service tests: $(tests "$file")"
+done
+for file in agent/Dalan.Agent/Updater.cs agent/Dalan.Console/Launcher.cs agent/VERSION; do
+  [ "$(browser "$file")" = false ] || fail "$file runs the browser tests"
+done
+[ "$(parts client/src/a.ts agent/Dalan.Agent/Updater.cs)" = "web=true server=false agent=true " ] || fail "a change of both does not run both"
+[ "$(tests client/src/a.ts agent/Dalan.Agent/Updater.cs)" = '["Dalan.Host.Tests","Dalan.Sites.Tests Dalan.Console.Tests Dalan.Architecture.Tests"]' ] || fail "both: $(tests client/src/a.ts agent/Dalan.Agent/Updater.cs)"
+[ "$(parts src/Relay/a.cs agent/Dalan.Agent/Updater.cs)$(tests src/Relay/a.cs agent/Dalan.Agent/Updater.cs)" = "web=false server=true agent=true $all_tests" ] || fail "server and agent do not run every .NET test"
+# What only the agent's jobs run compiles nothing of the site.
+for file in tests/console/test_dalan_console.py tests/contract/console_contract.py tests/delivery/agent_smoke_test.sh tests/delivery/console_smoke_test.sh; do
+  [ "$(parts "$file")$(tests "$file")$(built "$file")" = "web=false server=false agent=true []false" ] || fail "$file: $(parts "$file")$(tests "$file")$(built "$file")"
+done
+[ "$(parts tests/contract/bridge.py)$(built tests/contract/bridge.py)" = "web=false server=false agent=false false" ] || fail "the bridge test, which bridge-test runs, starts a part"
+# Shared files run every part that uses them.
+for file in global.json Directory.Build.props Directory.Packages.props; do
+  [ "$(parts "$file")$(tests "$file")" = "web=false server=true agent=true $all_tests" ] || fail "$file: $(parts "$file")$(tests "$file")"
+done
+[ "$(parts ui/tokens.css)$(tests ui/tokens.css)" = 'web=true server=false agent=false ["Dalan.Host.Tests","Dalan.Sites.Tests"]' ] || fail "ui: $(parts ui/tokens.css)$(tests ui/tokens.css)"
+[ "$(parts scripts/ci-scope.sh)$(tests scripts/ci-scope.sh)" = "web=true server=true agent=true $all_tests" ] || fail "a change of the parts themselves does not run every part"
+[ "$(tests nuget.config)" = "$all_tests" ] || fail "an unknown file does not run every .NET test"
+[ "$(parts tests/delivery/release_smoke_test.sh)" = "web=false server=true agent=false " ] || fail "the release smoke test is not Server"
+[ "$(tests scripts/sign-agent.sh)" = '["Dalan.Sites.Tests"]' ] || fail "a change of the signing script does not run its .NET test"
+# The browser tests: the client, the server, their own files and the console's page.
+for file in client/src/a.ts ui/tokens.css src/Relay/a.cs nuget.config tests/client-e2e/console.spec.ts agent/Dalan.Agent/Console/web/app.css agent/Dalan.Agent/Console/ui/tokens.css; do
+  [ "$(browser "$file")" = true ] || fail "$file does not run the browser tests"
+done
+[ "$(parts tests/client-e2e/console.spec.ts)$(built tests/client-e2e/console.spec.ts)" = "web=false server=false agent=false false" ] || fail "a browser test builds the server"
+[ "$(browser docs/UI.md)" = false ] || fail "docs only runs the browser tests"
 echo "PASS DEL-14 pr-checks runs only the changed parts"
 
 # DEL-22: the contract test runs by itself: for each pull request with an agent, and on every system of the release that runs its file.
 job agent | grep -qF 'bash tests/contract/console_contract.sh agent-out/dalan "agent-out/dalan console"' || fail "pr-checks does not run the contract test"
 awk '/^    steps: &build/ { on = 1 } on && /upload-artifact/ { exit } on' "$release" | grep -qF 'bash tests/contract/console_contract.sh' ||
   fail "agent-release does not run the contract test before it keeps the file"
+# Check 5 of the contract test reads the site's guide: a client change that rewords a quoted message fails here, with no agent built.
+while IFS= read -r quote; do
+  grep -qF "quote: \"$quote\"" "$root/client/src/consoleGuideText.ts" || fail "the site's guide does not quote the contract test's message: $quote"
+done < <(sed -n 's/^QUOTES = //p' "$root/tests/contract/console_contract.py" | jq -re '.[]' || echo "no QUOTES in console_contract.py")
 echo "PASS DEL-22 the contract test runs in pr-checks and in the agent release"
 
 # DEL-23: the separate console: all its tests on Linux x64 in pr-checks, its file and the contract on the other systems.
@@ -226,6 +275,7 @@ on_block "$separate" | grep -qxF '  pull_request:' || fail "console-build does n
 for path in 'agent/Dalan.Console/**' 'agent/Dalan.Agent/Console/**' 'tests/contract/**'; do
   on_block "$separate" | grep -qF "'$path'" || fail "console-build does not start for $path"
 done
+on_block "$separate" | grep -qF "'!tests/contract/bridge.*'" || fail "console-build starts for the bridge test, which it does not run"
 grep -qF 'include: ${{ fromJSON(needs.plan.outputs.systems) }}' "$separate" || fail "console-build does not build the systems of agent-systems.json"
 grep -qF 'bash tests/contract/console_contract.sh agent-out/dalan console-out/console' "$separate" || fail "console-build does not run the contract test"
 grep -qE 'secrets\.|upload-artifact' "$separate" && fail "console-build reads a secret or keeps a file"

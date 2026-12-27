@@ -2,7 +2,8 @@ name: pr-checks
 
 # DEL-01: the gate of a pull request. It starts by itself when a pull request to main is opened, reopened or gets a new
 # commit; a newer commit cancels the older run (DEL-19). "Run workflow" stays only for recovery. scripts/ci.sh runs every step.
-# DEL-14: it runs only the parts the branch changes (scripts/ci-scope.sh): Web, Server, Agent, and always Specs and scripts.
+# DEL-14: it runs only the parts the branch changes (scripts/ci-scope.sh): the site (Web, Server), the SDK (Agent), and always
+# Specs and scripts.
 # DEL-17: the last job, result, is the one check to read before a merge.
 # DEL-10: Linux machines only. The agent for every system is built by agent-release (DEL-15); the site reaches the
 # server by the server's own build of main (DEL-06, OPS-16), so no job here deploys.
@@ -34,6 +35,7 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       server: ${{ steps.scope.outputs.server }}
       agent: ${{ steps.scope.outputs.agent }}
+      browser: ${{ steps.scope.outputs.browser }}
       tests: ${{ steps.scope.outputs.tests }}
       build: ${{ steps.scope.outputs.build }}
     steps:
@@ -80,8 +82,15 @@ jobs:
         working-directory: client
         run: npm ci && npm run check && npm run build && npm test
 
+      # DEL-14: only the test projects that run, each with what it uses.
       - name: Build
-        run: dotnet build Dalan.slnx -c Release
+        if: needs.scope.outputs.tests != '[]'
+        env:
+          TESTS: ${{ needs.scope.outputs.tests }}
+        run: |
+          for project in $(jq -r '.[]' <<< "$TESTS"); do
+            dotnet build "tests/$project" -c Release
+          done
 
       - name: Release smoke test
         if: needs.scope.outputs.server == 'true'
@@ -92,7 +101,7 @@ jobs:
       # tar keeps the file modes. ProcessTests run the host build.
       - name: Pack
         if: needs.scope.outputs.tests != '[]'
-        run: tar -cf tests.tar tests/*/bin/Release src/Dalan.Host/bin/Release
+        run: tar -cf tests.tar $(ls -d tests/*/bin/Release src/Dalan.Host/bin/Release 2> /dev/null)
       - if: needs.scope.outputs.tests != '[]'
         uses: actions/upload-artifact@v7
         with:
@@ -272,7 +281,7 @@ jobs:
   e2e:
     name: Browser tests
     needs: scope
-    if: needs.scope.outputs.web == 'true' || needs.scope.outputs.server == 'true'
+    if: needs.scope.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     # The browsers' system packages come from Ubuntu's mirror, which is slow now and then (138 MB took 12 minutes on
     # 2026-12-02); the tests themselves take about 5 minutes.
