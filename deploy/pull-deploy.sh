@@ -40,23 +40,23 @@ git -C "$src" checkout --quiet --force --detach "$sha"
 if [ -z "${DALAN_PULL_INNER:-}" ] && [ -f "$src/deploy/pull-deploy.sh" ] && ! cmp -s "$0" "$src/deploy/pull-deploy.sh"; then
   exec env DALAN_PULL_INNER=1 bash "$src/deploy/pull-deploy.sh"
 fi
-# OPS-29: a merge that changes no file of the site (only the agent, its console tests or the workflows) is not built:
-# the site would be the same, and the build would hold pull.lock while the agent release (DEL-15) waits for it.
-# The next site commit builds everything since the running release.
+# OPS-29: compare with the running release so the next site build includes every skipped merge.
+# A rename out of the site must show the removed input too.
 running=$(basename "$(readlink -f "$dir/current" 2>/dev/null || true)")
 if base=$(git -C "$src" rev-parse -q --verify "$running^{commit}" 2>/dev/null) &&
    git -C "$src" merge-base --is-ancestor "$base" "$sha"; then
-  changed=$(git -C "$src" diff --name-only "$base" "$sha")
-  if [ -n "$changed" ] && ! grep -qvE '^(agent/|tests/console/|\.github/)' <<< "$changed"; then
+  changed=$(git -C "$src" -c core.quotePath=false diff --no-renames --name-only "$base" "$sha")
+  if [ -n "$changed" ] && ! grep -qvE '^(agent|tests|docs|openspec|\.github)/' <<< "$changed" &&
+     ! grep -qxE 'docs/(UI|PAGES)\.md|tests/delivery/(release|agent)_smoke_test\.sh' <<< "$changed"; then
     echo "$version" > "$dir/pull-skipped"
-    echo "Skipped $version: it changes only the agent or the workflows; the site stays ${running}"
+    echo "Skipped $version: no site inputs changed; the site stays ${running}"
     exit 0
   fi
 fi
 out="$dir/build"
 rm -rf "$out"
 # build-release.sh smoke-tests /health before the switch; deploy.sh checks /ready after it and rolls back.
-bash "$src/scripts/build-release.sh" "$out" || give_up "Build"
+bash "$src/scripts/build-release.sh" "$out" "$dir/current" || give_up "Build"
 
 # Agent files this server cannot build (Windows, from a manual CI run, DEL-08) stay from the running release.
 # DEL-11: after a signed release every agent file stays, so the files always match their signed manifest.
