@@ -2,7 +2,7 @@
 import { ApiError, api, type AuthSettings, type User } from "./api.ts";
 import { loginErrorText, type App, type Screen } from "./app.ts";
 import { Backoff } from "./backoff.ts";
-import { draftSettings, offlineChat } from "./offlineChat.ts";
+import { draftSettings, localDraft } from "./localDraft.ts";
 import { chatScreen } from "./chat.ts";
 import { Connection } from "./connection.ts";
 import { Consent, cookieNotice, showsNotice } from "./consent.ts";
@@ -332,7 +332,7 @@ function fail(error: unknown): void {
   } else {
     connection.setDown();
     if (!app && !screen && (error instanceof TypeError || !navigator.onLine)) {
-      screen = offlineChat(language, standalone());
+      screen = localDraft(language, standalone());
       if (screen) show(screen.element);
     }
   }

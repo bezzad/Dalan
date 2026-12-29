@@ -3,6 +3,7 @@ import type { App, Screen } from "./app.ts";
 import { Drafts, enterAction, grow, pressOf } from "./compose.ts";
 import { dictation } from "./dictation.ts";
 import { h } from "./dom.ts";
+import { initial } from "./pages.ts";
 import type { Language } from "./i18n.ts";
 
 const indexKey = "dalan.draft.chats";
@@ -46,7 +47,7 @@ export function rememberChat(user: number, username: string, id?: number) {
 }
 
 // Only a local editor. The normal chat loads after the server checks the session again.
-export function offlineChat(language: Language, installed: boolean): Screen | null {
+export function localDraft(language: Language, installed: boolean): Screen | null {
   const index = read();
   if (!index?.speech) return null;
   const path = installed && location.pathname === "/" ? index.last : location.pathname.toLowerCase();
@@ -64,7 +65,9 @@ export function offlineChat(language: Language, installed: boolean): Screen | nu
   const form = h("form", { class: "row compose", onsubmit: e => e.preventDefault() },
     h("div", { class: "compose-box" }, input), speech.button);
   const element = h("main", { class: "chat" },
-    h("header", { class: "bot" }, h("h1", { class: "who", dir: "ltr" }, path.slice(1)), t("connecting")),
+    h("header", { class: "bot" }, h("h1", { class: "who row" },
+      h("span", { class: "face lit" }, h("span", { class: "avatar", "aria-hidden": "true" }, initial(path.slice(2)))),
+      h("bdi", { class: "name", dir: "ltr" }, path.slice(1)))),
     h("div", { class: "scroller" }), error, form);
   input.addEventListener("keydown", event => {
     if (enterAction(pressOf(event)) === "send") event.preventDefault();

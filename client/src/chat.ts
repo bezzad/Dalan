@@ -5,7 +5,7 @@
 // Enter like Telegram (CLI-85), the growing box (CLI-86), the big editor (CLI-87), a draft per chat (CLI-88),
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
 import { api, ApiError, type Bot, type Command } from "./api.ts";
-import { rememberChat } from "./offlineChat.ts";
+import { rememberChat } from "./localDraft.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { tell } from "./ask.ts";
 import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
@@ -749,7 +749,10 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
   (async () => {
     try {
-      const found = await api.findBot(username);
+      const found = await api.findBot(username).catch(failure => {
+        if (failure instanceof ApiError && failure.code === "bot_not_found") rememberChat(app.user.id, username);
+        throw failure;
+      });
       if (!header.element.isConnected) return;
       if (found.passkey_required) {
         rememberChat(app.user.id, username);
@@ -798,10 +801,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       allCommands = commands;
     } catch (failure) {
       // CLI-173: no bot with this name is the not-found page, not a red line under an empty chat.
-      if (failure instanceof ApiError && failure.code === "bot_not_found") {
-        rememberChat(app.user.id, username);
-        header.element.parentElement?.replaceChildren(header.element, notFoundSection(t, app.go, "botNotFound"));
-      } else error.textContent = t(errorText(failure));
+      if (failure instanceof ApiError && failure.code === "bot_not_found") header.element.parentElement?.replaceChildren(header.element, notFoundSection(t, app.go, "botNotFound"));
+      else error.textContent = t(errorText(failure));
     }
   })();
 

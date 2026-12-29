@@ -89,6 +89,7 @@ test("CLI-221 real TinyASR dictates offline after one visit and reconnect keeps 
   await context.setOffline(true);
   await page.reload();
   await expect(box(page)).toHaveValue("Draft:");
+  await expect(page.locator("header.bot .who .face.ring")).toBeVisible();
   await dictate(page).click();
   await expect(box(page)).toHaveValue(/^Draft: when you/i, { timeout: 45_000 });
   await expect(dictate(page)).toHaveAttribute("aria-pressed", "true");
