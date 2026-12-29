@@ -55,6 +55,7 @@ internal static class ClientApiEndpoints
             relay.ClientReconnectMinSeconds, relay.ClientReconnectMaxSeconds, relay.ClientStatusRefreshSeconds, relay.MaxBotIconKb,
             relay.ClientPressWaitSeconds, view.Host is not null,
             relay.SpeechEnabled, relay.SpeechPackMb, relay.SpeechLoadSeconds, relay.SpeechWaitSeconds,
+            relay.SpeechIdleSeconds,
             relay.SpeechFileMb, relay.SpeechFileSeconds));
     }
 

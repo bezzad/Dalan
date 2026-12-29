@@ -64,6 +64,8 @@ public sealed class RelayOptions
     public int SpeechPackMb { get; set; }
     public int SpeechLoadSeconds { get; set; }
     public int SpeechWaitSeconds { get; set; }
+    /// <summary>CLI-222: how long the browser keeps the loaded speech engine without use.</summary>
+    public int SpeechIdleSeconds { get; set; }
     public int SpeechFileMb { get; set; }
     public int SpeechFileSeconds { get; set; }
     public int MaxTextEntities { get; set; }

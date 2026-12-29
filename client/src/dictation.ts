@@ -4,7 +4,7 @@ import { h } from "./dom.ts";
 import type { Language, TextKey } from "./i18n.ts";
 import { longPressMs } from "./messages.ts";
 import { icon } from "./public.ts";
-import { Speech, type SpeechEvent, type SpeechSession, type Word } from "./speech.ts";
+import { pageSpeech, type SpeechEvent, type SpeechSession, type Word } from "./speech.ts";
 import { AudioFailure, audioPackets, type AudioSource, type FileLimits } from "./speech-file.ts";
 
 function writer(box: HTMLTextAreaElement, limit = box.maxLength) {
@@ -61,7 +61,7 @@ interface Capture {
 
 export function dictation(box: HTMLTextAreaElement, language: Language, limits: FileLimits, error: HTMLElement) {
   const t = language.t.bind(language);
-  const engine = new Speech(limits);
+  const engine = pageSpeech(limits);
   const button = h("button", { type: "button", class: "dictate" });
   const progress = h("progress", { max: "100", "aria-label": t("dictate") });
   let lang = language.current;
@@ -93,14 +93,15 @@ export function dictation(box: HTMLTextAreaElement, language: Language, limits: 
     void me.context?.close().catch(() => {});
     me.stream = me.context = undefined;
   }
-  function cancel() {
+  /** `quit`: the person's own Cancel also stops a download; a chat change or a hidden tab lets it finish (CLI-222). */
+  function cancel(quit = false) {
     const me = run;
     if (!me) return;
     run = undefined;
     hush(me);
     me.file?.abort.abort();
     me.session?.cancel();
-    if (preparing) engine.close();
+    if (quit) engine.abandon();
     preparing = false;
     paint();
   }
@@ -244,12 +245,12 @@ export function dictation(box: HTMLTextAreaElement, language: Language, limits: 
     const control = h("button", { type: "button", class: "round transcribe" });
     paintAudio(control);
     bind(control, () => {
-      if (run?.file?.control === control) cancel();
+      if (run?.file?.control === control) cancel(true);
       else void transcribe(control, source, output);
     });
     return control;
   }
-  const close = () => { clearTimeout(hold); cancel(); engine.close(); };
+  const close = () => { clearTimeout(hold); cancel(); };
   const visibility = () => { if (document.hidden) close(); };
   document.addEventListener("visibilitychange", visibility);
   window.addEventListener("pagehide", close);

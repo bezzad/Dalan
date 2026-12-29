@@ -2066,6 +2066,22 @@
     "risky": false,
     "restart": false
   },
+  "Relay:SpeechIdleSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "نگه‌داشتن موتور گفتار",
+      "en": "Keep the speech engine"
+    },
+    "help": {
+      "fa": "پس از این مدت بدون استفاده، موتور از حافظه‌ی دستگاه کاربر پاک می‌شود.",
+      "en": "After this long without use, the engine leaves the user's device memory."
+    },
+    "unit": "seconds",
+    "min": 30,
+    "max": 86400,
+    "risky": false,
+    "restart": false
+  },
   "Relay:SpeechFileMb": {
     "group": "Relay",
     "name": {

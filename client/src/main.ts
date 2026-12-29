@@ -12,6 +12,7 @@ import { Language, type TextKey } from "./i18n.ts";
 import { Live } from "./live.ts";
 import { loginErrorKey, loginScreen, markReturning } from "./login.ts";
 import { askedNext, clearNext, loginTarget, rememberNext, startsAtTop, takeNext } from "./next.ts";
+import { closeSpeech } from "./speech.ts";
 import { dashboardRedirect, initial, pageFor } from "./pages.ts";
 import { h } from "./dom.ts";
 import { glyph } from "./icon.ts";
@@ -100,6 +101,7 @@ function show(element: HTMLElement): void {
 function showLogin(asked?: unknown): void {
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
   Drafts.clearAll(localStorage);
+  closeSpeech(); // CLI-222
   screen?.dispose?.("logout");
   // CLI-172: used as a click or callback handler, it gets an event; that is no error.
   const error = loginErrorKey(asked);
@@ -285,6 +287,7 @@ async function enter(user: User): Promise<void> {
     maxFileSizeMb: settings.max_file_size_mb,
     speech: settings.speech_enabled ? {
       packMb: settings.speech_pack_mb, loadSeconds: settings.speech_load_seconds, waitSeconds: settings.speech_wait_seconds,
+      idleSeconds: settings.speech_idle_seconds,
       fileMb: settings.speech_file_mb, fileSeconds: settings.speech_file_seconds, captionLength: settings.max_caption_length,
     } : undefined,
     fileView: settings.file_view ?? false,

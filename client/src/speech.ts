@@ -1,7 +1,7 @@
 // CLI-217. A loaded model serves one session at a time. No dependency on the microphone or composer.
 import { files } from "./speech-pack.ts";
 
-export interface SpeechLimits { packMb: number; loadSeconds: number; waitSeconds: number }
+export interface SpeechLimits { packMb: number; loadSeconds: number; waitSeconds: number; idleSeconds?: number }
 export interface Word { text: string; start: number; end: number; join?: boolean }
 export type SpeechEvent = { type: "partial"; open: Word[]; tail: Word[] }
   | { type: "commit"; words: Word[] } | { type: "eou"; at: number; p: number };
@@ -12,23 +12,41 @@ export interface SpeechSession {
 }
 
 export class Speech {
-  private limits: SpeechLimits;
+  limits: SpeechLimits;
   private worker?: Worker;
   private loading?: Promise<void>;
   private rejectLoad?: (reason: Error) => void;
   private timer = 0;
+  private idle = 0;
+  private progress?: (percent?: number) => void;
   private sequence = 0;
   private active?: { cancel(): void; fail(error: Error): void };
 
   constructor(limits: SpeechLimits) { this.limits = limits; }
 
+  /** CLI-222: the idle time runs from the last use while no session does. A limit kept without it never ends it. */
+  private rest() {
+    clearTimeout(this.idle);
+    const seconds = this.limits.idleSeconds ?? 0;
+    if (seconds > 0 && this.worker && !this.rejectLoad && !this.active) this.idle = window.setTimeout(() => this.close(), seconds * 1000);
+  }
+
+  /** A load that is still running is stopped; a loaded engine stays. */
+  abandon() {
+    if (this.rejectLoad) this.close();
+  }
+
   load(progress: (percent?: number) => void): Promise<void> {
-    if (this.loading) return this.loading;
+    this.progress = progress; // the last one to ask sees it
+    if (this.loading) {
+      this.rest();
+      return this.loading;
+    }
     const worker = this.worker = new Worker("/speech-worker.js", { type: "module" });
     const moved = (percent?: number) => {
       clearTimeout(this.timer);
       this.timer = window.setTimeout(() => this.close(Error("load timeout")), this.limits.loadSeconds * 1000);
-      progress(percent);
+      this.progress?.(percent);
     };
     this.loading = new Promise<void>((resolve, reject) => {
       this.rejectLoad = reject;
@@ -43,6 +61,8 @@ export class Speech {
         if (data.t === "ready") {
           clearTimeout(this.timer);
           this.rejectLoad = undefined;
+          this.progress = undefined;
+          this.rest();
           resolve();
         }
       };
@@ -71,6 +91,7 @@ export class Speech {
       worker.onmessage = null;
       for (const item of pending.splice(0)) item.reject(error ?? Error("cancelled"));
       if (error) failed(error);
+      this.rest();
     };
     const active = this.active = {
       cancel: () => {
@@ -90,6 +111,7 @@ export class Speech {
       watch();
       if (data.t === "end") release();
     };
+    clearTimeout(this.idle);
     worker.postMessage({ t: "start", n, lang });
     const send = (pcm?: Float32Array<ArrayBuffer>) => {
       if (finished || this.active !== active) return Promise.reject(Error("closed"));
@@ -112,6 +134,8 @@ export class Speech {
 
   close(error = Error("closed")) {
     clearTimeout(this.timer);
+    clearTimeout(this.idle);
+    this.progress = undefined;
     this.worker?.terminate();
     this.worker = undefined;
     this.loading = undefined;
@@ -119,4 +143,16 @@ export class Speech {
     this.rejectLoad = undefined;
     this.active?.fail(error);
   }
+}
+
+let page: Speech | undefined;
+/** CLI-222: one engine for the page, shared by dictation and files. Only the loaded model outlives a chat. */
+export function pageSpeech(limits: SpeechLimits): Speech {
+  page ??= new Speech(limits);
+  page.limits = limits;
+  return page;
+}
+/** Logout, or a session that ended. */
+export function closeSpeech() {
+  page?.close();
 }
