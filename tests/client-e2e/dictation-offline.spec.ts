@@ -37,23 +37,46 @@ test("CLI-221 no speech download offline keeps the draft and explains how to ret
 
 test("CLI-221 real TinyASR dictates offline after one visit and reconnect keeps the draft", async ({ page, context }) => {
   test.setTimeout(120_000);
+  page.on("pageerror", error => console.log("CLI-221 page error", error.message));
+  page.on("console", message => {
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) console.log("CLI-221", message.text());
+  });
   const bytes = [...readFileSync("fixtures/speech/en_us.wav")];
   await page.addInitScript(bytes => {
-    let clip: AudioBuffer;
-    // Keep the worker, model and worklet real. Supply public audio in place of a physical microphone.
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => {
-      clip = await new OfflineAudioContext(1, 16000, 16000).decodeAudioData(Uint8Array.from(bytes).buffer);
-      return new MediaStream();
-    } });
-    AudioContext.prototype.createMediaStreamSource = function () {
-      const source = this.createBufferSource();
-      source.buffer = clip;
-      source.start();
-      return source as unknown as MediaStreamAudioSourceNode;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args: any[]) {
+      if (message.t === "load") {
+        this.addEventListener("message", event => {
+          if (event.data.t === "error") console.error("Speech worker", event.data.reason);
+        });
+      }
+      return Reflect.apply(post, this, [message, ...args]);
     };
+    let clip: AudioBuffer;
+    // Headless WebKit has no audio output device. Render the same graph with a deterministic clock.
+    class FixtureContext extends OfflineAudioContext {
+      constructor() { super(1, clip.length, 16000); }
+      createMediaStreamSource() {
+        const source = this.createBufferSource();
+        source.buffer = clip;
+        source.start();
+        return source;
+      }
+      async resume() { await this.startRendering(); }
+      async close() {}
+    }
+    Object.defineProperty(window, "AudioContext", { value: FixtureContext });
+    // Keep the worker, model and worklet real. Supply public audio in place of a physical microphone.
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => {
+      clip = await new OfflineAudioContext(1, 16000, 16000).decodeAudioData(Uint8Array.from(bytes).buffer);
+      return { getTracks: () => [] };
+    } } });
   }, bytes);
   const sends: string[] = [];
+  const downloads: string[] = [];
+  let offline = false;
   context.on("request", r => {
+    if (offline && (r.url().includes("/speech/") || (r.serviceWorker() && /speech-(worker|mic)\.js/.test(r.url())))) downloads.push(r.url());
     if (r.method() === "POST" && /\/(messages|files)$/.test(r.url())) sends.push(r.url());
   });
   await visit(page, "en", true);
@@ -62,6 +85,7 @@ test("CLI-221 real TinyASR dictates offline after one visit and reconnect keeps 
   await dictate(page).click();
   await expect(dictate(page)).toHaveAttribute("aria-busy", "false");
   await box(page).fill("Draft:");
+  offline = true;
   await context.setOffline(true);
   await page.reload();
   await expect(box(page)).toHaveValue("Draft:");
@@ -74,6 +98,8 @@ test("CLI-221 real TinyASR dictates offline after one visit and reconnect keeps 
   await page.goto("/");
   await expect(box(page)).toHaveValue(kept);
   await box(page).press("Enter");
+  expect(downloads).toEqual([]);
+  offline = false;
   await context.setOffline(false);
   await expect(page.locator(".messages li").first()).toBeVisible();
   await expect(box(page)).toHaveValue(kept);

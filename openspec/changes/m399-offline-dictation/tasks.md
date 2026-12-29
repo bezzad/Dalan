@@ -1,6 +1,6 @@
 ## 1. Tests
 
-- [ ] 1.1 See the offline composer tests fail in Chromium and WebKit.
+- [x] 1.1 See the offline composer tests fail in Chromium and WebKit.
 - [ ] 1.2 Verify live words, a saved draft, reconnect, and missing files.
 
 ## 2. Delivery

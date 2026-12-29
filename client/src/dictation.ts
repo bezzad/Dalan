@@ -160,7 +160,9 @@ export function dictation(box: HTMLTextAreaElement, language: Language, limits: 
       node.connect(context.destination); // silent output keeps WebKit rendering
       await context.resume();
     } catch (reason) {
-      fail(me, reason instanceof DOMException && reason.name === "NotAllowedError" ? "micDenied" : "dictateFailed");
+      if (reason instanceof DOMException && reason.name === "NotAllowedError") fail(me, "micDenied");
+      else if (!navigator.onLine && (preparing || me.context)) fail(me, "speechOffline");
+      else fail(me);
     }
   }
 

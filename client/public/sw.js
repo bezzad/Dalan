@@ -4,7 +4,15 @@ const CACHE = "dalan-shell";
 // CLI-124: the build puts a hash of the client here, so each release is a new worker and open apps take it (update.ts).
 const BUILD = "__BUILD__";
 
-self.addEventListener("install", () => self.skipWaiting());
+// CLI-221: the first page and its imports arrive before the first worker takes control.
+// Keep the two small runtime scripts with the shell. Large files stay on demand in IndexedDB.
+const shell = ["/", "/app.css", "/tokens.css", "/controls.css", "/not-found.css",
+  "/fonts/inter.woff2", "/fonts/vazirmatn.woff2", "/speech-worker.js", "/speech-mic.js", "__MODULES__"];
+self.addEventListener("install", event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(shell);
+  await self.skipWaiting();
+})()));
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", event => {
@@ -21,6 +29,12 @@ self.addEventListener("fetch", event => {
     const cache = await caches.open(CACHE);
     // Every page address ("/", "/@name") is the same page.
     const key = event.request.mode === "navigate" ? "/" : event.request;
+    // A worker update refreshes these scripts together. Never revalidate them on a dictation tap.
+    if (!self.navigator.onLine || url.pathname.startsWith("/speech-") || url.pathname === "/speech.js") {
+      const saved = await cache.match(key);
+      if (saved) return saved;
+      if (!self.navigator.onLine) return Response.error();
+    }
     try {
       const response = await fetch(event.request);
       if (response.ok) await cache.put(key, response.clone());

@@ -54,5 +54,15 @@ for (const file of readdirSync(path("dist"), { recursive: true, encoding: "utf8"
   if (file === "sw.js" || file === "changelog.json") continue;
   try { hash.update(file).update(readFileSync(path("dist", file))); } catch { /* a folder */ }
 }
+// CLI-221: only modules imported by the app belong to the offline shell.
+const modules = new Set(["/main.js"]);
+for (const name of modules) {
+  const script = readFileSync(path("dist" + name), "utf8");
+  for (const match of script.matchAll(/(?:from |^import )["'](\.[^"']+\.js)["']/gm)) {
+    modules.add(new URL(match[1], "https://localhost" + name).pathname);
+  }
+}
 const worker = path("dist/sw.js");
-writeFileSync(worker, readFileSync(worker, "utf8").replace("__BUILD__", hash.digest("hex").slice(0, 16)));
+writeFileSync(worker, readFileSync(worker, "utf8")
+  .replace("__BUILD__", hash.digest("hex").slice(0, 16))
+  .replace('"__MODULES__"', JSON.stringify([...modules]).slice(1, -1)));
