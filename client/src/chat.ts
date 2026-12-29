@@ -15,7 +15,7 @@ import { dictation } from "./dictation.ts";
 import { openEditor } from "./editor.ts";
 import { formatNodes, formatTree } from "./format.ts";
 import { consoleSiteOf } from "./consoleGuide.ts";
-import { botIconUrl } from "./icon.ts";
+import { botIconUrl, glyph } from "./icon.ts";
 import { goCheck, takeCode } from "./botPasskey.ts";
 import { consoleOpenUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
@@ -61,7 +61,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const attach = h("button", { type: "button", "aria-label": t("attach"), title: t("attach") }, "📎");
   const input = h("textarea", { rows: "1", dir: "auto", maxlength: String(app.maxTextLength), placeholder: t("message"), "aria-label": t("message") });
   const keyToggle = h("button", { type: "button", class: "key-toggle", hidden: true, "aria-label": t("keyboardToggle"), title: t("keyboardToggle") }, "⌨");
-  const sendButton = h("button", { type: "submit", class: "primary" }, t("send"));
+  // CLI-223: a paper plane, like Telegram; its name is still "Send".
+  const sendButton = h("button", { type: "submit", class: "primary send", "aria-label": t("send"), title: t("send") }, glyph("send"));
   const speech = app.speech && dictation(input, app.language, app.speech, error);
   const start = h("button", { type: "button", class: "primary start", hidden: true }, t("start"));
   // CLI-87: over 3 lines, the expand button in the corner of the box opens the big editor.

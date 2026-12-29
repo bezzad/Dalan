@@ -133,6 +133,8 @@ export const glyphs = {
   list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
   // CLI-149: "With AI".
   sparkle: ["M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", "M19 15l.7 1.8l1.8.7l-1.8.7L19 20l-.7-1.8l-1.8-.7l1.8-.7z"],
+  // CLI-223: Send in the chat, a paper plane (mirrored in Persian).
+  send: ["M22 2L11 13", "M22 2l-7 20l-4-9l-9-4z"],
   // CLI-112, CLI-111: the password eye (also a secret in a setup flow) and the language button.
   eye: ["M2 12s3.6-7 10-7s10 7 10 7s-3.6 7-10 7S2 12 2 12z", "M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z"],
   eyeOff: ["M3 3l18 18", "M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1", "M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6", "M9.9 9.9a3 3 0 0 0 4.2 4.2"],

@@ -1,4 +1,4 @@
-// Rules: CLI-45, CLI-115, CLI-116, CLI-153
+// Rules: CLI-45, CLI-115, CLI-116, CLI-153, CLI-223
 // In a real browser: the chat header shows only the bot's icon and name; a press on them opens the bot's details. The
 // buttons beside the message box sit in its middle, on a phone and on a computer, in both languages.
 import { expect, test, type Page } from "@playwright/test";
@@ -85,5 +85,20 @@ for (const lang of ["fa", "en"] as const) {
     await page.goto("/@mofidbot");
     await expect(page.locator("header.bot .name")).toHaveText("Mofid");
     await expect(page.locator("header.bot button.console:visible")).toBeVisible();
+  });
+}
+
+for (const lang of ["fa", "en"] as const) {
+  test(`CLI-223 Send is a named paper plane icon (${lang})`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await openChat(page, lang);
+    const send = page.locator("form.compose").getByRole("button", { name: lang === "fa" ? "ارسال" : "Send", exact: true });
+    await expect(send).toBeVisible();
+    await expect(send).toHaveText("");
+    await expect(send.locator("svg.glyph")).toBeVisible();
+    const size = (await send.boundingBox())!;
+    expect(Math.abs(size.width - size.height)).toBeLessThanOrEqual(1);
+    await page.locator("form.compose textarea").fill(lang === "fa" ? "سلام" : "Hello");
+    await info.attach(`send-${lang}`, { body: await page.screenshot(), contentType: "image/png" });
   });
 }

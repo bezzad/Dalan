@@ -125,3 +125,11 @@ test("CLI-87 a new screen closes the open editor and viewers, each once", async 
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync(new URL("../src/main.ts", import.meta.url), "utf8"), /function show\(element: HTMLElement\): void \{\n[^\n]*\n\s*closeOverlays\(\);/);
 });
+
+test("CLI-223 Send in the chat's message bar is a paper plane icon, named for assistive technology", async () => {
+  const { readFileSync } = await import("node:fs");
+  const chat = readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8");
+  const button = chat.match(/const sendButton = h\("button", [^\n]+/)![0];
+  assert.match(button, /class: "primary send"/);
+  assert.match(button, /"aria-label": t\("send"\), title: t\("send"\) \}, glyph\("send"\)\);/);
+});
