@@ -138,7 +138,7 @@ for (const end of ["send", "hide", "leave"]) {
 }
 
 for (const lang of ["en", "fa"]) {
-  test(`CLI-215 CLI-116 CLI-46 CLI-80 one microphone, and Send stays with an empty box (${lang})`, async ({ page }) => {
+  test(`CLI-215 CLI-116 one microphone, and Send stays with an empty box (${lang})`, async ({ page }) => {
     const sends = await chat(page, lang);
     const send = page.locator("form.compose button[type=submit]");
     await expect(page.locator("form.compose .mic, .recording")).toHaveCount(0);

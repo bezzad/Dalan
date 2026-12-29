@@ -978,22 +978,6 @@ Plain button boundaries SHALL use the canonical control border and reach 3:1 con
 - **WHEN** a visitor uses either explicit theme or follows the device
 - **THEN** the plain button boundary meets the contrast target without strengthening decorative borders
 
-### Requirement: CLI-46 Record a voice
-While the input is empty, a 🎤 button SHALL take Send's place when the browser can record. A tap SHALL record and show the time and Cancel; the send button SHALL stop and send it as a voice (REL-28). The voice SHALL be OGG/Opus: recorded so, or WebM/Opus rewritten on the device, else the browser's own format with its real type. Cancel or leaving the chat SHALL stop the microphone and send nothing. At `max_file_size_mb` it SHALL stop and send.
-
-#### Scenario: WebM rewritten
-- **GIVEN** a WebM/Opus recording (saved test sample)
-- **WHEN** it is rewritten
-- **THEN** the result starts with `OggS`, has the `OpusHead` and `OpusTags` pages, has the same Opus packets in order, and its last granule position matches the length
-
-#### Scenario: Type picked
-- **WHEN** the browser supports `audio/ogg;codecs=opus`, or only `audio/webm;codecs=opus`, or only `audio/mp4`
-- **THEN** the voice is sent as `audio/ogg`, as `audio/ogg` after the rewrite, or as `audio/mp4`
-
-#### Scenario: Cancel
-- **WHEN** the user cancels a recording
-- **THEN** nothing is sent and the microphone is off
-
 ### Requirement: CLI-47 Paste or drop a file
 Pasting (Ctrl+V) an image or a file into the input, or dropping a file on the chat, SHALL open the same card as 📎 (CLI-16): a preview of an image or the file name and size, a caption field holding the input text, Send and Cancel. A pasted image with no name SHALL be named `image.<type>`. Pasting only text SHALL paste text as before. Send SHALL go through REL-28, so the bot gets `message.photo` for an image and `message.document` for other files.
 
@@ -1314,13 +1298,6 @@ The user menu SHALL open with the user's name and, in grey, the phone or the ema
 #### Scenario: Not an admin
 - **WHEN** a user who is not an admin opens the menu
 - **THEN** the second group has only Dashboard, which opens `/dashboard`
-
-### Requirement: CLI-80 Line microphone on the voice button
-The voice button of a bot chat (CLI-46) SHALL show Dalan's line `mic` icon (an inline SVG in `currentColor`: a capsule, an arc under it and a short stem), not an emoji. Its screen reader name SHALL stay "Record".
-
-#### Scenario: Voice button
-- **WHEN** a bot chat opens with an empty input
-- **THEN** the voice button holds an `svg.icon` with the three `mic` paths, has no emoji text, and its `aria-label` is "Record"
 
 ### Requirement: CLI-81 One dashboard for signed-in pages
 Every signed-in page except a bot's chat SHALL be in one dashboard frame at `/dashboard/...` with a side menu in groups: Workspace (Chats, My bots and My apps, for every user; CLI-23 says what My bots and My apps show to a user who cannot build yet), Account (the sections of CLI-77), and Admin only for an admin. The old addresses (`/account/*`, `/chats`, `/bots`, `/apps`, `/admin`) SHALL redirect to their new place. An admin page opened by a user who is not an admin SHALL show "Not found".
@@ -1909,7 +1886,7 @@ A press on the bot's icon or name in the chat header SHALL open a dialog with: t
 - **THEN** the dialog has no Share button
 
 ### Requirement: CLI-116 The message bar lines up
-In the chat's message bar, one line of text in the box and every button beside it (commands, attach, keyboard, send, voice) SHALL have the same height (`--compose-row`, 44px), so the middle of each button is the middle of the box. When the box grows past one line, the buttons SHALL stay their size at its bottom.
+In the chat's message bar, one line of text in the box and every button beside it (commands, attach, keyboard, dictation, send) SHALL have the same height (`--compose-row`, 44px), so the middle of each button is the middle of the box. When the box grows past one line, the buttons SHALL stay their size at its bottom.
 
 #### Scenario: One line
 - **WHEN** the chat opens on a phone or a computer, in Persian or English
@@ -3160,8 +3137,12 @@ The composer SHALL have a distinct, labelled dictation icon in both languages wh
 - **THEN** the microphone stops and late results cannot change the box
 
 #### Scenario: Voice remains separate
-- **WHEN** the person chooses Record in an empty composer
-- **THEN** the recording bar opens and Cancel discards the recording as before
+- **WHEN** a bot chat opens with an empty box, in Persian or English
+- **THEN** the only microphone is the dictation button, there is no record button or record bar, Send is shown and pressing it sends nothing
+
+#### Scenario: Dictation off
+- **WHEN** a bot chat opens while dictation is off
+- **THEN** the message bar has no microphone control and Send stays in its place
 
 ### Requirement: CLI-216 Verified speech files
 The site SHALL serve pinned speech files locally. The browser SHALL fetch them on first use with progress, keep them in IndexedDB where available and verify sizes and SHA-256 before use. Only the speech worker response SHALL permit WebAssembly compilation. The admin SHALL control availability and limits.
@@ -3200,15 +3181,15 @@ A visited chat SHALL reopen offline for drafting. The installed app SHALL reopen
 - **THEN** the composer shows a short message to connect for the files and keeps the existing draft
 
 ### Requirement: CLI-218 Transcribe an audio caption
-When speech is enabled, the client SHALL offer transcription on picked, pasted and dropped audio and on a voice recording. Only a press SHALL start it. The editable caption SHALL show words during recognition, keep the user's typing and leave the original audio available for explicit Send.
+When speech is enabled, the client SHALL offer transcription on picked, pasted and dropped audio. Only a press SHALL start it. The editable caption SHALL show words during recognition, keep the user's typing and leave the original audio available for explicit Send.
 
 #### Scenario: An audio attachment
 - **WHEN** a person attaches audio by each route, requests transcription, edits the caption during recognition and sends
 - **THEN** the caption shows partial words before completion, retains edits and accompanies the unchanged file only after Send
 
 #### Scenario: A recording
-- **WHEN** a person records a voice and chooses transcription
-- **THEN** recording stops and the voice waits with its editable transcript until the person sends it as a voice or discards it
+- **WHEN** a person attaches an audio file recorded earlier and chooses transcription
+- **THEN** the file waits with its editable transcript until the person sends it or cancels
 
 ### Requirement: CLI-219 Read a voice or audio message
 Each voice and audio player in a bot chat SHALL offer local transcription when speech is enabled. Only a press SHALL start it. The client SHALL display progressive text under the corresponding player without writing to the composer or sending anything.
