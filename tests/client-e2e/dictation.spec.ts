@@ -146,14 +146,29 @@ for (const end of ["send", "hide", "leave"]) {
   });
 }
 
-test("CLI-215 CLI-46 voice recording is independent", async ({ page }) => {
-  const sends = await chat(page);
-  await page.locator("form.compose .mic").click();
-  await expect(page.locator(".recording")).toBeVisible();
-  await page.locator(".recording button").first().click();
-  await expect(page.locator(".recording")).toBeHidden();
-  expect(await page.evaluate(() => [(window as any).fake.tracks, (window as any).fake.workers])).toEqual([0, 0]);
-  expect(sends).toEqual([]);
+for (const lang of ["en", "fa"]) {
+  test(`CLI-215 CLI-116 one microphone, and Send stays with an empty box (${lang})`, async ({ page }) => {
+    const sends = await chat(page, lang);
+    const send = page.locator("form.compose button[type=submit]");
+    await expect(page.locator("form.compose .mic, .recording")).toHaveCount(0);
+    await expect(send).toBeVisible();
+    for (const text of ["", "  "]) {
+      await box(page).fill(text);
+      await send.click();
+    }
+    await box(page).press("Enter");
+    expect(sends).toEqual([]);
+  });
+}
+
+test("CLI-215 CLI-116 with dictation off the bar has no microphone", async ({ page }) => {
+  await page.route("**/api/settings", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), speech_enabled: false } });
+  });
+  await page.goto("/@mofidbot");
+  await expect(page.locator("form.compose button[type=submit]")).toBeVisible();
+  await expect(page.locator("form.compose .mic, form.compose .dictate")).toHaveCount(0);
 });
 
 test("CLI-216 CLI-217 stalled progress frees the button and permits retry", async ({ page }) => {
