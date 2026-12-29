@@ -750,7 +750,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   (async () => {
     try {
       const found = await api.findBot(username);
-      if (!element.isConnected) return;
+      if (!header.element.isConnected) return;
       if (found.passkey_required) {
         rememberChat(app.user.id, username);
         if (passkeyCode) {
@@ -783,7 +783,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       // What the user typed while the chat was loading wins.
       if (input.value === "") input.value = drafts.load(bot.id);
       await app.chats.open(bot.id);
-      if (!element.isConnected) return;
+      if (!header.element.isConnected) return;
       rememberChat(app.user.id, username, app.chats.of(bot.id).messages.length ? bot.id : undefined);
       draw();
       resize();
