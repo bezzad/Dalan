@@ -96,6 +96,8 @@ for (const lang of ["fa", "en"] as const) {
     await expect(send).toBeVisible();
     await expect(send).toHaveText("");
     await expect(send.locator("svg.glyph")).toBeVisible();
+    // The plane points to the end side: mirrored in Persian only.
+    await expect(send.locator("svg.glyph")).toHaveCSS("transform", lang === "fa" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
     const size = (await send.boundingBox())!;
     expect(Math.abs(size.width - size.height)).toBeLessThanOrEqual(1);
     await page.locator("form.compose textarea").fill(lang === "fa" ? "سلام" : "Hello");

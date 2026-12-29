@@ -360,7 +360,7 @@ form.compose > button.dictate .icon { width: 20px; height: 20px; }
 /* CLI-223: Send is a square with a paper plane that points to the end side. */
 form.compose > button.send { inline-size: var(--compose-row); padding-inline: 0; }
 form.compose > button.send .glyph { width: 20px; height: 20px; }
-::lang(fa) form.compose > button.send .glyph { transform: scaleX(-1); }
+:lang(fa) form.compose > button.send .glyph { transform: scaleX(-1); }
 form.compose > button.dictate[aria-pressed="true"] { color: var(--danger); border-color: currentColor; }
 form.compose > button.dictate progress { inline-size: 100%; accent-color: var(--brand); }
 form.compose:has(.dictate) > button[type="button"] { inline-size: var(--compose-row); padding-inline: 0; }

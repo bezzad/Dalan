@@ -132,4 +132,6 @@ test("CLI-223 Send in the chat's message bar is a paper plane icon, named for as
   const button = chat.match(/const sendButton = h\("button", [^\n]+/)![0];
   assert.match(button, /class: "primary send"/);
   assert.match(button, /"aria-label": t\("send"\), title: t\("send"\) \}, glyph\("send"\)\);/);
+  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  assert.match(css, /^:lang\(fa\) form\.compose > button\.send \.glyph \{ transform: scaleX\(-1\); \}$/m);
 });
