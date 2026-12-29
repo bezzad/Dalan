@@ -17,6 +17,23 @@ public class ClientAppTests(PostgresServer postgres)
         return app;
     }
 
+    [Fact]
+    [Trait("Rule", "CLI-216")]
+    public async Task CLI216_only_the_speech_worker_can_compile_wasm()
+    {
+        await using var app = await StartAsync();
+        using var client = app.CreateClient();
+        foreach (var path in new[] { "/", "/sw.js", "/speech-mic.js", "/speech-worker.js" })
+        {
+            using var response = await client.GetAsync(path, Cancel);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var policy = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+            if (path == "/speech-worker.js")
+                Assert.Equal("default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'", policy);
+            else Assert.DoesNotContain("unsafe-eval", policy, StringComparison.Ordinal);
+        }
+    }
+
     [Theory]
     [Trait("Rule", "CLI-176")]
     [InlineData("Development", HttpStatusCode.OK)]
