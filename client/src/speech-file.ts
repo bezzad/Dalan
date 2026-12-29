@@ -54,8 +54,11 @@ async function* buffers(blob: Blob, limits: FileLimits, signal: AbortSignal) {
       // The sink pulls bounded packets from the Blob and pauses with its consumer.
       for await (const { buffer } of new media.AudioBufferSink(track).buffers()) yield buffer;
     } else {
-      // Some browsers expose a codec only through Web Audio. Check length before native decode.
-      if (!(duration > 0)) throw new AudioFailure("audioUnsupported");
+      // Some browsers expose a codec only through Web Audio, which decodes all of it at once.
+      // The header can name any length, so measure the packets first.
+      const real = await track.computeDuration();
+      if (!(real > 0)) throw new AudioFailure("audioUnsupported");
+      if (real > limits.fileSeconds) throw new AudioFailure("audioTooLong");
       const data = await blob.arrayBuffer();
       signal.throwIfAborted();
       yield await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data);
