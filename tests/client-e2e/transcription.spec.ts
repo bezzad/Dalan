@@ -2,7 +2,7 @@
 // Rule: CLI-219
 // Rule: CLI-220
 import { test, expect, type Page, type Request } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 test.use({ serviceWorkers: "block" });
@@ -387,11 +387,21 @@ for (const [seconds, decodes] of [[2, 0], [600, 1]]) {
     const at = file.indexOf(Buffer.from([0x44, 0x89, 0x88]));
     expect(at).toBeGreaterThan(0);
     file.writeDoubleBE(1000, at + 3);
+    // Verify the fixture independently of the app, without decoding it.
+    writeFileSync(path, file);
+    const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries",
+      "format=duration:packet=pts_time", "-of", "json", path], { encoding: "utf8" }));
+    expect(Number(probe.format.duration)).toBe(1);
+    expect(Number(probe.packets.at(-1).pts_time)).toBeGreaterThan(2);
     const uploads = await chat(page);
     await pick(page, file, "doctored.webm", "audio/webm");
     await action(page).click();
     if (decodes) await expect(box(page)).toHaveValue("part");
-    else await expect(page.locator("p.error").filter({ hasText: /./ })).toHaveText("This audio is too long.");
+    else {
+      await expect(page.locator("p.error").filter({ hasText: /./ })).toHaveText("This audio is too long.");
+      expect(await page.evaluate(() => (window as any).probe.pushes)).toBe(0);
+      await expect(page.locator(".pending")).toBeVisible();
+    }
     expect(await page.evaluate(() => (window as any).decodes)).toBe(decodes);
     expect(uploads).toHaveLength(0);
   });
@@ -399,7 +409,7 @@ for (const [seconds, decodes] of [[2, 0], [600, 1]]) {
 
 // Pictures for the owner's report, from made-up data: a Persian phone.
 test("CLI-218 CLI-219 pictures of the voice button and the editable caption", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "one set of pictures is enough");
+  const shots = `test-results/transcription-shots/${browserName}`;
   await controlled(page);
   await page.route("**/api/bots/4/messages*", r => r.fulfill({ json: { pinned: null, messages: [
     { id: 1, version: 1, from: "bot", text: "سلام، پیام صوتی خود را بفرستید.", date: "2026-11-28T20:00:00Z" },
@@ -410,12 +420,12 @@ test("CLI-218 CLI-219 pictures of the voice button and the editable caption", as
   await chat(page, "fa");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('.messages li[data-id="2"] .transcribe')).toBeVisible();
-  await page.screenshot({ path: "test-results/transcription-shots/voice-button.png" });
+  await page.screenshot({ path: `${shots}/voice-button.png` });
   await pick(page);
   await action(page).click();
   await held(page);
   await resume(page);
   await expect(live(page)).toBeEnabled();
   await box(page).fill("سلام، فردا ساعت ده جلسه داریم.");
-  await page.screenshot({ path: "test-results/transcription-shots/editable-caption.png" });
+  await page.screenshot({ path: `${shots}/editable-caption.png` });
 });
