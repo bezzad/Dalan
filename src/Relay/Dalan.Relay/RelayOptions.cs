@@ -64,6 +64,8 @@ public sealed class RelayOptions
     public int SpeechPackMb { get; set; }
     public int SpeechLoadSeconds { get; set; }
     public int SpeechWaitSeconds { get; set; }
+    public int SpeechFileMb { get; set; }
+    public int SpeechFileSeconds { get; set; }
     public int MaxTextEntities { get; set; }
 
     /// <summary>REL-68: the rows (header too) and columns of one table entity.</summary>

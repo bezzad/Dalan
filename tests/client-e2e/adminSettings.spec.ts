@@ -65,10 +65,10 @@ test("CLI-83 no code key, True or False is on any page of the settings", async (
     expect(text, path).not.toMatch(/\b(true|false|seconds|minutes|days|characters)\b/i);
     shown += await page.locator(".admin-setting").count();
   }
-  expect(shown).toBe(231); // CLI-216 adds the switch and three limits.
+  expect(shown).toBe(233); // CLI-220 adds file size and duration.
 });
 
-test("CLI-216 dictation and its three limits are in Bots and messages", async ({ page }) => {
+test("CLI-216 CLI-220 dictation and transcription limits are in Bots and messages", async ({ page }) => {
   const sent = await open(page, "en", "bots");
   const enabled = row(page, "Dictation").getByRole("switch");
   await expect(enabled).toBeChecked();
@@ -76,7 +76,7 @@ test("CLI-216 dictation and its three limits are in Bots and messages", async ({
   await expect(page.locator(".toast.ok")).toBeVisible();
   expect(sent).toEqual([{ method: "PUT", key: "Relay:SpeechEnabled", value: "false" }]);
   await page.locator("details.setting-advanced > summary").click();
-  for (const name of ["Speech download size", "Speech loading timeout", "Dictation timeout"])
+  for (const name of ["Speech download size", "Speech loading timeout", "Dictation timeout", "Transcription file size", "Transcription duration"])
     await expect(row(page, name)).toBeVisible();
 });
 

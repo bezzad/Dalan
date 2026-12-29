@@ -67,6 +67,8 @@ export class Speech {
       if (this.active !== active) return;
       clearTimeout(this.timer);
       this.active = undefined;
+      // Do not retain the last file, writer or capture through the idle worker.
+      worker.onmessage = null;
       for (const item of pending.splice(0)) item.reject(error ?? Error("cancelled"));
       if (error) failed(error);
     };

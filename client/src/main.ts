@@ -285,6 +285,7 @@ async function enter(user: User): Promise<void> {
     maxFileSizeMb: settings.max_file_size_mb,
     speech: settings.speech_enabled ? {
       packMb: settings.speech_pack_mb, loadSeconds: settings.speech_load_seconds, waitSeconds: settings.speech_wait_seconds,
+      fileMb: settings.speech_file_mb, fileSeconds: settings.speech_file_seconds, captionLength: settings.max_caption_length,
     } : undefined,
     fileView: settings.file_view ?? false,
     statusRefreshSeconds: settings.status_refresh_seconds,

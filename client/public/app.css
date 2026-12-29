@@ -329,8 +329,22 @@ button.pinned[hidden] { display: none; }
 /* CLI-16: Dalan's player for a voice or an audio. */
 .player { display: flex; align-items: center; gap: 8px; min-width: min(240px, 60vw); }
 .player button.play { flex: none; width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
-.player input[type="range"] { flex: 1; padding: 0; border: 0; background: none; accent-color: var(--brand); }
+.player input[type="range"] { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--brand); }
 .player .time { flex: none; color: var(--muted); font-size: var(--message-time); font-variant-numeric: tabular-nums; }
+
+/* CLI-218 and CLI-219. Use the same waveform and stop glyph as live speech. */
+button.round.transcribe[aria-pressed="true"] { position: relative; color: var(--danger); border-color: currentColor; }
+button.transcribe progress { position: absolute; inline-size: 60%; inset-block-end: var(--space-xs); block-size: var(--space-xs); accent-color: var(--brand); }
+.messages .transcript { margin-block: var(--space-s) 0; -webkit-user-select: text; user-select: text; }
+.messages .transcript:empty { display: none; }
+.pending:has(.transcribe) .file-name { flex: 1; min-width: 0; }
+.pending:has(.transcribe) .note { flex: none; }
+/* The name takes its own line, or it wraps letter by letter beside the hint and two buttons. */
+@media (max-width: 420px) {
+  .pending:has(.transcribe) { flex-wrap: wrap; }
+  .pending:has(.transcribe) .file-name { flex-basis: 100%; }
+  .pending:has(.transcribe) .note { flex: 1; }
+}
 
 /* CLI-46 and CLI-47: the bar while recording, and a file waiting to be sent. */
 .recording { align-items: center; }

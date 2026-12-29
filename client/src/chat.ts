@@ -67,7 +67,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const keyToggle = h("button", { type: "button", class: "key-toggle", hidden: true, "aria-label": t("keyboardToggle"), title: t("keyboardToggle") }, "⌨");
   const sendButton = h("button", { type: "submit", class: "primary" }, t("send"));
   const mic = micButton(t("record"));
-  const speech = app.speech && dictation(input, app.language, app.speech, error);
+  const speech = app.speech && dictation(input, app.language, app.speech, error, mic);
   const start = h("button", { type: "button", class: "primary start", hidden: true }, t("start"));
   // CLI-87: over 3 lines, the expand button in the corner of the box opens the big editor.
   const expand = h("button", { type: "button", class: "expand", hidden: true, "aria-label": t("expand"), title: t("expand") }, icon("expand"));
@@ -82,7 +82,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const recTime = h("span", { class: "rec-time", role: "timer" }, "0:00");
   const recCancel = h("button", { type: "button" }, t("cancel"));
   const recSend = h("button", { type: "button", class: "primary", "aria-label": t("stopRecord"), title: t("stopRecord") }, "➤");
-  const recBar = h("div", { class: "row recording", hidden: true }, h("span", { class: "rec-dot", "aria-hidden": "true" }), recTime, recCancel, recSend);
+  const recBar = h("div", { class: "row recording", hidden: true }, h("span", { class: "rec-dot", "aria-hidden": "true" }), recTime, recCancel,
+    ...(speech ? [speech.audioButton(() => stopRecording("transcribe"))] : []), recSend);
   // CLI-52: the message the next send replies to, shown in a bar above the input.
   const replyBar = h("div", { class: "reply-bar", hidden: true });
   // CLI-52: Reply and Copy for one message, from its menu (right-click or a long press).
@@ -93,12 +94,15 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   /** CLI-25: a suspended bot shows its own error, not the offline bar (CLI-91). */
   let suspended = false;
   let waitingFile: File | null = null;
+  let voiceDuration: number | undefined;
+  // CLI-219. Draw can rebuild a bubble during recognition. Keep its controls and text in this chat only.
+  const transcripts = new Map<number, { id: string; control: HTMLButtonElement; words: HTMLElement }>();
   /** True while the newest message is in view; then new messages and loaded pictures keep it in view. */
   let following = true;
   const toEnd = () => { scroller.scrollTop = scroller.scrollHeight; };
 
   /** CLI-16: Dalan's own player: play and pause, a seek bar, the time and the length. */
-  function player(src: string, file: FileInfo): HTMLElement {
+  function player(src: string, file: FileInfo, messageId: number): HTMLElement {
     const audio = h("audio", { src, preload: "none" });
     const length = file.duration ?? 0;
     const button = h("button", { type: "button", class: "play", "aria-label": t("play"), title: t("play") }, "▶");
@@ -117,10 +121,20 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     });
     bar.addEventListener("input", () => { audio.currentTime = Number(bar.value); });
     // Time runs left to right, in Persian too, as in Telegram.
-    return h("div", { class: `player ${file.kind}`, dir: "ltr" }, button, bar, time, audio);
+    const row = h("div", { class: `player ${file.kind}`, dir: "ltr" }, button, bar, time, audio);
+    if (!speech) return row;
+    let transcript = transcripts.get(messageId);
+    if (!transcript || transcript.id !== file.id) {
+      const words = h("p", { class: "transcript", dir: "auto" });
+      const control = speech.audioButton({ url: src, size: file.size, duration: file.duration }, words);
+      transcript = { id: file.id, words, control };
+      transcripts.set(messageId, transcript);
+    }
+    row.append(transcript.control);
+    return h("div", {}, row, transcript.words);
   }
 
-  function fileElement(file: FileInfo): HTMLElement {
+  function fileElement(file: FileInfo, messageId: number): HTMLElement {
     const src = api.fileUrl(bot!.id, file.id);
     switch (fileView(file)) {
       // CLI-89: a tap opens the picture full screen.
@@ -128,7 +142,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
         onload: () => { if (following) toEnd(); }, onclick: () => openPicture(t, src, file.name),
         onkeydown: (event: Event) => { if ((event as KeyboardEvent).key === "Enter") openPicture(t, src, file.name); } });
       case "html": return htmlCard(file, src);
-      case "player": return player(src, file);
+      case "player": return player(src, file, messageId);
       case "video": return h("video", { src, controls: true, preload: "metadata", onloadedmetadata: () => { if (following) toEnd(); } });
       // CLI-170: any other file is a Download button with its name and size.
       default: return h("a", { class: "button small file", href: src, download: file.name, dir: "auto" }, `📄 ${file.name} (${size(file.size)})`);
@@ -204,7 +218,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     let index = 0;
     const item = h("li", { class: message.from, "data-id": String(message.id) },
       ...(message.reply_to ? [quote(message.reply_to)] : []),
-      ...(message.file ? [fileElement(message.file)] : []),
+      ...(message.file ? [fileElement(message.file, message.id)] : []),
       ...(message.text ? [h("p", { dir: "auto" }, ...formatNodes(formatTree(message.text, message.entities)))] : []),
       ...(message.inline_keyboard ?? []).map(row => h("div", { class: "row inline" },
         ...row.map(button => inlineButton(message, button, index++, waiting)))),
@@ -328,6 +342,11 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     pinBar.textContent = chat.pinned ? `📌 ${chat.pinned.text || chat.pinned.file?.name || ""}` : "";
     const shown = matchingMessages(messages, query);
     list.replaceChildren(...(shown.length === 0 && query.trim() !== "" ? [h("li", { class: "note" }, t("noMatches"))] : shown.map(bubble)));
+    if (transcripts.size) {
+      const kept = new Set(messages.map(m => m.id));
+      for (const id of transcripts.keys()) if (!kept.has(id)) transcripts.delete(id);
+      speech?.refresh();
+    }
     older.hidden = chat.reachedStart || messages.length === 0;
     drawKeyboard(messages);
 
@@ -402,7 +421,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   async function run(work: () => Promise<Message | void>): Promise<void> {
     if (!bot) return;
     error.textContent = note.textContent = "";
-    speech?.cancel();
+    speech?.cancelDraft();
     speech?.block(true);
     sendButton.disabled = attach.disabled = mic.disabled = true;
     try {
@@ -419,8 +438,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     } catch (failure) {
       error.textContent = t(errorText(failure));
     } finally {
-      speech?.block(false);
       sendButton.disabled = attach.disabled = mic.disabled = false;
+      speech?.block(false);
       drawSendButton();
       drawSuggest();
     }
@@ -496,26 +515,33 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   }
 
   // CLI-16 and CLI-47: one card for 📎, paste and drop. A file over the limit is not taken.
-  function attachFile(file: File | null): void {
+  function attachFile(file: File | null, seconds?: number): void {
     if (!file || !bot) return;
     if (!fitsSize(file.size, app.maxFileSizeMb)) {
       error.textContent = t("fileTooBig");
       return;
     }
     error.textContent = "";
+    if (waitingFile) dropFile();
     waitingFile = file;
+    voiceDuration = seconds;
+    const audio = seconds !== undefined || file.type.startsWith("audio/") || /\.(ogg|opus|mp3|wav|m4a|webm)$/i.test(file.name);
+    const convert = audio && speech ? speech.audioButton(file) : null;
     const preview = file.type.startsWith("image/")
       ? h("img", { src: URL.createObjectURL(file), alt: file.name })
       : h("span", { class: "file-name", dir: "auto" }, `📄 ${file.name} (${size(file.size)})`);
-    pending.replaceChildren(preview, h("span", { class: "note" }, t("caption")),
+    pending.replaceChildren(preview, h("span", { class: "note" }, t("caption")), ...(convert ? [convert] : []),
       h("button", { type: "button", class: "small", onclick: dropFile }, t("cancel")));
     pending.hidden = false;
     input.placeholder = t("caption");
     drawSendButton();
     input.focus();
+    if (seconds !== undefined) convert?.click();
   }
 
   function dropFile(): void {
+    speech?.cancelWithin(pending);
+    voiceDuration = undefined;
     const image = pending.querySelector("img");
     if (image) URL.revokeObjectURL(image.src);
     waitingFile = null;
@@ -530,8 +556,10 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     if (file) {
       const caption = input.value;
       const replyTo = replyId();
+      const seconds = voiceDuration;
       dropFile();
-      void run(() => api.sendFile(bot!.id, file, caption, replyTo));
+      void run(() => seconds === undefined ? api.sendFile(bot!.id, file, caption, replyTo)
+        : api.sendVoice(bot!.id, file, file.name, seconds, replyTo, caption));
     } else void send(input.value);
   }
 
@@ -630,7 +658,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
   // CLI-46: tap the microphone button to record, ➤ to stop and send, Cancel to drop it. Leaving the chat drops it too.
   interface Recording {
-    recorder: MediaRecorder; stream: MediaStream; chunks: Blob[]; bytes: number; started: number; timer: number; send: boolean;
+    recorder: MediaRecorder; stream: MediaStream; chunks: Blob[]; bytes: number; started: number; timer: number; send: boolean | "transcribe";
     /** Set by the first stop: a second tap, or Cancel after Send, changes nothing. */
     stopping: boolean;
     finished: boolean;
@@ -639,7 +667,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   /** True while the browser asks for the microphone: a second tap must not open a second one. */
   let starting = false;
 
-  function stopRecording(sendIt: boolean): void {
+  function stopRecording(sendIt: boolean | "transcribe"): void {
     const current = recording;
     if (!current || current.stopping) return;
     current.stopping = true;
@@ -660,6 +688,10 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     const seconds = Math.max(1, Math.round((performance.now() - done.started) / 1000));
     const recorded = new Uint8Array(await new Blob(done.chunks).arrayBuffer());
     const voice = voiceFile(recorded, done.recorder.mimeType || done.chunks[0]?.type || "");
+    if (done.send === "transcribe") {
+      if (element.isConnected) attachFile(new File([voice.bytes as BlobPart], voice.name, { type: voice.type }), seconds);
+      return;
+    }
     const replyTo = replyId();
     void run(() => api.sendVoice(bot!.id, new Blob([voice.bytes as BlobPart], { type: voice.type }), voice.name, seconds, replyTo));
   }

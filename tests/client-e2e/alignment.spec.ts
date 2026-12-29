@@ -967,3 +967,21 @@ for (const lang of ["en", "fa"]) {
     }
   });
 }
+
+for (const lang of ["en", "fa"]) {
+  test(`CLI-184 CLI-218 caption actions align (${lang})`, async ({ page }) => {
+    await page.addInitScript(l => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/@mofidbot");
+    await expect(page.locator("form.compose")).toBeVisible();
+    await page.locator("form.compose input[type=file]").setInputFiles("fixtures/speech/en_us.wav");
+    await expect(page.locator(".pending .transcribe")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 740, 1280]) {
+      await page.setViewportSize({ width, height: 740 });
+      expect(await problems(page, { groups: [{ sel: ".pending button" }] })).toEqual([]);
+      expect(await page.locator(".pending").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      // One line for this name, on a phone above the hint and the buttons; never letter by letter.
+      expect(await page.locator(".pending").evaluate(e => e.getBoundingClientRect().height)).toBeLessThanOrEqual(110);
+    }
+  });
+}

@@ -30,7 +30,7 @@ const answers = {
   "/api/sites": { domain: "localhost", scheme: "http", tunnel_url: "", sites: [] },
   "/api/builder/bots": { bots: [] },
   // The app's own numbers: their defaults are enough here.
-  "/api/settings": { max_text_length: 4096, speech_enabled: true, speech_pack_mb: 40, speech_load_seconds: 90, speech_wait_seconds: 10 },
+  "/api/settings": { max_text_length: 4096, max_caption_length: 1024, max_file_size_mb: 20, speech_file_mb: 20, speech_file_seconds: 600, speech_enabled: true, speech_pack_mb: 40, speech_load_seconds: 90, speech_wait_seconds: 10 },
   "/api/auth/settings": {},
   "/api/admin/contact": { rows: [
     { id: 8, user_id: 11, email: "guest@example.com", text: "The site does not open after setup.",
