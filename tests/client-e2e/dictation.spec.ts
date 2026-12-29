@@ -184,3 +184,25 @@ test("CLI-216 the admin can turn off dictation", async ({ page }) => {
   await expect(box(page)).toBeVisible();
   await expect(button(page)).toHaveCount(0);
 });
+
+test("CLI-215 CLI-87 CLI-52 a reply and live text survive the big editor", async ({ page }) => {
+  const sends = await chat(page);
+  await page.locator('.messages li[data-id="2"]').dispatchEvent("dblclick");
+  const reply = page.locator(".reply-bar");
+  await expect(reply).toBeVisible();
+  await box(page).fill("a\nb\nc\nd");
+  await start(page);
+  await speak(page, ["hello"], true);
+  await page.locator("form.compose button.expand").click();
+  const editor = page.locator("dialog.editor textarea");
+  await expect(editor).toHaveValue("a\nb\nc\nd hello");
+  await speak(page, ["world"]);
+  await expect(editor).toHaveValue("a\nb\nc\nd hello world");
+  await editor.press("Escape");
+  await expect(box(page)).toHaveValue("a\nb\nc\nd hello world");
+  await expect(reply).toBeVisible();
+  await expect(button(page)).toHaveAttribute("aria-pressed", "true");
+  await button(page).click();
+  await expect(box(page)).toHaveValue("a\nb\nc\nd hello done");
+  expect(sends).toEqual([]);
+});

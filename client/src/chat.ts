@@ -832,10 +832,10 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   window.addEventListener("pagehide", saveDraft);
   return {
     element,
-    dispose() {
+    dispose(reason) {
       window.removeEventListener("pagehide", saveDraft);
       window.clearTimeout(draftTimer);
-      saveDraft();
+      if (reason === "navigate") saveDraft();
       speech?.dispose();
     },
     onMessage: (botId, message) => {

@@ -14,6 +14,19 @@ Show editable words during speech. Preserve Enter, replies and voice messages. E
 - Average input into 640-sample pieces at 16 kHz. Keep one model, a session per press and an id for late events. Append commits and replace the partial span. Track word times to protect edits inside that span. Use the existing textarea and its input event.
 - Measure both models on public FLEURS speech and a joined bilingual clip in CI. Compare word error rates and measure the first partial, processing speed and queue delay over repeated speech before choosing the shipped model.
 
+## Measurements and model choice
+
+[Chromium CI run 52477336816](https://github.com/bezzad/Dalan/actions/runs/52477336816), commit 46dbe8ba. These are small sanity checks. The two public FLEURS dev clips are 9.54 s of Persian and 6.54 s of English. The mixed case joins them in that order with 0.5 s of silence. The test removes punctuation and ZWNJ and folds case before computing word error rate (lower is better).
+
+| Model | Persian | English | Mixed | First partial in Persian / English |
+| --- | ---: | ---: | ---: | --- |
+| fa, session fa | 7.7% | 33.3% | 21.4% | 1.36 / 1.40 s |
+| en-fa, matching session | 7.7% | 6.7% | 57.1% with either language | 1.36 / 2.04 s |
+
+Ship en-fa. It supports both requested session codes, ties on Persian, improves English and saves 5,704,069 bytes per first download. The fa model only accepts fa, so its English test uses fa. Its mixed score was better. For a language change, stop and select the other language. This is not automatic code switching.
+
+First partial is the amount of audio fed before a live result. The test also times every push through the browser worker. For 16 consecutive English clips in one session (104.64 s), each 6.54 s took 2.76–3.59 s to process at full speed. The worst round trip was 395 ms. With packets arriving every 40 ms, carrying excess work forward, peak estimated queue plus processing delay was 321 ms on the first clip, 395 ms overall and 367 ms on the last. This measures the CI browser, not microphone or phone latency.
+
 ## Risks / Trade-offs
 
 Mobile memory or processing speed can limit dictation. Bound work and leave the visible draft on failure. Mixing languages in one turn may reduce accuracy. The app store exception leaves source and licence duties in place.

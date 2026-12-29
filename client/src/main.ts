@@ -98,8 +98,8 @@ function show(element: HTMLElement): void {
 
 function showLogin(asked?: unknown): void {
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
-  screen?.dispose?.();
   Drafts.clearAll(localStorage);
+  screen?.dispose?.("logout");
   // CLI-172: used as a click or callback handler, it gets an event; that is no error.
   const error = loginErrorKey(asked);
   live?.stop();
@@ -254,7 +254,7 @@ function route(): void {
   if (moved) history.replaceState(null, "", moved);
   const page = pageFor(location.pathname, true);
   const username = /^\/@([^/]+)$/.exec(decodeURIComponent(location.pathname))?.[1];
-  screen?.dispose?.();
+  screen?.dispose?.("navigate");
   screen = publicPages.includes(page)
     ? { element: publicPage(page as PublicPage, true) }
     // AUTH-41: the consent screen of Login with Dalan.

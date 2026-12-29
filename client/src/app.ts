@@ -38,7 +38,7 @@ export interface PressAnswer {
 /** What the open screen does with live events. */
 export interface Screen {
   element: HTMLElement;
-  dispose?(): void;
+  dispose?(reason: "navigate" | "logout"): void;
   /** A redraw when a message of this chat arrived or changed; `message` is missing after a sync. */
   onMessage?(botId: number, message?: Message): void;
   /** CLI-13 and CLI-53: the bot answered a press, maybe with a text. */

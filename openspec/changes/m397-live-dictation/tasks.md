@@ -1,7 +1,7 @@
 ## 1. Tests
 
 - [x] 1.1 See CI fail for CLI-215 through CLI-217. Cover real and fake speech, CSP and both browser engines.
-- [ ] 1.2 Measure Persian, English, mixed speech and delay in CI and document the choice.
+- [x] 1.2 Measure Persian, English, mixed speech and delay in CI and document the choice.
 
 ## 2. Delivery
 
