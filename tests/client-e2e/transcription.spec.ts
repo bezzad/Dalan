@@ -361,3 +361,61 @@ for (const [ext, codec, mime] of [["ogg", "libvorbis", "ogg"], ["opus", "libopus
     expect(uploads).toHaveLength(0);
   });
 }
+
+// The browser without WebCodecs decodes a whole file at once, so a header that lies about the length must not get there.
+for (const [seconds, decodes] of [[2, 0], [600, 1]]) {
+  test(`CLI-220 a header that states a short length, limit ${seconds} seconds`, async ({ page }, info) => {
+    await controlled(page);
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.AudioDecoder = undefined;
+      w.decodes = 0;
+      const whole = OfflineAudioContext.prototype.decodeAudioData;
+      OfflineAudioContext.prototype.decodeAudioData = function (...args: any[]) {
+        w.decodes++;
+        return Reflect.apply(whole, this, args);
+      };
+    });
+    await page.route("**/api/settings", async route => {
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...json, speech_file_seconds: seconds } });
+    });
+    const path = info.outputPath("doctored.webm");
+    execFileSync("ffmpeg", ["-loglevel", "error", "-i", "fixtures/speech/en_us.wav", "-c:a", "libopus", path]);
+    const file = readFileSync(path);
+    // The Duration element (0x4489, an 8-byte float in milliseconds) now states one second.
+    const at = file.indexOf(Buffer.from([0x44, 0x89, 0x88]));
+    expect(at).toBeGreaterThan(0);
+    file.writeDoubleBE(1000, at + 3);
+    const uploads = await chat(page);
+    await pick(page, file, "doctored.webm", "audio/webm");
+    await action(page).click();
+    if (decodes) await expect(box(page)).toHaveValue("part");
+    else await expect(page.locator("p.error").filter({ hasText: /./ })).toHaveText("This audio is too long.");
+    expect(await page.evaluate(() => (window as any).decodes)).toBe(decodes);
+    expect(uploads).toHaveLength(0);
+  });
+}
+
+// Pictures for the owner's report, from made-up data: a Persian phone.
+test("CLI-218 CLI-219 pictures of the voice button and the editable caption", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "one set of pictures is enough");
+  await controlled(page);
+  await page.route("**/api/bots/4/messages*", r => r.fulfill({ json: { pinned: null, messages: [
+    { id: 1, version: 1, from: "bot", text: "سلام، پیام صوتی خود را بفرستید.", date: "2026-11-28T20:00:00Z" },
+    { id: 2, version: 2, from: "user", text: "", date: "2026-11-28T20:00:05Z",
+      file: { kind: "voice", id: "clip", name: "voice.wav", type: "audio/wav", size: wav.length, duration: 7 } },
+  ] } }));
+  await page.route("**/api/bots/4/files/clip", r => r.fulfill({ contentType: "audio/wav", body: wav }));
+  await chat(page, "fa");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.messages li[data-id="2"] .transcribe')).toBeVisible();
+  await page.screenshot({ path: "test-results/transcription-shots/voice-button.png" });
+  await pick(page);
+  await action(page).click();
+  await held(page);
+  await resume(page);
+  await expect(live(page)).toBeEnabled();
+  await box(page).fill("سلام، فردا ساعت ده جلسه داریم.");
+  await page.screenshot({ path: "test-results/transcription-shots/editable-caption.png" });
+});

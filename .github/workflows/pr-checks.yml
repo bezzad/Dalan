@@ -313,6 +313,14 @@ jobs:
           path: tests/client-e2e/test-results/session-card
           if-no-files-found: ignore
           retention-days: 7
+      # CLI-218, CLI-219: the voice button and the editable caption, for the report
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transcription-shots
+          path: tests/client-e2e/test-results/transcription-shots
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The image for local runs and container platforms; production does not use it.
   docker:
