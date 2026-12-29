@@ -44,6 +44,7 @@ async function valid(file: SpeechFile, bytes: ArrayBuffer | null) {
 async function take(slot: string, file: SpeechFile, progress: (received: number) => void): Promise<ArrayBuffer> {
   const kept = await storage(slot);
   if (kept && await valid(file, kept)) return kept;
+  if (!navigator.onLine) throw Error("offline");
   progress(0);
   const response = await fetch(file.url + "?v=" + file.v, { mode: "same-origin", redirect: "error", cache: "no-store" });
   if (!response.ok || !response.body) throw Error("HTTP " + response.status);

@@ -2,6 +2,7 @@
 import { ApiError, api, type AuthSettings, type User } from "./api.ts";
 import { loginErrorText, type App, type Screen } from "./app.ts";
 import { Backoff } from "./backoff.ts";
+import { draftSettings, localDraft } from "./localDraft.ts";
 import { chatScreen } from "./chat.ts";
 import { Connection } from "./connection.ts";
 import { Consent, cookieNotice, showsNotice } from "./consent.ts";
@@ -299,6 +300,7 @@ async function enter(user: User): Promise<void> {
     },
   };
 
+  draftSettings(app);
   live = new Live(new Backoff(settings.reconnect_min_seconds, settings.reconnect_max_seconds), {
     onOpen() {
       connection.setUp();
@@ -323,9 +325,17 @@ async function enter(user: User): Promise<void> {
 function fail(error: unknown): void {
   if (error instanceof ApiError && error.status === 401) {
     if (app) showLogin();
-    else guest();
+    else {
+      Drafts.clearAll(localStorage);
+      guest();
+    }
+  } else {
+    connection.setDown();
+    if (!app && !screen && (error instanceof TypeError || !navigator.onLine)) {
+      screen = localDraft(language, standalone());
+      if (screen) show(screen.element);
+    }
   }
-  else connection.setDown();
 }
 
 keepMenusInside();
@@ -334,7 +344,7 @@ window.addEventListener("popstate", render);
 window.addEventListener("online", () => { if (!app) location.reload(); });
 
 if ("serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("/sw.js");
+  void navigator.serviceWorker.register("/sw.js").catch(() => {});
   keepUpdated(navigator.serviceWorker);
   // CLI-22: a tap on a notification while the app is open goes to that chat.
   navigator.serviceWorker.addEventListener("message", event => {
