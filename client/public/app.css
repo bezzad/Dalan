@@ -339,6 +339,12 @@ button.transcribe progress { position: absolute; inline-size: 60%; inset-block-e
 .messages .transcript:empty { display: none; }
 .pending:has(.transcribe) .file-name { flex: 1; min-width: 0; }
 .pending:has(.transcribe) .note { flex: none; }
+/* The name takes its own line, or it wraps letter by letter beside the hint and two buttons. */
+@media (max-width: 420px) {
+  .pending:has(.transcribe) { flex-wrap: wrap; }
+  .pending:has(.transcribe) .file-name { flex-basis: 100%; }
+  .pending:has(.transcribe) .note { flex: 1; }
+}
 
 /* CLI-46 and CLI-47: the bar while recording, and a file waiting to be sent. */
 .recording { align-items: center; }

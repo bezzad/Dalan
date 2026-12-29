@@ -980,6 +980,8 @@ for (const lang of ["en", "fa"]) {
       await page.setViewportSize({ width, height: 740 });
       expect(await problems(page, { groups: [{ sel: ".pending button" }] })).toEqual([]);
       expect(await page.locator(".pending").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      // One line for this name, on a phone above the hint and the buttons; never letter by letter.
+      expect(await page.locator(".pending").evaluate(e => e.getBoundingClientRect().height)).toBeLessThanOrEqual(110);
     }
   });
 }

@@ -37,10 +37,7 @@ async function sourceBlob(source: AudioSource, limits: FileLimits, signal: Abort
   } finally { await reader.cancel().catch(() => {}); }
 }
 
-async function* buffers(blob: Blob, limits: FileLimits, signal: AbortSignal) {
-  const moduleUrl = "/speech/mediabunny.js";
-  const media: typeof import("mediabunny") = await import(moduleUrl);
-  signal.throwIfAborted();
+async function* buffers(media: typeof import("mediabunny"), blob: Blob, limits: FileLimits, signal: AbortSignal) {
   const input = new media.Input({ source: new media.BlobSource(blob),
     formats: [media.WAVE, media.OGG, media.MP3, media.MP4, media.WEBM] });
   const dispose = () => input.dispose();
@@ -71,10 +68,13 @@ async function* buffers(blob: Blob, limits: FileLimits, signal: AbortSignal) {
 
 export async function* audioPackets(source: AudioSource, limits: FileLimits, signal: AbortSignal, moved: () => void) {
   const blob = await sourceBlob(source, limits, signal, moved);
+  // Outside the try: a failed load is a network fault, not an unknown format.
+  const moduleUrl = "/speech/mediabunny.js";
+  const media = await import(moduleUrl);
   signal.throwIfAborted();
   let pcm: SpeechPcm | undefined, rate = 0, frames = 0;
   try {
-    for await (const buffer of buffers(blob, limits, signal)) {
+    for await (const buffer of buffers(media, blob, limits, signal)) {
       signal.throwIfAborted();
       if (!pcm) pcm = new SpeechPcm(rate = buffer.sampleRate);
       if (rate !== buffer.sampleRate) throw new AudioFailure("audioUnsupported");

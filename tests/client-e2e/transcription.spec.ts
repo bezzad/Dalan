@@ -13,6 +13,14 @@ const action = (p: Page) => p.locator(".pending .transcribe");
 const pick = (p: Page, buffer = wav, name = "talk.wav", mimeType = "audio/wav") =>
   p.locator("form.compose input[type=file]").setInputFiles({ name, mimeType, buffer });
 
+// Playwright gives no body for a Blob upload in WebKit, so read what the page hands to fetch.
+const sent = async (p: Page) => Buffer.from(await p.evaluate(async () => {
+  const bytes = new Uint8Array(await (window as any).probe.sent.arrayBuffer());
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
+}), "base64");
+
 async function chat(page: Page, lang = "en", theme = "light") {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.addInitScript(({ lang, theme }) => {
@@ -33,7 +41,12 @@ async function controlled(page: Page) {
   await page.route("**/sample.wav", r => r.fulfill({ contentType: "audio/wav", body: wav }));
   await page.addInitScript(() => {
     const w = window as any;
-    const f = w.probe = { loads: 0, pushes: 0, drops: 0, tracks: 0, stall: false };
+    const f: any = w.probe = { loads: 0, pushes: 0, drops: 0, tracks: 0, stall: false };
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      if (init?.body instanceof Blob) f.sent = init.body;
+      return send(input, init);
+    };
     w.Worker = class {
       onmessage: any;
       terminate() {}
@@ -93,7 +106,11 @@ for (const [route, lang, theme] of [["pick", "en", "light"], ["paste", "fa", "li
     await expect(live(page)).toBeDisabled();
     await box(page).fill("typed part edit");
     expect(await page.evaluate(() => (window as any).probe.pushes)).toBe(2);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    // The page itself scrolls in neither direction; only the messages do.
+    expect(await page.evaluate(() => {
+      const root = document.documentElement;
+      return { width: root.scrollWidth, height: root.scrollHeight };
+    })).toEqual({ width: 320, height: 740 });
     await resume(page);
     await expect(box(page)).toHaveValue("typed complete edit");
     await expect(live(page)).toBeEnabled();
@@ -101,7 +118,7 @@ for (const [route, lang, theme] of [["pick", "en", "light"], ["paste", "fa", "li
     await page.locator("form.compose button[type=submit]").click();
     await expect.poll(() => uploads.length).toBe(1);
     expect(decodeURIComponent(uploads[0].headers()["x-caption"])).toBe("typed complete edit");
-    expect(uploads[0].postDataBuffer()?.equals(wav)).toBe(true);
+    expect((await sent(page)).equals(wav)).toBe(true);
   });
 }
 
@@ -128,7 +145,7 @@ test("CLI-218 record to an editable caption and send as a voice only on request"
   await expect.poll(() => uploads.length).toBe(1);
   expect(Number(uploads[0].headers()["x-voice-duration"])).toBeGreaterThan(0);
   expect(uploads[0].headers()["x-caption"]).toBe("edited");
-  expect(uploads[0].postDataBuffer()?.equals(wav)).toBe(true);
+  expect((await sent(page)).equals(wav)).toBe(true);
 });
 
 for (const kind of ["voice", "audio"]) {
@@ -161,7 +178,11 @@ for (const kind of ["voice", "audio"]) {
     await expect(words).toHaveText("complete");
     await expect(box(page)).toHaveValue("mine");
     expect(uploads).toHaveLength(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    // The page itself scrolls in neither direction; only the messages do.
+    expect(await page.evaluate(() => {
+      const root = document.documentElement;
+      return { width: root.scrollWidth, height: root.scrollHeight };
+    })).toEqual({ width: 320, height: 740 });
   });
 }
 

@@ -4,9 +4,9 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Expose admin limits and share speech sessions. Verify limits, back-pressure, cancellation and exclusion in CI.
-- [ ] 2.2 Wire audio captions, recordings and player text. Verify the original upload, edits, both directions, themes and alignment at 320px.
-- [ ] 2.3 Document controls and record both browsers' format and real WASM results in the design.
+- [x] 2.1 Expose admin limits and share speech sessions. Verify limits, back-pressure, cancellation and exclusion in CI.
+- [x] 2.2 Wire audio captions, recordings and player text. Verify the original upload, edits, both directions, themes and alignment at 320px.
+- [x] 2.3 Document controls and record both browsers' format and real WASM results in the design.
 
 ## 3. Delivery
 
