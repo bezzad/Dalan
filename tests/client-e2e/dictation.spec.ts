@@ -1,6 +1,7 @@
 // Rule: CLI-215
 // Rule: CLI-216
 // Rule: CLI-217
+// Rule: CLI-222
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
@@ -20,7 +21,7 @@ async function chat(page: Page, lang = "en", theme = "light") {
     const media = window.matchMedia.bind(window);
     window.matchMedia = query => query === "(display-mode: standalone)" ? media("all") : media(query);
     const w = window as any;
-    const fake = w.fake = { tracks: 0, workers: 0, pcm: 0, stall: false };
+    const fake = w.fake = { tracks: 0, workers: 0, ends: 0, loads: 0, pcm: 0, stall: false };
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => {
       fake.tracks++;
       const track = { stop: () => fake.tracks-- };
@@ -39,10 +40,11 @@ async function chat(page: Page, lang = "en", theme = "light") {
     w.Worker = class {
       onmessage: any;
       constructor() { fake.workers++; }
-      terminate() {}
+      terminate() { fake.ends++; }
       postMessage(m: any) {
         const reply = (data: any) => queueMicrotask(() => this.onmessage?.({ data: { n: m.n, ...data } }));
         if (m.t === "load") {
+          fake.loads++;
           reply({ t: "progress", percent: 37 });
           if (!fake.stall) reply({ t: "ready" });
         }
@@ -211,4 +213,67 @@ test("CLI-215 CLI-87 CLI-52 a reply and live text survive the big editor", async
   await button(page).click();
   await expect(box(page)).toHaveValue("a\nb\nc\nd hello done");
   expect(sends).toEqual([]);
+});
+
+const fake = (page: Page) => page.evaluate(() => {
+  const { workers, loads, ends, tracks } = (window as any).fake;
+  return { workers, loads, ends, tracks };
+});
+const open = (page: Page, path: string) => page.evaluate(path => {
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
+}, path);
+const hide = (page: Page, hidden: boolean) => page.evaluate(hidden => {
+  Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, hidden);
+
+test("CLI-222 one engine over two chats, hide and show; no old words", async ({ page }) => {
+  await chat(page);
+  await start(page);
+  await speak(page, ["first"]);
+  await expect(box(page)).toHaveValue("first");
+  await open(page, "/@pcbot");
+  await expect(page.locator("header.bot")).toContainText("PC bot");
+  await expect.poll(async () => (await fake(page)).tracks).toBe(0);
+  await speak(page, ["late"]);
+  await expect(box(page)).toHaveValue("");
+  await start(page);
+  await speak(page, ["second"]);
+  await expect(box(page)).toHaveValue("second");
+  await hide(page, true);
+  await expect.poll(async () => (await fake(page)).tracks).toBe(0);
+  await hide(page, false);
+  await start(page);
+  await speak(page, ["third"]);
+  await expect(box(page)).toHaveValue("second third");
+  expect(await fake(page)).toEqual({ workers: 1, loads: 1, ends: 0, tracks: 1 });
+});
+
+test("CLI-222 the idle time frees the engine, a running session does not count", async ({ page }) => {
+  await page.route("**/api/settings", async route => {
+    const json = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...json, speech_idle_seconds: 5 } });
+  });
+  await chat(page);
+  await page.clock.install();
+  await start(page);
+  await page.clock.fastForward(8_000);
+  expect((await fake(page)).ends).toBe(0);
+  await button(page).click();
+  await expect(button(page)).toHaveAttribute("aria-pressed", "false");
+  await page.clock.fastForward(6_000);
+  expect((await fake(page)).ends).toBe(1);
+  await start(page);
+  expect(await fake(page)).toEqual({ workers: 2, loads: 2, ends: 1, tracks: 1 });
+});
+
+test("CLI-222 logout ends the engine", async ({ page }) => {
+  await chat(page);
+  await start(page);
+  await button(page).click();
+  await expect(button(page)).toHaveAttribute("aria-pressed", "false");
+  await page.locator("header.bot details.menu.user summary").click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect.poll(async () => (await fake(page)).ends).toBe(1);
 });
