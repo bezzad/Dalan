@@ -17,6 +17,24 @@ execFileSync(process.execPath, [path("node_modules/typescript/bin/tsc"), "-p", p
 cpSync(path("public"), path("dist"), { recursive: true });
 for (const file of ["tokens.css", "controls.css", "not-found.css"]) cpSync(path("../ui", file), path("dist", file));
 
+// CLI-220. Keep the licence and external documentation references in the notice (CLI-03).
+// The pinned browser module is loaded only when the user requests a transcript.
+const media = path("node_modules/mediabunny");
+const bundle = readFileSync(media + "/dist/bundles/mediabunny.min.mjs", "utf8");
+const { version } = JSON.parse(readFileSync(media + "/package.json", "utf8"));
+const references = [];
+const local = bundle.replace(/https:\/\/[^ '"\n]+\//g, address => {
+  references.push(address);
+  return "/speech/mediabunny.txt";
+});
+writeFileSync(path("dist/speech/mediabunny.js"), local);
+writeFileSync(path("dist/speech/mediabunny.txt"), [
+  "Mediabunny " + version + " by Vanilagy and contributors. Source (including src/):",
+  "https://registry.npmjs.org/mediabunny/-/mediabunny-" + version + ".tgz",
+  "Dalan moves documentation addresses from the prebuilt module to this file, in order:",
+  ...references, readFileSync(media + "/LICENSE", "utf8"),
+].join("\n"));
+
 // CLI-191: use only the files in the guide. Build output and local settings never go into the samples.
 mkdirSync(path("dist/examples"), { recursive: true });
 const examples = Object.fromEntries(exampleTabs.map(({ file }) =>

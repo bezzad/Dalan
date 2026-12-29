@@ -79,7 +79,7 @@ export const settingTopics: readonly SettingTopic[] = [
     ],
     advanced: [
       "Relay:LatestCommandWins", "Relay:PollTimeoutDefaultSeconds", "Relay:PollTimeoutMaxSeconds", "Relay:MaxUpdatesPerPoll",
-      "Relay:SpeechPackMb", "Relay:SpeechLoadSeconds", "Relay:SpeechWaitSeconds",
+      "Relay:SpeechPackMb", "Relay:SpeechLoadSeconds", "Relay:SpeechWaitSeconds", "Relay:SpeechFileMb", "Relay:SpeechFileSeconds",
       "Relay:ClientPressWaitSeconds", "Relay:ClientStatusRefreshSeconds", "Relay:ClientReconnectMinSeconds", "Relay:ClientReconnectMaxSeconds",
       "Relay:MaxMessagesPerSync", "Relay:MaxStreamsPerUser", "Relay:StreamHeartbeatSeconds", "Relay:StreamBufferSize",
       "Relay:OutboxPollSeconds", "Relay:OutboxBatchSize",

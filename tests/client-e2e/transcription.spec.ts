@@ -165,7 +165,47 @@ for (const kind of ["voice", "audio"]) {
   });
 }
 
+test("CLI-219 CLI-220 a send and a download slower than the wait limit do not stop a player's words", async ({ page }) => {
+  await controlled(page);
+  await page.route("**/api/settings", async route => {
+    const json = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...json, speech_wait_seconds: 2 } });
+  });
+  await page.route("**/api/bots/4/messages*", r => r.request().method() === "POST" ?
+    r.fulfill({ json: { id: 2, version: 2, from: "user", text: "sent", date: "2026-11-28T20:00:01Z" } }) :
+    r.fulfill({ json: { pinned: null, messages: [{ id: 1, version: 1, from: "bot", text: "", date: "2026-11-28T20:00:00Z",
+      file: { kind: "audio", id: "clip", name: "test.wav", type: "audio/wav", size: wav.length, duration: 7 } }] } }));
+  // Bytes keep coming for longer than the limit, with no gap as long as it.
+  await page.addInitScript(() => {
+    const load = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await load(...args);
+      if (!String(args[0]).endsWith("/files/clip")) return response;
+      const bytes = new Uint8Array(await response.arrayBuffer()), part = Math.ceil(bytes.length / 5);
+      let at = 0;
+      return new Response(new ReadableStream({ async pull(to) {
+        if (at >= bytes.length) return to.close();
+        await new Promise(done => setTimeout(done, 600));
+        to.enqueue(bytes.slice(at, at += part));
+      } }), { headers: { "content-type": "audio/wav" } });
+    };
+  });
+  await page.route("**/api/bots/4/files/clip", r => r.fulfill({ contentType: "audio/wav", body: wav }));
+  await chat(page);
+  const words = page.locator('.messages li[data-id="1"] .transcript');
+  await page.locator('.messages li[data-id="1"] .transcribe').click();
+  await box(page).fill("sent");
+  await page.locator("form.compose button[type=submit]").click();
+  await expect(page.locator('.messages li[data-id="2"]')).toBeVisible();
+  await held(page);
+  await expect(words).toHaveText("part");
+  await resume(page);
+  await expect(words).toHaveText("complete");
+  await expect(box(page)).toHaveValue("");
+});
+
 test("CLI-220 cancel while loading, then cancel a long file, ignore late words and reuse for live speech", async ({ page }, info) => {
+  test.setTimeout(90_000);
   await controlled(page);
   const uploads = await chat(page);
   const path = info.outputPath("long.wav");
@@ -203,6 +243,22 @@ test("CLI-220 cancel while loading, then cancel a long file, ignore late words a
   await expect(action(page)).toBeDisabled();
   await live(page).click();
   await expect(action(page)).toBeEnabled();
+  // The same file again, now to its end: about 1.7 minutes in 40 ms pieces while the page keeps drawing.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.gap = 0;
+    let last = performance.now();
+    (function tick() { const now = performance.now(); w.gap = Math.max(w.gap, now - last); last = now; requestAnimationFrame(tick); })();
+  });
+  await action(page).click();
+  await held(page);
+  await resume(page);
+  await expect(live(page)).toBeEnabled({ timeout: 60_000 });
+  await expect(box(page)).toHaveValue(/complete$/);
+  expect(await page.evaluate(() => (window as any).probe.pushes)).toBeGreaterThan(2000);
+  const gap = await page.evaluate(() => (window as any).gap);
+  console.log("CLI-220 long file, longest frame gap", Math.round(gap), "ms");
+  expect(gap).toBeLessThan(1000);
   expect(await page.evaluate(() => (window as any).probe.loads)).toBe(2); // cancelled load + one ready model
   expect(uploads).toHaveLength(0);
 });

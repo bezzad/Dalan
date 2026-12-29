@@ -1,6 +1,6 @@
 ## 1. Tests first
 
-- [ ] 1.1 Add CLI-218 through CLI-220 browser and settings tests and see missing behavior fail in PR CI.
+- [x] 1.1 Add CLI-218 through CLI-220 browser and settings tests and see missing behavior fail in PR CI.
 
 ## 2. Implementation
 

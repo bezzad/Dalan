@@ -2066,6 +2066,38 @@
     "risky": false,
     "restart": false
   },
+  "Relay:SpeechFileMb": {
+    "group": "Relay",
+    "name": {
+      "fa": "حجم فایل برای تبدیل به متن",
+      "en": "Transcription file size"
+    },
+    "help": {
+      "fa": "حداکثر حجم صدا برای تبدیل به متن.",
+      "en": "Maximum audio size for transcription."
+    },
+    "unit": "MB",
+    "min": 1,
+    "max": 512,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:SpeechFileSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "مدت صدا برای تبدیل به متن",
+      "en": "Transcription duration"
+    },
+    "help": {
+      "fa": "حداکثر زمان صدا برای تبدیل به متن.",
+      "en": "Maximum audio length for transcription."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 7200,
+    "risky": false,
+    "restart": false
+  },
   "Relay:ClientPressWaitSeconds": {
     "group": "Relay",
     "name": {

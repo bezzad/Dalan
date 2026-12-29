@@ -7,3 +7,5 @@ https://huggingface.co/datasets/espnet/yodas3
 
 Silero VAD, MIT. See Silero.txt.
 https://github.com/snakers4/silero-vad
+
+Mediabunny, MPL 2.0. See mediabunny.txt.

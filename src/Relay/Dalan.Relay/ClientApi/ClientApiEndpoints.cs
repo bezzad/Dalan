@@ -54,7 +54,8 @@ internal static class ClientApiEndpoints
             relay.MaxTextLength, relay.MaxCaptionLength, relay.MaxFileSizeMb, relay.MaxMessagesPerSync,
             relay.ClientReconnectMinSeconds, relay.ClientReconnectMaxSeconds, relay.ClientStatusRefreshSeconds, relay.MaxBotIconKb,
             relay.ClientPressWaitSeconds, view.Host is not null,
-            relay.SpeechEnabled, relay.SpeechPackMb, relay.SpeechLoadSeconds, relay.SpeechWaitSeconds));
+            relay.SpeechEnabled, relay.SpeechPackMb, relay.SpeechLoadSeconds, relay.SpeechWaitSeconds,
+            relay.SpeechFileMb, relay.SpeechFileSeconds));
     }
 
     /// <summary>REL-14: the bots this user has an active chat with, newest chat first.</summary>
