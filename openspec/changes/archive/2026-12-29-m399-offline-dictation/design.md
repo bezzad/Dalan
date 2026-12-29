@@ -13,3 +13,9 @@ The browser can evict offline files. A user can still type a draft when the spee
 ## Configuration
 
 Reuse the existing speech and composer limits. There are no new settings.
+
+## Verification
+
+[Browser CI](https://github.com/bezzad/Dalan/actions/runs/52499739138) passed both cases in Chromium and WebKit at 320px. A public English clip drove the real worklet and TinyASR after an offline reload. Live words appeared before Stop. The installed start URL restored the draft and reconnecting sent nothing. The Persian case covered missing files. The test simulated standalone mode and microphone input.
+
+Site v1.455.0 served localDraft.js. Its service worker (build 1ff198ab444cac10) included the draft module, speech worker and worklet in the shell. The deployed speech worker reads IndexedDB, checks SHA-256 and stops before downloading missing files offline.
