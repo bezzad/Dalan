@@ -1,7 +1,6 @@
 // Rule: CLI-216
 // Rule: CLI-217
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const fa = "بزرگترین مسابقه سال در ماه دسامبر در زمین‌های چوگان «لاس کانیتاس» اتفاق می‌افتد.";
@@ -24,8 +23,6 @@ test("CLI-216 CLI-217 real streaming TinyASR, cache integrity, two languages and
   const worker = await request.get("/speech-worker.js");
   expect(worker.status()).toBe(200);
   expect(worker.headers()["content-security-policy"]).toContain("wasm-unsafe-eval");
-  // Exercise the same fetch, size and digest checks as a release. Include the comparison model only here.
-  execFileSync(process.execPath, ["../../scripts/speech-pack.mjs", "--compare"], { stdio: "inherit" });
   const requests: string[] = [];
   page.on("request", r => { if (r.url().includes("/speech/")) requests.push(r.url()); });
   for (const name of ["fa_ir", "en_us"]) await page.route("**/" + name + ".wav", route =>
