@@ -299,6 +299,7 @@ async function enter(user: User): Promise<void> {
     logout() {
       // CLI-186: no kept address outlives the session.
       clearNext();
+      closeSpeech(); // CLI-222: at once, not after the server answers
       // CLI-21: the next person on this browser must not get this user's notifications.
       void turnOff().catch(() => {}).then(() => api.logout()).finally(showLogin);
     },
