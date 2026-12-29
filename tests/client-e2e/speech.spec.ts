@@ -115,12 +115,20 @@ test("CLI-216 CLI-217 real streaming TinyASR, cache integrity, two languages and
     });
   });
   expect(files).toBe(3);
-  await page.evaluate(async () => {
+  // CLI-222: time to ready with a new worker from the kept files (every chat change before) and with the loaded one.
+  const ready = await page.evaluate(async () => {
     const { Speech } = await import("/speech.js");
     const engine = new Speech({ packMb: 40, loadSeconds: 90, waitSeconds: 10 });
-    await engine.load(() => {});
+    const time = async () => {
+      const from = performance.now();
+      await engine.load(() => {});
+      return Math.round((performance.now() - from) * 10) / 10;
+    };
+    const fresh = await time(), loaded = await time();
     engine.close();
+    return { fresh, loaded };
   });
+  console.log("CLI-222 ready ms", JSON.stringify(ready));
   expect(requests).toHaveLength(5);
   expect(requests.at(-1)).toContain("/speech/en-fa.tzf.gz");
 });

@@ -65,7 +65,7 @@ test("CLI-83 no code key, True or False is on any page of the settings", async (
     expect(text, path).not.toMatch(/\b(true|false|seconds|minutes|days|characters)\b/i);
     shown += await page.locator(".admin-setting").count();
   }
-  expect(shown).toBe(233); // CLI-220 adds file size and duration.
+  expect(shown).toBe(234); // CLI-222 adds the engine's idle time.
 });
 
 test("CLI-216 CLI-220 dictation and transcription limits are in Bots and messages", async ({ page }) => {

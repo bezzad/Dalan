@@ -357,6 +357,7 @@ export interface Settings {
   speech_pack_mb: number;
   speech_load_seconds: number;
   speech_wait_seconds: number;
+  speech_idle_seconds: number;
   speech_file_mb: number;
   speech_file_seconds: number;
   /** REL-57: true when HTML files can open in the app (CLI-90). */
