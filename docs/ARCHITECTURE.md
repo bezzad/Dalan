@@ -159,6 +159,12 @@ Dependency rules (enforced by architecture tests, see `openspec/specs/architectu
 - The PWA (`client/`) is plain TypeScript compiled to ES modules, no bundler. `client/dist` is embedded in `Dalan.Host`, so the release is still one file. Only `/` and `/@<bot>` return the page.
 - Every response carries a Content-Security-Policy that allows only our own origin.
 
+### On-device speech (CLI-215 to CLI-217)
+
+`client/src/speech.ts` exports `Speech`. Construct it with `app.speech` when enabled, await `load(progress)` once, then call `start("fa" | "en", receive, failed)` per session. Await `session.push(pcm)` for each owned 16 kHz mono Float32Array (its buffer transfers). Append commit words, replace the open span with each partial’s open and tail, and keep listening across eou. Await `finish()` to flush or call `cancel()` to discard. Reuse the loaded instance until `close()`. Microphone capture uses 40 ms pieces. Audio stays in the browser.
+
+Release builds cache and verify the [TinyASR source revision](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0) files with `node scripts/speech-pack.mjs` after the client build. Run that step for local dictation too. The host serves the pack and [licence notices](/client/public/speech/NOTICE.txt) under `/speech/`. TinyASR and its language model use GPL-3.0-or-later with an app store exception. Silero VAD uses MIT. Preserve the upstream source link, corresponding source availability and notices when redistributing. Only the dedicated worker may compile WASM. It verifies the local IndexedDB copy on each load.
+
 ## 10. Decisions log
 
 | # | Date | Decision |

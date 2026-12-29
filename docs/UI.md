@@ -130,6 +130,7 @@ The dashboard lists things; it never teaches setup. A bot or app in a list is al
 - The bot's reply keyboard sits under the input, where a phone keyboard would be. Rows exactly as sent; a row's buttons share its width. ⌨ in the input bar hides and shows it (not for a persistent one) (CLI-07).
 - Button colours: `success` green, `danger` red, `primary` blue (`--primary`), each with its `--on-*` text colour. Link buttons have a small ↗ (CLI-13).
 - The microphone button (Dalan's line `mic` icon, CLI-80) takes Send's place while the input is empty; voices and audio use Dalan's own player (CLI-16, CLI-46).
+- Dictation (CLI-215) has its own waveform icon button in the same row. A long press or context menu selects Persian or English with `choose()`. It shows progress during loading and a stop square and pressed state while listening. Buttons keep the composer height and shrink together to the compact width on narrow screens.
 - 📎, paste and drop open one card above the input; the input is the caption (CLI-47).
 - Bot icons are round; the picker opens the icon editor (round frame, drag, zoom) before upload; no icon shows the first letter (CLI-50).
 - **Status light** (CLI-128): a 12px dot (16px on the bot's page) at the icon's bottom right, in both directions, with a 2px ring of the background: `--light-on` green, `--light-slow` orange, `--light-off` red. Its title says it in words. In the chat header, the chat list, My bots and the bot's page.

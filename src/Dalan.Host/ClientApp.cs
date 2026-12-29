@@ -30,8 +30,14 @@ public static class ClientApp
         {
             FileProvider = Files,
             // The browser checks ETag on every visit. The gallery entry is development-only.
-            OnPrepareResponse = context => context.Context.Response.Headers.CacheControl =
-                context.File.Name == "design-system.js" ? "no-store" : NoCache,
+            OnPrepareResponse = context =>
+            {
+                var headers = context.Context.Response.Headers;
+                headers.CacheControl = context.File.Name == "design-system.js" ? "no-store" : NoCache;
+                // CLI-216: only this static file may compile TinyASR. The page keeps SEC-04.
+                if (context.File.Name == "speech-worker.js")
+                    headers.ContentSecurityPolicy = "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'";
+            },
         });
     }
 

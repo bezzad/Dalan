@@ -71,7 +71,7 @@ export const settingTopics: readonly SettingTopic[] = [
     help: { fa: "ساخت بات، پیام و دکمه، آنلاین بودن و نمونه‌کارها", en: "Making bots, messages and buttons, being online and the showcase" },
     groups: [
       { title: { fa: "ساخت بات", en: "Making bots" }, keys: ["Relay:MaxBotsPerBuilder", "Relay:MaxBotNameLength", "Relay:MaxBotDescriptionLength", "Relay:MaxBotIconKb", "Relay:MaxCommands", "Relay:MaxCommandDescriptionLength"] },
-      { title: { fa: "پیام", en: "Messages" }, keys: ["Relay:MaxTextLength", "Relay:MaxCaptionLength", "Relay:MaxTextEntities", "Relay:MaxTableRows", "Relay:MaxTableColumns", "Relay:ChatActionSeconds"] },
+      { title: { fa: "پیام", en: "Messages" }, keys: ["Relay:MaxTextLength", "Relay:MaxCaptionLength", "Relay:MaxTextEntities", "Relay:MaxTableRows", "Relay:MaxTableColumns", "Relay:ChatActionSeconds", "Relay:SpeechEnabled"] },
       { title: { fa: "دکمه", en: "Buttons" }, keys: ["Relay:MaxKeyboardButtons", "Relay:MaxButtonTextLength", "Relay:MaxButtonUrlLength", "Relay:MaxCallbackDataBytes", "Relay:MaxCallbackAnswerLength", "Relay:CallbackAnswerSeconds"] },
       { title: { fa: "آنلاین بودن بات", en: "Being online" }, keys: ["Relay:BotOnlineSeconds", "Relay:BotSlowSeconds", "Relay:UpdateExpirySeconds"] },
       { title: { fa: "بات قفل‌شده", en: "Locked bots" }, keys: ["Relay:BotPasskeyHours", "Relay:BotRecoveryCodes", "Sites:BotPasskeyCheckMinutes", "Sites:BotPasskeyCodeSeconds"] },
@@ -79,6 +79,7 @@ export const settingTopics: readonly SettingTopic[] = [
     ],
     advanced: [
       "Relay:LatestCommandWins", "Relay:PollTimeoutDefaultSeconds", "Relay:PollTimeoutMaxSeconds", "Relay:MaxUpdatesPerPoll",
+      "Relay:SpeechPackMb", "Relay:SpeechLoadSeconds", "Relay:SpeechWaitSeconds",
       "Relay:ClientPressWaitSeconds", "Relay:ClientStatusRefreshSeconds", "Relay:ClientReconnectMinSeconds", "Relay:ClientReconnectMaxSeconds",
       "Relay:MaxMessagesPerSync", "Relay:MaxStreamsPerUser", "Relay:StreamHeartbeatSeconds", "Relay:StreamBufferSize",
       "Relay:OutboxPollSeconds", "Relay:OutboxBatchSize",

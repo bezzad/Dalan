@@ -1,0 +1,9 @@
+TinyASR and its language model, GNU GPL v3 or later.
+See GPL.txt and EXCEPTION.txt in this directory. The extra permission concerns app stores.
+Unmodified source, models and build instructions for this exact version:
+https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0
+Upstream credits YODAS v3 (ESPnet, CC BY 3.0) for training data.
+https://huggingface.co/datasets/espnet/yodas3
+
+Silero VAD, MIT. See Silero.txt.
+https://github.com/snakers4/silero-vad

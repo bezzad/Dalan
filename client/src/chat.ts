@@ -10,6 +10,7 @@ import { tell } from "./ask.ts";
 import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
 import { Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
 import { h } from "./dom.ts";
+import { dictation } from "./dictation.ts";
 import { openEditor } from "./editor.ts";
 import { formatNodes, formatTree } from "./format.ts";
 import { consoleSiteOf } from "./consoleGuide.ts";
@@ -65,11 +66,12 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const keyToggle = h("button", { type: "button", class: "key-toggle", hidden: true, "aria-label": t("keyboardToggle"), title: t("keyboardToggle") }, "⌨");
   const sendButton = h("button", { type: "submit", class: "primary" }, t("send"));
   const mic = micButton(t("record"));
+  const speech = app.speech && dictation(input, app.language, app.speech, error);
   const start = h("button", { type: "button", class: "primary start", hidden: true }, t("start"));
   // CLI-87: over 3 lines, the expand button in the corner of the box opens the big editor.
   const expand = h("button", { type: "button", class: "expand", hidden: true, "aria-label": t("expand"), title: t("expand") }, icon("expand"));
   const box = h("div", { class: "compose-box" }, input, expand);
-  const form = h("form", { class: "row compose", hidden: true }, menuButton, attach, picker, box, keyToggle, sendButton, mic);
+  const form = h("form", { class: "row compose", hidden: true }, menuButton, attach, picker, box, keyToggle, ...(speech ? [speech.button] : []), sendButton, mic);
   // CLI-88: the unsent text of each chat, in this browser only.
   const drafts = new Drafts(localStorage, app.user.id);
   let draftTimer = 0;
@@ -399,6 +401,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   async function run(work: () => Promise<Message | void>): Promise<void> {
     if (!bot) return;
     error.textContent = note.textContent = "";
+    speech?.cancel();
+    speech?.block(true);
     sendButton.disabled = attach.disabled = mic.disabled = true;
     try {
       const message = await work();
@@ -413,6 +417,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     } catch (failure) {
       error.textContent = t(errorText(failure));
     } finally {
+      speech?.block(false);
       sendButton.disabled = attach.disabled = mic.disabled = false;
       drawSendButton();
       drawSuggest();
@@ -423,7 +428,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const replyId = () => replyTarget?.id;
   /** CLI-86 and CLI-87: fits the box to its text and shows the expand button over 3 lines. */
   function resize(): void {
-    expand.hidden = !expandShown(grow(input));
+    if (input.parentElement === box) expand.hidden = !expandShown(grow(input));
   }
   /** CLI-86 and CLI-88: after a send the box is empty, one row high, and the chat has no draft. */
   function clearBox(): void {
@@ -661,6 +666,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     if (recording || starting || !bot) return;
     error.textContent = "";
     let stream: MediaStream;
+    speech?.cancel();
+    speech?.block(true);
     starting = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -669,6 +676,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       return;
     } finally {
       starting = false;
+      speech?.block(false);
     }
     // The chat was left while the browser asked: give the microphone back at once.
     if (!element.isConnected) return stream.getTracks().forEach(track => track.stop());
@@ -818,8 +826,18 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     attachFile(file);
   });
 
+  function saveDraft(): void {
+    if (bot && element.isConnected) drafts.save(bot.id, input.value);
+  }
+  window.addEventListener("pagehide", saveDraft);
   return {
     element,
+    dispose(reason) {
+      window.removeEventListener("pagehide", saveDraft);
+      window.clearTimeout(draftTimer);
+      if (reason === "navigate") saveDraft();
+      speech?.dispose();
+    },
     onMessage: (botId, message) => {
       if (botId !== bot?.id) return;
       // CLI-151: the bot's answer ends its "typing" at once.

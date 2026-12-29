@@ -948,3 +948,22 @@ for (const lang of ["en", "fa"]) {
     expect(await problems(page, { groups: [{ sel: ".showcase-sites article:nth-of-type(-n+2) a" }] })).toEqual([]);
   });
 }
+
+for (const lang of ["en", "fa"]) {
+  test(`CLI-184 CLI-215 chat controls and the single-line box align (${lang})`, async ({ page }) => {
+    await page.addInitScript(l => localStorage.setItem("dalan.lang", l), lang);
+    await page.goto("/@mofidbot");
+    await expect(page.locator("form.compose .dictate")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 740, 1280]) {
+      await page.setViewportSize({ width, height: width === 740 ? 360 : 740 });
+      for (const text of ["", "Hi"]) {
+        await page.locator("form.compose textarea").fill(text);
+        expect(await problems(page, { groups: [
+          { sel: "form.compose > button, form.compose textarea", gaps: true },
+          { sel: 'form.compose > button[type="button"]', same: true },
+        ] })).toEqual([]);
+      }
+    }
+  });
+}

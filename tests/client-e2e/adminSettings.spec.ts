@@ -65,7 +65,19 @@ test("CLI-83 no code key, True or False is on any page of the settings", async (
     expect(text, path).not.toMatch(/\b(true|false|seconds|minutes|days|characters)\b/i);
     shown += await page.locator(".admin-setting").count();
   }
-  expect(shown).toBe(227);
+  expect(shown).toBe(231); // CLI-216 adds the switch and three limits.
+});
+
+test("CLI-216 dictation and its three limits are in Bots and messages", async ({ page }) => {
+  const sent = await open(page, "en", "bots");
+  const enabled = row(page, "Dictation").getByRole("switch");
+  await expect(enabled).toBeChecked();
+  await enabled.click();
+  await expect(page.locator(".toast.ok")).toBeVisible();
+  expect(sent).toEqual([{ method: "PUT", key: "Relay:SpeechEnabled", value: "false" }]);
+  await page.locator("details.setting-advanced > summary").click();
+  for (const name of ["Speech download size", "Speech loading timeout", "Dictation timeout"])
+    await expect(row(page, name)).toBeVisible();
 });
 
 test("CLI-83 the search looks in every topic by name, help and key, and names the topic; Changed only", async ({ page }) => {
@@ -193,7 +205,7 @@ for (const lang of ["en", "fa"] as const) {
     test(`CLI-83 CLI-184 the settings fit and line up (${lang}, ${width}×${height})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page, lang);
-      for (const topic of ["", "/accounts", "/sites", "/sms-email", "/login"]) {
+      for (const topic of ["", "/accounts", "/sites", "/sms-email", "/login", "/bots"]) {
         await page.goto(`/dashboard/admin/settings${topic}`);
         await expect(page.locator(".topic-list, .setting-list").first()).toBeVisible();
         await page.locator("details.setting-advanced").evaluateAll(all => all.forEach(each => { (each as HTMLDetailsElement).open = true; }));

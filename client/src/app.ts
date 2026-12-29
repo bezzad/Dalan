@@ -12,6 +12,7 @@ export interface App {
   chats: Chats;
   maxTextLength: number;
   maxFileSizeMb: number;
+  speech?: import("./speech.ts").SpeechLimits;
   /** CLI-90: HTML files open in the app; false shows only Download. */
   fileView: boolean;
   /** CLI-19: how often an open chat asks for the bot's status. */
@@ -37,6 +38,7 @@ export interface PressAnswer {
 /** What the open screen does with live events. */
 export interface Screen {
   element: HTMLElement;
+  dispose?(reason: "navigate" | "logout"): void;
   /** A redraw when a message of this chat arrived or changed; `message` is missing after a sync. */
   onMessage?(botId: number, message?: Message): void;
   /** CLI-13 and CLI-53: the bot answered a press, maybe with a text. */

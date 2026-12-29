@@ -11,6 +11,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin
       || /^\/design-system(?:\.js|\/)?$/i.test(url.pathname)
+      || url.pathname.startsWith("/speech/") // CLI-216: verified in IndexedDB, never double-cache the model
       || url.pathname.startsWith("/api/") || url.pathname.startsWith("/v1/")) {
     return;
   }

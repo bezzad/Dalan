@@ -348,7 +348,15 @@ button.pinned[hidden] { display: none; }
 form.compose { align-items: flex-end; }
 form.compose > button { flex: none; min-height: var(--compose-row); }
 form.compose > button.mic { display: inline-flex; align-items: center; justify-content: center; }
-form.compose > button.mic .icon { width: 20px; height: 20px; }
+form.compose > button:is(.mic, .dictate) .icon { width: 20px; height: 20px; }
+form.compose > button.dictate[aria-pressed="true"] { color: var(--danger); border-color: currentColor; }
+form.compose > button.dictate progress { inline-size: 100%; accent-color: var(--brand); }
+form.compose:has(.dictate) > button[type="button"] { inline-size: var(--compose-row); padding-inline: 0; }
+@media (max-width: 420px) {
+  form.compose:has(.dictate) { gap: var(--field-gap); }
+  form.compose:has(.dictate) > button[type="button"] { inline-size: var(--control-s); }
+  form.compose:has(.dictate) > button[type="submit"] { padding-inline: var(--space-s); }
+}
 /* CLI-86 and CLI-87: the box grows to --compose-max-height, then scrolls; the expand button sits in its corner. */
 form.compose .compose-box { position: relative; flex: 1; min-width: 0; display: flex; }
 form.compose textarea { min-height: var(--compose-row); padding-block: calc((var(--compose-row) - 2px - 24px) / 2); line-height: 24px; max-height: var(--compose-max-height); overflow-y: auto; }
