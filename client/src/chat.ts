@@ -1,6 +1,6 @@
 // The chat with one bot: history, live messages, reply buttons (CLI-07), inline buttons (CLI-13),
 // the pinned bar (CLI-14), the command menu (CLI-15), files (CLI-16), the read position (CLI-18),
-// the bot's status (CLI-19), the "not delivered" mark (CLI-20), voice (CLI-46), paste and drop (CLI-47), replies (CLI-52),
+// the bot's status (CLI-19), the "not delivered" mark (CLI-20), paste and drop (CLI-47), replies (CLI-52),
 // presses in progress (CLI-53), formatted text (CLI-54), command suggestions (CLI-74), the offline bar (CLI-91) and the input:
 // Enter like Telegram (CLI-85), the growing box (CLI-86), the big editor (CLI-87), a draft per chat (CLI-88),
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
@@ -8,7 +8,7 @@ import { api, ApiError, type Bot, type Command } from "./api.ts";
 import { rememberChat } from "./localDraft.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { tell } from "./ask.ts";
-import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, micButton, offlineBar } from "./chatHeader.ts";
+import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, offlineBar } from "./chatHeader.ts";
 import { Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
 import { h } from "./dom.ts";
 import { dictation } from "./dictation.ts";
@@ -23,13 +23,9 @@ import {
   BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
   ReadPosition, replyKeyboard, stamp, ticks,
   longPressKept, longPressMs, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
-import { recorderType, voiceFile } from "./ogg.ts";
 import { icon, notFoundSection } from "./public.ts";
 import { track } from "./overlays.ts";
 import { openHtml, openPicture } from "./viewer.ts";
-
-/** CLI-46: recording needs a secure page and a browser that records. */
-const canRecord = () => window.isSecureContext && "MediaRecorder" in window && !!navigator.mediaDevices?.getUserMedia;
 
 /** `tools`: the bell, the user menu and the Dalan mark, for the end of the header (CLI-45). */
 export function chatScreen(app: App, username: string, tools: HTMLElement[]): Screen {
@@ -66,24 +62,17 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const input = h("textarea", { rows: "1", dir: "auto", maxlength: String(app.maxTextLength), placeholder: t("message"), "aria-label": t("message") });
   const keyToggle = h("button", { type: "button", class: "key-toggle", hidden: true, "aria-label": t("keyboardToggle"), title: t("keyboardToggle") }, "⌨");
   const sendButton = h("button", { type: "submit", class: "primary" }, t("send"));
-  const mic = micButton(t("record"));
-  const speech = app.speech && dictation(input, app.language, app.speech, error, mic);
+  const speech = app.speech && dictation(input, app.language, app.speech, error);
   const start = h("button", { type: "button", class: "primary start", hidden: true }, t("start"));
   // CLI-87: over 3 lines, the expand button in the corner of the box opens the big editor.
   const expand = h("button", { type: "button", class: "expand", hidden: true, "aria-label": t("expand"), title: t("expand") }, icon("expand"));
   const box = h("div", { class: "compose-box" }, input, expand);
-  const form = h("form", { class: "row compose", hidden: true }, menuButton, attach, picker, box, keyToggle, ...(speech ? [speech.button] : []), sendButton, mic);
+  const form = h("form", { class: "row compose", hidden: true }, menuButton, attach, picker, box, keyToggle, ...(speech ? [speech.button] : []), sendButton);
   // CLI-88: the unsent text of each chat, in this browser only.
   const drafts = new Drafts(localStorage, app.user.id);
   let draftTimer = 0;
   // CLI-47: a file waits here, with the input as its caption, until Send or Cancel.
   const pending = h("div", { class: "pending", hidden: true });
-  // CLI-46: the bar while recording.
-  const recTime = h("span", { class: "rec-time", role: "timer" }, "0:00");
-  const recCancel = h("button", { type: "button" }, t("cancel"));
-  const recSend = h("button", { type: "button", class: "primary", "aria-label": t("stopRecord"), title: t("stopRecord") }, "➤");
-  const recBar = h("div", { class: "row recording", hidden: true }, h("span", { class: "rec-dot", "aria-hidden": "true" }), recTime, recCancel,
-    ...(speech ? [speech.audioButton(() => stopRecording("transcribe"))] : []), recSend);
   // CLI-52: the message the next send replies to, shown in a bar above the input.
   const replyBar = h("div", { class: "reply-bar", hidden: true });
   // CLI-52: Reply and Copy for one message, from its menu (right-click or a long press).
@@ -94,7 +83,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   /** CLI-25: a suspended bot shows its own error, not the offline bar (CLI-91). */
   let suspended = false;
   let waitingFile: File | null = null;
-  let voiceDuration: number | undefined;
   // CLI-219. Draw can rebuild a bubble during recognition. Keep its controls and text in this chat only.
   const transcripts = new Map<number, { id: string; control: HTMLButtonElement; words: HTMLElement }>();
   /** True while the newest message is in view; then new messages and loaded pictures keep it in view. */
@@ -311,7 +299,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   function fill(query: string): void {
     if (!bot || form.hidden) return;
     input.value = fillText(bot.username, query);
-    drawSendButton();
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
   }
@@ -352,20 +339,12 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
     const started = chat.messages.length > 0;
     start.hidden = started;
-    form.hidden = !started || recording !== null;
-    drawSendButton();
+    form.hidden = !started;
 
     // Older messages were added on top: stay at the same message. Otherwise follow the newest one.
     if (keepPlace) scroller.scrollTop += scroller.scrollHeight - heightBefore;
     else if (following) toEnd();
     markRead();
-  }
-
-  /** CLI-46: the microphone button takes Send's place while there is nothing to send. */
-  function drawSendButton(): void {
-    const empty = input.value.trim() === "" && waitingFile === null;
-    mic.hidden = !(empty && canRecord());
-    sendButton.hidden = !mic.hidden;
   }
 
   /** CLI-18: tells the server how far the user has read, while the page is visible. */
@@ -423,7 +402,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     error.textContent = note.textContent = "";
     speech?.cancelDraft();
     speech?.block(true);
-    sendButton.disabled = attach.disabled = mic.disabled = true;
+    sendButton.disabled = attach.disabled = true;
     try {
       const message = await work();
       if (message) {
@@ -438,9 +417,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     } catch (failure) {
       error.textContent = t(errorText(failure));
     } finally {
-      sendButton.disabled = attach.disabled = mic.disabled = false;
+      sendButton.disabled = attach.disabled = false;
       speech?.block(false);
-      drawSendButton();
       drawSuggest();
     }
   }
@@ -515,7 +493,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   }
 
   // CLI-16 and CLI-47: one card for 📎, paste and drop. A file over the limit is not taken.
-  function attachFile(file: File | null, seconds?: number): void {
+  function attachFile(file: File | null): void {
     if (!file || !bot) return;
     if (!fitsSize(file.size, app.maxFileSizeMb)) {
       error.textContent = t("fileTooBig");
@@ -524,8 +502,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     error.textContent = "";
     if (waitingFile) dropFile();
     waitingFile = file;
-    voiceDuration = seconds;
-    const audio = seconds !== undefined || file.type.startsWith("audio/") || /\.(ogg|opus|mp3|wav|m4a|webm)$/i.test(file.name);
+    const audio = file.type.startsWith("audio/") || /\.(ogg|opus|mp3|wav|m4a|webm)$/i.test(file.name);
     const convert = audio && speech ? speech.audioButton(file) : null;
     const preview = file.type.startsWith("image/")
       ? h("img", { src: URL.createObjectURL(file), alt: file.name })
@@ -534,21 +511,17 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       h("button", { type: "button", class: "small", onclick: dropFile }, t("cancel")));
     pending.hidden = false;
     input.placeholder = t("caption");
-    drawSendButton();
     input.focus();
-    if (seconds !== undefined) convert?.click();
   }
 
   function dropFile(): void {
     speech?.cancelWithin(pending);
-    voiceDuration = undefined;
     const image = pending.querySelector("img");
     if (image) URL.revokeObjectURL(image.src);
     waitingFile = null;
     pending.hidden = true;
     pending.replaceChildren();
     input.placeholder = t("message");
-    drawSendButton();
   }
 
   function submit(): void {
@@ -556,10 +529,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     if (file) {
       const caption = input.value;
       const replyTo = replyId();
-      const seconds = voiceDuration;
       dropFile();
-      void run(() => seconds === undefined ? api.sendFile(bot!.id, file, caption, replyTo)
-        : api.sendVoice(bot!.id, file, file.name, seconds, replyTo, caption));
+      void run(() => api.sendFile(bot!.id, file, caption, replyTo));
     } else void send(input.value);
   }
 
@@ -611,7 +582,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     }
   });
   input.addEventListener("input", () => {
-    drawSendButton();
     drawSuggest();
     resize();
     // CLI-88: kept after a short quiet, not at every key.
@@ -655,111 +625,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       error.textContent = t(errorText(failure));
     }
   });
-
-  // CLI-46: tap the microphone button to record, ➤ to stop and send, Cancel to drop it. Leaving the chat drops it too.
-  interface Recording {
-    recorder: MediaRecorder; stream: MediaStream; chunks: Blob[]; bytes: number; started: number; timer: number; send: boolean | "transcribe";
-    /** Set by the first stop: a second tap, or Cancel after Send, changes nothing. */
-    stopping: boolean;
-    finished: boolean;
-  }
-  let recording: Recording | null = null;
-  /** True while the browser asks for the microphone: a second tap must not open a second one. */
-  let starting = false;
-
-  function stopRecording(sendIt: boolean | "transcribe"): void {
-    const current = recording;
-    if (!current || current.stopping) return;
-    current.stopping = true;
-    current.send = sendIt;
-    window.clearInterval(current.timer);
-    if (current.recorder.state !== "inactive") current.recorder.stop();
-    else void finish(current);
-  }
-
-  async function finish(done: Recording): Promise<void> {
-    if (done.finished) return;
-    done.finished = true;
-    done.stream.getTracks().forEach(track => track.stop());
-    recording = null;
-    recBar.hidden = true;
-    draw();
-    if (!done.send || !bot) return;
-    const seconds = Math.max(1, Math.round((performance.now() - done.started) / 1000));
-    const recorded = new Uint8Array(await new Blob(done.chunks).arrayBuffer());
-    const voice = voiceFile(recorded, done.recorder.mimeType || done.chunks[0]?.type || "");
-    if (done.send === "transcribe") {
-      if (element.isConnected) attachFile(new File([voice.bytes as BlobPart], voice.name, { type: voice.type }), seconds);
-      return;
-    }
-    const replyTo = replyId();
-    void run(() => api.sendVoice(bot!.id, new Blob([voice.bytes as BlobPart], { type: voice.type }), voice.name, seconds, replyTo));
-  }
-
-  mic.addEventListener("click", async () => {
-    if (recording || starting || !bot) return;
-    error.textContent = "";
-    let stream: MediaStream;
-    speech?.cancel();
-    speech?.block(true);
-    starting = true;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      error.textContent = t("micDenied");
-      return;
-    } finally {
-      starting = false;
-      speech?.block(false);
-    }
-    // The chat was left while the browser asked: give the microphone back at once.
-    if (!element.isConnected) return stream.getTracks().forEach(track => track.stop());
-    const type = recorderType(asked => MediaRecorder.isTypeSupported(asked));
-    let recorder: MediaRecorder;
-    try {
-      recorder = new MediaRecorder(stream, type ? { mimeType: type } : {});
-    } catch {
-      stream.getTracks().forEach(track => track.stop());
-      error.textContent = t("failed");
-      return;
-    }
-    const limit = app.maxFileSizeMb * 1024 * 1024 * 0.95;
-    const current: Recording = {
-      recorder, stream, chunks: [], bytes: 0, started: performance.now(), timer: 0, send: false, stopping: false, finished: false,
-    };
-    // A recorder that fails keeps nothing and gives the microphone back.
-    recorder.addEventListener("error", () => {
-      current.send = false;
-      current.stopping = true;
-      window.clearInterval(current.timer);
-      void finish(current);
-    });
-    recorder.addEventListener("dataavailable", event => {
-      current.chunks.push(event.data);
-      current.bytes += event.data.size;
-      // A voice that reaches the file size limit is sent as it is.
-      if (current.bytes >= limit) stopRecording(true);
-    });
-    recorder.addEventListener("stop", () => void finish(current));
-    current.timer = window.setInterval(() => {
-      if (!element.isConnected) return stopRecording(false);
-      recTime.textContent = clock((performance.now() - current.started) / 1000);
-    }, 250);
-    recording = current;
-    recTime.textContent = "0:00";
-    recBar.hidden = false;
-    form.hidden = true;
-    try {
-      recorder.start(1000);
-    } catch {
-      current.stopping = true;
-      window.clearInterval(current.timer);
-      void finish(current);
-      error.textContent = t("failed");
-    }
-  });
-  recCancel.addEventListener("click", () => stopRecording(false));
-  recSend.addEventListener("click", () => stopRecording(true));
 
   // CLI-188: the code of a passkey check that came back to this chat; out of the address at once.
   const passkeyCode = takeCode();
@@ -822,7 +687,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       rememberChat(app.user.id, username, app.chats.of(bot.id).messages.length ? bot.id : undefined);
       draw();
       resize();
-      drawSendButton();
       // CLI-15: the menu shows only when the bot has commands.
       const commands = await api.commands(bot.id);
       menu.replaceChildren(...commands.map(c => h("button", { type: "button", dir: "auto", onclick: () => {
@@ -852,7 +716,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     replyBar,
     start,
     form,
-    recBar,
     keyboard,
     messageMenu);
 

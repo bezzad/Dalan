@@ -1,4 +1,4 @@
-// Rules: CLI-45, CLI-80, CLI-91, CLI-115, CLI-128, CLI-151, CLI-153
+// Rules: CLI-45, CLI-91, CLI-115, CLI-128, CLI-151, CLI-153
 // The chat page is the bot's own page: its icon and name, then search, the bell, the user menu and the Dalan mark.
 // A press on the icon or the name opens the bot's details.
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ Object.assign(globalThis, {
   },
 });
 
-const { botInfo, botLink, chatHeader, consoleAddress, consoleLink, matchingMessages, micButton, offlineBar } = await import("../src/chatHeader.ts");
+const { botInfo, botLink, chatHeader, consoleAddress, consoleLink, matchingMessages, offlineBar } = await import("../src/chatHeader.ts");
 
 const t = (key: "search" | "close" | "botInfo" | "console" | "lightOn" | "lightSlow" | "lightOff") =>
   ({ search: "Search", close: "Close", botInfo: "Bot details", console: "Console", lightOn: "Online", lightSlow: "Slow", lightOff: "Offline" })[key];
@@ -146,17 +146,6 @@ test("CLI-45 search keeps only the messages whose text or file name has the word
 
   assert.deepEqual(matchingMessages(messages, " CLOCK ").map(m => m.id), [2, 3]);
   assert.deepEqual(matchingMessages(messages, "").map(m => m.id), [1, 2, 3]);
-});
-
-test("CLI-80 the voice button shows the line mic svg, no emoji, and keeps the name Record", () => {
-  const button = micButton("Record") as unknown as FakeElement;
-  assert.equal(button.getAttribute("aria-label"), "Record");
-  const svg = button.children[0] as FakeElement;
-  assert.equal(svg.tag, "svg");
-  assert.ok(svg.className.includes("icon"));
-  const paths = svg.children.map(path => (path as FakeElement).getAttribute("d"));
-  assert.deepEqual(paths, ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"]);
-  assert.equal(button.textContent, "");
 });
 
 const offlineText = "{name} is offline and won't answer now. Your messages wait for it; if it doesn't come back in time, they show \"not delivered\".";

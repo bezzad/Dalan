@@ -69,17 +69,6 @@ async function controlled(page: Page) {
       f.tracks++;
       return { getTracks: () => [{ stop: () => f.tracks-- }] };
     } } });
-    w.MediaRecorder = class extends EventTarget {
-      static isTypeSupported() { return true; }
-      mimeType = "audio/wav";
-      state = "inactive";
-      start() { this.state = "recording"; }
-      stop() {
-        this.state = "inactive";
-        this.dispatchEvent(Object.assign(new Event("dataavailable"), { data: f.audio }));
-        this.dispatchEvent(new Event("stop"));
-      }
-    };
   });
 }
 const held = (p: Page) => expect.poll(() => p.evaluate(() => (window as any).probe.pushes)).toBe(2);
@@ -121,32 +110,6 @@ for (const [route, lang, theme] of [["pick", "en", "light"], ["paste", "fa", "li
     expect((await sent(page)).equals(wav)).toBe(true);
   });
 }
-
-test("CLI-218 record to an editable caption and send as a voice only on request", async ({ page }) => {
-  await controlled(page);
-  const uploads = await chat(page);
-  await page.evaluate(async () => { (window as any).probe.audio = await (await fetch("/sample.wav")).blob(); });
-  await page.locator("form.compose .mic").click();
-  const button = page.locator(".recording .transcribe");
-  await expect(button).toBeVisible();
-  const centers = await page.locator(".recording button").evaluateAll(nodes => nodes.map(n => {
-    const r = n.getBoundingClientRect(); return r.y + r.height / 2;
-  }));
-  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
-  await button.click();
-  await held(page);
-  expect(await page.evaluate(() => (window as any).probe.tracks)).toBe(0);
-  await expect(box(page)).toHaveValue("part");
-  await resume(page);
-  await expect(box(page)).toHaveValue("complete");
-  expect(uploads).toHaveLength(0);
-  await box(page).fill("edited");
-  await page.locator("form.compose button[type=submit]").click();
-  await expect.poll(() => uploads.length).toBe(1);
-  expect(Number(uploads[0].headers()["x-voice-duration"])).toBeGreaterThan(0);
-  expect(uploads[0].headers()["x-caption"]).toBe("edited");
-  expect((await sent(page)).equals(wav)).toBe(true);
-});
 
 for (const kind of ["voice", "audio"]) {
   test(`CLI-219 CLI-220 read a ${kind} under its player and keep the draft`, async ({ page }) => {
