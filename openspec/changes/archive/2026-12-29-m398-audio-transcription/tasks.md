@@ -10,7 +10,7 @@
 
 ## 3. Delivery
 
-- [ ] 3.1 Review the whole diff, green head checks and UI evidence, then merge and verify the live site.
+- [x] 3.1 Review the whole diff, green head checks and UI evidence, then merge and verify the live site.
 
 ## Workflow follow-up
 
