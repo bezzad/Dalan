@@ -2002,6 +2002,70 @@
     "risky": false,
     "restart": false
   },
+  "Relay:SpeechEnabled": {
+    "group": "Relay",
+    "name": {
+      "fa": "تبدیل گفتار به متن",
+      "en": "Dictation"
+    },
+    "help": {
+      "fa": "در گفت‌وگو با بات روی دستگاه کاربر اجرا می‌شود.",
+      "en": "Runs on the user’s device in bot chats."
+    },
+    "unit": "",
+    "min": null,
+    "max": null,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:SpeechPackMb": {
+    "group": "Relay",
+    "name": {
+      "fa": "حجم فایل‌های گفتار",
+      "en": "Speech download size"
+    },
+    "help": {
+      "fa": "حداکثر حجم موتور و مدل‌های گفتار.",
+      "en": "Maximum total size of the speech engine and models."
+    },
+    "unit": "MB",
+    "min": 1,
+    "max": 512,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:SpeechLoadSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "مهلت آماده‌سازی گفتار",
+      "en": "Speech loading timeout"
+    },
+    "help": {
+      "fa": "زمان انتظار بدون پیشرفت در آماده‌سازی.",
+      "en": "Time to wait without progress during preparation."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 900,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:SpeechWaitSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "مهلت پاسخ گفتار",
+      "en": "Dictation timeout"
+    },
+    "help": {
+      "fa": "زمان انتظار برای میکروفون یا پاسخ موتور.",
+      "en": "Time to wait for the microphone or the recogniser."
+    },
+    "unit": "seconds",
+    "min": 1,
+    "max": 120,
+    "risky": false,
+    "restart": false
+  },
   "Relay:ClientPressWaitSeconds": {
     "group": "Relay",
     "name": {

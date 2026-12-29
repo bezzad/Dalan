@@ -60,6 +60,10 @@ public sealed class RelayOptions
     /// <summary>REL-71: the one-time recovery codes given when a bot's passkey is turned on.</summary>
     public int BotRecoveryCodes { get; set; }
     public int ClientPressWaitSeconds { get; set; }
+    public bool SpeechEnabled { get; set; }
+    public int SpeechPackMb { get; set; }
+    public int SpeechLoadSeconds { get; set; }
+    public int SpeechWaitSeconds { get; set; }
     public int MaxTextEntities { get; set; }
 
     /// <summary>REL-68: the rows (header too) and columns of one table entity.</summary>

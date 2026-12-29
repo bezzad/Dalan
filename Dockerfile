@@ -3,7 +3,8 @@ FROM node:26-alpine AS client
 WORKDIR /client
 COPY client/ ./
 COPY ui/ /ui/
-RUN npm ci && npm run build
+COPY scripts/speech-pack.mjs /scripts/
+RUN npm ci && npm run build && node /scripts/speech-pack.mjs
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src

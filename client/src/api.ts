@@ -353,6 +353,10 @@ export interface Settings {
   max_bot_icon_kb: number;
   /** CLI-53 */
   press_wait_seconds: number;
+  speech_enabled: boolean;
+  speech_pack_mb: number;
+  speech_load_seconds: number;
+  speech_wait_seconds: number;
   /** REL-57: true when HTML files can open in the app (CLI-90). */
   file_view?: boolean;
 }

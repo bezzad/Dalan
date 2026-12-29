@@ -53,7 +53,8 @@ internal static class ClientApiEndpoints
         return ApiJson.Ok(new ClientSettingsJson(
             relay.MaxTextLength, relay.MaxCaptionLength, relay.MaxFileSizeMb, relay.MaxMessagesPerSync,
             relay.ClientReconnectMinSeconds, relay.ClientReconnectMaxSeconds, relay.ClientStatusRefreshSeconds, relay.MaxBotIconKb,
-            relay.ClientPressWaitSeconds, view.Host is not null));
+            relay.ClientPressWaitSeconds, view.Host is not null,
+            relay.SpeechEnabled, relay.SpeechPackMb, relay.SpeechLoadSeconds, relay.SpeechWaitSeconds));
     }
 
     /// <summary>REL-14: the bots this user has an active chat with, newest chat first.</summary>

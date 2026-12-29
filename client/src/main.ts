@@ -98,6 +98,7 @@ function show(element: HTMLElement): void {
 
 function showLogin(asked?: unknown): void {
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
+  screen?.dispose?.();
   Drafts.clearAll(localStorage);
   // CLI-172: used as a click or callback handler, it gets an event; that is no error.
   const error = loginErrorKey(asked);
@@ -253,6 +254,7 @@ function route(): void {
   if (moved) history.replaceState(null, "", moved);
   const page = pageFor(location.pathname, true);
   const username = /^\/@([^/]+)$/.exec(decodeURIComponent(location.pathname))?.[1];
+  screen?.dispose?.();
   screen = publicPages.includes(page)
     ? { element: publicPage(page as PublicPage, true) }
     // AUTH-41: the consent screen of Login with Dalan.
@@ -280,6 +282,9 @@ async function enter(user: User): Promise<void> {
     chats: new Chats(api.messages, settings.sync_page_size),
     maxTextLength: settings.max_text_length,
     maxFileSizeMb: settings.max_file_size_mb,
+    speech: settings.speech_enabled ? {
+      packMb: settings.speech_pack_mb, loadSeconds: settings.speech_load_seconds, waitSeconds: settings.speech_wait_seconds,
+    } : undefined,
     fileView: settings.file_view ?? false,
     statusRefreshSeconds: settings.status_refresh_seconds,
     maxBotIconKb: settings.max_bot_icon_kb,

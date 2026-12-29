@@ -3,6 +3,8 @@
 // Rule: CLI-217
 import { expect, test, type Page } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 const box = (page: Page) => page.locator("form.compose textarea");
 const button = (page: Page) => page.locator("form.compose button.dictate");
 const speak = (page: Page, words: string[], commit = false) => page.evaluate(({ words, commit }) => {
@@ -14,6 +16,9 @@ async function chat(page: Page, lang = "en", theme = "light") {
   await page.addInitScript(({ lang, theme }) => {
     localStorage.setItem("dalan.lang", lang);
     localStorage.setItem("dalan.theme", theme);
+    // A standalone app changes chat without a document reload. Inspect the old track after navigation.
+    const media = window.matchMedia.bind(window);
+    window.matchMedia = query => query === "(display-mode: standalone)" ? media("all") : media(query);
     const w = window as any;
     const fake = w.fake = { tracks: 0, workers: 0, pcm: 0, stall: false };
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => {
@@ -54,7 +59,10 @@ async function chat(page: Page, lang = "en", theme = "light") {
             reply({ t: "words", events: [commit ? { type: "commit", words: timed } : { type: "partial", open: timed, tail: [] }] });
           };
         }
-        if (m.t === "pcm") fake.pcm += m.pcm.length;
+        if (m.t === "pcm") {
+          fake.pcm += m.pcm.length;
+          reply({ t: "words", events: [], samples: m.pcm.length });
+        }
         if (m.t === "stop") reply({ t: "end", events: [{ type: "commit", words: [{ text: "done", start: 5, end: 6 }] }] });
       }
     };
@@ -159,4 +167,20 @@ test("CLI-216 CLI-217 stalled progress frees the button and permits retry", asyn
   expect(await page.evaluate(() => (window as any).fake.tracks)).toBe(0);
   await page.evaluate(() => { (window as any).fake.stall = false; });
   await start(page);
+});
+
+test("CLI-215 CLI-217 choose the session language without changing the page", async ({ page }) => {
+  await chat(page);
+  await button(page).click({ button: "right" });
+  await page.getByRole("button", { name: "Persian" }).click();
+  await start(page);
+  expect(await page.evaluate(() => (window as any).fake.lang)).toBe("fa");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("CLI-216 the admin can turn off dictation", async ({ page }) => {
+  await page.route("**/api/settings", route => route.fulfill({ json: { max_text_length: 4096, speech_enabled: false } }));
+  await page.goto("/@mofidbot");
+  await expect(box(page)).toBeVisible();
+  await expect(button(page)).toHaveCount(0);
 });

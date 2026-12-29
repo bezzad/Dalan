@@ -55,7 +55,8 @@ test("CLI-216 CLI-217 real streaming TinyASR, cache integrity, two languages and
       const engine = new Speech({ packMb: 40, loadSeconds: 90, waitSeconds: 10 });
       await engine.load(() => {});
       async function run(clip: string, pcm: Float32Array, lang: string, repeat = 1) {
-        const times: number[] = [];
+        const times: number[] = [], peakLag: number[] = [];
+        let lag = 0;
         let text = "", first = 0, audio = 0, worst = 0, failure = "";
         const session = engine.start(lang, (event: any) => {
           if (event.type === "partial" && (event.open.length || event.tail.length) && !first) first = audio;
@@ -63,18 +64,25 @@ test("CLI-216 CLI-217 real streaming TinyASR, cache integrity, two languages and
         }, (reason: Error) => { failure = reason.message; });
         for (let i = 0; i < repeat; i++) {
           const begin = performance.now();
+          let peak = 0;
           for (let j = 0; j < pcm.length; j += 640) {
             const piece = pcm.slice(j, j + 640);
-            audio += piece.length / 16;
+            const duration = piece.length / 16;
+            audio += duration;
             const start = performance.now();
             await session.push(piece);
-            worst = Math.max(worst, performance.now() - start);
+            const cost = performance.now() - start;
+            worst = Math.max(worst, cost);
+            // Backlog with packets arriving every 40 ms, carrying excess work into the next utterance.
+            lag = Math.max(0, lag - duration) + cost;
+            peak = Math.max(peak, lag);
           }
           times.push(Math.round(performance.now() - begin));
+          peakLag.push(Math.round(peak));
         }
         await session.finish();
         if (failure) throw Error(failure);
-        return { model, clip, lang, first: Math.round(first), text, audio: Math.round(audio), times, worst: Math.round(worst) };
+        return { model, clip, lang, first: Math.round(first), text, audio: Math.round(audio), times, peakLag, worst: Math.round(worst) };
       }
       results.push(await run("fa", fa, "fa"), await run("en", en, mono ? "fa" : "en"), await run("mixed", mixed, "fa"));
       if (!mono) results.push(await run("mixed", mixed, "en"), await run("long", en, "en", 16));
@@ -94,6 +102,7 @@ test("CLI-216 CLI-217 real streaming TinyASR, cache integrity, two languages and
   }
   const long = results.at(-1)!;
   expect(long.times.length).toBe(16);
+  expect(Math.max(...long.peakLag)).toBeLessThan(2000);
   expect(Math.max(...long.times)).toBeLessThan(long.audio / 16);
   expect(requests).toHaveLength(4); // one engine, VAD and two models
   const files = await page.evaluate(async () => {
@@ -117,4 +126,28 @@ test("CLI-216 CLI-217 real streaming TinyASR, cache integrity, two languages and
   });
   expect(requests).toHaveLength(5);
   expect(requests.at(-1)).toContain("/speech/en-fa.tzf.gz");
+});
+
+test("CLI-217 the real worklet captures 40 ms pieces of 16 kHz audio", async ({ page }) => {
+  await page.goto("/@mofidbot");
+  const sizes = await page.evaluate(async () => {
+    const context = new OfflineAudioContext(1, 48000, 48000);
+    await context.audioWorklet.addModule("/speech-mic.js");
+    const node = new AudioWorkletNode(context, "speech-mic");
+    const source = context.createOscillator();
+    source.connect(node);
+    node.connect(context.destination);
+    const pieces: number[] = [];
+    const got = new Promise<void>(resolve => {
+      node.port.onmessage = ({ data }) => {
+        if (data.some((v: number) => v !== 0)) pieces.push(data.length);
+        if (pieces.length === 25) resolve();
+      };
+    });
+    source.start();
+    await context.startRendering();
+    await got;
+    return pieces;
+  });
+  expect(sizes).toEqual(Array(25).fill(640));
 });
