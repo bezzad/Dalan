@@ -716,7 +716,6 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     replyBar,
     start,
     form,
-    recBar,
     keyboard,
     messageMenu);
 
