@@ -26,12 +26,6 @@ async function chat(page: Page, lang = "en", theme = "light") {
       const track = { stop: () => fake.tracks-- };
       return { getTracks: () => [track] };
     } } });
-    w.MediaRecorder = class extends EventTarget {
-      static isTypeSupported() { return true; }
-      state = "inactive";
-      start() { this.state = "recording"; }
-      stop() { this.state = "inactive"; this.dispatchEvent(new Event("stop")); }
-    };
     w.AudioContext = class {
       audioWorklet = { addModule: async () => {} };
       createMediaStreamSource() { return { connect() {} }; }
@@ -86,10 +80,7 @@ async function start(page: Page) {
 for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
   test(`CLI-215 CLI-184 live words and edits before Stop at 320px, ${lang} ${theme}`, async ({ page }) => {
     const sends = await chat(page, lang, theme);
-    const voice = page.locator("form.compose .mic");
-    await expect(voice).toBeVisible();
     await expect(button(page)).toHaveAccessibleName(lang === "en" ? /Dictate/ : /گفتار/);
-    expect(await button(page).locator("svg").innerHTML()).not.toBe(await voice.locator("svg").innerHTML());
     const row = await page.locator("form.compose > button:visible, form.compose textarea").evaluateAll(nodes =>
       nodes.map(n => { const r = n.getBoundingClientRect(); return r.y + r.height / 2; }));
     expect(Math.max(...row) - Math.min(...row)).toBeLessThanOrEqual(1);
@@ -147,7 +138,7 @@ for (const end of ["send", "hide", "leave"]) {
 }
 
 for (const lang of ["en", "fa"]) {
-  test(`CLI-215 CLI-116 one microphone, and Send stays with an empty box (${lang})`, async ({ page }) => {
+  test(`CLI-215 CLI-116 CLI-46 CLI-80 one microphone, and Send stays with an empty box (${lang})`, async ({ page }) => {
     const sends = await chat(page, lang);
     const send = page.locator("form.compose button[type=submit]");
     await expect(page.locator("form.compose .mic, .recording")).toHaveCount(0);

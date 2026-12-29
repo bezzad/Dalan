@@ -59,7 +59,7 @@ interface Capture {
   timer?: number;
 }
 
-export function dictation(box: HTMLTextAreaElement, language: Language, limits: FileLimits, error: HTMLElement, mic?: HTMLButtonElement) {
+export function dictation(box: HTMLTextAreaElement, language: Language, limits: FileLimits, error: HTMLElement) {
   const t = language.t.bind(language);
   const engine = new Speech(limits);
   const button = h("button", { type: "button", class: "dictate" });
@@ -78,7 +78,6 @@ export function dictation(box: HTMLTextAreaElement, language: Language, limits: 
   }
   function paint() {
     button.closest("main.chat")?.querySelectorAll<HTMLButtonElement>("button.transcribe").forEach(paintAudio);
-    if (mic) mic.disabled = blocked || !!run?.file;
     const on = !!run && !run.file && !preparing && !run.stopping;
     const busy = (preparing && !run?.file) || !!run?.stopping;
     button.disabled = blocked || busy || !!run?.file;
@@ -241,12 +240,11 @@ export function dictation(box: HTMLTextAreaElement, language: Language, limits: 
     if (run && !run.file) void stop();
     else void start();
   });
-  function audioButton(source: AudioSource | (() => void), output?: HTMLElement) {
+  function audioButton(source: AudioSource, output?: HTMLElement) {
     const control = h("button", { type: "button", class: "round transcribe" });
     paintAudio(control);
     bind(control, () => {
       if (run?.file?.control === control) cancel();
-      else if (typeof source === "function") source();
       else void transcribe(control, source, output);
     });
     return control;

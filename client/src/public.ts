@@ -74,7 +74,6 @@ const icons = {
   received: ["M2 12.5l4.5 4.5L16 7", "M10.5 16l1 1L21 7"],
   dictate: ["M3 9v6M7 5v14M11 8v8M15 3v18M19 7v10M22 10v4"],
   dictateStop: ["M5 5h14v14H5z"],
-  mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
   search: ["M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z", "M16 16l5 5"],
   // CLI-87: two diagonal arrows. CLI-89 and CLI-90: download, open in a new tab.
   expand: ["M14 4h6v6", "M20 4l-7 7", "M10 20H4v-6", "M4 20l7-7"],

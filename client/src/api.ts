@@ -684,10 +684,6 @@ export const api = {
   /** REL-28: the file is the body; its name and the caption go percent-encoded in headers. */
   sendFile: (botId: number, file: File, caption: string, replyTo?: number) => call<Message>("POST", `/api/bots/${botId}/files`, file,
     { "X-File-Name": encodeURIComponent(file.name), "X-Caption": encodeURIComponent(caption), ...replyHeader(replyTo) }),
-  /** REL-28 and CLI-46: a recorded voice with its length in seconds. */
-  sendVoice: (botId: number, voice: Blob, name: string, seconds: number, replyTo?: number, caption = "") => call<Message>("POST", `/api/bots/${botId}/files`, voice,
-    { "X-File-Name": encodeURIComponent(name), "X-Voice-Duration": String(seconds),
-      ...(caption ? { "X-Caption": encodeURIComponent(caption) } : {}), ...replyHeader(replyTo) }),
   /** REL-51 */
   setBotIcon: (botId: number, image: Blob) => call<unknown>("PUT", `/api/builder/bots/${botId}/icon`, image),
   removeBotIcon: (botId: number) => call<unknown>("DELETE", `/api/builder/bots/${botId}/icon`),
