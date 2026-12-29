@@ -18,9 +18,9 @@ The composer SHALL have a distinct, labelled dictation icon in both languages wh
 - **WHEN** a person sends, leaves or hides the chat
 - **THEN** the microphone stops and late results cannot change the box
 
-#### Scenario: One microphone
+#### Scenario: Voice remains separate
 - **WHEN** a bot chat opens with an empty box, in Persian or English
-- **THEN** the bar has the dictation button and Send, no record button and no record bar, and pressing Send sends nothing
+- **THEN** the only microphone is the dictation button, there is no record button or record bar, Send is shown and pressing it sends nothing
 
 ### Requirement: CLI-218 Transcribe an audio caption
 When speech is enabled, the client SHALL offer transcription on picked, pasted and dropped audio. Only a press SHALL start it. The editable caption SHALL show words during recognition, keep the user's typing and leave the original audio available for explicit Send.
@@ -28,6 +28,10 @@ When speech is enabled, the client SHALL offer transcription on picked, pasted a
 #### Scenario: An audio attachment
 - **WHEN** a person attaches audio by each route, requests transcription, edits the caption during recognition and sends
 - **THEN** the caption shows partial words before completion, retains edits and accompanies the unchanged file only after Send
+
+#### Scenario: A recording
+- **WHEN** a person attaches an audio file recorded earlier and chooses transcription
+- **THEN** the file waits with its editable transcript until the person sends it or cancels
 
 ## REMOVED Requirements
 
