@@ -30,3 +30,9 @@ First partial is the amount of audio fed before a live result. The test also tim
 ## Risks / Trade-offs
 
 Mobile memory or processing speed can limit dictation. Bound work and leave the visible draft on failure. Mixing languages in one turn may reduce accuracy. The app store exception leaves source and licence duties in place.
+
+## Release verification
+
+[Final CI](https://github.com/bezzad/Dalan/actions/runs/52480175682) reproduced the error rates above. Peak estimated delay in the long test was 351 ms on the first clip, 384 ms overall and 361 ms on the last. [UI evidence](https://github.com/bezzad/Dalan/actions/runs/52480175659) compares 6ff02138 with 816971b1.
+
+Site v1.454.0 served both WASM builds, Silero and en-fa from its own origin with the pinned sizes and SHA-256 values. The observed speech-worker.js SHA-256 was 39eacf207fa9b3a6e516f88fb9c6a3cc8865bd1f97a0a71ee87adccaf21138cb. The worker response allowed WASM and the page policy did not. No physical phone measurement.

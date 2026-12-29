@@ -7,5 +7,5 @@
 
 - [x] 2.1 Package verified speech files, notices and admin settings. Scope CSP to the worker.
 - [x] 2.2 Implement the streaming module, capture and composer integration. Document the API and UI.
-- [ ] 2.3 Review the full diff, checks and UI evidence, then merge.
-- [ ] 2.4 Verify deployed files and archive separately.
+- [x] 2.3 Review the full diff, checks and UI evidence, then merge.
+- [x] 2.4 Verify deployed files and archive separately.
