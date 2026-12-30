@@ -190,6 +190,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: tests
+      - name: Icon converter for the Relay integration tests
+        if: contains(matrix.projects, 'Dalan.Relay.Tests')
+        run: sudo apt-get update -q && sudo apt-get install -y librsvg2-bin
       - name: dotnet test (built once by the build job)
         run: |
           tar -xf tests.tar
@@ -257,6 +260,7 @@ jobs:
           bash tests/deploy/deploy_test.sh
           bash tests/deploy/agent_deploy_test.sh
           bash tests/deploy/setup_test.sh
+          RUNNER_ENVIRONMENT=${{ runner.environment }} bash tests/deploy/icon_unit_test.sh
           bash tests/deploy/backup_test.sh
           bash tests/deploy/drill_test.sh
           bash tests/deploy/pull_deploy_test.sh

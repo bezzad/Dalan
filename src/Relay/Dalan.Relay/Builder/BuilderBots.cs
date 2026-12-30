@@ -226,12 +226,15 @@ internal sealed partial class BuilderBots(
         if (!await MayChangeAsync(db, userId, botId, cancellationToken)) return BotNotFound();
 
         var at = time.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var hash = BotToken.Hash(BotToken.NewSecret());
         await db.Bots.Where(b => b.Id == botId).ExecuteUpdateAsync(set => set
             .SetProperty(b => b.DeletedAt, at)
             .SetProperty(b => b.SuspendedAt, b => b.SuspendedAt ?? at)
             .SetProperty(b => b.TokenHash, hash), cancellationToken);
         await db.Showcase.Where(e => e.BotId == botId).ExecuteDeleteAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM relay.button_icons WHERE bot_id = {botId}", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         suspendedBots.Set(botId, true);
         await audit.RecordAsync(userId, "bot.delete", BuilderEndpoints.BotTarget(botId), null, cancellationToken);
         return new BuilderAnswer(StatusCodes.Status200OK, new DeletedBotJson(botId, true));

@@ -208,6 +208,8 @@ internal static class BotApiEndpoints
 
         var styles = new List<List<string?>>();
         rows = [];
+        var icons = new List<List<string?>>();
+        var only = new List<List<bool>>();
         var anyStyle = false;
         foreach (var row in given)
         {
@@ -221,14 +223,27 @@ internal static class BotApiEndpoints
 
             var texts = new List<string>();
             var rowStyles = new List<string?>();
+            var rowIcons = new List<string?>();
+            var rowOnly = new List<bool>();
             foreach (var button in row)
             {
-                string? text, style = null;
+                string? text, style = null, icon = null;
+                var iconOnly = false;
                 if (button.ValueKind is JsonValueKind.String or JsonValueKind.Null) text = button.GetString();
                 else if (button.ValueKind == JsonValueKind.Object
                     && button.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String)
                 {
                     text = t.GetString();
+                    if (button.TryGetProperty("icon", out var name) && name.ValueKind != JsonValueKind.Null)
+                    {
+                        if (name.ValueKind != JsonValueKind.String) return false;
+                        icon = name.GetString();
+                    }
+                    if (button.TryGetProperty("icon_only", out var flag))
+                    {
+                        if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+                        iconOnly = flag.GetBoolean();
+                    }
                     if (button.TryGetProperty("style", out var s) && s.ValueKind != JsonValueKind.Null)
                     {
                         if (s.ValueKind != JsonValueKind.String) return false;
@@ -239,16 +254,20 @@ internal static class BotApiEndpoints
 
                 texts.Add(text!);
                 rowStyles.Add(style);
+                rowIcons.Add(icon);
+                rowOnly.Add(iconOnly);
                 anyStyle |= style is not null;
             }
 
             rows.Add(texts);
             styles.Add(rowStyles);
+            icons.Add(rowIcons);
+            only.Add(rowOnly);
         }
 
         options = new KeyboardOptions(
             request.ReplyKeyboardPersistent ?? false, request.ReplyKeyboardResize ?? false, request.ReplyKeyboardOneTime ?? false,
-            anyStyle ? styles : null);
+            anyStyle ? styles : null, icons, only);
         return true;
     }
 

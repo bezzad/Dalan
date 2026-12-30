@@ -9,7 +9,7 @@ mkdir -p "$bin" "$state" "$root"/{etc/sudoers.d,etc/dkimkeys,etc/systemd/system,
 
 # The setup folder as install.sh copies it: deploy/ plus a fake caddy binary.
 src="$tmp/dalan-setup"; mkdir "$src"
-cp "$deploy"/{setup.sh,backup.sh,restore.sh,drill.sh,Caddyfile,dalan.service,caddy.service,dalan-backup.service,dalan-backup.timer,dalan-backup.path,dalan-restore.path,dalan-restore.service,prune.sh,dalan-prune.path,dalan-prune.service,units.sh,dalan-units.path,dalan-units.service} "$src/"
+cp "$deploy"/{setup.sh,backup.sh,restore.sh,drill.sh,Caddyfile,dalan.service,dalan-icon.socket,dalan-icon@.service,caddy.service,dalan-backup.service,dalan-backup.timer,dalan-backup.path,dalan-restore.path,dalan-restore.service,prune.sh,dalan-prune.path,dalan-prune.service,units.sh,dalan-units.path,dalan-units.service} "$src/"
 cp "$deploy"/{wildcard-cert.sh,dalan-cert.service,dalan-cert.timer} "$src/"
 printf '#!/bin/sh\n' > "$src/caddy"; echo 'caddy 2.11.9' > "$src/caddy.version"
 echo 'ssh-ed25519 AAAA ci-deploy' > "$src/deploy.pub"
@@ -94,6 +94,12 @@ for unit in dalan-backup.path dalan-restore.path dalan-restore.service dalan-pru
 done
 grep -qF 'systemctl enable --now dalan-backup.timer dalan-backup.path dalan-restore.path dalan-prune.path' "$state/commands.log" || fail "path units not started"
 [ -x "$root/opt/dalan/tools/restore.sh" ] && [ -x "$root/opt/dalan/tools/prune.sh" ] || fail "restore.sh or prune.sh not installed"
+# Rule: OPS-30
+grep -q 'apt-get install .*librsvg2-bin' "$state/commands.log" || fail "librsvg2-bin not installed"
+for unit in dalan-icon.socket dalan-icon@.service; do
+  cmp -s "$deploy/$unit" "$root/etc/systemd/system/$unit" || fail "$unit not installed"
+done
+grep -q '^systemctl enable --now .*dalan-icon.socket' "$state/commands.log" || fail "icon socket not enabled"
 # Rule: OPS-27 setup installs the watcher that puts each deploy's units in place
 [ -x "$root/opt/dalan/tools/units.sh" ] && [ -f "$root/etc/systemd/system/dalan-units.path" ] && [ -f "$root/etc/systemd/system/dalan-units.service" ] || fail "units.sh or its units not installed"
 grep -qF 'systemctl enable --now dalan-units.path' "$state/commands.log" || fail "dalan-units.path not started"

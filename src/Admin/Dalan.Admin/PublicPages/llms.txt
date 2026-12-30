@@ -34,9 +34,26 @@ A user can delete one message or clear a chat. The chat stays and the bot can st
 
 A user message waits for the bot only a short time (`update_expiry_seconds` in {site}/api/public/settings); after that it is marked "not delivered". Keep the bot polling.
 
+## Named button icons (both bot APIs)
+
+Send these examples as JSON. Use a bot token for sending and a builder access key for uploading.
+
+Core `POST /v1/messages` with an inline button and a reply keyboard:
+
+    {"user_id":5,"text":"Menu","inline_keyboard":[[{"text":"Pull Requests","callback_data":"prs","icon":"github"}]],"reply_keyboard":[[{"text":"Refresh","icon":"refresh","icon_only":true},"Help"]]}
+
+Telegram-compatible `sendMessage` with either kind of `reply_markup`:
+
+    {"chat_id":5,"text":"Menu","reply_markup":{"inline_keyboard":[[{"text":"Refresh","callback_data":"r","icon":"refresh","icon_only":true}]]}}
+    {"chat_id":5,"text":"Menu","reply_markup":{"keyboard":[[{"text":"Pull Requests","icon":"github"},"Help"]]}}
+
+`icon` names a picture of this bot. `icon_only` defaults to false. Keep `text` even with `icon_only:true` for accessibility, missing pictures and the exact message a reply sends. Inline actions stay the same. You can edit just an inline icon. Unknown names are accepted and fall back to text. A malformed name or `icon_only:true` without a name gives 400. These are Dalan extensions. Use raw JSON if your library drops them. Telegram's `icon_custom_emoji_id` is ignored.
+
+Inline buttons retain these fields in responses and callbacks. The core reply keyboard returns rows of texts and, in `reply_keyboard_options`, matching rows such as `"icons":[["refresh",null]],"icon_only":[[true,false]]`. Unused fields are omitted. Messages store names, so replacement affects old buttons and renaming or deleting leaves the old text.
+
 ## Get an access key (for agents and the CLI)
 
-A person who is an approved builder logs in at {site}, opens "Account", and makes an access key in the "AI agents" part. The key starts with `dalan_`, is shown once, and expires. It can only create bots, rotate tokens and read bot status. It cannot read chats. Never put a key or a bot token in a repository.
+A person who is an approved builder logs in at {site}, opens "Account", and makes an access key in the "AI agents" part. The key starts with `dalan_`, is shown once, and expires. It can manage bots, including their button icons, rotate tokens and read bot status. It cannot read chats. Never put a key or a bot token in a repository.
 
 ## MCP server
 
@@ -75,6 +92,13 @@ Base {site}, header `Authorization: Bearer <access key>`:
 - `POST /api/builder/bots/<id>/token`: a new token; the old one stops at once
 - `GET /api/builder/bots/<id>`: one bot with `online`, `slow` (it answers late) and `last_seen`
 - `PUT /api/builder/bots/<id>/icon` with the image as the body (PNG, JPEG or WebP, small): sets the icon; `DELETE` removes it. `GET /api/bots/<id>/icon` shows it to anyone (use `?v=<icon_version>` for caching)
+
+Button icons use `/api/builder/bots/<id>/button-icons`. The owner or an authorized admin can use a session or builder key. Names are unique within a bot, 1–32 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit.
+
+- GET lists `version`, `max`, `max_kb` and `icons` with `name`, `tint`, `url`, `updated_at`. Defaults are 50 icons and 50 KB per file.
+- PUT `/github` with the raw SVG or PNG body adds an icon (201). Use `?tint=false` for original colours. By default the picture follows the button text colour. PUT `/github?replace=true` replaces its picture (200) and keeps the tint unless specified.
+- PATCH `/github` with `{"name":"gh","tint":false}` changes either or both. DELETE `/gh` removes the picture. Duplicate names or a full list return 409.
+- Use paths for lettering in SVG. Include a viewBox or dimensions and only local references. Scripts, linked images, fonts, text, filters and animation are unsupported. PNG inputs default to at most 1024 pixels per side. The server serves only the converted PNG. Retry a 429 after Retry-After or a 503 when the converter is available again.
 
 A bot username is 5 to 32 characters of a-z, 0-9 and _, starting with a letter.
 

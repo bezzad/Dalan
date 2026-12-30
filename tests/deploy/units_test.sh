@@ -10,7 +10,7 @@ mkdir -p "$staged" "$units" "$tools" "$tmp/bin"
 cat > "$tmp/bin/systemctl" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/systemctl.log"
-[ "\$1 \$2" != "is-enabled --quiet" ] || [ "\$3" = dalan-backup.timer ]
+[ "\$1 \$2" != "is-enabled --quiet" ] || [ "\$3" = dalan-backup.timer ] || [ "\$3" = dalan-icon.socket ]
 SH
 chmod +x "$tmp/bin/systemctl"
 export DALAN_ROOT="$root" SYSTEMCTL="$tmp/bin/systemctl"
@@ -47,3 +47,17 @@ grep -q 'dalan-cert.timer is not installed: run install.sh' "$tmp/out.log" || fa
 [ "$(cat "$units/dalan.service")" = "new dalan.service" ] || fail "a link was followed"
 [ "$(cat "$units/dalan-prune.path")" = "new dalan-prune.path" ] || fail "a file over 64 KB was taken"
 echo "PASS OPS-27 only listed names, only units already installed, never a link or a big file"
+
+# Rule: OPS-30
+for name in dalan-icon.socket dalan-icon@.service; do
+  echo old > "$units/$name"
+  echo new > "$staged/$name"
+done
+run
+for name in dalan-icon.socket dalan-icon@.service; do
+  cmp -s "$units/$name" "$staged/$name" || fail "$name not updated"
+done
+grep -qx 'daemon-reload' "$tmp/systemctl.log" || fail "changed converter did not reload systemd"
+grep -qx 'restart dalan-icon.socket' "$tmp/systemctl.log" || fail "icon socket not restarted"
+! grep -qE 'restart (dalan.service|dalan-icon@.service)' "$tmp/systemctl.log" || fail "restarted a service for an icon change"
+echo "PASS OPS-30 updated converter units and restarted the socket only"

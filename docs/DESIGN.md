@@ -511,6 +511,9 @@ None of these is planned work. They are recorded so the design does not block th
 | Rows per page in the admin screens | 100 | Assumed (milestone 8) |
 | Text setting length | 1,000 characters | Assumed (milestone 8) |
 | Bot description in the showcase | 512 characters | Assumed (milestone 9, like Telegram) |
+| Button icons per bot and upload size | 50 icons, 50 KB each | m404, Relay MaxButtonIcons and MaxButtonIconKb |
+| Button icon dimensions | PNG input up to 1024 px per side, output 128 × 128 px | ButtonIconMaxSide and ButtonIconPixels |
+| Button icon conversion | 200 uploads per user per hour, 2 simultaneous conversions, 8 s each for queue and conversion | ButtonIconUploadsPerHour, ButtonIconConversions and ButtonIconConvertSeconds |
 | Showcase icon | 100 KB, PNG, JPEG or WebP | Assumed (milestone 9) |
 | Showcase categories | games, tools, education, news, shopping, other | Assumed (milestone 9) |
 | Bots per showcase page | 50 | Assumed (milestone 9) |

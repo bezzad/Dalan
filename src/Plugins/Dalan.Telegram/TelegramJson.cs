@@ -176,11 +176,12 @@ internal sealed record TelegramFileJson(string FileId, string FileUniqueId, long
 internal sealed record InlineMarkupJson(List<List<InlineButtonJson>> InlineKeyboard)
 {
     public static InlineMarkupJson Of(List<List<InlineButton>> rows) =>
-        new(rows.ConvertAll(row => row.ConvertAll(b => new InlineButtonJson(b.Text, b.CallbackData, b.Url, b.Style, b.SwitchQuery))));
+        new(rows.ConvertAll(row => row.ConvertAll(b => new InlineButtonJson(b.Text, b.CallbackData, b.Url, b.Style, b.SwitchQuery, b.Icon, b.IconOnly))));
 }
 
 /// <summary>TG-14: a switch button comes back as switch_inline_query_current_chat, what it does in Dalan.</summary>
-internal sealed record InlineButtonJson(string Text, string? CallbackData, string? Url, string? Style = null, string? SwitchInlineQueryCurrentChat = null);
+internal sealed record InlineButtonJson(string Text, string? CallbackData, string? Url, string? Style = null, string? SwitchInlineQueryCurrentChat = null,
+    string? Icon = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IconOnly = false);
 
 internal sealed record CommandJson(string Command, string Description);
 

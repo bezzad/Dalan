@@ -1,6 +1,7 @@
 using Dalan.Relay.BotApi;
 using Dalan.Relay.Bots;
 using Dalan.Relay.Buttons;
+using Dalan.Relay.ButtonIcons;
 using Dalan.Relay.Builder;
 using Dalan.Relay.Chats;
 using Dalan.Relay.Data;
@@ -40,6 +41,8 @@ internal static class ClientApiEndpoints
         bot.MapGet("/commands", GetCommandsAsync);
         bot.MapPost("/read", ReadAsync);
         bot.MapGet("/status", StatusAsync);
+        bot.MapGet("/button-icons", ButtonIconEndpoints.ChatAsync);
+        endpoints.MapGet("/button-icons/{botId:long}/{key}.png", ButtonIconEndpoints.PictureAsync);
         bot.MapGet("/qr", BotQr.GetAsync);
         bot.MapDelete("/chat", DeleteChatAsync);
         api.MapBotPasskeys();
@@ -243,11 +246,12 @@ internal static class ClientApiEndpoints
     private static async Task<IResult> StatusAsync(long botId, HttpContext http, IDbContextFactory<RelayDb> dbFactory, BotPresence presence)
     {
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
-        var bot = await db.Bots.Where(b => b.Id == botId).Select(b => new { b.LastSeenAt }).FirstOrDefaultAsync(http.RequestAborted);
+        var bot = await db.Bots.Where(b => b.Id == botId).Select(b => new { b.LastSeenAt, b.SuspendedAt, b.ButtonIconsVersion, b.Private, b.OwnerUserId }).FirstOrDefaultAsync(http.RequestAborted);
         if (bot is null) return BotNotFound();
 
         var status = presence.Of(botId, bot.LastSeenAt);
-        return ApiJson.Ok(new StatusJson(status.Online, status.Slow, status.LastSeen));
+        return ApiJson.Ok(new StatusJson(status.Online, status.Slow, status.LastSeen,
+            bot.SuspendedAt is null && (!bot.Private || bot.OwnerUserId == ClientApiFilter.UserId(http)) ? bot.ButtonIconsVersion : 0));
     }
 
     /// <summary>REL-26: the bot's command menu.</summary>

@@ -56,7 +56,7 @@ step rules 'bash scripts/check-rules.sh && bash tests/scripts/check_rules_test.s
   bash tests/delivery/install_script_test.sh && bash tests/delivery/sign_agent_test.sh && bash tests/delivery/keep_bridge_test.sh && bash tests/delivery/pr_merge_test.sh &&
   bash tests/delivery/console_freeze_test.sh && bash scripts/console-freeze.sh'
 # The agent release (GitHub only, with the secret) also signs the agent files with scripts/sign-agent.sh (DEL-11).
-step deploy-scripts 'bash tests/deploy/deploy_test.sh && bash tests/deploy/agent_deploy_test.sh && bash tests/deploy/setup_test.sh && bash tests/deploy/backup_test.sh &&
+step deploy-scripts 'bash tests/deploy/deploy_test.sh && bash tests/deploy/agent_deploy_test.sh && bash tests/deploy/setup_test.sh && bash tests/deploy/icon_unit_test.sh && bash tests/deploy/backup_test.sh &&
   bash tests/deploy/drill_test.sh && bash tests/deploy/pull_deploy_test.sh && bash tests/deploy/units_test.sh && bash tests/deploy/wildcard_cert_test.sh &&
   bash tests/deploy/server_setup_test.sh && bash tests/deploy/server_move_test.sh'
 step proxy 'bash tests/proxy/caddy_test.sh'

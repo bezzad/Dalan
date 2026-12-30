@@ -37,6 +37,9 @@ export function selectVisualCases(paths, area = "auto") {
 
   const cases = new Set();
   for (const path of paths) {
+    if (path === "client/src/settings/topics.ts" || path === "src/Admin/Dalan.Admin/Settings/settings.json") {
+      cases.add("admin-settings-button-icons");
+    }
     if (path === "client/src/i18n.ts") {
       for (const area of ["dashboard", "auth", "chat", "support", "guides"]) {
         casesByArea[area].forEach(name => cases.add(name));

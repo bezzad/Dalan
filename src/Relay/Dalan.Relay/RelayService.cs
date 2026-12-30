@@ -3,6 +3,7 @@ using Dalan.Relay.BotApi;
 using Dalan.Relay.Bots;
 using Dalan.Relay.Builder;
 using Dalan.Relay.Buttons;
+using Dalan.Relay.ButtonIcons;
 using Dalan.Relay.Chats;
 using Dalan.Relay.ClientApi;
 using Dalan.Relay.Contracts;
@@ -44,6 +45,8 @@ public static class RelayService
         services.AddSingleton<BotRegistry>();
         services.AddSingleton<BotIcons>();
         services.AddSingleton<BuilderBots>();
+        services.AddSingleton<ButtonIconStore>();
+        services.AddSingleton<IconConverter>();
         services.AddSingleton<NewBotNotice>();
         services.AddMcpDoor();
         services.AddSingleton<SuspendedBots>();

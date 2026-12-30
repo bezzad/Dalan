@@ -452,9 +452,25 @@ public sealed class ChatService(
     private bool IsValid(List<List<string>>? keyboard, KeyboardOptions? keyboardOptions) =>
         keyboard is null
         || (IsValidShape(keyboard, text => text is not null && IsValidText(text))
+            && ValidIcons(keyboard, keyboardOptions)
             && (keyboardOptions?.Styles is not { } styles
                 || (styles.Count == keyboard.Count
                     && styles.Select((row, i) => row is not null && row.Count == keyboard[i].Count && row.TrueForAll(IsValidStyle)).All(ok => ok))));
+
+    private static bool ValidIcons(List<List<string>> rows, KeyboardOptions? options)
+    {
+        var icons = options?.Icons;
+        var only = options?.IconOnly;
+        if (icons is null && only is null) return true;
+        if (icons?.Count != rows.Count || (only is not null && only.Count != rows.Count)) return false;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (icons[i]?.Count != rows[i].Count || (only is not null && only[i]?.Count != rows[i].Count)) return false;
+            for (var j = 0; j < rows[i].Count; j++)
+                if (!ButtonIconName.Valid(icons[i][j], only?[i][j] == true)) return false;
+        }
+        return true;
+    }
 
     /// <summary>REL-17, REL-20: no style, or one of the three the clients know.</summary>
     internal static bool IsValidStyle(string? style) => style is null or "success" or "danger" or "primary";
@@ -466,6 +482,7 @@ public sealed class ChatService(
 
         var limits = options.CurrentValue;
         return IsValidShape(keyboard, button => button is not null && IsValidText(button.Text) && IsValidStyle(button.Style)
+            && ButtonIconName.Valid(button.Icon, button.IconOnly)
             && (button.CallbackData, button.Url, button.SwitchQuery) switch
             {
                 ({ } data, null, null) => Encoding.UTF8.GetByteCount(data) is var bytes && bytes > 0 && bytes <= limits.MaxCallbackDataBytes,

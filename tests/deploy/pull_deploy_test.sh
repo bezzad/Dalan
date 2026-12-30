@@ -47,6 +47,7 @@ cp -r "$1" "$DEPLOY_DIR/releases/$2"
 SH
 commit() { echo "$1" > "$work/state"; git -C "$work" add -A; git -C "$work" -c user.name=t -c user.email=t@t commit -qm "$1"; }
 deploys() { wc -l < "$DEPLOY_DIR/deploys.log"; }
+echo socket > "$work/deploy/dalan-icon.socket"
 commit ok
 git clone -q --bare "$work" "$DALAN_REPO"
 version=$(git -C "$work" rev-parse HEAD | cut -c1-12)
@@ -65,6 +66,7 @@ echo "PASS OPS-16 DEL-08 the server builds and deploys a new main once, with the
 # Rule: OPS-27 a deploy stages its units and tools for dalan-units.path
 [ "$(cat "$DEPLOY_DIR/staged/stamp")" = "$version" ] || fail "no stamp of $version in staged/"
 cmp -s "$work/deploy/deploy.sh" "$DEPLOY_DIR/staged/deploy.sh" || fail "the commit's deploy/ scripts are not staged"
+cmp -s "$work/deploy/dalan-icon.socket" "$DEPLOY_DIR/staged/dalan-icon.socket" || fail "icon socket not staged"
 echo "PASS OPS-27 a deploy stages the commit's units and tools, then writes the stamp"
 
 # Rule: OPS-23 the build starts no build server that stays in memory

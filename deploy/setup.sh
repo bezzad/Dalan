@@ -36,7 +36,7 @@ apt-get update -q
 icu=$(apt-cache search --names-only '^libicu[0-9]+$' | awk '{ print $1 }' | sort -V | tail -n 1)
 # Postfix asks questions while it installs; these are the answers.
 printf 'postfix postfix/main_mailer_type select Internet Site\npostfix postfix/mailname string %s\n' "$site" | debconf-set-selections
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql curl rsync nftables openssl $icu postfix opendkim opendkim-tools $build_packages
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql curl rsync nftables openssl librsvg2-bin librsvg2-2 $icu postfix opendkim opendkim-tools $build_packages
 
 swap_mb="${SWAP_MB:-2048}"
 memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${MEMINFO:-/proc/meminfo}")
@@ -216,11 +216,16 @@ printf 'DALAN_SITE_DOMAIN=%s\nDALAN_API_DOMAIN=%s\nDALAN_TUNNEL_DOMAIN=%s\nAdmin
 chmod 644 "$domains_file"
 rm -f "$root/etc/dalan/caddy.env"
 install -m 755 "$here/backup.sh" "$here/restore.sh" "$here/prune.sh" "$here/drill.sh" "$here/units.sh" "$root/opt/dalan/tools/"
-for unit in dalan.service caddy.service dalan-backup.service dalan-backup.timer dalan-backup.path dalan-restore.path dalan-restore.service dalan-prune.path dalan-prune.service dalan-units.path dalan-units.service; do
+# OPS-30: no dependency from dalan.service. A machine without the converter can still serve chats.
+icon_socket_changed=false
+cmp -s "$here/dalan-icon.socket" "$root/etc/systemd/system/dalan-icon.socket" || icon_socket_changed=true
+for unit in dalan.service dalan-icon.socket dalan-icon@.service caddy.service dalan-backup.service dalan-backup.timer dalan-backup.path dalan-restore.path dalan-restore.service dalan-prune.path dalan-prune.service dalan-units.path dalan-units.service; do
   install -m 644 "$here/$unit" "$root/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
 systemctl enable dalan.service
+if $icon_socket_changed; then systemctl try-restart dalan-icon.socket; fi
+systemctl enable --now dalan-icon.socket
 systemctl enable --now dalan-backup.timer dalan-backup.path dalan-restore.path dalan-prune.path
 # OPS-27: each deploy brings its own units and root tools.
 systemctl enable --now dalan-units.path

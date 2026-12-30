@@ -1,0 +1,36 @@
+[Unit]
+Description=Draw one Dalan button icon
+CollectMode=inactive-or-failed
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/rsvg-convert --format=png
+StandardInput=socket
+StandardOutput=socket
+# Do not put parser diagnostics containing uploaded data in the journal.
+StandardError=null
+DynamicUser=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+InaccessiblePaths=-/etc/dalan -/var/lib/dalan -/var/backups/dalan -/opt/dalan
+ReadOnlyPaths=/tmp /var/tmp
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+LimitCPU=4
+LimitCORE=0
+RuntimeMaxSec=5
+TimeoutStopSec=500ms
+MemoryMax=256M
+MemorySwapMax=0
+TasksMax=16
+OOMScoreAdjust=900
