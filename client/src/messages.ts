@@ -112,7 +112,7 @@ export function merge(list: readonly Message[], incoming: readonly Message[]): M
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-/** CLI-07: the buttons under the input come from the newest bot message that carries a keyboard. */
+/** CLI-07: the buttons under the input come from the newest bot message that carries a keyboard; give it the list with the deleted stubs. */
 export function currentKeyboard(list: readonly Message[]): string[][] {
   return replyKeyboard(list)?.rows.map(row => row.map(button => button.text)) ?? [];
 }
@@ -132,7 +132,8 @@ export interface ReplyKeyboard {
 export function replyKeyboard(list: readonly Message[]): ReplyKeyboard | null {
   for (let i = list.length - 1; i >= 0; i--) {
     const message = list[i]!;
-    if (message.from !== "bot" || message.deleted || !message.reply_keyboard) continue;
+    // REL-74, REL-75: a deleted message that still carries one counts: it is the bot's control, not a message.
+    if (message.from !== "bot" || !message.reply_keyboard) continue;
     if (message.reply_keyboard.length === 0) return null;
     const options = message.reply_keyboard_options ?? {};
     return {
@@ -409,18 +410,78 @@ export class Chat {
   reachedStart = false;
   /** Set when the chat is opened. Live messages for a chat that was never opened are dropped: opening loads them. */
   opened = false;
+  /** CLI-226: no message with a lower id exists any more. */
+  private floor = 0;
+  /** CLI-226: ids of deleted messages. No other copy of one shows again, whatever its version or its order. */
+  private readonly gone = new Set<number>();
 
   /** CLI-05: what the screen shows. */
   get visible(): Message[] {
     return this.messages.filter(message => !message.deleted);
   }
 
+  /** CLI-226: false for a copy of a message that was deleted or cleared; a deleted stub itself is kept. */
+  private alive(message: Message): boolean {
+    return message.id >= this.floor && (message.deleted === true || !this.gone.has(message.id));
+  }
+
+  /** CLI-226: notes the deletions of `incoming` and gives what may still show. */
+  private accept(incoming: readonly Message[]): Message[] {
+    for (const message of incoming) {
+      if (message.cleared) this.clearTo(message.id);
+      else if (message.deleted) this.gone.add(message.id);
+    }
+    return incoming.filter(message => this.alive(message));
+  }
+
+  /** CLI-226, REL-16: every message below this id is gone from the server. */
+  raiseFloor(floor: number): void {
+    this.floor = Math.max(this.floor, floor);
+    this.dropGone();
+  }
+
+  /** CLI-226, REL-75: this message and every one before it are gone. */
+  clearTo(id: number): void {
+    this.gone.add(id);
+    // Nothing is left between the cleared part and the loaded messages.
+    if (this.messages[0] && this.messages[0].id <= id + 1) this.reachedStart = true;
+    this.raiseFloor(id);
+  }
+
+  /** CLI-224: the server says this message is not there any more (`message_not_found`). */
+  remove(id: number): void {
+    this.gone.add(id);
+    this.dropGone();
+  }
+
+  private dropGone(): void {
+    // The list reaches the lowest id there is, so there is nothing older to load.
+    if (this.messages[0] && this.messages[0].id <= this.floor) this.reachedStart = true;
+    this.messages = this.messages.filter(message => this.alive(message));
+    if (this.pinned && !this.alive(this.pinned)) this.pinned = null;
+  }
+
+  /** CLI-06, CLI-14: the first page, with the pinned message, which may be older than the page. */
+  start(page: Page): void {
+    this.raiseFloor(page.oldest ?? 0);
+    this.pinned = page.pinned && this.alive(page.pinned) ? page.pinned : null;
+    this.add(page.messages);
+  }
+
+  /** The page before the oldest message that is here. */
+  addOlder(page: readonly Message[]): void {
+    this.messages = merge(this.messages, this.accept(page));
+    this.dropGone();
+    for (const message of page) this.version = Math.max(this.version, message.version);
+  }
+
   add(incoming: readonly Message[]): void {
+    const kept = this.accept(incoming);
     const oldest = this.messages[0]?.id;
     const known = new Map(this.messages.map(message => [message.id, message.version]));
     const fresh: Message[] = [];
-    for (const message of incoming) {
-      this.version = Math.max(this.version, message.version);
+    for (const message of incoming) this.version = Math.max(this.version, message.version);
+    for (const message of kept) {
       if ((known.get(message.id) ?? -1) > message.version) continue;
 
       this.track(message);
@@ -428,6 +489,7 @@ export class Chat {
       if (this.reachedStart || oldest === undefined || message.id >= oldest || known.has(message.id)) fresh.push(message);
     }
     this.messages = merge(this.messages, fresh);
+    this.dropGone();
   }
 
   /** CLI-14: a pinned message becomes the bar; the bar's message unpinned or deleted clears it. */
@@ -468,8 +530,7 @@ export class Chats {
     try {
       const page = await this.load(botId, {});
       chat.reachedStart = page.messages.length < this.pageSize;
-      chat.pinned = page.pinned;
-      chat.add(page.messages);
+      chat.start(page);
     } catch (error) {
       chat.opened = false;
       throw error;
@@ -477,10 +538,17 @@ export class Chats {
     return chat;
   }
 
-  /** A message from the live stream, or the answer to a send. */
+  /** A message from the live stream, or the answer to a send, a delete (REL-74) or a clear (REL-75). */
   receive(botId: number, message: Message | Cleared): void {
     const chat = this.of(botId);
-    if (chat.opened) chat.add([message as Message]);
+    if (!chat.opened) return;
+    if ("version" in message) chat.add([message]);
+    else chat.clearTo(message.id);
+  }
+
+  /** CLI-224: a delete was answered `message_not_found`: the message leaves the screen too. */
+  remove(botId: number, messageId: number): void {
+    this.of(botId).remove(messageId);
   }
 
   /**
@@ -492,10 +560,11 @@ export class Chats {
       const chat = this.of(botId);
       let after = chat.version;
       for (;;) {
-        const page = (await this.load(botId, { after })).messages;
-        chat.add(page);
-        if (page.length < this.pageSize) return;
-        after = Math.max(...page.map(message => message.version));
+        const page = await this.load(botId, { after });
+        chat.raiseFloor(page.oldest ?? 0);
+        chat.add(page.messages);
+        if (page.messages.length < this.pageSize) return;
+        after = Math.max(...page.messages.map(message => message.version));
       }
     }));
   }
@@ -514,9 +583,9 @@ export class Chats {
     const oldest = chat.messages[0];
     if (!oldest || chat.reachedStart) return;
 
-    const page = (await this.load(botId, { before: oldest.id })).messages;
-    chat.reachedStart = page.length < this.pageSize;
-    chat.messages = merge(chat.messages, page);
-    for (const message of page) chat.version = Math.max(chat.version, message.version);
+    const page = await this.load(botId, { before: oldest.id });
+    if (page.messages.length < this.pageSize) chat.reachedStart = true;
+    chat.raiseFloor(page.oldest ?? 0);
+    chat.addOlder(page.messages);
   }
 }

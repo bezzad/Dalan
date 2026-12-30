@@ -3,7 +3,7 @@ import { adminListQuery } from "./adminTables.ts";
 import type { LoginMode } from "./loginGuide.ts";
 import type { PolicyValues } from "./oauthPolicy.ts";
 import { createCaller } from "./caller.ts";
-import type { Message, Page } from "./messages.ts";
+import type { Cleared, Message, Page } from "./messages.ts";
 import type { PublicNumbers, ShowcaseBot, ShownPicture } from "./pages.ts";
 import type { BuilderBot, BuilderState, NewToken, Setting } from "./panels.ts";
 
@@ -682,6 +682,10 @@ export const api = {
     const query = new URLSearchParams(Object.entries(range).map(([name, value]) => [name, String(value)]));
     return call<Page>("GET", `/api/bots/${botId}/messages?${query}`);
   },
+  /** REL-74: deletes one message for the user and the bot; the answer is its stub, for `chats.receive`. */
+  deleteMessage: (botId: number, messageId: number) => call<Message>("DELETE", `/api/bots/${botId}/messages/${messageId}`),
+  /** REL-75: removes every message up to this id; the chat stays. The answer goes to `chats.receive`. */
+  clearMessages: (botId: number, upTo: number) => call<Message | Cleared>("DELETE", `/api/bots/${botId}/messages?up_to=${upTo}`),
   /** REL-28: the file is the body; its name and the caption go percent-encoded in headers. */
   sendFile: (botId: number, file: File, caption: string, replyTo?: number) => call<Message>("POST", `/api/bots/${botId}/files`, file,
     { "X-File-Name": encodeURIComponent(file.name), "X-Caption": encodeURIComponent(caption), ...replyHeader(replyTo) }),
