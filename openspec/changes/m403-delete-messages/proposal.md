@@ -1,10 +1,5 @@
 # m403: a user deletes a message, or clears a bot chat
 
-Status: plan only
-
-Built so far: the server, the queue, the sync and the client's message store (tasks 2.x and 3.2). The line above stays until the screens
-(CLI-224, CLI-225) have their tests; the PR of the screens removes it.
-
 ## Why
 A bot can delete a message (REL-24, TG-17). The user cannot. The owner wants two things in a bot chat (2026-12-30): delete one
 chosen message, and clear every message of the chat, from both sides, without losing the chat or the link with the bot.
