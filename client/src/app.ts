@@ -10,6 +10,8 @@ export interface App {
   user: User;
   auth: AuthSettings;
   chats: Chats;
+  buttonIcons: import("./buttonIcons.ts").ButtonIcons;
+  openedBots: Map<string, Awaited<ReturnType<typeof import("./api.ts").api.findBot>>>;
   maxTextLength: number;
   maxFileSizeMb: number;
   speech?: import("./speech-file.ts").FileLimits;

@@ -257,6 +257,20 @@ button.pinned[hidden] { display: none; }
 .messages audio { max-width: 100%; }
 .messages a:not(.button) { color: var(--brand); text-decoration: underline; overflow-wrap: anywhere; }
 .row.inline > button, .row.inline > a.button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 8px; overflow-wrap: anywhere; }
+/* CLI-229, CLI-230: inline-start follows each native button's dir=auto. */
+.button-icon {
+  flex: none;
+  inline-size: var(--button-icon);
+  block-size: var(--button-icon);
+  object-fit: contain;
+}
+.button-icon.icon-mask { background: currentColor; mask: center / contain no-repeat; }
+.button-icon.alone { inline-size: var(--button-icon-alone); block-size: var(--button-icon-alone); }
+.messages img.button-icon { border-radius: 0; max-width: none; }
+.button-label { min-inline-size: 0; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .button-icon.icon-mask { forced-color-adjust: none; background-color: ButtonText; }
+}
 /* CLI-13: Telegram's small ↗ at the top end corner of a link button. */
 .row.inline > a.button { position: relative; }
 .link-mark { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; font-size: 11px; line-height: 1; }
@@ -626,7 +640,7 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
   background: var(--surface); color: var(--text);
   border: 1px solid var(--control-line); border-radius: var(--control-radius);
 }
-.icon-sample > * { inline-size: 24px; block-size: 24px; }
+.icon-sample > * { inline-size: var(--button-icon-alone); block-size: var(--button-icon-alone); }
 .icon-sample .icon-mask { background: currentColor; mask: center / contain no-repeat; }
 .button-icons .icon-heading { align-items: center; }
 .button-icons > .icon-heading { justify-content: space-between; }

@@ -2,7 +2,7 @@ Read `design.md` first: sections 3 to 6 are the contract. `test-plan.md` says wh
 same time, each in its own worktree. Part 5 can use a fake server until part 3 is merged.
 
 ## 1. Before the work
-- [ ] 1.1 Check the milestone number and rule IDs again on fresh main; remove `Status: plan only` from the proposal
+- [x] 1.1 Check the milestone number and rule IDs again on fresh main; remove `Status: plan only` from the proposal
 
 ## 2. Buttons (`src/Relay`, `src/Plugins/Dalan.Telegram`)
 - [x] 2.1 Failing tests for REL-79, REL-17, REL-20, REL-80 (unknown name), TG-31, TG-08, TG-14, and the old JSON byte for byte
@@ -24,13 +24,13 @@ same time, each in its own worktree. Part 5 can use a fake server until part 3 i
 - [x] 4.4 Check the open security fixes of `librsvg2-bin` in the server's Ubuntu version
 
 ## 5. Client (`client/`, `ui/`)
-- [ ] 5.1 Failing tests for CLI-227 to CLI-231
-- [ ] 5.2 List, loading and saved pictures; `sw.js`; logout (CLI-231)
-- [ ] 5.3 One button face for both keyboards (CLI-229, CLI-230)
+- [x] 5.1 Failing tests for CLI-227 to CLI-231
+- [x] 5.2 List, loading and saved pictures; `sw.js`; logout (CLI-231)
+- [x] 5.3 One button face for both keyboards (CLI-229, CLI-230)
 - [x] 5.4 The card and the form on the bot's page (CLI-227, CLI-228)
-- [ ] 5.5 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with the alignment; examples in the Development gallery
+- [x] 5.5 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with the alignment; examples in the Development gallery
 
 ## 6. Finish
-- [ ] 6.1 docs/UI.md (icon on a button, the card, tokens), docs/PAGES.md (bot's page), docs/ARCHITECTURE.md (decisions log: names in messages, the converter), docs/DESIGN.md section 18 (settings), docs/SERVER.md (the units), docs/TESTING.md if CI changes, `llms.txt` (both doors)
+- [x] 6.1 docs/UI.md (icon on a button, the card, tokens), docs/PAGES.md (bot's page), docs/ARCHITECTURE.md (decisions log: names in messages, the converter), docs/DESIGN.md section 18 (settings), docs/SERVER.md (the units), docs/TESTING.md if CI changes, `llms.txt` (both doors)
 - [ ] 6.2 CI and `ui-test` read, reviewed, merged; `server-setup` ended green; the live checks of `test-plan.md` section 5
 - [ ] 6.3 Archive this change

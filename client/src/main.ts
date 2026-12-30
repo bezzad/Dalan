@@ -3,6 +3,7 @@ import { ApiError, api, type AuthSettings, type User } from "./api.ts";
 import { loginErrorText, type App, type Screen } from "./app.ts";
 import { Backoff } from "./backoff.ts";
 import { draftSettings, localDraft } from "./localDraft.ts";
+import { ButtonIcons, clearIconCache } from "./buttonIcons.ts";
 import { chatScreen } from "./chat.ts";
 import { Connection } from "./connection.ts";
 import { Consent, cookieNotice, showsNotice } from "./consent.ts";
@@ -101,6 +102,8 @@ function show(element: HTMLElement): void {
 function showLogin(asked?: unknown): void {
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
   Drafts.clearAll(localStorage);
+  app?.buttonIcons.clear();
+  app?.openedBots.clear();
   closeSpeech(); // CLI-222
   screen?.dispose?.("logout");
   // CLI-172: used as a click or callback handler, it gets an event; that is no error.
@@ -283,6 +286,8 @@ async function enter(user: User): Promise<void> {
     user,
     auth: await authSettings(),
     chats: new Chats(api.messages, settings.sync_page_size),
+    buttonIcons: new ButtonIcons(api.buttonIcons),
+    openedBots: new Map(),
     maxTextLength: settings.max_text_length,
     maxFileSizeMb: settings.max_file_size_mb,
     speech: settings.speech_enabled ? {
@@ -332,6 +337,7 @@ function fail(error: unknown): void {
     if (app) showLogin();
     else {
       Drafts.clearAll(localStorage);
+      void clearIconCache();
       guest();
     }
   } else {

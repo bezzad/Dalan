@@ -22,7 +22,7 @@ test("explicit area scopes shared CSS and multiple feature changes combine", () 
   assert.deepEqual(selectVisualCases(["client/public/app.css"], "dashboard"),
     ["dashboard-apps", "dashboard-preferences", "admin-users", "admin-settings", "admin-settings-topic", "admin-settings-chips"]);
   assert.deepEqual(selectVisualCases(["client/src/login.ts", "client/src/chat.ts"]),
-    ["authorize", "chat", "chat-clear", "chat-cleared", "chat-delete", "chat-details", "chat-menu", "chat-offline", "login"]);
+    ["authorize", "chat", "chat-clear", "chat-cleared", "chat-delete", "chat-details", "chat-icons", "chat-menu", "chat-offline", "login"]);
   assert.throws(() => selectVisualCases([], "typo"), /Unknown UI area/);
 });
 

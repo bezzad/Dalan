@@ -14,7 +14,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:4173", trace: "off" },
   webServer: { command: "node ../../scripts/speech-pack.mjs --compare && node server.mjs", timeout: 240_000, url: "http://localhost:4173/harness.html", reuseExistingServer: false },
   projects: [
-    { name: "webkit", testMatch: ["dictation.spec.ts", "dictation-offline.spec.ts", "transcription.spec.ts", "ownerIcons.spec.ts"], use: { ...devices["Desktop Safari"] } },
+    { name: "webkit", testMatch: ["dictation.spec.ts", "dictation-offline.spec.ts", "transcription.spec.ts", "ownerIcons.spec.ts", "buttonIcons.spec.ts"], use: { ...devices["Desktop Safari"] } },
     { name: "chromium", testIgnore: ["ui-baseline.spec.ts", "speech.spec.ts"], use: chromium },
     // CLI-217 measures speed, so it runs alone after the others: beside them it shared the processor and failed at random.
     { name: "speed", testMatch: "speech.spec.ts", dependencies: ["webkit", "chromium"], use: chromium },

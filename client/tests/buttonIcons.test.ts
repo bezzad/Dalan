@@ -23,3 +23,33 @@ test("CLI-228 the suggested name is a valid bot key, custom names must already m
   for (const name of ["", "GitHub", "-test", "_x", "a b", "a/2", "a".repeat(33)]) assert.ok(!validName(name));
   assert.ok(validName("a_2-3"));
 });
+
+import { ButtonIcons } from "../src/buttonIcons.ts";
+
+test("CLI-231 lazy, bounded and bot-scoped even while old pictures are in flight", async () => {
+  const urls: string[] = [];
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const icons = Array.from({ length: 8 }, (_, i) => ({
+    name: String(i), tint: true, url: "/button-icons/4/" + String(i).repeat(22) + ".png",
+  }));
+  let version = 1;
+  let lists = 0;
+  const store = new ButtonIcons(async () => { lists++; return { version, icons: version === 1 ? icons : [] }; },
+    async url => { urls.push(url); await wait; return {} as HTMLImageElement; });
+  await store.refresh(4);
+  await store.refresh(4, 1);
+  await store.refresh(5);
+  assert.equal(lists, 2);
+  assert.equal(urls.length, 0);
+  assert.equal(store.get(5, "0"), undefined);
+  for (let n = 0; n < 30; n++) store.get(4, "0");
+  for (let n = 1; n < 7; n++) store.get(4, String(n));
+  assert.deepEqual(urls, icons.slice(0, 4).map(i => i.url));
+  version++;
+  await store.refresh(4, version);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(urls.length, 4);
+  assert.equal(store.get(4, "0"), undefined);
+});

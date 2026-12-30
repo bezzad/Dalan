@@ -9,10 +9,13 @@ import type { BuilderBot, BuilderState, NewToken, Setting } from "./panels.ts";
 
 export { ApiError } from "./caller.ts";
 
-export interface OwnerIcon {
+export interface ButtonIcon {
   name: string;
   tint: boolean;
   url: string;
+}
+
+export interface OwnerIcon extends ButtonIcon {
   updated_at: string;
 }
 
@@ -345,6 +348,7 @@ export interface Bot {
 
 /** REL-33: is the bot's home computer on? */
 export interface BotStatus {
+  button_icons_version?: number;
   online: boolean;
   /** REL-33: online, but it answers late. */
   slow: boolean;
@@ -723,6 +727,7 @@ export const api = {
     call<{ id: string }>("POST", `/api/bots/${botId}/callbacks`, { message_id: messageId, data }),
   /** REL-32: the user read the chat up to this message. */
   read: (botId: number, messageId: number) => call<{ unread: number }>("POST", `/api/bots/${botId}/read`, { message_id: messageId }),
+  buttonIcons: (id: number) => call<{ version: number; icons: ButtonIcon[] }>("GET", `/api/bots/${id}/button-icons`),
   status: (botId: number) => call<BotStatus>("GET", `/api/bots/${botId}/status`),
   // REL-58: takes the chat off the user's list; the next message starts it again.
   deleteChat: (botId: number) => call<{ deleted: boolean }>("DELETE", `/api/bots/${botId}/chat`),

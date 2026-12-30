@@ -49,6 +49,8 @@
   --surface-2: light-dark(#f2f4f5, #232826);
   --control: 40px;
   --control-s: 32px;
+  --button-icon: 20px;
+  --button-icon-alone: 24px;
   --header-btn: 36px;
   --control-radius: 10px;
   --field-radius: var(--control-radius);

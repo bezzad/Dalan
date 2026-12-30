@@ -70,6 +70,12 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 - Use `iconSamples(draw, tint)` from `iconPreview.ts` for the list, form and Development gallery. Each non-interactive pair uses the same `--control`, `--control-line`, `--surface` and `--text` as a plain button, with one light and one dark sample. The name and colour mode accompany the pair.
 - Use `field`, the file label and `choiceCard` in one inline form. A picked PNG goes on canvas. For SVG, only fresh shapes with allowed attributes can enter the page. Complex artwork gets its final preview from the converted PNG. Keep the form on refusal. Confirm rename, replacement and deletion with `ask`.
 
+### Chat keyboard icons (CLI-229 to CLI-231)
+
+- Use `buttonFace` on native chat buttons and link buttons. Keep the existing action, style, row widths, busy state and ↗ mark. Use `dir="auto"` on the control so the icon precedes its own label in either language.
+- Centre the image at `--button-icon` (20px) with the shared `--space-s` gap. Use `--button-icon-alone` (24px) with the text as title and accessible name for an icon alone. Hide decorative images from screen readers.
+- Show text until the PNG decodes and whenever it is missing. Keep logos uncropped at their own aspect ratio and colours. Only a tint icon uses a centred mask in the text colour or ButtonText in forced colours. The Development gallery shows both variants.
+
 ## Alignment (CLI-184, CON-127)
 Everything lines up; nobody has to ask for it (owner, 2026-12-09). `tests/client-e2e/alignment.spec.ts` measures it in both languages, on a phone and a desktop, and fails CI over 1 px.
 - **Shared edges**: the rows of one list (cards, `.rows` items, menu rows) share both edges. The list's title starts on that edge.

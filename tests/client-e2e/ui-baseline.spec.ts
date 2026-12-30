@@ -1,3 +1,4 @@
+import { iconChat } from "./buttonIcons-fixture";
 import { ownerPath, samples } from "./ownerIcons-fixture";
 import { test, expect } from "@playwright/test";
 import { builtFixture } from "./built-fixture";
@@ -54,6 +55,7 @@ const cases: Example[] = [
   { name: "authorize-app", path: "/oauth/authorize", ready: ".consent-page h1" },
   { name: "chat-offline", path: "/@mofidbot", ready: ".offline-bar", cookies: { bot: "offline" } },
   { name: "chat", path: "/@mofidbot", ready: ".messages" },
+  { name: "chat-icons", path: "/@mofidbot", ready: ".keys button", cookies: { live: "1" } },
   // CLI-224, CLI-225: a made-up chat: the message menu, the bot's details, both questions and the chat after a clear.
   ...["menu", "delete", "details", "clear", "cleared"].map(name => ({ name: `chat-${name}`, path: "/@mofidbot", ready: ".messages", cookies: { live: "1" } })),
   ...["dashboard-icons", "dashboard-icons-edit", "dashboard-icons-upload"].map(name => ({
@@ -122,7 +124,7 @@ test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
-  if (entry.name.startsWith("dashboard-icons") || entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
+  if (entry.name === "chat-icons" || entry.name.startsWith("dashboard-icons") || entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
       entry.name.startsWith("dashboard-login") || entry.name.startsWith("admin-settings") || entry.name.startsWith("admin-showcase") || entry.name.startsWith("login-") || entry.name === "built" ||
       ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
@@ -201,12 +203,14 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           await route.fulfill({ json: [...catalog, builtFixture] });
         });
       const chat = /^chat-(menu|delete|details|clear|cleared)$/.exec(entry.name)?.[1];
+      if (entry.name === "chat-icons") await iconChat(page, lang as "en" | "fa");
       if (chat) await new ChatServer(lang as "en" | "fa").attach(page, false);
       const icons = entry.name.startsWith("dashboard-icons") ? await samples(page) : null;
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
       await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
+      if (entry.name === "chat-icons" && !beforeRoot) await expect(page.locator(".button-icon")).toHaveCount(8);
       if (entry.name === "built") {
         await page.locator(".showcase-sites img").evaluateAll(images =>
           Promise.all(images.map(image => (image as HTMLImageElement).decode())));

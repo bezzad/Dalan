@@ -6,6 +6,7 @@
 // Enter like Telegram (CLI-85), the growing box (CLI-86), the big editor (CLI-87), a draft per chat (CLI-88),
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
 import { api, ApiError, type Bot, type Command } from "./api.ts";
+import { buttonFace } from "./buttonFace.ts";
 import { rememberChat } from "./localDraft.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { ask, tell } from "./ask.ts";
@@ -23,7 +24,7 @@ import { toast } from "./toast.ts";
 import {
   BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
   ReadPosition, replyKeyboard, stamp, ticks,
-  longPressKept, longPressMs, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
+  longPressKept, longPressMs, type ButtonLabel, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
 import { messageMenu } from "./messageMenu.ts";
 import { icon, notFoundSection } from "./public.ts";
 import { track } from "./overlays.ts";
@@ -167,24 +168,57 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   /** CLI-13: a button's colour class; none for no style. */
   const styled = (base: string, style: ButtonStyle | null | undefined) => style ? `${base} style-${style}` : base;
 
+  // Just the controls of this draw. A list change also warms hidden reply keys.
+  const faces = new Map<HTMLElement, ButtonLabel>();
+  function face(control: HTMLElement, label: ButtonLabel): HTMLElement {
+    if (label.icon && bot) {
+      faces.set(control, label);
+      buttonFace(control, label, app.buttonIcons.get(bot.id, label.icon));
+    }
+    return control;
+  }
+
+  function warmIcons(): void {
+    if (!bot) return;
+    const chat = app.chats.of(bot.id);
+    for (const message of chat.visible) {
+      for (const row of message.inline_keyboard ?? []) {
+        for (const key of row) if (key.icon) app.buttonIcons.get(bot.id, key.icon);
+      }
+    }
+    for (const row of replyKeyboard(chat.messages)?.rows ?? []) {
+      for (const key of row) if (key.icon) app.buttonIcons.get(bot.id, key.icon);
+    }
+  }
+
+  app.buttonIcons.changed = (id, url) => {
+    if (id !== bot?.id || !element.isConnected) return;
+    if (!url) warmIcons();
+    for (const [control, label] of faces) {
+      const icon = app.buttonIcons.get(id, label.icon!);
+      if (!url || icon?.image.src.endsWith(url)) buttonFace(control, label, icon);
+    }
+    if (following) toEnd();
+  };
+
   /** `index`: the button's place in the message; `waiting`: the index of the button in progress (CLI-53), or null. */
   function inlineButton(message: Message, button: InlineButton, index: number, waiting: number | null): HTMLElement {
     const action = buttonAction(button);
     // A link opens in a new tab and does not tell the bot's site where it came from. It has Telegram's ↗ mark.
     if ("open" in action) {
-      return h("a", { class: styled("button", button.style), href: action.open, target: "_blank", rel: "noopener noreferrer", dir: "auto" },
-        button.text, h("span", { class: "link-mark", "aria-hidden": "true" }, "↗"));
+      return face(h("a", { class: styled("button", button.style), href: action.open, target: "_blank", rel: "noopener noreferrer", dir: "auto" },
+        button.text, h("span", { class: "link-mark", "aria-hidden": "true" }, "↗")), button);
     }
     // CLI-13: a switch button puts "@bot query" in the input, as Telegram does in the current chat.
     if ("fill" in action) {
-      return h("button", { type: "button", class: styled("", button.style), dir: "auto", onclick: () => fill(action.fill) }, button.text);
+      return face(h("button", { type: "button", class: styled("", button.style), dir: "auto", onclick: () => fill(action.fill) }, button.text), button);
     }
     // CLI-53: while a press waits for the bot, every button of the message is locked and the pressed one moves.
-    return h("button", {
+    return face(h("button", {
       type: "button", class: styled(waiting === index ? "waiting" : "", button.style), dir: "auto", disabled: waiting !== null,
       "aria-busy": waiting === index ? "true" : "false", title: waiting === index ? t("pressWait") : false,
       onclick: () => void press(message, index, action.press),
-    }, button.text);
+    }, button.text), button);
   }
 
   /** CLI-52: who wrote a quoted message. */
@@ -340,12 +374,12 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     keyToggle.setAttribute("aria-pressed", String(shown));
     keyboard.classList.toggle("fixed", !!current && !current.resize);
     keyboard.replaceChildren(...(current && shown ? current.rows.map(row =>
-      h("div", { class: "row keys" }, ...row.map(button => h("button", {
+      h("div", { class: "row keys" }, ...row.map(button => face(h("button", {
         type: "button", class: styled("", button.style), dir: "auto", onclick: () => {
           keys.tapped(current);
           void send(button.text);
         },
-      }, button.text)))) : []));
+      }, button.text), button)))) : []));
   }
 
   function draw(keepPlace = false): void {
@@ -356,6 +390,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
     pinBar.hidden = !chat.pinned;
     pinBar.textContent = chat.pinned ? `📌 ${chat.pinned.text || chat.pinned.file?.name || ""}` : "";
+    faces.clear();
     const shown = matchingMessages(messages, query);
     const focused = document.activeElement?.parentElement === list ? document.activeElement as HTMLElement : null;
     const place = focused ? [...list.children].indexOf(focused) : -1;
@@ -371,6 +406,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     older.hidden = chat.reachedStart || messages.length === 0;
     // CLI-07: with the deleted stubs, which may still carry the keyboard.
     drawKeyboard(chat.messages);
+    if (query || !keyboard.childElementCount) warmIcons();
 
     // CLI-52: nobody replies to a deleted message.
     if (replyTarget && !messages.some(message => message.id === replyTarget?.id)) cancelReply();
@@ -443,6 +479,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     if (!bot) return;
     try {
       const status = await api.status(bot.id);
+      if (!element.isConnected) return;
+      if (status.button_icons_version !== undefined) void app.buttonIcons.refresh(bot.id, status.button_icons_version);
       const seen = app.language.seen(status, new Date());
       header.status.textContent = seen;
       header.showStatus(status);
@@ -714,11 +752,19 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   (async () => {
     try {
       const found = await api.findBot(username).catch(failure => {
+        const previous = app.openedBots.get(username);
+        if (previous && !navigator.onLine && failure instanceof TypeError) return previous;
+        if (failure instanceof ApiError && [401, 403, 404].includes(failure.status)) {
+          app.openedBots.delete(username);
+          if (previous) app.buttonIcons.forget(previous.id);
+        }
         if (failure instanceof ApiError && failure.code === "bot_not_found") rememberChat(app.user.id, username);
         throw failure;
       });
       if (!header.element.isConnected) return;
       if (found.passkey_required) {
+        app.openedBots.delete(username);
+        app.buttonIcons.forget(found.id);
         rememberChat(app.user.id, username);
         if (passkeyCode) {
           // REL-70: the check opened this browser; a fresh load starts the live stream with it.
@@ -745,17 +791,23 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       document.title = bot.name;
       // CLI-25: say it at once, before the user writes.
       suspended = found.suspended;
-      if (suspended) error.textContent = t("botSuspended");
+      if (suspended) {
+        error.textContent = t("botSuspended");
+        app.buttonIcons.forget(bot.id);
+      }
+      void app.buttonIcons.refresh(bot.id);
       void refreshStatus();
       // CLI-88: the text this chat had when the user left it.
       // What the user typed while the chat was loading wins.
       if (input.value === "") input.value = drafts.load(bot.id);
       await app.chats.open(bot.id);
       if (!header.element.isConnected) return;
+      app.openedBots.set(username, found);
       rememberChat(app.user.id, username, active || app.chats.of(bot.id).messages.length ? bot.id : undefined);
       draw();
       resize();
       // CLI-15: the menu shows only when the bot has commands.
+      if (!navigator.onLine) return;
       const commands = await api.commands(bot.id);
       menu.replaceChildren(...commands.map(c => h("button", { type: "button", dir: "auto", onclick: () => {
         menu.hidden = true;
@@ -805,6 +857,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   return {
     element,
     dispose(reason) {
+      app.buttonIcons.changed = undefined;
+      window.clearInterval(statusTimer);
       window.removeEventListener("pagehide", saveDraft);
       window.clearTimeout(draftTimer);
       if (reason === "navigate") saveDraft();
