@@ -141,6 +141,7 @@ public class ButtonIconFileTests(PostgresServer postgres)
             ("cdata", Encoding.UTF8.GetBytes(Svg("""<style><![CDATA[.a{fill:#0b7a61}]]></style><path class="a" d="M12 0h12v24H12z"/>"""))),
             ("sizes", Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" width="24px" height="24">{Half}</svg>""")),
             ("css-size", Encoding.UTF8.GetBytes(Svg(Half, "style=\"width:24px;height:24px\""))),
+            ("css-size-rule", Encoding.UTF8.GetBytes(Svg("<style>svg{width:24px !important;height:1em}</style>" + Half, "style=\"height:24px !important\""))),
             ("bom", [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(Svg(Half))]),
             ("utf16", [0xFF, 0xFE, .. Encoding.Unicode.GetBytes(Svg(Half))]),
             ("levels", Encoding.UTF8.GetBytes(Nested(32))),

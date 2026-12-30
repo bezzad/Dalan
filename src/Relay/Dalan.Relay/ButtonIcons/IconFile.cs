@@ -50,6 +50,9 @@ internal static partial class IconFile
         root.SetAttributeValue("width", limits.ButtonIconPixels);
         root.SetAttributeValue("height", limits.ButtonIconPixels);
         root.SetAttributeValue("preserveAspectRatio", "xMidYMid meet");
+        // CSS wins over the two attributes, and many tools write the size as CSS; the last important declaration of the root wins over all.
+        root.SetAttributeValue("style", FormattableString.Invariant(
+            $"{root.Attribute("style")?.Value};width:{limits.ButtonIconPixels}px!important;height:{limits.ButtonIconPixels}px!important"));
         return Encoding.UTF8.GetBytes(root.ToString(SaveOptions.DisableFormatting));
     }
 

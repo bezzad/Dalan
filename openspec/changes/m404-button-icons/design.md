@@ -165,6 +165,7 @@ body (at most 50 KB) → who and name → hourly limit → room left? → check 
 - An attribute that is on neither list is dropped; an address (`href`, `xlink:href`, `url(…)`) is never dropped quietly.
 - The new root has `width`, `height` = `Relay:ButtonIconPixels`, the `viewBox` of the file (or its number `width` and `height`; none of them:
   `bad_icon`) and `preserveAspectRatio="xMidYMid meet"`: any shape fits the square, in the middle, on a clear ground.
+  The same size is also written last in the root's `style` as `!important`, because CSS of the file (`style="width:24px"`) wins over the attributes.
 
 ### 7.2 The converter
 `Relay:IconConverterSocket` (start `/run/dalan-icon/convert.sock`) is a Unix socket. Dalan writes the clean SVG, closes its writing side, and reads
