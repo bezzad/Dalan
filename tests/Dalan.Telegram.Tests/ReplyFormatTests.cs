@@ -43,6 +43,23 @@ public class ReplyFormatTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "TG-24")]
+    [Trait("Rule", "REL-76")]
+    public async Task TG24_a_target_deleted_later_is_no_longer_quoted()
+    {
+        var (app, bot, _, user) = await StartedAsync();
+        await using var server = app;
+        var target = await SendAsync(bot, new { chat_id = user, text = "soon gone" });
+        var reply = await SendAsync(bot, new { chat_id = user, text = "hi", reply_parameters = new { message_id = target } });
+
+        (await bot.PostJsonAsync("deleteMessage", new { chat_id = user, message_id = target })).IsOk();
+        var edited = await bot.PostJsonAsync("editMessageText", new { chat_id = user, message_id = reply, text = "hi again" });
+
+        edited.IsOk();
+        Assert.False(edited.Result.TryGetProperty("reply_to_message", out _));
+    }
+
+    [Fact]
+    [Trait("Rule", "TG-24")]
     public async Task TG24_user_reply_reaches_the_bot_with_reply_to_message()
     {
         var (app, bot, botId, user) = await StartedAsync();

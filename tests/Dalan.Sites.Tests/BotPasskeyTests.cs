@@ -278,6 +278,26 @@ public class BotPasskeyTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "REL-74")]
+    [Trait("Rule", "REL-75")]
+    public async Task REL74_a_locked_bot_deletes_nothing_without_the_passkey_check()
+    {
+        await using var world = await StartAsync();
+        (await world.Builder.PostAsJsonAsync($"/api/bots/{world.BotId}/messages", new { text = "keep me" }, Cancel)).EnsureSuccessStatusCode();
+        await TurnOnAsync(world);
+
+        foreach (var path in (string[])["messages/1", "messages?up_to=1"])
+        {
+            var response = await world.Builder.DeleteAsync($"/api/bots/{world.BotId}/{path}", Cancel);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal("passkey_required", await ErrorOf(response));
+        }
+
+        Assert.Equal(1L, await PostgresServer.ScalarAsync<long>(world.App.ConnectionString,
+            "SELECT count(*) FROM relay.messages WHERE NOT deleted AND content::text LIKE '%keep me%'"));
+    }
+
+    [Fact]
     [Trait("Rule", "REL-70")]
     [Trait("Rule", "SITE-64")]
     public async Task REL70_the_check_opens_the_chat_and_its_code_works_once()
