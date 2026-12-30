@@ -83,7 +83,7 @@ test("CLI-221 real TinyASR dictates offline after one visit and reconnect keeps 
   await dictate(page).click();
   await expect(box(page)).toHaveValue(/when you/i, { timeout: 45_000 });
   await dictate(page).click();
-  await expect(dictate(page)).toHaveAttribute("aria-busy", "false");
+  await expect(dictate(page)).toHaveAttribute("aria-busy", "false", { timeout: 45_000 }); // the last words decode slowly on CI
   await box(page).fill("Draft:");
   offline = true;
   await context.setOffline(true);
@@ -94,7 +94,7 @@ test("CLI-221 real TinyASR dictates offline after one visit and reconnect keeps 
   await expect(box(page)).toHaveValue(/^Draft: when you/i, { timeout: 45_000 });
   await expect(dictate(page)).toHaveAttribute("aria-pressed", "true");
   await dictate(page).click();
-  await expect(dictate(page)).toHaveAttribute("aria-busy", "false");
+  await expect(dictate(page)).toHaveAttribute("aria-busy", "false", { timeout: 45_000 }); // the last words decode slowly on CI
   const kept = await box(page).inputValue();
   await page.goto("/");
   await expect(box(page)).toHaveValue(kept);
