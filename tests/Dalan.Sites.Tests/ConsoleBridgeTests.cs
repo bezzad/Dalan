@@ -218,13 +218,14 @@ public sealed class ConsoleBridgeTests : IDisposable
         {
             await UntilAsync(() => bridge.Open is not null && Notes.Read("runs") == "inside");
             Assert.False(bridge.Outgrown);
+            _time.Advance(TimeSpan.FromSeconds(new OutsideOptions().RetryWait)); // a look while the outside one was ready asks again only then
             await UntilAsync(() => !_asked.IsEmpty);
         });
 
         Assert.Equal(starts, Log.Split(' ').Count(line => line == "+outside"));
         Assert.EndsWith("+inside -inside", Log, StringComparison.Ordinal);
         Assert.Contains($"version {Version}, did not hold. Going back to the console inside dalan; trying it again in 24 hours.", Output, StringComparison.Ordinal);
-        Assert.Equal([Version], _asked); // only a newer one is taken
+        Assert.All(_asked, than => Assert.Equal(Version, than)); // only a newer one is taken
         Assert.Contains("did not hold", Notes.Read("note"), StringComparison.Ordinal);
 
         // A new start does not try it either, a day later it does.

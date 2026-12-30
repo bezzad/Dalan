@@ -1,5 +1,5 @@
 // What every screen can use.
-import { ApiError, type AuthSettings, type User } from "./api.ts";
+import { ApiError, type AuthSettings, type ChatBot, type User } from "./api.ts";
 import type { Language, TextKey } from "./i18n.ts";
 import type { Chats, Message } from "./messages.ts";
 import type { Theme } from "./theme.ts";
@@ -10,6 +10,8 @@ export interface App {
   user: User;
   auth: AuthSettings;
   chats: Chats;
+  buttonIcons: import("./buttonIcons.ts").ButtonIcons;
+  openedBots: Map<string, ChatBot>;
   maxTextLength: number;
   maxFileSizeMb: number;
   speech?: import("./speech-file.ts").FileLimits;

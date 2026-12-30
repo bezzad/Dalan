@@ -2,6 +2,7 @@ import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { pageDigits } from "./digits.ts";
 import { h } from "./dom.ts";
+import { buttonFace } from "./buttonFace.ts";
 import { iconSamples, savedDrawing } from "./iconPreview.ts";
 import { glyph } from "./icon.ts";
 import { messageMenu } from "./messageMenu.ts";
@@ -23,7 +24,7 @@ import { Theme } from "./theme.ts";
 import { toast, toastRegion } from "./toast.ts";
 
 const palette = ["bg", "surface", "surface-2", "text", "muted", "line", "control-line", "brand", "brand-soft", "danger", "primary"];
-const sizes = ["space-s", "space-m", "space-l", "space-xl", "control-s", "control", "compose-row", "radius-s", "radius-m", "radius-l"];
+const sizes = ["space-s", "space-m", "space-l", "space-xl", "control-s", "control", "button-icon", "button-icon-alone", "compose-row", "radius-s", "radius-m", "radius-l"];
 
 function start(): void {
   const language = new Language(document.documentElement, localStorage);
@@ -50,6 +51,14 @@ function start(): void {
     const section = (name: string, ...content: HTMLElement[]) =>
       h("section", { class: "gallery-section" }, h("h2", {}, name), ...content);
 
+    const key = (alone: boolean) => {
+      const text = alone ? t("save") : t("appName");
+      const control = h("button", { type: "button", dir: "auto", onclick: notify }, text);
+      const image = new Image();
+      image.onload = () => buttonFace(control, { text, icon_only: alone }, { image, tint: alone });
+      image.src = "/icons/icon-192.png";
+      return control;
+    };
     const swatches = palette.map(token => {
       const sample = h("span", { class: "gallery-swatch", "aria-hidden": "true" });
       sample.style.backgroundColor = `var(--${token})`;
@@ -97,7 +106,8 @@ function start(): void {
             h("button", { type: "button", class: "danger busy", disabled: true, "aria-busy": "true" }, glyph("trash"), word("In progress", "در حال انجام"))),
           itemMenu.element),
         section(t("buttonIcons"), ...[true, false].map(tint => h("div", { class: "row icon-row" },
-          iconSamples(savedDrawing("/icons/icon-192.png"), tint), t(tint ? "buttonIconTint" : "buttonIconOwn")))),
+          iconSamples(savedDrawing("/icons/icon-192.png"), tint), t(tint ? "buttonIconTint" : "buttonIconOwn"))),
+          h("div", { class: "row inline" }, key(false), key(true))),
         section(word("Fields and states", "فیلدها و حالت‌ها"),
           settingRow(word("Workspace", "فضای کار"), word("The name shown in lists", "نامی که در فهرست‌ها دیده می‌شود"),
             field(normal.id, t("name"), normal)),

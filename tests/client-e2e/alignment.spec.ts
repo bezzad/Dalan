@@ -1,3 +1,4 @@
+import { iconChat } from "./buttonIcons-fixture";
 import { ownerPath, samples } from "./ownerIcons-fixture";
 // Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196, CLI-197, CLI-209
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
@@ -1019,5 +1020,52 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
       expect(await fits()).toBe(true);
       await card.locator("form button.cancel").click();
     }
+  });
+}
+
+for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"]) {
+  test(`CLI-184 CLI-229 chat icon centres, equal cells and direction (${lang}, ${theme})`, async ({ page }) => {
+    await iconChat(page, lang);
+    await page.context().addCookies([{ name: "live", value: "1", url: "http://localhost:4173" }]);
+    await page.addInitScript(({ lang, theme }) => {
+      localStorage.setItem("dalan.lang", lang);
+      localStorage.setItem("dalan.theme", theme);
+    }, { lang, theme });
+    await page.goto("/@mofidbot");
+    await expect(page.locator(".button-icon")).toHaveCount(8);
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      const issues = await page.locator(".row.keys, .row.inline").evaluateAll(rows => {
+        const errors: string[] = [];
+        for (const row of rows) {
+          const first = row.firstElementChild!.getBoundingClientRect();
+          for (const button of row.children) {
+            const box = button.getBoundingClientRect();
+            const check = (ok: boolean, what: string) => { if (!ok) errors.push(what + " " + button.outerHTML); };
+            check(Math.abs(box.width - first.width) <= 1 && Math.abs(box.height - first.height) <= 1, "equal");
+            check(button.scrollWidth <= button.clientWidth + 1, "overflow");
+            const icon = button.querySelector(".button-icon");
+            if (!icon) continue;
+            const glyph = icon.getBoundingClientRect(), style = getComputedStyle(icon);
+            check(Math.abs(glyph.top + glyph.height / 2 - box.top - box.height / 2) <= 1, "centre");
+            check(style.transform === "none", "mirror");
+            if (icon.classList.contains("icon-mask")) check(style.backgroundColor === getComputedStyle(button).color, "tint");
+            const label = button.querySelector(".button-label");
+            check(glyph.width === (label ? 20 : 24), "size");
+            if (!label) continue;
+            const text = label.getBoundingClientRect();
+            check(Math.abs(text.top + text.height / 2 - box.top - box.height / 2) <= 1, "label centre");
+            const gap = /[آ-ی]/.test(label.textContent!) ? glyph.left - text.right : text.left - glyph.right;
+            check(Math.abs(gap - 8) <= 1, "start");
+          }
+        }
+        return errors;
+      });
+      expect(issues, String(width)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(page.locator(".inline .icon-mask").first()).toBeVisible();
   });
 }

@@ -15,12 +15,40 @@ self.addEventListener("install", event => event.waitUntil((async () => {
 })()));
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
+// CLI-231: immutable URLs. The list is authenticated and never enters Cache Storage.
+const pictures = new Map();
+async function picture(request) {
+  const cache = await caches.open("dalan-button-icons").catch(() => null);
+  const saved = await cache?.match(request).catch(() => null);
+  if (saved) return saved;
+  if (!self.navigator.onLine) return Response.error();
+  let response = await fetch(request);
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get("Retry-After"));
+    if (seconds > 0) {
+      await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+      response = await fetch(request);
+    }
+  }
+  if (response.status === 200 && response.headers.get("Content-Type")?.split(";")[0] === "image/png")
+    await cache?.put(request, response.clone()).catch(() => {});
+  return response;
+}
+
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin
       || /^\/design-system(?:\.js|\/)?$/i.test(url.pathname)
       || url.pathname.startsWith("/speech/") // CLI-216: verified in IndexedDB, never double-cache the model
       || url.pathname.startsWith("/api/") || url.pathname.startsWith("/v1/")) {
+    return;
+  }
+
+  if (url.pathname.startsWith("/button-icons/")) {
+    if (!/^\/button-icons\/\d+\/[a-zA-Z0-9_-]{22}\.png$/.test(url.pathname) || url.search) return;
+    if (!pictures.has(url.href))
+      pictures.set(url.href, picture(event.request).finally(() => pictures.delete(url.href)));
+    event.respondWith(pictures.get(url.href).then(response => response.clone()));
     return;
   }
 

@@ -458,3 +458,14 @@ test("CLI-74 suggestions: none after a space, for no match, for other text or fo
   assert.deepEqual(suggest([], "/"), []);
   assert.deepEqual(suggest(commands, "/icket"), []);
 });
+
+test("CLI-229 CLI-230 reply buttons keep the matching icon, style and exact sent text on a cleared message", () => {
+  const options = { icons: [[null, "star"], ["logo"]], icon_only: [[false, true], [false]], styles: [[null, "danger" as const]] };
+  const message = { ...m(1, "bot", [["♻️", "  سفارش‌ها"], ["Shop"]]), deleted: true, reply_keyboard_options: options };
+  assert.deepEqual(replyKeyboard([message])?.rows, [
+    [{ text: "♻️", style: null }, { text: "  سفارش‌ها", style: "danger", icon: "star", icon_only: true }],
+    [{ text: "Shop", style: null, icon: "logo", icon_only: false }],
+  ]);
+  assert.deepEqual(currentKeyboard([message]), message.reply_keyboard);
+  assert.deepEqual(replyKeyboard([m(2, "bot", [["♻️"]])])?.rows, [[{ text: "♻️", style: null }]]);
+});

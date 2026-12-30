@@ -1,7 +1,5 @@
 # m404: a bot's own icons on its buttons
 
-Status: plan only
-
 ## Why
 A bot decorates its buttons with emoji only. The owner approved Custom Bot Icons (2026-12-30): the builder uploads small SVG or PNG
 icons for a bot, gives each a name, and the bot writes `{"text": "Pull Requests", "icon": "github"}` on a button.

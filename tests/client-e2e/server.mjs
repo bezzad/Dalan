@@ -61,6 +61,8 @@ const answers = {
       reply_keyboard: [["🦊", "🔷", "♻️", "✉️"], ["⚙️", "💻"]] },
   ] },
   "/api/bots/4/status": { online: true, slow: false, last_seen: null },
+  "/api/bots/4/button-icons": { version: 0, icons: [] },
+  "/api/bots/5/button-icons": { version: 0, icons: [] },
   "/api/bots/4/commands": { commands: [{ command: "start", description: "Start" }] },
 };
 

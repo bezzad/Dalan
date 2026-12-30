@@ -3,8 +3,13 @@
 /** REL-17 and REL-20: Telegram's button colours. */
 export type ButtonStyle = "success" | "danger" | "primary";
 
-export interface InlineButton {
+export interface ButtonLabel {
   text: string;
+  icon?: string;
+  icon_only?: boolean;
+}
+
+export interface InlineButton extends ButtonLabel {
   callback_data?: string;
   url?: string;
   style?: ButtonStyle;
@@ -45,6 +50,8 @@ export interface KeyboardOptions {
   resize?: boolean;
   one_time?: boolean;
   styles?: (ButtonStyle | null)[][];
+  icons?: (string | null)[][];
+  icon_only?: boolean[][];
 }
 
 export interface FileInfo {
@@ -117,7 +124,7 @@ export function currentKeyboard(list: readonly Message[]): string[][] {
   return replyKeyboard(list)?.rows.map(row => row.map(button => button.text)) ?? [];
 }
 
-export interface KeyButton { text: string; style: ButtonStyle | null }
+export interface KeyButton extends ButtonLabel { style: ButtonStyle | null }
 
 /** CLI-07: the reply keyboard to show, with the id of its message; null when there is none or it was removed. */
 export interface ReplyKeyboard {
@@ -138,7 +145,10 @@ export function replyKeyboard(list: readonly Message[]): ReplyKeyboard | null {
     const options = message.reply_keyboard_options ?? {};
     return {
       messageId: message.id,
-      rows: message.reply_keyboard.map((row, r) => row.map((text, b) => ({ text, style: options.styles?.[r]?.[b] ?? null }))),
+      rows: message.reply_keyboard.map((row, r) => row.map((text, b) => {
+        const icon = options.icons?.[r]?.[b];
+        return { text, style: options.styles?.[r]?.[b] ?? null, ...(icon ? { icon, icon_only: options.icon_only?.[r]?.[b] === true } : {}) };
+      })),
       persistent: options.persistent === true,
       resize: options.resize === true,
       oneTime: options.one_time === true,
