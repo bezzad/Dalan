@@ -658,6 +658,7 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 .button-icons form { gap: var(--space-m); }
 .button-icons .icon-row { min-inline-size: 0; overflow-wrap: anywhere; }
 .button-icons .icon-row:empty { display: none; }
+.button-icons label.button.file { border-color: var(--control-line); }
 .button-icons label.file:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 .button-icons .radio-cards.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 @media (max-width: 759px) {

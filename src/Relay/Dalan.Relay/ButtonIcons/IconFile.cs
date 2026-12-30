@@ -120,9 +120,16 @@ internal static partial class IconFile
                         element.SetAttributeValue(Link + "href", value);
                         continue;
                     }
-                    CheckCss(value);
-                    if (field is "filter" or "marker" or "marker-start" or "marker-mid" or "marker-end") throw Unsafe(field);
-                    if (reader.NamespaceURI.Length == 0 && Attributes.Contains(field)) element.SetAttributeValue(field, value);
+                    if (field is "filter" or "marker" or "marker-start" or "marker-mid" or "marker-end")
+                    {
+                        if (value.Trim() != "none") throw Unsafe(field);
+                        continue;
+                    }
+                    var keep = reader.NamespaceURI.Length == 0 && Attributes.Contains(field);
+                    // An id, a class or a dropped attribute is a name ("icon@2x"), not CSS. An address is refused anywhere.
+                    if (keep && field is not ("id" or "class")) CheckCss(value);
+                    else CheckAddresses(value);
+                    if (keep) element.SetAttributeValue(field, value);
                 }
                 while (reader.MoveToNextAttribute());
                 reader.MoveToElement();
@@ -162,7 +169,18 @@ internal static partial class IconFile
         if (value.Contains('@')) throw Unsafe("@");
         if (value.Contains('\\')) throw Unsafe("\\");
         if (value.Contains("/*", StringComparison.Ordinal)) throw Unsafe("CSS comment");
-        if (Filter().IsMatch(value)) throw Unsafe("filter or marker");
+        foreach (Match match in Filter().Matches(value))
+        {
+            // Inkscape writes "marker:none" on every shape. Only the exact word is no filter.
+            var rest = value.AsSpan(match.Index + match.Length);
+            var end = rest.IndexOfAny(';', '}', '!');
+            if (!(end < 0 ? rest : rest[..end]).Trim().Equals("none", StringComparison.OrdinalIgnoreCase)) throw Unsafe("filter or marker");
+        }
+        CheckAddresses(value);
+    }
+
+    private static void CheckAddresses(string value)
+    {
         foreach (Match match in Url().Matches(value))
         {
             var start = match.Index + match.Length;

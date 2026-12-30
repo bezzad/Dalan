@@ -94,6 +94,24 @@ test("CLI-228 preview, size check before upload, refused file and successful ret
   await expect(card.locator("form")).toHaveCount(0);
 });
 
+test("CLI-228 the preview of an outline icon with a class looks like the saved picture", async ({ page }) => {
+  await page.route("**" + path, r => r.fulfill({ json: { icons: [], max: 50, max_kb: 50 } }));
+  const card = await open(page);
+  await card.locator(".new").click();
+  await card.locator("input[type=file]").setInputFiles({ ...svg, buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" ' +
+    'class="lucide lucide-circle" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+    '<circle class="ring" cx="12" cy="12" r="10"/></svg>') });
+  const ring = card.locator("form .icon-sample circle");
+  await expect(ring).toHaveCount(2);
+  const strokes = () => ring.evaluateAll(list => list.map(el => getComputedStyle(el).stroke));
+  const text = await card.locator("form .icon-sample").evaluateAll(list => list.map(el => getComputedStyle(el).color));
+  expect(text[0]).not.toEqual(text[1]);
+  expect(await strokes()).toEqual(text);
+  // The converter has no page around it: its currentColor is black.
+  await card.locator("form").getByText("Own colours").click();
+  expect(await strokes()).toEqual(["rgb(0, 0, 0)", "rgb(0, 0, 0)"]);
+});
+
 test("CLI-228 a look change sends no file or name, rename asks before PATCH", async ({ page }) => {
   let current = icon;
   const patches: unknown[] = [];
