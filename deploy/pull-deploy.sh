@@ -74,7 +74,7 @@ shown=$(bash "$src/deploy/version.sh" "$src" "$sha")
 DEPLOY_HOST=local DEPLOY_DIR="$dir" bash "$src/deploy/deploy.sh" "$out" "$version" "$shown" || give_up "Deploy"
 # OPS-27: this commit's units and root tools, for dalan-units.path (root) to put in place; the stamp starts it.
 mkdir -p "$dir/staged"
-for file in "$src"/deploy/*.service "$src"/deploy/*.timer "$src"/deploy/*.path "$src"/deploy/*.sh; do
+for file in "$src"/deploy/*.service "$src"/deploy/*.socket "$src"/deploy/*.timer "$src"/deploy/*.path "$src"/deploy/*.sh; do
   if [ -f "$file" ] && [ ! -L "$file" ]; then cp -f "$file" "$dir/staged/"; fi
 done
 echo "$version" > "$dir/staged/stamp"

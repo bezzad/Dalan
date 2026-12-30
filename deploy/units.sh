@@ -3,7 +3,7 @@
 # pull-deploy.sh (user deploy) copies them from the deployed commit to /opt/dalan/staged and writes its stamp;
 # dalan-units.path then runs this as root. Only the names below are taken, only regular files (never a link), and
 # only units this server already has: a new unit still needs install.sh (it may need setup, like a key or a domain).
-# Changed units: daemon-reload, then dalan and caddy restart, an enabled timer or path restarts. Messages: journalctl -u dalan-units.
+# Changed units: daemon-reload, then dalan and caddy restart, an enabled timer, path or socket restarts. Messages: journalctl -u dalan-units.
 #
 # Settings (environment): DALAN_ROOT and SYSTEMCTL are for tests only.
 set -euo pipefail
@@ -12,7 +12,7 @@ systemctl="${SYSTEMCTL:-systemctl}"
 staged="$root/opt/dalan/staged"
 units="$root/etc/systemd/system"
 tools="$root/opt/dalan/tools"
-unit_names="dalan.service caddy.service dalan-backup.service dalan-backup.timer dalan-backup.path dalan-restore.path
+unit_names="dalan.service dalan-icon.socket dalan-icon@.service caddy.service dalan-backup.service dalan-backup.timer dalan-backup.path dalan-restore.path
   dalan-restore.service dalan-prune.path dalan-prune.service dalan-cert.service dalan-cert.timer dalan-pull.service
   dalan-pull.timer dalan-units.path dalan-units.service"
 tool_names="backup.sh restore.sh prune.sh drill.sh wildcard-cert.sh pull-deploy.sh units.sh"
@@ -47,6 +47,6 @@ $systemctl daemon-reload
 for name in "${changed[@]}"; do
   case "$name" in
     dalan.service | caddy.service) $systemctl try-restart "$name" ;;
-    *.timer | *.path) if $systemctl is-enabled --quiet "$name"; then $systemctl restart "$name"; fi ;;
+    *.timer | *.path | *.socket) if $systemctl is-enabled --quiet "$name"; then $systemctl restart "$name"; fi ;;
   esac
 done

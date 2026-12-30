@@ -65,6 +65,12 @@ Without an SMS provider nobody can log in: the first login is always by SMS.
 
 If the secrets in `dalan.env` were seen by someone else (for example pasted in a chat), make new ones: `ROTATE_SECRETS=1 bash deploy/install.sh ...` (same arguments). Everyone must log in again and browsers subscribe to push again.
 
+### Button icon converter (OPS-30)
+
+Setup installs Ubuntu's `librsvg2-bin` and `librsvg2-2` and starts `dalan-icon.socket`. Keep both packages up to date. For [USN-8891-1](https://ubuntu.com/security/notices/USN-8891-1) the fixed version on Ubuntu 26.04 is `2.61.3+dfsg-3ubuntu0.1`, on 24.04 it is `2.58.0+dfsg-1ubuntu0.1`.
+
+Only the dalan group can submit a drawing at `/run/dalan-icon/convert.sock`. Each connection starts a separate `dalan-icon@.service` with no network, a 256 MB memory limit and a five-second deadline. Parser output goes to the socket and diagnostics are discarded to keep file contents out of logs. Check `systemctl status dalan-icon.socket` and `journalctl -u 'dalan-icon@*'` if uploads fail. Dalan can serve existing pictures and messages while the converter is down. The database backup includes the converted pictures.
+
 ### Login emails (own mail)
 
 The server sends the login emails itself, from `no-reply@<site domain>`: Postfix sends only, listens only on `127.0.0.1`, and OpenDKIM signs each mail (key `/etc/dkimkeys/dalan.private`, made once). Setup writes these lines to `dalan.env`, so there is nothing to fill in:
