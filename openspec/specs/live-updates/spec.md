@@ -13,7 +13,7 @@ How a new message reaches an open client at once: the outbox, the notifier seam 
 - **THEN** the response is 200 with content type `text/event-stream` and stays open
 
 ### Requirement: LIVE-02 New messages arrive live
-Every new or changed message of a chat (sent, edited, deleted, pinned or unpinned), from the bot or from the user, SHALL be sent to every open stream of that chat's user as an event named `message`, with JSON data `bot_id` and `message` (the same shape as in REL-16, with its new `version`).
+Every new or changed message of a chat (sent, edited, deleted, pinned or unpinned), from the bot or from the user, SHALL be sent to every open stream of that chat's user as an event named `message`, with JSON data `bot_id` and `message` (the same shape as in REL-16, with its new `version`). A clear (REL-75) SHALL be one such event, with the stub and `cleared` true.
 
 #### Scenario: Bot answers
 - **GIVEN** a user with an open stream who started a bot
@@ -29,6 +29,11 @@ Every new or changed message of a chat (sent, edited, deleted, pinned or unpinne
 - **GIVEN** a user with an open stream and bot message 2
 - **WHEN** the bot edits message 2
 - **THEN** the stream gets a `message` event for message 2 with the new text and a higher `version`
+
+#### Scenario: Clear on another device
+- **GIVEN** a user with two open streams and a chat with 200 messages
+- **WHEN** the user clears the chat on one device
+- **THEN** each stream gets one `message` event with `cleared` true, and no stream is closed
 
 ### Requirement: LIVE-03 Only the chat's user gets the event
 A message SHALL NOT be sent to a stream of any other user.
