@@ -151,6 +151,7 @@ public class BotPasskeyTests(PostgresServer postgres)
         await browser.GetAsync($"/api/bots/{botId}/qr", Cancel),
         await browser.GetAsync($"/api/bots/{botId}/commands", Cancel),
         await browser.GetAsync($"/api/bots/{botId}/status", Cancel),
+        await browser.GetAsync($"/api/bots/{botId}/button-icons", Cancel),
     ];
 
     [Fact]
@@ -256,6 +257,7 @@ public class BotPasskeyTests(PostgresServer postgres)
 
     [Fact]
     [Trait("Rule", "REL-70")]
+    [Trait("Rule", "REL-81")]
     public async Task REL70_a_normal_session_does_not_open_a_locked_bot()
     {
         await using var world = await StartAsync();

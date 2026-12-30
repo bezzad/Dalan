@@ -15,6 +15,9 @@ printf '#!/bin/sh\n' > "$src/caddy"; echo 'caddy 2.11.9' > "$src/caddy.version"
 echo 'ssh-ed25519 AAAA ci-deploy' > "$src/deploy.pub"
 
 log() { printf '#!/bin/sh\necho "%s $*" >> %s/commands.log\n%s\n' "$1" "$state" "${2:-}" > "$bin/$1"; }
+for unit in dalan-icon.socket dalan-icon@.service; do
+  if [ -f "$deploy/$unit" ]; then cp "$deploy/$unit" "$src/"; fi
+done
 log apt-get
 log apt-cache 'printf "libicu74 - International Components for Unicode\nlibicu76 - International Components for Unicode\n"'
 log swapon
@@ -94,6 +97,12 @@ for unit in dalan-backup.path dalan-restore.path dalan-restore.service dalan-pru
 done
 grep -qF 'systemctl enable --now dalan-backup.timer dalan-backup.path dalan-restore.path dalan-prune.path' "$state/commands.log" || fail "path units not started"
 [ -x "$root/opt/dalan/tools/restore.sh" ] && [ -x "$root/opt/dalan/tools/prune.sh" ] || fail "restore.sh or prune.sh not installed"
+# Rule: OPS-30
+grep -q 'apt-get install .*librsvg2-bin' "$state/commands.log" || fail "librsvg2-bin not installed"
+for unit in dalan-icon.socket dalan-icon@.service; do
+  cmp -s "$deploy/$unit" "$root/etc/systemd/system/$unit" || fail "$unit not installed"
+done
+grep -q '^systemctl enable --now .*dalan-icon.socket' "$state/commands.log" || fail "icon socket not enabled"
 # Rule: OPS-27 setup installs the watcher that puts each deploy's units in place
 [ -x "$root/opt/dalan/tools/units.sh" ] && [ -f "$root/etc/systemd/system/dalan-units.path" ] && [ -f "$root/etc/systemd/system/dalan-units.service" ] || fail "units.sh or its units not installed"
 grep -qF 'systemctl enable --now dalan-units.path' "$state/commands.log" || fail "dalan-units.path not started"
@@ -503,3 +512,19 @@ grep -qE 'very-secret|google-secret' "$inst/remote.log" && fail "secret on a com
 ( . "$inst/copied/settings.env" && [ "$GITHUB_CLIENT_ID" = abc ] && [ "$GITHUB_CLIENT_SECRET" = very-secret ] && [ "$GOOGLE_CLIENT_SECRET" = google-secret ] ) || fail "GitHub settings not sent"
 [ "$(stat -c %a "$inst/copied/settings.env")" = 600 ] || fail "settings.env mode is $(stat -c %a "$inst/copied/settings.env")"
 echo "PASS OPS-14 install.sh sends the GitHub secret in a file"
+
+# Rule: SEC-18
+for line in Accept=yes SocketMode=0660 SocketGroup=dalan MaxConnections=4 ListenStream=/run/dalan-icon/convert.sock; do
+  grep -Fxq "$line" "$deploy/dalan-icon.socket" || fail "icon socket missing $line"
+done
+service="$deploy/dalan-icon@.service"
+for line in 'ExecStart=/usr/bin/rsvg-convert --format=png' StandardInput=socket StandardOutput=socket DynamicUser=yes PrivateNetwork=yes \
+  RestrictAddressFamilies=AF_UNIX PrivateDevices=yes PrivateTmp=yes ProtectSystem=strict ProtectHome=yes ProtectProc=invisible \
+  NoNewPrivileges=yes CapabilityBoundingSet= SystemCallArchitectures=native SystemCallFilter=@system-service SystemCallFilter=~@privileged \
+  MemoryDenyWriteExecute=yes RestrictNamespaces=yes LimitCPU=4 LimitCORE=0 RuntimeMaxSec=5 MemoryMax=256M MemorySwapMax=0 TasksMax=16; do
+  grep -Fxq "$line" "$service" || fail "icon converter missing $line"
+done
+for dir in /etc/dalan /var/lib/dalan /var/backups/dalan /opt/dalan; do
+  grep '^InaccessiblePaths=' "$service" | grep -qF -- "-$dir" || fail "converter can see $dir"
+done
+echo "PASS SEC-18 converter has a fixed command, private socket, isolation and limits"
