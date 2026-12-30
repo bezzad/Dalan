@@ -140,6 +140,7 @@ test("CLI-229 five, four and three buttons share narrow rows without clipping", 
   const rows = [5, 4, 3].map(n => Array.from({ length: n }, (_, i) => ({
     icon: i % 2 ? "star" : "logo", icon_only: i !== 0, text: String(i + 1), callback_data: String(i) })));
   server.messages[4].inline_keyboard = rows;
+  server.messages[4].text = "OK"; // The bubble is as wide as its content on a computer.
   server.messages[0].reply_keyboard = rows.map(row => row.map(b => b.text));
   server.messages[0].reply_keyboard_options = {
     icons: rows.map(row => row.map(b => b.icon)), icon_only: rows.map(row => row.map(b => b.icon_only)),
@@ -147,7 +148,7 @@ test("CLI-229 five, four and three buttons share narrow rows without clipping", 
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/@mofidbot");
   await expect(page.locator(".button-icon")).toHaveCount(24);
-  for (const width of [320, 1280]) {
+  for (const width of [320, 390, 480, 1280]) {
     await page.setViewportSize({ width, height: 740 });
     const clipped = await page.locator(".row.keys, .row.inline").evaluateAll(rows => rows.flatMap(row => {
       const first = row.firstElementChild!.getBoundingClientRect();
@@ -160,6 +161,6 @@ test("CLI-229 five, four and three buttons share narrow rows without clipping", 
           });
       }).map(key => key.outerHTML);
     }));
-    expect(clipped).toEqual([]);
+    expect(clipped, `at ${width}px`).toEqual([]);
   }
 });
