@@ -276,14 +276,17 @@ public sealed class ChatService(
         {
             upTo = Math.Min(upTo, await db.Memberships.Where(m => m.BotId == botId && m.UserId == userId).Select(m => m.LastSeq).SingleAsync());
             var quotes = await BlankQuotesAsync(db, botId, userId, 0, upTo, CancellationToken.None);
-            var removed = await Between(db, botId, userId, 0, upTo).AsNoTracking().OrderByDescending(m => m.Seq).ToListAsync();
-            if (removed.TrueForAll(m => m.Deleted)) return (ChatError.None, quotes);
+            // Only what is needed: a chat may hold very many messages.
+            var removed = Between(db, botId, userId, 0, upTo).AsNoTracking();
+            if (!await removed.AnyAsync(m => !m.Deleted)) return (ChatError.None, quotes);
 
-            await ExpireFilesAsync(db, botId, userId, 0, upTo, removed.Select(m => m.Content.File?.Id));
-            var highest = removed[0].Seq;
+            var fileIds = await removed.Where(m => m.Content.File != null).Select(m => m.Content.File!.Id).ToListAsync();
+            await ExpireFilesAsync(db, botId, userId, 0, upTo, fileIds);
+            var withKeyboard = await removed.Where(m => m.Content.ReplyKeyboard != null).OrderByDescending(m => m.Seq).FirstOrDefaultAsync();
+            var highest = await removed.MaxAsync(m => m.Seq);
             await Between(db, botId, userId, 0, highest - 1).ExecuteDeleteAsync();
             stub = await Between(db, botId, userId, highest, highest).SingleAsync();
-            MakeStub(stub, removed.Find(m => m.Content.ReplyKeyboard is not null)?.Content.ReplyKeyboard);
+            MakeStub(stub, withKeyboard?.Content.ReplyKeyboard);
             stub.Direction = Direction.FromBot;
             stub.Delivery = null;
             stub.EditedAt = null;
