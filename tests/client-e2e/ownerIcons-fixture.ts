@@ -5,7 +5,7 @@ export const iconsPath = "/api/builder/bots/4/button-icons";
 
 // Draw synthetic transparent PNGs in the browser, as returned by the converter.
 export async function samples(page: Page) {
-  const icons = await page.evaluate(() => ["star", "logo", "a".repeat(32)].map((name, i) => {
+  const icons = await page.evaluate(() => ["star", "logo", "verified-user-account-status-bot"].map((name, i) => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 96;
     const c = canvas.getContext("2d")!;

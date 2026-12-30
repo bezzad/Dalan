@@ -175,6 +175,7 @@ export function ownerIconsCard(language: Language, id: number): HTMLElement {
         if (selected === current) fail(t(failure instanceof Error && failure.message === "unsafe_icon" ? "buttonIconUnsafe" : "buttonIconBad"));
       }
     }
+    paint();
     file.addEventListener("change", select);
     const choice = (value: boolean) => choiceCard("button-icon-colour", String(value), tint === value,
       t(value ? "buttonIconTint" : "buttonIconOwn"), "", null, () => { tint = value; paint(); });

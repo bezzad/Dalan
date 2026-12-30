@@ -643,6 +643,7 @@ label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: poin
 @media (max-width: 759px) {
   .button-icons .rows .line { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-s); }
   .button-icons .acts { grid-column: 1 / -1; }
+  .button-icons form .row.end { justify-content: start; }
   .button-icons .acts button { padding-inline: var(--space-s); }
 }
 /* The token in its dark code block keeps the block's colours. */

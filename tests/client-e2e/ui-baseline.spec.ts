@@ -258,7 +258,10 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       }
       if (icons && !before) {
         const card = page.locator(".button-icons");
-        if (entry.name === "dashboard-icons-edit") await card.locator("li:first-child .acts button:nth-child(2)").click();
+        if (entry.name === "dashboard-icons-edit") {
+          await card.locator("li:first-child .acts button:nth-child(2)").click();
+          await expect(card.locator("form .icon-mask")).toHaveCount(2);
+        }
         if (entry.name === "dashboard-icons-upload") {
           await card.locator(".new").click();
           await card.locator("input[type=file]").setInputFiles({ name: "Summer.png", mimeType: "image/png", buffer: icons });

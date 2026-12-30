@@ -3,6 +3,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { iconsPath as path, ownerPath, samples } from "./ownerIcons-fixture";
+
+// Keep the mock API in control once WebKit has loaded the page.
+test.use({ serviceWorkers: "block" });
+
+// WebKit does not expose a File in request.postDataBuffer(). Inspect the exact bytes passed to fetch.
+async function uploaded(page: Page) {
+  return Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(
+    await (Reflect.get(window, "iconUpload") as Blob).arrayBuffer()))));
+}
+
 const svg = { name: "GitHub Logo (1).svg", mimeType: "image/svg+xml",
   buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>') };
 const icon = { name: "github", tint: true, url: "/button-icons/4/abcdefghijklmnopqrstuv.png" };
@@ -12,6 +22,11 @@ async function open(page: Page, lang = "en") {
   await page.addInitScript(lang => {
     localStorage.setItem("dalan.lang", lang);
     localStorage.setItem("dalan.consent", "required");
+    const send = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (init?.method === "PUT" && init.body instanceof Blob) Reflect.set(window, "iconUpload", init.body);
+      return send(input, init);
+    };
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s: string) => sessionStorage.setItem("clip", s) } });
   }, lang);
   await page.goto(ownerPath);
@@ -52,7 +67,6 @@ test("CLI-228 preview, size check before upload, refused file and successful ret
   await page.route("**" + path, r => r.fulfill({ json: { icons: calls.length > 1 ? [icon] : [], max: 50, max_kb: 50 } }));
   await page.route("**" + path + "/*", r => {
     expect(r.request().method()).toBe("PUT");
-    expect(r.request().postDataBuffer()).toEqual(svg.buffer);
     calls.push(r.request().url());
     return calls.length === 1 ? r.fulfill({ status: 400, json: { error: "unsafe_icon" } }) :
       r.fulfill({ status: 201, json: icon });
@@ -73,6 +87,7 @@ test("CLI-228 preview, size check before upload, refused file and successful ret
   await save.click();
   await expect(card.getByRole("alert")).toContainText("shapes");
   await expect(name).toHaveValue("github");
+  expect(await uploaded(page)).toEqual(svg.buffer);
   expect(calls[0]).toMatch(/\/github\?tint=true$/);
   await save.click();
   await expect(card.locator("li")).toContainText("github");
@@ -116,13 +131,13 @@ test("CLI-228 preview stays inert under the site CSP, PNG replaces only after co
   const uploads: string[] = [];
   await page.route("**" + path + "/star**", r => {
     expect(r.request().method()).toBe("PUT");
-    expect(r.request().postDataBuffer()).toEqual(png);
     uploads.push(r.request().url());
     return r.fulfill({ json: { ...icon, name: "star" } });
   });
   const card = await open(page);
   await card.locator("li").first().getByText("Edit").click();
   const file = card.locator("input[type=file]");
+  await expect(card.locator("form .icon-sample")).toHaveCount(2);
   const unsafe = '<svg xmlns="http://www.w3.org/2000/svg" onload="window.ran=true"><script>window.ran=true</script><image href="/unwanted"/></svg>';
   await file.setInputFiles({ ...svg, buffer: Buffer.from(unsafe) });
   await expect(card.getByRole("alert")).toBeVisible();
@@ -140,6 +155,7 @@ test("CLI-228 preview stays inert under the site CSP, PNG replaces only after co
   await page.locator("dialog.ask [value=yes]").click();
   await expect(card.locator("form")).toHaveCount(0);
   expect(uploads).toHaveLength(1);
+  expect(await uploaded(page)).toEqual(png);
   expect(new URL(uploads[0]).searchParams.get("replace")).toBe("true");
 });
 
