@@ -442,7 +442,7 @@ createServer((request, response) => {
   // SEC-04: the icon editor's page has the app's own CSP (with its inline test script), so a blob: or data: picture fails here too.
   const csp = path === "/cropper.html" ? { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" } : {};
   if (path === "/speech-worker.js") csp["Content-Security-Policy"] = "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'";
-  if (path === "/@mofidbot") csp["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  if (path === "/@mofidbot" || path === "/dashboard/bots/mofidbot") csp["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
   response.writeHead(unavailable ? 404 : 200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", ...csp }).end(readFileSync(file));
 }).listen(appPort, "localhost");
 

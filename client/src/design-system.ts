@@ -2,6 +2,7 @@ import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { pageDigits } from "./digits.ts";
 import { h } from "./dom.ts";
+import { iconSamples, savedDrawing } from "./iconPreview.ts";
 import { glyph } from "./icon.ts";
 import { messageMenu } from "./messageMenu.ts";
 import { amountField, chipsField, field, switchInput } from "./field.ts";
@@ -95,6 +96,8 @@ function start(): void {
             // CLI-225: a request on its way.
             h("button", { type: "button", class: "danger busy", disabled: true, "aria-busy": "true" }, glyph("trash"), word("In progress", "در حال انجام"))),
           itemMenu.element),
+        section(t("buttonIcons"), ...[true, false].map(tint => h("div", { class: "row icon-row" },
+          iconSamples(savedDrawing("/icons/icon-192.png"), tint), t(tint ? "buttonIconTint" : "buttonIconOwn")))),
         section(word("Fields and states", "فیلدها و حالت‌ها"),
           settingRow(word("Workspace", "فضای کار"), word("The name shown in lists", "نامی که در فهرست‌ها دیده می‌شود"),
             field(normal.id, t("name"), normal)),

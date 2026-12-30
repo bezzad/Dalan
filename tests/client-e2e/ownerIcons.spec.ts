@@ -2,7 +2,7 @@
 // Rule: CLI-228
 import { expect, test, type Page } from "@playwright/test";
 
-const path = "/api/builder/bots/4/button-icons";
+import { iconsPath as path, ownerPath, samples } from "./ownerIcons-fixture";
 const svg = { name: "GitHub Logo (1).svg", mimeType: "image/svg+xml",
   buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>') };
 const icon = { name: "github", tint: true, url: "/button-icons/4/abcdefghijklmnopqrstuv.png" };
@@ -14,7 +14,7 @@ async function open(page: Page, lang = "en") {
     localStorage.setItem("dalan.consent", "required");
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s: string) => sessionStorage.setItem("clip", s) } });
   }, lang);
-  await page.goto("/dashboard/bots/mofidbot");
+  await page.goto(ownerPath);
   await expect(page.locator(".bot-head")).toBeVisible();
   const card = page.locator(".button-icons");
   await expect(card.locator("h2")).toHaveText(lang === "en" ? "Button icons" : "آیکون‌های دکمه");
@@ -107,4 +107,56 @@ test("CLI-228 a look change sends no file or name, rename asks before PATCH", as
   await page.locator("dialog.ask [value=yes]").click();
   await expect(card.locator("li")).toContainText("gh");
   expect(patches).toEqual([{ tint: false }, { name: "gh" }]);
+});
+
+test("CLI-228 preview stays inert under the site CSP, PNG replaces only after confirmation", async ({ page }) => {
+  const png = await samples(page);
+  const hits: string[] = [];
+  await page.route("**/unwanted", route => { hits.push("unwanted"); return route.abort(); });
+  const uploads: string[] = [];
+  await page.route("**" + path + "/star**", r => {
+    expect(r.request().method()).toBe("PUT");
+    expect(r.request().postDataBuffer()).toEqual(png);
+    uploads.push(r.request().url());
+    return r.fulfill({ json: { ...icon, name: "star" } });
+  });
+  const card = await open(page);
+  await card.locator("li").first().getByText("Edit").click();
+  const file = card.locator("input[type=file]");
+  const unsafe = '<svg xmlns="http://www.w3.org/2000/svg" onload="window.ran=true"><script>window.ran=true</script><image href="/unwanted"/></svg>';
+  await file.setInputFiles({ ...svg, buffer: Buffer.from(unsafe) });
+  await expect(card.getByRole("alert")).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "ran"))).toBeFalsy();
+  await expect(card.locator("form script, form [onload], form image, form iframe, form object")).toHaveCount(0);
+  expect(hits).toEqual([]);
+  await file.setInputFiles({ name: "new.png", mimeType: "image/png", buffer: png });
+  await expect(card.getByRole("textbox")).toHaveValue("star");
+  await expect(card.locator("form canvas")).toHaveCount(2);
+  const save = card.locator("button[type=submit]");
+  await save.click();
+  await page.locator("dialog.ask [value=no]").click();
+  expect(uploads).toHaveLength(0);
+  await save.click();
+  await page.locator("dialog.ask [value=yes]").click();
+  await expect(card.locator("form")).toHaveCount(0);
+  expect(uploads).toHaveLength(1);
+  expect(new URL(uploads[0]).searchParams.get("replace")).toBe("true");
+});
+
+test("CLI-227 loading and retry are local to the card in Persian", async ({ page }) => {
+  let resume!: () => void;
+  const wait = new Promise<void>(resolve => { resume = resolve; });
+  let calls = 0;
+  await page.route("**" + path, async r => {
+    await wait;
+    return ++calls === 1 ? r.fulfill({ status: 503, json: { error: "failed" } }) :
+      r.fulfill({ json: { icons: [], max: 50, max_kb: 50 } });
+  });
+  const card = await open(page, "fa");
+  await expect(card).toHaveAttribute("aria-busy", "true");
+  resume();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await card.getByRole("button").click();
+  await expect(card.locator(".empty")).toBeVisible();
+  await expect(card).toContainText("۰ از ۵۰");
 });

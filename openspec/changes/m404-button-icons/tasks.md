@@ -27,7 +27,7 @@ same time, each in its own worktree. Part 5 can use a fake server until part 3 i
 - [ ] 5.1 Failing tests for CLI-227 to CLI-231
 - [ ] 5.2 List, loading and saved pictures; `sw.js`; logout (CLI-231)
 - [ ] 5.3 One button face for both keyboards (CLI-229, CLI-230)
-- [ ] 5.4 The card and the form on the bot's page (CLI-227, CLI-228)
+- [x] 5.4 The card and the form on the bot's page (CLI-227, CLI-228)
 - [ ] 5.5 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with the alignment; examples in the Development gallery
 
 ## 6. Finish

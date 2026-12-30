@@ -64,6 +64,12 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 - A list of things is one card of rows (`.rows`): name and small grey detail at the start, status, then small actions (`button.small`) at the end.
 - Tokens, keys and commands: monospace code block, dark in both themes, with Copy.
 
+### Button icons on a bot’s page (CLI-227, CLI-228)
+
+- Put one `.card.button-icons` after the bot’s head. Show the server count, both limits and `newButton`. Use the small `.empty` or `.rows` with a wrapping LTR key, colour mode and `smallButton` actions. On phones the actions share a line below the name.
+- Use `iconSamples(draw, tint)` from `iconPreview.ts` for the list, form and Development gallery. Each non-interactive pair uses the same `--control`, `--control-line`, `--surface` and `--text` as a plain button, with one light and one dark sample. The name and colour mode accompany the pair.
+- Use `field`, the file label and `choiceCard` in one inline form. A picked PNG goes on canvas. For SVG, only fresh shapes with allowed attributes can enter the page. Complex artwork gets its final preview from the converted PNG. Keep the form on refusal. Confirm rename, replacement and deletion with `ask`.
+
 ## Alignment (CLI-184, CON-127)
 Everything lines up; nobody has to ask for it (owner, 2026-12-09). `tests/client-e2e/alignment.spec.ts` measures it in both languages, on a phone and a desktop, and fails CI over 1 px.
 - **Shared edges**: the rows of one list (cards, `.rows` items, menu rows) share both edges. The list's title starts on that edge.

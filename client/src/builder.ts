@@ -5,6 +5,7 @@ import { errorText, type App, type Screen } from "./app.ts";
 import { codeBlock } from "./codeView.ts";
 import { ask } from "./ask.ts";
 import { h } from "./dom.ts";
+import { ownerIconsCard } from "./ownerIcons.ts";
 import { editIcon } from "./cropper.ts";
 import { botFace, glyph } from "./icon.ts";
 import { consoleGuidePath, consoleSiteOf } from "./consoleGuide.ts";
@@ -193,6 +194,7 @@ export function botPageScreen(app: App, username: string): Screen {
   let token: NewToken | null = null;
   let settings: PublicNumbers | null = null;
   let categories: string[] = [];
+  let icons: HTMLElement | undefined;
   let sites: { name: string }[] = [];
   // CLI-189: the recovery codes of Login with Passkey, shown once after it is turned on.
   let recovery: string[] | null = null;
@@ -222,7 +224,8 @@ export function botPageScreen(app: App, username: string): Screen {
     }
     title.textContent = bot.name;
     const current = bot;
-    body.replaceChildren(headCard(current), linkCard(current, settings), privateCard(current),
+    icons ??= ownerIconsCard(app.language, current.id);
+    body.replaceChildren(headCard(current), icons, linkCard(current, settings), privateCard(current),
       passkeyCard(current), siteCard(current), ...(token ? [tokenCard(token)] : []),
       runItCard(t, mode => openGuide(current, mode)), showcaseCard(current));
   }
