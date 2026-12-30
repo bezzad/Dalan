@@ -2371,7 +2371,7 @@
   "Relay:ButtonIconPixels": {
     "group": "Relay",
     "name": {
-      "fa": "اندازهٔ خروجی آیکن دکمه",
+      "fa": "اندازه‌ی خروجی آیکن دکمه",
       "en": "Button icon output size"
     },
     "help": {

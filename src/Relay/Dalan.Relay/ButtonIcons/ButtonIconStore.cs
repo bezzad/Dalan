@@ -30,7 +30,7 @@ internal sealed class ButtonIconStore(IDbContextFactory<RelayDb> factory, Builde
 
     private static Task<List<ButtonIcon>> ReadAsync(RelayDb db, long botId, CancellationToken cancel) =>
         db.Database.SqlQuery<ButtonIcon>($"""
-            SELECT name AS "Name", key AS "Key", tint AS "Tint", updated_at AS "UpdatedAt"
+            SELECT name, key, tint, updated_at
             FROM relay.button_icons WHERE bot_id = {botId} ORDER BY name COLLATE "C"
             """).ToListAsync(cancel);
 
