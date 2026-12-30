@@ -618,6 +618,34 @@ main.wide .card .row { flex-wrap: wrap; }
 .bot-head .who strong { font-size: 18px; }
 label.button.file { position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font-size: 14px; }
 label.button.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* CLI-227, CLI-228: a pair of plain button samples, always in both colour schemes. */
+.icon-samples { display: inline-flex; gap: var(--space-s); flex: none; }
+.icon-sample {
+  display: grid; place-items: center;
+  inline-size: var(--control); block-size: var(--control);
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--control-line); border-radius: var(--control-radius);
+}
+.icon-sample > * { inline-size: 24px; block-size: 24px; }
+.icon-sample .icon-mask { background: currentColor; mask: center / contain no-repeat; }
+.button-icons .icon-heading { align-items: center; }
+.button-icons > .icon-heading { justify-content: space-between; }
+.button-icons .rows { margin-block: 0; }
+.button-icons .rows .line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-m); }
+.button-icons .rows .who { min-inline-size: 0; overflow-wrap: anywhere; }
+.button-icons .who strong { align-self: flex-start; max-inline-size: 100%; font-family: var(--mono); }
+.button-icons .acts { justify-self: end; align-items: center; justify-content: end; }
+.button-icons form { gap: var(--space-m); }
+.button-icons .icon-row { min-inline-size: 0; overflow-wrap: anywhere; }
+.button-icons .icon-row:empty { display: none; }
+.button-icons label.file:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.button-icons .radio-cards.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+@media (max-width: 759px) {
+  .button-icons .rows .line { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-s); }
+  .button-icons .acts { grid-column: 1 / -1; }
+  .button-icons form .row.end { justify-content: start; }
+  .button-icons .acts button { padding-inline: var(--space-s); }
+}
 /* The token in its dark code block keeps the block's colours. */
 .token .code code { padding: 0; background: none; }
 .link-text { padding: 6px 10px; border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; font-family: var(--mono); }
@@ -1198,9 +1226,9 @@ ul.sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direc
 ul.sessions li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
 ul.sessions li .line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 ul.sessions li button.small { align-self: flex-start; }
-.settings .empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-l); color: var(--muted); text-align: center; }
-.settings .empty .glyph { width: 32px; height: 32px; }
-.settings .empty strong { color: var(--text); }
+.settings .empty, .button-icons .empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-l); color: var(--muted); text-align: center; }
+.settings .empty .glyph, .button-icons .empty .glyph { width: 32px; height: 32px; }
+.settings .empty strong, .button-icons .empty strong { color: var(--text); }
 /* The grouped menu: the name and a grey line, then groups with an icon per item and a line between groups. */
 .menu.user .panel { min-width: 240px; }
 .menu.user .panel .who { display: flex; flex-direction: column; padding: 10px; }

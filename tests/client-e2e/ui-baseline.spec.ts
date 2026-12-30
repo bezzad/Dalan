@@ -1,3 +1,4 @@
+import { ownerPath, samples } from "./ownerIcons-fixture";
 import { test, expect } from "@playwright/test";
 import { builtFixture } from "./built-fixture";
 import { botName, ChatServer } from "./chat-fixture";
@@ -55,6 +56,10 @@ const cases: Example[] = [
   { name: "chat", path: "/@mofidbot", ready: ".messages" },
   // CLI-224, CLI-225: a made-up chat: the message menu, the bot's details, both questions and the chat after a clear.
   ...["menu", "delete", "details", "clear", "cleared"].map(name => ({ name: `chat-${name}`, path: "/@mofidbot", ready: ".messages", cookies: { live: "1" } })),
+  ...["dashboard-icons", "dashboard-icons-edit", "dashboard-icons-upload"].map(name => ({
+    name, path: ownerPath, ready: ".button-icons li", cookies: { full: "1" },
+    before: { path: ownerPath, ready: ".bot-head" },
+  })),
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
   { name: "dashboard-create-login", path: "/dashboard/apps", ready: ".login-app-new", open: ".login-app-new", cookies: { full: "1" },
     before: { path: "/dashboard/apps", ready: ".workspace .card" } },
@@ -117,7 +122,7 @@ test.describe.configure({ mode: "parallel" });
 
 for (const entry of cases.filter(example => selected.has(example.name))) {
   const variants = [["desktop", "en", "light"], ["mobile", "fa", "dark"]];
-  if (entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
+  if (entry.name.startsWith("dashboard-icons") || entry.name.startsWith("console-") || entry.name === "gallery-console" || entry.name.startsWith("support-") ||
       entry.name.startsWith("dashboard-login") || entry.name.startsWith("admin-settings") || entry.name.startsWith("admin-showcase") || entry.name.startsWith("login-") || entry.name === "built" ||
       ["dashboard-create-login", "dashboard-apps", "authorize-app", "gallery"].includes(entry.name)) {
     variants.push(["mobile", "fa", "light"], ["mobile", "en", "dark"], ["mobile", "en", "light"]);
@@ -197,6 +202,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         });
       const chat = /^chat-(menu|delete|details|clear|cleared)$/.exec(entry.name)?.[1];
       if (chat) await new ChatServer(lang as "en" | "fa").attach(page, false);
+      const icons = entry.name.startsWith("dashboard-icons") ? await samples(page) : null;
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
@@ -250,6 +256,19 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           }
         }
       }
+      if (icons && !before) {
+        const card = page.locator(".button-icons");
+        if (entry.name === "dashboard-icons-edit") {
+          await card.locator("li:first-child .acts button:nth-child(2)").click();
+          await expect(card.locator("form .icon-mask")).toHaveCount(2);
+        }
+        if (entry.name === "dashboard-icons-upload") {
+          await card.locator(".new").click();
+          await card.locator("input[type=file]").setInputFiles({ name: "Summer.png", mimeType: "image/png", buffer: icons });
+          await card.locator(".radio-card").last().click();
+          await expect(card.locator("form canvas")).toHaveCount(2);
+        }
+      }
       if (!before && entry.open) await page.locator(entry.open).click();
       if (!before && entry.fill) await page.locator(entry.fill[0]).fill(entry.fill[1]);
       if (!before && entry.scroll) await page.locator(entry.scroll).scrollIntoViewIfNeeded();
@@ -290,6 +309,9 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       if (entry.name === "login-guide" || entry.name === "login-examples") {
         const focus = page.locator(before ? ".stepper" : entry.name === "login-guide" ? "#reference" : "#examples");
         await focus.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
+      if (icons) {
+        await page.locator(before ? ".bot-head" : ".button-icons").evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
       }
       const layout = await page.evaluate(() => ({
         url: location.pathname, direction: document.documentElement.dir, width: innerWidth, height: innerHeight,

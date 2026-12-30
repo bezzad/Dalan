@@ -9,6 +9,7 @@ test("CLI-176 development gallery uses the app controls without business request
   const response = await page.goto("/design-system");
   expect(response?.headers()["cache-control"]).toBe("no-store");
   await expect(page.locator("main.design-system")).toBeVisible();
+  await expect(page.locator(".icon-sample")).toHaveCount(4);
   const originalTheme = await page.locator("html").getAttribute("data-theme");
   await page.locator("header button.theme").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", originalTheme === "light" ? "dark" : "light");
@@ -63,6 +64,7 @@ test("CLI-176 the service worker never serves the gallery offline", async ({ pag
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await page.goto("/design-system");
   await expect(page.locator("main.design-system")).toBeVisible();
+  await expect(page.locator(".icon-sample")).toHaveCount(4);
   await context.setOffline(true);
   await expect(page.goto("/design-system")).rejects.toThrow();
 });

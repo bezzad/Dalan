@@ -1,3 +1,4 @@
+import { ownerPath, samples } from "./ownerIcons-fixture";
 // Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196, CLI-197, CLI-209
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
 // have one size, one centre line and equal gaps; a row's actions sit at one distance from the row's end; RTL mirrors LTR.
@@ -982,6 +983,41 @@ for (const lang of ["en", "fa"]) {
       expect(await page.locator(".pending").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       // One line for this name, on a phone above the hint and the buttons; never letter by letter.
       expect(await page.locator(".pending").evaluate(e => e.getBoundingClientRect().height)).toBeLessThanOrEqual(110);
+    }
+  });
+}
+
+// Rule: CLI-227
+for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
+  test(`CLI-184 CLI-227 owner icon rows and controls align (${lang}, ${theme})`, async ({ page }) => {
+    await samples(page);
+    await page.context().addCookies([{ name: "full", value: "1", url: "http://localhost:4173" }]);
+    await page.addInitScript(({ lang, theme }) => {
+      localStorage.setItem("dalan.lang", lang);
+      localStorage.setItem("dalan.theme", theme);
+      localStorage.setItem("dalan.consent", "required");
+    }, { lang, theme });
+    await page.goto(ownerPath);
+    const card = page.locator(".button-icons");
+    await expect(card.locator("li")).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[320, 740], [740, 360], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      const row = ".button-icons li";
+      expect(await problems(page, {
+        rows: [row],
+        groups: [1, 2, 3].flatMap(n => [
+          { sel: row + `:nth-child(${n}) .acts button`, gaps: true },
+          { sel: row + `:nth-child(${n}) .icon-sample`, same: true },
+        ]),
+        acts: [[row, ".acts"]],
+      }), String(width)).toEqual([]);
+      const fits = () => card.evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+      expect(await fits()).toBe(true);
+      await card.locator("li:last-child .acts button:nth-child(2)").last().click();
+      await expect(card.locator("form")).toBeVisible();
+      expect(await fits()).toBe(true);
+      await card.locator("form button.cancel").click();
     }
   });
 }

@@ -9,6 +9,20 @@ import type { BuilderBot, BuilderState, NewToken, Setting } from "./panels.ts";
 
 export { ApiError } from "./caller.ts";
 
+export interface OwnerIcon {
+  name: string;
+  tint: boolean;
+  url: string;
+  updated_at: string;
+}
+
+export interface OwnerIcons {
+  version: number;
+  max: number;
+  max_kb: number;
+  icons: OwnerIcon[];
+}
+
 export interface User {
   id: number;
   name: string;
@@ -594,6 +608,8 @@ export function inboxQuery(before: number | undefined, unread: boolean): string 
   return text ? `?${text}` : "";
 }
 
+const iconPath = (id: number) => `/api/builder/bots/${id}/button-icons`;
+
 const call = createCaller((path, init) => fetch(path, init));
 
 /** REL-52: a file that replies says so in a header. */
@@ -690,6 +706,12 @@ export const api = {
   sendFile: (botId: number, file: File, caption: string, replyTo?: number) => call<Message>("POST", `/api/bots/${botId}/files`, file,
     { "X-File-Name": encodeURIComponent(file.name), "X-Caption": encodeURIComponent(caption), ...replyHeader(replyTo) }),
   /** REL-51 */
+  ownerIcons: (id: number) => call<OwnerIcons>("GET", iconPath(id)),
+  uploadButtonIcon: (id: number, name: string, file: File, tint: boolean, replace: boolean) =>
+    call<OwnerIcon>("PUT", `${iconPath(id)}/${encodeURIComponent(name)}?tint=${tint}${replace ? "&replace=true" : ""}`, file),
+  editButtonIcon: (id: number, name: string, patch: { name?: string; tint?: boolean }) =>
+    call<OwnerIcon>("PATCH", `${iconPath(id)}/${encodeURIComponent(name)}`, patch),
+  deleteButtonIcon: (id: number, name: string) => call<unknown>("DELETE", `${iconPath(id)}/${encodeURIComponent(name)}`),
   setBotIcon: (botId: number, image: Blob) => call<unknown>("PUT", `/api/builder/bots/${botId}/icon`, image),
   removeBotIcon: (botId: number) => call<unknown>("DELETE", `/api/builder/bots/${botId}/icon`),
   /** REL-29: where the browser loads a file of the chat. */

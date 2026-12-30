@@ -36,6 +36,11 @@ export function selectVisualCases(paths, area = "auto") {
   }
 
   const cases = new Set();
+  if (paths.includes("client/src/ownerIcons.ts") || paths.includes("client/src/iconPreview.ts")) {
+    cases.add("dashboard-icons");
+    cases.add("dashboard-icons-edit");
+    cases.add("dashboard-icons-upload");
+  }
   for (const path of paths) {
     if (path === "client/src/settings/topics.ts" || path === "src/Admin/Dalan.Admin/Settings/settings.json") {
       cases.add("admin-settings-button-icons");
