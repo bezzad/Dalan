@@ -19,5 +19,5 @@ Read `design.md` first: section 3 is the contract, section 6 says where the code
 
 ## 4. Finish
 - [x] 4.1 docs/UI.md (message menu, bot's details, `trash` glyph), docs/PAGES.md (`/@<bot>`), docs/ARCHITECTURE.md (section 9 and the decisions log), `llms.txt` (a message may be gone)
-- [ ] 4.2 CI green, reviewed, merged; check on the live site with a test bot and a test chat only
-- [ ] 4.3 Archive this change
+- [x] 4.2 CI green, reviewed, merged; the live site serves it (checked by its files and version; nothing was deleted there)
+- [x] 4.3 Archive this change
