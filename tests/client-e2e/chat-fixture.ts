@@ -46,6 +46,8 @@ export class ChatServer {
   private version: number;
   private readonly lang: Lang;
   private readonly waiting = new Set<(body: string) => void>();
+  /** How many times live() ran: a page that was between two streams then is answered as soon as it connects again. */
+  private beats = 0;
 
   constructor(lang: Lang, messages = sample(lang)) {
     this.lang = lang;
@@ -60,15 +62,18 @@ export class ChatServer {
     await page.route("**/api/bots/by-username/mofidbot", route => route.fulfill({ json:
       { id: 4, username: "mofidbot", name: botName[this.lang], icon_version: 0, started: true, suspended: false } }));
     await page.route(/\/api\/bots\/4\/messages(\/\d+)?(\?|$)/, route => this.answer(route));
+    let seen = this.beats;
     if (events) await page.route("**/api/events", async route => {
-      const body = await new Promise<string>(resolve => this.waiting.add(resolve));
-      await route.fulfill({ status: 200, contentType: "text/event-stream", body }).catch(() => {});
+      const body = seen < this.beats ? ": open\n\n" : await new Promise<string>(resolve => this.waiting.add(resolve));
+      const beat = this.beats;
+      await route.fulfill({ status: 200, contentType: "text/event-stream", body }).then(() => { seen = beat; }, () => {});
     });
   }
 
   /** The live streams of every page open, give this message when there is one, and end; the page syncs and connects again. */
   live(message?: Message): void {
     const body = message ? `data: ${JSON.stringify({ bot_id: 4, message })}\n\n` : ": open\n\n";
+    this.beats++;
     for (const resolve of this.waiting) resolve(body);
     this.waiting.clear();
   }
@@ -99,9 +104,10 @@ export class ChatServer {
 
   private page(query: URLSearchParams): object {
     const after = Number(query.get("after") ?? 0), before = Number(query.get("before") ?? Infinity);
-    const pinned = this.messages.find(message => message.id === this.pinned && !message.deleted) ?? null;
-    return { pinned, oldest: this.messages[0]?.id ?? 0,
-      messages: this.messages.filter(message => message.version > after && message.id < before).slice(-50) };
+    // REL-25: the pinned message says so itself, in the list too.
+    const messages = this.messages.map(message => message.id === this.pinned && !message.deleted ? { ...message, pinned: true } : message);
+    return { pinned: messages.find(message => "pinned" in message) ?? null, oldest: messages[0]?.id ?? 0,
+      messages: messages.filter(message => message.version > after && message.id < before).slice(-50) };
   }
 
   /** REL-74, REL-76. */
