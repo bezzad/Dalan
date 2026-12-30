@@ -12,7 +12,6 @@ class FakeElement {
   readonly children: (FakeElement | string)[] = [];
   readonly listeners = new Map<string, (event?: unknown) => void>();
   value = "";
-  disabled = false;
   readonly classList = {
     add: (name: string) => this.setAttribute("class", `${this.className} ${name}`.trim()),
     toggle: (name: string, on: boolean) => this.setAttribute("class",
@@ -22,6 +21,8 @@ class FakeElement {
   get className(): string { return this.attributes.get("class") ?? ""; }
   get hidden(): boolean { return this.attributes.has("hidden"); }
   set hidden(value: boolean) { if (value) this.attributes.set("hidden", ""); else this.attributes.delete("hidden"); }
+  get disabled(): boolean { return this.attributes.has("disabled"); }
+  set disabled(value: boolean) { if (value) this.attributes.set("disabled", ""); else this.attributes.delete("disabled"); }
   set textContent(value: string) { this.children.splice(0, this.children.length, value); }
   get textContent(): string { return this.children.map(child => typeof child === "string" ? child : child.textContent).join(""); }
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
