@@ -240,7 +240,7 @@ public class ButtonIconTests(PostgresServer postgres)
     [Trait("Rule", "REL-78")]
     public async Task REL78_two_replaces_and_a_remove_during_a_replace()
     {
-        var gate = new TaskCompletionSource();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var world = await IconWorld.StartAsync(postgres, IconConverterServer.Fake(async (_, socket, cancel) =>
         {
             await gate.Task;
@@ -299,7 +299,7 @@ public class ButtonIconTests(PostgresServer postgres)
     [Trait("Rule", "REL-49")]
     public async Task REL78_a_bot_deleted_during_an_upload_keeps_no_icon()
     {
-        var gate = new TaskCompletionSource();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var world = await IconWorld.StartAsync(postgres, IconConverterServer.Fake(async (_, socket, cancel) =>
         {
             await gate.Task;

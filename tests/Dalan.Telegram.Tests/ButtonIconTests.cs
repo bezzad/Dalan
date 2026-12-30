@@ -79,7 +79,7 @@ public class ButtonIconTests(PostgresServer postgres)
         foreach (var kind in (string[])["keyboard", "inline_keyboard"])
         {
             var action = kind == "keyboard" ? "" : ",\"callback_data\":\"y\"";
-            var markup = JsonElement.Parse($$"""{"{{kind}}":[[{"text":"Yes","{{field}}":{{value}}{{action}}}]]}""");
+            var markup = JsonElement.Parse($"{{\"{kind}\":[[{{\"text\":\"Yes\",\"{field}\":{value}{action}}}]]}}");
             var answer = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = "pick", reply_markup = markup });
             answer.IsError(400, "Bad Request");
             Assert.Contains(field, answer.Description, StringComparison.Ordinal);

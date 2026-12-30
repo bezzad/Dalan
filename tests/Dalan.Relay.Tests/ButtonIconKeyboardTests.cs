@@ -168,11 +168,11 @@ public class ButtonIconKeyboardTests(PostgresServer postgres)
         await using var app = await RelayApp.StartAsync(postgres);
         var chat = await Chat.StartAsync(app);
         // The content exactly as the program before this change wrote it.
-        await PostgresServer.ExecuteAsync(app.ConnectionString, $$"""
+        await PostgresServer.ExecuteAsync(app.ConnectionString, $$$"""
             INSERT INTO relay.messages (bot_id, user_id, seq, version, direction, content, created_at, pinned, deleted) VALUES
-            ({{chat.BotId}}, {{chat.UserId}}, 2, 2, 1, '{"File": null, "Text": "old", "ReplyTo": null, "Entities": [], "ReplyKeyboard": {"Rows": [{"Styles": null, "Buttons": ["Yes", "No"]}], "Resize": false, "OneTime": false, "Persistent": false}, "InlineKeyboard": null}', now(), false, false),
-            ({{chat.BotId}}, {{chat.UserId}}, 3, 3, 1, '{"File": null, "Text": "pick", "ReplyTo": null, "Entities": [], "ReplyKeyboard": null, "InlineKeyboard": {"Rows": [{"Buttons": [{"Url": null, "Data": "y", "Text": "Yes", "Style": null, "SwitchQuery": null}]}]}}', now(), false, false);
-            UPDATE relay.memberships SET last_seq = 3, last_version = 3 WHERE bot_id = {{chat.BotId}} AND user_id = {{chat.UserId}};
+            ({{{chat.BotId}}}, {{{chat.UserId}}}, 2, 2, 1, '{"File": null, "Text": "old", "ReplyTo": null, "Entities": [], "ReplyKeyboard": {"Rows": [{"Styles": null, "Buttons": ["Yes", "No"]}], "Resize": false, "OneTime": false, "Persistent": false}, "InlineKeyboard": null}', now(), false, false),
+            ({{{chat.BotId}}}, {{{chat.UserId}}}, 3, 3, 1, '{"File": null, "Text": "pick", "ReplyTo": null, "Entities": [], "ReplyKeyboard": null, "InlineKeyboard": {"Rows": [{"Buttons": [{"Url": null, "Data": "y", "Text": "Yes", "Style": null, "SwitchQuery": null}]}]}}', now(), false, false);
+            UPDATE relay.memberships SET last_seq = 3, last_version = 3 WHERE bot_id = {{{chat.BotId}}} AND user_id = {{{chat.UserId}}};
             """);
 
         Assert.Equal("""[["Yes","No"]]""", (await chat.MessageAsync(2)).GetProperty("reply_keyboard").GetRawText());
