@@ -30,6 +30,14 @@ async function openDetails(page: Page): Promise<void> {
   await page.locator("header.bot button.bot-info").click();
   await expect(details(page)).toBeVisible();
 }
+/** Both buttons of the question are whole inside its padding: one that is too wide goes to a line of its own. */
+const buttonsFit = async (page: Page) => {
+  for (const button of await question(page).getByRole("button").all()) {
+    const [text, box] = [(await question(page).locator("p").boundingBox())!, (await button.boundingBox())!];
+    expect(box.x).toBeGreaterThanOrEqual(text.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(text.x + text.width + 1);
+  }
+};
 const inside = async (page: Page, target: Locator) => {
   const box = (await target.boundingBox())!, screen = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -338,6 +346,7 @@ for (const lang of ["en", "fa"] as const) {
         await inside(page, menu(page));
         await menu(page).getByRole("menuitem").last().click();
         await inside(page, question(page));
+        await buttonsFit(page);
         await page.keyboard.press("Escape");
 
         await openDetails(page);
@@ -352,6 +361,7 @@ for (const lang of ["en", "fa"] as const) {
         expect(button.y - (row.y + row.height), "room between the link and the clear").toBeGreaterThanOrEqual(16);
         await clear.click();
         await inside(page, question(page));
+        await buttonsFit(page);
         for (const each of [details(page), question(page)]) expect(await each.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });

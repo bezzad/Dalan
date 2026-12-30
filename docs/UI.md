@@ -98,7 +98,7 @@ Everything lines up; nobody has to ask for it (owner, 2026-12-09). `tests/client
 - **Parts that are an `<a>` but not a button** (each has its own style, the text colour, no underline): a header, side menu or footer item (`a.nav`), an item of a drop-down (`a.item`), a whole row of a list or table (`a.line`, `a.row-open`), a whole card (`a.card`), the logo (`a.home`) and the cookie gear (`a.round`). Nothing else.
 - Only the text of a bot's own message (`.messages`, CLI-54) and of the console AI's answer keeps the look of a link: it is their content, not our page.
 - Plain buttons have a `--control-line` boundary at 3:1 or better against the canvas and panel in both themes. Cards, rows and dividers use `--line` (CLI-71, WCAG 2.2 1.4.11).
-- A step that cannot be undone (new token, delete) asks first, in Dalan's own box (`ask()` in `client/src/ask.ts`, CLI-143): the text, then Cancel and the step's own word, red when it removes something. Never the browser's `confirm()` or `alert()`.
+- A step that cannot be undone (new token, delete) asks first, in Dalan's own box (`ask()` in `client/src/ask.ts`, CLI-143): the text, then Cancel and the step's own word, red when it removes something. On a narrow screen a long step goes to its own line under Cancel. Never the browser's `confirm()` or `alert()`.
 
 ## Note and status boxes (CLI-174)
 A box that warns, explains or shows a live status (`.waiting`, `.console-have`, `.card.problems`) is one block of its own (owner, 2026-12-03).
