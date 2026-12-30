@@ -27,10 +27,11 @@ sudo install -m 644 "$deploy/dalan-icon.socket" "$service" /run/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start dalan-icon.socket
 trap 'sudo systemctl stop dalan-icon.socket' EXIT
-sudo -g dalan python3 - <<'PY'
-import os, socket, time
+sudo runuser -u nobody -g dalan -- python3 - <<'PY'
+import grp, os, socket, time
 
 path = "/run/dalan-icon/convert.sock"
+assert os.geteuid() != 0 and os.getegid() == os.stat(path).st_gid == grp.getgrnam("dalan").gr_gid
 assert os.stat(path).st_mode & 0o777 == 0o660
 
 def connect():
@@ -40,7 +41,7 @@ def connect():
     return client
 
 def draw(body="", size=16):
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}"><rect width="8" height="8"/>{body}</svg>'
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}"><rect width="{size}" height="{size}"/>{body}</svg>'
     with connect() as client:
         client.sendall(svg.encode())
         client.shutdown(socket.SHUT_WR)

@@ -35,23 +35,29 @@ public class IconConverterTests(PostgresServer postgres)
     [Trait("Rule", "SEC-19")]
     public async Task SEC19_never_more_than_two_files_at_once()
     {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var world = await IconWorld.StartAsync(postgres, IconConverterServer.Fake(async (_, socket, cancel) =>
         {
-            await Task.Delay(50, cancel);
+            await release.Task.WaitAsync(cancel);
             await socket.WriteAsync(Good, cancel);
         }));
-        var uploads = new List<Task<HttpResponseMessage>>();
+        var builders = new List<IconWorld>();
         for (var i = 0; i < 10; i++)
         {
-            var (builder, _) = await world.NewBuilderAsync($"Builder {i}");
-            var (botId, _) = await IconWorld.NewBotAsync(builder, $"many_bot_{i}");
-            uploads.Add((world with { BotId = botId }).PutAsync("github", client: builder));
+            var (builder, builderId) = await world.NewBuilderAsync($"Builder {i}");
+            var (botId, token) = await IconWorld.NewBotAsync(builder, $"many_bot_{i}");
+            builders.Add(world with { Builder = builder, BuilderId = builderId, BotId = botId, Token = token });
         }
 
+        // All ten requests compete for the same two places. Neither drawing can finish early.
+        var uploads = builders.ConvertAll(builder => builder.PutAsync("github"));
+        await world.Converter!.FileCameAsync();
+        await world.Converter.FileCameAsync();
+        release.SetResult();
         foreach (var upload in uploads) await world.IsAsync(HttpStatusCode.Created, upload);
 
-        Assert.Equal(10, world.Converter!.Calls);
-        Assert.InRange(world.Converter.MostAtOnce, 1, 2);
+        Assert.Equal(10, world.Converter.Calls);
+        Assert.Equal(2, world.Converter.MostAtOnce);
     }
 
     [Fact]
