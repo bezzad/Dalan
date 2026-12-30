@@ -68,10 +68,6 @@ public sealed class ChatService(
         if (sender is null) return (ChatError.UnknownUser, null);
         if (await IsPrivateToOthersAsync(botId, userId, cancellationToken)) return (ChatError.UnknownBot, null);
 
-        MessageReply? reply = null;
-        if (replyTo is { } targetSeq && (reply = await FindReplyAsync(botId, userId, targetSeq, cancellationToken)) is null)
-            return (ChatError.ReplyNotFound, null);
-
         var now = time.GetUtcNow();
         StoredFile? file = null;
         if (upload is not null)
@@ -83,7 +79,7 @@ public sealed class ChatService(
         Message? message;
         try
         {
-            message = await SaveAsync(
+            (error, message) = await SaveAsync(
                 db => db.Database.SqlQuery<long>($"""
                     INSERT INTO relay.memberships (bot_id, user_id, state, started_at, last_seq, last_version, last_read_seq)
                     VALUES ({botId}, {userId}, {(int)MembershipState.Active}, {now}, 1, 0, 1)
@@ -99,11 +95,12 @@ public sealed class ChatService(
                     BotId = botId,
                     UserId = userId,
                     Direction = Direction.FromUser,
-                    Content = new MessageContent { Text = text, File = file is null ? null : MessageFile.Of(file.ToBot()), ReplyTo = reply },
+                    Content = new MessageContent { Text = text, File = file is null ? null : MessageFile.Of(file.ToBot()) },
                     CreatedAt = now,
                     Delivery = DeliveryState.Pending,
                 },
                 file,
+                replyTo,
                 cancellationToken);
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -113,9 +110,16 @@ public sealed class ChatService(
             return (ChatError.UnknownBot, null);
         }
 
+        if (message is null)
+        {
+            if (file is not null) files.Delete(file.Id);
+            return (error, null);
+        }
+
         // Q-01: the message is saved; only now may the bot see it.
-        var replaced = queue.Enqueue(botId, QueuedUpdate.Of(message!, sender));
+        var replaced = queue.Enqueue(botId, QueuedUpdate.Of(message, sender));
         await marks.MarkNotDeliveredAsync(replaced);
+        await RecheckQueuedAsync(message);
         return (ChatError.None, message);
     }
 
@@ -126,13 +130,6 @@ public sealed class ChatService(
         if (CheckText(outgoing.Text, outgoing.File is not null) is var error and not ChatError.None) return (error, null);
         if (!IsValid(outgoing.ReplyKeyboard, outgoing.ReplyOptions) || !IsValid(outgoing.InlineKeyboard)) return (ChatError.BadKeyboard, null);
         if (!TextEntities.TryCheck(outgoing.Entities, outgoing.Text, options.CurrentValue, out var entities)) return (ChatError.BadEntities, null);
-
-        MessageReply? reply = null;
-        if (outgoing.ReplyTo is { } targetSeq
-            && (reply = await FindReplyAsync(botId, userId, targetSeq, cancellationToken)) is null && !outgoing.AllowWithoutReply)
-        {
-            return (ChatError.ReplyNotFound, null);
-        }
 
         var now = time.GetUtcNow();
         StoredFile? newFile = null;
@@ -154,7 +151,7 @@ public sealed class ChatService(
             if (file is null) return (ChatError.FileNotFound, null);
         }
 
-        var message = await SaveAsync(
+        (error, var message) = await SaveAsync(
             db => db.Database.SqlQuery<long>($"""
                 UPDATE relay.memberships SET last_seq = last_seq + 1
                 WHERE bot_id = {botId} AND user_id = {userId} AND state = {(int)MembershipState.Active}
@@ -172,15 +169,16 @@ public sealed class ChatService(
                     InlineKeyboard = InlineKeyboard.Of(outgoing.InlineKeyboard),
                     File = file is null ? null : MessageFile.Of(file),
                     Entities = entities,
-                    ReplyTo = reply,
                 },
                 CreatedAt = now,
             },
             newFile,
-            cancellationToken);
+            outgoing.ReplyTo,
+            cancellationToken,
+            outgoing.AllowWithoutReply);
 
         if (message is null && newFile is not null) files.Delete(newFile.Id);
-        return message is null ? (ChatError.ChatNotActive, null) : (ChatError.None, message);
+        return (error, message);
     }
 
     /// <summary>REL-23: null text keeps the text and its entities; the inline keyboard is always replaced.</summary>
@@ -214,18 +212,11 @@ public sealed class ChatService(
             if (newText == edited.Content.Text && Same(newEntities, edited.Content.Entities) && Same(keyboard, edited.Content.InlineKeyboard))
                 return (ChatError.NotModified, []);
 
-            // A new content object, so EF Core writes the whole jsonb document again. Every kept part is a copy:
-            // EF Core drops a tracked owned object that moves to a new owner.
-            var old = edited.Content;
-            edited.Content = new MessageContent
-            {
-                Text = newText,
-                ReplyKeyboard = ReplyKeyboard.Of(old.ReplyKeyboard?.ToRows(), old.ReplyKeyboard?.ToOptions()),
-                InlineKeyboard = keyboard,
-                File = old.File is null ? null : MessageFile.Of(old.File.ToBot()),
-                Entities = newEntities,
-                ReplyTo = old.ReplyTo?.Copy(),
-            };
+            var content = edited.Content.Copy();
+            content.Text = newText;
+            content.InlineKeyboard = keyboard;
+            content.Entities = newEntities;
+            edited.Content = content;
             edited.EditedAt = time.GetUtcNow();
             return (ChatError.None, [edited]);
         }, cancellationToken);
@@ -234,17 +225,151 @@ public sealed class ChatService(
     }
 
     /// <summary>REL-24: the row stays as an empty stub with a new version.</summary>
-    public Task<ChatError> DeleteAsync(long botId, long userId, long seq, CancellationToken cancellationToken) =>
-        ChangeAsync(botId, userId, async db =>
+    public async Task<ChatError> DeleteAsync(long botId, long userId, long seq, CancellationToken cancellationToken)
+    {
+        var result = await ChangeAsync(botId, userId, async db =>
         {
             var message = await FindAsync(db, botId, userId, seq, cancellationToken);
             if (message is null) return (ChatError.MessageNotFound, []);
 
-            message.Deleted = true;
-            message.Pinned = false;
-            message.Content = new MessageContent { Text = "" };
-            return (ChatError.None, [message]);
+            MakeStub(message, keyboard: null);
+            return (ChatError.None, [message, .. await BlankQuotesAsync(db, botId, userId, seq, seq, cancellationToken)]);
         }, cancellationToken);
+        if (result == ChatError.None) queue.Unquote(botId, userId, seq, seq);
+        return result;
+    }
+
+    /// <summary>
+    /// REL-74: the user deletes one message of their chat, from either side, also in a stopped chat or with a suspended bot.
+    /// Returns the stub, also when it was deleted before. It takes no cancellation: a delete that began ends, so the rows and the queue agree.
+    /// </summary>
+    public async Task<(ChatError Error, Message? Stub)> DeleteByUserAsync(long botId, long userId, long seq)
+    {
+        Message? stub = null;
+        var result = await ChangeAsync(botId, userId, async db =>
+        {
+            stub = await Between(db, botId, userId, seq, seq).FirstOrDefaultAsync();
+            if (stub is null) return (ChatError.MessageNotFound, []);
+            if (stub.Deleted) return (ChatError.None, []);
+
+            await ExpireFilesAsync(db, botId, userId, seq, seq, [stub.Content.File?.Id]);
+            MakeStub(stub, stub.Content.ReplyKeyboard?.Copy());
+            return (ChatError.None, [stub, .. await BlankQuotesAsync(db, botId, userId, seq, seq, CancellationToken.None)]);
+        }, CancellationToken.None, activeOnly: false);
+        if (result != ChatError.None) return (result, null);
+
+        queue.Forget(botId, userId, seq, seq);
+        return (ChatError.None, stub);
+    }
+
+    /// <summary>
+    /// REL-75: the user removes every message up to <paramref name="upTo"/>. The highest one stays as the only stub, with the newest reply
+    /// keyboard, so a syncing client learns of it in one event. Null stub: there was nothing to remove. <c>UpTo</c> never passes the last id.
+    /// </summary>
+    public async Task<(ChatError Error, long UpTo, ChatMessageJson? Stub)> ClearAsync(long botId, long userId, long upTo)
+    {
+        Message? stub = null;
+        ChatMessageJson ToJson(Message message) =>
+            message == stub ? ChatMessageJson.Of(message) with { Cleared = true } : ChatMessageJson.Of(message);
+
+        var result = await ChangeAsync(botId, userId, async db =>
+        {
+            upTo = Math.Min(upTo, await db.Memberships.Where(m => m.BotId == botId && m.UserId == userId).Select(m => m.LastSeq).SingleAsync());
+            var quotes = await BlankQuotesAsync(db, botId, userId, 0, upTo, CancellationToken.None);
+            // Only what is needed: a chat may hold very many messages.
+            var removed = Between(db, botId, userId, 0, upTo).AsNoTracking();
+            if (!await removed.AnyAsync(m => !m.Deleted)) return (ChatError.None, quotes);
+
+            var fileIds = await removed.Where(m => m.Content.File != null).Select(m => m.Content.File!.Id).ToListAsync();
+            await ExpireFilesAsync(db, botId, userId, 0, upTo, fileIds);
+            var withKeyboard = await removed.Where(m => m.Content.ReplyKeyboard != null).OrderByDescending(m => m.Seq).FirstOrDefaultAsync();
+            var highest = await removed.MaxAsync(m => m.Seq);
+            await Between(db, botId, userId, 0, highest - 1).ExecuteDeleteAsync();
+            stub = await Between(db, botId, userId, highest, highest).SingleAsync();
+            MakeStub(stub, withKeyboard?.Content.ReplyKeyboard);
+            stub.Direction = Direction.FromBot;
+            stub.Delivery = null;
+            stub.EditedAt = null;
+            return (ChatError.None, [stub, .. quotes]);
+        }, CancellationToken.None, activeOnly: false, ToJson);
+        if (result != ChatError.None) return (result, 0, null);
+
+        queue.Forget(botId, userId, 0, upTo);
+        return (ChatError.None, upTo, stub is null ? null : ToJson(stub));
+    }
+
+    /// <summary>
+    /// Q-10: call it after an update about this message is in the queue. A delete commits and then forgets; so either the delete finds
+    /// the update, or this finds the delete.
+    /// </summary>
+    public async Task RecheckQueuedAsync(Message message)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var now = await db.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == message.Id && !m.Deleted);
+        if (now is null) queue.Forget(message.BotId, message.UserId, message.Seq, message.Seq);
+        else if (now.Content.ReplyTo is { } reply && reply.IsGone()) queue.Unquote(message.BotId, message.UserId, reply.Seq, reply.Seq);
+    }
+
+    /// <summary>REL-24. Q-10: a message that still waited for the bot will never reach it.</summary>
+    private static void MakeStub(Message message, ReplyKeyboard? keyboard)
+    {
+        message.Deleted = true;
+        message.Pinned = false;
+        message.Content = new MessageContent { Text = "", ReplyKeyboard = keyboard };
+        if (message.Delivery == DeliveryState.Pending) message.Delivery = DeliveryState.NotDelivered;
+    }
+
+    private static IQueryable<Message> Between(RelayDb db, long botId, long userId, long from, long to) =>
+        db.Messages.Where(m => m.BotId == botId && m.UserId == userId && m.Seq >= from && m.Seq <= to);
+
+    /// <summary>REL-76: the kept messages that quote one of the removed messages <paramref name="from"/> to <paramref name="to"/>, now without its content.</summary>
+    private static async Task<List<Message>> BlankQuotesAsync(
+        RelayDb db, long botId, long userId, long from, long to, CancellationToken cancellationToken)
+    {
+        var quoting = await db.Messages
+            .Where(m => m.BotId == botId && m.UserId == userId && !m.Deleted && (m.Seq < from || m.Seq > to)
+                && m.Content.ReplyTo != null && m.Content.ReplyTo.Seq >= from && m.Content.ReplyTo.Seq <= to)
+            .OrderBy(m => m.Seq)
+            .ToListAsync(cancellationToken);
+        quoting.RemoveAll(m => m.Content.ReplyTo!.IsGone());
+        foreach (var message in quoting)
+        {
+            var content = message.Content.Copy();
+            content.ReplyTo = content.ReplyTo!.WithoutContent();
+            message.Content = content;
+        }
+
+        return quoting;
+    }
+
+    /// <summary>
+    /// REL-30: the files this user sent on the removed messages <paramref name="from"/> to <paramref name="to"/> expire at once, but not one that
+    /// another message of the bot still carries. The lock and <see cref="KeepsFileAsync"/> put a send of the same file before or after this.
+    /// </summary>
+    private static async Task ExpireFilesAsync(RelayDb db, long botId, long userId, long from, long to, IEnumerable<string?> fileIds)
+    {
+        var ids = fileIds.OfType<string>().ToList();
+        if (ids.Count == 0) return;
+
+        await db.Database.SqlQuery<string>(
+            $"""SELECT id AS "Value" FROM relay.files WHERE id = ANY({ids.ToArray()}) ORDER BY id FOR UPDATE""").ToListAsync();
+        var carried = await db.Messages
+            .Where(m => m.BotId == botId && !m.Deleted && m.Content.File != null && ids.Contains(m.Content.File.Id)
+                && !(m.UserId == userId && m.Seq >= from && m.Seq <= to))
+            .Select(m => m.Content.File!.Id)
+            .ToListAsync();
+        await db.Files
+            .Where(f => ids.Contains(f.Id) && !carried.Contains(f.Id) && f.BotId == botId && f.UserId == userId && !f.FromBot)
+            .ExecuteUpdateAsync(set => set.SetProperty(f => f.ExpiresAt, f => f.CreatedAt));
+    }
+
+    /// <summary>REL-30: a message that sends a stored file again holds it, so a delete at the same moment sees this message or comes first.</summary>
+    private async Task<bool> KeepsFileAsync(RelayDb db, string fileId, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        return (await db.Database.SqlQuery<int>(
+            $"""SELECT 1 AS "Value" FROM relay.files WHERE id = {fileId} AND expires_at > {now} FOR SHARE""").ToListAsync(cancellationToken)).Count > 0;
+    }
 
     /// <summary>REL-25: at most one pinned message per chat.</summary>
     public Task<ChatError> PinAsync(long botId, long userId, long seq, CancellationToken cancellationToken) =>
@@ -364,9 +489,8 @@ public sealed class ChatService(
         JsonSerializer.Serialize(MessageEntity.ToBot(a) ?? []) == JsonSerializer.Serialize(MessageEntity.ToBot(b) ?? []);
 
     /// <summary>REL-52: a copy of a message of this chat that is not deleted, or null.</summary>
-    private async Task<MessageReply?> FindReplyAsync(long botId, long userId, long seq, CancellationToken cancellationToken)
+    private static async Task<MessageReply?> FindReplyAsync(RelayDb db, long botId, long userId, long seq, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var target = await db.Messages.AsNoTracking().FirstOrDefaultAsync(
             m => m.BotId == botId && m.UserId == userId && m.Seq == seq && !m.Deleted, cancellationToken);
         return target is null ? null : MessageReply.Of(target);
@@ -424,16 +548,27 @@ public sealed class ChatService(
     /// REL-16: the message also takes the next version of the chat.
     /// LIVE-04: the event for the live streams is written in the same transaction, so the two never disagree.
     /// The lock on the membership row makes the numbers of one chat commit in order.
-    /// Returns null when the chat gave no number (no active membership).
+    /// REL-52: the reply target is read under that lock, so a message deleted meanwhile is never quoted.
+    /// "Not active" means the chat gave no number (no active membership). Nothing is stored after an error.
     /// </summary>
-    private async Task<Message?> SaveAsync(
-        Func<RelayDb, IQueryable<long>> nextSeq, Message message, StoredFile? newFile, CancellationToken cancellationToken)
+    private async Task<(ChatError Error, Message? Message)> SaveAsync(
+        Func<RelayDb, IQueryable<long>> nextSeq, Message message, StoredFile? newFile, long? replyTo, CancellationToken cancellationToken,
+        bool allowWithoutReply = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         var seq = await nextSeq(db).ToListAsync(cancellationToken);
-        if (seq.Count == 0) return null;
+        if (seq.Count == 0) return (ChatError.ChatNotActive, null);
+
+        if (replyTo is { } target)
+        {
+            message.Content.ReplyTo = await FindReplyAsync(db, message.BotId, message.UserId, target, cancellationToken);
+            if (message.Content.ReplyTo is null && !allowWithoutReply) return (ChatError.ReplyNotFound, null);
+        }
+
+        if (newFile is null && message.Content.File is { } again && !await KeepsFileAsync(db, again.Id, cancellationToken))
+            return (ChatError.FileNotFound, null);
 
         message.Seq = seq[0];
         message.Version = await NextVersionAsync(db, message.BotId, message.UserId, cancellationToken);
@@ -443,26 +578,25 @@ public sealed class ChatService(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         outbox.Wake();
-        return message;
+        return (ChatError.None, message);
     }
 
     /// <summary>
     /// Runs one change of existing messages in a transaction, with the chat locked, so two changes of one chat
     /// (for example two pins) never mix. Each changed message gets the next version and an event (REL-16, LIVE-02).
+    /// <paramref name="activeOnly"/> false: also a chat the user stopped (REL-74).
     /// </summary>
     private async Task<ChatError> ChangeAsync(
         long botId, long userId, Func<RelayDb, Task<(ChatError Error, List<Message> Changed)>> change,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool activeOnly = true, Func<Message, ChatMessageJson>? toJson = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        var active = await db.Database.SqlQuery<int>($"""
-            SELECT 1 AS "Value" FROM relay.memberships
-            WHERE bot_id = {botId} AND user_id = {userId} AND state = {(int)MembershipState.Active}
-            FOR UPDATE
+        var state = await db.Database.SqlQuery<int>($"""
+            SELECT state AS "Value" FROM relay.memberships WHERE bot_id = {botId} AND user_id = {userId} FOR UPDATE
             """).ToListAsync(cancellationToken);
-        if (active.Count == 0) return ChatError.ChatNotActive;
+        if (state.Count == 0 || (activeOnly && state[0] != (int)MembershipState.Active)) return ChatError.ChatNotActive;
 
         var (error, changed) = await change(db);
         if (error != ChatError.None || changed.Count == 0) return error;
@@ -470,7 +604,7 @@ public sealed class ChatService(
         foreach (var message in changed)
         {
             message.Version = await NextVersionAsync(db, botId, userId, cancellationToken);
-            db.Outbox.Add(OutboxEvent.Of(new MessageChanged(botId, userId, ChatMessageJson.Of(message))));
+            db.Outbox.Add(OutboxEvent.Of(new MessageChanged(botId, userId, toJson?.Invoke(message) ?? ChatMessageJson.Of(message))));
         }
 
         await db.SaveChangesAsync(cancellationToken);

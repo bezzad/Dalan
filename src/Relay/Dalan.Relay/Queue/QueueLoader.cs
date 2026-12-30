@@ -27,8 +27,9 @@ public sealed class QueueLoader(
 
         var senders = new Dictionary<long, UserProfile?>();
         // An expired "received" message stays received (Q-07): MarkNotDeliveredAsync changes only "pending" ones.
-        var dropped = waiting.Where(m => m.CreatedAt <= expired).Select(m => m.Id).ToList();
-        foreach (var message in waiting.Where(m => m.CreatedAt > expired))
+        // Q-10: a deleted one never goes to the bot.
+        var dropped = waiting.Where(m => m.CreatedAt <= expired || m.Deleted).Select(m => m.Id).ToList();
+        foreach (var message in waiting.Where(m => m.CreatedAt > expired && !m.Deleted))
         {
             if (!senders.TryGetValue(message.UserId, out var sender))
                 senders[message.UserId] = sender = await users.FindAsync(message.UserId, cancellationToken);

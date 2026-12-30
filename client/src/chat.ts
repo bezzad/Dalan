@@ -187,7 +187,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   /** CLI-52: the quote at the top of a message that replies; a click goes to the message. */
   function quote(reply: ReplyInfo): HTMLElement {
     const target = bot ? app.chats.of(bot.id).messages.find(m => m.id === reply.id) : undefined;
-    const line = target?.deleted ? t("deletedMessage") : quoteLine(reply);
+    const line = reply.deleted || target?.deleted ? t("deletedMessage") : quoteLine(reply);
     return h("button", { type: "button", class: "quote", dir: "auto", onclick: () => void goTo(reply.id, "replyGone") },
       h("strong", {}, writer(reply.from)), h("span", {}, line));
   }
@@ -336,7 +336,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       speech?.refresh();
     }
     older.hidden = chat.reachedStart || messages.length === 0;
-    drawKeyboard(messages);
+    // CLI-07: with the deleted stubs, which may still carry the keyboard.
+    drawKeyboard(chat.messages);
 
     const started = chat.messages.length > 0;
     start.hidden = started;
@@ -607,7 +608,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   });
   menuButton.addEventListener("click", () => { menu.hidden = !menu.hidden; });
   keyToggle.addEventListener("click", () => {
-    const current = bot ? replyKeyboard(app.chats.of(bot.id).visible) : null;
+    const current = bot ? replyKeyboard(app.chats.of(bot.id).messages) : null;
     if (current) keys.toggle(current);
     draw();
   });

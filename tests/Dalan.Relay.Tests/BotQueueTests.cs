@@ -26,6 +26,40 @@ public class BotQueueTests
     private static long[] Ids(Batch batch) => [.. batch.Updates.Select(u => u.Id)];
 
     [Fact]
+    [Trait("Rule", "Q-10")]
+    public void Q10_forget_drops_only_the_removed_messages_of_that_user()
+    {
+        var sara = new UserProfile(1, "Sara", null);
+        Add(5);
+        Take();
+        Add(6);
+        Add(7);
+        Add(8, userId: 2);
+        _queue.Enqueue(QueuedUpdate.ChatMoved(9, sara, fromUserId: 3, Start), latestCommandWins: false);
+
+        _queue.Forget(userId: 1, first: 0, last: 6);
+
+        Assert.Equal([7, 8, 9], Ids(Take()));
+    }
+
+    [Fact]
+    [Trait("Rule", "Q-10")]
+    [Trait("Rule", "REL-76")]
+    public void Q10_an_update_that_quotes_a_removed_message_loses_only_the_quote()
+    {
+        var quoting = Update(7) with { Message = Update(7).Message! with { ReplyTo = Update(5).Message } };
+        _queue.Enqueue(quoting, latestCommandWins: false);
+
+        _queue.Unquote(userId: 2, first: 5, last: 5);
+        Assert.NotNull(Assert.Single(Take().Updates).Message!.ReplyTo);
+        _queue.Forget(userId: 1, first: 5, last: 5);
+
+        var left = Assert.Single(Take().Updates).Message!;
+        Assert.Null(left.ReplyTo);
+        Assert.Equal("text 7", left.Text);
+    }
+
+    [Fact]
     [Trait("Rule", "Q-02")]
     public void Q02_update_is_returned_before_its_expiry()
     {

@@ -20,6 +20,10 @@ public sealed class InMemoryUpdateQueue(IOptionsMonitor<RelayOptions> options, T
         return _bots.Values.SelectMany(bot => bot.RemoveExpired(now, expiry)).ToList();
     }
 
+    public void Forget(long botId, long userId, long first, long last) => Of(botId).Forget(userId, first, last);
+
+    public void Unquote(long botId, long userId, long first, long last) => Of(botId).Unquote(userId, first, last);
+
     public CancellationToken BeginPoll(long botId) => Of(botId).BeginPoll();
 
     private BotQueue Of(long botId) => _bots.GetOrAdd(botId, _ => new BotQueue());

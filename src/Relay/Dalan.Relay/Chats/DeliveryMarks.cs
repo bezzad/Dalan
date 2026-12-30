@@ -35,7 +35,8 @@ public sealed class DeliveryMarks(IDbContextFactory<RelayDb> dbFactory, OutboxWo
 
     /// <summary>
     /// REL-31: only a "pending" message changes, so a received one never becomes "not delivered" (Q-03) and each mark is made once.
-    /// The chats are locked in id order, so two of these never wait for each other.
+    /// The chats are locked first, in id order: two of these never wait for each other, and a message that was deleted or cleared
+    /// meanwhile (REL-74, REL-75) is read as it is now, so its old text never comes back in an event.
     /// </summary>
     private async Task MarkAsync(IReadOnlyCollection<long> messageIds, DeliveryState state)
     {
@@ -43,6 +44,14 @@ public sealed class DeliveryMarks(IDbContextFactory<RelayDb> dbFactory, OutboxWo
 
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
+        long[] ids = [.. messageIds];
+        await db.Database.SqlQuery<long>($"""
+            SELECT bot_id AS "Value" FROM relay.memberships
+            WHERE (bot_id, user_id) IN (
+                SELECT m.bot_id, m.user_id FROM relay.messages m WHERE m.id = ANY({ids}) AND m.delivery = {(int)DeliveryState.Pending})
+            ORDER BY bot_id, user_id
+            FOR UPDATE
+            """).ToListAsync();
         var messages = await db.Messages
             .Where(m => messageIds.Contains(m.Id) && m.Delivery == DeliveryState.Pending)
             .OrderBy(m => m.BotId).ThenBy(m => m.UserId).ThenBy(m => m.Id)

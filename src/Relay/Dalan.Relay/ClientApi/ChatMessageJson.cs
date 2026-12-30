@@ -21,7 +21,9 @@ public sealed record ChatMessageJson(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyKeyboardOptionsJson? ReplyKeyboardOptions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyJson? ReplyTo = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Received = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Received = null,
+    // REL-75: this stub and every message before it are gone. Only in the answer to a clear and in its event (LIVE-02).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Cleared = null)
 {
     public static ChatMessageJson Of(Message message) => new(
         message.Seq,
@@ -38,7 +40,9 @@ public sealed record ChatMessageJson(
         message.Delivery == DeliveryState.NotDelivered && !message.Deleted ? true : null,
         message.Content.ReplyKeyboard?.ToOptions() is { } options ? ReplyKeyboardOptionsJson.Of(options) : null,
         EntityJson.Of(MessageEntity.ToBot(message.Content.Entities)),
-        message.Content.ReplyTo?.ToBot(message.UserId) is { } reply ? ReplyJson.Of(reply) : null,
+        message.Content.ReplyTo is { } reply
+            ? ReplyJson.Of(reply.ToBot(message.UserId)) with { Deleted = reply.IsGone() ? true : null }
+            : null,
         // REL-63: the bot got it; the client shows two ticks (CLI-152).
         message.Delivery is DeliveryState.Received or DeliveryState.Delivered && !message.Deleted ? true : null);
 }
@@ -76,13 +80,14 @@ public sealed record CellJson(
     string Text,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null);
 
-/// <summary>REL-52: the copy of the message replied to. <see cref="From"/> is "user" or "bot".</summary>
+/// <summary>REL-52: the copy of the message replied to. <see cref="From"/> is "user" or "bot". <see cref="Deleted"/>: that one is gone (REL-76).</summary>
 public sealed record ReplyJson(
     long Id,
     string From,
     string Text,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FileJson? File = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Deleted = null)
 {
     public static ReplyJson Of(BotMessage reply) => new(
         reply.Id, reply.FromBot ? "bot" : "user", reply.Text, reply.File is { } file ? FileJson.Of(file) : null, EntityJson.Of(reply.Entities));

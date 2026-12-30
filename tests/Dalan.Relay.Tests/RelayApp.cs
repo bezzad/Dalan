@@ -134,9 +134,22 @@ internal sealed class WatchedQueue(IServiceProvider services) : IUpdateQueue, ID
         return batch;
     }
 
-    public IReadOnlyList<long> Enqueue(long botId, QueuedUpdate update) => _inner.Enqueue(botId, update);
+    /// <summary>Runs once, after the next message or press is stored and before it is in the queue.</summary>
+    public Func<Task>? BeforeNextEnqueue { get; set; }
+
+    public IReadOnlyList<long> Enqueue(long botId, QueuedUpdate update)
+    {
+        var before = BeforeNextEnqueue;
+        BeforeNextEnqueue = null;
+        before?.Invoke().GetAwaiter().GetResult();
+        return _inner.Enqueue(botId, update);
+    }
 
     public IReadOnlyList<long> RemoveExpired() => _inner.RemoveExpired();
+
+    public void Forget(long botId, long userId, long first, long last) => _inner.Forget(botId, userId, first, last);
+
+    public void Unquote(long botId, long userId, long first, long last) => _inner.Unquote(botId, userId, first, last);
 
     public CancellationToken BeginPoll(long botId) => _inner.BeginPoll(botId);
 

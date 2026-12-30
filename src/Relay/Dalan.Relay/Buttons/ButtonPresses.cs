@@ -17,6 +17,7 @@ namespace Dalan.Relay.Buttons;
 public sealed class ButtonPresses(
     IDbContextFactory<RelayDb> dbFactory,
     DeliveryMarks marks,
+    ChatService chats,
     IUserDirectory users,
     IUpdateQueue queue,
     IMessageNotifier notifier,
@@ -49,6 +50,7 @@ public sealed class ButtonPresses(
 
         var replaced = queue.Enqueue(botId, new QueuedUpdate(id, sender, now, message.ToBot(), data));
         await marks.MarkNotDeliveredAsync(replaced);
+        await chats.RecheckQueuedAsync(message);
         return callbackId;
     }
 

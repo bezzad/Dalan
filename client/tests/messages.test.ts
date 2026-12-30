@@ -1,4 +1,4 @@
-// Rules: CLI-89, CLI-90, CLI-74, CLI-05, CLI-06, CLI-07, CLI-13, CLI-14, CLI-15, CLI-16, CLI-17
+// Rules: CLI-226, CLI-89, CLI-90, CLI-74, CLI-05, CLI-06, CLI-07, CLI-13, CLI-14, CLI-15, CLI-16, CLI-17
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -167,7 +167,128 @@ test("CLI-07 no keyboard yet means no buttons", () => {
 });
 
 test("CLI-07 the keyboard of a deleted message is not used", () => {
-  assert.deepEqual(currentKeyboard([m(1, "bot", [["Old"]]), { ...m(2, "bot", [["New"]]), deleted: true }]), [["Old"]]);
+  // REL-24: the bot's delete takes the keyboard out of the stub.
+  assert.deepEqual(currentKeyboard([m(1, "bot", [["Old"]]), { ...m(2, "bot"), deleted: true }]), [["Old"]]);
+});
+
+test("CLI-07 a deleted message that still carries a keyboard counts, also an empty one", () => {
+  assert.deepEqual(currentKeyboard([m(1, "bot", [["Old"]]), { ...m(2, "bot", [["Menu"]]), deleted: true }]), [["Menu"]]);
+  assert.deepEqual(currentKeyboard([m(1, "bot", [["Old"]]), { ...m(2, "bot", []), deleted: true }]), []);
+});
+
+test("CLI-07 the keyboard stays after a clear, with no message above it", () => {
+  const { chats } = server([], 10);
+  const chat = chats.of(7);
+  chat.opened = true;
+  chat.add([m(1), m(2, "bot", [["Menu"]]), m(3)]);
+
+  chats.receive(7, change(3, 4, { text: "", deleted: true, cleared: true, reply_keyboard: [["Menu"]] }));
+
+  assert.deepEqual(ids(chat.visible), []);
+  assert.deepEqual(currentKeyboard(chat.messages), [["Menu"]]);
+});
+
+const stub = (id: number, version: number, more: Partial<Message> = {}) => change(id, version, { text: "", deleted: true, ...more });
+
+/** A chat that holds these messages, and a page of older ones that is on its way until `arrive` is called. */
+function olderOnItsWay(loaded: Message[], page: Message[]) {
+  let arrive!: () => void;
+  const wait = new Promise<void>(resolve => { arrive = resolve; });
+  const chats = new Chats(async (_botId, range) => {
+    if (range.before === undefined) return { messages: loaded, pinned: null };
+    await wait;
+    return { messages: page, pinned: null };
+  }, loaded.length);
+  return { chats, arrive };
+}
+
+test("CLI-226 an older page that was read before the delete does not bring the message back", async () => {
+  const { chats, arrive } = olderOnItsWay([m(4), m(5)], [m(1), m(2), m(3)]);
+  const chat = await chats.open(7);
+  const older = chats.loadOlder(7);
+
+  chats.receive(7, stub(3, 9));
+  arrive();
+  await older;
+
+  assert.deepEqual(ids(chat.visible), [1, 2, 4, 5]);
+});
+
+test("CLI-226 an older page of a chat that was cleared meanwhile shows nothing", async () => {
+  const { chats, arrive } = olderOnItsWay([m(4), m(5)], [m(1), m(2), m(3)]);
+  const chat = await chats.open(7);
+  const older = chats.loadOlder(7);
+
+  chats.receive(7, stub(5, 9, { cleared: true }));
+  arrive();
+  await older;
+
+  assert.deepEqual(ids(chat.visible), []);
+  assert.equal(chat.reachedStart, true);
+});
+
+test("CLI-226 no copy of a deleted message shows again, whatever its version", () => {
+  const chat = new Chat();
+  chat.add([m(1), change(2, 8)]);
+
+  chat.add([stub(2, 5)]);
+  chat.add([change(2, 9, { text: "late" })]);
+
+  assert.deepEqual(ids(chat.visible), [1]);
+});
+
+test("CLI-226 a clear on another device empties the list and the pinned bar, and later messages stay", () => {
+  const { chats } = server([], 10);
+  const chat = chats.of(7);
+  chat.opened = true;
+  chat.add([m(1), { ...m(2), pinned: true }, m(3), m(4)]);
+
+  chats.receive(7, stub(3, 9, { cleared: true }));
+  chats.receive(7, change(1, 10, { text: "late", pinned: true }));
+
+  assert.deepEqual(ids(chat.visible), [4]);
+  assert.equal(chat.pinned, null);
+});
+
+test("CLI-226 the answer of a clear that removed nothing has only an id", () => {
+  const { chats } = server([], 10);
+  const chat = chats.of(7);
+  chat.opened = true;
+  chat.add([m(1), m(2), m(3)]);
+
+  chats.receive(7, { id: 2, cleared: true });
+
+  assert.deepEqual(ids(chat.visible), [3]);
+  assert.equal(chat.version, 3);
+});
+
+test("CLI-226 a device that slept drops what is below the oldest id of the server", async () => {
+  // The chat was cleared up to 4; the stub was swept too, so only `oldest` tells it.
+  let slept = false;
+  const chats = new Chats(async () => slept
+    ? { messages: [change(6, 20)], pinned: null, oldest: 6 }
+    : { messages: [{ ...m(1), pinned: true }, m(2), m(3), m(4)], pinned: { ...m(1), pinned: true }, oldest: 1 }, 4);
+  const chat = await chats.open(7);
+  slept = true;
+
+  await chats.sync();
+
+  assert.deepEqual(ids(chat.visible), [6]);
+  assert.equal(chat.pinned, null);
+  assert.equal(chat.reachedStart, true);
+});
+
+test("CLI-226 a clear that arrives while the chat opens wins over the page", async () => {
+  let chats!: Chats;
+  chats = new Chats(async botId => {
+    chats.receive(botId, stub(2, 9, { cleared: true }));
+    return { messages: [m(1), m(2)], pinned: { ...m(1), pinned: true } };
+  }, 10);
+
+  const chat = await chats.open(7);
+
+  assert.deepEqual(ids(chat.visible), []);
+  assert.equal(chat.pinned, null);
 });
 
 test("CLI-13 a callback button sends a press and a url button opens the link", () => {
