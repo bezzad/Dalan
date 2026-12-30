@@ -180,7 +180,7 @@ public sealed class ReplyKeyboard
             Persistent = options?.Persistent ?? false,
             Resize = options?.Resize ?? false,
             OneTime = options?.OneTime ?? false,
-        }.WithStyles(options?.Styles);
+        }.WithOptions(options);
 
     public ReplyKeyboard Copy() => Of(ToRows(), ToOptions())!;
 
@@ -190,14 +190,21 @@ public sealed class ReplyKeyboard
     public KeyboardOptions? ToOptions()
     {
         var styles = Rows.Any(row => row.Styles is not null) ? Rows.ConvertAll(row => row.Styles ?? row.Buttons.ConvertAll(_ => (string?)null)) : null;
-        return Persistent || Resize || OneTime || styles is not null ? new KeyboardOptions(Persistent, Resize, OneTime, styles) : null;
+        var icons = Rows.Any(row => row.Icons is not null) ? Rows.ConvertAll(row => row.Icons ?? row.Buttons.ConvertAll(_ => (string?)null)) : null;
+        var only = Rows.Any(row => row.IconOnly is not null) ? Rows.ConvertAll(row => row.IconOnly ?? row.Buttons.ConvertAll(_ => false)) : null;
+        return Persistent || Resize || OneTime || styles is not null || icons is not null
+            ? new KeyboardOptions(Persistent, Resize, OneTime, styles, icons, only) : null;
     }
 
-    private ReplyKeyboard WithStyles(List<List<string?>>? styles)
+    private ReplyKeyboard WithOptions(KeyboardOptions? options)
     {
-        if (styles is null) return this;
-        for (var i = 0; i < Rows.Count && i < styles.Count; i++)
-            Rows[i].Styles = styles[i]?.Exists(style => style is not null) == true ? styles[i] : null;
+        if (options is null) return this;
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            if (options.Styles?[i] is { } styles && styles.Exists(s => s is not null)) Rows[i].Styles = [.. styles];
+            if (options.Icons?[i] is { } icons && icons.Exists(s => s is not null)) Rows[i].Icons = [.. icons];
+            if (options.IconOnly?[i] is { } only && only.Contains(true)) Rows[i].IconOnly = [.. only];
+        }
         return this;
     }
 }
@@ -208,6 +215,8 @@ public sealed class KeyboardRow
 
     /// <summary>One style or null per button; null when no button of the row has a style.</summary>
     public List<string?>? Styles { get; set; }
+    public List<string?>? Icons { get; set; }
+    public List<bool>? IconOnly { get; set; }
 }
 
 public sealed class InlineKeyboard
@@ -220,13 +229,13 @@ public sealed class InlineKeyboard
         {
             Buttons = row.ConvertAll(b => new InlineKeyboardButton
             {
-                Text = b.Text, Data = b.CallbackData, Url = b.Url, Style = b.Style, SwitchQuery = b.SwitchQuery,
+                Text = b.Text, Data = b.CallbackData, Url = b.Url, Style = b.Style, SwitchQuery = b.SwitchQuery, Icon = b.Icon, IconOnly = b.IconOnly,
             }),
         }),
     };
 
     public List<List<InlineButton>> ToRows() =>
-        Rows.ConvertAll(row => row.Buttons.ConvertAll(b => new InlineButton(b.Text, b.Data, b.Url, b.Style, b.SwitchQuery)));
+        Rows.ConvertAll(row => row.Buttons.ConvertAll(b => new InlineButton(b.Text, b.Data, b.Url, b.Style, b.SwitchQuery, b.Icon, b.IconOnly)));
 }
 
 public sealed class InlineRow
@@ -243,6 +252,8 @@ public sealed class InlineKeyboardButton
 
     /// <summary>REL-20: text a tap puts in the input after "@username ".</summary>
     public string? SwitchQuery { get; set; }
+    public string? Icon { get; set; }
+    public bool IconOnly { get; set; }
 }
 
 public sealed class MessageFile

@@ -44,7 +44,7 @@ internal sealed record ReadRequest(long? MessageId);
 
 internal sealed record UnreadJson(int Unread);
 
-internal sealed record StatusJson(bool Online, bool Slow, DateTimeOffset? LastSeen);
+internal sealed record StatusJson(bool Online, bool Slow, DateTimeOffset? LastSeen, int ButtonIconsVersion);
 
 internal sealed record PressRequest(long? MessageId, string? Data);
 

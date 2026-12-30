@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dalan.Identity.Contracts;
+using Dalan.Relay.ButtonIcons;
 using Dalan.Relay.ClientApi;
 using Dalan.Relay.Data;
 using Dalan.Relay.Showcase;
@@ -39,9 +40,10 @@ internal static class BuilderEndpoints
         builder.MapDelete("/bots/{botId:long}/icon", (long botId, HttpContext http, BuilderBots bots) =>
             Answer(bots.RemoveIconAsync(ClientApiFilter.UserId(http), botId, http.RequestAborted)));
         builder.MapShowcaseForBuilder();
+        builder.MapButtonIcons();
     }
 
-    private static async Task<IResult> Answer(Task<BuilderAnswer> call)
+    internal static async Task<IResult> Answer(Task<BuilderAnswer> call)
     {
         var answer = await call;
         return Results.Json(answer.Body, ApiJson.Options, statusCode: answer.Status);

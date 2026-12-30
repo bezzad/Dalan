@@ -28,7 +28,8 @@ public sealed record BotFile(string Id, FileKind Kind, string Name, string Conte
 /// A button under a message (REL-20). Exactly one of <see cref="CallbackData"/>, <see cref="Url"/> and <see cref="SwitchQuery"/> is set.
 /// <see cref="SwitchQuery"/> (may be empty) is put in the user's input after "@username ".
 /// </summary>
-public sealed record InlineButton(string Text, string? CallbackData = null, string? Url = null, string? Style = null, string? SwitchQuery = null);
+public sealed record InlineButton(string Text, string? CallbackData = null, string? Url = null, string? Style = null, string? SwitchQuery = null,
+    string? Icon = null, bool IconOnly = false);
 
 /// <summary>
 /// REL-53: a part of a text drawn in a special way, as in Telegram. <see cref="Offset"/> and <see cref="Length"/> count UTF-16 code units.
@@ -49,7 +50,8 @@ public sealed record TableCell(string Text, List<TextEntity>? Entities = null);
 /// REL-17: how the user's client shows a reply keyboard. <see cref="Styles"/> is one style (success, danger, primary) or null
 /// per button, in the shape of the rows; null when no button has a style.
 /// </summary>
-public sealed record KeyboardOptions(bool Persistent = false, bool Resize = false, bool OneTime = false, List<List<string?>>? Styles = null);
+public sealed record KeyboardOptions(bool Persistent = false, bool Resize = false, bool OneTime = false, List<List<string?>>? Styles = null,
+    List<List<string?>>? Icons = null, List<List<bool>>? IconOnly = null);
 
 /// <summary>
 /// A message of a chat, from the user or from the bot. <see cref="Id"/> is the sequence number in the chat.

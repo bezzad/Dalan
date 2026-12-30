@@ -2320,6 +2320,118 @@
     "risky": false,
     "restart": false
   },
+  "Relay:MaxButtonIcons": {
+    "group": "Relay",
+    "name": {
+      "fa": "آیکن دکمه برای هر بات",
+      "en": "Button icons per bot"
+    },
+    "help": {
+      "fa": "با کاهش سقف، آیکن‌های قبلی باقی می‌مانند.",
+      "en": "Lowering this limit keeps existing icons."
+    },
+    "unit": "",
+    "min": 1,
+    "max": 500,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:MaxButtonIconKb": {
+    "group": "Relay",
+    "name": {
+      "fa": "حجم فایل آیکن دکمه",
+      "en": "Button icon file size"
+    },
+    "help": {
+      "fa": "بیشترین حجم فایل SVG یا PNG پیش از تبدیل.",
+      "en": "Largest SVG or PNG upload before conversion."
+    },
+    "unit": "KB",
+    "min": 1,
+    "max": 500,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:ButtonIconMaxSide": {
+    "group": "Relay",
+    "name": {
+      "fa": "طول ضلع PNG",
+      "en": "PNG side length"
+    },
+    "help": {
+      "fa": "بیشترین عرض یا ارتفاع آیکن دکمه هنگام بارگذاری.",
+      "en": "Maximum width or height of an uploaded button icon."
+    },
+    "unit": "pixels",
+    "min": 64,
+    "max": 4096,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:ButtonIconPixels": {
+    "group": "Relay",
+    "name": {
+      "fa": "اندازهٔ خروجی آیکن دکمه",
+      "en": "Button icon output size"
+    },
+    "help": {
+      "fa": "طول ضلع تصویر مربعی PNG برای بارگذاری‌های جدید.",
+      "en": "Side length of the square PNG for new uploads."
+    },
+    "unit": "pixels",
+    "min": 64,
+    "max": 256,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:ButtonIconUploadsPerHour": {
+    "group": "Relay",
+    "name": {
+      "fa": "بارگذاری آیکن دکمه در ساعت",
+      "en": "Button icon uploads per hour"
+    },
+    "help": {
+      "fa": "سقف هر کاربر با احتساب فایل‌های نامعتبر.",
+      "en": "Limit for each user, including invalid files."
+    },
+    "unit": "requests",
+    "min": 10,
+    "max": 5000,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:ButtonIconConversions": {
+    "group": "Relay",
+    "name": {
+      "fa": "تبدیل هم‌زمان آیکن‌ها",
+      "en": "Simultaneous icon conversions"
+    },
+    "help": {
+      "fa": "تعداد آیکن‌هایی که سرور هم‌زمان تبدیل می‌کند.",
+      "en": "How many button icons the server can draw at once."
+    },
+    "unit": "",
+    "min": 1,
+    "max": 4,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:ButtonIconConvertSeconds": {
+    "group": "Relay",
+    "name": {
+      "fa": "مهلت تبدیل آیکن",
+      "en": "Icon conversion timeout"
+    },
+    "help": {
+      "fa": "برای انتظار در صف و تبدیل آیکن جداگانه اعمال می‌شود.",
+      "en": "Applies separately to waiting in line and drawing the icon."
+    },
+    "unit": "seconds",
+    "min": 2,
+    "max": 30,
+    "risky": false,
+    "restart": false
+  },
   "Relay:MaxBotIconKb": {
     "group": "Relay",
     "name": {

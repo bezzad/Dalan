@@ -43,7 +43,8 @@ internal static class ReplyMarkup
         var styles = buttons.ConvertAll(row => row.ConvertAll(b => b.Style));
         options = new KeyboardOptions(
             Flag(markup, "is_persistent"), Flag(markup, "resize_keyboard"), Flag(markup, "one_time_keyboard"),
-            styles.Exists(row => row.Exists(style => style is not null)) ? styles : null);
+            styles.Exists(row => row.Exists(style => style is not null)) ? styles : null,
+            buttons.ConvertAll(row => row.ConvertAll(b => b.Icon)), buttons.ConvertAll(row => row.ConvertAll(b => b.IconOnly)));
         return null;
     }
 
@@ -86,7 +87,18 @@ internal static class ReplyMarkup
 
     private delegate string? ReadButton<T>(JsonElement button, out T value);
 
-    private readonly record struct ReplyButton(string Text, string? Style);
+    private readonly record struct ReplyButton(string Text, string? Style, string? Icon = null, bool IconOnly = false);
+
+    private static string? ReadIcon(JsonElement button, out string? icon, out bool only)
+    {
+        icon = StringOf(button, "icon");
+        only = Flag(button, "icon_only");
+        if (button.TryGetProperty("icon", out var name) && name.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)
+            || !ButtonIconName.Valid(icon, false)) return "invalid button icon";
+        if (button.TryGetProperty("icon_only", out var flag) && flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+            || (only && icon is null)) return "icon_only must be boolean and needs an icon when true";
+        return null;
+    }
 
     /// <summary>A reply button is a text, or an object with "text" and an optional "style". A tap sends that text.</summary>
     private static string? ReplyButtonOf(JsonElement button, out ReplyButton value)
@@ -108,7 +120,8 @@ internal static class ReplyMarkup
         }
 
         // icon_custom_emoji_id only decorates the button; Dalan ignores it. A wrong style is refused by the core.
-        value = new ReplyButton(text, StyleOf(button));
+        if (ReadIcon(button, out var icon, out var only) is { } problem) return problem;
+        value = new ReplyButton(text, StyleOf(button), icon, only);
         return null;
     }
 
@@ -130,7 +143,8 @@ internal static class ReplyMarkup
         if (switchQuery is null && button.TryGetProperty("switch_inline_query_chosen_chat", out var chosen))
             switchQuery = chosen.ValueKind == JsonValueKind.Object ? StringOf(chosen, "query") ?? "" : "";
 
-        value = new InlineButton(text, StringOf(button, "callback_data"), StringOf(button, "url"), StyleOf(button), switchQuery);
+        if (ReadIcon(button, out var icon, out var only) is { } problem) return problem;
+        value = new InlineButton(text, StringOf(button, "callback_data"), StringOf(button, "url"), StyleOf(button), switchQuery, icon, only);
         return null;
     }
 

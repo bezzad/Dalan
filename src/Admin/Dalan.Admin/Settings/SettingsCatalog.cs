@@ -46,6 +46,7 @@ public sealed class SettingsCatalog(IConfiguration configuration)
         "Identity:Google:UserInfoUrl",
         // Moving the folder at run time would lose the files.
         "Relay:FileFolder",
+        "Relay:IconConverterSocket",
         // OPS-20: root's scripts and the units use this folder; a stolen admin session must not point the downloads elsewhere.
         "Admin:BackupFolder",
         // A stolen admin session must not point every user's install at other files (AGT-10).

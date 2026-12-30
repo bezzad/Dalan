@@ -72,6 +72,7 @@ export const settingTopics: readonly SettingTopic[] = [
     groups: [
       { title: { fa: "ساخت بات", en: "Making bots" }, keys: ["Relay:MaxBotsPerBuilder", "Relay:MaxBotNameLength", "Relay:MaxBotDescriptionLength", "Relay:MaxBotIconKb", "Relay:MaxCommands", "Relay:MaxCommandDescriptionLength"] },
       { title: { fa: "پیام", en: "Messages" }, keys: ["Relay:MaxTextLength", "Relay:MaxCaptionLength", "Relay:MaxTextEntities", "Relay:MaxTableRows", "Relay:MaxTableColumns", "Relay:ChatActionSeconds", "Relay:SpeechEnabled"] },
+      { title: { fa: "آیکن‌های دکمه", en: "Button icons" }, keys: ["Relay:MaxButtonIcons", "Relay:MaxButtonIconKb", "Relay:ButtonIconMaxSide", "Relay:ButtonIconPixels", "Relay:ButtonIconUploadsPerHour", "Relay:ButtonIconConversions", "Relay:ButtonIconConvertSeconds"] },
       { title: { fa: "دکمه", en: "Buttons" }, keys: ["Relay:MaxKeyboardButtons", "Relay:MaxButtonTextLength", "Relay:MaxButtonUrlLength", "Relay:MaxCallbackDataBytes", "Relay:MaxCallbackAnswerLength", "Relay:CallbackAnswerSeconds"] },
       { title: { fa: "آنلاین بودن بات", en: "Being online" }, keys: ["Relay:BotOnlineSeconds", "Relay:BotSlowSeconds", "Relay:UpdateExpirySeconds"] },
       { title: { fa: "بات قفل‌شده", en: "Locked bots" }, keys: ["Relay:BotPasskeyHours", "Relay:BotRecoveryCodes", "Sites:BotPasskeyCheckMinutes", "Sites:BotPasskeyCodeSeconds"] },

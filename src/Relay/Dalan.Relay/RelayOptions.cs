@@ -53,6 +53,14 @@ public sealed class RelayOptions
     public int MaxBotNameLength { get; set; }
     public int MaxBotDescriptionLength { get; set; }
     public int MaxBotIconKb { get; set; }
+    public string IconConverterSocket { get; set; } = "";
+    public int MaxButtonIcons { get; set; }
+    public int MaxButtonIconKb { get; set; }
+    public int ButtonIconMaxSide { get; set; }
+    public int ButtonIconPixels { get; set; }
+    public int ButtonIconUploadsPerHour { get; set; }
+    public int ButtonIconConversions { get; set; }
+    public int ButtonIconConvertSeconds { get; set; }
 
     /// <summary>REL-70: how long a passkey check opens a locked bot's chat in one browser.</summary>
     public int BotPasskeyHours { get; set; }

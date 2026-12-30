@@ -52,6 +52,10 @@ namespace Dalan.Relay.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("icon_type");
 
+                    b.Property<int>("ButtonIconsVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("button_icons_version");
+
                     b.Property<int>("IconVersion")
                         .HasColumnType("integer")
                         .HasColumnName("icon_version");
@@ -495,6 +499,10 @@ namespace Dalan.Relay.Data.Migrations
 
                                                     b4.Property<string>("Style");
 
+                                                    b4.Property<string>("Icon");
+
+                                                    b4.Property<bool>("IconOnly");
+
                                                     b4.Property<string>("SwitchQuery");
 
                                                     b4.Property<string>("Text")
@@ -690,6 +698,10 @@ namespace Dalan.Relay.Data.Migrations
 
                                             b3.PrimitiveCollection<string>("Buttons")
                                                 .IsRequired();
+
+                                            b3.PrimitiveCollection<string>("Icons");
+
+                                            b3.PrimitiveCollection<bool>("IconOnly");
 
                                             b3.PrimitiveCollection<string>("Styles");
 

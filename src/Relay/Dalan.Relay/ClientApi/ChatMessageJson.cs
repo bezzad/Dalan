@@ -94,10 +94,13 @@ public sealed record ReplyJson(
 }
 
 /// <summary>REL-17: <see cref="Styles"/> has one style or null per button, in the shape of <c>reply_keyboard</c>.</summary>
-public sealed record ReplyKeyboardOptionsJson(bool Persistent, bool Resize, bool OneTime, List<List<string?>> Styles)
+public sealed record ReplyKeyboardOptionsJson(bool Persistent, bool Resize, bool OneTime,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<List<string?>>? Styles,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<List<string?>>? Icons,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<List<bool>>? IconOnly)
 {
     public static ReplyKeyboardOptionsJson Of(KeyboardOptions options) =>
-        new(options.Persistent, options.Resize, options.OneTime, options.Styles ?? []);
+        new(options.Persistent, options.Resize, options.OneTime, options.Styles ?? (options.Icons is null ? [] : null), options.Icons, options.IconOnly);
 }
 
 public sealed record InlineButtonJson(
@@ -105,11 +108,13 @@ public sealed record InlineButtonJson(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CallbackData,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Style = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SwitchQuery = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SwitchQuery = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IconOnly = false)
 {
-    public static InlineButtonJson Of(InlineButton button) => new(button.Text, button.CallbackData, button.Url, button.Style, button.SwitchQuery);
+    public static InlineButtonJson Of(InlineButton button) => new(button.Text, button.CallbackData, button.Url, button.Style, button.SwitchQuery, button.Icon, button.IconOnly);
 
-    public InlineButton ToButton() => new(Text, CallbackData, Url, Style, SwitchQuery);
+    public InlineButton ToButton() => new(Text, CallbackData, Url, Style, SwitchQuery, Icon, IconOnly);
 }
 
 /// <summary>A file in a message: <see cref="Type"/> is the content type.</summary>
