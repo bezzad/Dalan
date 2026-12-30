@@ -65,7 +65,14 @@ test("CLI-83 no code key, True or False is on any page of the settings", async (
     expect(text, path).not.toMatch(/\b(true|false|seconds|minutes|days|characters)\b/i);
     shown += await page.locator(".admin-setting").count();
   }
-  expect(shown).toBe(234); // CLI-222 adds the engine's idle time.
+  expect(shown).toBe(241); // Includes seven button icon settings.
+});
+
+for (const lang of ["en", "fa"] as const) test(`CLI-83 all seven button icon limits are together in Bots (${lang})`, async ({ page }) => {
+  await open(page, lang, "bots");
+  const name = lang === "en" ? "Button icons" : "آیکن‌های دکمه";
+  const group = page.locator(".setting-group").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  await expect(group.locator(".admin-setting.is-number input")).toHaveCount(7);
 });
 
 test("CLI-216 CLI-220 dictation and transcription limits are in Bots and messages", async ({ page }) => {

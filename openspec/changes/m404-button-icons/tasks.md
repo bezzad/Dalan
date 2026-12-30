@@ -20,7 +20,7 @@ same time, each in its own worktree. Part 5 can use a fake server until part 3 i
 ## 4. The converter (`deploy/`, `.github/workflows/pr-checks.yml`)
 - [x] 4.1 Failing tests for SEC-18, OPS-30, OPS-27
 - [x] 4.2 The two units, the package in `setup.sh`, the names and `.socket` in `units.sh` and `pull-deploy.sh`
-- [ ] 4.3 `librsvg2-bin` in the CI jobs that need it; the real units tried on the CI machine
+- [x] 4.3 `librsvg2-bin` in the CI jobs that need it; the real units tried on the CI machine
 - [x] 4.4 Check the open security fixes of `librsvg2-bin` in the server's Ubuntu version
 
 ## 5. Client (`client/`, `ui/`)

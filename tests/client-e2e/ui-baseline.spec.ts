@@ -68,6 +68,7 @@ const cases: Example[] = [
     before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
   { name: "admin-settings-topic", path: "/dashboard/admin/settings/accounts", ready: ".setting-list", cookies: { persona: "admin" },
     before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
+  { name: "admin-settings-button-icons", path: "/dashboard/admin/settings/bots", ready: ".setting-list", cookies: { persona: "admin" } },
   { name: "admin-settings-chips", path: "/dashboard/admin/settings/accounts", ready: ".chips-field", cookies: { persona: "admin" },
     fill: [".setting-group:nth-of-type(2) .is-number input", "5"], center: ".chips-field",
     before: { path: "/dashboard/admin/settings", ready: ".admin .card" } },
@@ -258,6 +259,14 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await expect(page.locator("html")).toHaveAttribute("dir", lang === "en" ? "ltr" : "rtl");
       }
       await page.evaluate(async () => { await document.fonts.ready; });
+      if (entry.name === "admin-settings-button-icons") {
+        const name = lang === "fa" ? "آیکن‌های دکمه" : "Button icons";
+        const group = page.locator(".setting-group").filter({ has: page.getByRole("heading", { name, exact: true }) });
+        if (!beforeRoot) await expect(group.locator(".admin-setting")).toHaveCount(7);
+        // Before the new group, Buttons occupied the same position.
+        const target = await group.count() ? group : page.locator(".setting-group").nth(2);
+        await target.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      }
       if (!before && entry.name === "dashboard-create-login") {
         await page.locator(".login-app-form").evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
       }
