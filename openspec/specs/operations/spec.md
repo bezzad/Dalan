@@ -454,7 +454,7 @@ The server SHALL keep its Data Protection key ring (passkey sessions, site login
 - **THEN** it gets the same value back, and the keys are in `$STATE_DIRECTORY/keys`
 
 ### Requirement: OPS-27 Units and tools update themselves
-After a deploy that succeeded, `pull-deploy.sh` SHALL copy the commit's `deploy/*.service|timer|path|sh` to `/opt/dalan/staged`, then write `staged/stamp`. `dalan-units.path` (root) SHALL then run `units.sh`: it SHALL install only Dalan's own unit and tool names, only regular files up to 64 KB, only units the server already has, and only when changed; then reload systemd and restart what changed.
+After a deploy that succeeded, `pull-deploy.sh` SHALL copy the commit's `deploy/*.service|timer|path|socket|sh` to `/opt/dalan/staged`, then write `staged/stamp`. `dalan-units.path` (root) SHALL then run `units.sh`: it SHALL install only Dalan's own unit and tool names, only regular files up to 64 KB, only units the server already has, and only when changed; then reload systemd and restart what changed.
 
 #### Scenario: A changed unit
 - **GIVEN** a deploy whose `dalan.service` differs from the installed one
@@ -501,3 +501,24 @@ If only `agent/`, `.github/`, `openspec/`, `docs/` or `tests/` changed since the
 #### Scenario: Site inputs and unknown files
 - **WHEN** a change includes a site file, a script used by the build, a guide read by client tests or an unknown path
 - **THEN** the server builds the site
+
+### Requirement: OPS-30 The server gets the icon converter
+`setup.sh` SHALL install Ubuntu's `librsvg2-bin` and the units `dalan-icon.socket` and `dalan-icon@.service`, and enable the socket; running it again SHALL succeed. After that, OPS-27 SHALL keep both current: a changed socket is restarted, and a changed service is used by the next file. Dalan SHALL start and be ready without them. `Relay:IconConverterSocket` SHALL NOT show in the admin settings (ADM-06).
+
+#### Scenario: Setup
+- **WHEN** `setup.sh` runs on a fresh server, and runs again
+- **THEN** the package is asked for, both units are installed and the socket is enabled
+
+#### Scenario: A changed unit
+- **GIVEN** a deploy with a changed `dalan-icon.socket` and `dalan-icon@.service`
+- **WHEN** `units.sh` runs
+- **THEN** both are installed, systemd reloads, the socket restarts and Dalan does not
+
+#### Scenario: Dalan first
+- **GIVEN** a server with no converter
+- **WHEN** Dalan starts
+- **THEN** `/ready` answers 200
+
+#### Scenario: Hidden setting
+- **WHEN** an admin lists the settings
+- **THEN** `Relay:MaxButtonIcons` is there with a name, help and range, and `Relay:IconConverterSocket` is not

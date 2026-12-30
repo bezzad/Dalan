@@ -32,5 +32,5 @@ same time, each in its own worktree. Part 5 can use a fake server until part 3 i
 
 ## 6. Finish
 - [x] 6.1 docs/UI.md (icon on a button, the card, tokens), docs/PAGES.md (bot's page), docs/ARCHITECTURE.md (decisions log: names in messages, the converter), docs/DESIGN.md section 18 (settings), docs/SERVER.md (the units), docs/TESTING.md if CI changes, `llms.txt` (both doors)
-- [ ] 6.2 CI and `ui-test` read, reviewed, merged; `server-setup` ended green; the live checks of `test-plan.md` section 5
-- [ ] 6.3 Archive this change
+- [x] 6.2 CI and `ui-test` read, reviewed, merged; `server-setup` ended green; the live checks of `test-plan.md` section 5
+- [x] 6.3 Archive this change
