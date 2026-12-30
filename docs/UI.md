@@ -73,7 +73,7 @@ This is the canonical design system for Dalan. Use ngrok's public site and dashb
 ### Chat keyboard icons (CLI-229 to CLI-231)
 
 - Use `buttonFace` on native chat buttons and link buttons. Keep the existing action, style, row widths, busy state and ↗ mark. Use `dir="auto"` on the control so the icon precedes its own label in either language.
-- Centre the image at `--button-icon` (20px) with the shared `--space-s` gap. Use `--button-icon-alone` (24px) with the text as title and accessible name for an icon alone. Hide decorative images from screen readers.
+- Centre the image at `--button-icon` (20px) with the shared `--space-s` gap. Use `--button-icon-alone` (24px) with the text as title and accessible name for an icon alone. In a row of four or more on a phone (up to 420px) both gaps, between the buttons and inside them, are half of it. Hide decorative images from screen readers.
 - Show text until the PNG decodes and whenever it is missing. Keep logos uncropped at their own aspect ratio and colours. Only a tint icon uses a centred mask in the text colour or ButtonText in forced colours. The Development gallery shows both variants.
 
 ## Alignment (CLI-184, CON-127)
