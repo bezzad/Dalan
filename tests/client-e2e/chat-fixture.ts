@@ -53,13 +53,14 @@ export class ChatServer {
     this.version = messages.reduce((last, message) => Math.max(last, message.version), 0);
   }
 
-  async attach(page: Page): Promise<void> {
+  /** `events` false: the test server answers the live stream itself (its cookie `live=1` keeps it open and quiet). */
+  async attach(page: Page, events = true): Promise<void> {
     await page.route("**/api/settings", async route => route.fulfill({ json: { ...await (await route.fetch()).json(),
       sync_page_size: 50, reconnect_min_seconds: 0.2, reconnect_max_seconds: 1, press_wait_seconds: 15, status_refresh_seconds: 60 } }));
     await page.route("**/api/bots/by-username/mofidbot", route => route.fulfill({ json:
       { id: 4, username: "mofidbot", name: botName[this.lang], icon_version: 0, started: true, suspended: false } }));
     await page.route(/\/api\/bots\/4\/messages(\/\d+)?(\?|$)/, route => this.answer(route));
-    await page.route("**/api/events", async route => {
+    if (events) await page.route("**/api/events", async route => {
       const body = await new Promise<string>(resolve => this.waiting.add(resolve));
       await route.fulfill({ status: 200, contentType: "text/event-stream", body }).catch(() => {});
     });

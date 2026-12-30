@@ -6,7 +6,7 @@ chosen message, and clear every message of the chat, from both sides, without lo
 
 ## What Changes
 - The user deletes any one message of their own chat, theirs or the bot's: message menu, then **Delete**.
-- The user clears all messages of the chat: bot's details, then **Clear messages**. The chat stays in the list, the bot can still
+- The user clears all messages of the chat: bot's details, then **Clear all chat messages**. The chat stays in the list, the bot can still
   write, and the reply keyboard, the command menu and the unsent draft stay.
 - There is one stored copy of a chat, so one delete works for both sides. All devices of the user follow, also one that was offline.
 - A deleted message that still waits for the bot is never given to it. Quotes of a deleted message lose its text.

@@ -93,6 +93,8 @@ test("CLI-151 the action shows under the name with three dots, and goes away", (
 const infoText = (key: string) => ({ botInfo: "Bot details", close: "Close", copy: "Copy", copied: "Copied.", share: "Share", botLink: "Bot link", botQr: "QR code",
   clearMessages: "Clear all chat messages" })[key]!;
 
+const nothing = { ready: false, ask: async () => null, run: async () => null };
+
 test("CLI-115 the details show the icon, name, @username, status, the QR and the link with Copy and Share", async () => {
   const copied: string[] = [];
   const shared: { title: string; url: string }[] = [];
@@ -100,7 +102,7 @@ test("CLI-115 the details show the icon, name, @username, status, the QR and the
   const dialog = botInfo({
     t: infoText, name: "Mofid", username: "mofidbot", iconUrl: null, status: "online",
     link: botLink("https://dalanet.ir", "mofidbot"), qrUrl: "/api/bots/4/qr",
-    copy: async text => { copied.push(text); }, share: async data => { shared.push(data); }, toast: text => toasts.push(text),
+    copy: async text => { copied.push(text); }, share: async data => { shared.push(data); }, toast: text => toasts.push(text), clear: nothing,
   }) as unknown as FakeElement;
   const text = dialog.textContent;
 
@@ -120,7 +122,7 @@ test("CLI-115 the details show the icon, name, @username, status, the QR and the
 test("CLI-115 with no share sheet on the device there is no Share button", () => {
   const dialog = botInfo({
     t: infoText, name: "Mofid", username: "mofidbot", iconUrl: null, status: "", link: "https://dalanet.ir/@mofidbot",
-    qrUrl: "/api/bots/4/qr", copy: async () => {}, share: null, toast: () => {},
+    qrUrl: "/api/bots/4/qr", copy: async () => {}, share: null, toast: () => {}, clear: nothing,
   }) as unknown as FakeElement;
 
   assert.ok(!dialog.textContent.includes("Share"));
@@ -132,7 +134,7 @@ function detailsToClear(clear: { ready: boolean; ask: () => Promise<number | nul
   const dialog = botInfo({
     t: infoText, name: "Mofid", username: "mofidbot", iconUrl: null, status: "online", link: "https://dalanet.ir/@mofidbot",
     qrUrl: "/api/bots/4/qr", copy: async () => {}, share: async () => {}, toast: () => {}, clear,
-  } as Parameters<typeof botInfo>[0]) as unknown as FakeElement & { close: () => void };
+  }) as unknown as FakeElement & { close: () => void };
   const state = { closed: false };
   dialog.close = () => { state.closed = true; };
   const buttons = all(dialog).filter(child => child.tag === "button");

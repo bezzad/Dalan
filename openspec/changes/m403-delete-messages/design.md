@@ -145,7 +145,8 @@ repository. Nothing in this change blocks it.
 ## 5. Screens
 From the owner's picture (the bot's details over the chat of KalaBot) and `docs/UI.md`. No new page or address.
 
-**Message menu** (`.message-menu`): Reply, Copy, **Delete**. Delete is last, with `--danger` text (`button.danger`). It shows for both
+**Message menu** (`messageMenu()`, `.message-menu`): Reply, Copy, **Delete**. Delete is last, with `--danger` text (`button.danger`) and the `trash`
+glyph at the row's end. It shows for both
 sides' messages. The menu keeps its place inside the screen with three rows (today it counts on 100px).
 
 **Bot's details** (`dialog.modal.bot-info`): under the link row and Share, one full-width plain button with `--danger` text, 40px,
@@ -159,25 +160,26 @@ the new `trash` glyph (24 by 24 line icon in `icon.ts`) and the words. Nothing e
        [ QR ]
  [ https://…      Copy ]
  [       Share         ]   only with a share sheet
- [  trash  Clear messages  ]
+ -----------------------
+ [ trash  Clear all chat messages ]
 ```
 - Off (`disabled`) when the chat shows no message. While the call runs: disabled with `aria-busy`.
 - The dialog scrolls inside itself at 740 by 360.
-- The question is `ask(…, danger)` over the details. Cancel goes back to the details. After a yes that worked, the details close.
+- The question is `ask(…, danger)` over the details. Cancel goes back to the details. A failure shows as a toast and under the button. After a yes that worked, the details close.
 
 **Empty chat after a clear**: the message box, the command menu and the reply keyboard stay. No Start button while the chat is
 active (`started` of REL-13). Today the client shows Start when it holds no message.
 
-**Words** (for the owner's review)
+**Words** (the label of the clear is the owner's own, 2026-12-30)
 
 | Key | فارسی | English |
 |---|---|---|
 | `deleteMessage` | حذف پیام | Delete message |
 | `deleteMessageConfirm` | این پیام از گفت‌وگوی شما و بات حذف شود؟ این کار برگشت ندارد. اگر بات پیام را قبلاً گرفته باشد، شاید نسخه‌ای نزد خودش داشته باشد. | Delete this message for you and the bot? This cannot be undone. If the bot already got it, its program may have its own copy. |
 | `messageDeleted` | پیام حذف شد. | Message deleted. |
-| `clearMessages` | پاک کردن پیام‌ها | Clear messages |
-| `clearMessagesConfirm` | همه‌ی پیام‌های گفت‌وگو با {name} برای شما و بات پاک شود؟ این کار برگشت ندارد. خود گفت‌وگو و ارتباط با بات می‌ماند. شاید برنامه‌ی بات نسخه‌ای نزد خودش داشته باشد. | Clear all messages with {name} for you and the bot? This cannot be undone. The chat and the link with the bot stay. The bot's program may have its own copy. |
-| `messagesCleared` | پیام‌ها پاک شد. | Messages cleared. |
+| `clearMessages` | پاک‌کردن همه‌ی پیام‌ها | Clear all chat messages |
+| `clearMessagesConfirm` | همه‌ی پیام‌های گفت‌وگو با {name} برای شما و بات پاک شوند؟ این کار برگشت ندارد. خود گفت‌وگو و ارتباط با بات می‌ماند. شاید برنامه‌ی بات نسخه‌ای نزد خودش داشته باشد. | Clear all messages with {name} for you and the bot? This cannot be undone. The chat and the link with the bot stay. The bot's program may have its own copy. |
+| `messagesCleared` | پیام‌ها پاک شدند. | Messages cleared. |
 
 The menu item uses `delete` ("حذف" / "Delete") when that key fits; the red button of each question says the step itself.
 

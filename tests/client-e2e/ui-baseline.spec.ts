@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { builtFixture } from "./built-fixture";
+import { botName, ChatServer } from "./chat-fixture";
 import { appConsent, appFixture, appId, appPath, loginFixture } from "./oauth-fixture";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -52,6 +53,8 @@ const cases: Example[] = [
   { name: "authorize-app", path: "/oauth/authorize", ready: ".consent-page h1" },
   { name: "chat-offline", path: "/@mofidbot", ready: ".offline-bar", cookies: { bot: "offline" } },
   { name: "chat", path: "/@mofidbot", ready: ".messages" },
+  // CLI-224, CLI-225: a made-up chat: the message menu, the bot's details, both questions and the chat after a clear.
+  ...["menu", "delete", "details", "clear", "cleared"].map(name => ({ name: `chat-${name}`, path: "/@mofidbot", ready: ".messages", cookies: { live: "1" } })),
   { name: "dashboard-apps", path: "/dashboard/apps", ready: ".workspace .card", cookies: { full: "1" } },
   { name: "dashboard-create-login", path: "/dashboard/apps", ready: ".login-app-new", open: ".login-app-new", cookies: { full: "1" },
     before: { path: "/dashboard/apps", ready: ".workspace .card" } },
@@ -191,6 +194,8 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           const catalog = await (await route.fetch()).json();
           await route.fulfill({ json: [...catalog, builtFixture] });
         });
+      const chat = /^chat-(menu|delete|details|clear|cleared)$/.exec(entry.name)?.[1];
+      if (chat) await new ChatServer(lang as "en" | "fa").attach(page, false);
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
@@ -225,6 +230,24 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
         await page.locator("#file").setInputFiles(join(process.cwd(), "../../client/public/console-shots/chat-fa-light.webp"));
         await expect(page.locator("#attach .tile .pct")).toContainText(lang === "fa" ? "۴۰" : "40");
         if (!beforeRoot) await expect(page.locator("#attach .attach-state")).toBeVisible();
+      }
+      // The before run stops where the old page has no such button.
+      if (chat) {
+        await expect(page.locator(".messages li")).toHaveCount(6);
+        if (chat === "menu" || chat === "delete") {
+          await page.locator('.messages li[data-id="5"] p').click({ button: "right", position: { x: 24, y: 8 } });
+          await expect(page.locator(".message-menu")).toBeVisible();
+          if (chat === "delete" && !beforeRoot) await page.locator(".message-menu button.danger").click();
+        } else {
+          await page.locator("header.bot button.bot-info").click();
+          await expect(page.locator("dialog.bot-info")).toContainText(botName[lang as "en" | "fa"]);
+          if (!beforeRoot) await page.locator("dialog.bot-info button.danger").scrollIntoViewIfNeeded();
+          if (chat !== "details" && !beforeRoot) await page.locator("dialog.bot-info button.danger").click();
+          if (chat === "cleared" && !beforeRoot) {
+            await page.locator("dialog.ask button.danger").click();
+            await expect(page.locator(".messages li")).toHaveCount(0);
+          }
+        }
       }
       if (!before && entry.open) await page.locator(entry.open).click();
       if (!before && entry.fill) await page.locator(entry.fill[0]).fill(entry.fill[1]);
