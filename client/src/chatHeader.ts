@@ -1,6 +1,7 @@
 // CLI-45: the chat page is the bot's own page. One header: the bot's icon and name, then search, the bell, the console, the user menu
 // and the Dalan mark. No Back button: the browser and the Dalan mark go back. CLI-115: the rest is in the bot's details.
 import { h } from "./dom.ts";
+import { glyph } from "./icon.ts";
 import { statusLight, type LightKey } from "./light.ts";
 import type { Message } from "./messages.ts";
 import { initial } from "./pages.ts";
@@ -157,12 +158,12 @@ export function botLink(origin: string, username: string): string {
   return `${origin}/@${username}`;
 }
 
-export type BotInfoKey = "botInfo" | "close" | "copy" | "copied" | "share" | "botLink" | "botQr";
+export type BotInfoKey = "botInfo" | "close" | "copy" | "copied" | "share" | "botLink" | "botQr" | "clearMessages";
 
 /**
  * CLI-115: the bot's details over the chat, like Telegram's profile: the big icon, the name, `@username` and the status,
- * the QR code of the bot's link (REL-60), the link with Copy, and Share where the device can share. Esc, ✕ or a press
- * outside closes it.
+ * the QR code of the bot's link (REL-60), the link with Copy, and Share where the device can share. Apart from these, at the
+ * end, "Clear all chat messages" (CLI-225). Esc, ✕ or a press outside closes it.
  */
 export function botInfo(options: {
   t: (key: BotInfoKey) => string;
@@ -176,6 +177,8 @@ export function botInfo(options: {
   /** The device's share sheet (Web Share), or null where there is none. */
   share: ((data: { title: string; url: string }) => Promise<void>) | null;
   toast: (text: string) => void;
+  /** CLI-225. `ready` is false when there is nothing to clear. `ask` gives the id to clear up to, or null for no; `run` gives the words of an error, or null. */
+  clear: { ready: boolean; ask: () => Promise<number | null>; run: (upTo: number) => Promise<string | null> };
 }): HTMLDialogElement {
   const { t, name, username, link } = options;
   const letter = () => h("span", { class: "avatar", "aria-hidden": "true" }, initial(name));
@@ -187,6 +190,26 @@ export function botInfo(options: {
   const share = options.share;
   const shareButton = share ? [h("button", { type: "button", class: "primary share" }, icon("share"), t("share"))] : [];
   shareButton[0]?.addEventListener("click", () => void share!({ title: name, url: link }).catch(() => {}));
+  const { clear } = options;
+  const clearButton = h("button", { type: "button", class: "danger", disabled: !clear.ready }, glyph("trash"), t("clearMessages"));
+  // The page behind an open dialog is dim and silent to a screen reader, so the error of a toast stands here too.
+  const clearError = h("p", { class: "error", role: "alert" });
+  const busy = (on: boolean) => {
+    clearButton.disabled = on;
+    clearButton.classList.toggle("busy", on);
+    clearButton.setAttribute("aria-busy", String(on));
+  };
+  clearButton.addEventListener("click", () => void (async () => {
+    const upTo = await clear.ask();
+    if (upTo === null) return;
+    clearError.textContent = "";
+    busy(true);
+    const failure = await clear.run(upTo);
+    if (failure === null) return dialog.close();
+    busy(false);
+    clearError.textContent = failure;
+    clearButton.focus();
+  })());
   const dialog = h("dialog", { class: "modal bot-info", "aria-label": t("botInfo") },
     close,
     face,
@@ -194,7 +217,8 @@ export function botInfo(options: {
     h("p", { class: "note" }, h("bdi", { dir: "ltr" }, `@${username}`), options.status ? ` · ${options.status}` : ""),
     h("img", { class: "qr", src: options.qrUrl, alt: t("botQr"), width: "200", height: "200" }),
     h("div", { class: "link" }, h("span", { class: "note" }, t("botLink")), h("bdi", { dir: "ltr" }, link), copy),
-    ...shareButton) as HTMLDialogElement;
+    ...shareButton,
+    h("div", { class: "clear" }, clearButton, clearError)) as HTMLDialogElement;
   close.addEventListener("click", () => dialog.close());
   // A press on the backdrop is a press on the dialog itself.
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-224 Delete a message in the chat
-A message's menu (CLI-52) SHALL end with Delete, in the danger colour, for a message of either side. It SHALL ask first (CLI-143), saying that it is for the user and the bot, that it cannot be undone, and that the bot's program may have its own copy; then call REL-74. The message SHALL leave the screen when the server answers, or when it answers `message_not_found`, with a toast. Any other failure SHALL keep the message and show an error toast.
+A message's menu (CLI-52) SHALL end with Delete, red with a bin icon, for a message of either side, by mouse, finger or keyboard (Enter opens the menu, the arrows walk it). It SHALL ask first (CLI-143): for the user and the bot, no undo, and the bot's program may have its own copy; then call REL-74. The message SHALL leave the screen when the server answers, or answers `message_not_found`, with a toast. Any other failure SHALL keep it and show an error toast.
 
 #### Scenario: Delete
 - **GIVEN** a bot answer in the chat
@@ -11,6 +11,11 @@ A message's menu (CLI-52) SHALL end with Delete, in the danger colour, for a mes
 #### Scenario: Cancel
 - **WHEN** the user picks Delete and then Cancel, or presses Esc
 - **THEN** nothing is sent and the message stays
+
+#### Scenario: Keyboard only
+- **GIVEN** the focus is on a message
+- **WHEN** the user presses Enter, End, Enter, and then Cancel
+- **THEN** nothing is sent and the focus is on the same message
 
 #### Scenario: Offline
 - **GIVEN** the device has no network
@@ -22,11 +27,11 @@ A message's menu (CLI-52) SHALL end with Delete, in the danger colour, for a mes
 - **THEN** all three rows are inside the screen
 
 ### Requirement: CLI-225 Clear the messages of a bot chat
-The bot's details (CLI-115) SHALL end with a "Clear messages" button. It SHALL ask first like CLI-224, naming the bot and saying that the chat and the link with the bot stay, then call REL-75 with the newest `id` held when the question opened. Then the details SHALL close with a toast. The message box, the command menu, the reply keyboard and the draft SHALL stay, with no Start button while the chat is active.
+The bot's details (CLI-115) SHALL end with a "Clear all chat messages" button, apart from the link and Share. It SHALL ask first like CLI-224, naming the bot and saying that the chat and the link with the bot stay, then call REL-75 with the newest `id` held when the question opened. Then the details SHALL close with a toast. The message box, the command menu, the reply keyboard and the draft SHALL stay, with no Start button while the chat is active.
 
 #### Scenario: Clear
 - **GIVEN** the chat of `@mofidbot` with messages up to 41
-- **WHEN** the user opens the details, presses "Clear messages" and confirms
+- **WHEN** the user opens the details, presses "Clear all chat messages" and confirms
 - **THEN** the client calls `DELETE /api/bots/{bot id}/messages?up_to=41`, no message is shown, and "Messages cleared." shows
 
 #### Scenario: The user can go on
@@ -49,7 +54,7 @@ The bot's details (CLI-115) SHALL end with a "Clear messages" button. It SHALL a
 
 #### Scenario: Nothing to clear
 - **WHEN** the details open in a chat that shows no message
-- **THEN** "Clear messages" is off
+- **THEN** "Clear all chat messages" is off
 
 ### Requirement: CLI-226 A deleted message never comes back
 Once a copy of a message with `deleted` arrived, no other copy of it SHALL show, from the live stream, a sync, an older page or a send, whatever its order. Every message with an `id` below `oldest` (REL-16), or up to the `id` of a message with `cleared` (LIVE-02), SHALL leave the list and the pinned bar and never come back. This SHALL hold for every open tab and device of the user, and for one that was offline at its next sync.

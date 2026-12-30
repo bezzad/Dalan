@@ -2,6 +2,8 @@ import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { pageDigits } from "./digits.ts";
 import { h } from "./dom.ts";
+import { glyph } from "./icon.ts";
+import { messageMenu } from "./messageMenu.ts";
 import { amountField, chipsField, field, switchInput } from "./field.ts";
 import { besidePicture, pendingStatus, readyView, stepNote } from "./flow.ts";
 import { choiceCard } from "./oauthCard.ts";
@@ -37,6 +39,13 @@ function start(): void {
         toast(word("Example removed.", "نمونه حذف شد."));
       }
     };
+    // CLI-224: the menu of one item; its last row removes something.
+    const itemMenu = messageMenu(document.body);
+    const menuButton: HTMLElement = h("button", { type: "button", onclick: () => {
+      const box = menuButton.getBoundingClientRect();
+      itemMenu.open([{ label: t("reply"), run: notify }, { label: t("copy"), run: notify },
+        { label: t("delete"), glyph: "trash", danger: true, run: open }], box.left, box.bottom, () => menuButton.focus());
+    } }, word("Item menu", "منوی یک مورد"));
     const section = (name: string, ...content: HTMLElement[]) =>
       h("section", { class: "gallery-section" }, h("h2", {}, name), ...content);
 
@@ -82,7 +91,10 @@ function start(): void {
             h("button", { type: "button", class: buttonClass("primary"), onclick: notify }, t("save")),
             h("button", { type: "button", class: buttonClass("plain"), onclick: open }, word("Open dialogue", "باز کردن پنجره")),
             h("button", { type: "button", disabled: true }, word("Disabled", "غیرفعال")),
-            smallButton(t("delete"), open, "danger"), backButton(t("back"), notify), docs)),
+            smallButton(t("delete"), open, "danger"), backButton(t("back"), notify), docs, menuButton,
+            // CLI-225: a request on its way.
+            h("button", { type: "button", class: "danger busy", disabled: true, "aria-busy": "true" }, glyph("trash"), word("In progress", "در حال انجام"))),
+          itemMenu.element),
         section(word("Fields and states", "فیلدها و حالت‌ها"),
           settingRow(word("Workspace", "فضای کار"), word("The name shown in lists", "نامی که در فهرست‌ها دیده می‌شود"),
             field(normal.id, t("name"), normal)),

@@ -28,7 +28,7 @@ export async function ask(t: Translate, text: string, yes: TextKey, danger = fal
   const cancel = h("button", { type: "submit", value: "no" }, t("cancel"));
   const ok = h("button", { type: "submit", value: "yes", class: danger ? "danger" : "primary" }, t(yes));
   const dialog = h("dialog", { class: "modal ask", role: "alertdialog", "aria-modal": "true", "aria-label": text },
-    h("form", { method: "dialog" }, h("p", {}, text), h("div", { class: "row end" }, cancel, ok)));
+    h("form", { method: "dialog" }, h("p", {}, text), h("div", { class: "row end wrap" }, cancel, ok)));
   outsideCloses(dialog);
   const answer = show(dialog);
   // The safe answer has the focus, so a stray Enter never deletes.

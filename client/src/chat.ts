@@ -2,14 +2,15 @@
 // the pinned bar (CLI-14), the command menu (CLI-15), files (CLI-16), the read position (CLI-18),
 // the bot's status (CLI-19), the "not delivered" mark (CLI-20), paste and drop (CLI-47), replies (CLI-52),
 // presses in progress (CLI-53), formatted text (CLI-54), command suggestions (CLI-74), the offline bar (CLI-91) and the input:
+// the user deletes a message (CLI-224) or clears the chat (CLI-225),
 // Enter like Telegram (CLI-85), the growing box (CLI-86), the big editor (CLI-87), a draft per chat (CLI-88),
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
 import { api, ApiError, type Bot, type Command } from "./api.ts";
 import { rememberChat } from "./localDraft.ts";
 import { errorText, type App, type Screen } from "./app.ts";
-import { tell } from "./ask.ts";
+import { ask, tell } from "./ask.ts";
 import { botInfo, botLink, chatHeader, consoleAddress, matchingMessages, offlineBar } from "./chatHeader.ts";
-import { Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
+import { coarsePointer, Drafts, enterAction, expandShown, grow, insertText, pressOf } from "./compose.ts";
 import { h } from "./dom.ts";
 import { dictation } from "./dictation.ts";
 import { openEditor } from "./editor.ts";
@@ -23,6 +24,7 @@ import {
   BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
   ReadPosition, replyKeyboard, stamp, ticks,
   longPressKept, longPressMs, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
+import { messageMenu } from "./messageMenu.ts";
 import { icon, notFoundSection } from "./public.ts";
 import { track } from "./overlays.ts";
 import { openHtml, openPicture } from "./viewer.ts";
@@ -76,11 +78,15 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
   const pending = h("div", { class: "pending", hidden: true });
   // CLI-52: the message the next send replies to, shown in a bar above the input.
   const replyBar = h("div", { class: "reply-bar", hidden: true });
-  // CLI-52: Reply and Copy for one message, from its menu (right-click or a long press).
-  const messageMenu = h("div", { class: "message-menu", role: "menu", hidden: true });
+  // CLI-52: Reply, Copy and Delete for one message (a right-click, a long press, or Enter on it).
+  const actions = messageMenu(scroller);
+  /** CLI-224: the messages whose delete is on its way. */
+  const deleting = new Set<number>();
   const presses = new PressState();
   let replyTarget: Message | null = null;
   let bot: Bot | null = null;
+  /** REL-13: the chat with the bot is active, also when it holds no message. */
+  let active = false;
   /** CLI-25: a suspended bot shows its own error, not the offline bar (CLI-91). */
   let suspended = false;
   let waitingFile: File | null = null;
@@ -205,7 +211,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     const time = stamp(message, app.language.time(message.date), { edited: t("edited"), notDelivered: t("notDelivered") });
     const waiting = presses.pending(message, Date.now());
     let index = 0;
-    const item = h("li", { class: message.from, "data-id": String(message.id) },
+    const item = h("li", { class: message.from, "data-id": String(message.id), "aria-busy": deleting.has(message.id) ? "true" : false },
       ...(message.reply_to ? [quote(message.reply_to)] : []),
       ...(message.file ? [fileElement(message.file, message.id)] : []),
       ...(message.text ? [h("p", { dir: "auto" }, ...formatNodes(formatTree(message.text, message.entities)))] : []),
@@ -224,7 +230,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       startReply(message);
     });
     let touch: { x: number; y: number } | null = null;
-    // CLI-52: a long press opens the menu (Reply, Copy); a move first makes it a scroll or a swipe.
+    // CLI-52: a long press opens the menu; a move first makes it a scroll or a swipe.
     let pressTimer = 0;
     const endPress = () => { window.clearTimeout(pressTimer); pressTimer = 0; };
     item.addEventListener("touchstart", event => {
@@ -249,31 +255,53 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     return item;
   }
 
-  /** CLI-52: the small menu of one message. */
-  function openMenu(message: Message, x: number, y: number): void {
-    const close = () => { messageMenu.hidden = true; };
-    const item = (label: string, action: () => void) =>
-      h("button", { type: "button", role: "menuitem", onclick: () => { close(); action(); } }, label);
-    messageMenu.replaceChildren(
-      item(t("reply"), () => startReply(message)),
-      ...(message.text ? [item(t("copy"), () => void navigator.clipboard.writeText(message.text)
-        .then(() => toast(t("copied")), () => toast(t("failed"), "error")))] : []));
-    messageMenu.style.left = `${Math.min(x, window.innerWidth - 180)}px`;
-    messageMenu.style.top = `${Math.min(y, window.innerHeight - 100)}px`;
-    messageMenu.hidden = false;
-    messageMenu.querySelector("button")?.focus();
-    // Any click or key elsewhere closes it.
-    const away = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (event.target instanceof Node && messageMenu.contains(event.target) && event.type !== "keydown") return;
-      close();
-      document.removeEventListener("pointerdown", away, true);
-      document.removeEventListener("keydown", away, true);
-      scroller.removeEventListener("scroll", away);
-    };
-    document.addEventListener("pointerdown", away, true);
-    document.addEventListener("keydown", away, true);
-    scroller.addEventListener("scroll", away);
+  /** CLI-52, CLI-224: the small menu of one message. `back`: from the keyboard, so the focus returns to the message. */
+  function openMenu(message: Message, x: number, y: number, back?: () => void): void {
+    actions.open([
+      { label: t("reply"), run: () => startReply(message) },
+      ...(message.text ? [{ label: t("copy"), run: () => void navigator.clipboard.writeText(message.text)
+        .then(() => toast(t("copied")), () => toast(t("failed"), "error")) }] : []),
+      { label: t("delete"), glyph: "trash", danger: true, disabled: deleting.has(message.id), run: () => void deleteMessage(message.id) },
+    ], x, y, back);
+  }
+
+  const itemOf = (id: number | string) => list.querySelector<HTMLElement>(`li[data-id="${id}"]`);
+
+  // CLI-224: with a keyboard the message list is one Tab stop (the newest message). The arrows walk, Enter opens the menu.
+  list.addEventListener("keydown", event => {
+    const item = event.target;
+    if (!(item instanceof HTMLLIElement) || !item.dataset.id) return;
+    const step = event.key === "ArrowUp" ? item.previousElementSibling : event.key === "ArrowDown" ? item.nextElementSibling : null;
+    if (step instanceof HTMLElement && item.matches(":focus-visible")) {
+      event.preventDefault();
+      step.focus();
+    } else if (event.key === "Enter" || event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      const id = Number(item.dataset.id);
+      const message = bot && app.chats.of(bot.id).visible.find(each => each.id === id);
+      if (!message) return;
+      event.preventDefault();
+      const box = item.getBoundingClientRect();
+      openMenu(message, box.left, box.bottom, () => itemOf(id)?.focus());
+    }
+  });
+
+  /** CLI-224: asks, then deletes one message for the user and the bot. It leaves the screen only when the server says so. */
+  async function deleteMessage(id: number): Promise<void> {
+    if (!bot || deleting.has(id) || !await ask(t, t("deleteMessageConfirm"), "deleteMessage", true)) return;
+    deleting.add(id);
+    draw();
+    try {
+      app.chats.receive(bot.id, await api.deleteMessage(bot.id, id));
+      toast(t("messageDeleted"));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === "message_not_found") {
+        app.chats.remove(bot.id, id);
+        toast(t("messageDeleted"));
+      } else toast(t(errorText(failure)), "error");
+    } finally {
+      deleting.delete(id);
+      draw();
+    }
   }
 
   /** CLI-52: the next message replies to this one. */
@@ -329,7 +357,12 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     pinBar.hidden = !chat.pinned;
     pinBar.textContent = chat.pinned ? `📌 ${chat.pinned.text || chat.pinned.file?.name || ""}` : "";
     const shown = matchingMessages(messages, query);
+    const focused = document.activeElement?.parentElement === list ? document.activeElement as HTMLElement : null;
+    const place = focused ? [...list.children].indexOf(focused) : -1;
     list.replaceChildren(...(shown.length === 0 && query.trim() !== "" ? [h("li", { class: "note" }, t("noMatches"))] : shown.map(bubble)));
+    if (!coarsePointer()) shown.forEach((_, i) => { (list.children[i] as HTMLElement).tabIndex = i === shown.length - 1 ? 0 : -1; });
+    // The new copy of the focused message, or the one that took the place of a deleted one.
+    if (focused) (itemOf(focused.dataset.id!) ?? list.children[Math.min(place, list.children.length - 1)] as HTMLElement | undefined)?.focus({ preventScroll: true });
     if (transcripts.size) {
       const kept = new Set(messages.map(m => m.id));
       for (const id of transcripts.keys()) if (!kept.has(id)) transcripts.delete(id);
@@ -339,7 +372,11 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     // CLI-07: with the deleted stubs, which may still carry the keyboard.
     drawKeyboard(chat.messages);
 
-    const started = chat.messages.length > 0;
+    // CLI-52: nobody replies to a deleted message.
+    if (replyTarget && !messages.some(message => message.id === replyTarget?.id)) cancelReply();
+
+    // CLI-225: an active chat with no message (cleared, or all swept) keeps its message box.
+    const started = active || chat.messages.length > 0;
     start.hidden = started;
     form.hidden = !started;
 
@@ -357,6 +394,33 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     if (id !== null) void api.read(bot!.id, id).catch(() => {});
   }
 
+  /** CLI-225: false when the chat holds no message, here or in older pages. */
+  function clearable(): boolean {
+    const chat = app.chats.of(bot!.id);
+    return chat.visible.length > 0 || (chat.messages.length > 0 && !chat.reachedStart);
+  }
+
+  /** CLI-225: the newest message of now is the last one to go; one that comes while the question is open stays. */
+  async function askClear(): Promise<number | null> {
+    const upTo = app.chats.of(bot!.id).messages.at(-1)?.id;
+    if (upTo === undefined) return null;
+    return await ask(t, t("clearMessagesConfirm").replace("{name}", () => bot!.name), "clearMessages", true) ? upTo : null;
+  }
+
+  /** CLI-225: removes the messages for the user and the bot; the chat, its keyboard and the draft stay. Gives the words of an error. */
+  async function clearMessages(upTo: number): Promise<string | null> {
+    try {
+      app.chats.receive(bot!.id, await api.clearMessages(bot!.id, upTo));
+      draw();
+      toast(t("messagesCleared"));
+      return null;
+    } catch (failure) {
+      const words = t(errorText(failure));
+      toast(words, "error");
+      return words;
+    }
+  }
+
   /** CLI-115: the bot's details over the chat; closed by a new screen too. */
   function showInfo(): void {
     if (!bot) return;
@@ -366,6 +430,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       copy: text => navigator.clipboard.writeText(text),
       share: navigator.share ? data => navigator.share(data) : null,
       toast,
+      clear: { ready: clearable(), ask: askClear, run: clearMessages },
     });
     const untrack = track(() => dialog.close());
     dialog.addEventListener("close", untrack);
@@ -668,6 +733,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
         return showLocked(found);
       }
       bot = found;
+      active = found.started;
       header.showBot(bot.name, botIconUrl(bot.id, bot.icon_version));
       // CLI-153: the bot's builder gets a console link: its linked site, else their console (a passkey site, CLI-164).
       const openIn = (url: string | null) => header.showConsole(url && consoleOpenUrl(url, app.language.current));
@@ -686,7 +752,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       if (input.value === "") input.value = drafts.load(bot.id);
       await app.chats.open(bot.id);
       if (!header.element.isConnected) return;
-      rememberChat(app.user.id, username, app.chats.of(bot.id).messages.length ? bot.id : undefined);
+      rememberChat(app.user.id, username, active || app.chats.of(bot.id).messages.length ? bot.id : undefined);
       draw();
       resize();
       // CLI-15: the menu shows only when the bot has commands.
@@ -719,7 +785,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     start,
     form,
     keyboard,
-    messageMenu);
+    actions.element);
 
   // CLI-47: a file dropped anywhere on the chat.
   element.addEventListener("dragover", event => {
