@@ -57,6 +57,15 @@ public interface IUpdateQueue
     /// <summary>Removes, for every bot, the expired updates that were never handed out. Returns their messages.</summary>
     IReadOnlyList<long> RemoveExpired();
 
+    /// <summary>
+    /// Q-10: the user removed the messages <paramref name="from"/> to <paramref name="to"/> (ids in the chat). Drops their updates and the
+    /// presses on them, handed out or not, and takes their text out of the updates that quote one. A moved chat (REL-56) stays.
+    /// </summary>
+    void Forget(long botId, long userId, long from, long to);
+
+    /// <summary>REL-76: the messages <paramref name="from"/> to <paramref name="to"/> are deleted, so no waiting update of that chat quotes one.</summary>
+    void Unquote(long botId, long userId, long from, long to);
+
     /// <summary>Starts a poll for a bot and ends the one before it (Q-05). The token is cancelled when a newer poll starts.</summary>
     CancellationToken BeginPoll(long botId);
 }

@@ -82,12 +82,15 @@ public class DeleteMessageTests(PostgresServer postgres)
         (await chat.Bot.GetAsync($"/v1/files/{fileId}", Cancel)).StatusCode;
 
     /// <summary>Runs <paramref name="call"/> while another transaction holds the chat, does <paramref name="meanwhile"/> in it, and lets go.</summary>
-    private static async Task<T> WhileLockedAsync<T>(Chat chat, Func<Task<T>> call, Func<NpgsqlConnection, Task> meanwhile)
+    private static Task<T> WhileLockedAsync<T>(Chat chat, Func<Task<T>> call, Func<NpgsqlConnection, Task> meanwhile) =>
+        WhileLockedAsync(chat, $"SELECT 1 FROM relay.memberships WHERE bot_id = {chat.BotId} AND user_id = {chat.UserId} FOR UPDATE", call, meanwhile);
+
+    private static async Task<T> WhileLockedAsync<T>(Chat chat, string locked, Func<Task<T>> call, Func<NpgsqlConnection, Task> meanwhile)
     {
         await using var connection = new NpgsqlConnection(chat.App.ConnectionString);
         await connection.OpenAsync(Cancel);
         await using var transaction = await connection.BeginTransactionAsync(Cancel);
-        await RunAsync(connection, $"SELECT 1 FROM relay.memberships WHERE bot_id = {chat.BotId} AND user_id = {chat.UserId} FOR UPDATE");
+        await RunAsync(connection, locked);
         var waiting = call();
         await BlockedAsync(chat.App, 1);
         await meanwhile(connection);
@@ -473,6 +476,24 @@ public class DeleteMessageTests(PostgresServer postgres)
         Assert.Equal(HttpStatusCode.OK, await FileOfUserAsync(bob, chat.BotId, shared));
         Assert.Equal(HttpStatusCode.NotFound, await FileOfBotAsync(chat, alone));
         Assert.False(File.Exists(Path.Combine(app.FileFolder, alone)));
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-30")]
+    public async Task REL30_a_file_that_expires_during_a_send_is_not_sent()
+    {
+        await using var app = await StartAsync();
+        var chat = await Chat.StartAsync(app);
+        var fileId = await FileIdAsync(await chat.UploadAsync([1], "image/png", "a.png"));
+
+        // A delete of its message has locked the file and makes it expire, at the moment the bot sends it on.
+        var response = await WhileLockedAsync(chat, $"SELECT 1 FROM relay.files WHERE id = '{fileId}' FOR UPDATE",
+            () => chat.Bot.PostAsJsonAsync("/v1/messages", new { user_id = chat.UserId, file_id = fileId, kind = "photo", text = "" }, Cancel),
+            connection => RunAsync(connection, $"UPDATE relay.files SET expires_at = created_at WHERE id = '{fileId}'"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("file_not_found", await response.ErrorCodeAsync());
+        Assert.Equal(2, await CountAsync(chat));
     }
 
     [Fact]

@@ -50,10 +50,10 @@ public sealed class Message
     public BotMessage ToBot() => new(
         Seq, UserId, Direction == Direction.FromBot, Content.Text, CreatedAt, EditedAt, Content.File?.ToBot(),
         Content.ReplyKeyboard?.ToRows(), Content.InlineKeyboard?.ToRows(), Content.ReplyKeyboard?.ToOptions(),
-        MessageEntity.ToBot(Content.Entities), Content.ReplyTo?.ToBot(UserId));
+        MessageEntity.ToBot(Content.Entities), Content.ReplyTo is { } reply && !reply.IsGone() ? reply.ToBot(UserId) : null);
 }
 
-/// <summary>REL-52: a copy of the message replied to, as it was when the reply was sent.</summary>
+/// <summary>REL-52: a copy of the message replied to, as it was when the reply was sent; without its content once that one is deleted (REL-76).</summary>
 public sealed class MessageReply
 {
     public long Seq { get; set; }
@@ -72,6 +72,12 @@ public sealed class MessageReply
         Entities = target.Content.Entities,
         File = target.Content.File,
     };
+
+    /// <summary>REL-76: what stays of the copy when the target is deleted.</summary>
+    public MessageReply WithoutContent() => new() { Seq = Seq, FromBot = FromBot };
+
+    /// <summary>REL-76: the target was deleted. A real message always has a text or a file, so this needs no stored flag.</summary>
+    public bool IsGone() => Text.Length == 0 && File is null;
 
     /// <summary>A new object with new lists, for a new content object (EF Core does not move tracked list items).</summary>
     public MessageReply Copy() => new()
@@ -140,6 +146,20 @@ public sealed class MessageContent
 
     /// <summary>REL-52: the message this one replies to, as it was then.</summary>
     public MessageReply? ReplyTo { get; set; }
+
+    /// <summary>
+    /// A change of a stored message needs a new content object, so EF Core writes the whole jsonb document again.
+    /// Every part is a copy: EF Core drops a tracked owned object that moves to a new owner.
+    /// </summary>
+    public MessageContent Copy() => new()
+    {
+        Text = Text,
+        ReplyKeyboard = ReplyKeyboard?.Copy(),
+        InlineKeyboard = InlineKeyboard.Of(InlineKeyboard?.ToRows()),
+        File = File is null ? null : MessageFile.Of(File.ToBot()),
+        Entities = MessageEntity.Of(MessageEntity.ToBot(Entities)),
+        ReplyTo = ReplyTo?.Copy(),
+    };
 }
 
 /// <summary>
@@ -161,6 +181,8 @@ public sealed class ReplyKeyboard
             Resize = options?.Resize ?? false,
             OneTime = options?.OneTime ?? false,
         }.WithStyles(options?.Styles);
+
+    public ReplyKeyboard Copy() => Of(ToRows(), ToOptions())!;
 
     public List<List<string>> ToRows() => Rows.ConvertAll(row => row.Buttons);
 

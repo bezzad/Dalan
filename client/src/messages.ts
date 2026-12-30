@@ -29,13 +29,14 @@ export interface Table {
   align?: (string | null)[];
 }
 
-/** REL-52: a copy of the message replied to. */
+/** REL-52: a copy of the message replied to; when that one was deleted (REL-76), only its id and writer. */
 export interface ReplyInfo {
   id: number;
   from: "user" | "bot";
   text: string;
   file?: FileInfo;
   entities?: Entity[];
+  deleted?: boolean;
 }
 
 /** REL-17: sent only when a flag or a style is set. `styles` has the shape of the rows. */
@@ -75,6 +76,8 @@ export interface Message {
   edited?: string;
   pinned?: boolean;
   deleted?: boolean;
+  /** REL-75: this stub and every message before it are gone (the answer to a clear, and its live event). */
+  cleared?: boolean;
   /** REL-31: a user message the bot never got. */
   not_delivered?: boolean;
   /** REL-63: a user message the bot got from get-updates. */
@@ -89,6 +92,14 @@ export interface Message {
 export interface Page {
   messages: Message[];
   pinned: Message | null;
+  /** REL-16: the lowest id the server still holds. */
+  oldest?: number;
+}
+
+/** REL-75: the answer to a clear that found nothing to remove. */
+export interface Cleared {
+  id: number;
+  cleared: true;
 }
 
 /** CLI-05: one list in rising id order, each id once; of two copies the higher version wins. Deleted stubs stay, to block old copies. */

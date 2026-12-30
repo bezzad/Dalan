@@ -18,7 +18,11 @@ internal sealed record DeletedChatJson(bool Deleted);
 
 internal sealed record UserMessageRequest(string? Text, long? ReplyTo = null);
 
-internal sealed record MessagesResponse(IEnumerable<ChatMessageJson> Messages, ChatMessageJson? Pinned);
+/// <summary>REL-16: <see cref="Oldest"/> is the lowest id the server still holds; a client drops everything below it (CLI-226).</summary>
+internal sealed record MessagesResponse(IEnumerable<ChatMessageJson> Messages, ChatMessageJson? Pinned, long Oldest);
+
+/// <summary>REL-75: the answer to a clear that found nothing to remove.</summary>
+internal sealed record ClearedJson(long Id, bool Cleared);
 
 /// <summary>The data of a "message" event in the live stream (LIVE-02).</summary>
 internal sealed record MessageEventJson(long BotId, ChatMessageJson Message);

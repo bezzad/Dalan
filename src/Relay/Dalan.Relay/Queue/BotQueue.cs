@@ -1,3 +1,5 @@
+using Dalan.Relay.Contracts;
+
 namespace Dalan.Relay.Queue;
 
 /// <summary>
@@ -10,7 +12,7 @@ public sealed class BotQueue
 {
     private sealed class Entry(QueuedUpdate update)
     {
-        public QueuedUpdate Update { get; } = update;
+        public QueuedUpdate Update { get; set; } = update;
         public bool HandedOut { get; set; }
     }
 
@@ -68,6 +70,26 @@ public sealed class BotQueue
         }
     }
 
+    /// <summary>Q-10</summary>
+    public void Forget(long userId, long from, long to)
+    {
+        lock (_lock)
+        {
+            Remove(e => e.Update.Moved is null && e.Update.From.Id == userId && IsBetween(e.Update.Message, from, to));
+            Unquote(userId, from, to);
+        }
+    }
+
+    /// <summary>REL-76</summary>
+    public void Unquote(long userId, long from, long to)
+    {
+        lock (_lock)
+        {
+            foreach (var entry in _entries.Where(e => e.Update.From.Id == userId && IsBetween(e.Update.Message?.ReplyTo, from, to)))
+                entry.Update = entry.Update with { Message = entry.Update.Message! with { ReplyTo = null } };
+        }
+    }
+
     public CancellationToken BeginPoll()
     {
         lock (_lock)
@@ -77,6 +99,8 @@ public sealed class BotQueue
             return _poll.Token;
         }
     }
+
+    private static bool IsBetween(BotMessage? message, long from, long to) => message is not null && message.Id >= from && message.Id <= to;
 
     private static bool IsExpired(Entry entry, DateTimeOffset now, TimeSpan expiry) => entry.Update.Date + expiry <= now;
 

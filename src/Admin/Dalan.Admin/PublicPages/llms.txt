@@ -30,6 +30,8 @@ Header on every call: `Authorization: Bearer <bot token>`. Base: {api}
 - `PATCH /v1/messages/<user_id>/<message_id>` with `text`, `entities` and `inline_keyboard` edits a bot message (`text` is the caption of a file message).
 - Errors are JSON `{"error": "<code>", "message": "<what went wrong and how to fix it>"}`.
 
+A user can delete one message or clear a chat. The chat stays and the bot can still write to it, but an edit, pin or reply to a deleted message gets "not found" (400 on the Telegram door, 404 `message_not_found` here), and a message that quoted it has no `reply_to` any more. A message deleted before the bot read it is never given. Send a new message then.
+
 A user message waits for the bot only a short time (`update_expiry_seconds` in {site}/api/public/settings); after that it is marked "not delivered". Keep the bot polling.
 
 ## Get an access key (for agents and the CLI)

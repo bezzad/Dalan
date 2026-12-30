@@ -31,6 +31,8 @@ internal static class ClientApiEndpoints
         var bot = api.MapGroup("/bots/{botId:long}").AddEndpointFilter<BotPasskeyFilter>();
         bot.MapPost("/messages", SendMessageAsync);
         bot.MapGet("/messages", GetMessagesAsync);
+        bot.MapDelete("/messages", ClearMessagesAsync);
+        bot.MapDelete("/messages/{messageId:long}", DeleteMessageAsync);
         bot.MapPost("/files", SendFileAsync);
         bot.MapGet("/files/{fileId}", GetFileAsync);
         bot.MapPost("/files/{fileId}/view", FileView.LinkAsync);
@@ -128,9 +130,31 @@ internal static class ClientApiEndpoints
         var stopped = await db.Memberships
             .Where(m => m.BotId == botId && m.UserId == userId)
             .ExecuteUpdateAsync(set => set.SetProperty(m => m.State, MembershipState.Stopped), http.RequestAborted);
-        return stopped == 0
-            ? ApiJson.Error(StatusCodes.Status404NotFound, "chat_not_found", "You have no chat with this bot.")
-            : ApiJson.Ok(new DeletedChatJson(true));
+        return stopped == 0 ? ChatNotFound() : ApiJson.Ok(new DeletedChatJson(true));
+    }
+
+    private static IResult ChatNotFound() =>
+        ApiJson.Error(StatusCodes.Status404NotFound, "chat_not_found", "You have no chat with this bot.");
+
+    /// <summary>REL-74: the user deletes one message, their own or the bot's.</summary>
+    private static async Task<IResult> DeleteMessageAsync(long botId, long messageId, HttpContext http, ChatService chats) =>
+        await chats.DeleteByUserAsync(botId, ClientApiFilter.UserId(http), messageId) switch
+        {
+            (ChatError.None, { } stub) => ApiJson.Ok(ChatMessageJson.Of(stub)),
+            (ChatError.ChatNotActive, _) => ChatNotFound(),
+            _ => ApiJson.Error(StatusCodes.Status404NotFound, "message_not_found", "This message is not in your chat any more."),
+        };
+
+    /// <summary>REL-75: the user clears the chat up to a message; the chat itself stays.</summary>
+    private static async Task<IResult> ClearMessagesAsync(long botId, HttpContext http, ChatService chats)
+    {
+        if (!ApiJson.TryReadNumber(http.Request.Query, "up_to", out var upTo, out var error)) return ApiJson.BadRequest(error);
+        if (upTo is null) return ApiJson.BadRequest("Give 'up_to', the id of the newest message to remove, like ?up_to=41.");
+
+        var (result, last, stub) = await chats.ClearAsync(botId, ClientApiFilter.UserId(http), upTo.Value);
+        return result != ChatError.None ? ChatNotFound()
+            : stub is not null ? ApiJson.Ok(stub)
+            : ApiJson.Ok(new ClearedJson(last, true));
     }
 
     /// <summary>REL-15: a person writes to a bot. The first message starts the chat.</summary>
@@ -300,7 +324,15 @@ internal static class ClientApiEndpoints
         // The pinned message may be older than the page, so it comes on its own.
         var pinned = await db.Messages.AsNoTracking()
             .FirstOrDefaultAsync(m => m.BotId == botId && m.UserId == userId && m.Pinned, http.RequestAborted);
-        return ApiJson.Ok(new MessagesResponse(page.Select(ChatMessageJson.Of), pinned is null ? null : ChatMessageJson.Of(pinned)));
+        // Read last and in one statement: a clear or a new message meanwhile can only make the client drop what is really gone.
+        var oldest = await db.Database.SqlQuery<long>($"""
+            SELECT COALESCE(
+                (SELECT min(seq) FROM relay.messages WHERE bot_id = {botId} AND user_id = {userId}),
+                (SELECT last_seq + 1 FROM relay.memberships WHERE bot_id = {botId} AND user_id = {userId}),
+                1) AS "Value"
+            """).ToListAsync(http.RequestAborted);
+        return ApiJson.Ok(new MessagesResponse(
+            page.Select(ChatMessageJson.Of), pinned is null ? null : ChatMessageJson.Of(pinned), oldest[0]));
     }
 
     internal static IResult BotNotFound() => ApiJson.Error(StatusCodes.Status404NotFound, "bot_not_found",
