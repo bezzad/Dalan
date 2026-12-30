@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: CLI-224 Delete a message in the chat
-A message's menu (CLI-52) SHALL end with Delete, in the danger colour with a bin icon, for a message of either side. It SHALL work with a mouse, a finger and a keyboard alone (Enter on a message opens the menu, the arrows walk it). It SHALL ask first (CLI-143), saying that it is for the user and the bot, that it cannot be undone, and that the bot's program may have its own copy; then call REL-74. The message SHALL leave the screen when the server answers, or when it answers `message_not_found`, with a toast. Any other failure SHALL keep the message and show an error toast.
+A message's menu (CLI-52) SHALL end with Delete, red with a bin icon, for a message of either side, by mouse, finger or keyboard (Enter opens the menu, the arrows walk it). It SHALL ask first (CLI-143): for the user and the bot, no undo, and the bot's program may have its own copy; then call REL-74. The message SHALL leave the screen when the server answers, or answers `message_not_found`, with a toast. Any other failure SHALL keep it and show an error toast.
 
 #### Scenario: Delete
 - **GIVEN** a bot answer in the chat
