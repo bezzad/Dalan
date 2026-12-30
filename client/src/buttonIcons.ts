@@ -1,5 +1,6 @@
 // CLI-231: a list per bot, and one bounded picture queue for the signed-in app.
-import { ApiError, type ButtonIcon } from "./api.ts";
+import type { ButtonIcon } from "./api.ts";
+import { ApiError } from "./caller.ts";
 
 const cacheName = "dalan-button-icons";
 type List = { version: number; icons: ButtonIcon[] };
@@ -49,15 +50,22 @@ export class ButtonIcons {
   async refresh(id: number, version?: number): Promise<void> {
     if (this.ended || (version !== undefined && this.lists.get(id)?.version === version)) return;
     const pending = this.requests.get(id);
-    if (pending) return pending;
-    const request = this.read(id).then(list => {
-      if (!this.ended) this.replace(id, list);
+    if (pending) {
+      await pending;
+      // A newer status can arrive while the first list is on its way.
+      const current = this.lists.get(id);
+      if (current && version !== undefined && version !== current.version && (version === 0 || version > current.version))
+        await this.refresh(id, version);
+      return;
+    }
+    const request: Promise<void> = this.read(id).then(list => {
+      if (this.requests.get(id) === request) this.replace(id, list);
     }).catch(error => {
       // A network failure keeps the last known list. Revoked access must not.
-      if (this.ended) return;
-      if (error instanceof ApiError && error.status === 401) this.clear();
+      if (this.requests.get(id) !== request) return;
+      if (error instanceof ApiError && error.status === 401) void this.clear();
       else if (error instanceof ApiError && [403, 404].includes(error.status)) this.forget(id);
-    }).finally(() => this.requests.delete(id));
+    }).finally(() => { if (this.requests.get(id) === request) this.requests.delete(id); });
     this.requests.set(id, request);
     return request;
   }
@@ -75,6 +83,7 @@ export class ButtonIcons {
   }
 
   forget(id: number): void {
+    this.requests.delete(id);
     this.replace(id, { version: 0, icons: [] });
     this.lists.delete(id);
   }
@@ -107,12 +116,15 @@ export class ButtonIcons {
     }
   }
 
-  clear(): void {
+  clear(): Promise<void> {
     this.ended = true;
+    this.requests.clear();
+    const ids = [...this.lists.keys()];
     this.lists.clear();
     this.pictures.clear();
     this.queue.length = 0;
+    for (const id of ids) this.changed?.(id);
     this.changed = undefined;
-    void clearIconCache();
+    return clearIconCache();
   }
 }

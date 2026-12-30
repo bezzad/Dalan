@@ -40,6 +40,7 @@ export interface PublicContext {
   /** CLI-57: the logged-in user's email, or null for a visitor or a user with none. */
   email: string | null;
   supportToken?: string;
+  clearChatIcons?(): Promise<void>;
   /** CLI-64, CLI-66: the logged-in user for the guides, or null for a visitor. */
   user: GuideUser | null;
   /** Goes to an address of the site without a page load. */
@@ -340,7 +341,10 @@ export function publicScreen(page: PublicPage, context: PublicContext): HTMLElem
           + t("oauthLogoutAsk").replace("{name}", answer.logout.name);
         const press = (value: "yes" | "no") => {
           buttons.querySelectorAll("button").forEach(button => { button.disabled = true; });
-          api.oauthLogout(query, value).then(show, failure => {
+          api.oauthLogout(query, value).then(async answer => {
+            if (value === "yes") await context.clearChatIcons?.();
+            show(answer);
+          }, failure => {
             buttons.querySelectorAll("button").forEach(button => { button.disabled = false; });
             failed(failure);
           });

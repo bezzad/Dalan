@@ -99,11 +99,15 @@ function show(element: HTMLElement): void {
   if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
+function clearChatIcons(): Promise<void> {
+  app?.openedBots.clear();
+  return app?.buttonIcons.clear() ?? clearIconCache();
+}
+
 function showLogin(asked?: unknown): void {
   // CLI-88: a logout, or a session that ended (401), leaves no draft in this browser.
   Drafts.clearAll(localStorage);
-  app?.buttonIcons.clear();
-  app?.openedBots.clear();
+  void clearChatIcons();
   closeSpeech(); // CLI-222
   screen?.dispose?.("logout");
   // CLI-172: used as a click or callback handler, it gets an event; that is no error.
@@ -245,6 +249,7 @@ function publicPage(page: PublicPage, loggedIn: boolean): HTMLElement {
     loggedIn,
     email: app?.user.email ?? null,
     supportToken,
+    clearChatIcons,
     user: app?.user ?? null,
     go: navigate,
     enter: loggedIn ? () => navigate("/chats") : () => showLogin(),

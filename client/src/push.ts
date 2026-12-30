@@ -23,7 +23,8 @@ export function pushSupported(): boolean {
 
 async function subscription(): Promise<PushSubscription | null> {
   if (!pushSupported()) return null;
-  return (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  // Not `ready`: it never settles when no worker is installed, and a logout would wait for ever.
+  return (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() ?? null;
 }
 
 export async function currentPushState(key: string | null): Promise<PushState> {

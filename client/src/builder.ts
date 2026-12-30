@@ -527,6 +527,8 @@ export function botPageScreen(app: App, username: string): Screen {
     if (!await ask(t, t("deleteBotConfirm").replace("{name}", `@${current.username}`), "delete", true)) return;
     try {
       await api.deleteBot(current.id);
+      app.buttonIcons.forget(current.id);
+      app.openedBots.delete(current.username);
       toast(t("botDeleted"));
       app.go("/bots");
     } catch (failure) {

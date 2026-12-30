@@ -53,3 +53,22 @@ test("CLI-231 lazy, bounded and bot-scoped even while old pictures are in flight
   assert.equal(urls.length, 4);
   assert.equal(store.get(4, "0"), undefined);
 });
+
+test("CLI-231 forgetting a locked bot invalidates even a late list, without affecting a new request", async () => {
+  const icons = [{ name: "logo", tint: false, url: "/button-icons/4/abcdefghijklmnopqrstuv.png" }];
+  let finish!: () => void;
+  const wait = new Promise<void>(resolve => { finish = resolve; });
+  let calls = 0, loads = 0;
+  const store = new ButtonIcons(async () => {
+    if (++calls === 1) { await wait; return { version: 1, icons }; }
+    return { version: 2, icons: [] };
+  }, async () => { loads++; return {} as HTMLImageElement; });
+  const first = store.refresh(4);
+  store.forget(4);
+  const second = store.refresh(4);
+  finish();
+  await Promise.all([first, second]);
+  store.get(4, "logo");
+  assert.equal(calls, 2);
+  assert.equal(loads, 0);
+});

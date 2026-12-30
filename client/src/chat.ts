@@ -485,7 +485,12 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       header.status.textContent = seen;
       header.showStatus(status);
       offline.update(status, suspended);
-    } catch {
+    } catch (failure) {
+      if (element.isConnected && failure instanceof ApiError && [401, 403, 404].includes(failure.status)) {
+        app.openedBots.delete(username);
+        if (failure.status === 401) void app.buttonIcons.clear();
+        else app.buttonIcons.forget(bot.id);
+      }
       // The next round tries again.
     }
   }
@@ -802,7 +807,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       if (input.value === "") input.value = drafts.load(bot.id);
       await app.chats.open(bot.id);
       if (!header.element.isConnected) return;
-      app.openedBots.set(username, found);
+      if (navigator.onLine) app.openedBots.set(username, found);
       rememberChat(app.user.id, username, active || app.chats.of(bot.id).messages.length ? bot.id : undefined);
       draw();
       resize();

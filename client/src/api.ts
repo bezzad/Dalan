@@ -346,6 +346,8 @@ export interface Bot {
   icon_version: number;
 }
 
+export type ChatBot = Bot & { started: boolean; suspended: boolean; console_url?: string; passkey_required?: boolean };
+
 /** REL-33: is the bot's home computer on? */
 export interface BotStatus {
   button_icons_version?: number;
@@ -686,7 +688,7 @@ export const api = {
   bots: async () => (await call<{ bots: ListedBot[] }>("GET", "/api/bots")).bots,
   /** REL-70: a locked bot answers only `passkey_required` with its name and icon, until a passkey check in this browser. */
   findBot: (username: string) =>
-    call<Bot & { started: boolean; suspended: boolean; console_url?: string; passkey_required?: boolean }>("GET", `/api/bots/by-username/${encodeURIComponent(username)}`),
+    call<ChatBot>("GET", `/api/bots/by-username/${encodeURIComponent(username)}`),
   /** REL-72: the address of a passkey check on the owner's console site. */
   botPasskeyCheck: (botId: number, purpose: "chat" | "settings") =>
     call<{ url: string }>("POST", `/api/bots/${botId}/passkey/check`, { for: purpose }),

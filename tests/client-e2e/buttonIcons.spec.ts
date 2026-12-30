@@ -111,6 +111,11 @@ test("CLI-231 back to a visited chat offline, in the same open session", async (
 
 test("CLI-231 prune just this bot, logout drops every icon and keeps the shell", async ({ page }) => {
   await setup(page);
+  let version = 1;
+  await page.route("**/api/settings", async r => r.fulfill({ json: { ...await (await r.fetch()).json(),
+    sync_page_size: 50, status_refresh_seconds: 0.3, press_wait_seconds: 15 } }));
+  await page.route("**/api/bots/4/status", r => r.fulfill({ json: { online: true, button_icons_version: version } }));
+  await page.route("**/api/bots/4/button-icons", r => r.fulfill({ json: { version, icons: [logo, star] } }));
   await page.route("**/api/logout", r => r.fulfill({ status: 204 }));
   await page.goto("/@mofidbot");
   await expect(page.locator(".button-icon")).toHaveCount(8);
@@ -119,8 +124,8 @@ test("CLI-231 prune just this bot, logout drops every icon and keeps the shell",
     const cache = await caches.open("dalan-button-icons");
     for (const url of urls) await cache.put(url, new Response("png"));
   }, [logo.url, picture(2), picture(2).replace("/4/", "/5/")]);
-  await page.reload();
-  await expect(page.locator(".button-icon")).toHaveCount(8);
+  // A new list prunes. No reload: WebKit's private test storage does not have to outlive the page.
+  version = 2;
   await expect.poll(() => page.evaluate(async () =>
     (await (await caches.open("dalan-button-icons")).keys()).map(r => new URL(r.url).pathname).sort()))
     .toEqual([logo.url, picture(2).replace("/4/", "/5/")]);
@@ -128,4 +133,33 @@ test("CLI-231 prune just this bot, logout drops every icon and keeps the shell",
   await page.getByRole("button", { name: "Log out" }).click();
   await expect.poll(() => page.evaluate(() => caches.has("dalan-button-icons"))).toBe(false);
   expect(await page.evaluate(() => caches.has("dalan-shell"))).toBe(true);
+});
+
+test("CLI-229 five, four and three buttons share narrow rows without clipping", async ({ page }) => {
+  const server = await setup(page);
+  const rows = [5, 4, 3].map(n => Array.from({ length: n }, (_, i) => ({
+    icon: i % 2 ? "star" : "logo", icon_only: i !== 0, text: String(i + 1), callback_data: String(i) })));
+  server.messages[4].inline_keyboard = rows;
+  server.messages[0].reply_keyboard = rows.map(row => row.map(b => b.text));
+  server.messages[0].reply_keyboard_options = {
+    icons: rows.map(row => row.map(b => b.icon)), icon_only: rows.map(row => row.map(b => b.icon_only)),
+  };
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/@mofidbot");
+  await expect(page.locator(".button-icon")).toHaveCount(24);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    const clipped = await page.locator(".row.keys, .row.inline").evaluateAll(rows => rows.flatMap(row => {
+      const first = row.firstElementChild!.getBoundingClientRect();
+      return Array.from(row.children).filter(key => {
+        const rect = key.getBoundingClientRect();
+        return Math.abs(first.width - rect.width) > 1 || Math.abs(first.height - rect.height) > 1 ||
+          Array.from(key.children).some(child => {
+            const box = child.getBoundingClientRect();
+            return box.left < rect.left || box.right > rect.right || child.scrollWidth > child.clientWidth + 1;
+          });
+      }).map(key => key.outerHTML);
+    }));
+    expect(clipped).toEqual([]);
+  }
 });
