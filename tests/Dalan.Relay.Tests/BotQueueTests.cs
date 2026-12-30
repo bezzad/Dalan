@@ -37,7 +37,7 @@ public class BotQueueTests
         Add(8, userId: 2);
         _queue.Enqueue(QueuedUpdate.ChatMoved(9, sara, fromUserId: 3, Start), latestCommandWins: false);
 
-        _queue.Forget(userId: 1, from: 0, to: 6);
+        _queue.Forget(userId: 1, first: 0, last: 6);
 
         Assert.Equal([7, 8, 9], Ids(Take()));
     }
@@ -50,9 +50,9 @@ public class BotQueueTests
         var quoting = Update(7) with { Message = Update(7).Message! with { ReplyTo = Update(5).Message } };
         _queue.Enqueue(quoting, latestCommandWins: false);
 
-        _queue.Unquote(userId: 2, from: 5, to: 5);
+        _queue.Unquote(userId: 2, first: 5, last: 5);
         Assert.NotNull(Assert.Single(Take().Updates).Message!.ReplyTo);
-        _queue.Forget(userId: 1, from: 5, to: 5);
+        _queue.Forget(userId: 1, first: 5, last: 5);
 
         var left = Assert.Single(Take().Updates).Message!;
         Assert.Null(left.ReplyTo);

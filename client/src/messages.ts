@@ -478,9 +478,9 @@ export class Chats {
   }
 
   /** A message from the live stream, or the answer to a send. */
-  receive(botId: number, message: Message): void {
+  receive(botId: number, message: Message | Cleared): void {
     const chat = this.of(botId);
-    if (chat.opened) chat.add([message]);
+    if (chat.opened) chat.add([message as Message]);
   }
 
   /**

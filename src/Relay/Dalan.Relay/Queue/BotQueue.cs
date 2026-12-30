@@ -71,21 +71,21 @@ public sealed class BotQueue
     }
 
     /// <summary>Q-10</summary>
-    public void Forget(long userId, long from, long to)
+    public void Forget(long userId, long first, long last)
     {
         lock (_lock)
         {
-            Remove(e => e.Update.Moved is null && e.Update.From.Id == userId && IsBetween(e.Update.Message, from, to));
-            Unquote(userId, from, to);
+            Remove(e => e.Update.Moved is null && e.Update.From.Id == userId && IsBetween(e.Update.Message, first, last));
+            Unquote(userId, first, last);
         }
     }
 
     /// <summary>REL-76</summary>
-    public void Unquote(long userId, long from, long to)
+    public void Unquote(long userId, long first, long last)
     {
         lock (_lock)
         {
-            foreach (var entry in _entries.Where(e => e.Update.From.Id == userId && IsBetween(e.Update.Message?.ReplyTo, from, to)))
+            foreach (var entry in _entries.Where(e => e.Update.From.Id == userId && IsBetween(e.Update.Message?.ReplyTo, first, last)))
                 entry.Update = entry.Update with { Message = entry.Update.Message! with { ReplyTo = null } };
         }
     }
@@ -100,7 +100,7 @@ public sealed class BotQueue
         }
     }
 
-    private static bool IsBetween(BotMessage? message, long from, long to) => message is not null && message.Id >= from && message.Id <= to;
+    private static bool IsBetween(BotMessage? message, long first, long last) => message is not null && message.Id >= first && message.Id <= last;
 
     private static bool IsExpired(Entry entry, DateTimeOffset now, TimeSpan expiry) => entry.Update.Date + expiry <= now;
 
