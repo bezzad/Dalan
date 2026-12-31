@@ -16,6 +16,10 @@ export async function iconChat(page: Page, lang: Lang) {
        { text: fa ? "ویرایش" : "Edit", icon: "star", style: "primary", switch_query: "order" }],
       [{ text: fa ? "پسندیدن" : "Like", icon: "star", icon_only: true, style: "success", callback_data: "fav" },
        { text: fa ? "لغو" : "Cancel", icon: "star", style: "danger", callback_data: "del" }],
+      // Icon-only buttons after the owner has removed their pictures.
+      [{ text: "پسندیدن", icon: "removed", icon_only: true, callback_data: "like" },
+       { text: "Refresh", icon: "removed", icon_only: true, callback_data: "refresh" },
+       { text: fa ? "راهنما" : "Help", callback_data: "help" }],
     ] };
   server.messages[0] = { ...server.messages[0],
     reply_keyboard: [[fa ? "سفارش‌ها" : "Orders", fa ? "نشان‌شده‌ها" : "Saved", "♻️"], ["Shop", "خرید"]],

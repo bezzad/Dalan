@@ -164,3 +164,40 @@ test("CLI-229 five, four and three buttons share narrow rows without clipping", 
     expect(clipped, `at ${width}px`).toEqual([]);
   }
 });
+
+test("CLI-229 three inline buttons keep room for their text after icon removal", async ({ page }) => {
+  const server = await setup(page);
+  server.messages[4].text = "OK";
+  server.messages[4].inline_keyboard = [[
+    { text: "پسندیدن", icon: "star", icon_only: true, callback_data: "like" },
+    { text: "Refresh", icon: "star", icon_only: true, callback_data: "refresh" },
+    { text: "Help", callback_data: "help" },
+  ]];
+  let removed = false;
+  await page.route("**/api/settings", async r => r.fulfill({ json: { ...await (await r.fetch()).json(),
+    sync_page_size: 50, status_refresh_seconds: 0.3, press_wait_seconds: 15 } }));
+  await page.route("**/api/bots/4/status", r => r.fulfill({ json: { online: true, button_icons_version: removed ? 2 : 1 } }));
+  await page.route("**/api/bots/4/button-icons", r => r.fulfill({ json: removed ? { version: 2, icons: [] } : { version: 1, icons: [star] } }));
+  await page.goto("/@mofidbot");
+  const row = page.locator(".row.inline");
+  await expect(row.locator(".button-icon")).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  const widths = [320, 390, 1280];
+  const measure = async (width: number) => {
+    await page.setViewportSize({ width, height: 740 });
+    return row.evaluate(el => el.clientWidth);
+  };
+  const before = [];
+  for (const width of widths) before.push(await measure(width));
+  removed = true;
+  await expect(row.locator("button")).toHaveText(["پسندیدن", "Refresh", "Help"]);
+  for (const [i, width] of widths.entries()) {
+    expect(await measure(width)).toBe(before[i]);
+    const lines = await row.locator("button").evaluateAll(buttons => buttons.map(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return new Set(Array.from(range.getClientRects(), rect => rect.top)).size;
+    }));
+    expect(lines).toEqual([1, 1, 1]);
+  }
+});

@@ -22,3 +22,29 @@
 #### Scenario: Preview like the saved picture
 - **WHEN** the owner picks an SVG of plain shapes that has a `class` and `stroke="currentColor"`
 - **THEN** both samples show it before the save: in their text colour for "Follows the text colour", in black for "Own colours"
+
+### Requirement: CLI-229 Icons on chat buttons
+An inline or reply button with a known icon SHALL show it before its text, at the start of the button's direction and never mirrored. A tint icon SHALL have the colour of the button's text in both themes and every `style` (CLI-13); another keeps its own. Height, equal widths, the ↗ mark and the press in progress (CLI-53) SHALL stay as without an icon. Until the picture is loaded, and when the name is unknown or the load fails, the button SHALL show its text, never an empty button.
+
+#### Scenario: Colours
+- **GIVEN** tint icons on a plain, `success`, `danger` and `primary` button
+- **WHEN** the chat is shown in light, in dark and with forced colours
+- **THEN** each icon has its button's text colour, and a change of theme changes it with no new load
+
+#### Scenario: Direction
+- **WHEN** a button has a Persian text, and another an English one, in either page language
+- **THEN** the icon is at the right of the Persian text and at the left of the English one
+
+#### Scenario: Missing or failed
+- **WHEN** the name is not in the list, or its picture answers 404
+- **THEN** the button shows its text with no empty place, and works
+
+#### Scenario: Same rows
+- **GIVEN** a keyboard with rows of 5, 4 and 3 buttons, some with icons, at 320 and 1280 pixels
+- **WHEN** the chat is shown
+- **THEN** the buttons of a row have one height and one width, nothing scrolls sideways, and icon and text share a centre line
+
+#### Scenario: Room for the text after removal
+- **GIVEN** a short message with three inline buttons, two showing only their icons
+- **WHEN** both icons are removed and their labels are `Refresh` and `پسندیدن`
+- **THEN** each label fits on one line at 320 and 1280 pixels, with no change to the row width
