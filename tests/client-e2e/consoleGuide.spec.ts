@@ -61,6 +61,8 @@ for (const lang of ["en", "fa"] as const) {
     page.on("request", request => asked.push(request.url()));
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, lang, { guest: "1" }, "dark");
+    // Measure lazy pictures against the final text layout, after the web fonts replace fallback fonts.
+    await page.evaluate(() => document.fonts.ready);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     await walk(page);
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
