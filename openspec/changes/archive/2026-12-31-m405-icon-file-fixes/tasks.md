@@ -9,4 +9,4 @@
 - [x] 2.1 Read `none` as no effect; check CSS only where CSS is read; keep the address check everywhere.
 - [x] 2.2 Preview: a class alone is simple; `currentColor` is black with "Own colours"; the border of the file button.
 - [x] 2.3 Whole path on a real test server in CI: upload, chat, press, replace, remove, offline.
-- [ ] 2.4 Verify CI and the live version, then archive the change.
+- [x] 2.4 Verify CI and the live version, then archive the change.
