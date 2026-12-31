@@ -379,6 +379,10 @@ The server SHALL check an icon by its content and SHALL give users only a PNG th
 - **WHEN** its address is read
 - **THEN** the answer is `image/png` with `nosniff` and a `sandbox` policy, and has neither the text nor the HTML
 
+#### Scenario: Words that only look unsafe
+- **WHEN** an SVG has `filter="none"`, `style="marker:none;filter:none"`, the id `icon@2x`, or `data-name="Layer @2x"`
+- **THEN** the answer is 201 and the shape is drawn; `filter:blur(9px)`, or an outside address in any of them, stays 400 `unsafe_icon`
+
 ### Requirement: SEC-18 The converter is alone in a locked room
 The drawing program SHALL run outside the Dalan process: one process for each file, started by systemd, as a user of its own with no network, no rights, no writable disk and no view of `/etc/dalan`, `/var/lib/dalan`, `/var/backups/dalan` or home folders. Its command SHALL be fixed, with nothing from a user in it. It SHALL end after 5 seconds, 4 seconds of CPU or 256 MB. Only the `dalan` group SHALL reach its socket.
 

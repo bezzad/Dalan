@@ -3379,6 +3379,10 @@ A bot's page (CLI-49) SHALL have a card "Button icons" with the count and limit,
 - **WHEN** the owner picks "Own colours" in Edit with no file and saves
 - **THEN** only the look is sent, and both pictures of the row change
 
+#### Scenario: Preview like the saved picture
+- **WHEN** the owner picks an SVG of plain shapes that has a `class` and `stroke="currentColor"`
+- **THEN** both samples show it before the save: in their text colour for "Follows the text colour", in black for "Own colours"
+
 ### Requirement: CLI-229 Icons on chat buttons
 An inline or reply button with a known icon SHALL show it before its text, at the start of the button's direction and never mirrored. A tint icon SHALL have the colour of the button's text in both themes and every `style` (CLI-13); another keeps its own. Height, equal widths, the ↗ mark and the press in progress (CLI-53) SHALL stay as without an icon. Until the picture is loaded, and when the name is unknown or the load fails, the button SHALL show its text, never an empty button.
 
@@ -3399,6 +3403,11 @@ An inline or reply button with a known icon SHALL show it before its text, at th
 - **GIVEN** a keyboard with rows of 5, 4 and 3 buttons, some with icons, at 320 and 1280 pixels
 - **WHEN** the chat is shown
 - **THEN** the buttons of a row have one height and one width, nothing scrolls sideways, and icon and text share a centre line
+
+#### Scenario: Room for the text after removal
+- **GIVEN** a short message with three inline buttons, two showing only their icons
+- **WHEN** both icons are removed and their labels are `Refresh` and `پسندیدن`
+- **THEN** each label fits on one line at 320 and 1280 pixels, with no change to the row width
 
 ### Requirement: CLI-230 An icon alone keeps its name and its work
 With `icon_only` a button SHALL show only the icon while its picture is there, with the button's text as its `aria-label` and `title`. Without the picture it SHALL show the text. An icon beside a text SHALL be hidden from screen readers. A press SHALL do the same as with the text: a reply button SHALL send exactly its `text`, an inline one its `callback_data`, `url` or `switch_query`.
