@@ -249,7 +249,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
       ...(message.reply_to ? [quote(message.reply_to)] : []),
       ...(message.file ? [fileElement(message.file, message.id)] : []),
       ...(message.text ? [h("p", { dir: "auto" }, ...formatNodes(formatTree(message.text, message.entities)))] : []),
-      ...(message.inline_keyboard ?? []).map(row => h("div", { class: "row inline" },
+      ...(message.inline_keyboard ?? []).map(row => h("div", { class: row.some(button => button.icon) ? "row inline with-icons" : "row inline" },
         ...row.map(button => inlineButton(message, button, index++, waiting)))),
       h("time", { datetime: message.date }, time, ...tickMark(message)));
     // CLI-52: Reply from the message's menu, a double-click, or a swipe to the left.

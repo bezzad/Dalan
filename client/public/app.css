@@ -271,9 +271,11 @@ button.pinned[hidden] { display: none; }
 @media (forced-colors: active) {
   .button-icon.icon-mask { forced-color-adjust: none; background-color: ButtonText; }
 }
-/* Leave room for an icon and a character even in a five-key row: a short message must not squeeze it, on any screen. */
-.messages li:has(.inline > :nth-child(4)):has(.button-icon) { min-inline-size: min(85%, 24rem); }
+/* CLI-229: reserve space from the message, even while the pictures are loading or after removal. */
+.messages li:has(.inline.with-icons > :nth-child(3)) { min-inline-size: min(85%, 18rem); }
+.messages li:has(.inline > :nth-child(4)):has(.inline.with-icons) { min-inline-size: min(85%, 24rem); }
 @media (max-width: 420px) {
+  .row.inline.with-icons:has(> :nth-child(3):last-child) > :is(button, a.button) { padding-inline: calc(var(--space-s) / 2); }
   .row:is(.inline, .keys):has(> :nth-child(4)):has(.button-icon) { gap: calc(var(--space-s) / 2); }
   .row:is(.inline, .keys):has(> :nth-child(4)):has(.button-icon) > :is(button, a.button) { gap: calc(var(--space-s) / 2); padding-inline: 0; }
 }
