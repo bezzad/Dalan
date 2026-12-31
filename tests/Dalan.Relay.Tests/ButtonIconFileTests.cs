@@ -55,6 +55,10 @@ public class ButtonIconFileTests(PostgresServer postgres)
         File("text", Svg("<text>Hello</text>")),
         File("filter", Svg("""<filter id="f"><feGaussianBlur stdDeviation="9"/></filter>""")),
         File("filter", Svg("""<path style="filter:blur(9px)" d="M0 0h1v1z"/>""")),
+        File("filter", Svg("""<path style="filter:none;filter:blur(9px)" d="M0 0h1v1z"/>""")),
+        File("filter", Svg("""<path style="filter:none blur(9px)" d="M0 0h1v1z"/>""")),
+        File("filter", Svg("""<path filter="url(#f)" d="M0 0h1v1z"/>""")),
+        File("marker", Svg("""<style>path{marker-end:url(#m)}</style>""")),
         File("pattern", Svg("""<pattern id="p"/>""")),
         File("marker", Svg("""<marker id="m"/>""")));
 
@@ -73,6 +77,8 @@ public class ButtonIconFileTests(PostgresServer postgres)
         File("url", Svg("""<path data-x="url(//host/x)" d="M0 0h1v1z"/>""")),
         File("url", Svg("""<style>path{fill:url("http://127.0.0.1/x#a")}</style>""")),
         File("url", Svg("""<style>path{fill:u<!-- x -->rl(//host/x)}</style>""")),
+        File("url", Svg("""<path id="url(//host/x)" d="M0 0h1v1z"/>""")),
+        File("@", Svg("""<path style="fill:@x" d="M0 0h1v1z"/>""")),
         File("@", Svg("""<style>@import "http://127.0.0.1/x.css";</style>""")),
         File("@", Svg("""<style><![CDATA[@import url(#a);]]></style>""")),
         File("\\", Svg("""<style>path{fill:\75 rl(http://127.0.0.1/x)}</style>""")),
@@ -142,6 +148,8 @@ public class ButtonIconFileTests(PostgresServer postgres)
             ("sizes", Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" width="24px" height="24">{Half}</svg>""")),
             ("css-size", Encoding.UTF8.GetBytes(Svg(Half, "style=\"width:24px;height:24px\""))),
             ("css-size-rule", Encoding.UTF8.GetBytes(Svg("<style>svg{width:24px !important;height:1em}</style>" + Half, "style=\"height:24px !important\""))),
+            ("no-effects", Encoding.UTF8.GetBytes(Svg("""<style>path{filter: none}</style><path filter="none" marker-end="none" style="fill:#0b7a61;marker:none;filter:none !important" d="M12 0h12v24H12z"/>"""))),
+            ("names", Encoding.UTF8.GetBytes(Svg($"""<g id="icon@2x" class="a@b" data-name="Layer @2x /* 1 */ \">{Half}</g>"""))),
             ("bom", [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(Svg(Half))]),
             ("utf16", [0xFF, 0xFE, .. Encoding.Unicode.GetBytes(Svg(Half))]),
             ("levels", Encoding.UTF8.GetBytes(Nested(32))),

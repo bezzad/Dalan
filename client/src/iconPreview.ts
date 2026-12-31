@@ -45,17 +45,18 @@ function svgDrawing(xml: string): IconDrawing | null {
       [...root.querySelectorAll("*"), root].some(node => node.getAttributeNames().some(key => /^on/i.test(key)))) {
     throw new Error("unsafe_icon");
   }
+  // A class alone changes nothing: a <style> makes the drawing not simple below.
   let simple = true;
   function build(source: Element, depth: number): SVGElement {
     if (depth > 32) throw new Error();
     const out = document.createElementNS(ns, depth ? source.localName : "svg");
     for (const { name, value } of source.attributes) {
       if (geometry.has(name) && (depth || (name !== "width" && name !== "height"))) out.setAttribute(name, value);
-      if (name === "fill" || name === "stroke") {
+      if (name === "fill" || name === "stroke" || name === "color") {
         if (/^(?:none|[a-z]+|#[\da-f]{3,8}|rgba?\([\d.,%\s]+\))$/i.test(value)) out.setAttribute(name, value);
         else simple = false;
       }
-      if (name === "style" || name === "class" || name === "mask" || name === "clip-path") simple = false;
+      if (name === "style" || name === "mask" || name === "clip-path") simple = false;
     }
     for (const child of source.children) {
       if (["title", "desc", "metadata"].includes(child.localName)) continue;
@@ -76,7 +77,8 @@ function svgDrawing(xml: string): IconDrawing | null {
           if (node.hasAttribute(key) && node.getAttribute(key) !== "none") node.setAttribute(key, "currentColor");
         }
       }
-    }
+      for (const node of [svg, ...svg.querySelectorAll("[color]")]) node.removeAttribute("color");
+    } else if (!svg.hasAttribute("color")) svg.setAttribute("color", "#000"); // As the converter draws currentColor.
     return svg;
   };
 }
