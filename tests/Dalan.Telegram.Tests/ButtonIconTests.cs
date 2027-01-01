@@ -66,7 +66,9 @@ public class ButtonIconTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "TG-31")]
-    [InlineData("icon", "\"Git Hub\"")]
+    [InlineData("icon", "\"\"")]
+    [InlineData("icon", "\"<svg>\\uD83D</svg>\"")]
+    [InlineData("icon", "\"data:image/svg+xml;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"")]
     [InlineData("icon", "123")]
     [InlineData("icon_only", "true")]
     [InlineData("icon_only", "1")]

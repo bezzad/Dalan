@@ -185,6 +185,31 @@ public class ShowcaseReviewTests(PostgresServer postgres)
     }
 
     [Fact]
+    [Trait("Rule", "REL-88")]
+    [Trait("Rule", "ADM-15")]
+    public async Task REL88_llms_txt_shows_the_svg_itself_first_and_the_old_way_as_going_away()
+    {
+        await using var app = await AdminApp.StartAsync(postgres);
+        var (admin, _) = await app.AdminAsync();
+        (await admin.SetAsync("Admin:BotApiUrl", "https://bots.example.ir")).EnsureSuccessStatusCode();
+
+        var text = await app.CreateClient().GetStringAsync("/llms.txt", TestContext.Current.CancellationToken);
+
+        Assert.Contains("\n## Your own SVG on a button (both bot APIs)\n", text, StringComparison.Ordinal);
+        var part = text.Split("\n## Your own SVG on a button (both bot APIs)\n")[1].Split("\n## ")[0];
+        Assert.Contains("--rawfile svg refresh-cw.svg", part, StringComparison.Ordinal);
+        Assert.Contains("pathlib.Path(\"refresh-cw.svg\").read_text(\"utf-8\")", part, StringComparison.Ordinal);
+        Assert.Contains("https://bots.example.ir/v1/messages", part, StringComparison.Ordinal);
+        Assert.Contains("https://bots.example.ir/bot$BOT_TOKEN/sendMessage", part, StringComparison.Ordinal);
+        Assert.Contains("\"icons\"", part, StringComparison.Ordinal);
+        Assert.Contains("64 KB", part, StringComparison.Ordinal);
+        Assert.Contains("256 KB", part, StringComparison.Ordinal);
+        Assert.Contains("currentColor", part, StringComparison.Ordinal);
+        var old = text.IndexOf("## Named button icons (old way, going away)", StringComparison.Ordinal);
+        Assert.True(old > text.IndexOf("## Your own SVG on a button", StringComparison.Ordinal), "the new way comes first");
+    }
+
+    [Fact]
     [Trait("Rule", "CLI-30")]
     public async Task CLI30_llms_txt_says_the_access_key_is_made_in_the_account()
     {

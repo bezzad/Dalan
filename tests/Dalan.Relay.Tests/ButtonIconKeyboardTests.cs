@@ -7,7 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Dalan.Relay.Tests;
 
-/// <summary>An icon on a button, by its name (REL-79, REL-80, REL-17, REL-20). No test here has the picture: a message never needs it.</summary>
+/// <summary>An icon on a button, by its name (REL-79, REL-80, REL-17, REL-20). No test here has the picture: a message never needs it.
+/// The SVG itself on a button is in <see cref="SvgIconTests"/>.</summary>
 public class ButtonIconKeyboardTests(PostgresServer postgres)
 {
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -99,11 +100,6 @@ public class ButtonIconKeyboardTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "REL-79")]
-    [InlineData("bad_keyboard", "\"icon\":\"GitHub\"")]
-    [InlineData("bad_keyboard", "\"icon\":\"a b\"")]
-    [InlineData("bad_keyboard", "\"icon\":\"-a\"")]
-    [InlineData("bad_keyboard", "\"icon\":\"a\\n\"")]
-    [InlineData("bad_keyboard", "\"icon\":\"a23456789012345678901234567890123\"")]
     [InlineData("bad_keyboard", "\"icon\":\"\"")]
     [InlineData("bad_keyboard", "\"icon_only\":true")]
     [InlineData("bad_request", "\"icon\":7")]
