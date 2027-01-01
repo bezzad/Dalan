@@ -76,7 +76,10 @@ test.describe("any usual file", () => {
     expect(count(await see("stroke"), await textColour(key(page, "stroke")))).toBeGreaterThan(20);
     for (const name of ["xlink", "prefix"]) expect(count(await see(name), greenRgb), name).toBeGreaterThan(300);
     const wide = area(await see("wide"), greenRgb);
-    expect([wide.width, wide.height]).toEqual([20, 10]);
+    // A subpixel position can blend a border pixel into the background in WebKit.
+    expect(Math.abs(wide.width - 20)).toBeLessThanOrEqual(1);
+    expect(Math.abs(wide.height - 10)).toBeLessThanOrEqual(1);
+    expect(await written(key(page, "wide"))).toContain('viewBox="0 0 48 24"');
     expect(await written(key(page, "picture"))).toContain("data:image/png");
   });
 });
@@ -109,7 +112,7 @@ test.describe("colours", () => {
       expect(count(logo, black), look).toBeGreaterThan(160);
       const mask = area(await see("mask"), text);
       expect(Math.abs(mask.width - 10), look).toBeLessThanOrEqual(1);
-      expect(mask.height, look).toBe(20);
+      expect(Math.abs(mask.height - 20), look).toBeLessThanOrEqual(1);
       return text.join();
     };
     const light = await check("light");
@@ -186,12 +189,16 @@ test.describe("on the buttons", () => {
     await openIcons(page, iconServer({ wide: svg('<rect width="72" height="24" fill="#00a050"/>', 'viewBox="0 0 72 24"'),
       tall: svg('<rect width="24" height="72" fill="#00a050"/>', 'viewBox="0 0 24 72"') }));
     await shown(page, 2);
-    const wide = await pixels(page, key(page, "wide").locator("img")), tall = await pixels(page, key(page, "tall").locator("img"));
-    for (const seen of [wide, tall]) expect([seen.width, seen.height]).toEqual([20, 20]);
-    expect(area(wide, greenRgb).width).toBe(20);
-    expect(area(wide, greenRgb).height).toBeLessThanOrEqual(8);
-    expect(area(tall, greenRgb).height).toBe(20);
-    expect(area(tall, greenRgb).width).toBeLessThanOrEqual(8);
+    for (const name of ["wide", "tall"]) {
+      const image = key(page, name).locator("img");
+      // Check exact CSS dimensions separately. Screenshots round fractional edges outwards.
+      const box = (await image.boundingBox())!;
+      expect([box.width, box.height]).toEqual([20, 20]);
+      const ink = area(await pixels(page, image), greenRgb);
+      const [long, short] = name === "wide" ? [ink.width, ink.height] : [ink.height, ink.width];
+      expect(Math.abs(long - 20)).toBeLessThanOrEqual(1);
+      expect(Math.abs(short - 20 / 3)).toBeLessThanOrEqual(1.5);
+    }
   });
 
   test("CLI-229 rows of five, four and three keep one size at 320 and 1280 pixels", async ({ page }) => {
@@ -571,6 +578,8 @@ test("CLI-236 an icon that moves stands still when the visitor asks for reduced 
   await shown(page, 2);
   const see = async (name: string) => JSON.stringify((await pixels(page, key(page, name).locator("img"))).data);
   const moves = async (name: string) => {
+    // A media change replaces the still image once the moving one has loaded.
+    await expect.poll(async () => /animateTransform|@keyframes/.test(await written(key(page, name)))).toBe(true);
     const first = await see(name);
     await expect.poll(async () => await see(name) !== first, { message: `${name} moves`, intervals: [150] }).toBe(true);
   };
@@ -621,6 +630,9 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"])
             check(glyph.width === (label ? 20 : 24), "size");
             if (!label) continue;
             const text = label.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            check(new Set(Array.from(range.getClientRects(), part => part.top)).size === 1, "short label wraps");
             check(Math.abs(text.top + text.height / 2 - box.top - box.height / 2) <= 1, "label centre");
             const gap = /[آ-ی]/.test(label.textContent!) ? glyph.left - text.right : text.left - glyph.right;
             check(Math.abs(gap - 8) <= 1, "start");
