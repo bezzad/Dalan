@@ -138,7 +138,7 @@ Counted with the start values (100 messages in a page, 200 kept in a chat, 30 ca
 
 - **Page**: the sizes are asked from PostgreSQL first (`octet_length(content::text)` in the order of the page), then only the rows that fit are read, so a big
   page never gets into memory. An old open page does not know `more`; on a page that was cut it stops early until a reload. That needs over 2 MB in one page.
-- **Compression** only for `GET /api/bots/{id}/messages`, fastest level. Over HTTPS, compression can leak a secret that stands beside text of an attacker. This answer
+- **Compression** only for `GET /api/bots/{id}/messages`, using `CompressionLevel.Optimal`. At `Fastest`, the repeated menu in REL-87 took 31% with Brotli and 10.2% with gzip, above the 10% limit. Over HTTPS, compression can leak a secret that stands beside text of an attacker. This answer
   has no secret of Dalan (no token, key or session), and another site cannot ask for it with the user's session (SEC-05). Never turn it on for all answers.
 - **Not added**: a limit of bytes for a bot in a day. Said openly: between two sweeps a bad bot could write up to 27 GB in an hour at the worst sizes, and with files it can fill the disk even faster today.
   Both need one common limit, so it is a change of its own. Until then an admin suspends the bot, and the two size limits work at once.

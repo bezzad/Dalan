@@ -34,7 +34,9 @@ Areas: `OPS` operations, `ARC` architecture, `DEL` delivery, `Q` bot queue, `REL
 
 The visual workflow runs on PRs that touch UI paths. Feature files select their own examples, and shared client or token changes select a small set of representative screens. It compares the PR head with its merge base. For a dashboard-only change in shared CSS, use **Actions → ui-test → Run workflow → dashboard**. That mode captures three screens, six before and six after. The full browser matrix recorded in UI-AUDIT is historical evidence for the design system migration.
 
-The Relay button icon tests need Ubuntu's `librsvg2-bin`. They run the command from `deploy/dalan-icon@.service` behind a temporary socket and inspect the resulting pixels. The timeout and invalid response tests use a fake converter. The deploy tests check the unit settings everywhere. On the temporary GitHub runner, `tests/deploy/icon_unit_test.sh` also exercises the real socket and systemd limits (SEC-18).
+The Relay and Telegram `SvgIconTests` send SVG text and shared keys to the test server. They cover edits, callbacks, UTF-8 byte limits and the JSON that older bots read. Relay uses a local Lucide file for REL-88. `MessagePageTests` checks history page boundaries, Brotli and gzip size and the uncompressed live stream (REL-86, REL-87).
+
+The older named button icon tests need Ubuntu's `librsvg2-bin`. They run the command from `deploy/dalan-icon@.service` behind a temporary socket and inspect the resulting pixels. The timeout and invalid response tests use a fake converter. The deploy tests check the unit settings everywhere. On the temporary GitHub runner, `tests/deploy/icon_unit_test.sh` also exercises the real socket and systemd limits (SEC-18).
 
 ## 4. Rules for writing tests
 

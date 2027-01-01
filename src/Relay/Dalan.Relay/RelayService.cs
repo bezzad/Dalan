@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Dalan.Identity.Contracts;
 using Dalan.Relay.BotApi;
 using Dalan.Relay.Bots;
@@ -17,6 +18,7 @@ using Dalan.Relay.Passkeys;
 using Dalan.Relay.Queue;
 using Dalan.Relay.Showcase;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -62,6 +64,9 @@ public static class RelayService
         services.AddDataProtection();
         // REL-87: only the means to compress one answer (CompressedJson); there is no middleware.
         services.AddResponseCompression();
+        // Fastest misses repeated menus across message boundaries (REL-87).
+        services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
+        services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
         services.AddSingleton<FileView>();
         services.AddSingleton<IFileViewHost>(provider => provider.GetRequiredService<FileView>());
         services.AddSingleton<FileSweeper>();
