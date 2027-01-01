@@ -16,16 +16,21 @@ internal static class ReplyMarkup
     /// Returns null when all is well, otherwise what is wrong.
     /// <paramref name="keyboard"/>: null = the message does not change the reply keyboard, no rows = remove it.
     /// <paramref name="inline"/>: the buttons under the message, or null.
+    /// <paramref name="icons"/>: TG-32, Dalan's own field beside the keyboard: SVGs by a key, or null.
     /// </summary>
     public static string? Read(
-        TelegramParameters parameters, out List<List<string>>? keyboard, out List<List<InlineButton>>? inline, out KeyboardOptions? options)
+        TelegramParameters parameters, out List<List<string>>? keyboard, out List<List<InlineButton>>? inline, out KeyboardOptions? options,
+        out Dictionary<string, string>? icons)
     {
+        icons = null;
         keyboard = null;
         inline = null;
         options = null;
         if (!parameters.TryObject("reply_markup", out var given)) return "can't parse reply markup: it must be a JSON object";
         if (given is not { } markup) return null;
 
+        markup.TryGetProperty("icons", out var givenIcons);
+        if (IconFields.ReadMap(givenIcons, out icons) is { } iconsProblem) return iconsProblem;
         if (markup.TryGetProperty("inline_keyboard", out var inlineRows)) return ReadInline(inlineRows, out inline);
 
         if (markup.TryGetProperty("remove_keyboard", out var remove) && remove.ValueKind == JsonValueKind.True)
@@ -52,9 +57,9 @@ internal static class ReplyMarkup
         markup.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
     /// <summary>For an edit: only inline buttons, or none.</summary>
-    public static string? ReadInline(TelegramParameters parameters, out List<List<InlineButton>>? inline)
+    public static string? ReadInline(TelegramParameters parameters, out List<List<InlineButton>>? inline, out Dictionary<string, string>? icons)
     {
-        if (Read(parameters, out var keyboard, out inline, out _) is { } problem) return problem;
+        if (Read(parameters, out var keyboard, out inline, out _, out icons) is { } problem) return problem;
         return keyboard is null ? null : "inline keyboard expected";
     }
 
@@ -89,15 +94,12 @@ internal static class ReplyMarkup
 
     private readonly record struct ReplyButton(string Text, string? Style, string? Icon = null, bool IconOnly = false);
 
+    /// <summary>TG-31: Dalan's own fields; the core checks the icon itself.</summary>
     private static string? ReadIcon(JsonElement button, out string? icon, out bool only)
     {
-        icon = StringOf(button, "icon");
-        only = Flag(button, "icon_only");
-        if (button.TryGetProperty("icon", out var name) && name.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)
-            || !ButtonIconName.Valid(icon, false)) return "invalid button icon";
-        if (button.TryGetProperty("icon_only", out var flag) && flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
-            || (only && icon is null)) return "icon_only must be boolean and needs an icon when true";
-        return null;
+        button.TryGetProperty("icon", out var given);
+        button.TryGetProperty("icon_only", out var givenOnly);
+        return IconFields.ReadButton(given, givenOnly, out icon, out only);
     }
 
     /// <summary>A reply button is a text, or an object with "text" and an optional "style". A tap sends that text.</summary>

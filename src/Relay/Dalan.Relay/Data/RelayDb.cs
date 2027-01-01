@@ -40,6 +40,7 @@ public sealed class RelayDb(DbContextOptions<RelayDb> options) : DbContext(optio
                 content.OwnsOne(c => c.ReplyKeyboard, keyboard => keyboard.OwnsMany(k => k.Rows));
                 content.OwnsOne(c => c.InlineKeyboard, keyboard =>
                     keyboard.OwnsMany(k => k.Rows, row => row.OwnsMany(r => r.Buttons)));
+                content.OwnsMany(c => c.Icons);
                 content.OwnsOne(c => c.File);
                 content.OwnsMany(c => c.Entities);
                 content.OwnsOne(c => c.ReplyTo, reply =>

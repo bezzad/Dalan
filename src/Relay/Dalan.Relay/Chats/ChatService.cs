@@ -24,6 +24,9 @@ public enum ChatError
     TextTooLong,
     ChatNotActive,
     BadKeyboard,
+    BadIcon,
+    IconTooBig,
+    IconsTooBig,
     MessageNotFound,
     NotEditable,
     NoText,
@@ -129,15 +132,18 @@ public sealed class ChatService(
     {
         if (CheckText(outgoing.Text, outgoing.File is not null) is var error and not ChatError.None) return (error, null);
         if (!IsValid(outgoing.ReplyKeyboard, outgoing.ReplyOptions) || !IsValid(outgoing.InlineKeyboard)) return (ChatError.BadKeyboard, null);
+        var icons = MessageIcons.Trimmed(outgoing.Icons);
+        error = MessageIcons.Check(outgoing.ReplyOptions, outgoing.InlineKeyboard, icons, options.CurrentValue);
+        if (error != ChatError.None) return (error, null);
         if (!TextEntities.TryCheck(outgoing.Entities, outgoing.Text, options.CurrentValue, out var entities)) return (ChatError.BadEntities, null);
 
         var now = time.GetUtcNow();
         StoredFile? newFile = null;
         BotFile? file = null;
-        if (outgoing.File is { Content: { } content } upload)
+        if (outgoing.File is { Content: { } bytes } upload)
         {
             var name = string.IsNullOrWhiteSpace(upload.Name) ? "file" : upload.Name;
-            if (await files.SaveAsync(content, cancellationToken) is not var (id, size)) return (ChatError.FileTooBig, null);
+            if (await files.SaveAsync(bytes, cancellationToken) is not var (id, size)) return (ChatError.FileTooBig, null);
 
             newFile = NewFile(id, botId, userId, fromBot: true, upload.Kind, name, FileStore.TypeOf(upload.ContentType, name), size, now, upload.Duration);
             file = newFile.ToBot();
@@ -151,6 +157,15 @@ public sealed class ChatService(
             if (file is null) return (ChatError.FileNotFound, null);
         }
 
+        var content = new MessageContent
+        {
+            Text = outgoing.Text,
+            ReplyKeyboard = ReplyKeyboard.Of(outgoing.ReplyKeyboard, outgoing.ReplyOptions),
+            InlineKeyboard = InlineKeyboard.Of(outgoing.InlineKeyboard),
+            File = file is null ? null : MessageFile.Of(file),
+            Entities = entities,
+        };
+        MessageIcons.Keep(content, icons, icons);
         (error, var message) = await SaveAsync(
             db => db.Database.SqlQuery<long>($"""
                 UPDATE relay.memberships SET last_seq = last_seq + 1
@@ -162,14 +177,7 @@ public sealed class ChatService(
                 BotId = botId,
                 UserId = userId,
                 Direction = Direction.FromBot,
-                Content = new MessageContent
-                {
-                    Text = outgoing.Text,
-                    ReplyKeyboard = ReplyKeyboard.Of(outgoing.ReplyKeyboard, outgoing.ReplyOptions),
-                    InlineKeyboard = InlineKeyboard.Of(outgoing.InlineKeyboard),
-                    File = file is null ? null : MessageFile.Of(file),
-                    Entities = entities,
-                },
+                Content = content,
                 CreatedAt = now,
             },
             newFile,
@@ -181,12 +189,15 @@ public sealed class ChatService(
         return (error, message);
     }
 
-    /// <summary>REL-23: null text keeps the text and its entities; the inline keyboard is always replaced.</summary>
+    /// <summary>REL-23: null text keeps the text and its entities; the inline keyboard and its SVGs (REL-85) are always replaced.</summary>
     public async Task<(ChatError Error, Message? Message)> EditAsync(
         long botId, long userId, long seq, MessageEdit edit, CancellationToken cancellationToken)
     {
         var text = edit.Text;
         if (!IsValid(edit.InlineKeyboard)) return (ChatError.BadKeyboard, null);
+        var icons = MessageIcons.Trimmed(edit.Icons);
+        var iconError = MessageIcons.Check(null, edit.InlineKeyboard, icons, options.CurrentValue);
+        if (iconError != ChatError.None) return (iconError, null);
         List<MessageEntity>? entities = null;
         if (text is not null && !TextEntities.TryCheck(edit.Entities, text, options.CurrentValue, out entities)) return (ChatError.BadEntities, null);
 
@@ -209,13 +220,17 @@ public sealed class ChatService(
             var newText = text ?? edited.Content.Text;
             // Kept lists are copied: EF Core does not let a tracked list item move to the new content object.
             var newEntities = text is null ? MessageEntity.Of(MessageEntity.ToBot(edited.Content.Entities)) : entities;
-            if (newText == edited.Content.Text && Same(newEntities, edited.Content.Entities) && Same(keyboard, edited.Content.InlineKeyboard))
+            var oldIcons = edited.Content.IconsByKey();
+            // REL-85: what the buttons show counts, not the keys.
+            if (newText == edited.Content.Text && Same(newEntities, edited.Content.Entities)
+                && Same(MessageIcons.Drawn(keyboard, icons), MessageIcons.Drawn(edited.Content.InlineKeyboard, oldIcons)))
                 return (ChatError.NotModified, []);
 
             var content = edited.Content.Copy();
             content.Text = newText;
             content.InlineKeyboard = keyboard;
             content.Entities = newEntities;
+            MessageIcons.Keep(content, oldIcons, icons);
             edited.Content = content;
             edited.EditedAt = time.GetUtcNow();
             return (ChatError.None, [edited]);
@@ -232,7 +247,7 @@ public sealed class ChatService(
             var message = await FindAsync(db, botId, userId, seq, cancellationToken);
             if (message is null) return (ChatError.MessageNotFound, []);
 
-            MakeStub(message, keyboard: null);
+            MakeStub(message, keyboardOf: null);
             return (ChatError.None, [message, .. await BlankQuotesAsync(db, botId, userId, seq, seq, cancellationToken)]);
         }, cancellationToken);
         if (result == ChatError.None) queue.Unquote(botId, userId, seq, seq);
@@ -253,7 +268,7 @@ public sealed class ChatService(
             if (stub.Deleted) return (ChatError.None, []);
 
             await ExpireFilesAsync(db, botId, userId, seq, seq, [stub.Content.File?.Id]);
-            MakeStub(stub, stub.Content.ReplyKeyboard?.Copy());
+            MakeStub(stub, stub.Content);
             return (ChatError.None, [stub, .. await BlankQuotesAsync(db, botId, userId, seq, seq, CancellationToken.None)]);
         }, CancellationToken.None, activeOnly: false);
         if (result != ChatError.None) return (result, null);
@@ -286,7 +301,7 @@ public sealed class ChatService(
             var highest = await removed.MaxAsync(m => m.Seq);
             await Between(db, botId, userId, 0, highest - 1).ExecuteDeleteAsync();
             stub = await Between(db, botId, userId, highest, highest).SingleAsync();
-            MakeStub(stub, withKeyboard?.Content.ReplyKeyboard);
+            MakeStub(stub, withKeyboard?.Content);
             stub.Direction = Direction.FromBot;
             stub.Delivery = null;
             stub.EditedAt = null;
@@ -310,12 +325,17 @@ public sealed class ChatService(
         else if (now.Content.ReplyTo is { } reply && reply.IsGone()) queue.Unquote(message.BotId, message.UserId, reply.Seq, reply.Seq);
     }
 
-    /// <summary>REL-24. Q-10: a message that still waited for the bot will never reach it.</summary>
-    private static void MakeStub(Message message, ReplyKeyboard? keyboard)
+    /// <summary>
+    /// REL-24. The stub keeps the reply keyboard of <paramref name="keyboardOf"/> with only its SVGs (REL-79).
+    /// Q-10: a message that still waited for the bot will never reach it.
+    /// </summary>
+    private static void MakeStub(Message message, MessageContent? keyboardOf)
     {
+        var content = new MessageContent { Text = "", ReplyKeyboard = keyboardOf?.ReplyKeyboard?.Copy() };
+        MessageIcons.Keep(content, keyboardOf?.IconsByKey(), null);
         message.Deleted = true;
         message.Pinned = false;
-        message.Content = new MessageContent { Text = "", ReplyKeyboard = keyboard };
+        message.Content = content;
         if (message.Delivery == DeliveryState.Pending) message.Delivery = DeliveryState.NotDelivered;
     }
 
@@ -452,23 +472,20 @@ public sealed class ChatService(
     private bool IsValid(List<List<string>>? keyboard, KeyboardOptions? keyboardOptions) =>
         keyboard is null
         || (IsValidShape(keyboard, text => text is not null && IsValidText(text))
-            && ValidIcons(keyboard, keyboardOptions)
+            && IsIconShape(keyboard, keyboardOptions)
             && (keyboardOptions?.Styles is not { } styles
                 || (styles.Count == keyboard.Count
                     && styles.Select((row, i) => row is not null && row.Count == keyboard[i].Count && row.TrueForAll(IsValidStyle)).All(ok => ok))));
 
-    private static bool ValidIcons(List<List<string>> rows, KeyboardOptions? options)
+    /// <summary>REL-79: the icons, when given, have the shape of the rows. <see cref="MessageIcons.Check"/> reads the icons themselves.</summary>
+    private static bool IsIconShape(List<List<string>> rows, KeyboardOptions? options)
     {
         var icons = options?.Icons;
         var only = options?.IconOnly;
         if (icons is null && only is null) return true;
         if (icons?.Count != rows.Count || (only is not null && only.Count != rows.Count)) return false;
         for (var i = 0; i < rows.Count; i++)
-        {
             if (icons[i]?.Count != rows[i].Count || (only is not null && only[i]?.Count != rows[i].Count)) return false;
-            for (var j = 0; j < rows[i].Count; j++)
-                if (!ButtonIconName.Valid(icons[i][j], only?[i][j] == true)) return false;
-        }
         return true;
     }
 
@@ -482,7 +499,6 @@ public sealed class ChatService(
 
         var limits = options.CurrentValue;
         return IsValidShape(keyboard, button => button is not null && IsValidText(button.Text) && IsValidStyle(button.Style)
-            && ButtonIconName.Valid(button.Icon, button.IconOnly)
             && (button.CallbackData, button.Url, button.SwitchQuery) switch
             {
                 ({ } data, null, null) => Encoding.UTF8.GetByteCount(data) is var bytes && bytes > 0 && bytes <= limits.MaxCallbackDataBytes,
@@ -499,8 +515,8 @@ public sealed class ChatService(
 
     private bool IsValidText(string text) => text is { Length: > 0 } && text.Length <= options.CurrentValue.MaxButtonTextLength;
 
-    private static bool Same(InlineKeyboard? a, InlineKeyboard? b) =>
-        JsonSerializer.Serialize(a?.ToRows()) == JsonSerializer.Serialize(b?.ToRows());
+    private static bool Same(List<List<InlineButton>>? a, List<List<InlineButton>>? b) =>
+        a is null || b is null ? a == b : a.Count == b.Count && a.Zip(b).All(rows => rows.First.SequenceEqual(rows.Second));
 
     private static bool Same(List<MessageEntity>? a, List<MessageEntity>? b) =>
         JsonSerializer.Serialize(MessageEntity.ToBot(a) ?? []) == JsonSerializer.Serialize(MessageEntity.ToBot(b) ?? []);

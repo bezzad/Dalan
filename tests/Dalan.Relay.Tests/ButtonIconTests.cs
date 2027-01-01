@@ -21,7 +21,9 @@ public class ButtonIconTests(PostgresServer postgres)
     [Fact]
     [Trait("Rule", "OPS-30")]
     [Trait("Rule", "ADM-06")]
-    public async Task OPS30_only_the_seven_icon_limits_are_in_settings()
+    [Trait("Rule", "REL-83")]
+    [Trait("Rule", "REL-86")]
+    public async Task OPS30_the_icon_limits_are_in_settings()
     {
         await using var world = await IconWorld.StartAsync(postgres, null);
         var settings = (await world.Admin.JsonAsync("/api/admin/settings")).GetProperty("settings")
@@ -32,6 +34,7 @@ public class ButtonIconTests(PostgresServer postgres)
             ("MaxButtonIcons", "50", 1, 500), ("MaxButtonIconKb", "50", 1, 500), ("ButtonIconMaxSide", "1024", 64, 4096),
             ("ButtonIconPixels", "128", 64, 256), ("ButtonIconUploadsPerHour", "200", 10, 5000),
             ("ButtonIconConversions", "2", 1, 4), ("ButtonIconConvertSeconds", "8", 2, 30),
+            ("MaxIconSvgKb", "64", 1, 1024), ("MaxMessageIconsKb", "256", 1, 4096), ("MaxSyncPageKb", "2048", 256, 16384),
         ])
         {
             var key = "Relay:" + name;

@@ -285,7 +285,7 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
       if (entry.name === "admin-settings-button-icons") {
         const name = lang === "fa" ? "آیکن‌های دکمه" : "Button icons";
         const group = page.locator(".setting-group").filter({ has: page.getByRole("heading", { name, exact: true }) });
-        if (!beforeRoot) await expect(group.locator(".admin-setting")).toHaveCount(7);
+        if (!beforeRoot) await expect(group.locator(".admin-setting")).toHaveCount(9);
         // Before the new group, Buttons occupied the same position.
         const target = await group.count() ? group : page.locator(".setting-group").nth(2);
         await target.evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));

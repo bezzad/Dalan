@@ -32,6 +32,10 @@ internal sealed class BotGateway(
 {
     public long MaxUploadBytes => files.MaxBytes;
 
+    public int MaxIconSvgKb => options.CurrentValue.MaxIconSvgKb;
+
+    public int MaxMessageIconsKb => options.CurrentValue.MaxMessageIconsKb;
+
     public async Task<BotAccess> EnterAsync(string? token, IPAddress? address, int port, CancellationToken cancellationToken)
     {
         if (await bots.AuthenticateAsync(token, cancellationToken) is not var (bot, suspended)) return new BotAccess(null, null);
@@ -166,6 +170,9 @@ internal sealed class BotGateway(
         ChatError.TextEmpty => BotError.TextEmpty,
         ChatError.TextTooLong => BotError.TextTooLong,
         ChatError.BadKeyboard => BotError.BadKeyboard,
+        ChatError.BadIcon => BotError.BadIcon,
+        ChatError.IconTooBig => BotError.IconTooBig,
+        ChatError.IconsTooBig => BotError.IconsTooBig,
         ChatError.MessageNotFound => BotError.MessageNotFound,
         ChatError.NotEditable => BotError.NotEditable,
         ChatError.NoText => BotError.NoText,

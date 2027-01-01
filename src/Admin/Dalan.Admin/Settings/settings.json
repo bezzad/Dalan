@@ -2320,6 +2320,38 @@
     "risky": false,
     "restart": false
   },
+  "Relay:MaxIconSvgKb": {
+    "group": "Relay",
+    "name": {
+      "fa": "حجم یک آیکن دکمه",
+      "en": "Size of one button icon"
+    },
+    "help": {
+      "fa": "بیشترین حجم فایل SVG که بات روی یک دکمه می‌فرستد.",
+      "en": "Largest SVG file a bot sends on one button."
+    },
+    "unit": "KB",
+    "min": 1,
+    "max": 1024,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:MaxMessageIconsKb": {
+    "group": "Relay",
+    "name": {
+      "fa": "حجم آیکن‌های یک پیام",
+      "en": "Icons of one message"
+    },
+    "help": {
+      "fa": "بیشترین حجم آیکن‌های متفاوت دکمه‌های یک پیام با هم.",
+      "en": "Largest size of the different button icons of one message together."
+    },
+    "unit": "KB",
+    "min": 1,
+    "max": 4096,
+    "risky": false,
+    "restart": false
+  },
   "Relay:MaxButtonIcons": {
     "group": "Relay",
     "name": {
@@ -2669,6 +2701,22 @@
     "unit": "messages",
     "min": 10,
     "max": 1000,
+    "risky": false,
+    "restart": false
+  },
+  "Relay:MaxSyncPageKb": {
+    "group": "Relay",
+    "name": {
+      "fa": "حجم یک صفحه از پیام‌ها",
+      "en": "Size of one page of messages"
+    },
+    "help": {
+      "fa": "برنامه در یک درخواست بیشتر از این حجم پیام نمی‌گیرد و بقیه را با درخواست بعدی می‌گیرد.",
+      "en": "The app gets at most this size of messages in one call and the rest with the next call."
+    },
+    "unit": "KB",
+    "min": 256,
+    "max": 16384,
     "risky": false,
     "restart": false
   },

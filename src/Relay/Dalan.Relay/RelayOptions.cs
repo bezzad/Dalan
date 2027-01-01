@@ -20,6 +20,9 @@ public sealed class RelayOptions
     public int BotRequestLimit { get; set; }
     public int UserRequestLimit { get; set; }
     public int MaxMessagesPerSync { get; set; }
+
+    /// <summary>REL-86: a page of messages ends before its contents pass this.</summary>
+    public int MaxSyncPageKb { get; set; }
     public int MaxKeyboardButtons { get; set; }
     public int MaxButtonTextLength { get; set; }
     public int MaxStreamsPerUser { get; set; }
@@ -53,6 +56,12 @@ public sealed class RelayOptions
     public int MaxBotNameLength { get; set; }
     public int MaxBotDescriptionLength { get; set; }
     public int MaxBotIconKb { get; set; }
+
+    /// <summary>REL-83: one SVG on a button, in UTF-8.</summary>
+    public int MaxIconSvgKb { get; set; }
+
+    /// <summary>REL-83: the different SVGs of the buttons of one call together.</summary>
+    public int MaxMessageIconsKb { get; set; }
     public string IconConverterSocket { get; set; } = "";
     public int MaxButtonIcons { get; set; }
     public int MaxButtonIconKb { get; set; }

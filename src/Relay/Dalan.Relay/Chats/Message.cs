@@ -50,7 +50,8 @@ public sealed class Message
     public BotMessage ToBot() => new(
         Seq, UserId, Direction == Direction.FromBot, Content.Text, CreatedAt, EditedAt, Content.File?.ToBot(),
         Content.ReplyKeyboard?.ToRows(), Content.InlineKeyboard?.ToRows(), Content.ReplyKeyboard?.ToOptions(),
-        MessageEntity.ToBot(Content.Entities), Content.ReplyTo is { } reply && !reply.IsGone() ? reply.ToBot(UserId) : null);
+        MessageEntity.ToBot(Content.Entities), Content.ReplyTo is { } reply && !reply.IsGone() ? reply.ToBot(UserId) : null,
+        Content.IconsByKey());
 }
 
 /// <summary>REL-52: a copy of the message replied to, as it was when the reply was sent; without its content once that one is deleted (REL-76).</summary>
@@ -138,6 +139,9 @@ public sealed class MessageContent
     /// <summary>REL-20: buttons under this message.</summary>
     public InlineKeyboard? InlineKeyboard { get; set; }
 
+    /// <summary>REL-82: the SVGs of the buttons of both keyboards, each once. Null or empty for none, also in the rows before m406.</summary>
+    public List<MessageIcon>? Icons { get; set; }
+
     /// <summary>A copy of the file's data (REL-27, REL-28). The bytes are on disk under <see cref="MessageFile.Id"/>.</summary>
     public MessageFile? File { get; set; }
 
@@ -159,7 +163,12 @@ public sealed class MessageContent
         File = File is null ? null : MessageFile.Of(File.ToBot()),
         Entities = MessageEntity.Of(MessageEntity.ToBot(Entities)),
         ReplyTo = ReplyTo?.Copy(),
+        Icons = Icons?.ConvertAll(icon => new MessageIcon { Key = icon.Key, Svg = icon.Svg }),
     };
+
+    /// <summary>Null when there is no icon, so the JSON stays as small as before.</summary>
+    public Dictionary<string, string>? IconsByKey() =>
+        Icons is { Count: > 0 } icons ? icons.ToDictionary(icon => icon.Key, icon => icon.Svg, StringComparer.Ordinal) : null;
 }
 
 /// <summary>

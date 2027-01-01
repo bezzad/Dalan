@@ -511,6 +511,8 @@ None of these is planned work. They are recorded so the design does not block th
 | Rows per page in the admin screens | 100 | Assumed (milestone 8) |
 | Text setting length | 1,000 characters | Assumed (milestone 8) |
 | Bot description in the showcase | 512 characters | Assumed (milestone 9, like Telegram) |
+| A bot's own SVG on a button | 64 KB for one SVG, 256 KB for the different ones of one call | m406, Relay MaxIconSvgKb and MaxMessageIconsKb (REL-83) |
+| Size of one page of messages | 2048 KB, and always at least one message | m406, Relay MaxSyncPageKb (REL-86) |
 | Button icons per bot and upload size | 50 icons, 50 KB each | m404, Relay MaxButtonIcons and MaxButtonIconKb |
 | Button icon dimensions | PNG input up to 1024 px per side, output 128 × 128 px | ButtonIconMaxSide and ButtonIconPixels |
 | Button icon conversion | 200 uploads per user per hour, 2 simultaneous conversions, 8 s each for queue and conversion | ButtonIconUploadsPerHour, ButtonIconConversions and ButtonIconConvertSeconds |

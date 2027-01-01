@@ -52,9 +52,16 @@ internal static class BotApiEndpoints
         if (http.Request.HasFormContentType)
         {
             AllowFileUpload(http, files);
-            var form = await http.Request.ReadFormAsync(http.RequestAborted);
-            upload = form.Files["file"];
-            request = ReadForm(form);
+            try
+            {
+                var form = await http.Request.ReadFormAsync(http.RequestAborted);
+                upload = form.Files["file"];
+                request = ReadForm(form);
+            }
+            catch (InvalidDataException exception)
+            {
+                return ApiJson.BadRequest($"The form cannot be read: {exception.Message}");
+            }
         }
         else
         {
@@ -69,11 +76,9 @@ internal static class BotApiEndpoints
 
         if (!TryKind(request.Kind, out var kind)) return ApiJson.BadRequest("'kind' must be photo, document, audio, voice or video.");
 
-        if (!TryReplyKeyboard(request, out var replyKeyboard, out var replyOptions))
-        {
-            return ApiJson.BadRequest(
-                """'reply_keyboard' must be rows of buttons; a button is a text or {"text": "Yes", "style": "success"}.""");
-        }
+        if (ReadReplyKeyboard(request, out var replyKeyboard, out var replyOptions) is { } keyboardProblem)
+            return ApiJson.BadRequest(keyboardProblem + ".");
+        if (ReadButtons(request.InlineKeyboard, request.Icons, out var inlineKeyboard, out var icons) is { } problem) return ApiJson.BadRequest(problem + ".");
 
         await using var content = upload?.OpenReadStream();
         var file = content is not null ? new NewFile(kind, content, upload!.FileName, upload.ContentType, Duration: request.Duration)
@@ -85,8 +90,8 @@ internal static class BotApiEndpoints
             BotApiFilter.BotId(http),
             userId,
             new OutgoingMessage(
-                request.Text ?? "", replyKeyboard, ToButtons(request.InlineKeyboard), file, replyOptions,
-                EntityJson.ToEntities(request.Entities), request.ReplyTo),
+                request.Text ?? "", replyKeyboard, inlineKeyboard, file, replyOptions,
+                EntityJson.ToEntities(request.Entities), request.ReplyTo, Icons: icons),
             http.RequestAborted);
         return error == BotError.None ? ApiJson.Ok(SentMessageJson.Of(message!)) : await ErrorOfAsync(error, http, gateway, userId, options.CurrentValue);
     }
@@ -98,7 +103,9 @@ internal static class BotApiEndpoints
         if (await ApiJson.ReadAsync<EditMessageRequest>(http) is not { } request)
             return ApiJson.BadRequest("""Send JSON like {"text": "new text", "inline_keyboard": [...]}.""");
 
-        var edit = new MessageEdit(request.Text, EntityJson.ToEntities(request.Entities), ToButtons(request.InlineKeyboard));
+        if (ReadButtons(request.InlineKeyboard, request.Icons, out var inlineKeyboard, out var icons) is { } problem) return ApiJson.BadRequest(problem + ".");
+
+        var edit = new MessageEdit(request.Text, EntityJson.ToEntities(request.Entities), inlineKeyboard, Icons: icons);
         var (error, message) = await gateway.EditAsync(BotApiFilter.BotId(http), userId, messageId, edit, http.RequestAborted);
         return error == BotError.None ? ApiJson.Ok(SentMessageJson.Of(message!)) : await ErrorOfAsync(error, http, gateway, userId, options.CurrentValue);
     }
@@ -181,7 +188,7 @@ internal static class BotApiEndpoints
                 long.TryParse(form["user_id"], out var userId) ? userId : null,
                 form.TryGetValue("text", out var text) ? text.ToString() : null,
                 Json<List<List<JsonElement>>>(form["reply_keyboard"]),
-                Json<List<List<InlineButtonJson>>>(form["inline_keyboard"]),
+                Json<List<List<InlineButtonRequest>>>(form["inline_keyboard"]),
                 form.TryGetValue("file_id", out var fileId) ? fileId.ToString() : null,
                 form.TryGetValue("kind", out var kind) ? kind.ToString() : null,
                 Flag(form["reply_keyboard_persistent"]),
@@ -189,7 +196,8 @@ internal static class BotApiEndpoints
                 Flag(form["reply_keyboard_one_time"]),
                 int.TryParse(form["duration"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var duration) ? duration : null,
                 Json<List<EntityJson>>(form["entities"]),
-                long.TryParse(form["reply_to"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var replyTo) ? replyTo : null);
+                long.TryParse(form["reply_to"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var replyTo) ? replyTo : null,
+                FormIcons(form["icons"]));
         }
         catch (JsonException)
         {
@@ -197,14 +205,29 @@ internal static class BotApiEndpoints
         }
     }
 
+    /// <summary>REL-82: in a form "icons" is JSON in a text. Another text stays a text, so the error names the field.</summary>
+    private static JsonElement FormIcons(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return default;
+        try
+        {
+            return JsonSerializer.Deserialize<JsonElement>(value);
+        }
+        catch (JsonException)
+        {
+            return JsonSerializer.SerializeToElement(value);
+        }
+    }
+
     private static bool? Flag(string? value) => string.IsNullOrEmpty(value) ? null : string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>REL-17: a button is a text or an object with "text" and an optional "style". False when a button is neither.</summary>
-    private static bool TryReplyKeyboard(SendMessageRequest request, out List<List<string>>? rows, out KeyboardOptions? options)
+    /// <summary>REL-17: a button is a text or an object with "text" and an optional "style" and icon. Returns what is wrong, or null.</summary>
+    private static string? ReadReplyKeyboard(SendMessageRequest request, out List<List<string>>? rows, out KeyboardOptions? options)
     {
+        const string Problem = """'reply_keyboard' must be rows of buttons; a button is a text or {"text": "Yes", "style": "success"}""";
         rows = null;
         options = null;
-        if (request.ReplyKeyboard is not { } given) return true;
+        if (request.ReplyKeyboard is not { } given) return null;
 
         var styles = new List<List<string?>>();
         rows = [];
@@ -234,23 +257,16 @@ internal static class BotApiEndpoints
                     && button.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String)
                 {
                     text = t.GetString();
-                    if (button.TryGetProperty("icon", out var name) && name.ValueKind != JsonValueKind.Null)
-                    {
-                        if (name.ValueKind != JsonValueKind.String) return false;
-                        icon = name.GetString();
-                    }
-                    if (button.TryGetProperty("icon_only", out var flag))
-                    {
-                        if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
-                        iconOnly = flag.GetBoolean();
-                    }
+                    button.TryGetProperty("icon", out var givenIcon);
+                    button.TryGetProperty("icon_only", out var givenOnly);
+                    if (IconFields.ReadButton(givenIcon, givenOnly, out icon, out iconOnly) is { } iconProblem) return iconProblem;
                     if (button.TryGetProperty("style", out var s) && s.ValueKind != JsonValueKind.Null)
                     {
-                        if (s.ValueKind != JsonValueKind.String) return false;
+                        if (s.ValueKind != JsonValueKind.String) return Problem;
                         style = s.GetString();
                     }
                 }
-                else return false;
+                else return Problem;
 
                 texts.Add(text!);
                 rowStyles.Add(style);
@@ -268,7 +284,7 @@ internal static class BotApiEndpoints
         options = new KeyboardOptions(
             request.ReplyKeyboardPersistent ?? false, request.ReplyKeyboardResize ?? false, request.ReplyKeyboardOneTime ?? false,
             anyStyle ? styles : null, icons, only);
-        return true;
+        return null;
     }
 
     private static T? Json<T>(string? value) where T : class =>
@@ -280,8 +296,20 @@ internal static class BotApiEndpoints
         return text is null || (Enum.TryParse(text, ignoreCase: true, out kind) && !int.TryParse(text, out _));
     }
 
-    private static List<List<InlineButton>>? ToButtons(List<List<InlineButtonJson>>? rows) =>
-        rows?.ConvertAll(row => row?.ConvertAll(button => button?.ToButton()!)!);
+    /// <summary>REL-20, and the "icons" of both keyboards (REL-82). A missing row or button stays null, for the core to refuse. Returns what is wrong with an icon field, or null.</summary>
+    private static string? ReadButtons(
+        List<List<InlineButtonRequest>>? given, JsonElement givenIcons, out List<List<InlineButton>>? rows, out Dictionary<string, string>? icons)
+    {
+        var problem = IconFields.ReadMap(givenIcons, out icons);
+        rows = given?.ConvertAll(row => row?.ConvertAll(button =>
+        {
+            if (button is null) return null!;
+            var iconProblem = IconFields.ReadButton(button.Icon, button.IconOnly, out var icon, out var only);
+            problem ??= iconProblem;
+            return new InlineButton(button.Text, button.CallbackData, button.Url, button.Style, button.SwitchQuery, icon, only);
+        })!);
+        return problem;
+    }
 
     private static IResult Done(BotError error, IOptionsMonitor<RelayOptions> options) =>
         error == BotError.None ? ApiJson.Ok(true) : ErrorOf(error, options.CurrentValue);
@@ -311,6 +339,13 @@ internal static class BotApiEndpoints
             $"A keyboard must be rows of buttons: at most {options.MaxKeyboardButtons} buttons, each text 1 to " +
             $"{options.MaxButtonTextLength} characters, and an optional 'style' of success, danger or primary. An inline button needs exactly one of 'callback_data' " +
             $"(1 to {options.MaxCallbackDataBytes} bytes), 'url' (http or https) or 'switch_query' (text put in the user's input)."),
+        BotError.BadIcon => ApiJson.Error(StatusCodes.Status400BadRequest, "bad_keyboard",
+            "'icon' takes the text of the SVG file (it starts with '<') or a key of 'icons' (at most 64 characters). It cannot be empty " +
+            "or hold characters that cannot be stored, and 'icon_only' needs an 'icon'."),
+        BotError.IconTooBig => ApiJson.Error(StatusCodes.Status400BadRequest, "icon_too_big",
+            $"An 'icon' is too big: one SVG has at most {options.MaxIconSvgKb} KB."),
+        BotError.IconsTooBig => ApiJson.Error(StatusCodes.Status400BadRequest, "icons_too_big",
+            $"The SVGs of this message are too big together ('icon' and 'icons'): at most {options.MaxMessageIconsKb} KB, each different one counted once."),
         BotError.BadEntities => ApiJson.Error(StatusCodes.Status400BadRequest, "bad_entities",
             $"'entities' must be at most {options.MaxTextEntities} items of {{type, offset, length}} inside the text (UTF-16 units), " +
             "of type bold, italic, underline, strikethrough, spoiler, code, pre, text_link (with an http or https 'url'), blockquote, " +

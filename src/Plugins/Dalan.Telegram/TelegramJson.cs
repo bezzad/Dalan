@@ -148,7 +148,7 @@ internal sealed record MessageJson(
             Of(FileKind.Video),
             caption,
             caption is not null ? entities : null,
-            message.InlineKeyboard is { } rows ? InlineMarkupJson.Of(rows) : null,
+            message.InlineKeyboard is { } rows ? InlineMarkupJson.Of(rows, message.Icons) : null,
             reply);
     }
 }
@@ -173,10 +173,18 @@ internal sealed record FileJson(
 /// <summary>Telegram's File, the answer of getFile (TG-21). The path is the file id.</summary>
 internal sealed record TelegramFileJson(string FileId, string FileUniqueId, long FileSize, string FilePath);
 
-internal sealed record InlineMarkupJson(List<List<InlineButtonJson>> InlineKeyboard)
+/// <summary>TG-32: <see cref="Icons"/> is Dalan's own field: the SVGs of these buttons only, by the keys on them.</summary>
+internal sealed record InlineMarkupJson(List<List<InlineButtonJson>> InlineKeyboard, Dictionary<string, string>? Icons = null)
 {
-    public static InlineMarkupJson Of(List<List<InlineButton>> rows) =>
-        new(rows.ConvertAll(row => row.ConvertAll(b => new InlineButtonJson(b.Text, b.CallbackData, b.Url, b.Style, b.SwitchQuery, b.Icon, b.IconOnly))));
+    public static InlineMarkupJson Of(List<List<InlineButton>> rows, Dictionary<string, string>? icons)
+    {
+        var shown = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var key in rows.SelectMany(row => row).Select(b => b.Icon).OfType<string>())
+            if (icons is not null && icons.TryGetValue(key, out var svg)) shown[key] = svg;
+        return new(
+            rows.ConvertAll(row => row.ConvertAll(b => new InlineButtonJson(b.Text, b.CallbackData, b.Url, b.Style, b.SwitchQuery, b.Icon, b.IconOnly))),
+            shown.Count == 0 ? null : shown);
+    }
 }
 
 /// <summary>TG-14: a switch button comes back as switch_inline_query_current_chat, what it does in Dalan.</summary>

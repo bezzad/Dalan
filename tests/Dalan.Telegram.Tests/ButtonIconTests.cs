@@ -66,7 +66,9 @@ public class ButtonIconTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "TG-31")]
-    [InlineData("icon", "\"Git Hub\"")]
+    [InlineData("icon", "\"\"")]
+    [InlineData("icon", "\"<svg>\\uD83D</svg>\"")]
+    [InlineData("icon", "\"data:image/svg+xml;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"")]
     [InlineData("icon", "123")]
     [InlineData("icon_only", "true")]
     [InlineData("icon_only", "1")]
@@ -79,8 +81,11 @@ public class ButtonIconTests(PostgresServer postgres)
         foreach (var kind in (string[])["keyboard", "inline_keyboard"])
         {
             var action = kind == "keyboard" ? "" : ",\"callback_data\":\"y\"";
-            var markup = JsonElement.Parse($"{{\"{kind}\":[[{{\"text\":\"Yes\",\"{field}\":{value}{action}}}]]}}");
-            var answer = await bot.PostJsonAsync("sendMessage", new { chat_id = user, text = "pick", reply_markup = markup });
+            // Send raw JSON so the test client does not decode an incomplete surrogate pair.
+            var markup = $"{{\"{kind}\":[[{{\"text\":\"Yes\",\"{field}\":{value}{action}}}]]}}";
+            var body = $$"""{"chat_id":{{user}},"text":"pick","reply_markup":{{markup}}}""";
+            using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+            var answer = await bot.PostAsync("sendMessage", content);
             answer.IsError(400, "Bad Request");
             Assert.Contains(field, answer.Description, StringComparison.Ordinal);
         }

@@ -126,19 +126,19 @@ Counted with the start values (100 messages in a page, 200 kept in a chat, 30 ca
 
 | Part | Usual bot: 12 Lucide icons on each message | Worst: 256 KB on each message | Decision |
 |---|---|---|---|
-| Request body | 6 KB | Kestrel takes 28 MB. 100 buttons with one 64 KB SVG written out are 6.4 MB | Enough. `icons` makes it small. One form field may have 4 MB; over that is a 400 |
+| Request body | 6 KB | Kestrel takes 28 MB. 100 buttons with one 64 KB SVG written out are 6.4 MB | Enough. `icons` makes it small. A field of a urlencoded form may have 4 MB; over that is a 400. ASP.NET has no such limit for a multipart field, only for the body |
 | Rate limits | no change | 7.5 MB/s from one bot | Enough: a bot may send files of 20 MB at the same rate today |
 | Page of history | 0.6 MB | 25 MB in one answer, twice that in memory | **Added**: REL-86, at most 2 MB a page |
 | Answer on the wire | 0.6 MB for the same 12 pictures 100 times | 2 MB | **Added**: REL-87, compression of this one answer |
 | Live stream | 6 KB an event | 100 waiting events are 25 MB for one slow reader, then LIVE-08 cuts it | Enough |
 | Outbox | the row lives for a moment | 256 KB a row, 100 rows a round | Enough |
 | Database | 1.2 MB a chat before PostgreSQL compresses it | 50 MB a chat after each hourly sweep, more between two | Enough, see "Not added". `HistoryMessages`, `HistoryDays` and the two size limits are the handles |
-| Queue of a bot | a press carries the message | one waiting update per user (Q-04) | Enough |
+| Queue of a bot | a press carries the message | one waiting update per user (Q-04), and at most `MaxUpdatesPerPoll` (100) that the bot read and did not confirm: 25 MB in one answer, as in a history page before REL-86 | Enough: only an approved builder can do it, and only with its own bot; files move more today |
 | Push | none | none | Nothing |
 
 - **Page**: the sizes are asked from PostgreSQL first (`octet_length(content::text)` in the order of the page), then only the rows that fit are read, so a big
   page never gets into memory. An old open page does not know `more`; on a page that was cut it stops early until a reload. That needs over 2 MB in one page.
-- **Compression** only for `GET /api/bots/{id}/messages`, fastest level. Over HTTPS, compression can leak a secret that stands beside text of an attacker. This answer
+- **Compression** only for `GET /api/bots/{id}/messages`, using `CompressionLevel.Optimal`. At `Fastest`, the repeated menu in REL-87 took 31% with Brotli and 10.2% with gzip, above the 10% limit. Over HTTPS, compression can leak a secret that stands beside text of an attacker. This answer
   has no secret of Dalan (no token, key or session), and another site cannot ask for it with the user's session (SEC-05). Never turn it on for all answers.
 - **Not added**: a limit of bytes for a bot in a day. Said openly: between two sweeps a bad bot could write up to 27 GB in an hour at the worst sizes, and with files it can fill the disk even faster today.
   Both need one common limit, so it is a change of its own. Until then an admin suspends the bot, and the two size limits work at once.

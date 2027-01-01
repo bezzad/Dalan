@@ -51,7 +51,7 @@ internal sealed record SendMessageRequest(
     long? UserId,
     string? Text,
     List<List<JsonElement>>? ReplyKeyboard,
-    List<List<InlineButtonJson>>? InlineKeyboard,
+    List<List<InlineButtonRequest>>? InlineKeyboard,
     string? FileId,
     string? Kind,
     bool? ReplyKeyboardPersistent = null,
@@ -59,9 +59,16 @@ internal sealed record SendMessageRequest(
     bool? ReplyKeyboardOneTime = null,
     int? Duration = null,
     List<EntityJson>? Entities = null,
-    long? ReplyTo = null);
+    long? ReplyTo = null,
+    JsonElement Icons = default);
 
-internal sealed record EditMessageRequest(string? Text, List<List<InlineButtonJson>>? InlineKeyboard, List<EntityJson>? Entities = null);
+internal sealed record EditMessageRequest(
+    string? Text, List<List<InlineButtonRequest>>? InlineKeyboard, List<EntityJson>? Entities = null, JsonElement Icons = default);
+
+/// <summary>An inline button as a bot sends it. The icon fields are read by <see cref="IconFields"/>, so an error names the wrong one (REL-79).</summary>
+internal sealed record InlineButtonRequest(
+    string Text, string? CallbackData, string? Url, string? Style = null, string? SwitchQuery = null,
+    JsonElement Icon = default, JsonElement IconOnly = default);
 
 internal sealed record PinRequest(long? MessageId);
 
@@ -83,7 +90,8 @@ internal sealed record SentMessageJson(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Edited,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyKeyboardOptionsJson? ReplyKeyboardOptions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<EntityJson>? Entities = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyJson? ReplyTo = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyJson? ReplyTo = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? Icons = null)
 {
     public static SentMessageJson Of(BotMessage message) => new(
         message.Id,
@@ -96,5 +104,6 @@ internal sealed record SentMessageJson(
         message.EditDate,
         message.ReplyOptions is { } options ? ReplyKeyboardOptionsJson.Of(options) : null,
         EntityJson.Of(message.Entities),
-        message.ReplyTo is { } reply ? ReplyJson.Of(reply) : null);
+        message.ReplyTo is { } reply ? ReplyJson.Of(reply) : null,
+        message.Icons);
 }

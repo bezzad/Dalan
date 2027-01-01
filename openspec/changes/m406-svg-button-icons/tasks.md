@@ -2,14 +2,14 @@ Read `design.md` first: section 3 is the contract. Parts 1 and 2 may run at the 
 Write the failing test of a rule first and tag it with its ID. Keep the line `Status: plan only` in the proposal until task 4.1, because the rules are built in three merges.
 
 ## 1. Server (`src/Relay`, `src/Plugins/Dalan.Telegram`, `src/Admin`, `src/Dalan.Host`)
-- [ ] 1.1 Check the milestone number and rule IDs on fresh main
-- [ ] 1.2 Failing tests in `tests/Dalan.Relay.Tests`: REL-79, REL-82 to REL-85 (send, form, edit, delete, clear, quote, merge, press, old JSON byte for byte, a row of an older release, NUL and half a surrogate pair)
-- [ ] 1.3 `Icons` in the contracts and the stored content, the one function of design section 4, both doors of the core API (JSON and form), the history and the stream; model snapshot with no SQL
-- [ ] 1.4 The errors of design 3.4 with field and limit; a form field over its size is a 400, not a 500
-- [ ] 1.5 Failing tests in `tests/Dalan.Telegram.Tests`, then `reply_markup.icons` in and out: TG-31, TG-32, with the real `Telegram.Bot`
-- [ ] 1.6 Failing tests, then the page size with `more` (REL-86) and the compression of this one answer (REL-87)
-- [ ] 1.7 The three settings in `appsettings.json`, `RelayOptions`, `settings.json` (names of design section 5, help, range) and `topics.ts`; the count in `adminSettings.spec.ts`; docs/DESIGN.md section 18
-- [ ] 1.8 PR, green checks, whole diff read, merge; the old uploaded icons still show on the live site
+- [x] 1.1 Check the milestone number and rule IDs on fresh main
+- [x] 1.2 Failing tests in `tests/Dalan.Relay.Tests`: REL-79, REL-82 to REL-85 (send, form, edit, delete, clear, quote, merge, press, old JSON byte for byte, a row of an older release, NUL and half a surrogate pair)
+- [x] 1.3 `Icons` in the contracts and the stored content, the one function of design section 4, both doors of the core API (JSON and form), the history and the stream; model snapshot with no SQL
+- [x] 1.4 The errors of design 3.4 with field and limit; a form field over its size is a 400, not a 500
+- [x] 1.5 Failing tests in `tests/Dalan.Telegram.Tests`, then `reply_markup.icons` in and out: TG-31, TG-32, with the real `Telegram.Bot`
+- [x] 1.6 Failing tests, then the page size with `more` (REL-86) and the compression of this one answer (REL-87)
+- [x] 1.7 The three settings in `appsettings.json`, `RelayOptions`, `settings.json` (names of design section 5, help, range) and `topics.ts`; the count in `adminSettings.spec.ts`; docs/DESIGN.md section 18
+- [x] 1.8 PR, green checks, whole diff read, merge; the old uploaded icons still show on the live site
 
 ## 2. Client (`client/`, `ui/`, one line in `src/Dalan.Host/SecurityHeaders.cs`)
 - [ ] 2.1 First test: an SVG with `<style>` shows as a `data:` picture under the real CSP in Chromium and WebKit (SEC-04); then `img-src 'self' data:`

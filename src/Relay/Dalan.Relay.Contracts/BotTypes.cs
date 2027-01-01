@@ -27,6 +27,7 @@ public sealed record BotFile(string Id, FileKind Kind, string Name, string Conte
 /// <summary>
 /// A button under a message (REL-20). Exactly one of <see cref="CallbackData"/>, <see cref="Url"/> and <see cref="SwitchQuery"/> is set.
 /// <see cref="SwitchQuery"/> (may be empty) is put in the user's input after "@username ".
+/// <see cref="Icon"/> (REL-79) is the text of an SVG or a key of the message's icons; a stored message has only keys.
 /// </summary>
 public sealed record InlineButton(string Text, string? CallbackData = null, string? Url = null, string? Style = null, string? SwitchQuery = null,
     string? Icon = null, bool IconOnly = false);
@@ -56,6 +57,7 @@ public sealed record KeyboardOptions(bool Persistent = false, bool Resize = fals
 /// <summary>
 /// A message of a chat, from the user or from the bot. <see cref="Id"/> is the sequence number in the chat.
 /// <see cref="ReplyTo"/> (REL-52) is a copy of the message it replies to, as it was then; that copy has no ReplyTo of its own.
+/// <see cref="Icons"/> (REL-82) has the SVGs of the buttons of both keyboards by their keys; null for none.
 /// </summary>
 public sealed record BotMessage(
     long Id,
@@ -69,7 +71,8 @@ public sealed record BotMessage(
     List<List<InlineButton>>? InlineKeyboard = null,
     KeyboardOptions? ReplyOptions = null,
     List<TextEntity>? Entities = null,
-    BotMessage? ReplyTo = null);
+    BotMessage? ReplyTo = null,
+    Dictionary<string, string>? Icons = null);
 
 /// <summary>A press on an inline button (REL-21). <see cref="Message"/> is the bot message that has the button.</summary>
 public sealed record BotCallback(string Id, BotMessage Message, string Data);
@@ -89,6 +92,7 @@ public sealed record NewFile(FileKind Kind, Stream? Content = null, string? Name
 /// <summary>
 /// What a bot sends. With a file, <see cref="Text"/> is the caption and may be empty.
 /// <see cref="ReplyTo"/> (REL-52): the message it replies to; when that is gone, <see cref="AllowWithoutReply"/> sends it without the reply.
+/// <see cref="Icons"/> (REL-82): SVGs by a key, for the buttons of both keyboards.
 /// </summary>
 public sealed record OutgoingMessage(
     string Text,
@@ -98,7 +102,8 @@ public sealed record OutgoingMessage(
     KeyboardOptions? ReplyOptions = null,
     List<TextEntity>? Entities = null,
     long? ReplyTo = null,
-    bool AllowWithoutReply = false);
+    bool AllowWithoutReply = false,
+    Dictionary<string, string>? Icons = null);
 
 /// <summary>Which part of a message an edit changes (REL-23).</summary>
 public enum EditPart
@@ -113,9 +118,13 @@ public enum EditPart
     Caption,
 }
 
-/// <summary>REL-23: null <see cref="Text"/> keeps the text and its entities; the inline keyboard is always replaced (null = none).</summary>
+/// <summary>
+/// REL-23: null <see cref="Text"/> keeps the text and its entities; the inline keyboard is always replaced (null = none),
+/// with the SVGs of <see cref="Icons"/> (REL-85).
+/// </summary>
 public sealed record MessageEdit(
-    string? Text, List<TextEntity>? Entities, List<List<InlineButton>>? InlineKeyboard, EditPart Part = EditPart.Any);
+    string? Text, List<TextEntity>? Entities, List<List<InlineButton>>? InlineKeyboard, EditPart Part = EditPart.Any,
+    Dictionary<string, string>? Icons = null);
 
 public sealed record BotCommand(string Command, string Description);
 
@@ -125,6 +134,15 @@ public enum BotError
     TextEmpty,
     TextTooLong,
     BadKeyboard,
+
+    /// <summary>REL-79, REL-84: an icon on a button is empty, cannot be stored, is too long for a key, or is missing with icon_only.</summary>
+    BadIcon,
+
+    /// <summary>REL-83: one SVG is over <see cref="IBotGateway.MaxIconSvgKb"/>.</summary>
+    IconTooBig,
+
+    /// <summary>REL-83: the SVGs of one call are over <see cref="IBotGateway.MaxMessageIconsKb"/> together.</summary>
+    IconsTooBig,
     ChatNotActive,
     MessageNotFound,
     NotEditable,
