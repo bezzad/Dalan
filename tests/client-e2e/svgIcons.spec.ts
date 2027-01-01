@@ -467,6 +467,17 @@ test.describe("prepared once", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, path);
 
+  test("CLI-235 a hundred buttons sharing one file clean it once", async ({ page }) => {
+    const server = new ChatServer("en");
+    const rows = Array.from({ length: 20 }, (_, row) =>
+      Array.from({ length: 5 }, (_, col) => ({ icon: "r", text: String(row * 5 + col) })));
+    setIcons(server, { r: file("lucide-refresh-cw") }, rows);
+    await countCleanings(page);
+    await openIcons(page, server);
+    await shown(page, 100);
+    expect(await cleanings(page)).toBe(1);
+  });
+
   test("CLI-235 a hundred messages with the same twelve icons clean each one once", async ({ page }) => {
     const server = new ChatServer("en");
     setIcons(server, twelve, [0, 3, 6, 9].map(from => [0, 1, 2].map(i => ({ text: `k${from + i}`, icon: `k${from + i}` }))));

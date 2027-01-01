@@ -9,6 +9,9 @@ export interface ButtonLabel {
   icon_only?: boolean;
 }
 
+/** SEC-20: a label with the SVG its own message brought. */
+export type DrawnLabel = ButtonLabel & { svg: string };
+
 export interface InlineButton extends ButtonLabel {
   callback_data?: string;
   url?: string;
@@ -128,7 +131,13 @@ export function currentKeyboard(list: readonly Message[]): string[][] {
   return replyKeyboard(list)?.rows.map(row => row.map(button => button.text)) ?? [];
 }
 
-export interface KeyButton extends ButtonLabel { style: ButtonStyle | null }
+export interface KeyButton extends ButtonLabel { style: ButtonStyle | null; svg?: string }
+
+/** REL-82: the SVG that a button of this message names. A bot may use any key, `constructor` too. */
+export function ownSvg(message: Message, icon?: string | null): string | undefined {
+  const svg = icon && message.icons && Object.hasOwn(message.icons, icon) ? message.icons[icon] : undefined;
+  return typeof svg === "string" ? svg : undefined;
+}
 
 /** CLI-07: the reply keyboard to show, with the id of its message; null when there is none or it was removed. */
 export interface ReplyKeyboard {
@@ -150,8 +159,9 @@ export function replyKeyboard(list: readonly Message[]): ReplyKeyboard | null {
     return {
       messageId: message.id,
       rows: message.reply_keyboard.map((row, r) => row.map((text, b) => {
-        const icon = options.icons?.[r]?.[b];
-        return { text, style: options.styles?.[r]?.[b] ?? null, ...(icon ? { icon, icon_only: options.icon_only?.[r]?.[b] === true } : {}) };
+        const icon = options.icons?.[r]?.[b], svg = ownSvg(message, icon);
+        return { text, style: options.styles?.[r]?.[b] ?? null, ...(icon ? { icon, icon_only: options.icon_only?.[r]?.[b] === true } : {}),
+          ...(svg === undefined ? {} : { svg }) };
       })),
       persistent: options.persistent === true,
       resize: options.resize === true,
@@ -523,6 +533,11 @@ export class Chats {
     this.pageSize = pageSize;
   }
 
+  /** CLI-06: a full page, or one cut by its size (REL-86), is not the last one. */
+  private goesOn(page: Page): boolean {
+    return page.messages.length >= this.pageSize || (page.more === true && page.messages.length > 0);
+  }
+
   of(botId: number): Chat {
     let chat = this.chats.get(botId);
     if (!chat) this.chats.set(botId, (chat = new Chat()));
@@ -543,7 +558,7 @@ export class Chats {
     chat.opened = true;
     try {
       const page = await this.load(botId, {});
-      chat.reachedStart = page.messages.length < this.pageSize;
+      chat.reachedStart = !this.goesOn(page);
       chat.start(page);
     } catch (error) {
       chat.opened = false;
@@ -577,7 +592,7 @@ export class Chats {
         const page = await this.load(botId, { after });
         chat.raiseFloor(page.oldest ?? 0);
         chat.add(page.messages);
-        if (page.messages.length < this.pageSize) return;
+        if (!this.goesOn(page)) return;
         after = Math.max(...page.messages.map(message => message.version));
       }
     }));
@@ -598,7 +613,7 @@ export class Chats {
     if (!oldest || chat.reachedStart) return;
 
     const page = await this.load(botId, { before: oldest.id });
-    if (page.messages.length < this.pageSize) chat.reachedStart = true;
+    if (!this.goesOn(page)) chat.reachedStart = true;
     chat.raiseFloor(page.oldest ?? 0);
     chat.addOlder(page.messages);
   }
