@@ -115,7 +115,9 @@ test("CLI-199 the start has at most four short steps, and the real case is told 
     const start = byClass(page, "start")[0];
     assert.ok(start, `${lang}: the start`);
     assert.ok(byTag(start, "li").length <= 4);
-    assert.equal(byTag(byClass(page, "case")[0]!, "li").length, 4);
+    const example = byClass(page, "case")[0]!;
+    assert.match(example.textContent, lang === "fa" ? /روی کامپیوتر خودتان/ : /on your own computer/);
+    assert.equal(byTag(example, "li").length, 4);
   }
 });
 
