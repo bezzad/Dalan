@@ -22,8 +22,8 @@ export const shots = {
     fa: "تاریخچه‌ی توکن ۳۰ روز گذشته برای Claude و Codex" },
   projects: { device: "phone", en: "The projects of a computer with their threads at work",
     fa: "پروژه‌های یک کامپیوتر با تردهای در حال کار" },
-  terminal: { device: "phone", en: "The terminal of a home computer on a phone",
-    fa: "ترمینال کامپیوتر خانه روی گوشی" },
+  terminal: { device: "phone", en: "Your computer’s terminal on a phone",
+    fa: "ترمینال کامپیوتر شما روی گوشی" },
   network: { device: "phone", en: "Secure Connection: the connections Claude and Codex can use",
     fa: "اتصال امن: اتصال‌هایی که Claude و Codex می‌توانند از آن‌ها استفاده کنند" },
   "passkey-login": { device: "phone", en: "Logging in to a console with a passkey",
@@ -44,8 +44,8 @@ export const shots = {
     fa: "یک پروژه روی کامپیوتر: گفت‌وگو در میان و تردهایش در کنار آن" },
   "desktop-usage": { device: "desktop", en: "Token history on a computer, by app and by model",
     fa: "تاریخچه‌ی توکن روی کامپیوتر، به تفکیک برنامه و مدل" },
-  "desktop-terminal": { device: "desktop", en: "The terminal of a home computer in the browser",
-    fa: "ترمینال کامپیوتر خانه در مرورگر" },
+  "desktop-terminal": { device: "desktop", en: "Your computer’s terminal in the browser",
+    fa: "ترمینال کامپیوتر شما در مرورگر" },
 } as const;
 
 export type ShotName = keyof typeof shots;

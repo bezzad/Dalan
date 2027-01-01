@@ -116,7 +116,7 @@ export const consoleText: Record<Lang, ConsoleText> = {
     case: {
       label: "دالان و کنسول کنار هم",
       title: "بیرون هستید و فروشگاهتان خطا می‌دهد",
-      lead: "سایت یا بات شما روی کامپیوتر خانه اجرا می‌شود و دالان آن را با یک آدرس ثابت به کاربران می‌رساند. کنسول هم روی همان کامپیوتر است؛ پس همان‌جایی را باز می‌کنید که مشکل پیش آمده است.",
+      lead: "سایت یا بات شما روی کامپیوتر خودتان اجرا می‌شود و دالان آن را با یک آدرس ثابت به کاربران می‌رساند. کنسول هم روی همان کامپیوتر است؛ پس همان‌جایی را باز می‌کنید که مشکل پیش آمده است.",
       steps: [
         { title: "علت را پیدا کنید", text: "کد تخفیف مبلغ را اشتباه حساب می‌کند. کنسول را روی گوشی با کلید عبور باز کنید و از دستیار بخواهید علت را پیدا کند، یا خودتان گزارش برنامه را در ترمینال بخوانید." },
         { title: "رفعش کنید", text: "دستیار کد را اصلاح می‌کند و تست‌ها را اجرا می‌کند. تغییرها را در همان گفت‌وگو می‌بینید." },
@@ -144,7 +144,7 @@ export const consoleText: Record<Lang, ConsoleText> = {
       ],
     },
     closing: {
-      title: "کامپیوترتان در خانه می‌ماند،",
+      title: "کامپیوترتان سر جایش می‌ماند،",
       glow: "کارتان همراه شماست",
       text: "راهنما شما را از نصب تا اولین گفت‌وگو روی گوشی همراهی می‌کند.",
       call: "نصب کنسول",
@@ -244,7 +244,7 @@ export const consoleText: Record<Lang, ConsoleText> = {
     case: {
       label: "Dalan and the console together",
       title: "You are out, and your shop has a bug",
-      lead: "Your site or bot runs on the computer at home, and Dalan brings it to your users at a fixed address. The console runs on that same computer, so you open the very place where the problem is.",
+      lead: "Your site or bot runs on your own computer, and Dalan brings it to your users at a fixed address. The console runs on that same computer, so you open the very place where the problem is.",
       steps: [
         { title: "Find the cause", text: "The discount code gives a wrong total. Open the console on your phone with your passkey and ask the assistant to find out why, or read the app's log in the terminal yourself." },
         { title: "Fix it", text: "The assistant corrects the code and runs the tests. You see the changes in the same chat." },
@@ -272,7 +272,7 @@ export const consoleText: Record<Lang, ConsoleText> = {
       ],
     },
     closing: {
-      title: "Your computer stays home,",
+      title: "Your computer stays put,",
       glow: "your work comes along",
       text: "The guide takes you from the install to the first chat on your phone.",
       call: "How to Install",
