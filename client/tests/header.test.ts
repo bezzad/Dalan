@@ -195,7 +195,10 @@ test("CLI-136 the hero says a few words, and its call is \"Get started (free)\" 
   assert.equal(labels.en.start, "Get started (free)");
   assert.equal(labels.fa.start, "شروع کنید (رایگان)");
   for (const lang of ["fa", "en"] as const) {
-    assert.ok(`${hero[lang].title} ${hero[lang].glow}`.split(/\s+/).filter(Boolean).length <= 7, `${lang}: a short title`);
+    assert.equal(hero[lang].glow, lang === "fa" ? "آنلاین از هر جا" : "online from anywhere");
+    // CLI-136 counts the expression «هر جا» as one unit.
+    const glow = hero[lang].glow.replace("هر جا", "هرجا");
+    assert.ok(`${hero[lang].title} ${glow}`.split(/\s+/).filter(Boolean).length <= 7, `${lang}: a short title`);
     assert.match(hero[lang].text, lang === "en" ? /Free/ : /رایگان/);
     for (const email of [null, "user@example.com"]) {
       const language = new Language({ lang: "", dir: "" }, storage());

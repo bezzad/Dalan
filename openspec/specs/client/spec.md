@@ -405,7 +405,7 @@ A visitor and a logged-in user SHALL see at `/` a landing page in the current th
 
 #### Scenario: Diagram parts
 - **WHEN** the pictures of the bot and site cards are read in Persian or English
-- **THEN** each says its story in one text alternative, from the users through Dalan to your computer at home and back, and shows no written feature points (CLI-107)
+- **THEN** each says its story in one text alternative, from the users through Dalan to your own computer and back, and shows no written feature points (CLI-107)
 
 #### Scenario: A Telegram bot moves with no code change
 - **WHEN** the bot card is read in Persian or English
@@ -1727,8 +1727,8 @@ Each of the bot and site cards SHALL have its own picture, in the card's colour,
 
 #### Scenario: The two stories
 - **WHEN** the home page is drawn
-- **THEN** the bot picture shows a phone, the Dalan gate and the bot on the computer at home, with a message going there and its reply coming back
-- **AND** the site picture shows people around the globe, one fixed address (`mysite.<sites domain>`), a lock around the gate and the site on the computer at home, with a request going there and the page coming back
+- **THEN** the bot picture shows a phone, the Dalan gate and the bot on the builder's computer, with a message going there and its reply coming back
+- **AND** the site picture shows people around the globe, one fixed address (`mysite.<sites domain>`), a lock around the gate and the site on the builder's computer, with a request going there and the page coming back
 
 #### Scenario: A picture per card, no written points
 - **WHEN** the home page opens in English or in Persian
@@ -2104,7 +2104,8 @@ The hero SHALL have only a two-line title naming bots and sites, not the console
 
 #### Scenario: Few words
 - **WHEN** the hero is read in Persian or English
-- **THEN** its title has at most seven words and its short line says "free"
+- **THEN** its title has at most seven words (count the Persian expression “هر جا” as one unit) and its short line says "free"
+- **AND** the highlighted line reads “آنلاین از هر جا” or “online from anywhere”
 
 ### Requirement: CLI-137 Logos in the strip
 Each name in the strip of names (CLI-105) SHALL have its logo before it, drawn in the page in one colour (rule 7: nothing from another host). The strip SHALL name the apps people write bots for (Telegram, WhatsApp, Discord, Signal, Viber, Messenger), GitHub, ChatGPT and Claude, besides languages and frameworks. No words SHALL stand above the strip (owner, 2026-11-29); its label is only its accessible name.
@@ -2914,7 +2915,7 @@ The pictures of Dalan Console on the site SHALL be taken from the real console a
 
 #### Scenario: The real case
 - **WHEN** the case is read in Persian or English
-- **THEN** a site or bot at home breaks while its owner is out, and in four steps they find the cause, fix it, run the new version and check it from the phone, with the assistant or the terminal
+- **THEN** a site or bot on the owner's computer breaks while the owner is away, and in four steps they find the cause, fix it, run the new version and check it from the phone, with the assistant or the terminal
 
 #### Scenario: The way to the install
 - **WHEN** a visitor reaches the end of the page

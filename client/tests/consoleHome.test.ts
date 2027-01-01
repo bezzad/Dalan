@@ -100,7 +100,7 @@ test("CLI-107 CLI-26 each card has a picture of its own, with no written points 
     const pictures = figures.map(figure => all(figure).filter(element => element.getAttribute("role") === "img"));
     assert.deepEqual(pictures.map(found => found.length), [1, 1], `${lang}: one picture, one text alternative`);
     const names = pictures.map(found => found[0]!.getAttribute("aria-label") ?? "");
-    for (const name of names) assert.match(name, lang === "fa" ? /دالان.*کامپیوتر خانه/ : /Dalan.*home computer/);
+    for (const name of names) assert.match(name, lang === "fa" ? /دالان.*کامپیوتر شما/ : /Dalan.*your computer/);
     spoken.push(...names);
     const shapes = (root: FakeElement) => all(root).map(element => element.getAttribute("d")).join();
     assert.notEqual(shapes(figures[0]!), shapes(figures[1]!), `${lang}: two different pictures`);

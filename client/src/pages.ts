@@ -82,12 +82,12 @@ export function pageFor(path: string, loggedIn: boolean): Page {
 /** CLI-26: the three messages of DESIGN section 13, in this order. Never "free tunnel". */
 export const landing: Record<Lang, { title: string; text: string }[]> = {
   fa: [
-    { title: "برنامه‌ی خود را روی کامپیوتر خودتان اجرا کنید", text: "بات یا سایت شما روی کامپیوتر خانه یا محل کارتان اجرا می‌شود. دالان کاربران را به آن وصل می‌کند. لازم نیست سرور بخرید یا تنظیمات مودم و اینترنت را تغییر دهید." },
+    { title: "برنامه‌ی خود را روی کامپیوتر خودتان اجرا کنید", text: "بات یا سایت شما روی کامپیوتر خودتان اجرا می‌شود. دالان کاربران را به آن وصل می‌کند. لازم نیست سرور بخرید یا تنظیمات مودم و اینترنت را تغییر دهید." },
     { title: "کاربران واقعی، تأییدشده با ایمیل یا پیامک", text: "دالان کاربران را از طریق ایمیل یا پیامک تأیید می‌کند. لازم نیست خودتان سیستم ورود بسازید." },
     { title: "حتی در زمان قطعی اینترنت بین‌الملل کار می‌کند", text: "سرورهای دالان در ایران هستند. کاربران حتی هنگام قطع اینترنت بین‌الملل می‌توانند با بات شما گفت‌وگو کنند." },
   ],
   en: [
-    { title: "Run your app from your own computer", text: "Dalan connects users to the bot or site running on your home or office computer. You don't need to buy a server or change your modem or internet settings." },
+    { title: "Run your app from your own computer", text: "Dalan connects users to the bot or site running on your own computer. You don't need to buy a server or change your modem or internet settings." },
     { title: "Get real users, verified by email or SMS", text: "Every Dalan user is verified by email or SMS. You do not need to build a login." },
     { title: "Keep working when outside links are down", text: "Dalan's servers are inside the country. Your bot and its users still reach each other when links to the outside world are down." },
   ],
@@ -96,13 +96,13 @@ export const landing: Record<Lang, { title: string; text: string }[]> = {
 /** CLI-56: what Dalan does, for the about page. One language is shown at a time; no owner name. */
 export const about: Record<Lang, { title: string; text: string }[]> = {
   fa: [
-    { title: "دالان چیست؟", text: "با سرویس ایرانی دالان می‌توانید بات یا سایتی را که روی کامپیوتر خانه یا محل کارتان اجرا می‌شود در دسترس همه قرار دهید. کاربران در دالان با بات شما گفت‌وگو می‌کنند یا سایت شما را باز می‌کنند. نیازی به خرید سرور یا تنظیم مودم نیست." },
+    { title: "دالان چیست؟", text: "با سرویس ایرانی دالان می‌توانید بات یا سایتی را که روی کامپیوتر خودتان اجرا می‌شود در دسترس همه قرار دهید. کاربران در دالان با بات شما گفت‌وگو می‌کنند یا سایت شما را باز می‌کنند. نیازی به خرید سرور یا تنظیم مودم نیست." },
     { title: "چه خدماتی می‌دهیم؟", text: "دالان پیام‌های کاربران را به بات شما و پاسخ‌های بات را به کاربران می‌رساند. برای استفاده از بات تلگرام در دالان کافی است آدرس سرور و توکن را عوض کنید. اگر روی کامپیوترتان سایتی دارید، دالان یک آدرس ثابت به آن می‌دهد تا همه بتوانند به آن دسترسی داشته باشند." },
     { title: "چرا دالان؟", text: "سرورهای دالان در ایران هستند. بنابراین بات‌ها و سایت‌ها در زمان قطعی اینترنت بین‌الملل هم در دسترس کاربران می‌مانند. هویت همه‌ی کاربران با ایمیل یا پیامک تأیید می‌شود و شماره‌ی موبایل کاربران هرگز به بات‌ها داده نمی‌شود." },
     { title: "برای چه کسانی؟", text: "برای برنامه‌نویسان، کسب‌وکارهای کوچک و هر کسی که می‌خواهد بات یا برنامه‌ی خود را بدون هزینه‌ی سرور در اختیار کاربران ایرانی قرار دهد." },
   ],
   en: [
-    { title: "What is Dalan?", text: "Dalan makes the bot or site running on your home or office computer available online. Users talk to your bot or open your site through Dalan. You do not need to buy a server or set up your modem." },
+    { title: "What is Dalan?", text: "Dalan makes the bot or site running on your own computer available online. Users talk to your bot or open your site through Dalan. You do not need to buy a server or set up your modem." },
     { title: "What we offer", text: "Bots: Dalan brings your users' messages to your bot and its answers back to them; bots written for Telegram work on Dalan with no code change; only the server address and the token change. Sites: a website that runs on your computer gets a fixed address that everyone can open." },
     { title: "Why Dalan", text: "Dalan's servers are inside the country, so bots and sites stay reachable when links to the outside world are down. Every user is verified by email or SMS, and a bot never gets a user's phone number." },
     { title: "Who it is for", text: "Developers, small businesses and anyone who wants to bring a bot or an app to their users without paying for a server." },
@@ -113,12 +113,12 @@ export const about: Record<Lang, { title: string; text: string }[]> = {
 export const hero: Record<Lang, { title: string; glow: string; text: string }> = {
   fa: {
     title: "بات و سایت شما،",
-    glow: "آنلاین از خانه",
+    glow: "آنلاین از هر جا",
     text: "رایگان. بدون سرور، بدون تنظیم مودم.",
   },
   en: {
     title: "Your bot and site,",
-    glow: "online from home",
+    glow: "online from anywhere",
     text: "Free. No server, no modem setup.",
   },
 };
@@ -143,10 +143,10 @@ export const homeProducts: Record<Lang, Product[]> = {
 
 /** CLI-107: what the picture of each card says to a screen reader. */
 export const pictureTexts: Record<Lang, { bot: string; site: string }> = {
-  fa: { bot: "پیام کاربر از دالان به بات روی کامپیوتر خانه می‌رسد و پاسخ از همان راه برمی‌گردد.",
-    site: "کاربران از سراسر جهان با یک آدرس ثابت و از راه امن دالان، سایت روی کامپیوتر خانه را باز می‌کنند." },
-  en: { bot: "A phone sends a message through Dalan to the bot on your home computer. Its reply returns through Dalan.",
-    site: "Visitors worldwide open one fixed address. Dalan securely serves the site from your home computer." },
+  fa: { bot: "پیام کاربر از دالان به بات روی کامپیوتر شما می‌رسد و پاسخ از همان راه برمی‌گردد.",
+    site: "کاربران از سراسر جهان با یک آدرس ثابت و از راه امن دالان، سایت روی کامپیوتر شما را باز می‌کنند." },
+  en: { bot: "A phone sends a message through Dalan to the bot on your computer. Its reply returns through Dalan.",
+    site: "Visitors worldwide open one fixed address. Dalan securely serves the site from your computer." },
 };
 
 /** All the products, for the guide page (CLI-180) and the footer; all are built (CLI-39). The home page tells the console with `consolePart`. */
@@ -164,7 +164,7 @@ export const offers: Record<Lang, OfferGroup[]> = {
   fa: [
     { title: "پیام‌رسانی بات", text: "انتقال پیام میان کاربران و باتی که روی کامپیوتر شما اجرا می‌شود.", items: [
       { text: "بات‌های تلگرام کار می‌کنند؛ کافی است آدرس سرور را در Bot API تغییر دهید" },
-      { text: "با اینترنت معمولی خانه کار می‌کند؛ تنظیم مودم لازم نیست" },
+      { text: "با اینترنت معمولی کار می‌کند؛ تنظیم مودم لازم نیست" },
       { text: "پشتیبانی از دکمه، منوی دستورها، فایل، پیام سنجاق‌شده و ویرایش پیام" },
       { text: "نمایش وضعیت اتصال بات و نشان «تحویل نشد»" },
       { text: "اعلان پیام‌های جدید برای کاربران" },
@@ -197,7 +197,7 @@ export const offers: Record<Lang, OfferGroup[]> = {
   en: [
     { title: "Bots", text: "Messages between users and the bot on your computer.", items: [
       { text: "Telegram bots work: change only the server address in the Bot API" },
-      { text: "Works with a home internet connection, without modem setup" },
+      { text: "Works with a standard internet connection, without modem setup" },
       { text: "Buttons, command menu, files, pinned and edited messages" },
       { text: "Bot online status and a \"not delivered\" mark" },
       { text: "New message alerts for users" },
@@ -399,12 +399,12 @@ export function initial(name: string): string {
  * the builder gives the key to the agent's settings, not to the chat.
  */
 export function readyPrompt(lang: Lang, site: string, botApi: string): string {
-  return lang === "fa" ? `پروژه‌ی من را به دالان متصل کن. دالان بات یا برنامه‌ی تحت وب را از کامپیوتر خانه، بدون IP عمومی، اجرا می‌کند.
+  return lang === "fa" ? `پروژه‌ی من را به دالان متصل کن. با دالان می‌توانم بات یا برنامه‌ی تحت وب را روی کامپیوتر خودم، بدون IP عمومی، در دسترس کاربران قرار دهم.
 اول این صفحه را بخوان: ${site}/llms.txt
 - اگر بات تلگرام است، فقط آدرس سرور را ${botApi} قرار بده و توکن را با توکن دالان جایگزین کن.
 - برای ساختن بات و توکن، از سرور MCP دالان استفاده کن: ${site}/api/mcp (کلید دسترسی در متغیر DALAN_KEY است).
 - یا از ابزار خط فرمان: ${site}/dalan.mjs
-کلید یا توکن را هرگز در مخزن کد نگذار.` : `Connect my project to Dalan. Dalan runs a bot or web app from a home computer with no public IP.
+کلید یا توکن را هرگز در مخزن کد نگذار.` : `Connect my project to Dalan. With Dalan, I can make a bot or web app running on my own computer available without a public IP.
 First read: ${site}/llms.txt
 - For a Telegram bot, change only the server address to ${botApi} and use the Dalan token.
 - To create the bot and its token, use Dalan's MCP server: ${site}/api/mcp (the access key is in DALAN_KEY).

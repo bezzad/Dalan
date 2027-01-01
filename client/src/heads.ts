@@ -11,7 +11,7 @@ export interface PageHead {
 
 export const heads: Record<string, PageHead> = {
   "/": {
-    fa: { title: "دالان | بات و سایت روی کامپیوتر خودتان", description: "بات یا سایت خود را روی کامپیوتر خانه اجرا کنید و با یک آدرس ثابت در دسترس همه قرار دهید؛ بدون خرید سرور." },
+    fa: { title: "دالان | بات و سایت روی کامپیوتر خودتان", description: "بات یا سایت خود را روی کامپیوتر خودتان اجرا کنید و با یک آدرس ثابت در دسترس همه قرار دهید؛ بدون خرید سرور." },
     en: { title: "Dalan | Bots and sites on your own computer" },
   },
   "/console": {
