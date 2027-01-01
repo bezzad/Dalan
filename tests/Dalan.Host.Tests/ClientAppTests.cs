@@ -230,7 +230,7 @@ public class ClientAppTests(PostgresServer postgres)
         var response = await app.CreateClient().GetAsync(path, Cancel);
 
         Assert.Equal(
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
             Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("same-origin", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
@@ -247,7 +247,7 @@ public class ClientAppTests(PostgresServer postgres)
         var response = await app.CreateClient().GetAsync(path, Cancel);
 
         Assert.Equal(
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; frame-src https://view.dalans.ir",
+            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; frame-src https://view.dalans.ir",
             Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
     }
 

@@ -12,14 +12,14 @@ Write the failing test of a rule first and tag it with its ID. Keep the line `St
 - [x] 1.8 PR, green checks, whole diff read, merge; the old uploaded icons still show on the live site
 
 ## 2. Client (`client/`, `ui/`, one line in `src/Dalan.Host/SecurityHeaders.cs`)
-- [ ] 2.1 First test: an SVG with `<style>` shows as a `data:` picture under the real CSP in Chromium and WebKit (SEC-04); then `img-src 'self' data:`
-- [ ] 2.2 Test files: one unchanged icon of each set of CLI-232 with its licence, the editor files of m404, and the bad files of SEC-20 and SEC-21
-- [ ] 2.3 Failing tests, then the new module for design 6.2: SEC-20, SEC-21, CLI-232, CLI-233, CLI-236
-- [ ] 2.4 Failing tests, then `buttonFace.ts`, `messages.ts` and `chat.ts`: the message's own `icons` first, then the old list; CLI-229, CLI-230, CLI-234; redraw without losing the focus
-- [ ] 2.5 Kept drawings with their limit, cleared at logout and at the end of a session (CLI-235)
-- [ ] 2.6 `more` in open, older pages and sync (CLI-06)
-- [ ] 2.7 Development gallery: `currentColor`, logo, no colour, broken, alone; docs/UI.md "Chat keyboard icons"
-- [ ] 2.8 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with forced colours and the alignment lines
+- [x] 2.1 First test: an SVG with `<style>` shows as a `data:` picture under the real CSP in Chromium and WebKit (SEC-04); then `img-src 'self' data:`
+- [x] 2.2 Test files: one unchanged icon of each set of CLI-232 with its licence, the editor files of m404, and the bad files of SEC-20 and SEC-21
+- [x] 2.3 Failing tests, then the new module for design 6.2: SEC-20, SEC-21, CLI-232, CLI-233, CLI-236
+- [x] 2.4 Failing tests, then `buttonFace.ts`, `messages.ts` and `chat.ts`: the message's own `icons` first, then the old list; CLI-229, CLI-230, CLI-234; redraw without losing the focus
+- [x] 2.5 Kept drawings with their limit, cleared at logout and at the end of a session (CLI-235)
+- [x] 2.6 `more` in open, older pages and sync (CLI-06)
+- [x] 2.7 Development gallery: `currentColor`, logo, no colour, broken, alone; docs/UI.md "Chat keyboard icons"
+- [x] 2.8 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with forced colours and the alignment lines
 - [ ] 2.9 PR, green checks and `ui-test` read, whole diff read, merge; the old uploaded icons still show on the live site
 
 ## 3. Removal (after parts 1 and 2 are live)

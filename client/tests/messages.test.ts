@@ -152,6 +152,39 @@ test("CLI-06 older messages are loaded before the oldest one, until the start", 
   assert.equal(chat.reachedStart, true);
 });
 
+test("CLI-06 a page that was cut by its size is not the start of the chat, and a sync asks again after it", async () => {
+  // REL-86: the server gives at most two messages here, and says that there are more.
+  const all = [1, 2, 3, 4, 5].map(id => m(id));
+  const asked: { after?: number; before?: number }[] = [];
+  const chats = new Chats(async (_, range) => {
+    asked.push(range);
+    const left = range.after !== undefined ? all.filter(x => x.version > range.after!) : all.filter(x => x.id < (range.before ?? Infinity));
+    return { messages: range.after !== undefined ? left.slice(0, 2) : left.slice(-2), pinned: null, ...(left.length > 2 ? { more: true } : {}) };
+  }, 100);
+
+  const chat = await chats.open(7);
+  assert.equal(chat.reachedStart, false);
+  await chats.loadOlder(7);
+  assert.equal(chat.reachedStart, false);
+  await chats.loadOlder(7);
+  assert.equal(chat.reachedStart, true);
+  assert.deepEqual(ids(chat.messages), [1, 2, 3, 4, 5]);
+
+  all.push(m(6), m(7), m(8), m(9), m(10));
+  asked.length = 0;
+  await chats.sync();
+  assert.deepEqual(asked, [{ after: 5 }, { after: 7 }, { after: 9 }]);
+  assert.deepEqual(ids(chat.messages), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
+
+test("CLI-06 an empty page ends the loading, whatever it says", async () => {
+  const chats = new Chats(async (_, range) => ({ messages: range.before === undefined && range.after === undefined ? [m(3)] : [], pinned: null, more: true }), 100);
+  const chat = await chats.open(7);
+  assert.equal(await chats.find(7, 1), false);
+  assert.equal(chat.reachedStart, true);
+  await chats.sync();
+});
+
 test("CLI-07 the keyboard comes from the newest bot message that has one", () => {
   const list = [m(1, "user"), m(2, "bot", [["Yes", "No"]]), m(3, "user"), m(4, "bot")];
 
@@ -468,4 +501,13 @@ test("CLI-229 CLI-230 reply buttons keep the matching icon, style and exact sent
   ]);
   assert.deepEqual(currentKeyboard([message]), message.reply_keyboard);
   assert.deepEqual(replyKeyboard([m(2, "bot", [["♻️"]])])?.rows, [[{ text: "♻️", style: null }]]);
+});
+
+test("CLI-229 CLI-234 a reply button has the SVG of its own message, and a name of the language is no icon", () => {
+  const keyboard = (icons?: Record<string, string>) => replyKeyboard([{ ...m(1, "bot", [["A", "B", "C"]]), ...(icons ? { icons } : {}),
+    reply_keyboard_options: { icons: [["r", "constructor", "__proto__"]] } }])!.rows[0]!.map(button => (button as { svg?: string }).svg);
+  assert.deepEqual(keyboard({ r: "<svg/>" }), ["<svg/>", undefined, undefined]);
+  assert.deepEqual(keyboard(JSON.parse('{"__proto__": "<svg>1</svg>", "constructor": "<svg>2</svg>"}') as Record<string, string>),
+    [undefined, "<svg>2</svg>", "<svg>1</svg>"]);
+  assert.deepEqual(keyboard(), [undefined, undefined, undefined]);
 });

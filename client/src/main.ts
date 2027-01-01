@@ -4,6 +4,7 @@ import { loginErrorText, type App, type Screen } from "./app.ts";
 import { Backoff } from "./backoff.ts";
 import { draftSettings, localDraft } from "./localDraft.ts";
 import { ButtonIcons, clearIconCache } from "./buttonIcons.ts";
+import { SvgIcons } from "./svgIcons.ts";
 import { chatScreen } from "./chat.ts";
 import { Connection } from "./connection.ts";
 import { Consent, cookieNotice, showsNotice } from "./consent.ts";
@@ -101,6 +102,7 @@ function show(element: HTMLElement): void {
 
 function clearChatIcons(): Promise<void> {
   app?.openedBots.clear();
+  app?.svgIcons.clear();
   return app?.buttonIcons.clear() ?? clearIconCache();
 }
 
@@ -292,6 +294,7 @@ async function enter(user: User): Promise<void> {
     auth: await authSettings(),
     chats: new Chats(api.messages, settings.sync_page_size),
     buttonIcons: new ButtonIcons(api.buttonIcons),
+    svgIcons: new SvgIcons(),
     openedBots: new Map(),
     maxTextLength: settings.max_text_length,
     maxFileSizeMb: settings.max_file_size_mb,

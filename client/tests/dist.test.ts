@@ -17,6 +17,12 @@ test("CLI-03 no built client file names a foreign host", () => {
   for (const file of files) {
     let text = readFileSync(new URL(file, dist), "utf8");
     for (const name of allowed) text = text.replaceAll(name, "");
+    // CLI-232, SEC-20: only these namespace declarations identify XML attributes.
+    // The same strings in a fetch, image source or other file must still fail.
+    if (file === "svgClean.js") {
+      text = text.replace('const xlinkNs = "http://www.w3.org/1999/xlink";', "")
+        .replace('const xmlNs = "http://www.w3.org/XML/1998/namespace";', "");
+    }
     // "http://x", "https://x", and "//x" at the start of an address (after a quote, a bracket or a space).
     const found = text.match(/https?:\/\/[^\s"'`)]+|(?<=["'`(=\s])\/\/[a-z0-9][^\s"'`)]*/gi);
     assert.equal(found, null, `${file} names another host: ${found?.join(", ")}`);

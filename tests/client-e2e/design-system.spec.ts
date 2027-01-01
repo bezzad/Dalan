@@ -10,7 +10,9 @@ test("CLI-176 development gallery uses the app controls without business request
   expect(response?.headers()["cache-control"]).toBe("no-store");
   await expect(page.locator("main.design-system")).toBeVisible();
   await expect(page.locator(".icon-sample")).toHaveCount(4);
-  await expect(page.locator(".inline .button-icon")).toHaveCount(2);
+  // CLI-229, CLI-234: the text's colour, a logo, no colour and alone; the broken one is its text.
+  await expect(page.locator(".inline .button-icon")).toHaveCount(4);
+  await expect(page.locator(".inline button").last()).toHaveText(/Broken icon|آیکن خراب/);
   const originalTheme = await page.locator("html").getAttribute("data-theme");
   await page.locator("header button.theme").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", originalTheme === "light" ? "dark" : "light");

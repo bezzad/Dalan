@@ -7,6 +7,7 @@
 // the picture viewer (CLI-89) and HTML files in the app (CLI-90).
 import { api, ApiError, type Bot, type Command } from "./api.ts";
 import { buttonFace } from "./buttonFace.ts";
+import { paintIcons, watchLook } from "./svgIcons.ts";
 import { rememberChat } from "./localDraft.ts";
 import { errorText, type App, type Screen } from "./app.ts";
 import { ask, tell } from "./ask.ts";
@@ -23,8 +24,8 @@ import { consoleOpenUrl } from "./siteLanguage.ts";
 import { toast } from "./toast.ts";
 import {
   BotAction, buttonAction, clock, commandMessage, fileView, fillText, firstFile, fitsSize, isReplySwipe, KeyboardState, PressState, quoteLine, suggest,
-  ReadPosition, replyKeyboard, stamp, ticks,
-  longPressKept, longPressMs, type ButtonLabel, type ButtonStyle, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
+  ownSvg, ReadPosition, replyKeyboard, stamp, ticks,
+  longPressKept, longPressMs, type ButtonLabel, type ButtonStyle, type DrawnLabel, type FileInfo, type InlineButton, type Message, type ReplyInfo } from "./messages.ts";
 import { messageMenu } from "./messageMenu.ts";
 import { icon, notFoundSection } from "./public.ts";
 import { track } from "./overlays.ts";
@@ -170,12 +171,46 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
   // Just the controls of this draw. A list change also warms hidden reply keys.
   const faces = new Map<HTMLElement, ButtonLabel>();
-  function face(control: HTMLElement, label: ButtonLabel): HTMLElement {
-    if (label.icon && bot) {
+  // The buttons whose own message brought the SVG. They are painted once they are in the page.
+  const drawings = new Map<HTMLElement, DrawnLabel>();
+  /** CLI-234: the bad SVGs of this chat, each said once. */
+  const told = new Set<string>();
+  function face(control: HTMLElement, label: ButtonLabel, svg?: string): HTMLElement {
+    if (svg !== undefined) drawings.set(control, { text: label.text, icon_only: label.icon_only, svg });
+    // Until the removal step of m406: a name with no SVG in its message may still be an uploaded icon.
+    else if (label.icon && bot) {
       faces.set(control, label);
       buttonFace(control, label, app.buttonIcons.get(bot.id, label.icon));
     }
     return control;
+  }
+
+  function paint(): void {
+    // Drop references to bad files that disappeared after edits or deletions.
+    if (told.size) {
+      const current = new Set(Array.from(drawings.values(), label => label.svg));
+      for (const svg of told) if (!current.has(svg)) told.delete(svg);
+    }
+    paintIcons(app.svgIcons, drawings, (label, reason) => {
+      if (told.has(label.svg)) return;
+      told.add(label.svg);
+      console.warn(`Dalan: the icon of the button "${label.text}" is not shown: ${reason}`);
+    });
+  }
+  const unwatch = watchLook(paint);
+
+  /** CLI-229: a redraw gives the focus back to the same button of the same message. */
+  function holdFocus(): () => void {
+    const old = document.activeElement;
+    if (!old?.parentElement?.matches(".row.inline, .row.keys")) return () => {};
+    const id = old.closest<HTMLElement>("li[data-id]")?.dataset.id;
+    const buttons = () => [...(id ? itemOf(id) : keyboard)?.querySelectorAll<HTMLElement>(".row.inline > *, .row.keys > *") ?? []];
+    const name = (button: Element) => button.getAttribute("aria-label") ?? (button.querySelector(".button-label") ?? button.firstChild)?.textContent;
+    const place = buttons().indexOf(old as HTMLElement), text = name(old);
+    return () => {
+      const button = buttons()[place];
+      if (button && name(button) === text) button.focus({ preventScroll: true });
+    };
   }
 
   function warmIcons(): void {
@@ -183,11 +218,11 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     const chat = app.chats.of(bot.id);
     for (const message of chat.visible) {
       for (const row of message.inline_keyboard ?? []) {
-        for (const key of row) if (key.icon) app.buttonIcons.get(bot.id, key.icon);
+        for (const key of row) if (key.icon && ownSvg(message, key.icon) === undefined) app.buttonIcons.get(bot.id, key.icon);
       }
     }
     for (const row of replyKeyboard(chat.messages)?.rows ?? []) {
-      for (const key of row) if (key.icon) app.buttonIcons.get(bot.id, key.icon);
+      for (const key of row) if (key.icon && key.svg === undefined) app.buttonIcons.get(bot.id, key.icon);
     }
   }
 
@@ -203,22 +238,22 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
 
   /** `index`: the button's place in the message; `waiting`: the index of the button in progress (CLI-53), or null. */
   function inlineButton(message: Message, button: InlineButton, index: number, waiting: number | null): HTMLElement {
-    const action = buttonAction(button);
+    const action = buttonAction(button), svg = ownSvg(message, button.icon);
     // A link opens in a new tab and does not tell the bot's site where it came from. It has Telegram's ↗ mark.
     if ("open" in action) {
       return face(h("a", { class: styled("button", button.style), href: action.open, target: "_blank", rel: "noopener noreferrer", dir: "auto" },
-        button.text, h("span", { class: "link-mark", "aria-hidden": "true" }, "↗")), button);
+        button.text, h("span", { class: "link-mark", "aria-hidden": "true" }, "↗")), button, svg);
     }
     // CLI-13: a switch button puts "@bot query" in the input, as Telegram does in the current chat.
     if ("fill" in action) {
-      return face(h("button", { type: "button", class: styled("", button.style), dir: "auto", onclick: () => fill(action.fill) }, button.text), button);
+      return face(h("button", { type: "button", class: styled("", button.style), dir: "auto", onclick: () => fill(action.fill) }, button.text), button, svg);
     }
     // CLI-53: while a press waits for the bot, every button of the message is locked and the pressed one moves.
     return face(h("button", {
       type: "button", class: styled(waiting === index ? "waiting" : "", button.style), dir: "auto", disabled: waiting !== null,
       "aria-busy": waiting === index ? "true" : "false", title: waiting === index ? t("pressWait") : false,
       onclick: () => void press(message, index, action.press),
-    }, button.text), button);
+    }, button.text), button, svg);
   }
 
   /** CLI-52: who wrote a quoted message. */
@@ -379,7 +414,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
           keys.tapped(current);
           void send(button.text);
         },
-      }, button.text), button)))) : []));
+      }, button.text), button, button.svg)))) : []));
   }
 
   function draw(keepPlace = false): void {
@@ -391,6 +426,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     pinBar.hidden = !chat.pinned;
     pinBar.textContent = chat.pinned ? `📌 ${chat.pinned.text || chat.pinned.file?.name || ""}` : "";
     faces.clear();
+    drawings.clear();
+    const giveFocus = holdFocus();
     const shown = matchingMessages(messages, query);
     const focused = document.activeElement?.parentElement === list ? document.activeElement as HTMLElement : null;
     const place = focused ? [...list.children].indexOf(focused) : -1;
@@ -407,6 +444,8 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     // CLI-07: with the deleted stubs, which may still carry the keyboard.
     drawKeyboard(chat.messages);
     if (query || !keyboard.childElementCount) warmIcons();
+    paint();
+    giveFocus();
 
     // CLI-52: nobody replies to a deleted message.
     if (replyTarget && !messages.some(message => message.id === replyTarget?.id)) cancelReply();
@@ -488,8 +527,10 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     } catch (failure) {
       if (element.isConnected && failure instanceof ApiError && [401, 403, 404].includes(failure.status)) {
         app.openedBots.delete(username);
-        if (failure.status === 401) void app.buttonIcons.clear();
-        else app.buttonIcons.forget(bot.id);
+        if (failure.status === 401) {
+          void app.buttonIcons.clear();
+          app.svgIcons.clear();
+        } else app.buttonIcons.forget(bot.id);
       }
       // The next round tries again.
     }
@@ -863,6 +904,7 @@ export function chatScreen(app: App, username: string, tools: HTMLElement[]): Sc
     element,
     dispose(reason) {
       app.buttonIcons.changed = undefined;
+      unwatch();
       window.clearInterval(statusTimer);
       window.removeEventListener("pagehide", saveDraft);
       window.clearTimeout(draftTimer);

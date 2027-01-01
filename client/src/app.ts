@@ -11,6 +11,8 @@ export interface App {
   auth: AuthSettings;
   chats: Chats;
   buttonIcons: import("./buttonIcons.ts").ButtonIcons;
+  /** CLI-235: the drawings of the SVGs in messages. */
+  svgIcons: import("./svgIcons.ts").SvgIcons;
   openedBots: Map<string, ChatBot>;
   maxTextLength: number;
   maxFileSizeMb: number;

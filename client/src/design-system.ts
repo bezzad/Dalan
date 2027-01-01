@@ -2,7 +2,8 @@ import { ask } from "./ask.ts";
 import { backButton, buttonClass, smallButton } from "./buttons.ts";
 import { pageDigits } from "./digits.ts";
 import { h } from "./dom.ts";
-import { buttonFace } from "./buttonFace.ts";
+import type { DrawnLabel } from "./messages.ts";
+import { paintIcons, SvgIcons, watchLook } from "./svgIcons.ts";
 import { iconSamples, savedDrawing } from "./iconPreview.ts";
 import { glyph } from "./icon.ts";
 import { messageMenu } from "./messageMenu.ts";
@@ -26,12 +27,21 @@ import { toast, toastRegion } from "./toast.ts";
 const palette = ["bg", "surface", "surface-2", "text", "muted", "line", "control-line", "brand", "brand-soft", "danger", "primary"];
 const sizes = ["space-s", "space-m", "space-l", "space-xl", "control-s", "control", "button-icon", "button-icon-alone", "compose-row", "radius-s", "radius-m", "radius-l"];
 
+// CLI-229 to CLI-236: how the chat shows the SVGs of a bot. Drawn for this page.
+const line = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>';
+const logo = '<svg viewBox="0 0 24 24"><path fill="#e9a23b" d="M3 9h18l-2 12H5z"/><path fill="none" stroke="#0b7a61" stroke-width="2" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const plain = '<svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.6L18.4 22 12 17.8 5.6 22l1.7-7.8L2 9.6 9 9z"/></svg>';
+
 function start(): void {
   const language = new Language(document.documentElement, localStorage);
   const theme = new Theme(document.documentElement, localStorage, matchMedia("(prefers-color-scheme: dark)").matches,
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
   const t = language.t.bind(language);
   const word = (en: string, fa: string) => language.current === "fa" ? fa : en;
+
+  const icons = new SvgIcons(), faces = new Map<HTMLElement, DrawnLabel>();
+  const paint = () => paintIcons(icons, faces, () => {});
+  watchLook(paint);
 
   function render(): void {
     const title = word("Design system", "سیستم طراحی");
@@ -51,12 +61,10 @@ function start(): void {
     const section = (name: string, ...content: HTMLElement[]) =>
       h("section", { class: "gallery-section" }, h("h2", {}, name), ...content);
 
-    const key = (alone: boolean) => {
-      const text = alone ? t("save") : t("appName");
+    faces.clear();
+    const key = (text: string, svg: string, icon_only = false) => {
       const control = h("button", { type: "button", dir: "auto", onclick: notify }, text);
-      const image = new Image();
-      image.onload = () => buttonFace(control, { text, icon_only: alone }, { image, tint: alone });
-      image.src = "/icons/icon-192.png";
+      faces.set(control, { text, svg, icon_only });
       return control;
     };
     const swatches = palette.map(token => {
@@ -107,7 +115,9 @@ function start(): void {
           itemMenu.element),
         section(t("buttonIcons"), ...[true, false].map(tint => h("div", { class: "row icon-row" },
           iconSamples(savedDrawing("/icons/icon-192.png"), tint), t(tint ? "buttonIconTint" : "buttonIconOwn"))),
-          h("div", { class: "row inline" }, key(false), key(true))),
+          h("div", { class: "row inline with-icons" }, key(word("Text colour", "رنگ متن"), line), key(word("Own colours", "رنگ خودش"), logo),
+            key(word("No colour", "بی‌رنگ"), plain)),
+          h("div", { class: "row inline with-icons" }, key(t("save"), line, true), key(word("Broken icon", "آیکن خراب"), "<svg><path", true))),
         section(word("Fields and states", "فیلدها و حالت‌ها"),
           settingRow(word("Workspace", "فضای کار"), word("The name shown in lists", "نامی که در فهرست‌ها دیده می‌شود"),
             field(normal.id, t("name"), normal)),
@@ -154,6 +164,7 @@ function start(): void {
             smallButton(word("Information", "اطلاع‌رسانی"), () => toast(word("Example notice.", "اعلان نمونه."), "info")),
             smallButton(word("Error", "خطا"), () => toast(word("Example failed.", "نمونه ناموفق بود."), "error"))))),
       ), toastRegion(), supportLauncher(t, notify));
+    paint();
   }
 
   keepMenusInside();
