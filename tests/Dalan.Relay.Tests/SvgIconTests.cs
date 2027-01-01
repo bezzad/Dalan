@@ -702,7 +702,7 @@ public class SvgIconTests(PostgresServer postgres)
     {
         await using var app = await RelayApp.StartAsync(postgres);
         var chat = await Chat.StartAsync(app);
-        var svg = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Icons", "refresh-cw.svg"), Cancel);
+        var svg = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Lucide", "refresh-cw.svg"), Cancel);
 
         var sent = await SendAsync(chat, new { text = "Menu", inline_keyboard = Row(Button(svg, "r", "Refresh")) });
 

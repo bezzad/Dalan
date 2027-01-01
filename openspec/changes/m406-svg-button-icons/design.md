@@ -126,7 +126,7 @@ Counted with the start values (100 messages in a page, 200 kept in a chat, 30 ca
 
 | Part | Usual bot: 12 Lucide icons on each message | Worst: 256 KB on each message | Decision |
 |---|---|---|---|
-| Request body | 6 KB | Kestrel takes 28 MB. 100 buttons with one 64 KB SVG written out are 6.4 MB | Enough. `icons` makes it small. One form field may have 4 MB; over that is a 400 |
+| Request body | 6 KB | Kestrel takes 28 MB. 100 buttons with one 64 KB SVG written out are 6.4 MB | Enough. `icons` makes it small. A field of a urlencoded form may have 4 MB; over that is a 400. ASP.NET has no such limit for a multipart field, only for the body |
 | Rate limits | no change | 7.5 MB/s from one bot | Enough: a bot may send files of 20 MB at the same rate today |
 | Page of history | 0.6 MB | 25 MB in one answer, twice that in memory | **Added**: REL-86, at most 2 MB a page |
 | Answer on the wire | 0.6 MB for the same 12 pictures 100 times | 2 MB | **Added**: REL-87, compression of this one answer |

@@ -60,6 +60,8 @@ public static class RelayService
         services.AddSingleton<FileStore>();
         services.AddSingleton<UserFiles>();
         services.AddDataProtection();
+        // REL-87: only the means to compress one answer (CompressedJson); there is no middleware.
+        services.AddResponseCompression();
         services.AddSingleton<FileView>();
         services.AddSingleton<IFileViewHost>(provider => provider.GetRequiredService<FileView>());
         services.AddSingleton<FileSweeper>();

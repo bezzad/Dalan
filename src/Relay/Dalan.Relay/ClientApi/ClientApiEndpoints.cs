@@ -1,3 +1,4 @@
+using System.Data;
 using Dalan.Relay.BotApi;
 using Dalan.Relay.Bots;
 using Dalan.Relay.Buttons;
@@ -312,17 +313,34 @@ internal static class ClientApiEndpoints
         await using var db = await dbFactory.CreateDbContextAsync(http.RequestAborted);
         var chat = db.Messages.AsNoTracking().Where(m => m.BotId == botId && m.UserId == userId);
         if (before is not null) chat = chat.Where(m => m.Seq < before);
+        var end = before ?? long.MaxValue;
 
         List<Message> page;
-        if (after is not null)
+        bool more;
+        // REL-86: first the sizes, so the server never holds more than one page. Both reads see the same messages.
+        await using (await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, http.RequestAborted))
         {
-            // Sync: the oldest changes after the version the client has, so it can ask again for the rest.
-            page = await chat.Where(m => m.Version > after).OrderBy(m => m.Version).Take(take).ToListAsync(http.RequestAborted);
-        }
-        else
-        {
-            page = await chat.OrderByDescending(m => m.Seq).Take(take).ToListAsync(http.RequestAborted);
-            page.Reverse();
+            var sizes = await (after is not null
+                ? db.Database.SqlQuery<int>($"""
+                    SELECT octet_length(content::text) AS "Value" FROM relay.messages
+                    WHERE bot_id = {botId} AND user_id = {userId} AND version > {after} AND seq < {end} ORDER BY version LIMIT {take}
+                    """)
+                : db.Database.SqlQuery<int>($"""
+                    SELECT octet_length(content::text) AS "Value" FROM relay.messages
+                    WHERE bot_id = {botId} AND user_id = {userId} AND seq < {end} ORDER BY seq DESC LIMIT {take}
+                    """)).ToListAsync(http.RequestAborted);
+            var fitting = CountFitting(sizes, options.CurrentValue.MaxSyncPageKb * 1024L);
+            more = fitting < sizes.Count;
+            if (after is not null)
+            {
+                // Sync: the oldest changes after the version the client has, so it can ask again for the rest.
+                page = await chat.Where(m => m.Version > after).OrderBy(m => m.Version).Take(fitting).ToListAsync(http.RequestAborted);
+            }
+            else
+            {
+                page = await chat.OrderByDescending(m => m.Seq).Take(fitting).ToListAsync(http.RequestAborted);
+                page.Reverse();
+            }
         }
 
         // The pinned message may be older than the page, so it comes on its own.
@@ -335,8 +353,17 @@ internal static class ClientApiEndpoints
                 (SELECT last_seq + 1 FROM relay.memberships WHERE bot_id = {botId} AND user_id = {userId}),
                 1) AS "Value"
             """).ToListAsync(http.RequestAborted);
-        return ApiJson.Ok(new MessagesResponse(
-            page.Select(ChatMessageJson.Of), pinned is null ? null : ChatMessageJson.Of(pinned), oldest[0]));
+        return new CompressedJson<MessagesResponse>(new MessagesResponse(
+            page.Select(ChatMessageJson.Of), pinned is null ? null : ChatMessageJson.Of(pinned), oldest[0], more ? true : null));
+    }
+
+    /// <summary>REL-86: how many of these sizes fit together, and at least one: a message over the limit is a page of its own.</summary>
+    private static int CountFitting(List<int> sizes, long limit)
+    {
+        var count = 0;
+        var total = 0L;
+        while (count < sizes.Count && (count == 0 || total + sizes[count] <= limit)) total += sizes[count++];
+        return count;
     }
 
     internal static IResult BotNotFound() => ApiJson.Error(StatusCodes.Status404NotFound, "bot_not_found",

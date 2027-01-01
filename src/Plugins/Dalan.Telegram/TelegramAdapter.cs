@@ -147,7 +147,7 @@ public static class TelegramAdapter
         {
             // A chat is one user, so chat_id is the user's id. A channel name can never be one.
             if (parameters.Number("chat_id") is not { } userId) return TelegramJson.BadRequest("chat not found");
-            if (ReplyMarkup.Read(parameters, out var keyboard, out var inline, out var keyboardOptions) is { } problem) return TelegramJson.BadRequest(problem);
+            if (ReplyMarkup.Read(parameters, out var keyboard, out var inline, out var keyboardOptions, out var icons) is { } problem) return TelegramJson.BadRequest(problem);
 
             // REL-50: the length is only a label; a negative or broken value is dropped.
             var duration = parameters.Number("duration") is >= 0 and <= int.MaxValue and var seconds ? (int)seconds : (int?)null;
@@ -168,7 +168,7 @@ public static class TelegramAdapter
                 return TelegramJson.BadRequest(formatProblem);
             if (ReplyParameters(out var replyTo, out var withoutReply) is { } replyProblem) return TelegramJson.BadRequest(replyProblem);
 
-            var outgoing = new OutgoingMessage(text ?? "", keyboard, inline, file, keyboardOptions, entities, replyTo, withoutReply);
+            var outgoing = new OutgoingMessage(text ?? "", keyboard, inline, file, keyboardOptions, entities, replyTo, withoutReply, icons);
             var (error, message) = await gateway.SendAsync(bot.Id, userId, outgoing, cancellationToken);
             return error == BotError.None ? TelegramJson.Ok(MessageJson.Sent(bot, message!)) : await FailAsync(error, userId, "send", file is not null);
         }
@@ -179,7 +179,7 @@ public static class TelegramAdapter
             if (parameters.Has("inline_message_id")) return TelegramJson.BadRequest("inline messages are not supported by Dalan");
             if (parameters.Number("chat_id") is not { } userId) return TelegramJson.BadRequest("chat not found");
             if (parameters.Number("message_id") is not { } messageId) return TelegramJson.BadRequest("message to edit not found");
-            if (ReplyMarkup.ReadInline(parameters, out var inline) is { } problem) return TelegramJson.BadRequest(problem);
+            if (ReplyMarkup.ReadInline(parameters, out var inline, out var icons) is { } problem) return TelegramJson.BadRequest(problem);
 
             string? text = null;
             List<TextEntity>? entities = null;
@@ -187,7 +187,7 @@ public static class TelegramAdapter
                 return TelegramJson.BadRequest(formatProblem);
 
             // A missing caption removes it, as in Telegram; editMessageText always has a text.
-            var edit = new MessageEdit(part is null ? null : text ?? "", entities, inline, part ?? EditPart.Any);
+            var edit = new MessageEdit(part is null ? null : text ?? "", entities, inline, part ?? EditPart.Any, icons);
             var (error, message) = await gateway.EditAsync(bot.Id, userId, messageId, edit, cancellationToken);
             return error == BotError.None ? TelegramJson.Ok(MessageJson.Sent(bot, message!)) : await FailAsync(error, userId, "edit", part == EditPart.Caption);
         }
@@ -473,7 +473,7 @@ public static class TelegramAdapter
                 : ErrorOf(error, action, withFile);
 
         /// <summary>Telegram's own error texts, so bots that match on them keep working.</summary>
-        private static IResult ErrorOf(BotError error, string action, bool withFile) => error switch
+        private IResult ErrorOf(BotError error, string action, bool withFile) => error switch
         {
             BotError.TextEmpty => TelegramJson.BadRequest("message text is empty"),
             BotError.TextTooLong when action == "answer" => TelegramJson.BadRequest("text is too long"),
@@ -481,6 +481,11 @@ public static class TelegramAdapter
             BotError.BadKeyboard => TelegramJson.BadRequest(
                 "the keyboard has too many buttons, a button text is empty or too long, a button style is not success, danger or primary, " +
                 "or an inline button has not exactly one of callback_data, an http(s) url and a switch_inline_query"),
+            BotError.BadIcon => TelegramJson.BadRequest(
+                "icon takes the text of the SVG file (it starts with '<') or a key of icons (at most 64 characters), it can't be empty, " +
+                "and icon_only needs an icon"),
+            BotError.IconTooBig => TelegramJson.BadRequest($"icon is too big: at most {gateway.MaxIconSvgKb} KB"),
+            BotError.IconsTooBig => TelegramJson.BadRequest($"icons are too big: at most {gateway.MaxMessageIconsKb} KB in one message"),
             BotError.MessageNotFound => TelegramJson.BadRequest($"message to {action} not found"),
             BotError.NotEditable => TelegramJson.BadRequest("message can't be edited"),
             BotError.NoText => TelegramJson.BadRequest("there is no text in the message to edit"),

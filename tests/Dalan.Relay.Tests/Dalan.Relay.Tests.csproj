@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />
-    <Content Include="Icons/*.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Icons/*.svg;Lucide/*.svg" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />

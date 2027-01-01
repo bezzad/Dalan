@@ -11,6 +11,12 @@ public interface IBotGateway
     /// <summary>The biggest file a bot may upload, in bytes (REL-27). A door lets a request body be this big.</summary>
     long MaxUploadBytes { get; }
 
+    /// <summary>REL-83: the most KB of one SVG on a button, for the error text of a door.</summary>
+    int MaxIconSvgKb { get; }
+
+    /// <summary>REL-83: the most KB of all the SVGs of one call together.</summary>
+    int MaxMessageIconsKb { get; }
+
     /// <summary>
     /// Checks the token (REL-04), records the call in the access log (ADM-01), then checks the call limit of that bot (SEC-01).
     /// Call it once for each bot call, with the address and port of the connection as they are (<c>HttpContext.Connection</c>).

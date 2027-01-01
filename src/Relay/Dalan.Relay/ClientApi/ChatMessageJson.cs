@@ -23,7 +23,9 @@ public sealed record ChatMessageJson(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReplyJson? ReplyTo = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Received = null,
     // REL-75: this stub and every message before it are gone. Only in the answer to a clear and in its event (LIVE-02).
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Cleared = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Cleared = null,
+    // REL-82: the SVGs of the buttons, by the keys on them.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? Icons = null)
 {
     public static ChatMessageJson Of(Message message) => new(
         message.Seq,
@@ -44,7 +46,8 @@ public sealed record ChatMessageJson(
             ? ReplyJson.Of(reply.ToBot(message.UserId)) with { Deleted = reply.IsGone() ? true : null }
             : null,
         // REL-63: the bot got it; the client shows two ticks (CLI-152).
-        message.Delivery is DeliveryState.Received or DeliveryState.Delivered && !message.Deleted ? true : null);
+        message.Delivery is DeliveryState.Received or DeliveryState.Delivered && !message.Deleted ? true : null,
+        Icons: message.Content.IconsByKey());
 }
 
 /// <summary>REL-53: one formatted part of a text. <see cref="Table"/> only on a table (REL-68).</summary>
@@ -93,7 +96,7 @@ public sealed record ReplyJson(
         reply.Id, reply.FromBot ? "bot" : "user", reply.Text, reply.File is { } file ? FileJson.Of(file) : null, EntityJson.Of(reply.Entities));
 }
 
-/// <summary>REL-17: <see cref="Styles"/> has one style or null per button, in the shape of <c>reply_keyboard</c>.</summary>
+/// <summary>REL-17: <see cref="Styles"/> has one style or null per button, in the shape of <c>reply_keyboard</c>, and <see cref="Icons"/> one key (REL-79).</summary>
 public sealed record ReplyKeyboardOptionsJson(bool Persistent, bool Resize, bool OneTime,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<List<string?>>? Styles,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<List<string?>>? Icons,
@@ -113,8 +116,6 @@ public sealed record InlineButtonJson(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IconOnly = false)
 {
     public static InlineButtonJson Of(InlineButton button) => new(button.Text, button.CallbackData, button.Url, button.Style, button.SwitchQuery, button.Icon, button.IconOnly);
-
-    public InlineButton ToButton() => new(Text, CallbackData, Url, Style, SwitchQuery, Icon, IconOnly);
 }
 
 /// <summary>A file in a message: <see cref="Type"/> is the content type.</summary>

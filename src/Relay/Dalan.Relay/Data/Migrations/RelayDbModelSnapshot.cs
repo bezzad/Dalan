@@ -585,6 +585,29 @@ namespace Dalan.Relay.Data.Migrations
                                         .HasConstraintName("fk_messages_messages_message_content_message_id");
                                 });
 
+                            b1.OwnsMany("Dalan.Relay.Chats.MessageIcon", "Icons", b2 =>
+                                {
+                                    b2.Property<long>("MessageContentMessageId");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAdd();
+
+                                    b2.Property<string>("Key")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Svg")
+                                        .IsRequired();
+
+                                    b2.HasKey("MessageContentMessageId", "__synthesizedOrdinal")
+                                        .HasName("pk_messages");
+
+                                    b2.ToTable("messages", "relay");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("MessageContentMessageId")
+                                        .HasConstraintName("fk_messages_messages_message_content_message_id");
+                                });
+
                             b1.OwnsOne("Dalan.Relay.Chats.MessageReply", "ReplyTo", b2 =>
                                 {
                                     b2.Property<long>("MessageContentMessageId");
@@ -722,6 +745,8 @@ namespace Dalan.Relay.Data.Migrations
                             b1.Navigation("Entities");
 
                             b1.Navigation("File");
+
+                            b1.Navigation("Icons");
 
                             b1.Navigation("InlineKeyboard");
 

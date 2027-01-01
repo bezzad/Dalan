@@ -34,7 +34,49 @@ A user can delete one message or clear a chat. The chat stays and the bot can st
 
 A user message waits for the bot only a short time (`update_expiry_seconds` in {site}/api/public/settings); after that it is marked "not delivered". Keep the bot polling.
 
-## Named button icons (both bot APIs)
+## Your own SVG on a button (both bot APIs)
+
+Download an SVG (for example `refresh-cw.svg` from lucide.dev) into the project folder and send its text in `icon` of an inline or reply keyboard button. Only the bot token is needed: no upload, no access key, no name to register.
+
+curl (with jq):
+
+    jq -n --rawfile svg refresh-cw.svg --argjson user "$USER_ID" \
+      '{user_id: $user, text: "Menu", inline_keyboard: [[{text: "Refresh", icon: $svg, callback_data: "r"}]]}' |
+    curl -sS {api}/v1/messages -H "Authorization: Bearer $BOT_TOKEN" -H "Content-Type: application/json" --data-binary @-
+
+Python:
+
+    import json, os, pathlib, urllib.request
+
+    svg = pathlib.Path("refresh-cw.svg").read_text("utf-8")
+    body = {"user_id": int(os.environ["USER_ID"]), "text": "Menu",
+            "inline_keyboard": [[{"text": "Refresh", "icon": svg, "callback_data": "r"}]]}
+    request = urllib.request.Request("{api}/v1/messages", json.dumps(body).encode(),
+                                     {"Authorization": "Bearer " + os.environ["BOT_TOKEN"], "Content-Type": "application/json"})
+    print(urllib.request.urlopen(request).read().decode())
+
+Telegram-compatible API (send a JSON body, never the address: an address has no room for an SVG):
+
+    jq -n --rawfile svg refresh-cw.svg --argjson user "$USER_ID" \
+      '{chat_id: $user, text: "Menu", reply_markup: {inline_keyboard: [[{text: "Refresh", icon: $svg, callback_data: "r"}]]}}' |
+    curl -sS "{api}/bot$BOT_TOKEN/sendMessage" -H "Content-Type: application/json" --data-binary @-
+
+Many buttons with the same icon: write it once in `icons` and give its key (at most 64 characters) on the buttons. In the core API `icons` is beside `text` and serves both keyboards; in the Telegram-compatible API it is inside `reply_markup`:
+
+    {"user_id":5,"text":"Menu","icons":{"r":"<svg ...>...</svg>"},"inline_keyboard":[[{"text":"Refresh","icon":"r","callback_data":"r"}]],"reply_keyboard":[[{"text":"Refresh","icon":"r","icon_only":true},"Help"]]}
+    {"chat_id":5,"text":"Menu","reply_markup":{"icons":{"r":"<svg ...>...</svg>"},"keyboard":[[{"text":"Refresh","icon":"r"},"Help"]]}}
+
+- `icon_only:true` shows only the icon. Always send `text` too: it is the button's name for screen readers, the text when the icon cannot be shown, and what a reply button sends.
+- `currentColor` in the SVG takes the colour of the button's text, in light and dark. Other colours stay as they are.
+- Answers, updates and callbacks have keys on the buttons and one `icons` object with each different SVG once. You can send both back as they came.
+- An edit replaces the inline buttons with their icons, so send the icons again. The icons of the reply keyboard stay.
+- Limits: 64 KB for one SVG (`icon_too_big`) and 256 KB for the different SVGs of one call (`icons_too_big`).
+- A key with no SVG in `icons` is no error: the button shows its text.
+- These are Dalan extensions. Use raw JSON if your Telegram library drops them.
+
+## Named button icons (old way, going away)
+
+This still works for bots that use it, but it will be removed. In a new bot send the SVG itself (above).
 
 Send these examples as JSON. Use a bot token for sending and a builder access key for uploading.
 
@@ -47,7 +89,7 @@ Telegram-compatible `sendMessage` with either kind of `reply_markup`:
     {"chat_id":5,"text":"Menu","reply_markup":{"inline_keyboard":[[{"text":"Refresh","callback_data":"r","icon":"refresh","icon_only":true}]]}}
     {"chat_id":5,"text":"Menu","reply_markup":{"keyboard":[[{"text":"Pull Requests","icon":"github"},"Help"]]}}
 
-`icon` names a picture of this bot. `icon_only` defaults to false. Keep `text` even with `icon_only:true` for accessibility, missing pictures and the exact message a reply sends. Inline actions stay the same. You can edit just an inline icon. Unknown names are accepted and fall back to text. A malformed name or `icon_only:true` without a name gives 400. These are Dalan extensions. Use raw JSON if your library drops them. Telegram's `icon_custom_emoji_id` is ignored.
+`icon` names a picture of this bot. `icon_only` defaults to false. Keep `text` even with `icon_only:true` for accessibility, missing pictures and the exact message a reply sends. Inline actions stay the same. You can edit just an inline icon. Unknown names are accepted and fall back to text. A text over 64 characters that is no SVG, or `icon_only:true` without a name, gives 400. These are Dalan extensions. Use raw JSON if your library drops them. Telegram's `icon_custom_emoji_id` is ignored.
 
 Inline buttons retain these fields in responses and callbacks. The core reply keyboard returns rows of texts and, in `reply_keyboard_options`, matching rows such as `"icons":[["refresh",null]],"icon_only":[[true,false]]`. Unused fields are omitted. Messages store names, so replacement affects old buttons and renaming or deleting leaves the old text.
 
@@ -93,7 +135,7 @@ Base {site}, header `Authorization: Bearer <access key>`:
 - `GET /api/builder/bots/<id>`: one bot with `online`, `slow` (it answers late) and `last_seen`
 - `PUT /api/builder/bots/<id>/icon` with the image as the body (PNG, JPEG or WebP, small): sets the icon; `DELETE` removes it. `GET /api/bots/<id>/icon` shows it to anyone (use `?v=<icon_version>` for caching)
 
-Button icons use `/api/builder/bots/<id>/button-icons`. The owner or an authorized admin can use a session or builder key. Names are unique within a bot, 1–32 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit.
+Named button icons (old way, going away: send the SVG itself in the message) use `/api/builder/bots/<id>/button-icons`. The owner or an authorized admin can use a session or builder key. Names are unique within a bot, 1–32 lowercase ASCII letters, digits, underscores or hyphens, starting with a letter or digit.
 
 - GET lists `version`, `max`, `max_kb` and `icons` with `name`, `tint`, `url`, `updated_at`. Defaults are 50 icons and 50 KB per file.
 - PUT `/github` with the raw SVG or PNG body adds an icon (201). Use `?tint=false` for original colours. By default the picture follows the button text colour. PUT `/github?replace=true` replaces its picture (200) and keeps the tint unless specified.
