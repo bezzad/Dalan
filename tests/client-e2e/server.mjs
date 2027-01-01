@@ -17,6 +17,8 @@ const dist = join(uiRoot, "client/dist");
 const appPort = Number(process.env.APP_PORT ?? 4173);
 const viewPort = Number(process.env.VIEW_PORT ?? 4174);
 const appOrigin = `http://localhost:${appPort}`;
+// SEC-04: the page's real CSP, read from the host's own source.
+const pageCsp = /const string policy = "([^"]+)"/.exec(readFileSync(join(uiRoot, "src/Dalan.Host/SecurityHeaders.cs"), "utf8"))[1];
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 
 // CLI-101, CLI-102: the answers of the app's /api calls for its own pages: a logged-in builder with no key and no site.
@@ -444,7 +446,7 @@ createServer((request, response) => {
   // SEC-04: the icon editor's page has the app's own CSP (with its inline test script), so a blob: or data: picture fails here too.
   const csp = path === "/cropper.html" ? { "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" } : {};
   if (path === "/speech-worker.js") csp["Content-Security-Policy"] = "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'";
-  if (path === "/@mofidbot" || path === "/dashboard/bots/mofidbot") csp["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  if (path.startsWith("/@") || path === "/dashboard/bots/mofidbot") csp["Content-Security-Policy"] = pageCsp;
   response.writeHead(unavailable ? 404 : 200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", ...csp }).end(readFileSync(file));
 }).listen(appPort, "localhost");
 
