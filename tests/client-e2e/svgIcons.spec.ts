@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { ChatServer } from "./chat-fixture";
-import { area, count, difference, file, green, iconServer, key, openIcons, pixels, setIcons, svg, textColour, written } from "./svgIcons-fixture";
+import { area, count, difference, file, green, iconServer, key, openIcons, pixels, sampleIcons, sampleServer, setIcons, svg, textColour, written } from "./svgIcons-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -15,6 +15,20 @@ const warnings = (page: Page) => {
   return lines;
 };
 const shown = (page: Page, number: number) => expect(page.locator(".messages .button-icon")).toHaveCount(number);
+
+// WebKit reports style-src-attr even for a detached SVG with a style attribute.
+// Exercise the chat's actual reader, with the same policy as the standalone picture test.
+test("SEC-04 CLI-232 a chat icon with both kinds of style causes no CSP violation", async ({ page }) => {
+  await page.addInitScript(() => {
+    const reports: string[] = (window as any).iconReports = [];
+    document.addEventListener("securitypolicyviolation", event => reports.push(event.effectiveDirective));
+  });
+  const art = svg('<style>.a{fill:#00a050}</style><rect class="a" width="24" height="24" style="stroke:none"/>');
+  await openIcons(page, iconServer({ styled: art }));
+  await shown(page, 1);
+  expect(count(await pixels(page, key(page, "styled").locator("img")), greenRgb)).toBeGreaterThan(300);
+  expect(await page.evaluate(() => (window as any).iconReports)).toEqual([]);
+});
 
 test.describe("any usual file", () => {
   const sets = ["lucide-refresh-cw", "tabler-star", "bootstrap-heart-fill", "material-search", "heroicons-bell", "simple-github"];
@@ -564,3 +578,49 @@ test("CLI-236 an icon that moves stands still when the visitor asks for reduced 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   for (const name of Object.keys(icons)) await moves(name);
 });
+
+for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"]) {
+  test(`CLI-184 CLI-229 SVG chat icon centres, equal cells and direction (${lang}, ${theme})`, async ({ page }) => {
+    await sampleServer(lang).attach(page, false);
+    await page.context().addCookies([{ name: "live", value: "1", url: "http://localhost:4173" }]);
+    await page.addInitScript(({ lang, theme }) => {
+      localStorage.setItem("dalan.lang", lang);
+      localStorage.setItem("dalan.theme", theme);
+    }, { lang, theme });
+    await page.goto("/@mofidbot");
+    await expect(page.locator(".button-icon")).toHaveCount(sampleIcons);
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      const issues = await page.locator(".row.keys, .row.inline").evaluateAll(rows => {
+        const errors: string[] = [];
+        for (const row of rows) {
+          const first = row.firstElementChild!.getBoundingClientRect();
+          for (const button of row.children) {
+            const box = button.getBoundingClientRect();
+            const check = (ok: boolean, what: string) => { if (!ok) errors.push(what + " " + button.outerHTML); };
+            check(Math.abs(box.width - first.width) <= 1 && Math.abs(box.height - first.height) <= 1, "equal");
+            check(button.scrollWidth <= button.clientWidth + 1, "overflow");
+            const icon = button.querySelector(".button-icon");
+            if (!icon) continue;
+            const glyph = icon.getBoundingClientRect(), style = getComputedStyle(icon);
+            check(Math.abs(glyph.top + glyph.height / 2 - box.top - box.height / 2) <= 1, "centre");
+            check(style.transform === "none", "mirror");
+            const label = button.querySelector(".button-label");
+            check(glyph.width === (label ? 20 : 24), "size");
+            if (!label) continue;
+            const text = label.getBoundingClientRect();
+            check(Math.abs(text.top + text.height / 2 - box.top - box.height / 2) <= 1, "label centre");
+            const gap = /[آ-ی]/.test(label.textContent!) ? glyph.left - text.right : text.left - glyph.right;
+            check(Math.abs(gap - 8) <= 1, "start");
+          }
+        }
+        return errors;
+      });
+      expect(issues, String(width)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(page.locator(".inline .button-icon").first()).toBeVisible();
+  });
+}
