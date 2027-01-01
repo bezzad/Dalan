@@ -304,7 +304,8 @@ internal static class BotApiEndpoints
         rows = given?.ConvertAll(row => row?.ConvertAll(button =>
         {
             if (button is null) return null!;
-            problem ??= IconFields.ReadButton(button.Icon, button.IconOnly, out var icon, out var only);
+            var iconProblem = IconFields.ReadButton(button.Icon, button.IconOnly, out var icon, out var only);
+            problem ??= iconProblem;
             return new InlineButton(button.Text, button.CallbackData, button.Url, button.Style, button.SwitchQuery, icon, only);
         })!);
         return problem;

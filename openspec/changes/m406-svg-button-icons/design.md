@@ -133,7 +133,7 @@ Counted with the start values (100 messages in a page, 200 kept in a chat, 30 ca
 | Live stream | 6 KB an event | 100 waiting events are 25 MB for one slow reader, then LIVE-08 cuts it | Enough |
 | Outbox | the row lives for a moment | 256 KB a row, 100 rows a round | Enough |
 | Database | 1.2 MB a chat before PostgreSQL compresses it | 50 MB a chat after each hourly sweep, more between two | Enough, see "Not added". `HistoryMessages`, `HistoryDays` and the two size limits are the handles |
-| Queue of a bot | a press carries the message | one waiting update per user (Q-04) | Enough |
+| Queue of a bot | a press carries the message | one waiting update per user (Q-04), and at most `MaxUpdatesPerPoll` (100) that the bot read and did not confirm: 25 MB in one answer, as in a history page before REL-86 | Enough: only an approved builder can do it, and only with its own bot; files move more today |
 | Push | none | none | Nothing |
 
 - **Page**: the sizes are asked from PostgreSQL first (`octet_length(content::text)` in the order of the page), then only the rows that fit are read, so a big

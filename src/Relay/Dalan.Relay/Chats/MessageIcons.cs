@@ -20,6 +20,13 @@ internal static class MessageIcons
     /// <summary>The form of a key, no limit to tune (design of m406, section 2). A longer text with no SVG is always a mistake, like an address.</summary>
     private const int MaxKeyLength = 64;
 
+    /// <summary>
+    /// The "icons" of a call as the other methods take them: no spaces around an SVG. Once for each call, because a hundred buttons may
+    /// name one entry and a body may hold megabytes of spaces.
+    /// </summary>
+    public static Dictionary<string, string>? Trimmed(IReadOnlyDictionary<string, string>? icons) =>
+        icons?.ToDictionary(icon => icon.Key, icon => Trim(icon.Value), StringComparer.Ordinal);
+
     /// <summary>Checks the icons the buttons of one call use. The keyboards have the right shape already.</summary>
     public static ChatError Check(
         KeyboardOptions? reply, List<List<InlineButton>>? inline, IReadOnlyDictionary<string, string>? icons, RelayOptions limits)
@@ -110,7 +117,7 @@ internal static class MessageIcons
     private static (string Name, string? Svg) Resolve(string icon, IReadOnlyDictionary<string, string>? icons)
     {
         var name = Trim(icon);
-        return (name, IsSvg(name) ? name : icons is not null && icons.TryGetValue(name, out var svg) ? Trim(svg) : null);
+        return (name, IsSvg(name) ? name : icons is not null && icons.TryGetValue(name, out var svg) ? svg : null);
     }
 
     private static bool IsSvg(string text) => text.StartsWith('<');

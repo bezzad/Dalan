@@ -132,7 +132,8 @@ public sealed class ChatService(
     {
         if (CheckText(outgoing.Text, outgoing.File is not null) is var error and not ChatError.None) return (error, null);
         if (!IsValid(outgoing.ReplyKeyboard, outgoing.ReplyOptions) || !IsValid(outgoing.InlineKeyboard)) return (ChatError.BadKeyboard, null);
-        error = MessageIcons.Check(outgoing.ReplyOptions, outgoing.InlineKeyboard, outgoing.Icons, options.CurrentValue);
+        var icons = MessageIcons.Trimmed(outgoing.Icons);
+        error = MessageIcons.Check(outgoing.ReplyOptions, outgoing.InlineKeyboard, icons, options.CurrentValue);
         if (error != ChatError.None) return (error, null);
         if (!TextEntities.TryCheck(outgoing.Entities, outgoing.Text, options.CurrentValue, out var entities)) return (ChatError.BadEntities, null);
 
@@ -164,7 +165,7 @@ public sealed class ChatService(
             File = file is null ? null : MessageFile.Of(file),
             Entities = entities,
         };
-        MessageIcons.Keep(content, outgoing.Icons, outgoing.Icons);
+        MessageIcons.Keep(content, icons, icons);
         (error, var message) = await SaveAsync(
             db => db.Database.SqlQuery<long>($"""
                 UPDATE relay.memberships SET last_seq = last_seq + 1
@@ -194,7 +195,8 @@ public sealed class ChatService(
     {
         var text = edit.Text;
         if (!IsValid(edit.InlineKeyboard)) return (ChatError.BadKeyboard, null);
-        var iconError = MessageIcons.Check(null, edit.InlineKeyboard, edit.Icons, options.CurrentValue);
+        var icons = MessageIcons.Trimmed(edit.Icons);
+        var iconError = MessageIcons.Check(null, edit.InlineKeyboard, icons, options.CurrentValue);
         if (iconError != ChatError.None) return (iconError, null);
         List<MessageEntity>? entities = null;
         if (text is not null && !TextEntities.TryCheck(edit.Entities, text, options.CurrentValue, out entities)) return (ChatError.BadEntities, null);
@@ -221,14 +223,14 @@ public sealed class ChatService(
             var oldIcons = edited.Content.IconsByKey();
             // REL-85: what the buttons show counts, not the keys.
             if (newText == edited.Content.Text && Same(newEntities, edited.Content.Entities)
-                && Same(MessageIcons.Drawn(keyboard, edit.Icons), MessageIcons.Drawn(edited.Content.InlineKeyboard, oldIcons)))
+                && Same(MessageIcons.Drawn(keyboard, icons), MessageIcons.Drawn(edited.Content.InlineKeyboard, oldIcons)))
                 return (ChatError.NotModified, []);
 
             var content = edited.Content.Copy();
             content.Text = newText;
             content.InlineKeyboard = keyboard;
             content.Entities = newEntities;
-            MessageIcons.Keep(content, oldIcons, edit.Icons);
+            MessageIcons.Keep(content, oldIcons, icons);
             edited.Content = content;
             edited.EditedAt = time.GetUtcNow();
             return (ChatError.None, [edited]);
