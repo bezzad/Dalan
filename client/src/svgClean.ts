@@ -268,7 +268,20 @@ function countDrawn(root: Element, rules: Rule[]): number {
 
 /** Step 6: a size in plain numbers or in one unit, as the numbers of a viewBox. */
 function addViewBox(root: Element): void {
-  if (root.hasAttribute("viewBox")) return;
+  if (root.hasAttribute("viewBox")) {
+    // When the file supplies only an aspect ratio, WebKit can round the short
+    // edge down in object-fit and then fit the viewBox a second time. Give the
+    // SVG a square viewport so its own xMidYMid meet does the fitting once.
+    if (!root.hasAttribute("width") && !root.hasAttribute("height") && !root.hasAttribute("preserveAspectRatio")) {
+      const { width, height } = (root as SVGSVGElement).viewBox.baseVal;
+      if (width > 0 && height > 0 && width !== height) {
+        const side = String(Math.max(width, height));
+        root.setAttribute("width", side);
+        root.setAttribute("height", side);
+      }
+    }
+    return;
+  }
   const pixels: Record<string, number> = { "": 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 9.6 / 2.54, em: 16, rem: 16 };
   const size = (name: string) => /^\s*(\d*\.?\d+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(root.getAttribute(name) ?? "");
   const width = size("width"), height = size("height");

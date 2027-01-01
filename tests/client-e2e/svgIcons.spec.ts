@@ -19,14 +19,35 @@ const shown = (page: Page, number: number) => expect(page.locator(".messages .bu
 // WebKit reports style-src-attr even for a detached SVG with a style attribute.
 // Exercise the chat's actual reader, with the same policy as the standalone picture test.
 test("SEC-04 CLI-232 a chat icon with both kinds of style causes no CSP violation", async ({ page }) => {
-  await page.addInitScript(() => {
+  // Observe a live edit after startup. Read pixels directly, so screenshot tooling
+  // cannot inject its own style sheet while CSP violations are being collected.
+  const server = iconServer({ styled: svg('<rect width="24" height="24" fill="red"/>') });
+  await openIcons(page, server);
+  await shown(page, 1);
+  await page.evaluate(() => {
     const reports: string[] = (window as any).iconReports = [];
-    document.addEventListener("securitypolicyviolation", event => reports.push(event.effectiveDirective));
+    document.addEventListener("securitypolicyviolation", event => reports.push(
+      event.effectiveDirective + " " + event.sourceFile + " " + event.lineNumber));
   });
   const art = svg('<style>.a{fill:#00a050}</style><rect class="a" width="24" height="24" style="stroke:none"/>');
-  await openIcons(page, iconServer({ styled: art }));
-  await shown(page, 1);
-  expect(count(await pixels(page, key(page, "styled").locator("img")), greenRgb)).toBeGreaterThan(300);
+  server.messages[4] = { ...server.messages[4]!, icons: { styled: art }, version: 50 };
+  server.live(server.messages[4]);
+  const button = key(page, "styled");
+  await expect.poll(() => written(button)).toContain("<style>");
+  const greenPixels = await button.locator("img").evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 20;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0, 20, 20);
+    const { data } = context.getImageData(0, 0, 20, 20);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] === 0 && data[i + 1] === 160 && data[i + 2] === 80 && data[i + 3] === 255) count++;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return count;
+  });
+  expect(greenPixels).toBeGreaterThan(300);
   expect(await page.evaluate(() => (window as any).iconReports)).toEqual([]);
 });
 

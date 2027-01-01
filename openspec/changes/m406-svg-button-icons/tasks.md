@@ -19,7 +19,7 @@ Write the failing test of a rule first and tag it with its ID. Keep the line `St
 - [x] 2.5 Kept drawings with their limit, cleared at logout and at the end of a session (CLI-235)
 - [x] 2.6 `more` in open, older pages and sync (CLI-06)
 - [x] 2.7 Development gallery: `currentColor`, logo, no colour, broken, alone; docs/UI.md "Chat keyboard icons"
-- [ ] 2.8 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with forced colours and the alignment lines
+- [x] 2.8 Browser tests at 320px, 740 by 360 and desktop, in both languages and themes, with forced colours and the alignment lines
 - [ ] 2.9 PR, green checks and `ui-test` read, whole diff read, merge; the old uploaded icons still show on the live site
 
 ## 3. Removal (after parts 1 and 2 are live)
