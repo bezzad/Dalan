@@ -15,7 +15,7 @@ public static class SecurityHeaders
         app.Use((context, next) =>
         {
             var headers = context.Response.Headers;
-            const string policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+            const string policy = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
             headers.ContentSecurityPolicy = view.Origin is { } origin ? $"{policy}; frame-src {origin}" : policy;
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "same-origin";
