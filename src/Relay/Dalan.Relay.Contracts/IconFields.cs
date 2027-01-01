@@ -23,7 +23,7 @@ public static class IconFields
     public static string? ReadMap(JsonElement given, out Dictionary<string, string>? icons)
     {
         icons = null;
-        if (given.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) return null;
+        if (given.ValueKind == JsonValueKind.Undefined) return null;
 
         const string Problem = "'icons' must be a JSON object of keys to SVG texts, like {\"refresh\": \"<svg ...>\"}";
         if (given.ValueKind != JsonValueKind.Object) return Problem;
