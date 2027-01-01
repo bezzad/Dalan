@@ -192,13 +192,18 @@ test.describe("on the buttons", () => {
     await openIcons(page, server);
     const button = key(page, "Refresh");
     await expect(button.locator("img")).toBeVisible();
+    const original = await written(button);
     await button.focus();
     const edit = (change: object) => {
       server.messages[4] = { ...server.messages[4]!, ...change, version: server.messages[4]!.version + 10 };
       server.live(server.messages[4]);
     };
     edit({ icons: { r: svg('<path fill="#f00" d="M0 0h24v24H0z"/>') } });
-    await expect.poll(async () => count(await pixels(page, button.locator("img")), red)).toBeGreaterThan(300);
+    // The edit replaces the old image. A stream reconnect can also redraw the row during capture.
+    await expect.poll(() => written(button)).not.toBe(original);
+    await expect(async () => {
+      expect(count(await pixels(page, button.locator("img")), red)).toBeGreaterThan(300);
+    }).toPass({ timeout: 5000 });
     await expect(button).toBeFocused();
     edit({ icons: undefined, inline_keyboard: [[{ text: "Refresh", callback_data: "r" }]] });
     await expect(page.locator(".messages .button-icon")).toHaveCount(0);

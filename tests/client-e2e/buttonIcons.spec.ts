@@ -1,6 +1,7 @@
 // Rules: CLI-229, CLI-230, CLI-231
 import { expect, test, type Page } from "@playwright/test";
 import { iconChat, logo, picture, star } from "./buttonIcons-fixture";
+import { count, green, pixels, svg, textColour } from "./svgIcons-fixture";
 
 test.use({ serviceWorkers: "block" });
 
@@ -9,6 +10,30 @@ async function setup(page: Page) {
   await page.addInitScript(() => localStorage.setItem("dalan.lang", "en"));
   return iconChat(page, "en");
 }
+
+test("CLI-229 CLI-231 uploaded icons still show beside message SVGs on both keyboards", async ({ page }) => {
+  const server = await setup(page);
+  // Both names exist in the uploaded list. Each message overrides a different one.
+  server.messages[0]!.icons = { star: svg(green) };
+  server.messages[4]!.icons = { logo: svg(green) };
+  await page.goto("/@mofidbot");
+  const inline = page.locator(".inline .style-success .icon-mask");
+  const reply = page.locator(".keys button").first().locator("img.button-icon");
+  await expect(inline).toHaveCSS("mask-image", /000000\.png/);
+  await expect(reply).toHaveAttribute("src", logo.url);
+  for (const key of [page.locator(".inline a"), page.locator(".keys button").nth(1)]) {
+    const image = key.locator("img.button-icon");
+    await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml,/);
+    await expect.poll(async () => count(await pixels(page, image), [0, 160, 80])).toBeGreaterThan(100);
+  }
+  const ink = await textColour(inline);
+  await expect.poll(async () => count(await pixels(page, inline), ink)).toBeGreaterThan(10);
+  await expect.poll(async () => count(await pixels(page, reply), [20, 137, 97])).toBeGreaterThan(10);
+
+  // Compare the tested client with /sw.js on the live site without contacting it from CI.
+  const worker = await (await page.request.get("/sw.js")).text();
+  console.log("CLI-231 client build", /const BUILD = "([0-9a-f]{16})"/.exec(worker)?.[1]);
+});
 
 test("CLI-230 actions, names, focus, disabled buttons, busy size and legacy emoji", async ({ page }) => {
   const violations: string[] = [];
