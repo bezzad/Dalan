@@ -153,6 +153,7 @@ public class SvgIconTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "REL-82")]
+    [InlineData("null")]
     [InlineData("[]")]
     [InlineData("""{"r":7}""")]
     [InlineData("""{"r":""")]
@@ -456,6 +457,7 @@ public class SvgIconTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "REL-82")]
+    [InlineData("null")]
     [InlineData("[]")]
     [InlineData("\"<svg/>\"")]
     [InlineData("""{"r":"<svg/>","s":7}""")]
@@ -536,6 +538,12 @@ public class SvgIconTests(PostgresServer postgres)
         static object[] Different(int count, int kb) => [.. Enumerable.Range(0, count).Select(i => Button(SvgOfBytes(kb * 1024, $"{i}")))];
 
         var message = await RefusedAsync("icons_too_big", PostAsync(chat, new { inline_keyboard = Row(Different(5, 60)) }));
+        // Three full icons plus two halves and one extra byte across the two keyboards.
+        await RefusedAsync("icons_too_big", PostAsync(chat, new
+        {
+            inline_keyboard = Row([.. Different(3, 64), Button(SvgOfBytes(32 * 1024))]),
+            reply_keyboard = Row(new { text = "A", icon = SvgOfBytes((32 * 1024) + 1) }),
+        }));
         // Both keyboards of the call count together.
         await RefusedAsync("icons_too_big", PostAsync(chat, new
         {
@@ -547,6 +555,29 @@ public class SvgIconTests(PostgresServer postgres)
         Assert.Equal(4, IconsOf(await SendAsync(chat, new { inline_keyboard = Row(Different(4, 64)) })).Count);
         Assert.Single(IconsOf(await SendAsync(chat, new { inline_keyboard = Row([.. Enumerable.Repeat(Button(SvgOfBytes(60 * 1024)), 10)]) })));
         Assert.Equal(3, (await app.MessagesAsync()).Count);
+    }
+
+    [Fact]
+    [Trait("Rule", "REL-82")]
+    [Trait("Rule", "REL-83")]
+    [Trait("Rule", "LIVE-02")]
+    public async Task REL82_a_full_menu_travels_once_in_history_and_in_the_live_message()
+    {
+        await using var app = await RelayApp.StartAsync(postgres);
+        var chat = await Chat.StartAsync(app);
+        using var stream = await EventStreamReader.OpenAsync(chat.Browser);
+        var icons = Enumerable.Range(1, 4).ToDictionary(i => $"k{i}", i => SvgOfBytes(64 * 1024, $"m{i}"));
+        var buttons = Enumerable.Range(0, 40).Select(i => Button($"k{(i % 4) + 1}")).ToArray();
+
+        var sent = await SendAsync(chat, new { icons, inline_keyboard = Row(buttons) });
+
+        foreach (var message in new[] { await chat.MessageAsync(Id(sent)), await stream.NextMessageAsync("pick") })
+        {
+            Assert.Equal(icons, IconsOf(message));
+            Assert.Equal(40, message.GetProperty("inline_keyboard")[0].GetArrayLength());
+            // Four SVGs, with room for JSON escaping, button fields and message metadata.
+            Assert.InRange(Encoding.UTF8.GetByteCount(message.GetRawText()), 256 * 1024, 264 * 1024);
+        }
     }
 
     [Fact]

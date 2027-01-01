@@ -76,13 +76,20 @@ public class SvgIconTests(PostgresServer postgres)
         static string Of(int bytes, int mark = 0) => $"<svg>{mark}" + new string('a', bytes - 12) + "</svg>";
 
         var one = await world.SendAsync(new { inline_keyboard = Row(Button(Of((64 * 1024) + 1))) });
-        var all = await world.SendAsync(new { keyboard = Row([.. Enumerable.Range(0, 5).Select(i => Button(Of(60 * 1024, i)))]) });
+        static object Menu(int extra) => new
+        {
+            keyboard = Row(Button(Of(64 * 1024, 1)), Button(Of(64 * 1024, 2)), Button(Of(64 * 1024, 3)),
+                Button(Of(32 * 1024, 4)), Button(Of((32 * 1024) + extra, 5))),
+        };
+        var all = await world.SendAsync(Menu(1));
 
         one.IsError(400, "Bad Request: icon is too big");
         Assert.Contains("64 KB", one.Description, StringComparison.Ordinal);
         all.IsError(400, "Bad Request: icons are too big");
         Assert.Contains("256 KB", all.Description, StringComparison.Ordinal);
         Assert.Single(await world.App.MessagesAsync());
+        (await world.SendAsync(Menu(0))).IsOk();
+        Assert.Equal(5, IconCount(await world.NewestAsync()));
         Assert.Equal(Of(64 * 1024), Shown(Markup(await world.SendAsync(new { inline_keyboard = Row(Button(Of(64 * 1024))) }))));
     }
 
@@ -111,6 +118,7 @@ public class SvgIconTests(PostgresServer postgres)
 
     [Theory]
     [Trait("Rule", "TG-32")]
+    [InlineData("null")]
     [InlineData("[]")]
     [InlineData("""{"r":7}""")]
     public async Task TG32_icons_of_a_wrong_shape_is_400_and_names_the_field(string icons)
