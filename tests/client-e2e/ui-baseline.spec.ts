@@ -1,4 +1,4 @@
-import { iconChat } from "./buttonIcons-fixture";
+import { sampleIcons, sampleServer } from "./svgIcons-fixture";
 import { ownerPath, samples } from "./ownerIcons-fixture";
 import { test, expect } from "@playwright/test";
 import { builtFixture } from "./built-fixture";
@@ -203,14 +203,14 @@ for (const entry of cases.filter(example => selected.has(example.name))) {
           await route.fulfill({ json: [...catalog, builtFixture] });
         });
       const chat = /^chat-(menu|delete|details|clear|cleared)$/.exec(entry.name)?.[1];
-      if (entry.name === "chat-icons") await iconChat(page, lang as "en" | "fa");
+      if (entry.name === "chat-icons") await sampleServer(lang as "en" | "fa").attach(page, false);
       if (chat) await new ChatServer(lang as "en" | "fa").attach(page, false);
       const icons = entry.name.startsWith("dashboard-icons") ? await samples(page) : null;
       const response = await page.goto(entry.gate ? `${entry.path}/${lang}` : before?.path ?? entry.path);
       expect(response?.status()).toBe(entry.status ?? 200);
       if (entry.settings) await page.locator('.tabs [data-view="settings"], #btn-settings').first().click();  // the before run has the old header gear
       await expect(page.locator(before?.ready ?? entry.ready).first()).toBeVisible();
-      if (entry.name === "chat-icons" && !beforeRoot) await expect(page.locator(".button-icon")).toHaveCount(8);
+      if (entry.name === "chat-icons" && !beforeRoot) await expect(page.locator(".button-icon")).toHaveCount(sampleIcons);
       if (entry.name === "built") {
         await page.locator(".showcase-sites img").evaluateAll(images =>
           Promise.all(images.map(image => (image as HTMLImageElement).decode())));

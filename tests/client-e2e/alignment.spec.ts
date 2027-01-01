@@ -1,4 +1,4 @@
-import { iconChat } from "./buttonIcons-fixture";
+import { sampleIcons, sampleServer } from "./svgIcons-fixture";
 import { ownerPath, samples } from "./ownerIcons-fixture";
 // Rules: CON-374, CON-342, CON-303, CON-302, CON-301, CON-289, CON-288, CON-282, CON-276, CON-272, CON-274, CON-271, CON-266, CON-254, CON-253, CON-248, CON-229, CON-230, CON-231, CON-126, CON-127, CON-129, CON-201, CLI-184, CLI-195, CLI-196, CLI-197, CLI-209
 // docs/UI.md "Alignment" in a real browser, both languages: rows of a list share both edges; the icon buttons of one group
@@ -1025,14 +1025,14 @@ for (const lang of ["en", "fa"]) for (const theme of ["light", "dark"]) {
 
 for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"]) {
   test(`CLI-184 CLI-229 chat icon centres, equal cells and direction (${lang}, ${theme})`, async ({ page }) => {
-    await iconChat(page, lang);
+    await sampleServer(lang).attach(page, false);
     await page.context().addCookies([{ name: "live", value: "1", url: "http://localhost:4173" }]);
     await page.addInitScript(({ lang, theme }) => {
       localStorage.setItem("dalan.lang", lang);
       localStorage.setItem("dalan.theme", theme);
     }, { lang, theme });
     await page.goto("/@mofidbot");
-    await expect(page.locator(".button-icon")).toHaveCount(8);
+    await expect(page.locator(".button-icon")).toHaveCount(sampleIcons);
     await page.evaluate(() => document.fonts.ready);
     for (const [width, height] of [[320, 740], [390, 844], [740, 360], [1280, 900]]) {
       await page.setViewportSize({ width, height });
@@ -1050,7 +1050,6 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"])
             const glyph = icon.getBoundingClientRect(), style = getComputedStyle(icon);
             check(Math.abs(glyph.top + glyph.height / 2 - box.top - box.height / 2) <= 1, "centre");
             check(style.transform === "none", "mirror");
-            if (icon.classList.contains("icon-mask")) check(style.backgroundColor === getComputedStyle(button).color, "tint");
             const label = button.querySelector(".button-label");
             check(glyph.width === (label ? 20 : 24), "size");
             if (!label) continue;
@@ -1066,6 +1065,6 @@ for (const lang of ["en", "fa"] as const) for (const theme of ["light", "dark"])
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
     await page.emulateMedia({ forcedColors: "active" });
-    await expect(page.locator(".inline .icon-mask").first()).toBeVisible();
+    await expect(page.locator(".inline .button-icon").first()).toBeVisible();
   });
 }

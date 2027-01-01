@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="colours"><stop offset="0" stop-color="#0b7a61"/><stop offset="1" stop-color="#0b7a61"/></linearGradient>
+    <linearGradient id="paint" xlink:href="#colours" x1="0" y1="0" x2="1" y2="0"/>
+    <symbol id="half" viewBox="0 0 24 24"><path fill="url(#paint)" d="M12 0h12v24H12z"/></symbol>
+  </defs>
+  <use href="#half" width="24" height="24"/>
+</svg>

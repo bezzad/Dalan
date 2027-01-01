@@ -78,6 +78,8 @@ export interface Message {
   reply_keyboard?: string[][];
   reply_keyboard_options?: KeyboardOptions;
   inline_keyboard?: InlineButton[][];
+  /** REL-82: key to SVG text, for the buttons of both keyboards of this message. */
+  icons?: Record<string, string>;
   file?: FileInfo;
   /** Time of the last edit. */
   edited?: string;
@@ -101,6 +103,8 @@ export interface Page {
   pinned: Message | null;
   /** REL-16: the lowest id the server still holds. */
   oldest?: number;
+  /** REL-86: the page ended early because of its size; there is more after it. */
+  more?: boolean;
 }
 
 /** REL-75: the answer to a clear that found nothing to remove. */
