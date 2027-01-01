@@ -19,7 +19,7 @@ const maxDepth = 500;
 
 const timed = ["animate", "animateTransform", "animateMotion", "set"];
 const allowed = new Set([...timed, "mpath", "svg", "g", "defs", "symbol", "use", "switch", "a", "path", "rect", "circle", "ellipse", "line", "polyline",
-  "polygon", "text", "tspan", "textPath", "image", "marker", "pattern", "mask", "clipPath", "linearGradient", "radialGradient", "stop", "style", "filter",
+  "polygon", "text", "tspan", "textPath", "image", "marker", "pattern", "mask", "clipPath", "linearGradient", "radialGradient", "stop", "dalan-style", "filter",
   "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight",
   "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology",
   "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence"]);
@@ -42,11 +42,12 @@ function tagEnd(text: string, start: number): number {
   throw new Error("a tag is not closed");
 }
 
-// WebKit applies the page's style-src-attr even to a detached SVG. Keep these
-// declarations as plain XML data until the cleaned document has been serialized.
+// WebKit checks style attributes and changes to style elements against the
+// page CSP even in detached SVGs. Keep both inert until after serialization.
 const styleName = "data-dalan-svg-style";
 function renameStyle(text: string, reading: boolean): string {
   const name = reading ? /"[^"]*"|'[^']*'|\sstyle(?=\s*=)/g : /"[^"]*"|'[^']*'|\sdata-dalan-svg-style(?==)/g;
+  const tag = reading ? /^(<\/?(?:[\w.-]+:)?)style(?=[\s/>])/ : /^(<\/?(?:[\w.-]+:)?)dalan-style(?=[\s/>])/;
   const parts: string[] = [];
   let at = 0;
   while (at < text.length) {
@@ -63,7 +64,8 @@ function renameStyle(text: string, reading: boolean): string {
     } else {
       if (reading && text.startsWith("<!", start)) throw new Error("an XML declaration is inside the SVG");
       at = tagEnd(text, start);
-      parts.push(text.slice(start, at).replace(name, part =>
+      const markup = text.slice(start, at).replace(tag, reading ? "$1dalan-style" : "$1style");
+      parts.push(markup.replace(name, part =>
         part.startsWith('"') || part.startsWith("'") ? part : " " + (reading ? styleName : "style")));
     }
   }
@@ -308,7 +310,7 @@ export function cleanSvg(text: string): CleanSvg {
   if (!root.querySelector("path,rect,circle,ellipse,line,polyline,polygon,text,image,use"))
     throw new Error("it has no drawing");
   const rules: Rule[] = [], frames: string[] = [];
-  const styles = [...root.querySelectorAll("style")];
+  const styles = [...root.querySelectorAll("dalan-style")];
   for (const style of styles) style.textContent = cleanRules(readStyle(style.textContent ?? ""), rules, frames);
   addViewBox(root);
   addColour(root, rules);
@@ -332,7 +334,7 @@ export function cleanSvg(text: string): CleanSvg {
   // CLI-236: with no keyframes nothing moves by CSS, whatever the other rules say.
   for (const mover of movers) mover.remove();
   if (frames.length) styles[0]!.textContent = own;
-  const stop = parsed.createElementNS(svgNs, "style");
+  const stop = parsed.createElementNS(svgNs, "dalan-style");
   stop.textContent = "*{animation:none!important;transition:none!important}";
   root.appendChild(stop);
   return { moving, still: write() };
